@@ -11,19 +11,19 @@
 // grew from what is held (the same last 4 KB at the held length) sends only the bytes past it; one that changed
 // otherwise is sent again whole. A file that isn't a log (a SQLite store, rewritten in place) is sent again whole
 // whenever its bytes aren't the ones this machine last sent (~/.cache/tracelake/sent.json). The bytes go as zstd frames of up to 8 MB, each one
-// request under appOS's 1 MB cap, cut at line ends where the file is a log (a line is cut only when it alone doesn't
+// request under Alto's 1 MB cap, cut at line ends where the file is a log (a line is cut only when it alone doesn't
 // fit in a frame), and only up to its last complete line, so a line the agent is still writing waits for the next run. The file refuses a frame at any offset but the end of
 // what it holds, so a run that stopped partway resumes where it stopped, and running it again sends nothing new: it
 // is safe to run on a schedule; a session deleted on the page is skipped. It parses nothing: converting is the app's
 // (packages/atif), so a converter fix needs no reimport. Antigravity's files are skipped while the conversation is
 // active (changed in the last 2 minutes).
 //
-// The sign-in is for this one file wherever its host offers that (the appOS cloud: file-grant.ts
+// The sign-in is for this one file wherever its host offers that (the Alto cloud: file-grant.ts
 // and workers/cloud/oauth.ts): `tracelake login <address>` asks for the file's /api, prints the link and the
-// code to approve, and waits; the person approves on appOS's page from any device. Nothing else of theirs is reached:
+// code to approve, and waits; the person approves on Alto's page from any device. Nothing else of theirs is reached:
 // no other file, and in this one only its /api. So an agent can sign in for its owner with no terminal and no browser.
 // It is kept in ~/.config/appos/files/, and the file is in ~/.config/tracelake/config.json ({ file, grant: "file" }:
-// the resource, `<address>/api`). On another host (a personal one), it is the appOS CLI's sign-in
+// the resource, `<address>/api`). On another host (a personal one), it is the Alto CLI's sign-in
 // (packages/cli/src/auth.ts): a device login with the host for this app, and an app token for the file at its
 // CLI URL ({ file }). Either way only `tracelake login` starts a sign-in; `tracelake import` never waits on a person.
 // The routes are the LiveWorker's (backend/src/index.ts).
@@ -48,7 +48,7 @@ const USAGE = `usage:
     --agent <name>            claude-code or antigravity-cli (default: both)
     --machine <name>          import under this machine name (default: the hostname)`;
 
-/** The most raw bytes in one frame, and the most a frame may take compressed (appOS takes 1 MB a request). */
+/** The most raw bytes in one frame, and the most a frame may take compressed (Alto takes 1 MB a request). */
 const FRAME_RAW = 8 * 1024 * 1024;
 const FRAME_MAX = 1000 * 1024;
 const TAIL = 4096;
@@ -381,7 +381,7 @@ async function heldTail(remote: Remote, machine: string, file: LocalFile): Promi
 const projectOf = (f: LocalFile) => (f.agent === "claude-code" ? f.path.split("/")[0]!.replace(/^-+/, "").split("-").slice(-2).join("-") : "antigravity");
 const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 2 : 0)} MB`;
 
-/** The Tracelake file at its CLI URL, signed in as the appOS CLI is: its routes over HTTP. */
+/** The Tracelake file at its CLI URL, signed in as the Alto CLI is: its routes over HTTP. */
 function remoteAt(url: string): Remote {
   const entry = { url, name: "tracelake" };
   return remoteOver(async (path, init = {}) => {
@@ -458,12 +458,12 @@ function sinceOf(text: string): number {
   return t;
 }
 
-/** `tracelake login <link>`: the file at the link, signed in to as the appOS CLI signs in, saved as the one to import into. */
+/** `tracelake login <link>`: the file at the link, signed in to as the Alto CLI signs in, saved as the one to import into. */
 async function login(raw: string) {
   if (!URL.canParse(raw)) die("That isn't a link: tracelake login <the file's address> (Tracelake's page shows the whole command).", 2);
   const say = (line: string) => process.stdout.write(`${line}\n`);
   const url = new URL(raw);
-  // appOS's tab link (/apps/<id>) names the file only in that browser.
+  // Alto's tab link (/apps/<id>) names the file only in that browser.
   if (/^\/apps\/[^/]+\/?$/.test(url.pathname)) die("That is Alto's link to an open tab, which only your browser knows. Copy the command from Tracelake's page instead: it names the file by its address.", 2);
   const address = addressIn(url);
   if (address && (await fileHost(address))) return loginToFile(address, say);
@@ -491,7 +491,7 @@ async function login(raw: string) {
 }
 
 /**
- * `tracelake login <address>` on a host that signs a CLI in to one file (the appOS cloud): the device grant for the
+ * `tracelake login <address>` on a host that signs a CLI in to one file (the Alto cloud): the device grant for the
  * file's /api (file-grant.ts), unless this machine holds one that still works; then the file is checked as a Tracelake
  * and kept as the one to import into.
  */

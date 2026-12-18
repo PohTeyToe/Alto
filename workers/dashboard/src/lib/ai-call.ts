@@ -1,5 +1,5 @@
 // The "ai" capability's call, as an app sends it: AI SDK LanguageModelV4
-// call options. Shared by appOS's own shell (workers/dashboard/src/lib/capabilities/ai.ts) and
+// call options. Shared by Alto's own shell (workers/dashboard/src/lib/capabilities/ai.ts) and
 // @alto-os/host (the embed's port and the gateway helper in ./server), so every
 // shell lets through the same options. No imports: Node runs this file as is.
 
@@ -156,7 +156,7 @@ export function sanitizeAiOptions(options: unknown): Record<string, unknown> {
 }
 
 /**
- * appOS's own shells call Anthropic with its server-side refusal fallback on the models that have one (all but Haiku):
+ * Alto's own shells call Anthropic with its server-side refusal fallback on the models that have one (all but Haiku):
  * a refused call is answered by the fallback model instead. An app's own choice stays.
  */
 export function withRefusalFallback(options: Record<string, unknown>, modelId: string): Record<string, unknown> {

@@ -15,7 +15,7 @@ A dev app is plain HTML, CSS and ES modules with no build step and nothing loade
 - The look is the Alto layer, and these are its tokens. Every dev app's /style.css starts with them; the html and React templates write them. read_file /style.css first. If it has them, keep their names and values: a restyle changes values, not names. If there is no /style.css, or it doesn't have them (an empty or imported app), put this block at its top and link it from each page's `<head>` with `<link rel="stylesheet" href="/style.css" />`, a React app's too (its CSS is a file the page links, not an import). A token you add goes in both blocks. Where Base's tables below differ (its palette, radii, sizes, Geist), these win.
 
 ```css
-/* appOS's look: its colours, corners and type. Change any of it. */
+/* Alto's look: its colours, corners and type. Change any of it. */
 :root {
   color-scheme: light dark;
 

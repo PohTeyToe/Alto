@@ -1,6 +1,6 @@
 // The Share sheet: one for every app's cloud files (Home's file menu, the Files
 // app's Share, or the app's alto.share(id)). Everyone on the file sees who
-// is on it; its owner also invites people by handle or appOS ID, changes their
+// is on it; its owner also invites people by handle or Alto ID, changes their
 // role or removes them, and picks who the file's link lets in; anyone else can
 // leave it. Sharing is per file: there are no shared folders. It also lists the agents (MCP clients,
 // CLIs, git) people let act as them in this file, each with Revoke:
@@ -155,7 +155,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     });
   }
 
-  /** Invites by handle or appOS ID with the picked role. Whatever goes wrong shows under the field. */
+  /** Invites by handle or Alto ID with the picked role. Whatever goes wrong shows under the field. */
   async function invite(e: FormEvent) {
     e.preventDefault();
     const raw = who.trim();
@@ -167,7 +167,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     try {
       const app = await getApp(appId);
       if (!app) throw new Error("That app is gone.");
-      // A handle (@ada), else an appOS ID as Accounts shows it (ids have a "_", handles never do).
+      // A handle (@ada), else an Alto ID as Accounts shows it (ids have a "_", handles never do).
       const found = await personByHandle(raw).catch((err: unknown) => {
         if (!/^[A-Za-z0-9-]*_[A-Za-z0-9_-]+$/.test(raw)) throw err;
         return { id: raw, handle: undefined as string | undefined, name: undefined as string | undefined };

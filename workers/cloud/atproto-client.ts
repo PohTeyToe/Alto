@@ -1,4 +1,4 @@
-// appOS as an atproto OAuth client (workers/cloud/atproto.ts): the document each shell origin serves at /atproto-client.json
+// Alto as an atproto OAuth client (workers/cloud/atproto.ts): the document each shell origin serves at /atproto-client.json
 // (workers/dashboard/worker.ts), whose URL is its client_id there. A person's server fetches it when they connect their
 // Atmosphere account. On its own, with no imports, so the dashboard serves it without the OAuth library.
 

@@ -1,7 +1,7 @@
 // Shiplog's page: a repository's commits, drawn as GitHub's commit list is (a timeline, a dot per commit, grouped by
 // day, subject over person and how long ago), newest or oldest first, everyone's or one person's. It opens on the
 // index in the person's home file (backend/index.ts) and brings it up to date from GitHub (src/sync.ts), through
-// appOS's GitHub service: the person connects GitHub once in appOS Settings, and this app never holds a token.
+// Alto's GitHub service: the person connects GitHub once in Alto Settings, and this app never holds a token.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { Button, Select } from "appos-ui";
@@ -49,7 +49,7 @@ function problemText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** The person's home file (or the file appOS opened the app on): its LiveWorker keeps the index. */
+/** The person's home file (or the file Alto opened the app on): its LiveWorker keeps the index. */
 async function openIndex(): Promise<IndexStore> {
   const id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Shiplog" }))?.ids[0];
   if (!id) throw new Error("Open Shiplog from Alto's Home.");

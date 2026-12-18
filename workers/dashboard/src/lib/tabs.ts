@@ -240,7 +240,7 @@ export function syncVisibleTabs(visible: Iterable<string>, openings: Iterable<st
   for (const id of nextVisible) {
     if (state.ids.includes(id) && !isBuiltinId(id)) awake.add(id);
   }
-  // An app's frame waking or opening, by a click or not (Back or Forward, a restore, a file opened with appOS).
+  // An app's frame waking or opening, by a click or not (Back or Forward, a restore, a file opened with Alto).
   if (awake.size > before || openingPinned.size) noteActivity();
   if (nextVisible.size) touchUsed(nextVisible, now);
   trimAwake(now);

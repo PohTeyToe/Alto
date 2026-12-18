@@ -1,5 +1,5 @@
 // What CodeStorage keeps on this device: this origin's IndexedDB, keyed by
-// the appOS file id, since every file of the app shares the origin.
+// the Alto file id, since every file of the app shares the origin.
 //   repos   one record per file opened here: its name, when it changed, and
 //           where the repository is (on the server, or here, or moved)
 //   git     a repository on this device (v1): its files, [repo, path] → bytes.
@@ -104,7 +104,7 @@ export async function hasRepo(id: string): Promise<boolean> {
   return (await req((await db()).transaction("git").objectStore("git").count(range(id)))) > 0;
 }
 
-/** Deletes a repository: the person deleted its file in appOS. */
+/** Deletes a repository: the person deleted its file in Alto. */
 export async function deleteRepo(id: string) {
   const t = (await db()).transaction(["repos", "git", "drafts"], "readwrite");
   t.objectStore("repos").delete(id);

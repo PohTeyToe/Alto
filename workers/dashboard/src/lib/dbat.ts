@@ -118,7 +118,7 @@ export interface ConnectPrompt {
   /**
    * login_required, consent_required: the host's broker said so. unreachable: it never spoke here (the browser keeps
    * this page from a host on the person's local network until they allow it, or the host is offline).
-   * `blocked`: the browser said no to the local network for this appOS, so only its site settings can change it.
+   * `blocked`: the browser said no to the local network for this Alto, so only its site settings can change it.
    */
   reason: "login_required" | "consent_required" | "unreachable";
   blocked?: boolean;
@@ -162,7 +162,7 @@ export function takeConnectReturn(): string | undefined {
 /**
  * Add account's last step, right after the host's own sign-in (saved-hosts.ts finishAddHost): the tab goes on to the
  * host's DBAT sign-in, where the person is signed in already. That visit sets the host's broker cookie (it is set only
- * by the host's own pages) and asks once whether this appOS may use the account for apps' tokens; it comes back to
+ * by the host's own pages) and asks once whether this Alto may use the account for apps' tokens; it comes back to
  * /accounts, which goes to `then` (stays in Settings' Accounts when none), and takeConnectReturn frames the broker. Without it, an app's first
  * file on the host met "Connect <host>" right after the person had connected it. True when the tab is leaving; false
  * for a host with no DBAT sign-in (or none found now), which has nothing more to connect.
@@ -317,7 +317,7 @@ const FRAME_HIDDEN = "position:fixed;width:0;height:0;border:0;visibility:hidden
 const browserName = () => (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Android/.test(navigator.userAgent) ? "Safari" : "Your browser");
 
 /**
- * "Safari needs your OK for appOS to reach home.example.com.": the shell's own sheet, over the whole page and never in an
+ * "Safari needs your OK for Alto to reach home.example.com.": the shell's own sheet, over the whole page and never in an
  * app's area, since reaching a host is the shell's business, not any app's. A host's broker waits for a tap for storage access (only
  * where the browser wants one, once per browser and host: after it, its refresh cookie carries on). The sheet says why;
  * the button is the broker's own (its frame laid over the sheet's slot), since only a tap in that frame counts. Not now

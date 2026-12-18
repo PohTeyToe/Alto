@@ -3,7 +3,7 @@
 //
 // No app origin serves these paths. An app reaches its backend through the
 // appos-cloud handle (backend.fetch / backend.connect), a MessagePort to the
-// appOS shell, which adds the app's token and sends the request to
+// Alto shell, which adds the app's token and sends the request to
 // /api/cloud/app/* on its own origin; or itself, with its own DBAT token
 // (backend.fetch; workers/dashboard/app-direct.ts), from the origin the
 // token was handed to. The dashboard worker passes it here (AppEntry) without
@@ -22,7 +22,7 @@
 //                                      its owner opened it (workers/dashboard/src/lib/address.ts)
 import { labelForId } from "../dashboard/src/lib/swbn/identity";
 import { CLASS_RE, KEY_RE, parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
-/** appOS's own hosts: backends never fetch these by URL, even when listed. */
+/** Alto's own hosts: backends never fetch these by URL, even when listed. */
 export { isPlatformHost } from "../dashboard/src/lib/swbn/identity";
 
 export const API_PREFIX = "/v1/";
@@ -109,7 +109,7 @@ export class OriginError extends Error {
 }
 
 /**
- * A handle request must come from the appOS shell itself: the token's label
+ * A handle request must come from the Alto shell itself: the token's label
  * is label(app DID), and a browser's Origin (sent on every POST, CORS and
  * WebSocket request) is one of the shell origins, never an app's.
  * Sec-Fetch-Site, when sent, must be same-origin (the shell's own page).

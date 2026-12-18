@@ -1,11 +1,11 @@
 # The sandbox every Bakeoff run happens in (runner.ts builds it as bakeoff-agent:<this file's hash>): Debian with
 # Node, git, iptables (the run's firewall, firewall.sh), Claude Code, Antigravity's CLI, Craft Anything's CLI with the
 # Chromium it studies websites in (a craft run, craft.sh), and a web bundle packer. The agent runs as `node`
-# (uid 1000) with no capabilities; it sees only its run's folder, mounted at /work (and a convert run appOS's kit,
+# (uid 1000) with no capabilities; it sees only its run's folder, mounted at /work (and a convert run Alto's kit,
 # read-only at /appos), and the internet.
 #
-# Its cloud stage is appOS Cloud's runner (cloud.ts): the same sandbox with the runner in it, which a container host
-# runs as one long-lived container (README, "appOS Cloud's runner"). The runner on a Mac builds only the sandbox.
+# Its cloud stage is Alto Cloud's runner (cloud.ts): the same sandbox with the runner in it, which a container host
+# runs as one long-lived container (README, "Alto Cloud's runner"). The runner on a Mac builds only the sandbox.
 FROM node:24-bookworm AS sandbox
 RUN apt-get update \
   && apt-get install -y --no-install-recommends iptables chromium fonts-liberation fonts-noto-color-emoji \
@@ -42,7 +42,7 @@ RUN set -eu; \
   tar -xzf /tmp/craft.tar.gz -C /tmp "craft-anything-0.6.1-linux-$arch/bin/craft-anything-cli"; \
   install -m 755 "/tmp/craft-anything-0.6.1-linux-$arch/bin/craft-anything-cli" /usr/local/bin/craft-anything-cli; \
   rm -rf /tmp/craft.tar.gz "/tmp/craft-anything-0.6.1-linux-$arch"
-# The packer appOS's CLI uses (workers/dashboard/src/lib/pack.ts in its kit, which a convert run mounts at /appos; kit.ts links the
+# The packer Alto's CLI uses (workers/dashboard/src/lib/pack.ts in its kit, which a convert run mounts at /appos; kit.ts links the
 # kit's node_modules here).
 RUN npm install -g wbn@0.0.10 && npm cache clean --force
 # pnpm, for a base whose setup or an agent that uses it: on the PATH of everyone in the container (installed with npm,
@@ -59,8 +59,8 @@ RUN git config --system user.name "Bakeoff agent" \
 RUN echo 'unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL' > /etc/chromium.d/bakeoff-no-secrets
 WORKDIR /work
 
-# appOS Cloud's runner, built from this folder after the runner's own build (vite.config.ts). Its firewall is set once,
-# as it starts, for the whole container; then the runner runs as root, keeping its appOS sign-in in /data (a volume
+# Alto Cloud's runner, built from this folder after the runner's own build (vite.config.ts). Its firewall is set once,
+# as it starts, for the whole container; then the runner runs as root, keeping its Alto sign-in in /data (a volume
 # only root can read), and each run's Craft Anything, one at a time, as the run user bakeoff in a folder under
 # /var/lib/bakeoff. bakeoff's uid here, 1999, is a placeholder below the uids the runner takes: firewall.sh gives it
 # the container's own, BAKEOFF_RUN_UID, and a runner started without firewall.sh finds it unchanged and won't start.

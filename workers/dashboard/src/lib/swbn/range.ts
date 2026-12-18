@@ -929,7 +929,7 @@ export function rangeManifest(bundle: RangeBundle): Promise<ManifestJson | undef
       const e = bundle.head.list.files.get(path);
       if (e?.status !== 200) return undefined;
       const body = await bundle.file(e);
-      // An appOS bundle's status is known once read.
+      // An Alto bundle's status is known once read.
       return e.status === 200 ? new TextDecoder().decode(body) : undefined;
     };
     const promise = findManifestAsync(read, bundle.head.list.primary).catch((error) => {

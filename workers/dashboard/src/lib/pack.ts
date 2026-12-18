@@ -104,7 +104,7 @@ function startupOrder(index: PackFile, hint?: PackFile) {
 }
 
 /**
- * Builds an appOS bundle (swbn/sections.ts): a .wbn whose integrity section hashes each file, unsigned. `/index.html`
+ * Builds an Alto bundle (swbn/sections.ts): a .wbn whose integrity section hashes each file, unsigned. `/index.html`
  * is also served at `/`, the primary URL, and `/a/index.html` at `/a`. Declaration files (.d.ts, .d.ts.map) stay out,
  * but for TypeScript's standard library. The entry page and manifest come first, so the first read of the bundle holds
  * them with its head. A Vite build also tells the packer which chunks it needs to start (STARTUP_MARKER after them).

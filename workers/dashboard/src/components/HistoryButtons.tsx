@@ -14,7 +14,7 @@ const onDisplayMode = (changed: () => void) => {
   return () => query.removeEventListener("change", changed);
 };
 
-/** Back and Forward, before Home: the browser's own, for an installed appOS that has no browser around it. */
+/** Back and Forward, before Home: the browser's own, for an installed Alto that has no browser around it. */
 export function HistoryButtons() {
   const installed = useSyncExternalStore(onDisplayMode, isStandalone);
   const can = useCan();

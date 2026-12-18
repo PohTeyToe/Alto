@@ -38,7 +38,7 @@ export interface FilesOptions {
   /**
    * The origins an app's own page called it from, with a token of its own this host handed that origin (the door's
    * check): env.alto.origins has them beside the shells', so the app's page passes an origin check such as Statewire's.
-   * appOS makes a frame's origin from the app and the shell's own salt, so only a token names it.
+   * Alto makes a frame's origin from the app and the shell's own salt, so only a token names it.
    */
   appOrigins?: (did: string) => readonly string[];
 }
@@ -267,7 +267,7 @@ export function fileObject(o: FilesOptions) {
       // A missing bundle can make gate choose an older build before it knows which upgrade finished.
       if (previous && releaseLess(releaseOf(record), releaseOf(previous.record))) {
         o.store.setBuild(id, previous.hash, row.updated);
-        throw new FileError("build-gone", "This file ran a newer build. Open it from an appOS that runs that build to send it again.", 409);
+        throw new FileError("build-gone", "This file ran a newer build. Open it from an Alto that runs that build to send it again.", 409);
       }
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
       const box = await createSandbox({

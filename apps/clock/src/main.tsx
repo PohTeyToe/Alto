@@ -1,5 +1,5 @@
-// Clock's page: the time here, large, and a row for each city the person picks, in Base's appOS layer (styles.css). The cities are a preference kept in
-// this browser (localStorage), which appOS treats as a cache: Safari clears it at every quit.
+// Clock's page: the time here, large, and a row for each city the person picks, in Base's Alto layer (styles.css). The cities are a preference kept in
+// this browser (localStorage), which Alto treats as a cache: Safari clears it at every quit.
 import "./styles.css";
 import { Add01Icon, ArrowDown01Icon, Cancel01Icon, Moon02Icon, Sun03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";

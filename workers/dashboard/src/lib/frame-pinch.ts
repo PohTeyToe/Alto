@@ -5,7 +5,7 @@
 // workers/sandbox/src/inject.ts) and the page doesn't zoom. The listener also makes
 // the pinch cancelable here: without a blocking wheel listener, Chrome zooms
 // the whole page. Used by createSandboxFrame (src/lib/sandbox-frame.ts), so by
-// appOS's app frames and @alto-os/host's embeds.
+// Alto's app frames and @alto-os/host's embeds.
 
 /**
  * Hands ctrl+wheel on `iframe` to the app at `origin`, at the same point in

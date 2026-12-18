@@ -43,7 +43,7 @@ export default defineConfig({
   root: source,
   logLevel: "warn",
   define: { TRACEHUB_BUNDLE: JSON.stringify({ version, url: cliUrl(did, "tracehub") }) },
-  // Its one dependency, from the appOS CLI's (the same @clack/prompts 1.x).
+  // Its one dependency, from the Alto CLI's (the same @clack/prompts 1.x).
   resolve: { alias: { "@clack/prompts": resolve(app, "../../packages/cli/node_modules/@clack/prompts") } },
   ssr: { noExternal: true, target: "node" },
   build: {

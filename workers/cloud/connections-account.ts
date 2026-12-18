@@ -5,7 +5,7 @@
 //
 // - A provider's sign-in (workers/cloud/providers.ts; GitHub, an Atmosphere account): the tokens, who it is (for Settings),
 //   and each app's decision { allowed, scopes }.
-// - Custom connections: a server the person chose, with a key they typed or a sign-in appOS ran there (MCP's OAuth),
+// - Custom connections: a server the person chose, with a key they typed or a sign-in Alto ran there (MCP's OAuth),
 //   each added for one app, and for one of its files when a LiveWorker is to use it. Their rules and sign-in are
 //   custom-connections.ts (which a host runs from the host kit too), over this object's rows, seal and egress.
 //
@@ -226,7 +226,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     }
   }
 
-  /** Disconnects: the provider ends appOS's authorization (best effort), and the token is gone from here either way. */
+  /** Disconnects: the provider ends Alto's authorization (best effort), and the token is gone from here either way. */
   async disconnect(provider: string): Promise<{ revoked: boolean }> {
     const p = providerOf(provider);
     if (!p) return { revoked: false };
@@ -283,7 +283,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
 
   /**
    * fetch for a custom connection's own traffic (its server, and its authorization server while signing in): the
-   * Gateway's rules for app code (workers/cloud/egress.ts: public https hosts only, never appOS's own or a private address),
+   * Gateway's rules for app code (workers/cloud/egress.ts: public https hosts only, never Alto's own or a private address),
    * and never a redirect, which comes back as the answer.
    */
   async #egress(url: URL, init: RequestInit): Promise<Response> {
@@ -293,12 +293,12 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     return fetch(url, { ...init, redirect: "manual" });
   }
 
-  /** Whether the server at `url` signs people in itself (MCP's OAuth), so appOS's dialog offers that before a key. */
+  /** Whether the server at `url` signs people in itself (MCP's OAuth), so Alto's dialog offers that before a key. */
   probeCustom(url: string): Promise<{ oauth: boolean; signIn?: string } | Refused> {
     return this.#customs.probe(url);
   }
 
-  /** Adds a custom connection with the key the person typed into appOS's dialog, or with none. */
+  /** Adds a custom connection with the key the person typed into Alto's dialog, or with none. */
   addCustom(user: string, input: CustomInput, key?: string): Promise<CustomSummary | Refused> {
     this.#bind(user);
     return this.#customs.add(input, key);

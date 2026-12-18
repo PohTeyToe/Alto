@@ -64,7 +64,7 @@ async function nextBuild(did: string, own: number | undefined): Promise<number> 
 /**
  * Signs a .wbn as the key's did:key with the next build (nextBuild) in its manifest's alto.build, as `alto dev`
  * does: each bundle signed here is its own build, since a copy refuses a second bundle under a build it ran. A bundle
- * this can't rewrite (no manifest, or not packed by appOS's packer) is signed as it is.
+ * this can't rewrite (no manifest, or not packed by Alto's packer) is signed as it is.
  */
 export async function signBuild(bytes: Uint8Array, did: string): Promise<Uint8Array> {
   const { buildRewriter, ownBuild } = await import("./pack");

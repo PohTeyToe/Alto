@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "description": "Every session follows the boards you attached with alto attach: it registers on them, reports its sub-agents and gets their events.",
   "author": {
-    "name": "appOS"
+    "name": "Alto"
   },
   "repository": "https://github.com/assistant-ui/alto"
 }

@@ -1,5 +1,5 @@
 /* The shell's type, in one place: its two families, its three weights and its sizes. styles.css imports this first,
-   and its rules take their font from here. The sizes are the appOS design system's type set (Base,
+   and its rules take their font from here. The sizes are the Alto design system's type set (Base,
    src/styles/tokens.json), by its names. A size written in px in a rule is off this scale. */
 :root {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;

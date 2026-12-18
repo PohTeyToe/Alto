@@ -1,13 +1,13 @@
-// The person's Atmosphere account (an AT Protocol account, such as Bluesky's), a provider of appOS's connections
+// The person's Atmosphere account (an AT Protocol account, such as Bluesky's), a provider of Alto's connections
 // (workers/cloud/connections.ts, apps/examples/gallery/docs/01-spec/11-atproto.md). An app publishes through it: it adds, changes and deletes records
 // of the collections it declares, in the person's own repo. Nothing else on their server is in reach of an app: no
 // reads, no DMs, no account or identity changes, no calls passed on to other services.
 //
 // That holds twice. `check` lets only those three calls through, and the sign-in itself asks the person's server for
-// no more than writing records (workers/cloud/atproto-client.ts), so a token appOS holds can't do more either.
+// no more than writing records (workers/cloud/atproto-client.ts), so a token Alto holds can't do more either.
 //
 // Each person's account is on a server of their own (their PDS), found from their handle, so there is no client to
-// register ahead: appOS is a public OAuth client whose metadata each shell origin serves at /atproto-client.json
+// register ahead: Alto is a public OAuth client whose metadata each shell origin serves at /atproto-client.json
 // (workers/cloud/atproto-client.ts). Sign-ins are bound to a key that stays in the account (DPoP), and a PDS ends a public
 // client's sign-in after two weeks: the person connects again.
 //
@@ -36,8 +36,8 @@ const WRITES = /^\/xrpc\/com\.atproto\.repo\.(createRecord|putRecord|deleteRecor
 const ANSWER_HEADERS = ["content-type", "ratelimit-limit", "ratelimit-remaining", "ratelimit-reset", "retry-after"];
 
 /**
- * The request as appOS sends it to the PDS of `who`, if `scopes` ("repo:<collection>" each) allow it: a POST of
- * createRecord, putRecord or deleteRecord for one of those collections. appOS names the repo itself, the person's
+ * The request as Alto sends it to the PDS of `who`, if `scopes` ("repo:<collection>" each) allow it: a POST of
+ * createRecord, putRecord or deleteRecord for one of those collections. Alto names the repo itself, the person's
  * own, and sends the body it read, not the app's text, so the server sees exactly what was checked.
  */
 function checkRequest(req: unknown, scopes: readonly string[], who: Who): CheckedRequest {

@@ -271,7 +271,7 @@ function useRead<T>(read: () => Promise<T>): T | Error | undefined {
 }
 
 /**
- * The models the assistant can ask: Claude's, which appOS calls itself, and ChatGPT's, which only the AI Gateway app
+ * The models the assistant can ask: Claude's, which Alto calls itself, and ChatGPT's, which only the AI Gateway app
  * can call with the person's OpenAI key, so they are offered once that app holds the AI gateway role (Settings, Roles).
  */
 function ModelMenu({ anchor, onClose, model, onModel, gateway }: { anchor: HTMLElement; onClose: () => void; model: string; onModel: (model: string) => void; gateway: boolean }) {

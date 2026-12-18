@@ -17,7 +17,7 @@ import { connectAddedHost, takeConnectReturn } from "../lib/dbat";
 let answer: Promise<string | undefined> | undefined;
 
 /**
- * Settings' Accounts: every account this shell is signed in to, on the appOS
+ * Settings' Accounts: every account this shell is signed in to, on the Alto
  * Cloud and on other hosts, and Add account. Apps and their files keep working
  * with the account on their own host; new files go to the default one.
  */
@@ -181,7 +181,7 @@ function AgentSignIns({ host }: { host: string }) {
 
 
 /**
- * The person's agents in their files on the appOS cloud: each one a program or agent they let into one
+ * The person's agents in their files on the Alto cloud: each one a program or agent they let into one
  * file (a code they approved, or the consent page), what it says it is, the file, and Revoke, which ends it as the
  * file's Share sheet does.
  */
@@ -218,7 +218,7 @@ function CloudAgents() {
   );
 }
 
-/** The person's handle in the appOS cloud: what others invite them by. Change it here. */
+/** The person's handle in the Alto cloud: what others invite them by. Change it here. */
 function HandleRow() {
   const [handle, setHandle] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -270,7 +270,7 @@ function HandleRow() {
   );
 }
 
-/** Add account: pick the host (the appOS Cloud, or Custom… by address), then off to its sign-in. */
+/** Add account: pick the host (the Alto Cloud, or Custom… by address), then off to its sign-in. */
 function AddAccount({
   cloudState,
   onCancel,

@@ -1,5 +1,5 @@
 // Mint's page: your own app store. Your apps, each one identity from its first deploy to production; every deploy with
-// a link that opens it in appOS; promote one to production, roll back to the one before, unlist an app or relist it. The
+// a link that opens it in Alto; promote one to production, roll back to the one before, unlist an app or relist it. The
 // store is the cloud's (workers/cloud/mint.ts), reached through this app's LiveWorker (backend/src/index.ts); nothing is
 // kept here. Deploys come from the mint CLI, whose line the page shows. Drawn with appos-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
@@ -287,7 +287,7 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file appOS opened the app on, or the person's home file. */
+/** The file Alto opened the app on, or the person's home file. */
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {

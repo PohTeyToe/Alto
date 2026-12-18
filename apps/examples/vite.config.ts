@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { exampleRoutes } from "./gallery/server.ts";
 
-// `vite build --mode app` (pnpm build:app) builds the gallery as an appOS app instead: one bundle, dist-app/gallery.wbn,
+// `vite build --mode app` (pnpm build:app) builds the gallery as an Alto app instead: one bundle, dist-app/gallery.wbn,
 // with every example's bundle inside (public/apps/), which it embeds as apps inside an app, and the examples' /api
 // routes as its server (gallery/app-server.ts).
 export default defineConfig(({ mode }) => ({

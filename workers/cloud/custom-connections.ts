@@ -1,5 +1,5 @@
 // A person's custom connections (workers/cloud/connections.ts): servers they chose, each with a key they typed or a
-// sign-in appOS ran there itself (MCP's OAuth: a public PKCE client registered for that one connection), and the
+// sign-in Alto ran there itself (MCP's OAuth: a public PKCE client registered for that one connection), and the
 // requests made through them. Alto Cloud keeps them in the person's ConnectionsAccount (connections-account.ts); a
 // host keeps them from the host kit on its own database. What differs is the CustomPlace: the rows, how a credential is
 // sealed, and where a connection's traffic may go. No Workers imports.
@@ -95,7 +95,7 @@ interface CustomRow extends CustomSummary {
 /** A custom connection's sign-in: its tokens, and what refreshing them takes. */
 interface OAuthSecret {
   tokens: Tokens;
-  /** The authorization server, its metadata as discovered, and appOS's client there (registered for this connection). */
+  /** The authorization server, its metadata as discovered, and Alto's client there (registered for this connection). */
   issuer: string;
   metadata?: Record<string, unknown>;
   client: Record<string, unknown>;
@@ -173,7 +173,7 @@ export class CustomConnections {
     return shown;
   }
 
-  /** Whether the server at `url` signs people in itself (MCP's OAuth), so appOS's dialog offers that before a key. */
+  /** Whether the server at `url` signs people in itself (MCP's OAuth), so Alto's dialog offers that before a key. */
   async probe(url: string): Promise<{ oauth: boolean; signIn?: string } | Refused> {
     try {
       const parsed = parseCustomUrl(url);
@@ -193,7 +193,7 @@ export class CustomConnections {
     }
   }
 
-  /** Adds a custom connection with the key the person typed into appOS's dialog, or with none. */
+  /** Adds a custom connection with the key the person typed into Alto's dialog, or with none. */
   async add(input: CustomInput, key?: string): Promise<CustomSummary | Refused> {
     try {
       const { url } = this.#checkInput(input);
@@ -208,7 +208,7 @@ export class CustomConnections {
 
   /**
    * Starts a sign-in at the connection's own server (MCP's OAuth): discovers its authorization server, registers
-   * appOS there as a public client for this one connection, and answers the authorize URL with a PKCE challenge and
+   * Alto there as a public client for this one connection, and answers the authorize URL with a PKCE challenge and
    * a state only finish() here accepts, once, for 10 minutes.
    */
   async start(input: CustomInput, redirectUri: string, signIn?: string): Promise<{ url: string } | Refused> {
@@ -323,7 +323,7 @@ export class CustomConnections {
    * Ends a sign-in's tokens where they were issued (RFC 7009): the refresh token, then the access token, posted to the
    * authorization server's revocation_endpoint as the public client that got them. Best effort: a server that names
    * no such endpoint, doesn't answer in 10 seconds or refuses keeps its tokens until they run out by themselves;
-   * appOS has deleted its copies either way.
+   * Alto has deleted its copies either way.
    */
   async #revoke(secret: OAuthSecret, tokens: Tokens): Promise<void> {
     const endpoint = secret.metadata?.revocation_endpoint;
@@ -479,7 +479,7 @@ export class CustomConnections {
   }
 }
 
-/** An OAuth token answer (RFC 6749) as appOS keeps tokens. */
+/** An OAuth token answer (RFC 6749) as Alto keeps tokens. */
 function tokensOf(t: { access_token: string; expires_in?: number; refresh_token?: string }): Tokens {
   return {
     access: t.access_token,

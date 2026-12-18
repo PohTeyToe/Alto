@@ -1,5 +1,5 @@
-// Who an app is by, as appOS checked it: never a name the app gives itself. App info, Home and the tab say it; so do
-// appOS's dialogs that ask the person something for an app (PermissionPrompts), under the app's name.
+// Who an app is by, as Alto checked it: never a name the app gives itself. App info, Home and the tab say it; so do
+// Alto's dialogs that ask the person something for an app (PermissionPrompts), under the app's name.
 
 import type { AppSummary } from "./apps";
 import { canOpenCached, parseDid } from "./swbn/identity.ts";
@@ -16,7 +16,7 @@ interface PublisherInfo {
   unsigned?: boolean;
   /** A did:web or did:plc app's publisher, as text: its DID's host, or the DID. */
   who?: string;
-  /** appOS found the publisher's keys revoked or changed since: never a ✓ then. */
+  /** Alto found the publisher's keys revoked or changed since: never a ✓ then. */
   keysChanged?: boolean;
 }
 
@@ -39,7 +39,7 @@ export function publisherLabel(app: PublisherOf, mintHost: string = globalThis.l
     const verified =
       !keysChanged && (app.verifiedId === app.bundleId || canOpenCached(app.bundleId, app.sandbox?.identity) || canOpenCached(app.bundleId, trusted));
     // A Mint app's DID is on the host that runs Mint, this shell's (workers/cloud/mint-did.ts): its publisher is the
-    // store, not that host, which would read as appOS's own. A /mint/ path on any other host is that host's.
+    // store, not that host, which would read as Alto's own. A /mint/ path on any other host is that host's.
     let who = did.id;
     if (did.method === "web") {
       const mint = readMintDid(did.id, mintHost);
@@ -62,8 +62,8 @@ export function publisherLabel(app: PublisherOf, mintHost: string = globalThis.l
 }
 
 /**
- * The line under an app's name in appOS's dialogs: "By simonfarshid.com ✓" once appOS checked the publisher's DID,
- * "By simonfarshid.com, not verified" before, "By simonfarshid.com: its keys changed, not verified" once appOS found
+ * The line under an app's name in Alto's dialogs: "By simonfarshid.com ✓" once Alto checked the publisher's DID,
+ * "By simonfarshid.com, not verified" before, "By simonfarshid.com: its keys changed, not verified" once Alto found
  * them revoked or changed, "Made on this device", "Unsigned, by an unknown publisher", or "By an
  * unverified publisher".
  */

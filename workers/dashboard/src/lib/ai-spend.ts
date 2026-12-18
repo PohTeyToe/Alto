@@ -147,7 +147,7 @@ export function fitCall(cost: CallCost, room: number): { maxOutputTokens: number
   return { maxOutputTokens, held: Math.ceil(cost.input + maxOutputTokens * cost.perOutputToken) };
 }
 
-/** The most output tokens appOS's cloud lets a call ask for: Claude's largest (128,000). The provider caps each model at its own. */
+/** The most output tokens Alto's cloud lets a call ask for: Claude's largest (128,000). The provider caps each model at its own. */
 export const MAX_OUTPUT_TOKENS = 128_000;
 /** Text as tokens, a token per 3 characters: more than most text has, so an estimate rarely under-counts. */
 const tokensIn = (chars: number) => Math.ceil(chars / 3);

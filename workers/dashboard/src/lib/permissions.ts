@@ -8,12 +8,12 @@
 // (PermissionPrompts in src/components). Grants are revoked in Settings and
 // App info. Camera and location slot in as more entries of CAPABILITIES.
 //
-// "notifications" is the shell's alone: an app's frame can neither ask for it nor read it (sandbox.ts). appOS asks
+// "notifications" is the shell's alone: an app's frame can neither ask for it nor read it (sandbox.ts). Alto asks
 // as an app that lists it in alto.apis opens, or from its notice in the avatar's menu, and only signed in: the
 // account holds the grant, and the cloud pushes only for the apps the person allowed (src/lib/push.ts).
 //
 // Some grants also go into the app's frame (frameAllowFor): the browser keys
-// those on appOS's origin, not the app's, so the frame gets them only once
+// those on Alto's origin, not the app's, so the frame gets them only once
 // the user allowed this app here.
 import { authorLine, type PublisherOf } from "./publisher";
 import { shownName } from "./shown-name";
@@ -27,7 +27,7 @@ import { utcDay, type SpendLimit } from "./ai-spend";
 import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
 
 import type { Capability as AppCapability } from "@alto-os/sdk";
-/** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the one appOS asks about itself. */
+/** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the one Alto asks about itself. */
 export type Capability = AppCapability | "notifications";
 import { promptQueue } from "./prompt-queue";
 /** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
@@ -105,7 +105,7 @@ export const atprotoDetail = (scopes: string[]) => CAPABILITIES.atproto.detail.r
 export const GITHUB_WRITE_DETAIL =
   "Alto makes GitHub calls for it as you: it can read and change the repositories, pull requests and issues your GitHub account can, as far as Alto's GitHub App allows. It never sees your GitHub sign-in.";
 
-/** The AI prompt's words while an AI gateway app holds the role (Settings, Roles): its keys and limits apply, not appOS's. */
+/** The AI prompt's words while an AI gateway app holds the role (Settings, Roles): its keys and limits apply, not Alto's. */
 export const AI_GATEWAY_DETAIL = "It can send text and files to your AI gateway app, which uses its own keys and limits.";
 
 // Own keys only: `in` is also true for what every object inherits ("toString", "constructor").
@@ -335,7 +335,7 @@ export interface Prompt {
   appName: string;
   icon?: string;
   appKey: string;
-  /** Who the app is by, as appOS checked it (publisher.ts authorLine). */
+  /** Who the app is by, as Alto checked it (publisher.ts authorLine). */
   publisher: string;
   cap: Capability;
   /** A provider's: the scopes the app's manifest declares (GitHub's prompt says when it may write; the Atmosphere account's names each kind of record). */
@@ -402,7 +402,7 @@ export const mayAsk = (apis: readonly Api[] | undefined, cap: Capability): boole
 /**
  * The allow attribute for an app's frame: copying and the wake lock (BASE_FRAME_ALLOW), the mic once granted (and
  * listed in alto.apis, for a manifest that has it), and what
- * the app declared (alto.permissions), those appOS asks about (ASKED_FRAME_PERMISSIONS: the clipboard, the local
+ * the app declared (alto.permissions), those Alto asks about (ASKED_FRAME_PERMISSIONS: the clipboard, the local
  * network) only once granted. An iframe reads allow when it navigates, so a grant applies from the app's next launch: a
  * running app is reloaded for it only when it asks (alto.restart()).
  */
@@ -417,7 +417,7 @@ export function frameAllowFor(declared: readonly FramePermission[] | undefined, 
  * makes only from a frame the local network was delegated to, every frame up to the shell. Chrome asks the person once
  * for the shell's origin, and that grant then covers every such frame: the app can reach the person's network as the
  * shell may, its home server and whatever else is on it. So only apps the person opened on such a host's file get it,
- * never one on an appOS cloud file or none (AUI-942: Simon chose this over a public endpoint for those calls).
+ * never one on an Alto cloud file or none (AUI-942: Simon chose this over a public endpoint for those calls).
  */
 export function withFileNetwork(allow: string, onLocalNetwork: boolean): string {
   if (!onLocalNetwork || allow.split(";").some((f) => f.trim() === "local-network-access")) return allow;
@@ -463,7 +463,7 @@ export interface SetupNotice {
   appKey: string;
   /** What to set up: AI (the default), or a provider (connect it, signed in). */
   kind?: ProviderCapability;
-  /** A provider: appOS isn't signed in, so there is nothing to connect it to yet. */
+  /** A provider: Alto isn't signed in, so there is nothing to connect it to yet. */
   signedOut?: boolean;
 }
 

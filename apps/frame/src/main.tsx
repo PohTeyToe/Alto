@@ -1,4 +1,4 @@
-// Frame's page: a design tool on an infinite canvas, one design per appOS file. A local file's design is kept in this
+// Frame's page: a design tool on an infinite canvas, one design per Alto file. A local file's design is kept in this
 // origin's IndexedDB (App.tsx, storage.ts); a cloud file's is its LiveWorker's, shared live with everyone on it
 // (SharedFile.tsx). The editor works on a pure document model (model/) whose every change is a batch of ops with its
 // inverse, so undo is a batch and a shared file sends the same batches.
@@ -29,7 +29,7 @@ async function page(): Promise<ReactNode> {
   try {
     // A share link's LiveWorker is joined with the link's key first (launched()); opening it before that is refused.
     const launched = await alto.liveWorkers.launched();
-    // appOS moves a design on this device to the person's host once one takes it (signed in): this origin's storage
+    // Alto moves a design on this device to the person's host once one takes it (signed in): this origin's storage
     // is only a cache. Signed out, it stays here.
     const worker = launched ?? (actor ? await alto.liveWorkers.open(actor) : undefined);
     if (!worker) return <App storage={fileStorage(id)} backup={(json) => keepUnreadable(id, json)} />;

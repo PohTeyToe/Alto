@@ -1,4 +1,4 @@
-// App tokens (appOS spec 08-live-workers.md, "App tokens"): every host, the cloud too, hands each app a short token of
+// App tokens (Alto spec 08-live-workers.md, "App tokens"): every host, the cloud too, hands each app a short token of
 // its own through a page of its own (the broker), so the app's calls reach its file's host without passing through the
 // shell. The kit carries the cloud's broker, sign-in and record (dbatRoute, DbatRecord, mintFor); this is apposd's
 // side of them: its one owner, its key, its sign-in sessions, and the shells it lets in.
@@ -25,7 +25,7 @@ import type { Sessions } from "./session.ts";
 import { CLIENT_DOC_BYTES, MAX_CLIENT_FETCHES, readBytes } from "./signin.ts";
 import type { Store } from "./store.ts";
 
-/** Where appOS's dashboard runs its apps in development (sandboxOrigin): only for a host on this machine. */
+/** Where Alto's dashboard runs its apps in development (sandboxOrigin): only for a host on this machine. */
 const DEV_SANDBOX = "http://{key}.localhost:10032";
 
 /** The most a broker's request may carry: the kit reads it whole, and its fields are an origin, an id and a short chain. */

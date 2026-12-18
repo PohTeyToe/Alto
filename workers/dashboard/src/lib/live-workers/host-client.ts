@@ -16,7 +16,7 @@
 //
 // The user types the host's address (home.example.com, or you@home.example.com
 // like an email address). The shell reads the host's authorization server
-// metadata (RFC 8414), which says where to sign in and that it is an appOS host:
+// metadata (RFC 8414), which says where to sign in and that it is an Alto host:
 //
 //   GET  <host>/.well-known/oauth-authorization-server   (CORS, no credentials)
 //        → { issuer: <host origin>, authorization_endpoint: <on that origin>,
@@ -91,7 +91,7 @@
 // SHA-512). The host answers 409 bundle-unknown once per new build; this
 // sends the bundle and asks again. The host runs only code the bundle's own
 // signature vouches for, under the DID the shell names, and keeps each app's
-// LiveWorkers apart. Who the user is, is the host's own business: no appOS
+// LiveWorkers apart. Who the user is, is the host's own business: no Alto
 // account is involved.
 //
 // The host token stays in the shell. App frames never see it.
@@ -245,9 +245,9 @@ const MAX_METADATA = 16 * 1024;
 /**
  * Reads a host's authorization server metadata (RFC 8414) at
  * <origin>/.well-known/oauth-authorization-server: no credentials, no
- * redirects, 16 KB and 5 s at most. It is an appOS host when its issuer is
+ * redirects, 16 KB and 5 s at most. It is an Alto host when its issuer is
  * its own origin, it signs in on that origin, its token endpoint is the
- * appOS host's (<origin>/appos-host/v1/token), and it does codes, PKCE S256
+ * Alto host's (<origin>/appos-host/v1/token), and it does codes, PKCE S256
  * and DPoP ES256. Anything else is refused with a message for the user.
  */
 export async function discoverHost(origin: string, doFetch: typeof fetch = fetch): Promise<HostSignIn> {
@@ -263,7 +263,7 @@ export async function discoverHost(origin: string, doFetch: typeof fetch = fetch
       signal: AbortSignal.timeout(5_000),
     });
   } catch {
-    // A network error, an answer without CORS (a site that isn't an appOS host), or the browser refusing a host on the
+    // A network error, an answer without CORS (a site that isn't an Alto host), or the browser refusing a host on the
     // user's own network (Local Network Access): the page can't tell which.
     throw new HostError("no-host", `Couldn't reach ${host}'s sign-in. Check the address. If the host is on your own network, allow Alto to access it when your browser asks.`);
   }

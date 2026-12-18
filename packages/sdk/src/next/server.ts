@@ -1,4 +1,4 @@
-// `next/server` for route handlers built for appOS: NextRequest and
+// `next/server` for route handlers built for Alto: NextRequest and
 // NextResponse over the web's Request and Response, which is all they add
 // for a route handler. Middleware-only parts (next(), rewrite()) throw.
 
@@ -21,7 +21,7 @@ export class NextRequest extends Request {
 }
 
 function unsupported(what: string): never {
-  throw new Error(`NextResponse.${what}() is middleware-only, and appOS doesn't run middleware yet.`);
+  throw new Error(`NextResponse.${what}() is middleware-only, and Alto doesn't run middleware yet.`);
 }
 
 export class NextResponse extends Response {

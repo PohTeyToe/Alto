@@ -1,4 +1,4 @@
-// Signing and reading signed appOS bundles (sections.ts has the format, AUI-846): a .wbn whose signature section
+// Signing and reading signed Alto bundles (sections.ts has the format, AUI-846): a .wbn whose signature section
 // signs its build hash. Verification uses only WebCrypto, so the sandbox runs it in the browser.
 import { equal, hex, sha512 } from "./digest.ts";
 import { formatKey, parseMultikey, toMultikey, type PublicKey } from "./keys.ts";
@@ -19,7 +19,7 @@ interface BundleSignature {
   signature: Uint8Array;
 }
 
-/** An appOS bundle's head as parseSignedBundle reads it: sections.ts's, and the files it read to find the manifest. */
+/** An Alto bundle's head as parseSignedBundle reads it: sections.ts's, and the files it read to find the manifest. */
 export interface AppHead extends AppBundleHead {
   /** The responses read (the primary page, the manifest), each checked against its hash, by index position. */
   read: Map<number, DecodedResponse>;
@@ -40,7 +40,7 @@ export interface SignedBundle {
   app: AppHead;
 }
 
-/** True if the bytes are a signed appOS bundle: one with a signature section (from its first bytes). */
+/** True if the bytes are a signed Alto bundle: one with a signature section (from its first bytes). */
 export function isSigned(bytes: Uint8Array): boolean {
   return !!sectionNames(bytes)?.includes("signature");
 }
@@ -52,7 +52,7 @@ export function isWebBundle(bytes: Uint8Array): boolean {
 }
 
 /**
- * An appOS bundle's head, and its manifest: read from the primary page and the manifest, each checked against its
+ * An Alto bundle's head, and its manifest: read from the primary page and the manifest, each checked against its
  * hash. Throws a truncated FormatError (with `need`) when the bytes end before them.
  */
 export function parseAppHead(bytes: Uint8Array): AppHead {
@@ -153,7 +153,7 @@ export function webCryptoSigner(privateKey: CryptoKey, publicRaw: Uint8Array): S
 }
 
 /**
- * `bytes` as an unsigned appOS bundle: one already (its signatures dropped), or any other b2 .wbn written again with
+ * `bytes` as an unsigned Alto bundle: one already (its signatures dropped), or any other b2 .wbn written again with
  * the same files, in the same order, and an integrity section.
  */
 export function toAppBundle(bytes: Uint8Array): Uint8Array {
@@ -162,7 +162,7 @@ export function toAppBundle(bytes: Uint8Array): Uint8Array {
   return parseAppBundle(wbn) ? wbn : rewritten(wbn);
 }
 
-/** A b2 bundle written again as an appOS bundle, its files in the same order, `body` changing some, `added` after them. */
+/** A b2 bundle written again as an Alto bundle, its files in the same order, `body` changing some, `added` after them. */
 function rewritten(wbn: Uint8Array, body: (path: string, bytes: Uint8Array) => Uint8Array = (_, b) => b, added: Exchange[] = []): Uint8Array {
   const exchanges = [...readWbn(wbn).responses]
     .sort((a, b) => a.offset - b.offset)
@@ -180,9 +180,9 @@ function sectionPrimary(wbn: Uint8Array): string | undefined {
 }
 
 /**
- * An unsigned appOS bundle that names `did` in its manifest's alto.did: its manifest file written again, or, for a
+ * An unsigned Alto bundle that names `did` in its manifest's alto.did: its manifest file written again, or, for a
  * bundle with none (a .wbn from another tool), a manifest added, named for the page's <title>, and linked from its
- * primary page, as the web finds a manifest. An appOS bundle names its app nowhere else.
+ * primary page, as the web finds a manifest. An Alto bundle names its app nowhere else.
  */
 function namedAs(unsigned: Uint8Array, primaryPath: string, did: string): Uint8Array {
   const read = readWbn(unsigned);
@@ -208,14 +208,14 @@ function namedAs(unsigned: Uint8Array, primaryPath: string, did: string): Uint8A
   return rewritten(unsigned, (p, b) => (pages.has(p) ? linked : b), [manifest]);
 }
 
-/** `bytes` as an unsigned appOS bundle whose manifest names `did` (alto.did), whatever it named before. */
+/** `bytes` as an unsigned Alto bundle whose manifest names `did` (alto.did), whatever it named before. */
 export function namedBundle(bytes: Uint8Array, did: string): Uint8Array {
   const unsigned = toAppBundle(bytes);
   return namedAs(unsigned, parseAppHead(unsigned).primaryPath, did);
 }
 
 /**
- * Signs `bytes` (an appOS bundle, a .wbn, or a signed bundle's contents) as an appOS bundle signed by `signers`, as
+ * Signs `bytes` (an Alto bundle, a .wbn, or a signed bundle's contents) as an Alto bundle signed by `signers`, as
  * `did`: the bundle names who it is in its manifest's alto.did, so a manifest without one gets it here (namedAs), and
  * one naming another DID is refused. A file of any size is hashed whole; a reader downloads it whole.
  */

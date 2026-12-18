@@ -52,8 +52,8 @@ const PANES: { id: SettingsPane; title: string; icon: IconName }[] = [
 ];
 
 /**
- * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how appOS looks, roles, connections, what each app
- * may use, and the accounts appOS is signed in to. Layout opens it at a pane (openSettings, src/lib/sandbox.ts).
+ * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how Alto looks, roles, connections, what each app
+ * may use, and the accounts Alto is signed in to. Layout opens it at a pane (openSettings, src/lib/sandbox.ts).
  */
 export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; onPane: (pane: SettingsPane) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -288,12 +288,12 @@ function AiSection() {
   );
 }
 
-/** Where Settings offers AI Gateway, appOS's own AI gateway app, when no installed app can hold the role. */
+/** Where Settings offers AI Gateway, Alto's own AI gateway app, when no installed app can hold the role. */
 const AI_GATEWAY_INSTALL = "/?install=/apps/aigateway/aigateway.wbn";
 
 /**
  * Roles (src/lib/roles.ts): for each OS role, the app that holds it for this person, changed here and nowhere else.
- * The list offers installed apps that declare the role, and of those only the ones appOS lists for it. Signed in only: the account keeps the choice, and the cloud sends each call to the holder.
+ * The list offers installed apps that declare the role, and of those only the ones Alto lists for it. Signed in only: the account keeps the choice, and the cloud sends each call to the holder.
  */
 function RolesSection() {
   const account = useAccount();
@@ -368,8 +368,8 @@ function RolesSection() {
 }
 
 /**
- * A provider's connection (apps/examples/gallery/docs/01-spec/10-connections.md): connected once, in the appOS account. Apps that declare it then
- * ask to use it; appOS makes their calls and they never see the sign-in. The provider sends the browser back to
+ * A provider's connection (apps/examples/gallery/docs/01-spec/10-connections.md): connected once, in the Alto account. Apps that declare it then
+ * ask to use it; Alto makes their calls and they never see the sign-in. The provider sends the browser back to
  * /settings/<id>, where Layout opens Settings at Connections and this finishes the sign-in.
  */
 function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; title: string; hint: string; /** Connect takes the account's handle. */ handle?: boolean }) {
@@ -463,7 +463,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
 }
 
 /**
- * Connections (apps/examples/gallery/docs/01-spec/10-connections.md): the servers the person connected for an app in appOS's own dialog, each
+ * Connections (apps/examples/gallery/docs/01-spec/10-connections.md): the servers the person connected for an app in Alto's own dialog, each
  * with the app it is for. Remove forgets its key or sign-in at once: the app's next call through it fails.
  */
 function ConnectionsSection() {

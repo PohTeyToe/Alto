@@ -1,4 +1,4 @@
-// apposd: an appOS host (appOS spec 08-live-workers.md, "Other hosts") for one owner's own machine. It answers the
+// apposd: an Alto host (Alto spec 08-live-workers.md, "Other hosts") for one owner's own machine. It answers the
 // shell's appos-host/v1 wire: its own sign-in (signin.ts), the builds it keeps (bundles.ts), and each LiveWorker file,
 // which runs in a Pinboard instance with a walled box of its own (files.ts).
 import { randomBytes } from "node:crypto";
@@ -44,7 +44,7 @@ export interface ApposdOptions {
   dataDir: string;
   /** The origin shells reach this host at: https://<host> (http only for localhost or 127.0.0.1). */
   origin: string;
-  /** Says it's a server that stays up (appos_always_on): appOS's New counts it as one. */
+  /** Says it's a server that stays up (appos_always_on): Alto's New counts it as one. */
   alwaysOn?: boolean;
   /** Says it's on the owner's own network (appos_local_network): its apps' frames get the local network. */
   localNetwork?: boolean;
@@ -85,11 +85,11 @@ export async function createApposd(options: ApposdOptions) {
   const origin = hostOrigin(options.origin);
   if (!origin || origin !== options.origin)
     throw new Error(`The host's origin is https://<host> with nothing after it (http only for localhost or 127.0.0.1), not ${options.origin}.`);
-  // appOS's shell frames a host's broker page from https only on the default port (its CSP: https://*/dbat/frame), so
+  // Alto's shell frames a host's broker page from https only on the default port (its CSP: https://*/dbat/frame), so
   // on any other port an app's page gets no token and says the host can't be reached.
   if (origin.startsWith("https:") && new URL(origin).port !== "")
     throw new Error(
-      `appOS's shell opens a host's /dbat/frame only on https's port 443, so apps would get no token from ${origin}. Serve apposd on 443 (\`tailscale serve --bg 8787\`, or your proxy on 443) and pass --origin without a port.`,
+      `Alto's shell opens a host's /dbat/frame only on https's port 443, so apps would get no token from ${origin}. Serve apposd on 443 (\`tailscale serve --bg 8787\`, or your proxy on 443) and pass --origin without a port.`,
     );
   // Pinboard's createSandbox checks them, at startup in apposd start's checkBoxes and at every box's start.
   const limits: BoxLimits = {
@@ -214,7 +214,7 @@ export async function createApposd(options: ApposdOptions) {
       hash !== current.ran &&
       (!ran || releaseLess(releaseOf(build.record), releaseOf(ran.record)))
     )
-      return fail(409, "build-gone", "This file ran a newer build of the app than this one, and its build's files are gone from this host. Open it from an appOS that runs that build; it sends the build again.", { hash: file.build });
+      return fail(409, "build-gone", "This file ran a newer build of the app than this one, and its build's files are gone from this host. Open it from an Alto that runs that build; it sends the build again.", { hash: file.build });
     store.setBuild(file.id, hash, now());
     return undefined;
   }
@@ -381,10 +381,10 @@ export async function createApposd(options: ApposdOptions) {
     seen.add(claims.origin);
     const path = new URL(request.url).pathname.slice(APP_API.length);
     if (shellOnlyCall(path, request.method))
-      return answer(fail(403, "shell-only", "Only appOS itself deletes, restores and shares files, opens them to the web and manages their agents."));
+      return answer(fail(403, "shell-only", "Only Alto itself deletes, restores and shares files, opens them to the web and manages their agents."));
     const segments = path.slice(1).split("/");
     if (segments[0] !== "actor" || segments.length < 3) return answer(fail(404, "not-found", "This host answers an app's own calls to its files only."));
-    // The full id, host part included (the app names the file as appOS does): this host's files only.
+    // The full id, host part included (the app names the file as Alto does): this host's files only.
     let ref: ReturnType<typeof parseLiveWorkerId>;
     try {
       ref = parseLiveWorkerId(decodeURIComponent(segments[1]!));
@@ -606,12 +606,12 @@ function statusPage(store: Store, origin: string, signedIn: boolean): Response {
       h1 { font-size: 22px; font-weight: 300; margin: 12px 0; } p { color: #b7b7b7; } code { font-family: ui-monospace, Menlo, monospace; color: #ededed; }
       button { height: 44px; padding: 0 16px; border-radius: 4px; font: inherit; cursor: pointer; background: transparent; color: #ededed; border: 1px solid rgb(255 255 255 / 0.18); }
       button:hover { background: rgb(255 255 255 / 0.06); } button:focus-visible { outline: 2px solid #ededed; outline-offset: 2px; }
-    </style></head><body><main><p class="label">apposd / ${esc(host)}</p><h1>An appOS host is running here.</h1>
-    <p>In appOS, open Manage accounts, choose Add account, then Custom, and type <code>${esc(origin)}</code>. You'll approve it here with this host's password.</p>
+    </style></head><body><main><p class="label">apposd / ${esc(host)}</p><h1>An Alto host is running here.</h1>
+    <p>In Alto, open Manage accounts, choose Add account, then Custom, and type <code>${esc(origin)}</code>. You'll approve it here with this host's password.</p>
     <p>${files} live file${files === 1 ? "" : "s"}.</p>
     ${
       signedIn
-        ? `<p>You're signed in on this host's pages, so apps you open in appOS get their tokens from here.</p><form method="post" action="/logout"><button type="submit">Sign out here</button></form>`
+        ? `<p>You're signed in on this host's pages, so apps you open in Alto get their tokens from here.</p><form method="post" action="/logout"><button type="submit">Sign out here</button></form>`
         : ""
     }</main></body></html>`,
     {

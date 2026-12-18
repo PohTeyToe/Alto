@@ -44,7 +44,7 @@ export interface Opened {
 
 /** The source this file shows: its LiveWorker's, a URL it keeps, else the first host source there is. */
 export async function openSource(): Promise<Opened> {
-  // Outside appOS there is no file; a lookup that failed inside it is asked again, and a second failure shows, rather
+  // Outside Alto there is no file; a lookup that failed inside it is asked again, and a second failure shows, rather
   // than this file showing (and keeping its URL as) the primary file's source.
   const liveFile = await alto.liveFile().catch((e: unknown) => (e instanceof CloudError && e.code === "no-shell" ? undefined : alto.liveFile()));
   const key = keyFor(liveFile && !liveFile.primary ? liveFile.id : undefined);

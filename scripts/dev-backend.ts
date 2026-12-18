@@ -1,4 +1,4 @@
-// The dev server's backend: the dashboard Worker (workers/dashboard/worker.ts) and appOS's cloud
+// The dev server's backend: the dashboard Worker (workers/dashboard/worker.ts) and Alto's cloud
 // (workers/cloud/worker.ts), each in its own `wrangler dev` (workerd, local Durable Objects and R2 under .wrangler/),
 // started with `pnpm dev`. Vite passes them what the deployed worker answers itself: /api/* (sign-in and the cloud),
 // DBAT (/dbat/*) and host-owned sign-in (/dbcr/*).
@@ -66,7 +66,7 @@ export function devBackend(): Plugin {
       const stop = () => children.forEach((c) => c.kill());
       server.httpServer?.on("close", stop);
       process.once("exit", stop);
-      console.log(`  appOS signs in through ${issuer}`);
+      console.log(`  Alto signs in through ${issuer}`);
     },
   };
 }

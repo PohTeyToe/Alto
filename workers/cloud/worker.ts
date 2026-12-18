@@ -1,4 +1,4 @@
-// appOS cloud: runs app backends that signed bundles carry, one supervised
+// Alto cloud: runs app backends that signed bundles carry, one supervised
 // instance per LiveWorker, each with its own SQLite.
 //
 // The worker has no public route. Two callers reach it over service bindings:
@@ -89,10 +89,10 @@ export interface Env {
    * (workers/cloud/ai-keys.ts). Replacing it makes both unreadable.
    */
   APPOS_AI_KEYS_SECRET?: string;
-  /** appOS's GitHub App (workers/cloud/github.ts): client id and secret, Worker secrets. Without them GitHub is off. */
+  /** Alto's GitHub App (workers/cloud/github.ts): client id and secret, Worker secrets. Without them GitHub is off. */
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
-  /** appOS's GitHub App's slug, for Settings' install link: a Worker secret, so a deploy's vars block leaves it. */
+  /** Alto's GitHub App's slug, for Settings' install link: a Worker secret, so a deploy's vars block leaves it. */
   GITHUB_APP_SLUG?: string;
   /**
    * The hosted dashboard's origins, space separated (appos, and app-os, whose folders builds still name). Their
@@ -106,7 +106,7 @@ export interface Env {
   /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.alto.host.call("mint", …). */
   MINT_APP?: string;
   /**
-   * Secret: appOS's VAPID key, a P-256 private key as a JWK, which signs every web push (workers/cloud/push.ts).
+   * Secret: Alto's VAPID key, a P-256 private key as a JWK, which signs every web push (workers/cloud/push.ts).
    * `node scripts/vapid-key.mjs` makes one. Unset: notices stay in the Inbox and nothing is pushed.
    */
   APPOS_VAPID_KEY?: string;
@@ -661,7 +661,7 @@ export class Workspace extends DurableObject<Env> {
   }
 
   /**
-   * Which app holds each of this person's OS roles (none: the built-in one; roles.ts). A holder appOS doesn't list,
+   * Which app holds each of this person's OS roles (none: the built-in one; roles.ts). A holder Alto doesn't list,
    * picked while it had a developer mode, reads as none; its row and the old "roles-dev" flag stay as they are.
    */
   roles(): RolesState {
@@ -677,7 +677,7 @@ export class Workspace extends DurableObject<Env> {
   }
 }
 
-/** What appOS shows of a person besides their id: a display name and an avatar URL. Never an email. */
+/** What Alto shows of a person besides their id: a display name and an avatar URL. Never an email. */
 export interface Profile {
   name?: string;
   image?: string;
@@ -729,8 +729,8 @@ export function aiBudget(exports: any, user: string, app: string, waitUntil: (p:
 
 /**
  * globalOutbound for app code: https to the hosts its alto.network lists, or to any public host ("public").
- * An app server's (props.user, the signed-in caller) also reaches appOS's AI gateway: requests to
- * the Vercel AI Gateway host with appOS's key (workers/cloud/ai.ts), unless its build's alto.apis (props.apis) leaves
+ * An app server's (props.user, the signed-in caller) also reaches Alto's AI gateway: requests to
+ * the Vercel AI Gateway host with Alto's key (workers/cloud/ai.ts), unless its build's alto.apis (props.apis) leaves
  * out "ai": a ceiling the shell keeps for the page too, refused here before any grant or role is read.
  */
 export class Gateway extends WorkerEntrypoint<Env> {
@@ -758,7 +758,7 @@ export class Gateway extends WorkerEntrypoint<Env> {
       return res;
     }
     // The rules (workers/cloud/egress.ts): a listed host, or any for "public"; never the platform, a private name, or a
-    // name that resolves to a private address. Backends reach appOS services only through env.alto (bindings).
+    // name that resolves to a private address. Backends reach Alto services only through env.alto (bindings).
     const verdict = await checkEgress(url, allow);
     if (!verdict.ok) {
       log("egress-blocked", { app, host: url.hostname, why: verdict.reason });
@@ -930,7 +930,7 @@ export function safeDecode(s: string): string {
 
 /**
  * A request's headers as app code may see them: no cookie, nothing the platform sets (x-appos-*), and no
- * Authorization unless `authorization` (the open web's own: a caller's credential for the app, not appOS's).
+ * Authorization unless `authorization` (the open web's own: a caller's credential for the app, not Alto's).
  */
 export function appHeaders(from: Headers, keep: { authorization?: boolean } = {}): Headers {
   const headers = new Headers();

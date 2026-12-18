@@ -6,7 +6,7 @@ import { createTools, toolList } from "../lib/tools";
 import { registerWebMcpTools } from "../lib/webmcp";
 
 /**
- * Offers the appOS tools to agents: over WebMCP when the browser has it, and
+ * Offers the Alto tools to agents: over WebMCP when the browser has it, and
  * through the dev relay (for `alto push` and MCP clients) when the dev
  * server runs one. Shows a toast when a pushed app arrives.
  */

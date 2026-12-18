@@ -113,7 +113,7 @@ export function Layout() {
       window.removeEventListener(OPEN_SHARE, share);
     };
   }, [navigate]);
-  // A tap on a pushed notice while appOS is open (src/sw.js): what it opens, opens here.
+  // A tap on a pushed notice while Alto is open (src/sw.js): what it opens, opens here.
   useEffect(() => {
     const sw = navigator.serviceWorker;
     if (!sw) return;

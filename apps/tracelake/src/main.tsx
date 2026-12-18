@@ -4,7 +4,7 @@
 // read is always made by the newest converter from the bytes the agent wrote. Sub-agents' logs load when opened.
 // Drawn with appos-ui; a session (viewer.tsx) with atif-ui.
 //
-// Where the page is: / the sessions, /s/<machine>/<agent>/<session> one session. Real paths, so appOS's address bar
+// Where the page is: / the sessions, /s/<machine>/<agent>/<session> one session. Real paths, so Alto's address bar
 // shows them and a reload or a copied link lands on the same session.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker, type LiveWorkerInfo } from "@alto-os/sdk";
@@ -270,7 +270,7 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file appOS opened the app on, or the person's home file. */
+/** The file Alto opened the app on, or the person's home file. */
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {

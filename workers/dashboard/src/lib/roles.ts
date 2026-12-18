@@ -3,10 +3,10 @@
 //
 // - An app says it can fill a role in its signed manifest: "alto": { "roles": ["ai-gateway"] }. Saying so grants
 //   nothing.
-// - One app holds each role per person, or none, and then appOS's built-in one serves it. The person picks it in
-//   appOS's Settings, under Roles, and nowhere else: no app can ask for a role or prompt for one.
+// - One app holds each role per person, or none, and then Alto's built-in one serves it. The person picks it in
+//   Alto's Settings, under Roles, and nowhere else: no app can ask for a role or prompt for one.
 // - Only the apps ROLE_APPS lists for a role, by their exact DID, may hold it. A holder it doesn't list (one picked
-//   while appOS had a developer mode) reads as none: appOS's own serves the role.
+//   while Alto had a developer mode) reads as none: Alto's own serves the role.
 //
 // "ai-gateway": the app that serves other apps' AI calls with the person's provider keys. The host sends it each call
 // in the AI SDK gateway's wire protocol (workers/cloud/ai.ts), with the calling app's identity, which the host proves
@@ -27,7 +27,7 @@ export const isRole = (v: unknown): v is RoleName => typeof v === "string" && Ob
 
 /**
  * The first-party apps that may hold each role, by exact DID. Not a prefix: Mint gives every
- * store's apps DIDs on appOS's own host (did:web:<host>:mint:<store>:<app>), so a host prefix would let any Mint
+ * store's apps DIDs on Alto's own host (did:web:<host>:mint:<store>:<app>), so a host prefix would let any Mint
  * publisher's app hold a role, and an AI gateway sees every app's prompts.
  */
 export const ROLE_APPS: Record<RoleName, readonly string[]> = {
@@ -39,7 +39,7 @@ export function mayHoldRole(role: RoleName, did: string): boolean {
   return ROLE_APPS[role].includes(did);
 }
 
-/** The holders as stored, but only the ones that may hold their role: any other reads as unset (appOS's own). */
+/** The holders as stored, but only the ones that may hold their role: any other reads as unset (Alto's own). */
 export function listedHolders(stored: unknown): RolesState["holders"] {
   const out: RolesState["holders"] = {};
   if (!stored || typeof stored !== "object") return out;
@@ -47,7 +47,7 @@ export function listedHolders(stored: unknown): RolesState["holders"] {
   return out;
 }
 
-/** alto.roles: the roles it names that appOS knows, once each; anything else is ignored (a newer appOS may know it). */
+/** alto.roles: the roles it names that Alto knows, once each; anything else is ignored (a newer Alto may know it). */
 export function parseRoles(v: unknown): RoleName[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = [...new Set(v.filter(isRole))];

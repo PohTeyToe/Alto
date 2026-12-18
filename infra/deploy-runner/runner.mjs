@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// appOS's deploy runner (README.md): deploys main on every push, from one warm machine.
+// Alto's deploy runner (README.md): deploys main on every push, from one warm machine.
 //
 // A push reaches it from the relay Worker (relay/worker.ts) over a WebSocket, or as a GitHub webhook POSTed straight
 // to /github; either way its signature is checked here. A push marks main dirty: when no deploy is running one starts,
@@ -10,9 +10,9 @@
 // the commit's own scripts/deploy.mjs build, sign and deploy. It deploys
 // newest-wins: main having moved meanwhile, or a newer commit being live, stops it. Every command has a time limit.
 //
-// A push from this Mac starts sooner: appOS's pre-push hook (scripts/pre-push.sh) POSTs the commit to /prepush as git
+// A push from this Mac starts sooner: Alto's pre-push hook (scripts/pre-push.sh) POSTs the commit to /prepush as git
 // starts sending it. Nothing of it is fetched until GitHub says main is that commit, by its push event or an ls-remote
-// every 300 ms, whichever comes first: then it's fetched from the Mac's appOS clone (its .git mounted read-only at
+// every 300 ms, whichever comes first: then it's fetched from the Mac's Alto clone (its .git mounted read-only at
 // /host/appos.git: builder worktrees share its objects), checked out, installed, built, signed and deployed as any
 // push is, without the push event's ~1.5 s or a fetch from GitHub. A push GitHub refused, or main moving to another
 // commit, drops it within 20 s, none of it having run. A commit that isn't in that clone waits for its push event.
@@ -557,8 +557,8 @@ const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
 
 // ---- GitHub: each deploy as a check run named "Deploy" on its commit, from GitHub having the push (its pushed_at, or
 // a pre-push's confirmation) to live. Posted as a GitHub App (github_app_id and
-// github_app_key in /run/secrets; the App needs Checks: write on appOS), with a token of checks: write alone.
-// By GitHub's id, which a rename (appOS to alto) keeps: the token, the installation and the checks never name the repo.
+// github_app_key in /run/secrets; the App needs Checks: write on Alto), with a token of checks: write alone.
+// By GitHub's id, which a rename (Alto to alto) keeps: the token, the installation and the checks never name the repo.
 const GITHUB_REPO_ID = 1459748389;
 const LIVE_URL = "https://appos.assistant-ui.workers.dev";
 const appId = secret("github_app_id");
@@ -577,7 +577,7 @@ async function github(path, { method = "GET", body, token } = {}) {
   return answer;
 }
 
-/** An installation token for appOS that can write checks and nothing else, kept until 5 minutes before it ends. */
+/** An installation token for Alto that can write checks and nothing else, kept until 5 minutes before it ends. */
 async function checksToken() {
   if (appToken && appToken.until > Date.now()) return appToken.token;
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");

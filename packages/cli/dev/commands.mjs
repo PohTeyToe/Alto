@@ -1,12 +1,12 @@
 // The Alto CLI's developer commands (`alto push`, `alto dev`, `alto publish` and the rest: usage() below,
-// `alto push --help`, the one list of them and their flags): sign apps and send them to a running appOS. The CLI runs
-// them through src/dev-tool.ts, which says whose copy runs: in an appOS checkout this file from source, with the app's
+// `alto push --help`, the one list of them and their flags): sign apps and send them to a running Alto. The CLI runs
+// them through src/dev-tool.ts, which says whose copy runs: in an Alto checkout this file from source, with the app's
 // own signing code (workers/dashboard/src/lib/swbn). Machines without this repo get the whole CLI as one file with that
 // code built in and no dependencies (scripts/cli-bundle.ts):
 //   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o appos.mjs && node appos.mjs push .
 //
 // A folder is built first if it has a package.json "build" script (or a
-// vite.config.* when run from the appOS repo), then dist/ (or build/, out/,
+// vite.config.* when run from the Alto repo), then dist/ (or build/, out/,
 // or the folder itself) is packed into a .wbn and signed in its own sections (swbn/integrity.ts signBundle).
 // An app's identity is a DID: the key's own did:key by default, or a
 // did:web / did:plc whose DID document lists the key. `push` signs with a
@@ -42,8 +42,8 @@ import { SignedOut } from "../src/auth.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
 /**
- * The appOS repo these commands look in for .appos-token, its Vite and its Next adapter, as scripts/appos.mjs's
- * `resolve(here, "..")` did before they moved here. Run from source (an appOS checkout, or the bakeoff kit that has the
+ * The Alto repo these commands look in for .appos-token, its Vite and its Next adapter, as scripts/appos.mjs's
+ * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout, or the bakeoff kit that has the
  * repo's layout), this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
  * one-file CLI (the dev server's /__appos/cli.mjs, an install's dev-tool/appos.mjs), it is the folder above that file's,
  * as it was for that file before: never the folder that holds the install. Where it holds no repo, nothing is found
@@ -58,7 +58,7 @@ const repo = (() => {
 const typedIn = process.env.INIT_CWD ?? process.cwd();
 /** A path argument, as typed in that folder. */
 const pathArg = (path) => resolve(typedIn, path);
-/** What `--version` printed when these commands were a script of their own (scripts/appos.mjs): appOS's version. */
+/** What `--version` printed when these commands were a script of their own (scripts/appos.mjs): Alto's version. */
 const CLI_VERSION = "0.0.1";
 
 const USAGE =
@@ -66,7 +66,7 @@ const USAGE =
   "  alto push <dir|file.wbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
   "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
   "  alto dev <dir> [--name <slot>] [--url <appos-url>] [--token <token>] [--no-build] [--no-open]\n" +
-  "             push, open it in appOS, then rebuild and push again on every change; a manifest's did:web or\n" +
+  "             push, open it in Alto, then rebuild and push again on every change; a manifest's did:web or\n" +
   "             did:plc runs there as the dev key's did:key\n" +
   "  alto sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]\n" +
   "             --build: the build, for a manifest with no alto.build and no update feed\n" +
@@ -81,18 +81,18 @@ const USAGE =
   "  alto promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
   "  alto keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
   "  alto origin <did> --parent <origin> [--sandbox <origin template>]\n" +
-  "             the app's origin in the page at <origin> that embeds it. A page that adds a salt (appOS does)\n" +
-  "             runs it on an origin only it knows: in appOS, App info shows it\n" +
-  "  alto secrets <dir> [--key <keyfile> | --mint <origin>] [--did <did>] [--env <file>] [--cloud <appOS origin>]\n" +
-  "             the app's server env (not NEXT_PUBLIC_*), for its server Worker and LiveWorkers in the appOS\n" +
+  "             the app's origin in the page at <origin> that embeds it. A page that adds a salt (Alto does)\n" +
+  "             runs it on an origin only it knows: in Alto, App info shows it\n" +
+  "  alto secrets <dir> [--key <keyfile> | --mint <origin>] [--did <did>] [--env <file>] [--cloud <Alto origin>]\n" +
+  "             the app's server env (not NEXT_PUBLIC_*), for its server Worker and LiveWorkers in the Alto\n" +
   "             cloud: a Next app's .env files, else <dir>/.env; --env <file> (relative to <dir>) reads only that file; without --key, Mint signs their digest\n" +
-  "             with the key it holds for the app (alto login): the appOS cloud's, or --mint's for another host\n" +
-  "  alto git-setup [<appOS origin>]\n" +
-  "             git signs in to appOS's files (git clone <appOS>/<handle>/<name>.git) through alto git-credential\n" +
-  "  alto git-credential --origin <appOS origin> <get|store|erase>\n" +
+  "             with the key it holds for the app (alto login): the Alto cloud's, or --mint's for another host\n" +
+  "  alto git-setup [<Alto origin>]\n" +
+  "             git signs in to Alto's files (git clone <Alto>/<handle>/<name>.git) through alto git-credential\n" +
+  "  alto git-credential --origin <Alto origin> <get|store|erase>\n" +
   "             git's credential helper (git runs it)\n" +
   "  alto --version\n" +
-  "  token: --token, $APPOS_TOKEN, or a .appos-token file in the appOS repo or this folder\n" +
+  "  token: --token, $APPOS_TOKEN, or a .appos-token file in the Alto repo or this folder\n" +
   "  url:   --url, $APPOS_URL, default http://localhost:10031\n" +
   "  cloud: secrets' --cloud or git-setup's origin, else $APPOS_SITE, else https://appos.assistant-ui.workers.dev\n" +
   "  APPOS_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
@@ -160,7 +160,7 @@ function findToken(flag) {
     const f = join(dir, ".appos-token");
     if (existsSync(f)) return readFileSync(f, "utf8").trim();
   }
-  die("No token. Pass --token, set APPOS_TOKEN, or put it in .appos-token in this folder (appOS's dev server writes one at its repo's root).");
+  die("No token. Pass --token, set APPOS_TOKEN, or put it in .appos-token in this folder (Alto's dev server writes one at its repo's root).");
 }
 
 function run(cmd, args, cwd, env) {
@@ -168,14 +168,14 @@ function run(cmd, args, cwd, env) {
   execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
 }
 
-/** A Next.js app: its build runs with appOS's adapter, which writes <distDir>/cache/appos/appos/. */
+/** A Next.js app: its build runs with Alto's adapter, which writes <distDir>/cache/appos/appos/. */
 function isNext(dir, pkg) {
   return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
 }
 
 let adapterPath;
 /**
- * @alto-os/sdk's Next.js adapter for the app in `dir`: in an appOS checkout, built from its source first (once a
+ * @alto-os/sdk's Next.js adapter for the app in `dir`: in an Alto checkout, built from its source first (once a
  * run), so it is never out of date; else (the CLI as installed) the app's own install of it.
  */
 function nextAdapter(dir) {
@@ -189,11 +189,11 @@ function nextAdapter(dir) {
   try {
     return createRequire(join(dir, "package.json")).resolve("@alto-os/sdk/next");
   } catch {
-    die(`${dir} has no @alto-os/sdk to build it for appOS with: add it (npm i -D @alto-os/sdk).`);
+    die(`${dir} has no @alto-os/sdk to build it for Alto with: add it (npm i -D @alto-os/sdk).`);
   }
 }
 
-/** The app folder the last Next build for appOS in `dir` named (node_modules/.appos/next.json), if it is still there. */
+/** The app folder the last Next build for Alto in `dir` named (node_modules/.appos/next.json), if it is still there. */
 function nextBuilt(dir) {
   try {
     const { app } = JSON.parse(readFileSync(join(dir, "node_modules/.appos/next.json"), "utf8"));
@@ -213,7 +213,7 @@ function build(dir) {
       const [cmd, ...args] = existsSync(bin) ? [bin, "build"] : ["npx", "next", "build"];
       // The adapter also packs the build; this CLI packs the folder it wrote itself, so that copy goes beside its note.
       run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(dir), APPOS_OUT: join(dir, "node_modules/.appos/next.wbn") });
-      return nextBuilt(dir) ?? die(`next build in ${dir} named no appOS app it wrote (node_modules/.appos/next.json).`);
+      return nextBuilt(dir) ?? die(`next build in ${dir} named no Alto app it wrote (node_modules/.appos/next.json).`);
     }
     if (pkg.scripts?.build) {
       const pm = existsSync(join(dir, "pnpm-lock.yaml"))
@@ -227,7 +227,7 @@ function build(dir) {
       return;
     }
   }
-  // Example apps in the appOS repo have a vite.config.ts and use the repo's Vite.
+  // Example apps in the Alto repo have a vite.config.ts and use the repo's Vite.
   const config = ["vite.config.ts", "vite.config.js", "vite.config.mjs"]
     .map((f) => join(dir, f))
     .find(existsSync);
@@ -239,7 +239,7 @@ function build(dir) {
 const BUILT = ["node_modules/.appos/dist", "dist", "build", "out"];
 
 /**
- * The built app in `dir`, or undefined: for a Next app, only the folder its last build for appOS named
+ * The built app in `dir`, or undefined: for a Next app, only the folder its last build for Alto named
  * (node_modules/.appos/next.json); else, of BUILT's folders with an index.html, the one with the file written last, the
  * last build's (an app that dropped the alto() plugin, or took it up, leaves the other behind). The one place a command
  * finds a build (appRoot, secrets).
@@ -277,7 +277,7 @@ function appRoot(dir) {
   const root = findBuilt(dir) ?? (existsSync(join(dir, "index.html")) ? dir : undefined);
   if (root && isSource(root)) die(`${join(root, "index.html")} loads unbuilt source (a .ts, .tsx or .jsx script): build the app first, or name its build's folder.`);
   if (root) return root;
-  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}; a Next app's build for appOS names its folder in node_modules/.appos/next.json).`);
+  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}; a Next app's build for Alto names its folder in node_modules/.appos/next.json).`);
 }
 
 function slotFor(dir, manifest) {
@@ -335,7 +335,7 @@ async function signBundle(wbn, privateKey, id) {
 function resolveDid(flag, privateKey, declared) {
   const own = didKeyFor(rawPublicKey(privateKey));
   if (flag && declared && flag !== declared) {
-    die(`The manifest's alto.did is ${declared} but --did is ${flag}; appOS refuses bundles where they differ.`);
+    die(`The manifest's alto.did is ${declared} but --did is ${flag}; Alto refuses bundles where they differ.`);
   }
   const did = flag ?? declared ?? own;
   if (!parseDid(did)) die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
@@ -371,7 +371,7 @@ function devKey(path, variant) {
 
 /**
  * The manifest of a .wbn, as { path, json }, or undefined: the file its primary page links (boot-manifest.ts
- * manifestPath), the only place appOS reads a new build's manifest from.
+ * manifestPath), the only place Alto reads a new build's manifest from.
  */
 function wbnManifest(wbn) {
   const wbnRead = readWbn(wbn);
@@ -390,7 +390,7 @@ function wbnManifest(wbn) {
 }
 
 /**
- * Refuses a manifest whose alto.build or alto.minimumBuild appOS would refuse (release.ts): before anything is
+ * Refuses a manifest whose alto.build or alto.minimumBuild Alto would refuse (release.ts): before anything is
  * signed, as the sandbox would after.
  */
 function checkBuilds(json, where) {
@@ -660,7 +660,7 @@ async function publish(target, opts) {
   writeFileSync(out, signed);
 
   list.versions = sortEntries([
-    // hash: the bundle's hash (verify.ts bundleHash), so the appOS cloud can use a copy it holds.
+    // hash: the bundle's hash (verify.ts bundleHash), so the Alto cloud can use a copy it holds.
     { version, build, src: file, hash: await innerHash(signed) },
     ...list.versions.filter((v) => !sameEntry(v, { version, build })),
   ]);
@@ -849,7 +849,7 @@ function keygen(target, opts) {
 
 /**
  * A did:web or did:plc document must be readable from a browser: the app's sandbox reads it there, straight from its
- * host, so no server of appOS's learns which app runs (workers/dashboard/src/lib/swbn/did-fetch.ts). Refuses a host that doesn't send
+ * host, so no server of Alto's learns which app runs (workers/dashboard/src/lib/swbn/did-fetch.ts). Refuses a host that doesn't send
  * the header; warns when nothing is served there yet. Returns the document's build floor (an AppOSUpdates entry's
  * minimumBuild, identity.ts buildFloorFromDidDocument), for checkDidFloor, and its feeds (updateFeedsFromDidDocument).
  */
@@ -865,7 +865,7 @@ async function checkDidCors(did) {
       signal: AbortSignal.timeout(10_000),
     });
   } catch (e) {
-    die(`Could not read ${parsed.url} (${e instanceof Error ? e.message : e}). appOS reads it from the browser: it must be reachable over https, with no redirects, and send\n\n  ${header}\n`);
+    die(`Could not read ${parsed.url} (${e instanceof Error ? e.message : e}). Alto reads it from the browser: it must be reachable over https, with no redirects, and send\n\n  ${header}\n`);
   }
   if (res.status === 404) {
     await res.body?.cancel().catch(() => {});
@@ -900,18 +900,18 @@ async function origin(did, opts) {
     die("appos origin needs --parent <origin>: an app runs on an origin made for the page around it (https://example.com).");
   }
   console.log(template.replace("{key}", await labelIn(did, parent)));
-  // A page that brings a salt (appOS does) runs it on labelInSalted(did, parent, salt): only that page knows it.
-  console.error(`That is the app's origin inside ${parent}. A page with a salt (appOS) runs it on an origin only it knows: App info shows it.`);
+  // A page that brings a salt (Alto does) runs it on labelInSalted(did, parent, salt): only that page knows it.
+  console.error(`That is the app's origin inside ${parent}. A page with a salt (Alto) runs it on an origin only it knows: App info shows it.`);
 }
 
-/** Uploads a bundle to appOS's relay. Returns the HTTP status and its JSON. */
+/** Uploads a bundle to Alto's relay. Returns the HTTP status and its JSON. */
 async function upload(bytes, slot, opts, { dev = false } = {}) {
   const url = appUrl(opts);
   const res = await fetch(`${url}/__appos/push?slot=${encodeURIComponent(slot)}${dev ? "&dev=1" : ""}`, {
     method: "POST",
     headers: { authorization: `Bearer ${findToken(opts.token)}`, "content-type": "application/webbundle" },
     body: bytes,
-  }).catch((e) => die(`Could not reach appOS at ${url}: ${e.cause?.message ?? e.message}`));
+  }).catch((e) => die(`Could not reach Alto at ${url}: ${e.cause?.message ?? e.message}`));
   const text = await res.text();
   let out;
   try {
@@ -919,7 +919,7 @@ async function upload(bytes, slot, opts, { dev = false } = {}) {
   } catch {
     out = { message: text };
   }
-  if (res.status !== 200 && res.status !== 202) die(`appOS: ${res.status} ${out.message ?? out.error ?? text}`);
+  if (res.status !== 200 && res.status !== 202) die(`Alto: ${res.status} ${out.message ?? out.error ?? text}`);
   return { status: res.status, out };
 }
 
@@ -1006,7 +1006,7 @@ function coalesce(task, ms) {
   return { trigger, cancel: () => clearTimeout(timer) };
 }
 
-/** Calls an appOS tool over MCP (it runs in the newest dashboard tab). */
+/** Calls an Alto tool over MCP (it runs in the newest dashboard tab). */
 async function callTool(name, args, opts) {
   const res = await fetch(`${appUrl(opts)}/__appos/mcp`, {
     method: "POST",
@@ -1044,7 +1044,7 @@ async function dev(target, opts) {
   /** Opens the app in a tab of the newest dashboard, or the dashboard in a browser. */
   const open = async (appId) => {
     opened = true;
-    if (await callTool("open_app", { appId }, opts)) console.log("Opened it in appOS.");
+    if (await callTool("open_app", { appId }, opts)) console.log("Opened it in Alto.");
     else openInBrowser(`${url}/apps/${appId}`);
   };
 
@@ -1072,7 +1072,7 @@ async function dev(target, opts) {
       const bytes = await signFor(dir, wbn, declared, opts, "-dev");
       let { status, out } = await upload(bytes, slot, opts, { dev: true });
       if (status === 202 && !opened) {
-        // No appOS tab is open: open one, wait for it, then push again.
+        // No Alto tab is open: open one, wait for it, then push again.
         console.log(`${out.message} Opening ${url} …`);
         openInBrowser(`${url}/`);
         for (let i = 0; i < 120 && !(await callTool("list_apps", {}, opts)); i++) await sleep(500);
@@ -1088,9 +1088,9 @@ async function dev(target, opts) {
       );
       if (!opened) await open(out.appId);
     } catch (error) {
-      // Build or push failed: appOS keeps the last good version.
+      // Build or push failed: Alto keeps the last good version.
       console.error(`\nNot pushed: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
-      console.error("appOS keeps the last good version. Watching for changes…");
+      console.error("Alto keeps the last good version. Watching for changes…");
     }
   };
 
@@ -1167,7 +1167,7 @@ function dotenv(file) {
 /**
  * Uploads the app server's env (workers/cloud/secrets.ts): their JSON, and a payload naming its SHA-256 signed with the
  * app's key: --key's, else the one Mint holds for the app (it sees the digest, never a value), signed in as for `pnpm app
- * publish` (alto login, or MINT_TOKEN). That Mint is --mint's, else the cloud's own when they go to the appOS cloud;
+ * publish` (alto login, or MINT_TOKEN). That Mint is --mint's, else the cloud's own when they go to the Alto cloud;
  * for any other host (a personal one) name it. The cloud replaces what it had.
  */
 async function secrets(target, opts) {
@@ -1200,7 +1200,7 @@ async function secrets(target, opts) {
 }
 
 /**
- * The Mint that signs: --mint (https, or http on this machine), else the appOS cloud's own when the secrets go there.
+ * The Mint that signs: --mint (https, or http on this machine), else the Alto cloud's own when the secrets go there.
  * Never one inferred from another host: the sign-in goes to it.
  */
 function mintFor(flag, cloud) {
@@ -1210,7 +1210,7 @@ function mintFor(flag, cloud) {
     return u.origin;
   }
   if (URL.parse(cloud)?.origin === new URL(DEFAULT_CLOUD).origin) return new URL(DEFAULT_CLOUD).origin;
-  die(`alto secrets without --key: name the Mint that holds the app's key with --mint <origin> (the appOS cloud's is ${DEFAULT_CLOUD}).`);
+  die(`alto secrets without --key: name the Mint that holds the app's key with --mint <origin> (the Alto cloud's is ${DEFAULT_CLOUD}).`);
 }
 
 /** The secrets' signature from the Mint at `mint`, with the key it holds for the app (apps/mint/cli/sign-client.ts). */
@@ -1226,22 +1226,22 @@ async function mintSecretsSig(payload, mint) {
 
 // --- git's credential helper
 //
-// `git clone <appOS>/<handle>/<folders>/<name>.git` for a file shared with you: appOS answers 401, git asks this
-// helper, and the helper signs in to that one file through appOS's OAuth server: the person allows it on appOS's own
+// `git clone <Alto>/<handle>/<folders>/<name>.git` for a file shared with you: Alto answers 401, git asks this
+// helper, and the helper signs in to that one file through Alto's OAuth server: the person allows it on Alto's own
 // page (a browser), PKCE S256, a loopback redirect, `appos_via: "git"`. It keeps each file's tokens in
 // ~/.config/appos/git/ (0600), refreshes them before they run out, and hands git the access token as the password
-// (git sends Basic; appOS reads a file token there). It never prints a token or puts one in a URL. It is pinned to
-// one appOS (--origin) and answers git about nothing else, so a helper entry that git runs for other hosts can't make
+// (git sends Basic; Alto reads a file token there). It never prints a token or puts one in a URL. It is pinned to
+// one Alto (--origin) and answers git about nothing else, so a helper entry that git runs for other hosts can't make
 // it sign in or ask for consent anywhere else. `alto git-setup` points git at it for that origin.
 
 const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
-/** appOS's site: APPOS_SITE when set and not empty, as the CLI reads it (packages/cli/src/self-update.ts siteOf). */
+/** Alto's site: APPOS_SITE when set and not empty, as the CLI reads it (packages/cli/src/self-update.ts siteOf). */
 const siteOf = () => process.env.APPOS_SITE || DEFAULT_CLOUD;
-/** The user name git sends with the token; appOS reads only the password. */
+/** The user name git sends with the token; Alto reads only the password. */
 const GIT_USERNAME = "appos";
 /** A token with less than this left is refreshed first, so a clone or push that starts on it finishes on it. */
 const GIT_MARGIN_MS = 5 * 60_000;
-/** How long the helper waits for the person on appOS's consent page. */
+/** How long the helper waits for the person on Alto's consent page. */
 const GIT_CONSENT_MS = 5 * 60_000;
 /**
  * How long a git waits for another to finish signing in or refreshing. A holder keeps a lock at most the consent wait
@@ -1256,7 +1256,7 @@ const GIT_LOCK_REUSED_MS = 60 * 60_000;
 /** A lock with no pid yet (its helper died between creating it and writing it) is taken over past this. */
 const GIT_LOCK_BLANK_MS = 10_000;
 /**
- * The helper's client_id: appOS's own git client, built into its OAuth server (workers/cloud/oauth.ts, APPOS_CLIENTS), whose
+ * The helper's client_id: Alto's own git client, built into its OAuth server (workers/cloud/oauth.ts, APPOS_CLIENTS), whose
  * redirect URI is http://127.0.0.1/callback at any port (RFC 8252 §7.3).
  */
 const GIT_CLIENT_ID = "appos-git";
@@ -1284,7 +1284,7 @@ function parseCredential(text) {
 }
 
 /**
- * The one appOS the helper signs in to (--origin): an origin, https, or http on this machine (a local appOS).
+ * The one Alto the helper signs in to (--origin): an origin, https, or http on this machine (a local Alto).
  * Anything else throws, before git's request is even read.
  */
 function pinnedOrigin(raw) {
@@ -1295,12 +1295,12 @@ function pinnedOrigin(raw) {
     u = undefined;
   }
   const ok = u && u.origin === raw.replace(/\/+$/, "") && (u.protocol === "https:" || (u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname)));
-  if (!ok) throw new GitError("appos git-credential needs --origin <appOS origin>: https, or http to this machine. It signs in to that appOS only.");
+  if (!ok) throw new GitError("appos git-credential needs --origin <Alto origin>: https, or http to this machine. It signs in to that Alto only.");
   return u.origin;
 }
 
 /**
- * The repository git asks about, as appOS names the resource: the origin and the file's path plus `.git`, each
+ * The repository git asks about, as Alto names the resource: the origin and the file's path plus `.git`, each
  * segment encoded as the cloud encodes it. Undefined for any origin but the pinned one: the helper never fetches
  * or opens a page anywhere else. git decodes the path before it sends it; it sends one only with
  * credential.useHttpPath, which `alto git-setup` sets.
@@ -1358,7 +1358,7 @@ const fresh = (entry) => typeof entry?.access_token === "string" && entry.access
 class LostLock extends Error {}
 
 /**
- * Runs `fn(owns)` holding the file's lock, so two gits never refresh one token at once: appOS takes a refresh token
+ * Runs `fn(owns)` holding the file's lock, so two gits never refresh one token at once: Alto takes a refresh token
  * once, and a second use of it ends the grant. The lock is `<file>.lock`, made with an exclusive create, holding
  * "<pid> <nonce>". `owns()` says whether it is still this helper's, for `fn` to check right before it spends a
  * refresh token. Undefined when another helper still holds it after `waitMs`.
@@ -1455,7 +1455,7 @@ const gitFetch = (url, init = {}) =>
     throw new GitError(`Could not reach ${new URL(url).origin}: ${e.cause?.message ?? e.message}`);
   });
 
-/** appOS's OAuth metadata (RFC 8414). Its issuer is the origin git talks to, and every endpoint is on it. */
+/** Alto's OAuth metadata (RFC 8414). Its issuer is the origin git talks to, and every endpoint is on it. */
 async function gitAuthServer(origin) {
   const res = await gitFetch(`${origin}/.well-known/oauth-authorization-server`, { headers: { accept: "application/json" } });
   const meta = await res.json().catch(() => null);
@@ -1476,7 +1476,7 @@ async function gitAuthServer(origin) {
   return meta;
 }
 
-/** POSTs a form to the token endpoint: { ok, body } or appOS's refusal { ok: false, error, description }. */
+/** POSTs a form to the token endpoint: { ok, body } or Alto's refusal { ok: false, error, description }. */
 async function gitTokenRequest(as, form) {
   const res = await gitFetch(as.token_endpoint, {
     method: "POST",
@@ -1490,13 +1490,13 @@ async function gitTokenRequest(as, form) {
   if (res.status >= 400 && res.status < 500 && typeof body?.error === "string") {
     return { ok: false, error: body.error, description: typeof body.error_description === "string" ? body.error_description : "" };
   }
-  throw new GitError(`appOS's token endpoint answered ${res.status}.`);
+  throw new GitError(`Alto's token endpoint answered ${res.status}.`);
 }
 
 /** A token response as the helper keeps it. A token git can't carry on one line is refused. */
 function entryFrom(target, as, clientId, body) {
   const token = /^[\x21-\x7e]+$/;
-  if (!token.test(body.access_token) || (body.refresh_token !== undefined && !token.test(body.refresh_token))) throw new GitError("appOS sent a token git can't carry.");
+  if (!token.test(body.access_token) || (body.refresh_token !== undefined && !token.test(body.refresh_token))) throw new GitError("Alto sent a token git can't carry.");
   return {
     resource: target.resource,
     issuer: as.issuer,
@@ -1511,9 +1511,9 @@ const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const sameSecret = (a, b) => typeof a === "string" && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /**
- * The loopback redirect (RFC 8252 §7.3): a server on 127.0.0.1 at a free port that waits for appOS to send the
+ * The loopback redirect (RFC 8252 §7.3): a server on 127.0.0.1 at a free port that waits for Alto to send the
  * browser back. Only a request with this sign-in's state counts, so another page can't end or answer it; the answer
- * must name appOS as its issuer (RFC 9207). `answer(url)` takes the same answer as a URL pasted by hand (gitSignIn).
+ * must name Alto as its issuer (RFC 9207). `answer(url)` takes the same answer as a URL pasted by hand (gitSignIn).
  */
 function loopback(state, issuer) {
   let settle;
@@ -1531,7 +1531,7 @@ function loopback(state, issuer) {
     const error = q.get("error");
     if (error || !q.get("code")) {
       const why = q.get("error_description") || error || "no code";
-      settle.reject(new GitError(`appOS didn't sign git in: ${why}`));
+      settle.reject(new GitError(`Alto didn't sign git in: ${why}`));
       return [200, `git isn't signed in: ${why}`];
     }
     settle.resolve(q.get("code"));
@@ -1545,12 +1545,12 @@ function loopback(state, issuer) {
       "content-security-policy": "default-src 'none'",
       "referrer-policy": "no-referrer",
     });
-    res.end(`<!doctype html><meta charset="utf-8"><title>appOS</title><p>${escapeHtml(text)}</p>`);
+    res.end(`<!doctype html><meta charset="utf-8"><title>Alto</title><p>${escapeHtml(text)}</p>`);
   });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
-      const timer = setTimeout(() => settle.reject(new GitError(`No answer from appOS's page in ${GIT_CONSENT_MS / 60_000} minutes.`)), GIT_CONSENT_MS);
+      const timer = setTimeout(() => settle.reject(new GitError(`No answer from Alto's page in ${GIT_CONSENT_MS / 60_000} minutes.`)), GIT_CONSENT_MS);
       resolve({
         port: server.address().port,
         code,
@@ -1566,7 +1566,7 @@ function loopback(state, issuer) {
 }
 
 /**
- * Where no browser opens here (over SSH), the browser that allows git runs on another machine, and appOS sends it to a
+ * Where no browser opens here (over SSH), the browser that allows git runs on another machine, and Alto sends it to a
  * 127.0.0.1 that isn't this one. So the person pastes the address it ends on, read from the terminal (git holds stdin
  * and stdout), and it counts as the loopback's own redirect would (`back.answer`). Lines that aren't this sign-in's
  * answer are said so and read again. No terminal (git run by an editor): the loopback alone. Its close() stops reading.
@@ -1593,7 +1593,7 @@ function pastedRedirect(back) {
     } catch {
       u = undefined;
     }
-    if (!u || u.origin !== `http://127.0.0.1:${port}`) return console.error(`That isn't the address appOS sent your browser to (http://127.0.0.1:${port}/callback?…). Paste it again.`);
+    if (!u || u.origin !== `http://127.0.0.1:${port}`) return console.error(`That isn't the address Alto sent your browser to (http://127.0.0.1:${port}/callback?…). Paste it again.`);
     const [status, text] = back.answer(u);
     if (status !== 200 || !u.searchParams.get("code")) console.error(text);
   });
@@ -1612,7 +1612,7 @@ function canOpenBrowser() {
   return process.platform !== "linux" || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
 }
 
-/** Signs in to one file: the person allows git on appOS's page, then the code becomes tokens. */
+/** Signs in to one file: the person allows git on Alto's page, then the code becomes tokens. */
 async function gitSignIn(target, as) {
   const verifier = b64url(crypto.randomBytes(32));
   const state = b64url(crypto.randomBytes(24));
@@ -1630,20 +1630,20 @@ async function gitSignIn(target, as) {
       state,
     };
     for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
-    console.error(`appOS: allow git to use ${target.resource} on this page:\n\n  ${url.href}\n`);
+    console.error(`Alto: allow git to use ${target.resource} on this page:\n\n  ${url.href}\n`);
     let pasted = { close() {} };
     if (canOpenBrowser()) openInBrowser(url.href);
     else pasted = pastedRedirect(back);
     const code = await back.code.finally(() => pasted.close());
     const t = await gitTokenRequest(as, { grant_type: "authorization_code", code, client_id: GIT_CLIENT_ID, redirect_uri: redirect, code_verifier: verifier, resource: target.resource });
-    if (!t.ok) throw new GitError(`appOS didn't sign git in: ${t.description || t.error}`);
+    if (!t.ok) throw new GitError(`Alto didn't sign git in: ${t.description || t.error}`);
     return entryFrom(target, as, GIT_CLIENT_ID, t.body);
   } finally {
     back.close();
   }
 }
 
-/** get: a token for the repository, from the cache, refreshed, or signed in for; nothing when it isn't appOS's. */
+/** get: a token for the repository, from the cache, refreshed, or signed in for; nothing when it isn't Alto's. */
 async function gitGet(cred, pinned) {
   const target = gitTarget(cred, pinned);
   if (!target) return;
@@ -1667,7 +1667,7 @@ async function gitGet(cred, pinned) {
         const now = readEntry(target);
         if (now?.refresh_token !== e.refresh_token && fresh(now)) return now;
         if (now?.refresh_token === e.refresh_token) rmSync(target.file, { force: true });
-        console.error(`appOS: git's sign-in to ${target.resource} has ended (${t.description || t.error}).`);
+        console.error(`Alto: git's sign-in to ${target.resource} has ended (${t.description || t.error}).`);
       }
       if (!owns()) throw new LostLock();
       e = await gitSignIn(target, as);
@@ -1682,8 +1682,8 @@ async function gitGet(cred, pinned) {
 
 /**
  * erase: git's answer to a 401 with the token it was given. The token this helper gave is dropped: one that ran out
- * is refreshed next time; one appOS refused while it was good means the grant is gone, so the refresh token goes too
- * and appOS is told (RFC 7009), so the file's Share sheet doesn't list an agent nobody holds. A token this helper
+ * is refreshed next time; one Alto refused while it was good means the grant is gone, so the refresh token goes too
+ * and Alto is told (RFC 7009), so the file's Share sheet doesn't list an agent nobody holds. A token this helper
  * didn't give (another helper's, or one it has since replaced) leaves its tokens alone. Without a password (git
  * credential reject by hand), everything for the repository goes.
  */
@@ -1711,7 +1711,7 @@ async function gitErase(cred, pinned) {
         });
       }
     } catch {
-      // The tokens are gone here; appOS ends an unused grant in 30 days.
+      // The tokens are gone here; Alto ends an unused grant in 30 days.
     }
   });
 }
@@ -1726,7 +1726,7 @@ async function gitCredential(action, opts) {
     else if (action === "erase") await gitErase(cred, pinned);
     // store: git hands over what worked; the tokens are kept already. Any other action is a newer git's, ignored.
   } catch (e) {
-    console.error(`appOS: ${e instanceof GitError ? e.message : `the git credential helper failed: ${e?.message ?? e}`}`);
+    console.error(`Alto: ${e instanceof GitError ? e.message : `the git credential helper failed: ${e?.message ?? e}`}`);
     process.exit(1);
   }
 }
@@ -1789,9 +1789,9 @@ function helpersFor(origin) {
 }
 
 /**
- * Points git (global config) at this helper for one appOS: a fresh `credential.<origin>` section at the end of the
+ * Points git (global config) at this helper for one Alto: a fresh `credential.<origin>` section at the end of the
  * global config, whose helper list starts empty (so a keychain helper set before it, such as the system's, never
- * sees appOS's tokens), then this helper pinned to the origin (--origin), then useHttpPath, since tokens are per file.
+ * sees Alto's tokens), then this helper pinned to the origin (--origin), then useHttpPath, since tokens are per file.
  * Running it again replaces the section and moves it last. A helper git runs after it (one set later in the global
  * config, or in a repository's) still gets git's `store`, with the token: it says which.
  */
@@ -1801,10 +1801,10 @@ function gitSetup(target) {
   try {
     u = new URL(raw);
   } catch {
-    die(`${raw} is not a URL. Give appOS's origin, like ${DEFAULT_CLOUD}.`);
+    die(`${raw} is not a URL. Give Alto's origin, like ${DEFAULT_CLOUD}.`);
   }
-  if (u.origin !== raw) die(`Give appOS's origin only, like ${DEFAULT_CLOUD}.`);
-  if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname))) die("git signs in to appOS over https (or http to this machine).");
+  if (u.origin !== raw) die(`Give Alto's origin only, like ${DEFAULT_CLOUD}.`);
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname))) die("git signs in to Alto over https (or http to this machine).");
   // The CLI that runs now, as git will run it: the script node started (this file is a module of it).
   const cli = realpathSync(process.argv[1] ?? fileURLToPath(import.meta.url));
   const helper = `!${shellQuote(nodePath())} ${shellQuote(cli)} git-credential --origin ${shellQuote(u.origin)}`;
@@ -1818,16 +1818,16 @@ function gitSetup(target) {
   git("--add", `${key}.helper`, "");
   git("--add", `${key}.helper`, helper);
   git(`${key}.useHttpPath`, "true");
-  console.log(`git signs in to ${u.origin} through appOS now: the first clone, fetch or push of a file's repository`);
-  console.log("opens appOS to allow it, once per file. Tokens are kept in ~/.config/appos/git/.");
+  console.log(`git signs in to ${u.origin} through Alto now: the first clone, fetch or push of a file's repository`);
+  console.log("opens Alto to allow it, once per file. Tokens are kept in ~/.config/appos/git/.");
   const list = helpersFor(u.origin);
   const mine = list.findIndex((h) => h.value === helper);
   const after = mine < 0 ? list : list.slice(mine + 1);
-  if (mine < 0) console.error(`\nWarning: git doesn't run appOS's helper for ${u.origin}: a credential.helper set after it clears the list.`);
+  if (mine < 0) console.error(`\nWarning: git doesn't run Alto's helper for ${u.origin}: a credential.helper set after it clears the list.`);
   for (const h of after) {
-    console.error(`\nWarning: git also runs the credential helper "${h.value}" (${h.scope} config) for ${u.origin}, after appOS's.`);
-    console.error("It gets git's store, with appOS's token, and may keep it. Set it for the hosts it's for (credential.<url>.helper),");
-    console.error(`or remove it there; for the global config, running alto git-setup again puts appOS's section last.`);
+    console.error(`\nWarning: git also runs the credential helper "${h.value}" (${h.scope} config) for ${u.origin}, after Alto's.`);
+    console.error("It gets git's store, with Alto's token, and may keep it. Set it for the hosts it's for (credential.<url>.helper),");
+    console.error(`or remove it there; for the global config, running alto git-setup again puts Alto's section last.`);
   }
 }
 

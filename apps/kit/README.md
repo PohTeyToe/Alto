@@ -1,6 +1,6 @@
 # Kit
 
-`apps/kit` shows the design system every new appOS app is drawn in. It keeps no copy of anything:
+`apps/kit` shows the design system every new Alto app is drawn in. It keeps no copy of anything:
 
 - **Components**: each is a file in `src/examples/`, run on the page and shown as its own code. A new piece of the kit
   (`packages/ui/src/kit`) gets a file there and a line in `src/components.tsx`.

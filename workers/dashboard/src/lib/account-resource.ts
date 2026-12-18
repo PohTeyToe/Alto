@@ -1,4 +1,4 @@
-// One resource of the person's appOS account at /api/cloud/<prefix> (their AI, their connections): its calls, and its
+// One resource of the person's Alto account at /api/cloud/<prefix> (their AI, their connections): its calls, and its
 // summary, read once per page and again when asked, with listeners for each new read. Null signed out, or when the
 // read failed: a failed read isn't kept, so the next ask (after RETRY_MS, so a burst of asks is one read) tries again.
 import { loadAccount } from "./cloud";

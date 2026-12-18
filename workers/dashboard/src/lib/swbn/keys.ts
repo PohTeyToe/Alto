@@ -1,4 +1,4 @@
-// Public keys as appOS writes them: "ed25519:<base64url>", unpadded. Publishers'
+// Public keys as Alto writes them: "ed25519:<base64url>", unpadded. Publishers'
 // keys come from their DID documents (Multikey or JWK) and are written so. Only
 // Ed25519 signs bundles: a P-256 key in a document is skipped.
 

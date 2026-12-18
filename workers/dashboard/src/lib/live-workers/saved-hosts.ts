@@ -1,4 +1,4 @@
-// The accounts this shell holds on hosts other than the appOS cloud (Manage
+// The accounts this shell holds on hosts other than the Alto cloud (Manage
 // accounts, src/components/Accounts.tsx): one per host, each with its URL, host
 // token, DPoP key and who signed in, and the default host, kept in the shell's
 // IndexedDB on the dashboard origin. App frames run on their own origins and
@@ -9,8 +9,8 @@
 // own network (its apps' frames get the local network: hosts.ts onLocalNetwork),
 // which is kept with it, so a file opened before the read knows it.
 //
-// The appOS cloud can be the default too, as "cloud", but its account is the
-// appOS Cloud sign-in (src/lib/cloud.ts), not added or removed here.
+// The Alto cloud can be the default too, as "cloud", but its account is the
+// Alto Cloud sign-in (src/lib/cloud.ts), not added or removed here.
 //
 // Adding one: addHost() reads the host's sign-in metadata and sends the page
 // to its authorization endpoint; the host sends it back to /accounts with a

@@ -1,6 +1,6 @@
 // The ids of the shell's built-in tabs (the App Store, start pages, local pages), beside app tabs, which are live files.
 
-/** appOS Desktop's Terminal and Browser tabs ("terminal-…", "browser-…"), which a tab list saved before Desktop went
+/** Alto Desktop's Terminal and Browser tabs ("terminal-…", "browser-…"), which a tab list saved before Desktop went
  * (Dec 12, 2026) may still hold: dropped as it is read. This can go Jan 12, 2027. */
 export const isRetiredId = (id: string) => /^(terminal|browser)-/.test(id);
 

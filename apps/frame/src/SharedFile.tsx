@@ -34,7 +34,7 @@ function useSavedViewport(storage: Storage): Viewport | null | undefined {
   return viewport;
 }
 
-/** The people on the file in their appOS names, fetched again when someone new shows up. */
+/** The people on the file in their Alto names, fetched again when someone new shows up. */
 function useNames(worker: LiveWorker, users: readonly string[]): Readonly<Record<string, string>> {
   const [names, setNames] = useState<Record<string, string>>({});
   const unknown = users.filter((u) => !(u in names)).join(" ");

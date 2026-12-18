@@ -44,7 +44,7 @@ function CantOpen() {
   );
 }
 
-/** One frame is one recording: the appOS file it was opened as. */
+/** One frame is one recording: the Alto file it was opened as. */
 export default function App() {
   const [file, setFile] = useState<{ worker?: LiveWorker } | "failed">();
   useEffect(() => {
@@ -105,7 +105,7 @@ function SessionView({ recording, writer }: { recording: Recording; writer: bool
     return () => clearInterval(timer);
   }, [status]);
 
-  // Coming back to the page (from appOS Settings, say) tries a failing updater again at once.
+  // Coming back to the page (from Alto Settings, say) tries a failing updater again at once.
   useEffect(() => {
     const back = () => document.visibilityState === "visible" && session.retry();
     window.addEventListener("focus", back);

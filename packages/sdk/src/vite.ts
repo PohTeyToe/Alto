@@ -7,7 +7,7 @@
 //
 // `vite build` then writes the app into node_modules/.appos/dist/ and packs
 // it into build.outDir/app.wbn (dist/app.wbn), so dist/ holds only the
-// bundle. appOS finds an app's manifest by its index.html's <link
+// bundle. Alto finds an app's manifest by its index.html's <link
 // rel="manifest">. A page that links none gets a link: to public/'s
 // manifest.webmanifest or manifest.json, else to a manifest.webmanifest the
 // build writes and `vite` (dev) serves (default-manifest.ts says what it
@@ -15,7 +15,7 @@
 // Next app's route handlers: the build bundles it into _appos/server.js and
 // declares it in the manifest. A LiveWorker whose manifest names its source
 // (`"alto": { "actors": { "Game": { "main": "backend/index.ts" } } }`) is
-// bundled into the app as one module (backend/Game.js), and the manifest names that. The build also lists the appOS APIs the app's
+// bundled into the app as one module (backend/Game.js), and the manifest names that. The build also lists the Alto APIs the app's
 // code calls in the manifest's alto.apis (apis.ts). Imports carry .ts so Node can run this file
 // with type stripping.
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -29,7 +29,7 @@ import { SERVER_MAIN, declareServer, defaultManifest, refuseOldKey } from "./def
 import { pack } from "./pack.ts";
 import { startupInput } from "./startup.ts";
 
-/** The page side that runs the server where appOS has no cloud for it: next/page.ts, or the published next-page.js. */
+/** The page side that runs the server where Alto has no cloud for it: next/page.ts, or the published next-page.js. */
 const PAGE_RUNTIME = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./next/page.ts" : "./next-page.js", import.meta.url));
 const PAGE_ID = "virtual:appos-page";
 
@@ -51,11 +51,11 @@ export interface AppOSPluginOptions {
    */
   out?: string;
   /**
-   * Whether to give index.html a web app manifest when it links none (default true). appOS reads only the manifest
+   * Whether to give index.html a web app manifest when it links none (default true). Alto reads only the manifest
    * the page links (<link rel="manifest">). The plugin links public/'s manifest.webmanifest or manifest.json; with
    * neither, `vite build` writes manifest.webmanifest (named for the page's <title>, else package.json's name;
    * start_url "/"), `vite` serves it, and index.html links it. The page's own link always wins. false adds, writes and
-   * serves nothing: appOS requires a linked manifest, so the app then links its own.
+   * serves nothing: Alto requires a linked manifest, so the app then links its own.
    */
   manifest?: boolean;
   /**
@@ -63,7 +63,7 @@ export interface AppOSPluginOptions {
    * module whose default export is `{ fetch(request) }` (a WinterTC module; it may use import.meta.glob and the app's
    * aliases); `routes` are the paths it answers, Next-style ("/api/chat", "/api/items/[id]", "/docs/[...slug]"), 1 to
    * 256. `vite build` bundles it into _appos/server.js, declares it as the manifest's alto.server, and puts a
-   * small script in the page. Inside appOS, the app's requests to those paths then go to its server in the appOS
+   * small script in the page. Inside Alto, the app's requests to those paths then go to its server in the Alto
    * cloud, or, where there is none (signed out, or embedded in a site), to the same module run in the app's page.
    * Every file of a bundle is public, the server's too: secrets go in `alto secrets`, never in its code.
    */
@@ -88,7 +88,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
   let written = false;
   // The manifest this build writes, when index.html (as the build read it) and public/ have none.
   let generated: string | undefined;
-  // The appOS APIs the app's modules call, for the manifest's alto.apis.
+  // The Alto APIs the app's modules call, for the manifest's alto.apis.
   let uses: ApiUses | undefined;
   /**
    * What index.html (`html`) is missing: undefined when it links a manifest (the author's link wins) or with
@@ -118,7 +118,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
       config = resolved;
       // A bundle is its app's whole origin: its files sit at the root, so a page built for a subfolder loads nothing.
       if (resolved.command === "build" && !["/", "./", ""].includes(resolved.base)) {
-        throw new Error(`appos(): base is ${JSON.stringify(resolved.base)}, but an appOS bundle serves the app from its root. Set base to "/" or "./" (or leave it out).`);
+        throw new Error(`appos(): base is ${JSON.stringify(resolved.base)}, but an Alto bundle serves the app from its root. Set base to "/" or "./" (or leave it out).`);
       }
     },
     resolveId(id) {
@@ -146,7 +146,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
         const missing = manifestFor(html);
         generated = missing?.source;
         const tags = missing ? [{ tag: "link", attrs: { rel: "manifest", href: missing.href }, injectTo: "head" as const }] : [];
-        // The page answers the server's routes where appOS has no cloud for it (built only: `vite` has no appOS).
+        // The page answers the server's routes where Alto has no cloud for it (built only: `vite` has no Alto).
         if (server && !ctx.server) tags.push({ tag: "script", attrs: { type: "module" } as never, children: `import ${JSON.stringify(PAGE_ID)};`, injectTo: "head-prepend" as never } as never);
         return tags;
       },
@@ -226,7 +226,7 @@ async function buildServer(config: ResolvedConfig, server: { main: string; route
 
 /**
  * The app's LiveWorkers whose manifest names their source rather than a built module (alto.actors' `main` is a file
- * under the Vite root, not in the build): each source bundled into `outDir` as one ES module (bundleBackend, as appOS's
+ * under the Vite root, not in the build): each source bundled into `outDir` as one ES module (bundleBackend, as Alto's
  * own apps build theirs), at backend/<the first class that names it>.js, and the built manifest's `main` names that. A
  * file the build already has at that path fails the build rather than being written over. In the app's own code (not a
  * package's) "react" is tap's react-shim when the app has it (statewire's hosts are tap resources).

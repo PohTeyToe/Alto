@@ -21,8 +21,8 @@
 
 ## 0.0.48
 
-- `pack()` hashes a file of any size whole, as one: a build with a file of 4 MiB or more is an appOS bundle like any
-  other (no `/__appos/chunks/` tables), and appOS reads such a file whole. appOS no longer opens a `.swbn`.
+- `pack()` hashes a file of any size whole, as one: a build with a file of 4 MiB or more is an Alto bundle like any
+  other (no `/__appos/chunks/` tables), and Alto reads such a file whole. Alto no longer opens a `.swbn`.
 
 ## 0.0.47
 
@@ -67,7 +67,7 @@
   (named for the page's `<title>`, else package.json's `name`, with its `description` and any `icon*` files), and
   `appos-pack` says so; `pack()` returns it as `manifest`. `appos-pack --help` says what is packed.
 - `"appos": { "startPage": true }`: a file-based app (one with `appos.extension`) draws its own start page. Opened
-  without a file it runs (`appos.liveFile()` is undefined), where appOS would draw its page of the app's files. The app
+  without a file it runs (`appos.liveFile()` is undefined), where Alto would draw its page of the app's files. The app
   lists them with `appos.files.list()`, opens one in its tab with `appos.files.open(address)` and makes one with
   `appos.newLiveFile()`.
 - `AppFile.actor`: a listed file's LiveWorker id, when it is on a host, so that page can show what is in each file
@@ -77,21 +77,21 @@
 
 ## 0.0.40
 
-- `@assistant-ui/appos/statewire`: Statewire for appOS apps, from the package rather than appOS's repository (it was
+- `@assistant-ui/appos/statewire`: Statewire for Alto apps, from the package rather than Alto's repository (it was
   `appos-statewire`, never on npm). The LiveWorker serves a file's Statewire host with `statewireFile` (and keeps its
   MCP events with `fileEvents`; `canWrite` and `AppOSClaims` read the caller's roles), and the page connects over
   `cloudTransport`. It needs statewire 0.38, an optional peer dependency: an app that doesn't use it needs no
   `statewire`. The names are the same as `appos-statewire/server` and `appos-statewire/client`, now in one entry. The
   file's host is served with statewire's `serveHost` (0.38 moved the router it used to `@statewire/router`).
-- The deprecated `appos.dbat.fetch` and `appos.dbat.token` are `backend.fetch` and `backend.token`: appOS's controls
+- The deprecated `appos.dbat.fetch` and `appos.dbat.token` are `backend.fetch` and `backend.token`: Alto's controls
   among `dbat.fetch`'s calls go through the shell again, instead of straight to the file's host.
 
 ## 0.0.39
 
 - A personal host whose own page frames the app (nomOS's) counts as the app's home: when that shell names no DBAT
   broker and doesn't take `appos:dbat-broker`, `backend.fetch`'s data calls to its own files go over its port, as
-  before 0.0.35's direct calls, instead of failing with `no-broker` behind appOS's "Sign in to continue" sheet.
-  `backend.connect` there rejects with `unsupported`, so an app falls back to its HTTP transport. appOS's own shell, and
+  before 0.0.35's direct calls, instead of failing with `no-broker` behind Alto's "Sign in to continue" sheet.
+  `backend.connect` there rejects with `unsupported`, so an app falls back to its HTTP transport. Alto's own shell, and
   files on other hosts, are as before.
 
 ## 0.0.38
@@ -109,9 +109,9 @@
 
 ## 0.0.36
 
-- `pack()`, and the `appos()` Vite plugin and the Next.js adapter that use it, write an appOS bundle: a `.wbn` whose
+- `pack()`, and the `appos()` Vite plugin and the Next.js adapter that use it, write an Alto bundle: a `.wbn` whose
   integrity section holds a SHA-256 of each file (and of the index and primary URL), unsigned. A build with a file of
-  the chunk cutoff or more is packed as before, with chunk tables. appOS, `@assistant-ui/appos-host` 0.0.50 and the
+  the chunk cutoff or more is packed as before, with chunk tables. Alto, `@assistant-ui/appos-host` 0.0.50 and the
   CLI read both formats.
 - A file made on this device while signed out moves to a host only for an app whose manifest says
   `"appos": { "movesIn": true }`; any other app's file stays on this device.
@@ -120,7 +120,7 @@
 
 ## 0.0.35
 
-- `appos.embedFile(slot, address)`: a file shown in this page, in the app that opens it, live and read-only. appOS,
+- `appos.embedFile(slot, address)`: a file shown in this page, in the app that opens it, live and read-only. Alto,
   not the app, finds the file at the address, checks the person may open it and that its app allows it (the file's
   app's manifest says `"appos": { "embeddableFiles": true }`), and runs that app's frame on it over the slot as a
   viewer, whatever the person's role, so nothing clicked in the slot changes the file. The app gets `{ remove() }`, as
@@ -131,15 +131,15 @@
   calls to its host (`appos_cap=viewer` on a socket): the host runs them as a viewer.
 - Fixed: importing `@assistant-ui/appos/next` (0.0.33, 0.0.34) threw ERR_INVALID_URL_SCHEME, and so did
   `@assistant-ui/appos/vite`. Publishing now checks that every built entry imports in plain Node.
-- Fixed: a sign-in (`liveWorker.oauth`'s `signIn()`) rejected with `timeout` ("appOS did not answer") after 20
-  seconds while appOS's "wants to sign you in" dialog still waited on the person. Requests that wait on the person
+- Fixed: a sign-in (`liveWorker.oauth`'s `signIn()`) rejected with `timeout` ("Alto did not answer") after 20
+  seconds while Alto's "wants to sign you in" dialog still waited on the person. Requests that wait on the person
   (sign-in, `permissions.request`, `connections.add`, `install`, connecting another host) no longer time out while
   they decide; Cancel rejects with `declined` as before.
-- Fixed: on a page appOS served whose sandbox agent didn't run (a policy or browser refused it), the SDK took the page
-  framing the app for appOS. It now talks to no parent there: calls reject with `no-shell`.
+- Fixed: on a page Alto served whose sandbox agent didn't run (a policy or browser refused it), the SDK took the page
+  framing the app for Alto. It now talks to no parent there: calls reject with `no-shell`.
 - Notifications reach people's devices. An app that lists `"notifications"` in `appos.apis` has its LiveWorkers'
-  `env.appos.notify()` notices pushed to the devices where the person turned notifications on, even with appOS
-  closed, once they allow the app (appOS asks as it opens; the frame can't ask). A manifest without `appos.apis`
+  `env.appos.notify()` notices pushed to the devices where the person turned notifications on, even with Alto
+  closed, once they allow the app (Alto asks as it opens; the frame can't ask). A manifest without `appos.apis`
   doesn't get it. `notify({ title, body?, user?, key? })`: a newer notice with the same `key` (1 to 64 printable
   ASCII) from the same file replaces it; `env.appos.removeNotification({ key, user? })` takes it away. A notice opens
   its file when tapped. Pushes count toward notify's 30 per file per hour.
@@ -152,22 +152,22 @@
   made here, so a new `did:key` on a new origin, with none of the original's storage, tokens, sign-ins or grants. The
   fork's signed manifest gets `appos.heritage` (`[{ did, name?, version?, build?, forked? }]`, oldest first): credit
   only, shown as "Forked from Mail by example.com" with no check mark, and never trusted for anything.
-- `POST /actor/<id>/_fork` on the appOS cloud copies a file's database and blobs into a new file, of the same app or of
-  a fork of it. Owner only, from appOS's own page; the vault, sharing, links, web access and schedules are never
+- `POST /actor/<id>/_fork` on the Alto cloud copies a file's database and blobs into a new file, of the same app or of
+  a fork of it. Owner only, from Alto's own page; the vault, sharing, links, web access and schedules are never
   copied.
 - `appos.files.fork(key, { into? })` (the Files app only): "Duplicate" and "Fork into <fork>…" on a file's menu. With
   `into` (a DID from the file's new `forks` field in `appos.files.all()`: the forks the user made on this device),
-  appOS asks the owner first; it rejects with
+  Alto asks the owner first; it rejects with
   `cancelled` on a no. Resolves to the copy's name.
 - `backend.fetch` sends the app's data straight to its file's host with the app's own token (DBAT), never through the
-  shell; appOS's controls (`/actors`, `/trash`, a file's `_info`, `_members`, `_profiles`, `_upgrade`, `_invite`,
+  shell; Alto's controls (`/actors`, `/trash`, a file's `_info`, `_members`, `_profiles`, `_upgrade`, `_invite`,
   `_join`, and the calls only the shell makes) still go through it. With nobody signed in, or a host without a broker,
-  it rejects with CloudError `no-broker` (and appOS shows Sign in) instead of answering a 401.
+  it rejects with CloudError `no-broker` (and Alto shows Sign in) instead of answering a 401.
 - `backend.connect` answers a real `WebSocket`, opened straight to the host the same way, not the shell's
   `BackendSocket`. Its `protocol` is `""` when the backend chose none.
 - `backend.token()`: the app's own token, `{ token, expires_in }`.
 - Each direct call goes to the host of what it reaches, with that host's token: a file on another host to that host,
-  and the app's server (`/server/…`, `/whoami`) to appOS's own, whichever file the frame runs.
+  and the app's server (`/server/…`, `/whoami`) to Alto's own, whichever file the frame runs.
 - `BackendSocket` is now only a deprecated name for `WebSocket`. The shell still relays sockets for apps built on 0.0.34 and older, until Jan 14, 2027.
 - Deprecated: `appos.dbat.token`, `.fetch` and `.connect`, now `backend.token`, `.fetch` and `.connect`. They stay
   one more release.
@@ -180,7 +180,7 @@
 - `appos.dbat.fetch()` shows the same sheets as `backend.fetch` for what the person can act on: Sign in when they're
   signed out of the host, and a file's pending or denied upgrade.
 - `appos.dbat.fetch()` and `.token()` for a file on another host whose broker wants the person first (sign in
-  there, or let this appOS use their account): the shell shows "Connect <host>", opens that host's sign-in in a window
+  there, or let this Alto use their account): the shell shows "Connect <host>", opens that host's sign-in in a window
   of its own, and the call asks again once the host hands out tokens.
 - Experimental: host-owned sign-in. `liveWorker.oauth(client)` answers where the file's sign-in to a provider stands
   (`OAuthState`: `needs-client` with the host's `redirectUri` and `setClient`, `signed-out` with `signIn()` and the
@@ -189,7 +189,7 @@
   `https://<host>/dbcr/<app DID>/callback` and on to the file's backend, which redeems it; the backend asks for a
   token with `env.appos.oauth(client).token()`. The page never sees a code or a token, and no frame or third-party
   cookie is involved, so it works in Safari.
-- Removed `appos.relay` and `appos.signInRedirect` (experimental, deprecated): sign-in is host-only, and appOS's shell
+- Removed `appos.relay` and `appos.signInRedirect` (experimental, deprecated): sign-in is host-only, and Alto's shell
   takes the tab only to the open file's own host (`/dbcr/<DID>/start`). Use `liveWorker.oauth`. The manifest's `"sign-in"` covers `liveWorker.oauth` too.
 
 ## 0.0.34
@@ -215,7 +215,7 @@
 
 ## 0.0.33
 
-- `appos.relay.url()`'s label is the whole SHA-256 of `"appos:relay\n" + DID`, 52 base32 characters, as every appOS
+- `appos.relay.url()`'s label is the whole SHA-256 of `"appos:relay\n" + DID`, 52 base32 characters, as every Alto
   label now is: each app's relay has a new address, so register its new `/callback` with the provider.
   `appos.relay.claim()` sends `{ did, chain }`, and the relay checks both before the person's tap reaches its storage.
 
@@ -227,7 +227,7 @@
   `"expired"`. The relay's claim frame hands the code, on the person's tap and with storage access, to this app's
   origin only.
 - `appos.signInRedirect(url)` (experimental): DBCR's Go. Takes the whole tab to a relay's `/start` once the person says
-  yes to appOS's question naming its origin; appOS adds its own part (`shell`, `redirect_uri`, `state`), and reopens
+  yes to Alto's question naming its origin; Alto adds its own part (`shell`, `redirect_uri`, `state`), and reopens
   the app with `dbcr=ok` or `dbcr_error` in its address. No `return` any more.
 - `appos.onLiveFileRemoved`: the shell keeps the removed files' ids until the callback's promise resolves, so a launch
   closed before its deletes ran (or a callback that rejects) gets the same ids again next launch. Up to 5000 wait, not 200.
@@ -235,12 +235,12 @@
   `"delete"` or `"remove"`. When the shell would now do something else (the file's app was installed in another tab
   while the menu was open, say), it does nothing and rejects with CloudError `"changed"`, whose `details.kind` is what
   it would do now. Without `expect`, nothing changes.
-- OS roles: one app per person does a job for every other app, picked in appOS Settings under Roles and nowhere
+- OS roles: one app per person does a job for every other app, picked in Alto Settings under Roles and nowhere
   else. The first is `ai-gateway`, which serves every app's AI calls. An app declares the roles it can fill in its
-  manifest (`"appos": { "roles": ["ai-gateway"] }`); as shipped, appOS offers only the apps it lists for a role by DID, and
+  manifest (`"appos": { "roles": ["ai-gateway"] }`); as shipped, Alto offers only the apps it lists for a role by DID, and
   any other with developer mode on. The holder's home file gets the host's calls with `env.appos.caller().serving`,
   `{ role, app }`, naming the app that called. Nothing changes for apps that call AI: `appos.LanguageModel` and the AI
-  SDK in an app's server keep working, served by the person's AI gateway app when they picked one, else by appOS's
+  SDK in an app's server keep working, served by the person's AI gateway app when they picked one, else by Alto's
   own. A gateway app's missing setup fails a call with `not-configured`.
 
 ## 0.0.32
@@ -259,9 +259,9 @@
 
 ## 0.0.30
 
-- An app's manifest lists the appOS APIs it may use in `appos.apis`: `"ai"`, `"microphone"`, `"files"` and
+- An app's manifest lists the Alto APIs it may use in `appos.apis`: `"ai"`, `"microphone"`, `"files"` and
   `"install"`. It is a ceiling, not a grant. In a manifest that has the field, a call to an API it doesn't list fails
-  at once with code `"not-declared"`, naming the entry to add, and appOS asks nothing: `appos.LanguageModel` and
+  at once with code `"not-declared"`, naming the entry to add, and Alto asks nothing: `appos.LanguageModel` and
   `aiCall` without `"ai"`, `appos.voice` without `"microphone"`, `appos.files`, `newLiveFile`, `openLiveFile` and
   `shareFile` without `"files"`, `appos.install` without `"install"`; `appos.permissions.query()` and `request()` of
   `"ai"` or `"microphone"` reject the same way. `"files"` and `"install"` are declared, with no prompt; `"ai"` and
@@ -279,24 +279,24 @@
 
 ## 0.0.28
 
-- Who a file is shared with is the person's choice in appOS's Share sheet, never an app's call.
+- Who a file is shared with is the person's choice in Alto's Share sheet, never an app's call.
   `appos.liveWorkers.revoke(id, user)` opens the Share sheet for the file, where its owner takes the role away, and
   resolves once it shows. An app's own calls to a LiveWorker's `_members`, `_links`, `_invite` or `_join` are refused
   (403 `shell-only`); the first three open the Share sheet instead.
-- A share link is joined in appOS, once the person says yes to it, before the app opens. `liveWorkers.launched()`
+- A share link is joined in Alto, once the person says yes to it, before the app opens. `liveWorkers.launched()`
   still answers the link's LiveWorker, joined.
 
 ## 0.0.27
 
-- An app's server (its route handlers, `appos.server`) runs only in the appOS cloud inside appOS. Signed out, its
-  routes answer 401 `{ "error": "sign-in-required" }` and appOS shows "Sign in to use this app" in the app's pane;
-  with the cloud unreachable (or none in that appOS) they answer 503 `{ "error": "cloud-unavailable" }`. The page
-  loads `/_appos/server.js` only with no appOS shell: in a tab of its own, or embedded in a site with appos-host.
+- An app's server (its route handlers, `appos.server`) runs only in the Alto cloud inside Alto. Signed out, its
+  routes answer 401 `{ "error": "sign-in-required" }` and Alto shows "Sign in to use this app" in the app's pane;
+  with the cloud unreachable (or none in that Alto) they answer 503 `{ "error": "cloud-unavailable" }`. The page
+  loads `/_appos/server.js` only with no Alto shell: in a tab of its own, or embedded in a site with appos-host.
 
 ## 0.0.26
 
-- A Next.js app's route handlers no longer run in the page when the appOS cloud can't be reached: the request answers
-  503 `{ "error": "cloud-unavailable" }`, and the page doesn't load `/_appos/server.js`. Signed out, outside appOS
+- A Next.js app's route handlers no longer run in the page when the Alto cloud can't be reached: the request answers
+  503 `{ "error": "cloud-unavailable" }`, and the page doesn't load `/_appos/server.js`. Signed out, outside Alto
   and in a site's embed, the page still runs it.
 
 ## 0.0.25
@@ -309,9 +309,9 @@
 
 - `appos.launchData()` is deprecated: nothing makes file links (`#d=`) any more. It goes in the next release, with the
   shell's opening of those links and of a bare `/a/<did>`.
-- The SDK's sheets name the app as appOS does, from its manifest (`short_name`, `name`), else its page's `<title>`.
+- The SDK's sheets name the app as Alto does, from its manifest (`short_name`, `name`), else its page's `<title>`.
   `appos.setName()` is deprecated: drop the call (it still names the sheets while it stays).
-- `appos.share(id)` opens appOS's Share sheet for the file and resolves once it shows. It no
+- `appos.share(id)` opens Alto's Share sheet for the file and resolves once it shows. It no
   longer makes a link of its own or takes a role, and answers nothing: the person makes and copies links in the sheet.
 - `appos.openShare(id)` is deprecated: it is the same call as `appos.share(id)`, an alias for now.
 - `appos.LanguageModel`: `maxOutputTokens` on `create()` and `prompt()`, how much one model call may write (4,096
@@ -326,7 +326,7 @@
 - `liveWorkers.open(id)` joins the share link that launched the app on `id` first, so someone new to the file can open
   it. Every `open()` of it shares that one join, and the link is spent only once the join succeeds or is refused.
 - `Capability` names `"local-network"`, which the shell already answers, so `appos.permissions.query("local-network")` compiles.
-- `appos.onSite()`: whether a site runs the page (appos-host's embed) rather than appOS.
+- `appos.onSite()`: whether a site runs the page (appos-host's embed) rather than Alto.
 - `pack()` now leaves out dot files and most of `.vite`, so a project's `.env` no longer lands in a bundle. `pack()` and
   `appos-pack` leave out dot files and folders (`.env`, `.well-known` and the like) and all of `.vite` but
   `appos-startup.json`, as `appos pack` does, so a folder packs into the same bundle whichever command packed it.
@@ -377,9 +377,9 @@ instead of loading next.config itself.
 
 ## 0.0.18
 
-### A build only for appOS reads the app's tsconfig as Next does
+### A build only for Alto reads the app's tsconfig as Next does
 
-The include of the tsconfig a build only for appOS checks with is read with Next's own tsconfig parser, so a comment
+The include of the tsconfig a build only for Alto checks with is read with Next's own tsconfig parser, so a comment
 after a trailing comma no longer drops the app's include for Next's default. The docs say where the build goes as it
 is: `<distDir>/cache/appos/`, `.next/cache/appos/` by default.
 
@@ -388,13 +388,13 @@ is: `<distDir>/cache/appos/`, `.next/cache/appos/` by default.
 ### Pipeline the backend handle's first call
 
 `backend.fetch()` and `backend.connect()` now queue their first request onto the `MessagePort` in the same step that
-hands the port to appOS, without waiting a message round-trip for `appos:backend:reply` first.
+hands the port to Alto, without waiting a message round-trip for `appos:backend:reply` first.
 
 ## 0.0.16
 
-### A build only for appOS checks its own types
+### A build only for Alto checks its own types
 
-0.0.15's build only for appOS checked types with the app's include, so with the app's `.next/types` (stale, or from
+0.0.15's build only for Alto checked types with the app's include, so with the app's `.next/types` (stale, or from
 another build) and not its own. It now writes to `.next/cache/appos/` (the app's own `next build` empties everything in
 `.next/` but `cache/`, and every app ignores `.next/`), and checks types with `node_modules/.appos/tsconfig.json`,
 which now extends the app's tsconfig and includes what the app's includes, but for `.next/`'s types, and the build's own
@@ -402,7 +402,7 @@ types. In 0.0.15 the build wrote to `node_modules/.appos/next/`, where the app's
 
 ## 0.0.15
 
-### A build only for appOS writes its own folder
+### A build only for Alto writes its own folder
 
 A `next build` with the adapter set through `NEXT_ADAPTER_PATH` (`appos pack`, a site building an app it embeds) now
 writes to `node_modules/.appos/next/` instead of the app's `.next/`, so it can run beside the app's own `next build`.
@@ -413,10 +413,10 @@ is left as it is. A build through `withAppOS` still writes `.next/appos/` next t
 
 ### `appos.delayShow()`: the app says when it's ready to show (AUI-876)
 
-appOS now shows an app's frame once its page has first painted, not at its load, so an app that builds itself in
+Alto now shows an app's frame once its page has first painted, not at its load, so an app that builds itself in
 script no longer shows blank first. An app that paints before it looks ready (a skeleton, a page that waits on data)
-calls `appos.delayShow()` as it starts and the function it returns once it is ready: appOS shows the app once every
-hold is released, and after a few seconds at most. Outside appOS it does nothing.
+calls `appos.delayShow()` as it starts and the function it returns once it is ready: Alto shows the app once every
+hold is released, and after a few seconds at most. Outside Alto it does nothing.
 
 ## 0.0.13
 
@@ -427,10 +427,10 @@ supporting sandbox can start the app without first downloading lazy views and ba
 
 ## 0.0.12
 
-### The SDK talks only to the parent appOS checked (AUI-874)
+### The SDK talks only to the parent Alto checked (AUI-874)
 
-In appOS's sandbox the SDK now sends to, and hears from, only the parent the sandbox checked for the page, never
-whichever page frames it. Outside appOS's sandbox nothing changes.
+In Alto's sandbox the SDK now sends to, and hears from, only the parent the sandbox checked for the page, never
+whichever page frames it. Outside Alto's sandbox nothing changes.
 
 ## 0.0.11
 
@@ -438,8 +438,8 @@ whichever page frames it. Outside appOS's sandbox nothing changes.
 
 `Capability` gains `"clipboard"`: an app whose manifest declares `"clipboard-read"` (`appos.permissions`) asks when it
 needs to read, with `appos.permissions.request("clipboard")`. Its frame may read only from its next launch, so on
-`"granted"` it calls the new `appos.restart()`: appOS starts the app again in a fresh frame, on the page it was on. The
-promise never resolves; it rejects where nothing can restart the app, and outside appOS it reloads the page.
+`"granted"` it calls the new `appos.restart()`: Alto starts the app again in a fresh frame, on the page it was on. The
+promise never resolves; it rejects where nothing can restart the app, and outside Alto it reloads the page.
 
 ## 0.0.10
 
@@ -464,7 +464,7 @@ changing and deleting records of the declared collections in the person's own re
 
 `appos({ server: { main: "server.ts", routes: ["/api/chat"] } })`: `vite build` bundles `main` (a module whose default
 export is `{ fetch(request) }`) into `_appos/server.js`, declares it as the manifest's `appos.server`, and runs it from
-the page where appOS has no cloud for the app, as `withAppOS` does for a Next app's route handlers.
+the page where Alto has no cloud for the app, as `withAppOS` does for a Next app's route handlers.
 
 ## 0.0.7
 
@@ -504,7 +504,7 @@ types, `./react` with `<AppOSApp>`, `./server` with `aiResponse`, `aiErrorRespon
 
 ### `appos()` links the app's manifest, and writes one for an app without (AUI-843)
 
-appOS requires a web app manifest and finds it as the web does, by `index.html`'s `<link rel="manifest">`. When the
+Alto requires a web app manifest and finds it as the web does, by `index.html`'s `<link rel="manifest">`. When the
 page links none, `appos()` now adds the link: to `public/manifest.webmanifest` or `public/manifest.json`, or, for an app
 with neither, to a `manifest.webmanifest` it writes into the build and serves in `vite` dev, named for the page's
 `<title>`, else `package.json`'s `name` without its scope, starting at `/`. The page's own link always wins.
@@ -549,7 +549,7 @@ devDependencies; without it the adapter says so. esbuild works without its insta
 `appos-client`'s `appos.LanguageModel` (also exported as `LanguageModel`) has the browser's Prompt API shape
 (`availability()`, `create()`, `params()`; `prompt()`, `promptStreaming()`, `append()`, `clone()`, `destroy()`,
 `measureContextUsage()`; `initialPrompts`, `responseConstraint`, `tools` with `execute`, `signal`), over the same
-`appos:ai` call, with appOS's `model` hint, `usage` and `reasoning` as additions. `appos.ai.stream()` and the `ai`
+`appos:ai` call, with Alto's `model` hint, `usage` and `reasoning` as additions. `appos.ai.stream()` and the `ai`
 namespace are removed: use `session.promptStreaming()`, or `apposModel()` from `appos-client/ai-sdk`.
 
 The host's `ai` port (`serveAiPort`) now adds what each call cost to its `finish` part, as `providerMetadata.appos`

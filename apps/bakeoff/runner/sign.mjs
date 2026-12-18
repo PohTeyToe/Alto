@@ -1,12 +1,12 @@
 // A convert or craft run's app, packed and signed inside a container of its own (runner.ts starts it as `node`, with no
-// network and no token, the run's folder at /work and appOS's kit at /appos, both read-only). A convert run's agent
+// network and no token, the run's folder at /work and Alto's kit at /appos, both read-only). A convert run's agent
 // left the built app in /work/dist. A craft run's is Craft Anything's app/ folder, whose site is where Craft Anything
 // looks for it (dist/, build/ or out/, or app/ itself); argv[1] is JSON then, { craft: <the app's name>, work: <the
-// app/ folder> }, and a site without a web app manifest gets one by that name. appOS Cloud's runner signs in its own
+// app/ folder> }, and a site without a web app manifest gets one by that name. Alto Cloud's runner signs in its own
 // container, where argv[1] also says where the kit is ({ kit }; /appos unless given). A copy of it gets the manifest's
 // identity cleared (no alto.did, update, channels, build or minimumBuild: the app is signed as build 1 of the did:key
-// of a key made here, for this run alone) and must list no alto.network. Then appOS's own CLI makes the key and signs
-// the bundle, and the key goes with the container (or, in appOS Cloud's, with its temporary folder). It prints one
+// of a key made here, for this run alone) and must list no alto.network. Then Alto's own CLI makes the key and signs
+// the bundle, and the key goes with the container (or, in Alto Cloud's, with its temporary folder). It prints one
 // JSON line, { name, did, bundle } (the bundle base64), or exits 1 with why on stderr: also for a bundle past
 // argv[1]'s `max` bytes, which the runner keeps no larger (LIMITS.app).
 import { execFileSync } from "node:child_process";
@@ -14,7 +14,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeF
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-// Where the copy, the key and the bundle are made: gone when it ends, however it ends (appOS Cloud's container stays).
+// Where the copy, the key and the bundle are made: gone when it ends, however it ends (Alto Cloud's container stays).
 const tmp = mkdtempSync(join(tmpdir(), "bakeoff-sign-"));
 const fail = (why) => {
   rmSync(tmp, { recursive: true, force: true });
@@ -33,7 +33,7 @@ cpSync(dist, app, { recursive: true, dereference: true });
 let html = readFileSync(join(app, "index.html"), "utf8");
 let tag = (html.match(/<link\b[^>]*>/gi) ?? []).find((t) => /\brel\s*=\s*["']?manifest\b/i.test(t));
 if (!tag && craft !== undefined && !existsSync(join(app, "manifest.json"))) {
-  // Craft Anything builds a website, not an app: it gets the manifest an appOS app needs, linked from its page.
+  // Craft Anything builds a website, not an app: it gets the manifest an Alto app needs, linked from its page.
   writeFileSync(join(app, "manifest.json"), JSON.stringify({ name: String(craft).slice(0, 100) || "App", start_url: "/", display: "standalone" }, null, 2));
   tag = '<link rel="manifest" href="/manifest.json">';
   html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${tag}</head>`) : `${tag}\n${html}`;

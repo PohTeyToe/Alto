@@ -1,5 +1,5 @@
 // The accounts this shell is signed in to, one list for the shell (Manage
-// accounts, src/components/Accounts.tsx): the appOS Cloud sign-in (src/lib/cloud.ts)
+// accounts, src/components/Accounts.tsx): the Alto Cloud sign-in (src/lib/cloud.ts)
 // and one account per other host (src/lib/live-workers/saved-hosts.ts). Apps
 // never see it: each file names its host, and the shell sends its requests
 // with that host's credential.
@@ -8,23 +8,23 @@ import { useAccount, type Account } from "./cloud";
 import { loadHosts, onHostsChanged, type SavedHosts } from "./live-workers/saved-hosts";
 import { CLOUD } from "./live-workers/model";
 
-/** The appOS cloud's name as people read it. */
+/** The Alto cloud's name as people read it. */
 export const CLOUD_NAME = "Alto Cloud";
 
 export interface ShellAccount {
   /** "cloud", or the host's name in file ids (its URL's host). */
   host: string;
-  /** The host as people read it: "appOS Cloud", or its address. */
+  /** The host as people read it: "Alto Cloud", or its address. */
   hostLabel: string;
   /** Who: a name, an email, or the host when it said neither. */
   label: string;
   email?: string;
   image?: string;
-  /** The person's id there, when the shell knows it (the appOS ID). */
+  /** The person's id there, when the shell knows it (the Alto ID). */
   id?: string;
 }
 
-/** The signed-in accounts, the appOS Cloud first, then hosts in the order they were added. */
+/** The signed-in accounts, the Alto Cloud first, then hosts in the order they were added. */
 function accountsOf(cloud: Account, saved: SavedHosts | null): ShellAccount[] {
   const out: ShellAccount[] = [];
   if (cloud.status === "signed-in") {

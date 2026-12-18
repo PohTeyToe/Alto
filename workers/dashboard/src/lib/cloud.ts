@@ -1,4 +1,4 @@
-// The dashboard's side of the appOS cloud: the person's
+// The dashboard's side of the Alto cloud: the person's
 // assistant-ui sign-in, app tokens for app frames, bundle upload and
 // download by hash, and share links.
 //
@@ -28,7 +28,7 @@ const SIGNED_IN_ANSWER_MS = 10_000;
  * A request that goes with the sign-in may renew it: the answer carries the new sign-in cookies, and the refresh
  * token the browser still holds is spent at accounts. If that answer never arrives (a dropped connection, a Mac going
  * to sleep), the browser keeps the spent token, and the next request sends it; accounts takes a spent token as stolen
- * once its 60-second grace is over and ends every appOS sign-in the person has (LIFE-3042: a Board tab's update check
+ * once its 60-second grace is over and ends every Alto sign-in the person has (LIFE-3042: a Board tab's update check
  * on Nov 24, which asked again 95 s later). So the answer's start is waited for SIGNED_IN_ANSWER_MS, and a request
  * that got none, or no connection, is sent once more at once, inside the grace, where the same token gets the same
  * answer. Only the wait for the headers is timed: a large bundle may take as long as it takes to arrive.
@@ -174,7 +174,7 @@ export function useAccount(): Account {
 }
 
 /**
- * Signs out of appOS and of assistant-ui. A top-level POST to aui-auth's
+ * Signs out of Alto and of assistant-ui. A top-level POST to aui-auth's
  * /api/auth/logout, never a fetch: the worker revokes this sign-in's refresh
  * token (RFC 7009) and clears its cookies, then sends the browser to accounts'
  * end-session with the token's logout proof, which ends the accounts session
@@ -515,7 +515,7 @@ export async function setMyHandle(handle: string): Promise<string> {
   return next;
 }
 
-/** Who a handle names, to invite them: their id and what appOS shows of them. Throws CloudError "no-person". */
+/** Who a handle names, to invite them: their id and what Alto shows of them. Throws CloudError "no-person". */
 export function personByHandle(handle: string): Promise<{ id: string; handle: string; name?: string; image?: string }> {
   return cloudJson(`/people/${encodeURIComponent(handle.trim().replace(/^@/, ""))}`);
 }
@@ -537,7 +537,7 @@ export interface FileAgent {
   used?: number;
 }
 
-/** The Accounts page: the person's agents in files on the appOS cloud, newest first. */
+/** The Accounts page: the person's agents in files on the Alto cloud, newest first. */
 export async function fileAgents(): Promise<FileAgent[]> {
   return (await cloudJson<{ agents: FileAgent[] }>("/oauth/agents")).agents;
 }

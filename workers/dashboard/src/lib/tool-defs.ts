@@ -1,4 +1,4 @@
-// Names, descriptions and input schemas of the appOS agent tools. Plain data,
+// Names, descriptions and input schemas of the Alto agent tools. Plain data,
 // shared by the page (WebMCP) and the dev relay's MCP endpoint.
 
 export interface ToolDef {

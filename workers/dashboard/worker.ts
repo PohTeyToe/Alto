@@ -1,4 +1,4 @@
-// Cloudflare Worker for appOS, for members only (APPOS_MEMBERS_ONLY; workers/dashboard/wrangler.jsonc).
+// Cloudflare Worker for Alto, for members only (APPOS_MEMBERS_ONLY; workers/dashboard/wrangler.jsonc).
 // Serves the built dashboard (dist/) from Workers static assets, with SPA
 // fallback, and adds security headers. The dev-only endpoints under
 // /__appos/ (relay, MCP, push, token) don't exist here: they answer 404
@@ -486,7 +486,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // page until Dec 15, 2026: it goes to Home with its query, and from there to the landing page for someone signed out.
   const atHome = pathname === "/" && read && isPageLoad(request);
   if (pathname === "/home" && read && isPageLoad(request)) return new Response(null, { status: 302, headers: { Location: `/${search}`, "Cache-Control": "no-store" } });
-  // /explore is the landing page, for everyone (Open appOS for someone Home lets in); /explore/ is where its files are.
+  // /explore is the landing page, for everyone (Open Alto for someone Home lets in); /explore/ is where its files are.
   const atLanding = (pathname === "/explore" || pathname === EXPLORE) && read && isPageLoad(request);
   if (!env.APPOS_MEMBERS_ONLY && !atLanding) return appFile(request, env);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {
@@ -567,7 +567,7 @@ async function storeUpload(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * The headers an answer app code wrote keeps at appOS's origin: what describes the body and its caching, a redirect,
+ * The headers an answer app code wrote keeps at Alto's origin: what describes the body and its caching, a redirect,
  * a WebSocket's handshake, MCP's own (a file's /mcp at its address: a session server's Mcp-Session-Id, the protocol
  * version), Statewire's attach lease (Statewire-Lease, which an app's page sends its commands on), and the app's own
  * x- headers. The rest go: a browser acts on some for the whole origin
@@ -804,9 +804,9 @@ function isPageLoad(request: Request): boolean {
 
 /**
  * A file's address and what is under it, for programs:
- * /<handle>/<folders>/<name>[/<path>], to the cloud's AppEntry as /v1/at/<that path>. An agent with an appOS token
+ * /<handle>/<folders>/<name>[/<path>], to the cloud's AppEntry as /v1/at/<that path>. An agent with an Alto token
  * for it reaches the file's fetch() as its person; git's routes reach a file its owner opened to the web; anything
- * else gets the 401 that names appOS's OAuth server. No session and no cookie go along, and never from a page: an
+ * else gets the 401 that names Alto's OAuth server. No session and no cookie go along, and never from a page: an
  * Origin, fetch metadata or a cookie refuses it before the address is looked at. WebSockets pass through.
  */
 async function address(request: Request, env: Env): Promise<Response> {
@@ -870,7 +870,7 @@ async function secrets(request: Request, env: Env): Promise<Response> {
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
 
-/** appOS's OAuth endpoints for agents (workers/cloud/oauth-routes.ts), from their public paths. */
+/** Alto's OAuth endpoints for agents (workers/cloud/oauth-routes.ts), from their public paths. */
 const OAUTH_PUBLIC: Record<string, string> = {
   "/.well-known/oauth-authorization-server": "/api/cloud/oauth/metadata",
   "/oauth/token": "/api/cloud/oauth/token",
@@ -881,7 +881,7 @@ const OAUTH_PUBLIC: Record<string, string> = {
 const RESOURCE_METADATA = "/.well-known/oauth-protected-resource/";
 
 /**
- * appOS as an OAuth server: its metadata, a resource's metadata (RFC 9728, the well-known path before an address),
+ * Alto as an OAuth server: its metadata, a resource's metadata (RFC 9728, the well-known path before an address),
  * and the token, registration, revocation and device authorization endpoints. No session and no cookie ever go along: an agent's
  * credentials are its own (PKCE, its refresh token). Any origin may call them (CORS), as a public client's page would.
  */
@@ -1093,7 +1093,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (signInPage) return out;
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   if (addressed) {
-    // Served at appOS's own origin but written by an app: nothing in it runs, whatever its type says (the cloud sets
+    // Served at Alto's own origin but written by an app: nothing in it runs, whatever its type says (the cloud sets
     // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
     h.set("Content-Security-Policy", "sandbox; default-src 'none'");
   } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {

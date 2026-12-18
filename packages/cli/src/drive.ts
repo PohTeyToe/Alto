@@ -1,5 +1,5 @@
 /**
- * `appos drive …`: the person's file tree in the appOS cloud (workers/cloud/drive.ts), on the CLI's
+ * `appos drive …`: the person's file tree in the Alto cloud (workers/cloud/drive.ts), on the CLI's
  * own sign-in (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/drive`, as the
  * signed-in page asks `/api/cloud/drive`. Nothing here prints a token.
  *
@@ -9,11 +9,11 @@
  *   alto drive restore <file>                   takes one back out of Trash
  *
  * Trash and restore are the file's own calls (`_delete`, `_restore` at its CLI URL, on an app token for its app), the
- * ones appOS's Files app makes, so only the file's owner may. Deleting for good (`_purge`) stays a person's act in
- * appOS: the cloud refuses it from a CLI.
+ * ones Alto's Files app makes, so only the file's owner may. Deleting for good (`_purge`) stays a person's act in
+ * Alto: the cloud refuses it from a CLI.
  *
- * All take `--host <host>`: the appOS site this CLI updates from by default (self-update.ts siteOf, APPOS_SITE: another).
- * Renaming onto a name taken in the file's folder is refused (`name-taken`), as in appOS; the file's address changes.
+ * All take `--host <host>`: the Alto site this CLI updates from by default (self-update.ts siteOf, APPOS_SITE: another).
+ * Renaming onto a name taken in the file's folder is refused (`name-taken`), as in Alto; the file's address changes.
  */
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, bearer, deviceHeaders, forgetToken } from "./auth.ts";
@@ -38,7 +38,7 @@ async function answerOf(host: string, res: Response): Promise<unknown> {
   return answer;
 }
 
-/** The cloud host: --host, else the appOS site (APPOS_SITE, else appOS's own). */
+/** The cloud host: --host, else the Alto site (APPOS_SITE, else Alto's own). */
 const cloudHost = (given: string | undefined) => hostOrigin(given ?? siteOf());
 
 async function call(host: string, init: RequestInit): Promise<unknown> {
@@ -143,13 +143,13 @@ async function renameFile(host: string, which: string, name: string): Promise<{ 
 }
 
 export const DRIVE_HELP = `  alto drive [ls] [--all] [--json]
-                                  Your folders and the files you own in the appOS cloud, each file by its path and
+                                  Your folders and the files you own in the Alto cloud, each file by its path and
                                   id (--all: those in Trash too).
   alto drive rename <file> <new name>
                                   Rename one of your files: <file> is its id, its path or its name. Refused when the
                                   name is taken in its folder.
   alto drive rm <file>            Move one of your files to Trash; it is deleted for good after 30 days. To delete it
-                                  now, use Delete forever in appOS's Trash.
+                                  now, use Delete forever in Alto's Trash.
   alto drive restore <file>       Take one of your files back out of Trash (alto drive ls --all lists them).
   Every drive command takes --host <host> (default: APPOS_SITE, else ${DEFAULT_SITE}) and uses your
   sign-in there (alto login <host>).`;

@@ -2,7 +2,7 @@
 // github.com/webmachinelearning/prompt-api), served by the shell's model instead of one in the browser.
 //
 //   const session = await alto.LanguageModel.create({ initialPrompts: [{ role: "system", content: "Be brief." }] });
-//   await session.prompt("What is appOS?");                        // the whole answer
+//   await session.prompt("What is Alto?");                        // the whole answer
 //   for await (const t of session.promptStreaming("And why?")) …   // each piece of it
 //
 // The standard names mean what they mean there: availability(), create(), params(); a session's prompt(),
@@ -13,7 +13,7 @@
 // result back until the model answers. Prompts run one at a time, in order. The conversation is kept here, in the app:
 // each prompt sends it whole over the shell's "appos:ai" port, as aiCall().
 //
-// appOS's additions, which change none of the standard fields: `model` on create(), a hint the shell's provider maps
+// Alto's additions, which change none of the standard fields: `model` on create(), a hint the shell's provider maps
 // or ignores; `maxOutputTokens` on create() and prompt(), how much one model call may write (4,096 unless set, up to
 // the model's most); `stopWhen` on a prompt, which can end a tool loop after any step; `usage` on a session, what it
 // has used so far (tokens, cache reads and writes, and cost), and its "usage" event after each model call (with the
@@ -78,13 +78,13 @@ export interface CreateOptions {
   signal?: AbortSignal;
   /** A "downloadprogress" event at 1: the shell's model needs no download. */
   monitor?: (m: CreateMonitor) => void;
-  /** appOS: the model to ask for, a hint ("claude-haiku-5-5"); the shell's provider decides. */
+  /** Alto: the model to ask for, a hint ("claude-haiku-5-5"); the shell's provider decides. */
   model?: string;
-  /** appOS: the most tokens one model call writes, thinking included: 4,096 unless set, up to the model's most. */
+  /** Alto: the most tokens one model call writes, thinking included: 4,096 unless set, up to the model's most. */
   maxOutputTokens?: number;
 }
 
-/** appOS: one step of a prompt's tool loop: a model call that called tools, with what they returned. */
+/** Alto: one step of a prompt's tool loop: a model call that called tools, with what they returned. */
 export interface Step {
   /** 0 for the prompt's first model call. */
   index: number;
@@ -99,17 +99,17 @@ export interface PromptOptions {
   omitResponseConstraintInput?: boolean;
   thinkingEffort?: ThinkingEffort;
   signal?: AbortSignal;
-  /** appOS: this prompt's maxOutputTokens, over the session's. */
+  /** Alto: this prompt's maxOutputTokens, over the session's. */
   maxOutputTokens?: number;
   /**
-   * appOS: runs after each step that called tools, once their results are in. True ends the prompt there: it answers
+   * Alto: runs after each step that called tools, once their results are in. True ends the prompt there: it answers
    * the text so far, and the conversation keeps the calls and their results. Without it, a prompt whose model calls
    * tools 32 times in a row without answering rejects; with it, the loop runs until stopWhen or the model ends it.
    */
   stopWhen?: (step: Step) => boolean;
 }
 
-/** appOS: what a session has used, or one model call. Cost is in US dollars, at the model's list price. */
+/** Alto: what a session has used, or one model call. Cost is in US dollars, at the model's list price. */
 export interface Usage {
   /** Every input token, cached ones included. */
   inputTokens: number;
@@ -123,7 +123,7 @@ export interface Usage {
 
 const NO_USAGE: Usage = { inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0, reasoningTokens: 0, costUsd: 0 };
 
-/** appOS: one model call's usage, the model that answered (when the shell says), and why the call ended. */
+/** Alto: one model call's usage, the model that answered (when the shell says), and why the call ended. */
 export interface CallUsage extends Usage {
   model?: string;
   /**
@@ -352,7 +352,7 @@ export class LanguageModel extends EventTarget {
   get topK(): number | undefined {
     return this.#s.topK;
   }
-  /** appOS: what this session has used so far, every model call (tool loops too) counted. */
+  /** Alto: what this session has used so far, every model call (tool loops too) counted. */
   get usage(): Usage {
     return { ...this.#s.usage };
   }

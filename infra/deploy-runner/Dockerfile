@@ -1,4 +1,4 @@
-# appOS's deploy runner (README.md): one warm machine that deploys appOS's main on every push.
+# Alto's deploy runner (README.md): one warm machine that deploys Alto's main on every push.
 #   docker compose -f infra/deploy-runner/compose.yaml up -d --build
 # The clone, node_modules and pnpm's store live in the /data volume, so a deploy installs only when the lockfile moved.
 FROM node:26-bookworm-slim

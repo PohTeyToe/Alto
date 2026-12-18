@@ -3,7 +3,7 @@
 // docs (DOCS) and its README (as docs/board-cli.md), each with the commit in its first line, and writes board.json: the commit and
 // each copy's SHA-256. Change them in the Board, then run this. Where the two CLIs differ, the code asks
 // src/edition.ts (in the Board). The Board's CI fails while the copy isn't its main's packages/cli (--check), and
-// appOS's pre-push hook refuses a push to main while a copy was edited here (--verify).
+// Alto's pre-push hook refuses a push to main while a copy was edited here (--verify).
 //
 //   pnpm -C packages/cli sync:board [<Board commit>]   (BOARD_REPO: a Board checkout, default ~/code/board; origin/main by default)
 //   node scripts/sync-board.mjs --check <dir>  exits 1 when the copy here isn't the packages/cli of the Board checkout at <dir>
@@ -86,7 +86,7 @@ if (process.argv[2] === "--check") {
   const gone = Object.keys(files).filter((place) => !want.has(place));
   if (differ.length || gone.length) {
     console.error(
-      `The Alto CLI's copy of packages/cli isn't this Board's: ${[...differ.map((p) => `${p} differs`), ...gone.map((p) => `${p} is gone here`)].join(", ")}. Run pnpm -C packages/cli sync:board in an appOS checkout once this lands, and push it (assistant-ui/appOS packages/cli/scripts/sync-board.mjs).`,
+      `The Alto CLI's copy of packages/cli isn't this Board's: ${[...differ.map((p) => `${p} differs`), ...gone.map((p) => `${p} is gone here`)].join(", ")}. Run pnpm -C packages/cli sync:board in an Alto checkout once this lands, and push it (assistant-ui/alto packages/cli/scripts/sync-board.mjs).`,
     );
     process.exit(1);
   }

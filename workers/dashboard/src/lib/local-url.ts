@@ -1,6 +1,6 @@
 // Local pages: a web page served on this computer (a dev server at http://localhost:5173, say), opened as a tab of its
 // own from the header's plus (NewApp.tsx). It is a plain web page, not an app: its frame (pages/LocalPane.tsx) is
-// sandboxed, gets no appOS bridge, no grants and no tokens, and its bar says it is a local page.
+// sandboxed, gets no Alto bridge, no grants and no tokens, and its bar says it is a local page.
 //
 // Only localhost and 127.0.0.1, over http or https. [::1] is left out: a Content-Security-Policy can't name an IPv6
 // address (csp.ts frame-src), so its frame could never load.

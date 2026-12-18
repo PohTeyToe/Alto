@@ -43,7 +43,7 @@ let reread: () => void = () => {};
 /** The blueprint on screen, changed by `patch` (the review bar's field, a constraint, an action, its failure). */
 function patch(p: Partial<BlueprintShown>) {
   if (shown?.name !== "blueprint") return caughtUp();
-  // What's typed to send back or reject with is kept until it's sent or cancelled: appOS may put the tab to sleep.
+  // What's typed to send back or reject with is kept until it's sent or cancelled: Alto may put the tab to sleep.
   if ("asking" in p && shown.front) keep(askKey(shown.front.proposal.id), p.asking?.text.trim() ? p.asking : undefined);
   setShown({ ...shown, ...p });
   caughtUp();

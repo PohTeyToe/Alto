@@ -1,4 +1,4 @@
-// The appOS dev relay: a few endpoints on the dashboard's Vite dev server.
+// The Alto dev relay: a few endpoints on the dashboard's Vite dev server.
 //
 //   POST /__appos/push          `alto push` uploads an app (token required);
 //                               ?dev=1 (`alto dev`) also tells every open
@@ -7,7 +7,7 @@
 //                               the slot's latest build (once: a reload or a
 //                               new tab is a connect too, and a dev app
 //                               removed there stays removed until a new push)
-//   POST /__appos/mcp           MCP (streamable HTTP) with the appOS tools (token required)
+//   POST /__appos/mcp           MCP (streamable HTTP) with the Alto tools (token required)
 //   GET  /__appos/cli.mjs       the zero-dependency `appos` CLI, for other machines
 //   GET  /__appos/relay/token   the token, for the dashboard page itself only
 //   GET  /__appos/relay/events  SSE stream the open dashboard listens on
@@ -215,7 +215,7 @@ function createRelay(
       queued.push(push);
       json(res, 202, {
         status: "queued",
-        message: "No appOS tab is open. The app installs when you open appOS.",
+        message: "No Alto tab is open. The app installs when you open Alto.",
       });
       return;
     }
@@ -227,7 +227,7 @@ function createRelay(
     }
     if (reply.ok) json(res, 200, reply.result);
     else if (reply.error === "timeout") {
-      json(res, 504, { status: "timeout", message: "appOS did not answer in time." });
+      json(res, 504, { status: "timeout", message: "Alto did not answer in time." });
     } else json(res, 422, { status: "error", message: reply.error });
   }
 
@@ -322,9 +322,9 @@ function createRelay(
         return ok({
           protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "appos", title: "appOS", version: "0.0.1" },
+          serverInfo: { name: "appos", title: "Alto", version: "0.0.1" },
           instructions:
-            "Tools run inside the open appOS dashboard tab. Build apps as dev apps " +
+            "Tools run inside the open Alto dashboard tab. Build apps as dev apps " +
             "(create_dev_app, write_file), check them with get_app_logs after open_app, " +
             "and promote_dev_app to put one on the home screen.",
         });
@@ -355,9 +355,9 @@ function createRelay(
         }
         const text =
           reply.error === "no-dashboard"
-            ? "No appOS tab is open. Open the appOS dashboard in a browser, then retry."
+            ? "No Alto tab is open. Open the Alto dashboard in a browser, then retry."
             : reply.error === "timeout"
-              ? "appOS did not answer in time."
+              ? "Alto did not answer in time."
               : (reply.error ?? "Tool failed");
         return ok({ content: [{ type: "text", text }], isError: true });
       }
@@ -476,7 +476,7 @@ export function apposRelay(): Plugin {
       process.once("exit", relay.stop);
       server.httpServer?.once("listening", () => {
         server.config.logger.info(
-          `\n  appOS relay token: ${token}  (saved in .appos-token)\n` +
+          `\n  Alto relay token: ${token}  (saved in .appos-token)\n` +
             `  push:  pnpm alto push <dir|file.wbn>\n` +
             `  MCP:   POST /__appos/mcp  with  Authorization: Bearer <token>\n`,
         );

@@ -1,4 +1,4 @@
-// What a box may fetch, as appOS's cloud Gateway allows it (the kit's checkEgress): https on 443 to a host the app's
+// What a box may fetch, as Alto's cloud Gateway allows it (the kit's checkEgress): https on 443 to a host the app's
 // alto.network lists, every address public. apposd then connects to an address the check answered, so a name that
 // changes its answer between the check and the connection (DNS rebinding) can't reach another one.
 import { lookup as dnsLookup } from "node:dns/promises";
@@ -46,8 +46,8 @@ export function boxOutbound(network: Network, lookup: Lookup = systemLookup) {
 
 /**
  * A GET apposd itself sends (a shell's client document, a did:web document): https on 443 to a name, every address it
- * resolves to public (the cloud's address rule), connected to one of them. Unlike a box's fetch it may reach appOS's
- * own hosts, where the shell and appOS's apps live.
+ * resolves to public (the cloud's address rule), connected to one of them. Unlike a box's fetch it may reach Alto's
+ * own hosts, where the shell and Alto's apps live.
  */
 export async function checkedGet(
   url: URL,

@@ -27,7 +27,7 @@
 // One level: a shown page shows no other app's. The pages go with the showing app's document (a reload, a new page)
 // and with its frame.
 //
-// It imports nothing: `pnpm host:kit --web-out` ships this file as it is to a shell outside appOS (nomOS's dashboard),
+// It imports nothing: `pnpm host:kit --web-out` ships this file as it is to a shell outside Alto (nomOS's dashboard),
 // which passes in what differs (EmbedShell): how it finds an app, how it starts a page's frame, and where a page that
 // didn't show is reported.
 

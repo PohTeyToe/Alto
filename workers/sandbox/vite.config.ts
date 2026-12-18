@@ -108,7 +108,7 @@ export default defineConfig({
   // appos-ui's fonts at /__appos/fonts/ on every app's origin (packages/ui/vite.js).
   plugins: [sandboxApi(), apposUiFonts(), inlineBootPage()],
   // Unknown paths get index.html, the "no app here" page, which tells
-  // appOS to boot the app when the service worker has nothing to serve.
+  // Alto to boot the app when the service worker has nothing to serve.
   appType: "spa",
   build: {
     outDir: resolve(root, "dist"),
@@ -116,7 +116,7 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         index: resolve(root, "index.html"),
-        // appOS's auth proxy, served on its own origin only (worker.ts, src/config.ts AUTH_LABEL).
+        // Alto's auth proxy, served on its own origin only (worker.ts, src/config.ts AUTH_LABEL).
         auth: resolve(root, "__appos/auth.html"),
         // A copy's old origin handing its data to the new one (src/move.ts, src/config.ts MOVE_PATH).
         move: resolve(root, "__appos/move.html"),

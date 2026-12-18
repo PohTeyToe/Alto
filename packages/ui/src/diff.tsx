@@ -184,7 +184,7 @@ function words(a: string, b: string, ms: number): { old: ReactNode[]; new: React
 }
 
 /**
- * Lines added and removed, as every appOS page shows them (a changed file's box, a run's or a change's total): +n green,
+ * Lines added and removed, as every Alto page shows them (a changed file's box, a run's or a change's total): +n green,
  * −n red, thousands separated. A side left undefined isn't shown: a file added has nothing removed to say.
  */
 export function LineCounts({ add, del, className }: { add?: number; del?: number; className?: string }) {
@@ -232,7 +232,7 @@ const INK = { add: "text-emerald-800 dark:text-emerald-200", del: "text-rose-800
 export const DIFF_ROWS = 2000;
 
 /**
- * A diff's rows, the one way appOS draws a code diff (CodeStorage's commits, Bakeoff's runs, Blueprints' changes): each
+ * A diff's rows, the one way Alto draws a code diff (CodeStorage's commits, Bakeoff's runs, Blueprints' changes): each
  * hunk under a header saying where it starts, each line with both its numbers, tinted, a changed line's changed words
  * marked (wordsIn), long lines wrapped. Every row says its kind (data-kind: hunk, add, del, same); a line says its place
  * in the new text (data-line; a removed line, the place it left), which Blueprints quotes a selection by. No rows at all

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// appOS's deploy, in three steps, as the deploy runner (infra/deploy-runner) runs them from the commit it deploys, so a
+// Alto's deploy, in three steps, as the deploy runner (infra/deploy-runner) runs them from the commit it deploys, so a
 // step changed here ships with its commit.
 //   node scripts/deploy.mjs build <dir>    packs the CLI into <dir>/cli and builds the dashboard and sandbox, side by
 //                                          side, and loads the app backends' runtime

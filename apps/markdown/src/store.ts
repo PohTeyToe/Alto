@@ -1,4 +1,4 @@
-// One document = one appOS live file. A file on a host keeps its Markdown in its LiveWorker (backend/index.ts); a file on
+// One document = one Alto live file. A file on a host keeps its Markdown in its LiveWorker (backend/index.ts); a file on
 // this device (signed out) keeps it as one record in this origin's IndexedDB, keyed by the live file's id, since every
 // file of the app shares the origin. That storage is only a cache (Safari wipes it at every quit): a file here moves to
 // the person's host as soon as one takes it, and its record moves into the file (main.tsx moveIn).
@@ -55,19 +55,19 @@ export async function saveDoc(id: string, text: string) {
 /** Tells this origin's other tabs when a document was saved. */
 export const channel = new BroadcastChannel("markdown");
 
-/** Deletes the documents the user deleted in appOS. */
+/** Deletes the documents the user deleted in Alto. */
 alto.onLiveFileRemoved(async (ids) => {
   for (const id of ids) await tx("readwrite", (s) => s.delete(id)).catch(() => {});
 });
 
-/** This frame's file: its live file in appOS, or "dev" outside appOS (vite dev). */
+/** This frame's file: its live file in Alto, or "dev" outside Alto (vite dev). */
 export async function currentFile(): Promise<Pick<LiveFile, "id"> & Partial<Pick<LiveFile, "kind" | "actor">>> {
   const of = (file: LiveFile | undefined) => ({ id: file?.id ?? "primary", ...(file && { kind: file.kind }), ...(file?.actor && { actor: file.actor }) });
   try {
     return of(await alto.liveFile());
   } catch (e) {
     if (e instanceof CloudError && e.code === "no-shell") return { id: "dev" };
-    // A lookup that failed inside appOS is asked again; another failure shows, never another file's document.
+    // A lookup that failed inside Alto is asked again; another failure shows, never another file's document.
     return of(await alto.liveFile());
   }
 }

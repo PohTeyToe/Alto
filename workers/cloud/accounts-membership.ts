@@ -1,6 +1,6 @@
 // Asks accounts again about someone the cloud admitted (assistant-internal: people.membership, a service-only admin
 // RPC operation behind people:membership.read), so an agent's refresh, which has no sign-in, sees a person who left.
-// The cloud authenticates as its own client (ACCOUNTS_CLIENT_ID) with AUI_CLIENT_KEY, the key appOS's worker-key job
+// The cloud authenticates as its own client (ACCOUNTS_CLIENT_ID) with AUI_CLIENT_KEY, the key Alto's worker-key job
 // registers with accounts and writes; without that key there is nothing to ask, and refreshes read the kept sign-in.
 import { getServiceToken } from "aui-auth/service";
 import type { Membership } from "./auth";

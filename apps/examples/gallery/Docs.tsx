@@ -1,7 +1,7 @@
 // The Docs pages, the sidebar's Docs folder after the examples: the Markdown in gallery/docs/, then File format, then
 // each subfolder of gallery/docs/ as a folder of its own (docs/01-spec/ is "Spec"). A page is <nn>-<slug>.md: the number
 // orders it, the slug is its route (#/what-is-appos), and its first "# " line is its title. A link to another page is to
-// its file, relative to this one ([Signing](02-signing.md#keys), [What is appOS](../01-what-is-appos.md)), and a link to
+// its file, relative to this one ([Signing](02-signing.md#keys), [What is Alto](../01-what-is-appos.md)), and a link to
 // a heading of this page is #<its id>; a link to a file that is no page fails the build. `<!-- diagram:<name> -->` puts
 // gallery/docs/<name>.svg there. A ```dock block is a row of app icons, like the macOS Dock: the words after `dock` are
 // its label, each line an app, its icon gallery/icons/apps/<name in kebab case>.svg (or .png, .webp), or a lettermark

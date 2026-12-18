@@ -4,7 +4,7 @@ import { watchSlowSpots } from "./slow-spots.ts";
 import { watchPageReports } from "./page-reports.ts";
 
 // A small script the service worker puts at the top of every HTML document
-// it serves. It forwards the app's console output and errors to the appOS
+// it serves. It forwards the app's console output and errors to the Alto
 // parent (for the log panel and get_app_logs) and the errors as reports for
 // the shell to file (appos:error-report), reports the current path,
 // so a dev reload can come back to the same page, moves the page to a
@@ -16,7 +16,7 @@ import { watchPageReports } from "./page-reports.ts";
 
 /**
  * Runs inside the app's page. Kept free of imports; it is stringified, with app-path.ts's appPath passed in as
- * `cleanPath` (its checkAppPath, as source, with the reserved prefix). The page runs in a frame only where appOS put it, before the app's own scripts:
+ * `cleanPath` (its checkAppPath, as source, with the reserved prefix). The page runs in a frame only where Alto put it, before the app's own scripts:
  *   - a frame the boot page named (boot.ts markFrame) with this origin's token, kept in its sessionStorage, and the
  *     parent the boot page checked (frame-policy.ts), which must be the one this origin recorded (`parent`);
  *   - or a frame the page this origin was opened for (`parent`, the boot page's record, store.ts readOriginMeta) opened
@@ -30,7 +30,7 @@ import { watchPageReports } from "./page-reports.ts";
  * One more frame runs: one a page of this very origin made (a plain <iframe> of the app's own page; frame-policy.md,
  * "An app's own frames"). The browser says so: window.parent's origin is readable only from the same origin, and reads
  * as this one. That parent is this app's own running page, never a shell, so the agent does nothing there: no logs,
- * no path, no keys, nothing from above. Only the app's top page talks to appOS.
+ * no path, no keys, nothing from above. Only the app's top page talks to Alto.
  */
 function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots, pageReports: typeof watchPageReports) {
   if (window.parent === window) return;
@@ -426,7 +426,7 @@ export function agentSource(parent: string | null, companion?: string): string {
 
 /**
  * The attribute on the agent's script element. The element stays in the page even when the browser refused to run it,
- * so the SDK (packages/sdk/src/parent-origin.ts) knows appOS served the page and its agent should have
+ * so the SDK (packages/sdk/src/parent-origin.ts) knows Alto served the page and its agent should have
  * checked the parent: without the agent's word it trusts no parent.
  */
 export const AGENT_MARK = "data-appos-agent";

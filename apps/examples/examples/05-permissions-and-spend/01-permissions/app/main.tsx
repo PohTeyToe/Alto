@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { alto, CloudError, type LanguageModel } from "@alto-os/sdk";
 
-// The app asks for AI by capability, never by provider: whoever runs it (appOS, or a site embedding it) answers the
+// The app asks for AI by capability, never by provider: whoever runs it (Alto, or a site embedding it) answers the
 // call with its own model and keys. The app never sees a key.
 function App() {
   const [answer, setAnswer] = useState("");

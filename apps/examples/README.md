@@ -23,7 +23,7 @@ example uses yet.
 ## Run it
 
 ```sh
-pnpm install      # at the repo's root: the gallery and every example are packages of appOS's workspace
+pnpm install      # at the repo's root: the gallery and every example are packages of Alto's workspace
 cd apps/examples
 pnpm dev          # packs every example's app, then serves the gallery on http://127.0.0.1:10195
 ```
@@ -71,13 +71,13 @@ examples/
                        the base's text of each file it changed, which `node scripts/base.ts <area>/<example>
                        bases/<name>` (or `<GitHub URL> <commit> [<folder>] [<ref>]`) writes; the Code tab then
                        highlights exactly what the agent changed
-      app/             the appOS app, a package of its own
-        package.json   its dependencies (appOS's packages from the workspace, "workspace:*"; its Code tab
+      app/             the Alto app, a package of its own
+        package.json   its dependencies (Alto's packages from the workspace, "workspace:*"; its Code tab
                        shows them at main's published versions), and its scripts: dev, build, typecheck
                        (Without a bundler has only build)
         vite.config.ts appos() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
                        alone, and gives the page a manifest named for its <title> (a Next.js app instead
-                       has a next.config.ts that sets appOS's adapter, which packs dist/app.wbn on next build)
+                       has a next.config.ts that sets Alto's adapter, which packs dist/app.wbn on next build)
         index.html     the page, and Tailwind (`@import "tailwindcss"`), which styles the app
         main.tsx, tsconfig.json, .gitignore; public/manifest.webmanifest only where the
                        manifest is the lesson (Look before running, Your own frame)
@@ -85,7 +85,7 @@ examples/
     README.md
     01-ai/           an example: a host and an app
       README.md
-      app/             the appOS app, as above
+      app/             the Alto app, as above
       host/            the page that embeds it, a package of its own
         package.json   its scripts: dev, build, build:app (builds ../app and copies its dist/app.wbn into
                        public/apps/<slug>.wbn), preview, typecheck
@@ -98,7 +98,7 @@ examples/
         tsconfig.json, .gitignore, src/index.css
 bases/               the apps an example's agent starts from: react-vite/ (React, Vite and TypeScript at their
                      smallest), next/ (a Next.js App Router app at its smallest) and static/ (a page with no build),
-                     plain folders outside the workspace, as anyone would copy them. appOS's repository is private,
+                     plain folders outside the workspace, as anyone would copy them. Alto's repository is private,
                      so a Bakeoff run starts from one as a run that wrote it byte for byte (React and Vite's: Run 55;
                      A Next.js app's: Run 56; Without a bundler's: Run 59). A base's bakeoff.json names its setup,
                      the commands Bakeoff runs in it before the agent starts ({ "setup": ["pnpm install

@@ -1,5 +1,5 @@
-// alto.install(bundle): an app hands appOS a signed bundle it made or holds (Bakeoff's Play: an app an agent built), and
-// appOS asks the person, in its own prompt, whether to install and open it. The bytes come from the frame, so no URL is
+// alto.install(bundle): an app hands Alto a signed bundle it made or holds (Bakeoff's Play: an app an agent built), and
+// Alto asks the person, in its own prompt, whether to install and open it. The bytes come from the frame, so no URL is
 // needed: nothing in a file can be fetched by a browser, so
 // an install link (?install=<url>) can't name a bundle a LiveWorker keeps.
 //
@@ -9,7 +9,7 @@
 // read, with the same answer whether its DID is installed or not. A bundle whose DID is installed already updates
 // that app, as a drop does, which only its publisher's key can sign; unlike a drop, where
 // the person chose the file, it must be newer than the installed release, and the prompt says it is an update. The very
-// bundle installed (Play pressed again) only opens the app. One that isn't newer installs nothing: appOS tells the
+// bundle installed (Play pressed again) only opens the app. One that isn't newer installs nothing: Alto tells the
 // person, and the asking app hears "declined" once they close that, as after a no, so it can't learn from the answer
 // or its timing whether an app is installed or on which release.
 import { authorLine } from "./publisher";
@@ -30,7 +30,7 @@ export interface InstallPrompt {
   appName: string;
   icon?: string;
   appKey: string;
-  /** Who the app is by, as appOS checked it (publisher.ts authorLine). */
+  /** Who the app is by, as Alto checked it (publisher.ts authorLine). */
   publisher: string;
   /** The app it would install: its name and DID. */
   name: string;
@@ -81,7 +81,7 @@ async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" 
 }
 
 /**
- * alto.install(bundle) from `asker`'s frame: appOS's prompt, then the install (or the update of the app installed with
+ * alto.install(bundle) from `asker`'s frame: Alto's prompt, then the install (or the update of the app installed with
  * that DID). Resolves with the app installed, or rejects with describeBundle's errors, or with "declined" once the
  * person says no or closes the notice that there is nothing newer to install: the same answer either way.
  */

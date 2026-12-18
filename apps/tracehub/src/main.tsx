@@ -34,7 +34,7 @@ const place = (): Place => {
   const [owner, repo, trace] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   return { ...(owner && repo ? { owner, repo } : {}), ...(owner && repo && trace ? { trace } : {}) };
 };
-// appOS's shell moves the page with pushState and a popstate, a link with a hashchange: either is a new place.
+// Alto's shell moves the page with pushState and a popstate, a link with a hashchange: either is a new place.
 const usePlace = () =>
   useSyncExternalStore(
     (f) => (addEventListener("hashchange", f), addEventListener("popstate", f), () => (removeEventListener("hashchange", f), removeEventListener("popstate", f))),
@@ -51,7 +51,7 @@ async function read<T>(worker: LiveWorker, path: string, init?: RequestInit): Pr
 let githubAsked: Promise<unknown> | undefined;
 /**
  * The host, once this person's GitHub can be asked: it shows a repository's traces to people with write access to it
- * there (backend/access.ts). One GitHub call from the page first has appOS offer Connect GitHub when none is connected,
+ * there (backend/access.ts). One GitHub call from the page first has Alto offer Connect GitHub when none is connected,
  * and ask whether TraceHub may use it, an answer the host and the CLI follow from then on.
  */
 async function hostOf(worker: LiveWorker): Promise<HostSummary> {
@@ -200,7 +200,7 @@ function Traces({ worker, host, owner, repo }: { worker: LiveWorker; host: HostS
   );
 }
 
-/** A trace's document, built here from its sessions (each read on its own: a request through appOS carries 1 MB). */
+/** A trace's document, built here from its sessions (each read on its own: a request through Alto carries 1 MB). */
 async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId: string): Promise<TraceDocument> {
   const { names } = await read<{ names: string[] }>(worker, `/repos/${owner}/${repo}/traces/${traceId}`);
   // No rows at all: never uploaded, or its owner deleted it. A retraction keeps tombstones, so it has names.
@@ -216,7 +216,7 @@ async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId:
   return traceDocument({ owner, repo }, traceId, sessions, new Date(latest));
 }
 
-/** One session of a trace: who uploaded it (an appOS person) and when, then its ATIF document as a chat. */
+/** One session of a trace: who uploaded it (an Alto person) and when, then its ATIF document as a chat. */
 function SessionView({ session, people }: { session: TraceSession; people: Person[] }) {
   const document = useMemo(() => fromTracehub(session), [session]);
   const person = people.find((p) => p.id === session.uploader.id);
@@ -345,7 +345,7 @@ function Start({ problem }: { problem: string }) {
   );
 }
 
-/** The file appOS opened the app on, or one the person picks. */
+/** The file Alto opened the app on, or one the person picks. */
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {

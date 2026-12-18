@@ -1,21 +1,21 @@
-// GitHub for PR Summaries: through appOS's GitHub service by default (apps/examples/gallery/docs/01-spec/09-github.md), so the person connects
-// GitHub once in appOS Settings and this app never holds a token. vendor/src/github.ts (pr-summary's own)
+// GitHub for PR Summaries: through Alto's GitHub service by default (apps/examples/gallery/docs/01-spec/09-github.md), so the person connects
+// GitHub once in Alto Settings and this app never holds a token. vendor/src/github.ts (pr-summary's own)
 // fetches api.github.com with a token; it gets APPOS_TOKEN, and requests that carry it go through alto.github.fetch
-// instead, where appOS adds the person's own. A pasted token is the fallback, only while appOS has no GitHub to offer
-// (not connected, turned off, or an appOS without the service): its requests go straight to GitHub as before.
+// instead, where Alto adds the person's own. A pasted token is the fallback, only while Alto has no GitHub to offer
+// (not connected, turned off, or an Alto without the service): its requests go straight to GitHub as before.
 import { alto, CloudError } from "@alto-os/sdk";
 
-/** What vendor/src/github.ts gets as the token when appOS makes the calls. Not a credential: GitHub never sees it. */
+/** What vendor/src/github.ts gets as the token when Alto makes the calls. Not a credential: GitHub never sees it. */
 export const APPOS_TOKEN = "appos";
 
-/** Codes from alto.github that mean "no GitHub through appOS here": the pasted token takes over. */
+/** Codes from alto.github that mean "no GitHub through Alto here": the pasted token takes over. */
 const UNAVAILABLE = new Set(["not-connected", "reconnect", "denied", "not-declared", "no-shell", "timeout"]);
 
 export const isUnavailable = (e: unknown) => e instanceof CloudError && UNAVAILABLE.has(e.code);
 
 const API = "https://api.github.com/";
 
-/** Routes vendor's GitHub requests that carry APPOS_TOKEN through appOS. Installed once, at start. */
+/** Routes vendor's GitHub requests that carry APPOS_TOKEN through Alto. Installed once, at start. */
 export function routeGithubThroughAppos() {
   const direct = globalThis.fetch.bind(globalThis);
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -27,7 +27,7 @@ export function routeGithubThroughAppos() {
       if (v) headers[name] = v;
     }
     const body = req.method === "GET" || req.method === "HEAD" ? null : await req.text();
-    // appOS's call can't be cancelled: the caller's abort ends the wait for it, as fetch's would.
+    // Alto's call can't be cancelled: the caller's abort ends the wait for it, as fetch's would.
     return Promise.race([alto.github.fetch(req.url.slice(API.length - 1), { method: req.method, headers, body }), aborted(req.signal)]);
   };
 }

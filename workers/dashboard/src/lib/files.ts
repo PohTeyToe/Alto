@@ -66,7 +66,7 @@ export interface HomeFile {
 export type HostName = Pick<HostFile, "title" | "folder" | "path">;
 
 export const hostLabel = (host: FileHost) => (host === DEVICE ? "This device" : host === CLOUD ? "Alto cloud" : host);
-/** The same inside a sentence: "on this device", "on the appOS cloud". */
+/** The same inside a sentence: "on this device", "on the Alto cloud". */
 export const hostInSentence = (host: FileHost) => (host === DEVICE ? "this device" : host === CLOUD ? "the Alto cloud" : host);
 
 /** Where a file is stored, in words: its host, and how it is shared. */

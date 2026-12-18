@@ -1,7 +1,7 @@
 {
   "name": "appos-cli",
   "version": "0.1.4",
-  "description": "The Alto CLI: attaches a coding agent to appOS apps, the Board first (appos), with its Claude Code plugin",
+  "description": "The Alto CLI: attaches a coding agent to Alto apps, the Board first (appos), with its Claude Code plugin",
   "license": "MIT",
   "type": "module",
   "bin": {

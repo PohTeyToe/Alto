@@ -1,4 +1,4 @@
-// What the model is asked, and how its answer is read (format.ts asks appOS's AI with it).
+// What the model is asked, and how its answer is read (format.ts asks Alto's AI with it).
 import type { Kind } from "../backend/src/host.ts";
 
 /** What a dump is and how to read one, whatever is made of it. */

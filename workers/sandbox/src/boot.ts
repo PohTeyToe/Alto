@@ -34,7 +34,7 @@ import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScripts } from "./range";
 
-// Protocol with the appOS parent:
+// Protocol with the Alto parent:
 //   boot   -> parent  appos:ready { boot }  to any page around it: it says nothing else but what it can read
 //                     (config.ts BOOT_VERSION; none before Dec 16, 2026). The parent's first message
 //                     names the parent (its origin), and frame-policy.ts says whether it may frame apps.

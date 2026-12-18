@@ -1,5 +1,5 @@
 /**
- * The developer commands: `alto push`, `alto dev`, `alto publish` and the rest are dev/commands.mjs (once appOS's
+ * The developer commands: `alto push`, `alto dev`, `alto publish` and the rest are dev/commands.mjs (once Alto's
  * scripts/appos.mjs), run in this process with the same arguments. Whose copy runs is devCommandsFile()'s one rule.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -12,7 +12,7 @@ export const DEV_COMMANDS = new Set([...LISTED, "git-credential"]);
 /** What alto help says of them, beside devCommandsFile(), which it describes. */
 export const DEV_HELP = `appos ${LISTED.join(" | ")} …
                                   Build, sign, publish and push apps (alto push --help lists them all). A CLI run
-                                  from an appOS checkout runs that checkout's code.`;
+                                  from an Alto checkout runs that checkout's code.`;
 
 type DevCommands = { devCommand(argv: string[]): Promise<void> };
 
@@ -27,8 +27,8 @@ export function builtInDevCommands(commands: DevCommands): void {
 }
 
 /**
- * Where the developer commands' code comes from, the one rule for it. Simon (AUI-892): in an appOS checkout the CLI
- * runs the checkout's own code, so appOS's developers try their changes as they make them. So a CLI that runs from a
+ * Where the developer commands' code comes from, the one rule for it. Simon (AUI-892): in an Alto checkout the CLI
+ * runs the checkout's own code, so Alto's developers try their changes as they make them. So a CLI that runs from a
  * checkout (its source, its build, or a link to either) runs the checkout's dev/commands.mjs from source; any other
  * install runs the copy it ships. Never a file found from the folder the command is typed in: any folder can hold a
  * package.json named "appos", and running the CLI there would run that folder's code.
@@ -39,14 +39,14 @@ function devCommandsFile(): string | undefined {
   return existsSync(SHIPPED) ? SHIPPED : undefined;
 }
 
-/** The appOS checkout `dir` is in: the folder above it with appOS's package.json and the developer commands' source. */
+/** The Alto checkout `dir` is in: the folder above it with Alto's package.json and the developer commands' source. */
 function checkoutOf(dir: string): string | undefined {
   for (; ; dir = dirname(dir)) {
     if (existsSync(join(dir, "packages/cli/dev/commands.mjs"))) {
       try {
         if ((JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string }).name === "appos") return dir;
       } catch {
-        // Not the appOS repo's package.json: keep looking up.
+        // Not the Alto repo's package.json: keep looking up.
       }
     }
     if (dirname(dir) === dir) return undefined;
@@ -59,7 +59,7 @@ export async function runDevTool(argv: string[], io: { err: (text: string) => vo
   if (!commands) {
     const file = devCommandsFile();
     if (!file) {
-      io.err("alto: this install has no developer commands. Run them from an appOS checkout (node scripts/appos.mjs push …), or reinstall the Alto CLI.");
+      io.err("alto: this install has no developer commands. Run them from an Alto checkout (node scripts/appos.mjs push …), or reinstall the Alto CLI.");
       return 1;
     }
     commands = (await import(pathToFileURL(file).href)) as DevCommands;

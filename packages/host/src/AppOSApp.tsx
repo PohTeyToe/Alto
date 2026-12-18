@@ -28,7 +28,7 @@ const srcKey = (src: EmbedOptions["src"]) =>
   src instanceof URL ? src.href : typeof src === "object" && src !== null && "remote" in src ? `remote:${String(src.remote)} ${src.start ?? ""}` : src;
 
 /**
- * An appOS app in a sandboxed frame, with this page as its shell. `services`
+ * An Alto app in a sandboxed frame, with this page as its shell. `services`
  * answer its capability calls; `permissions` are the defaults ("prompt" when
  * missing). Without onPermissionRequest, a "prompt" shows a small built-in
  * question over the frame. `colorScheme` ("light", "dark", default
@@ -121,7 +121,7 @@ export function AppOSApp({ src, did, sandbox, salt, className, style, title, ...
     >
       <iframe
         ref={frame}
-        title={title ?? app?.name ?? "appOS app"}
+        title={title ?? app?.name ?? "Alto app"}
         style={{ border: 0, width: "100%", height: "100%", display: "block", visibility: loaded ? "visible" : "hidden" }}
       />
       {!loaded && !error && (

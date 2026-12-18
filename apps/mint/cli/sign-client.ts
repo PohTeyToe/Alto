@@ -4,7 +4,7 @@
 // back signed. A bigger one goes in parts, unsigned, 16 MB at a time; Mint checks every file against its hash, signs
 // the build hash and answers the signature, which goes in the bundle here (sections.ts withSignatures). Either way the answer carries the App Store upload's proof for it (5 minutes).
 //
-// The sign-in is the appOS CLI's device login (packages/cli/src/auth.ts), or MINT_TOKEN, an accounts access
+// The sign-in is the Alto CLI's device login (packages/cli/src/auth.ts), or MINT_TOKEN, an accounts access
 // token (a CI job's).
 import { deviceHeaders } from "../../../packages/cli/src/auth.ts";
 import { innerBundle, toAppBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
@@ -75,7 +75,7 @@ export async function signWithMint(bytes: Uint8Array, host = MINT_HOST): Promise
     const h = res.headers;
     return { bundle: new Uint8Array(await res.arrayBuffer()), did: h.get("x-appos-did")!, hash: h.get("x-appos-bundle-hash")!, proof: h.get("x-appos-upload-proof")! };
   }
-  // In parts: the unsigned appOS bundle Mint signs, named in its manifest (Mint can't write it in parts).
+  // In parts: the unsigned Alto bundle Mint signs, named in its manifest (Mint can't write it in parts).
   const unsigned = toAppBundle(bytes);
   const did = readManifest(unsigned).did;
   if (!did) throw new MintRefused("The bundle's manifest names no app (alto.did): Mint signs as the app its manifest names.", 400);

@@ -1,8 +1,8 @@
-// Markdown on appOS: each file is one document, kept in its LiveWorker on the person's host (backend/index.ts), or on this
+// Markdown on Alto: each file is one document, kept in its LiveWorker on the person's host (backend/index.ts), or on this
 // device while signed out (store.ts). View renders it; Edit is a plain text box that saves as you type. The first H1 names the file on
 // Home and in Recent. New makes another file; Import and drop fill an empty
-// document, or open the text as a new one. Share opens appOS's Share sheet for a
-// file on a host. On this device, Copy link moves the document to the appOS cloud
+// document, or open the text as a new one. Share opens Alto's Share sheet for a
+// file on a host. On this device, Copy link moves the document to the Alto cloud
 // as a live file (no account; the link is the key) and copies its short link:
 // anyone who opens it sees the document and edits it live.
 // A viewer of a file on a host only reads it: no Edit, no Import.
@@ -55,7 +55,7 @@ let picker: HTMLInputElement | null = null;
 let known = true;
 
 /** What the page shows. A new object on every change, which redraws it. */
-/** True when appOS didn't say which file this is: the page opens none (and writes none) until it asks again. */
+/** True when Alto didn't say which file this is: the page opens none (and writes none) until it asks again. */
 let failed = false;
 /**
  * The text box's generation. A text box holds its own undo steps, which someone else's text would leave stale (Undo then
@@ -281,7 +281,7 @@ async function newDocument() {
 
 async function share() {
   await flush();
-  // A file on a host is shared in appOS's Share sheet: its people, their roles and its links.
+  // A file on a host is shared in Alto's Share sheet: its people, their roles and its links.
   if (worker) return alto.share(worker.id).catch((e: unknown) => say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000));
   if (!text.trim()) return say("Nothing to share yet.");
   let url: string;
@@ -402,7 +402,7 @@ async function start() {
   id = here.id;
   // A live file: the cloud's copy wins; this device's copy shows meanwhile.
   const file = await alto.liveText().catch(() => undefined);
-  // Any other file is on a host: appOS moves one on this device to the person's host as soon as one takes it (signed
+  // Any other file is on a host: Alto moves one on this device to the person's host as soon as one takes it (signed
   // in), since this origin's storage is only a cache. Signed out, it stays here.
   const actor = file ? undefined : here.actor;
   if (actor) {

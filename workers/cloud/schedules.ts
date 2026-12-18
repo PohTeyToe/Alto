@@ -1,7 +1,7 @@
 // Schedules for LiveWorkers: env.alto.schedule() and onSchedule(), the same on every host.
 //
 // One implementation, used by the cloud's supervisor (worker.ts, AppRunner) and, through the host kit
-// (packages/host-kit/kit.ts), by any other appOS host. It needs two things from the runtime it runs on:
+// (packages/host-kit/kit.ts), by any other Alto host. It needs two things from the runtime it runs on:
 //   - a SQLite to keep its table in (`exec`: the supervisor's own, never the app's);
 //   - one primitive, "wake me at T, at least once" (`setAlarm`): a Durable Object alarm in the cloud,
 //     Pinboard's ctx.alarm on a Mac. The runtime calls `run()` when it fires.

@@ -1,4 +1,4 @@
-// The models come from appOS (alto.LanguageModel): the shell holds the key, picks the provider and caches each
+// The models come from Alto (alto.LanguageModel): the shell holds the key, picks the provider and caches each
 // prompt, so this file names a model only as a hint.
 import { LanguageModel, type LanguageModelCallUsage, type LanguageModelTool } from "@alto-os/sdk";
 import { DEFAULT_SPEAKER_NAME, type Segment, type Utterance } from "@shared/protocol.ts";
@@ -116,7 +116,7 @@ function follow(session: Session, runId: string, model: LanguageModel, asked: st
     },
     {
       /**
-       * Throws when the prompt ended on a call cut off at its output limit (MAX_OUTPUT_TOKENS, or less when appOS cut
+       * Throws when the prompt ended on a call cut off at its output limit (MAX_OUTPUT_TOKENS, or less when Alto cut
        * the call to fit Riff's AI spend limit): an answer that ran out before its edits or its stop is not a finished
        * run, so its transcript stays for the next one. The model's own finish reason says so, not a token count.
        */

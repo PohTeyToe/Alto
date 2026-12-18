@@ -1,5 +1,5 @@
 /*
- * The kit: how an appOS app looks (.claude/skills/appos-app/design.md says when to use what). White pills and panels
+ * The kit: how an Alto app looks (.claude/skills/appos-app/design.md says when to use what). White pills and panels
  * floating on a near-white ground, black ink, navy for what is selected; Geist in two weights; sizes in pixels at 1x.
  * Here are the tokens, light and dark, and the classes the components (index.tsx) and apps draw with. An app imports it
  * once, before its own CSS, and not beside styles.css, which is another look.

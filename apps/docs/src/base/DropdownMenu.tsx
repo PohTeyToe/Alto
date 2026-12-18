@@ -38,7 +38,7 @@ export interface DropdownMenuProps {
   className?: string;
 }
 
-/** appOS's Menu, opened from a trigger. Opening, placing, the keyboard and the roles come from UI SDK's Menu. */
+/** Alto's Menu, opened from a trigger. Opening, placing, the keyboard and the roles come from UI SDK's Menu. */
 export function DropdownMenu({ trigger, width, side = 'bottom', align = 'start', open, defaultOpen, onOpenChange, label, children, className }: DropdownMenuProps) {
   return (
     <MenuRoot open={open} defaultOpen={defaultOpen} onOpenChange={(next) => onOpenChange?.(next)}>

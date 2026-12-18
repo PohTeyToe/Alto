@@ -1,5 +1,5 @@
 // Switchboard's page: the file's connections, the address agents use, and the log of every call, live from the file's
-// Statewire host (backend/src/host.ts) over cloudTransport. No key is typed here: connecting opens appOS's own dialog
+// Statewire host (backend/src/host.ts) over cloudTransport. No key is typed here: connecting opens Alto's own dialog
 // (alto.connections.add), where the person signs in at the server or gives its key, and the file gets only the
 // connection's id. Drawn with appos-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
 import "./styles.css";
@@ -18,7 +18,7 @@ const kicker = "mb-1.5 text-meta font-medium text-muted-foreground";
 type Sent = Statewire.CommandsProxy<Commands>;
 type Run = (work: () => Promise<unknown>) => Promise<void>;
 
-/** appOS's dialog for a connection to `url`, for this file: the new connection's id, or undefined when the person cancelled. */
+/** Alto's dialog for a connection to `url`, for this file: the new connection's id, or undefined when the person cancelled. */
 async function connect(worker: LiveWorker, url: string, label: string): Promise<string | undefined> {
   try {
     return (await alto.connections.add({ url, label, liveWorker: worker.id })).id;
@@ -28,7 +28,7 @@ async function connect(worker: LiveWorker, url: string, label: string): Promise<
   }
 }
 
-/** Removes a connection in appOS that the file doesn't use (one it replaced or removed, or one it refused to take). The file is already right without it, so a failure shows nothing. */
+/** Removes a connection in Alto that the file doesn't use (one it replaced or removed, or one it refused to take). The file is already right without it, so a failure shows nothing. */
 const forget = (id: string | undefined) => (id ? alto.connections.remove(id).then(() => {}, () => {}) : Promise.resolve());
 
 function Switchboard({ worker }: { worker: LiveWorker }) {
@@ -284,7 +284,7 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file appOS opened the app on, or the person's home file. */
+/** The file Alto opened the app on, or the person's home file. */
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {

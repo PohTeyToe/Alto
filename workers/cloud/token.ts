@@ -262,10 +262,10 @@ export async function verifyFileToken(token: string, key: VerifyingKey): Promise
   return c as unknown as FileTokenClaims;
 }
 
-// --- appOS's tokens where an app could read them
+// --- Alto's tokens where an app could read them
 //
 // A request at a file's address reaches app code with what the client sent (a file open to the web gets its headers
-// and query; any file gets the query). None of it may carry one of appOS's own tokens, or an accounts token, however
+// and query; any file gets the query). None of it may carry one of Alto's own tokens, or an accounts token, however
 // it was written: the app would replay it (AppEntry #atAddress refuses such a request).
 
 /** Something shaped like a JWT: three base64url parts (a JOSE header is at least `{"alg":…}`, 10 characters). */
@@ -296,7 +296,7 @@ function jwtsIn(text: string): string[] {
 }
 
 /**
- * Whether `jwt` is one of appOS's tokens or an accounts one, unverified: its header's type starts with "appos-"
+ * Whether `jwt` is one of Alto's tokens or an accounts one, unverified: its header's type starts with "appos-"
  * (app, file and authorization tokens, and the workspace tokens it once signed, which are refused like any), or its payload's issuer is one of `issuers` or under one that is a
  * URL (accounts' own `at+jwt` access tokens, which a device-login CLI holds, name `<accounts>/api/auth`; anything this
  * deployment signs). An app's own JWTs pass.
@@ -313,5 +313,5 @@ function isPlatformJwt(jwt: string, issuers: ReadonlySet<string>): boolean {
   return issuers.has(iss) || [...issuers].some((i) => /^https?:\/\//.test(i) && iss.toLowerCase().startsWith(`${i.toLowerCase()}/`));
 }
 
-/** Whether `text` carries one of appOS's tokens or an accounts one anywhere jwtsIn looks. */
+/** Whether `text` carries one of Alto's tokens or an accounts one anywhere jwtsIn looks. */
 export const carriesPlatformToken = (text: string, issuers: ReadonlySet<string>) => jwtsIn(text).some((t) => isPlatformJwt(t, issuers));

@@ -39,7 +39,7 @@ function leftWindow(e: DragEvent) {
 
 /**
  * Installs a .wbn dropped anywhere on the page, or picked with an
- * Upload button (useAppFilePicker), or opened with installed appOS (the
+ * Upload button (useAppFilePicker), or opened with installed Alto (the
  * manifest's file_handlers, Chromium). Shows a full-page overlay
  * while a file is dragged over, then returns to the home screen. A drag that
  * starts in the page (an image, a link) is never an install, though Chromium
@@ -98,7 +98,7 @@ export function DropToInstall() {
         }
       }
     };
-    // A file opened with installed appOS just runs: its live file goes to Recent.
+    // A file opened with installed Alto just runs: its live file goes to Recent.
     const open = async (files: File[]) => {
       for (const file of files) {
         try {
@@ -117,7 +117,7 @@ export function DropToInstall() {
       void install([...(e.dataTransfer?.files ?? [])]);
     };
     const onInstall = (e: Event) => void install((e as CustomEvent<File[]>).detail);
-    // A .wbn opened with installed appOS (manifest file_handlers).
+    // A .wbn opened with installed Alto (manifest file_handlers).
     consumeLaunchQueue((files) => void open(files));
     window.addEventListener(INSTALL_FILES, onInstall);
     window.addEventListener("dragstart", onStart);

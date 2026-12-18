@@ -1,5 +1,5 @@
 // PR Summaries' LiveWorker (alto.actors.Summaries): the person's summaries (newest first, at most MAX), each under a
-// key of its own in the file's storage, and the GitHub token they pasted, if any (the fallback while appOS has no
+// key of its own in the file's storage, and the GitHub token they pasted, if any (the fallback while Alto has no
 // GitHub), sealed with the file's vault (apps/shared/google/vault.ts): never readable at rest, and only its owner reads it.
 // The page writes each summary (it reads the PR and runs Claude); agents read them at the file's address + /mcp, which
 // the manifest declares (alto.mcp) and the platform hands to onMcp() (apps/shared/mcp.ts):

@@ -1,4 +1,4 @@
-// Starting the appOS Cloud sign-in, shared by the shell and the landing page (explore/), so it imports nothing.
+// Starting the Alto Cloud sign-in, shared by the shell and the landing page (explore/), so it imports nothing.
 
 export const RETURN_HASH = "appos:return-hash";
 
@@ -17,7 +17,7 @@ export function leave(url: string) {
   location.assign(url);
 }
 
-/** Starts the appOS Cloud sign-in (assistant-ui accounts); comes back to `path` (the #fragment survives in sessionStorage). */
+/** Starts the Alto Cloud sign-in (assistant-ui accounts); comes back to `path` (the #fragment survives in sessionStorage). */
 export function signIn(path = location.pathname + location.search + location.hash) {
   const url = new URL(path, location.origin);
   try {

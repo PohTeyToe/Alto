@@ -51,7 +51,7 @@ export function appFileAt(pathname: string, host?: string): AppFile | undefined 
   const p = normalize(pathname);
   const moved = host === NEW_HOST ? /^\/apps\/([a-z0-9][a-z0-9-]{0,62})\/feed\.json$/.exec(p)?.[1] : undefined;
   if (moved) return { did: newDid(moved), kind: "feed", own: moved };
-  // A listed app's bundle at .swbn too: the address before appOS bundles (AUI-846), in links and installs from before.
+  // A listed app's bundle at .swbn too: the address before Alto bundles (AUI-846), in links and installs from before.
   // Remove on Jan 12, 2027, with the build-number route (worker.ts buildHashes).
   const listed = files.get(p) ?? (p.endsWith(".swbn") ? files.get(`${p.slice(0, -".swbn".length)}.wbn`) : undefined);
   if (listed) return listed;
@@ -66,7 +66,7 @@ export function appFileAt(pathname: string, host?: string): AppFile | undefined 
     did = `did:web:appos.assistant-ui.workers.dev:apps:${own}`;
   }
   if (name === "updates.json") return { did, kind: "feed", own };
-  // .swbn: the address before appOS bundles (AUI-846), as above.
+  // .swbn: the address before Alto bundles (AUI-846), as above.
   if (own && (name === `${own}.wbn` || name === `${own}.swbn`)) return { did, kind: "bundle", own };
   const build = /-(\d{1,9})\.s?wbn$/.exec(name);
   if (build) return { did, kind: "build", build: Number(build[1]), own };

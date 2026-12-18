@@ -4,7 +4,7 @@
 // the shell's own (src/lib/windows.ts).
 //
 // The path comes from the app's page (appos:location) or from a URL anyone can write, so both ways it goes through the
-// sandbox's one check (workers/sandbox/src/app-path.ts), and appOS's own launch fragments stay out of the address bar.
+// sandbox's one check (workers/sandbox/src/app-path.ts), and Alto's own launch fragments stay out of the address bar.
 import { appPath } from "../../../sandbox/src/app-path";
 import { fileAddress, tabAt } from "./file-addresses";
 
@@ -12,7 +12,7 @@ const BASE = "https://app.invalid";
 
 /**
  * A path on the app's own origin ("/a?b#c") as appPath takes it (parsed, normalized, percent-encoded, at most 2,048
- * characters, never /__appos/), without appOS's own launch fragments (#appos-data, #appos-actor with a link's key);
+ * characters, never /__appos/), without Alto's own launch fragments (#appos-data, #appos-actor with a link's key);
  * undefined for anything appPath refuses.
  */
 export function cleanAppPath(raw: unknown): string | undefined {

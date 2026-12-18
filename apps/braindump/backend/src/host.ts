@@ -14,7 +14,7 @@
 // An output's kind says how the page draws it: `stickies` (items are notes, each with its type in front: "[want] …"),
 // `bullets` (items are bullets), `writeup` (a title, and items are its paragraphs) or `evaluate` (a title, and items
 // are its parts in order, each with what it is in front: "[summary] …", "[thought] …" then its "[take] …",
-// "[option] …", "[question] …" then its "[guess] …"). The page makes them with appOS's AI; the host only keeps them.
+// "[option] …", "[question] …" then its "[guess] …"). The page makes them with Alto's AI; the host only keeps them.
 // The dump is saved whole and the last save wins. Hooks come from "react", which this package's build
 // (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below
 // runs as tap's.

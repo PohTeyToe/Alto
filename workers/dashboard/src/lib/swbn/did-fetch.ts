@@ -4,9 +4,9 @@
 //
 // Any browser page or worker runs it straight from the publisher (browserDidFetch, the default in identity.ts): the
 // sandbox's boot page and service worker, the dashboard, and host pages through appos-host's checkKeys. It reads the
-// document with no credentials, so no server of appOS's learns which app runs (AUI-856). The publisher must send
+// document with no credentials, so no server of Alto's learns which app runs (AUI-856). The publisher must send
 // Access-Control-Allow-Origin: * (plc.directory does); one that doesn't can't be read, and the app doesn't install.
-// And appOS's cloud (workers/cloud/worker.ts), server side, for what it deploys.
+// And Alto's cloud (workers/cloud/worker.ts), server side, for what it deploys.
 import { parseDid } from "./identity.ts";
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;

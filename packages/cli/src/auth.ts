@@ -1,6 +1,6 @@
 /**
  * Sign-in. A board lives on a host, and the board's URL names it: the CLI signs in with that host and nobody else.
- * Every appOS host serves the same door for a CLI:
+ * Every Alto host serves the same door for a CLI:
  * - the device grant (`/api/auth/device/*`) on the host's own origin, so the person approves the code where the host
  *   says (`aui-auth/cli` with the host's origin as client and app, and as audience, except on a personal host: `auth`);
  * - the issuer whose userinfo names the person: the one the host's `/.well-known/oauth-protected-resource` lists
@@ -17,7 +17,7 @@
  *
  * A local development board (`board dev-server`) takes no sign-in: the entry names the member to act as.
  *
- * One module for every CLI that signs in with an appOS host: this one, the harvest CLI (apps/harvest/cli) and the Board
+ * One module for every CLI that signs in with an Alto host: this one, the harvest CLI (apps/harvest/cli) and the Board
  * CLI (assistant-ui/board packages/cli, whose copy its `pnpm sync:appos` makes from here). Change it here. It needs
  * nothing of its CLI but config.ts's folder, its JSON files and a board's entry (`configDir`, `readJson`, `writeJson`,
  * `BoardEntry`).
@@ -58,7 +58,7 @@ export const isLoopback = (url: string) => {
 /** A host's origin from a board's URL, or from the host's own URL. */
 export const hostOf = (url: string) => new URL(url).origin;
 
-/** The Board's app in appOS. */
+/** The Board's app in Alto. */
 export const BOARD_APP = "did:web:assistant-ui.com:apps:board";
 
 /** The app a URL names: an actor's CLI URL's (`…/api/cloud/cli/app/<DID>/…`) or a page's (`/a/<DID>/…`); else the Board. */
@@ -266,7 +266,7 @@ export const userName = (user: unknown) => {
  * Signs in with the host of a URL, for the app it names (`auth`): the host's issuer is looked up again, then the device
  * grant runs on the host's origin, and `say` gets the link and the code to approve, a line for each poll that got no
  * answer (`guardSignIn`: the same code is polled again until it expires), then who signed in. The board
- * command's `board login` and the harvest CLI's `harvest login` (appOS apps/harvest/cli) both run this.
+ * command's `board login` and the harvest CLI's `harvest login` (Alto apps/harvest/cli) both run this.
  */
 export async function signIn(url: string, say: (line: string) => void): Promise<void> {
   const host = hostOf(url);

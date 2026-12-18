@@ -1,9 +1,9 @@
-// Who is calling: the auth adapter every appOS host plugs in.
+// Who is calling: the auth adapter every Alto host plugs in.
 //
 // Apps and CLIs see one contract on every host: sign-in, device login for CLIs (RFC 8628 through the host's
 // own /api/auth/device/* routes), an access token the host verifies, and from it the person's id, name and
 // avatar. Who stands behind that contract is the host's choice:
-//   - the appOS cloud: assistant-ui accounts (accountsAuth; the dashboard's aui-auth serves the routes);
+//   - the Alto cloud: assistant-ui accounts (accountsAuth; the dashboard's aui-auth serves the routes);
 //   - a personal host (a Mac): its one account (singleUserAuth below), with no accounts service at all.
 // Nothing above this file knows which one it is.
 import { randomId } from "./b64";
@@ -54,10 +54,10 @@ export interface Person {
   web?: boolean;
 }
 
-/** On a CLI's request while appOS is for members only: the extra members' emails (the dashboard's STORE_EXTRA_MEMBERS). */
+/** On a CLI's request while Alto is for members only: the extra members' emails (the dashboard's STORE_EXTRA_MEMBERS). */
 export const MEMBERS_ONLY = "x-appos-members-only";
 
-/** The sign-in is good, but appOS is for members only and this person isn't one (workers/dashboard/members-only.ts): a 403. */
+/** The sign-in is good, but Alto is for members only and this person isn't one (workers/dashboard/members-only.ts): a 403. */
 export class NotAMember extends Error {}
 
 export interface AuthAdapter {

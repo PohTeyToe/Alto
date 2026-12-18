@@ -2,8 +2,8 @@
  * Geist and Geist Mono (SIL OFL 1.1, ../fonts/OFL.txt), fontsource's 5.3.0 files, split by script as fontsource splits
  * them. Latin and Latin Extended (English, German, French and the rest of Europe's Latin alphabets) come with the app:
  * Vite bundles those four files. Cyrillic, Vietnamese and Geist Mono's box drawing load only when a page shows one of
- * their characters (unicode-range), from /__appos/fonts/ on the page's own origin, where appOS's sandbox serves this
- * package's fonts folder, as a host page outside appOS does with the same plugin (../vite.js). Signed apps name the
+ * their characters (unicode-range), from /__appos/fonts/ on the page's own origin, where Alto's sandbox serves this
+ * package's fonts folder, as a host page outside Alto does with the same plugin (../vite.js). Signed apps name the
  * /__appos/fonts/ files, so each name stays, with its file as it is: new glyphs come under a new name.
  *
  * The ranges are fontsource's, except that the Latin faces also claim the combining accents their files carry

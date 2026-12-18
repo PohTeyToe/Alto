@@ -3,5 +3,5 @@ import { withAppOS } from "@alto-os/sdk/next";
 
 const nextConfig: NextConfig = {};
 
-// `next build` also writes the app as an appOS app and packs it into dist/app.wbn.
+// `next build` also writes the app as an Alto app and packs it into dist/app.wbn.
 export default withAppOS(nextConfig);

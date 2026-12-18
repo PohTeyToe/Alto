@@ -1,4 +1,4 @@
-// No page is trusted (AUI-856): every page that frames an app (appOS, nomOS, any https site, http on localhost or
+// No page is trusted (AUI-856): every page that frames an app (Alto, nomOS, any https site, http on localhost or
 // 127.0.0.1, another app) gets the same protocol for its own copy of the app, on the origin made for it
 // (frame-policy.ts).
 
@@ -68,7 +68,7 @@ export const WARM_PATH = `${RESERVED_PREFIX}warm`;
 export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
 
 /**
- * The label of the origin where an appOS install keeps a copy of its salt (workers/dashboard/src/lib/origins.ts). Never an app's: app
+ * The label of the origin where an Alto install keeps a copy of its salt (workers/dashboard/src/lib/origins.ts). Never an app's: app
  * labels are 52 base32 characters, with no hyphen.
  */
 export const KEEP_LABEL = "appos-keep";
@@ -155,7 +155,7 @@ export const companionOrigin = (origin: string) => companionPair(origin, APP_HOS
 export const companionApp = (origin: string) => companionPair(origin, APP_HOST_SUFFIXES, true);
 
 /**
- * appOS's auth proxy (src/auth-proxy.ts): the page an app frames to sign in to its developer's own service, on one
+ * Alto's auth proxy (src/auth-proxy.ts): the page an app frames to sign in to its developer's own service, on one
  * fixed origin a developer's sign-in page trusts, `appos-auth.<suffix>`. The hyphen keeps it from ever being an app's.
  */
 export const AUTH_LABEL = "appos-auth";

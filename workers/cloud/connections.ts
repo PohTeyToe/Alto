@@ -1,11 +1,11 @@
-// Connections (apps/examples/gallery/docs/01-spec/10-connections.md): a person's accounts at other services, held by appOS
+// Connections (apps/examples/gallery/docs/01-spec/10-connections.md): a person's accounts at other services, held by Alto
 // and used by apps that never see a credential. There are two kinds:
 //
 // - a provider's (workers/cloud/providers.ts): connected once in Settings, with scopes an app declares and the person allows.
-//   GitHub (workers/cloud/github.ts) is one OAuth client registered appOS-wide (githubSession); an Atmosphere account
+//   GitHub (workers/cloud/github.ts) is one OAuth client registered Alto-wide (githubSession); an Atmosphere account
 //   (workers/cloud/atproto.ts) is on a server of the person's own. The account sees one shape for both: ProviderSession.
-// - a custom one: a server the person chose (an MCP server, an API), with a key they typed into appOS's own dialog or
-//   a sign-in appOS ran there itself (MCP's OAuth: a public PKCE client, so there is no secret to register).
+// - a custom one: a server the person chose (an MCP server, an API), with a key they typed into Alto's own dialog or
+//   a sign-in Alto ran there itself (MCP's OAuth: a public PKCE client, so there is no secret to register).
 //
 // Either way an app sends a request without credentials and gets the answer back. The credential is added in one
 // place, `withCredential`, which refuses every host but the connection's own.
@@ -27,7 +27,7 @@ export type RefusalCode =
   | "not-found"
   | "host";
 
-/** A call appOS won't make, with what the person or the app can do about it. */
+/** A call Alto won't make, with what the person or the app can do about it. */
 export class Refusal extends Error {
   constructor(
     readonly code: RefusalCode,
@@ -71,14 +71,14 @@ export interface ConnectionInfo {
 export const CUSTOM = "custom";
 /** A custom connection's id: "c_" and 24 random bytes. A provider's id is its name, which never starts with "c_". */
 export const CUSTOM_ID = /^c_[A-Za-z0-9_-]{32}$/;
-/** A request body an app may send, and the most of an answer appOS passes back. */
+/** A request body an app may send, and the most of an answer Alto passes back. */
 export const MAX_REQUEST_BODY = 1024 * 1024;
 export const MAX_ANSWER = 8 * 1024 * 1024;
-/** How long a sign-in started in appOS may take. */
+/** How long a sign-in started in Alto may take. */
 export const CONNECT_TTL_MS = 10 * 60_000;
 /** A token this close to its end is refreshed before a call. */
 const REFRESH_EARLY_MS = 5 * 60_000;
-/** How long appOS waits for a custom connection's whole answer. */
+/** How long Alto waits for a custom connection's whole answer. */
 export const CUSTOM_ANSWER_MS = 120_000;
 /** The most custom connections one person keeps, and the most one file uses. */
 export const MAX_CUSTOM = 200;
@@ -163,9 +163,9 @@ export function withCredential(url: URL, hosts: readonly string[], headers: Head
   return out;
 }
 
-/** Headers that carry who is asking: appOS's to set, never an app's. */
+/** Headers that carry who is asking: Alto's to set, never an app's. */
 const CREDENTIAL_HEADERS = ["authorization", "proxy-authorization", "cookie"];
-/** Headers of the connection between two machines, not of the request: appOS's own fetch sets them. */
+/** Headers of the connection between two machines, not of the request: Alto's own fetch sets them. */
 const HOP_HEADERS = new Set(["connection", "content-length", "host", "keep-alive", "te", "trailer", "transfer-encoding", "upgrade", "expect", "forwarded", "via"]);
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 const MAX_HEADERS = 32;
@@ -195,7 +195,7 @@ function underAddress(url: URL, address: string): boolean {
   return url.pathname.startsWith(base.pathname.slice(0, base.pathname.lastIndexOf("/") + 1));
 }
 
-/** The request as appOS sends it for a custom connection at `address`; else a refusal. */
+/** The request as Alto sends it for a custom connection at `address`; else a refusal. */
 export function checkCustomRequest(req: unknown, address: string): { method: string; url: URL; headers: Headers; body: string | null } {
   const r = req as ConnectionRequest | null;
   if (!r || typeof r !== "object" || typeof r.url !== "string") throw customRefusal("bad-request", "Send { method, url, headers?, body? }.");
@@ -260,7 +260,7 @@ export async function answerOf(res: Response, keep: (name: string) => boolean, t
   return { status: res.status, headers, body: new TextDecoder().decode(all) };
 }
 
-/** OAuth tokens as appOS keeps them (sealed in the person's account). */
+/** OAuth tokens as Alto keeps them (sealed in the person's account). */
 export interface Tokens {
   access: string;
   /** When access ends (ms); none for tokens that don't expire. */
@@ -272,7 +272,7 @@ export interface Tokens {
 /** Whether access should be refreshed before a call. */
 export const needsRefresh = (t: Tokens) => t.expiresAt !== undefined && t.expiresAt - Date.now() < REFRESH_EARLY_MS;
 
-/** appOS's own OAuth client at a provider: its id and secret are Worker secrets. */
+/** Alto's own OAuth client at a provider: its id and secret are Worker secrets. */
 export interface OAuthApp {
   clientId: string;
   clientSecret: string;
@@ -290,7 +290,7 @@ export interface Who {
   url?: string;
 }
 
-/** A request as appOS sends it, once a provider's check allowed it. */
+/** A request as Alto sends it, once a provider's check allowed it. */
 export interface CheckedRequest {
   method: string;
   url: URL;
@@ -329,11 +329,11 @@ export interface Provider {
   id: string;
   /** Its name for people: "GitHub". */
   label: string;
-  /** The scopes of a declaration or a decision as appOS keeps them (unknown ones dropped, implied ones added). */
+  /** The scopes of a declaration or a decision as Alto keeps them (unknown ones dropped, implied ones added). */
   scopesOf(list: unknown): string[];
   /** The words its refusals go out with. */
   refusals: Record<RefusalCode, string>;
-  /** The request as appOS sends it for the person signed in as `who`, if `scopes` allow it; else a refusal. */
+  /** The request as Alto sends it for the person signed in as `who`, if `scopes` allow it; else a refusal. */
   check(request: unknown, scopes: readonly string[], who: Who): CheckedRequest;
   /** Which of the answer's headers an app gets back. */
   answerHeader(name: string): boolean;
@@ -362,13 +362,13 @@ export interface ConnectionPolicy {
 }
 
 export interface ProviderSummary {
-  /** appOS can sign people in there: it has its OAuth client, or the provider needs none. */
+  /** Alto can sign people in there: it has its OAuth client, or the provider needs none. */
   configured: boolean;
   /** Who the user is connected as; null when not connected. */
   connected: (Who & { at: number }) | null;
   /** Per app DID: the user's decision. */
   apps: Record<string, ConnectionPolicy>;
-  /** GitHub: where to install appOS's GitHub App on an account or organization, for its private repositories. */
+  /** GitHub: where to install Alto's GitHub App on an account or organization, for its private repositories. */
   install?: string;
 }
 

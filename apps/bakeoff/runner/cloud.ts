@@ -3,7 +3,7 @@
 // are more containers, each a runner of its own name and sign-in (README). Its container started behind the run's
 // firewall (firewall.sh), so nothing in it reaches the host's private addresses, its LAN or its tailnet (the host's
 // public address is the deploy's to keep closed: README). The runner runs as root, holding the key (in its key proxy)
-// and its appOS sign-in in a folder only root can read; a run's Craft Anything and the runner's scripts on it run as the
+// and its Alto sign-in in a folder only root can read; a run's Craft Anything and the runner's scripts on it run as the
 // image's run user, behind the runner for CPU and memory and capped in processes (RUN_USER, BEHIND, CAPPED), so the
 // run can't read the runner's environment or starve it. When a run ends, whatever the run user still runs is killed,
 // and what it left in SysV IPC, /tmp, /var/tmp, /dev/shm, /dev/mqueue and the run folders is removed before the next

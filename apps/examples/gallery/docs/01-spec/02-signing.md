@@ -113,7 +113,7 @@ A person can [pin](03-updates.md#pin-to-a-key) their copy of a `did:web` or `did
 pnpm alto keygen todo.key --did did:web:simonfarshid.com:apps:todo
 # serve the printed did.json at https://simonfarshid.com/apps/todo/did.json
 pnpm alto sign ./my-app --key todo.key --did did:web:simonfarshid.com:apps:todo
-# → my-app.wbn, signed, ready to host or drop on appOS
+# → my-app.wbn, signed, ready to host or drop on Alto
 ```
 
 The did.json lists the public key:

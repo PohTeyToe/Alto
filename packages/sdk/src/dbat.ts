@@ -1,4 +1,4 @@
-// DBAT's requester side (workers/dashboard/dbat.ts in appOS): an app asks its host's broker, a frame of the host's that
+// DBAT's requester side (workers/dashboard/dbat.ts in Alto): an app asks its host's broker, a frame of the host's that
 // its shell shows beside it, for a token of its own, window to window, so the shell never holds it. The shell only
 // says where the broker is (its frame name) and the host's origin. Both directions name an exact origin: the request
 // goes only to a frame on the host's origin, and only an answer from there counts. A shell that points elsewhere can
@@ -105,7 +105,7 @@ export function askBroker(info: BrokerInfo, proof: { did: string; chain: string 
  * connect that didn't happen, or a second refusal is the caller's.
  */
 export async function withConnect<T>(first: () => Promise<T>, connect: () => Promise<boolean>, again: () => Promise<T>): Promise<T> {
-  // Twice at most: a host this appOS couldn't reach (no_broker), then the sign-in it wants once it's reached.
+  // Twice at most: a host this Alto couldn't reach (no_broker), then the sign-in it wants once it's reached.
   // The same refusal after connecting surfaces: it doesn't loop.
   let ask = first;
   const connected = new Set<string>();
@@ -122,7 +122,7 @@ export async function withConnect<T>(first: () => Promise<T>, connect: () => Pro
 }
 
 /**
- * appOS's controls on the backend, which only go through the shell (it answers them, or refuses them, itself): the
+ * Alto's controls on the backend, which only go through the shell (it answers them, or refuses them, itself): the
  * app's files (/actors, /trash), one file's info, people, room and upgrade, and every call only the shell makes
  * (shellOnlyCall). Everything else is the app's own data.
  */
@@ -151,7 +151,7 @@ export function backendUrlAt(host: string, path: unknown): URL | undefined {
   return url.origin === new URL(host).origin && url.pathname.startsWith(`${BACKEND_BASE}/`) ? url : undefined;
 }
 
-/** Whether a file is on the host that runs the shell: an appOS cloud file, one on this device, or none. */
+/** Whether a file is on the host that runs the shell: an Alto cloud file, one on this device, or none. */
 export const onShellHost = (actor: string | undefined): boolean => {
   const named = parseLiveWorkerId(actor)?.host;
   return !named || named === CLOUD;
@@ -159,7 +159,7 @@ export const onShellHost = (actor: string | undefined): boolean => {
 
 /**
  * The host an app's own calls go to (backend.fetch()), from the file this frame was opened on, never from the host the
- * page names: a file names its host, as its address does (its id is "<host>-<Class>-<key>"). A file in the appOS cloud
+ * page names: a file names its host, as its address does (its id is "<host>-<Class>-<key>"). A file in the Alto cloud
  * ("cloud-…"), one on this device, or none lives on the host that runs the shell: the origin the browser says framed this
  * page (`framedBy`), which the page can't choose. A lying page can only hand the app another file, on its own host.
  */
@@ -179,7 +179,7 @@ export interface CallTarget {
 /**
  * Where an app's own call goes, by what it reaches, never by the frame it runs in: a file's routes (/actor/<id>/…) go
  * to the host that file is on (fileHost: one on another host goes there, a cloud file to the shell's own host), and
- * the app's server (/server/…, /whoami), which lives in appOS's cloud, to the shell's own host. On a site
+ * the app's server (/server/…, /whoami), which lives in Alto's cloud, to the shell's own host. On a site
  * (appos-host), which opens no file, everything goes to the site's host. Undefined when there is none to go to.
  */
 export function callTarget(h: { site?: true; dbat?: { host: string } }, path: string, framedBy: string | undefined): CallTarget | undefined {

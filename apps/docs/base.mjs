@@ -4,7 +4,7 @@
 //
 //   - PARTS and every file they import, as they are in Base's src/components.
 //   - Icon.tsx with only the glyphs those files and Docs' own (src/*.tsx) name, so the bundle carries no others.
-//   - base.css: Base's appOS tokens (the --os-* and --font-os-* of its tokens.css) and the rules of its appos.css whose
+//   - base.css: Base's Alto tokens (the --os-* and --font-os-* of its tokens.css) and the rules of its appos.css whose
 //     classes those files use. Docs' src/styles.css loads it after UI SDK's layer.css, as Base's main.tsx does.
 //
 // Run it again when Base changes or Docs needs another part (add it to PARTS). src/base is never edited by hand.
@@ -57,7 +57,7 @@ ${icon.slice(icon.indexOf("} satisfies"))}`,
 );
 
 // base.css: a rule stays when every os- class its selector names is one the sources use ('os-btn-' there, built up
-// with a variant, is every class that starts so). A rule on no class is appOS's reset for all of them.
+// with a variant, is every class that starts so). A rule on no class is Alto's reset for all of them.
 const classes = new Set(sources.match(/\bos-[a-z0-9-]+/g));
 const prefixes = [...classes].filter((name) => name.endsWith("-"));
 const used = (name) => classes.has(name) || prefixes.some((prefix) => name.startsWith(prefix));
@@ -102,7 +102,7 @@ for (const [file, source] of files) {
 }
 writeFileSync(
   join(to, "base.css"),
-  `/* Base's appOS look, for the parts in this folder: its tokens, then its rules. Made by apps/docs/base.mjs. */
+  `/* Base's Alto look, for the parts in this folder: its tokens, then its rules. Made by apps/docs/base.mjs. */
 :root {
 ${tokens.join("\n")}
 }

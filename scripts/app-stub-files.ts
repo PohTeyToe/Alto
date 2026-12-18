@@ -1,21 +1,21 @@
-// What appOS's shell gives the Files app alone (alto.files.all() and the calls that change what it lists), for
+// What Alto's shell gives the Files app alone (alto.files.all() and the calls that change what it lists), for
 // scripts/app-stub-client.ts: a small index in memory, so Files' hosts, folders, menus and Trash can be seen under
 // app:stub. The calls change it as the shell would (workers/dashboard/src/lib/files-app.ts), and a reload starts it
-// over. It holds this device, the appOS cloud with two folders and a file in Trash, a file shared with the person as
+// over. It holds this device, the Alto cloud with two folders and a file in Trash, a file shared with the person as
 // editor, and one of theirs whose app isn't here (install). Open in its app, Share and New are the shell's own windows:
-// they stay refused, as outside appOS.
+// they stay refused, as outside Alto.
 import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../packages/sdk/src/index.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const now = Date.now();
 const app = (name: string) => ({ did: `did:web:appos.assistant-ui.workers.dev:apps:${name.toLowerCase()}`, name });
-const cloud = { host: "cloud", hostLabel: "appOS cloud", location: "appOS cloud" };
+const cloud = { host: "cloud", hostLabel: "Alto cloud", location: "Alto cloud" };
 
 const index: FileIndex = {
   hosts: [
     { id: "device", label: "This device" },
-    { id: "cloud", label: "appOS cloud", folders: true, trash: true },
+    { id: "cloud", label: "Alto cloud", folders: true, trash: true },
   ],
   folders: [
     { id: "work", host: "cloud", name: "Work", parent: "" },
@@ -24,7 +24,7 @@ const index: FileIndex = {
   files: [
     { key: "device-groceries", title: "Groceries", app: app("Notes"), host: "device", hostLabel: "This device", location: "This device", size: 2_400, at: now - 2 * HOUR },
     { key: "cloud-roadmap", title: "Roadmap", app: app("Slides"), ...cloud, role: "owner", folder: "plans", size: 48_000, at: now - DAY, openWeb: true, url: `${location.origin}/simon/Work/Plans/Roadmap` },
-    { key: "cloud-board", title: "Team board", app: app("Board"), ...cloud, location: "appOS cloud · shared with you", role: "editor", shared: true, at: now - 3 * DAY },
+    { key: "cloud-board", title: "Team board", app: app("Board"), ...cloud, location: "Alto cloud · shared with you", role: "editor", shared: true, at: now - 3 * DAY },
     { key: "cloud-recipes", title: "Recipes", app: app("Recipes"), ...cloud, role: "owner", install: true },
   ],
 };
@@ -43,7 +43,7 @@ const trashed = (key: string): TrashedFile => {
   return t;
 };
 const keepsFolders = (host: string) => {
-  if (!index.hosts.find((h) => h.id === host)?.folders) throw new CloudError("unsupported", "Only the appOS cloud keeps folders yet.");
+  if (!index.hosts.find((h) => h.id === host)?.folders) throw new CloudError("unsupported", "Only the Alto cloud keeps folders yet.");
 };
 const folderOf = (host: string, id: string): IndexedFolder => {
   keepsFolders(host);

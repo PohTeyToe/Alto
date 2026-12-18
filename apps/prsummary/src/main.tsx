@@ -1,6 +1,6 @@
 // PR Summaries' page: a PR link in, pr-summary's one-page summary out, drawn with its review blocks. GitHub comes
-// through appOS's GitHub service (src/github.ts), or a pasted token while appOS has none connected; summaries and the
-// token are kept in the person's file on their host (src/store.ts); Claude runs through appOS (src/agent.ts).
+// through Alto's GitHub service (src/github.ts), or a pasted token while Alto has none connected; summaries and the
+// token are kept in the person's file on their host (src/store.ts); Claude runs through Alto (src/agent.ts).
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
 import { isRetryable } from "appos-ui/retry";
@@ -19,7 +19,7 @@ const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const label = (r: PrRef) => `${r.owner}/${r.repo}#${r.pr}`;
 
-/** GitHub's errors, said as what to do. `viaAppos`: the call went through appOS's GitHub service. */
+/** GitHub's errors, said as what to do. `viaAppos`: the call went through Alto's GitHub service. */
 function githubProblem(e: unknown, ref: PrRef, viaAppos: boolean): string {
   const m = message(e);
   if (viaAppos && /^GitHub 40[34]/.test(m))
@@ -145,7 +145,7 @@ function SummaryView({ s, onAgain, busy, unsaved, onSave }: { s: Saved; onAgain?
 function App({ store }: { store: Store }) {
   // Whether this person may keep and remove summaries: on a host, as their role says while the page is open.
   const canWrite = useCanWrite(store.worker);
-  // A pasted token, the fallback; used only while appOS has no GitHub for this app (`needToken` says why).
+  // A pasted token, the fallback; used only while Alto has no GitHub for this app (`needToken` says why).
   const [token, setToken] = useState("");
   const [needToken, setNeedToken] = useState<string>();
   const [editingToken, setEditingToken] = useState(false);
@@ -196,7 +196,7 @@ function App({ store }: { store: Store }) {
     setLog([]);
     const { signal } = controller;
     const log = (line: string) => setLog((prev) => [...prev, line]);
-    // appOS's GitHub first; a pasted token only when appOS has none to offer (it then shows Connect GitHub itself).
+    // Alto's GitHub first; a pasted token only when Alto has none to offer (it then shows Connect GitHub itself).
     let viaAppos = !needToken || !token;
     const read = async () => {
       try {
@@ -254,7 +254,7 @@ function App({ store }: { store: Store }) {
   const current = unsaved && unsaved.entry.key === shown ? unsaved.entry : saved.find((s) => s.key === shown);
 
   let body: ReactNode;
-  // The token form only when appOS has no GitHub for this app and no token is pasted yet, or to change the token.
+  // The token form only when Alto has no GitHub for this app and no token is pasted yet, or to change the token.
   if ((needToken && !token) || editingToken)
     body = (
       <TokenForm

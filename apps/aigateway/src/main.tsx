@@ -1,6 +1,6 @@
 // AI Gateway's page: the person's provider keys (each shown only by its last four), and which apps called through it.
 // The keys and the counts are the home file's (backend/src/index.ts), over RPC; the page never holds a key after Save.
-// Becoming the person's AI gateway is appOS's choice, in its Settings under Roles: the page only says so. Drawn with
+// Becoming the person's AI gateway is Alto's choice, in its Settings under Roles: the page only says so. Drawn with
 // appos-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";

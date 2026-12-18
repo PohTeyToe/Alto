@@ -1,8 +1,8 @@
 // Frame's LiveWorker (alto.actors.Frame): one design. Its nodes live in the LiveWorker's own SQLite, and one Statewire
 // host per file (host.ts) serves both doors:
 //
-//   Through appOS, signed in (the page): /sw/stream and /sw/frames, the design's live state and commands
-//   Through appOS, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
+//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the design's live state and commands
+//   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp(). `alto attach <link>`, then `appos frame <tool>`, reaches the same.
 //
 // Who calls is the person the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets

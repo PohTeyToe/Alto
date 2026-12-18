@@ -1,7 +1,7 @@
 // Cloudflare Worker for the sandbox origin, `<app-key>.apps.auiusercontent.com`.
 // Serves the built sandbox (workers/sandbox/dist) from Workers static assets and adds
 // the headers the boot page and service worker need. Paths with no file get
-// index.html, the "no app here" page, which tells appOS to boot the app.
+// index.html, the "no app here" page, which tells Alto to boot the app.
 // Once the service worker is installed it answers app paths itself.
 import { handleApi } from "./api";
 import { cachedResponse, type CachedAsset } from "../dashboard/src/lib/cached-asset";
@@ -13,7 +13,7 @@ interface Env {
 
 
 /**
- * A sandbox page's CSP on `origin`. Its frame-ancestors are any page that may embed an app (appOS, sites and apps,
+ * A sandbox page's CSP on `origin`. Its frame-ancestors are any page that may embed an app (Alto, sites and apps,
  * @alto-os/host; app origins are https). The boot page checks the rest itself (src/frame-policy.ts): an app
  * runs only on the origin made for its parent. A companion origin's page (src/companion.ts)
  * opens only in frames of its app, so that app's origin is its one ancestor source besides the shells above it. The
@@ -82,7 +82,7 @@ async function loadBootHash(env: Env, url: string): Promise<string | undefined> 
 }
 
 /**
- * appOS's auth proxy's CSP (src/auth-proxy.ts): its own script, framed by any app (https, or a local sandbox's
+ * Alto's auth proxy's CSP (src/auth-proxy.ts): its own script, framed by any app (https, or a local sandbox's
  * `<label>.localhost`), framing nothing. It opens the developer's page as a popup, which CSP doesn't govern.
  */
 const AUTH_CSP = [

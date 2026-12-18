@@ -58,7 +58,7 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   if (typeof base !== "string") throw new Error(base.error);
   const label = await labelForUrl(base);
   const prev = await appWithBundleId(base);
-  // It runs on its origin for this appOS (AUI-856), where bootTarget (src/lib/origins.ts) places one opened before the cut.
+  // It runs on its origin for this Alto (AUI-856), where bootTarget (src/lib/origins.ts) places one opened before the cut.
   const runsOn = await labelIn(base, location.origin);
   const info = await readRemoteManifest(base);
   const record = (kept: Partial<InstalledApp> & Pick<InstalledApp, "id" | "addedAt" | "bundle" | "size">): InstalledApp => ({

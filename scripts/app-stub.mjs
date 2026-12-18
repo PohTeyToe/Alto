@@ -1,5 +1,5 @@
 // pnpm app:stub <app>: an app's page (apps/<app>) on Vite's dev server, against the app's own LiveWorker running in
-// this process, so a change can be seen and screenshotted live with no appOS shell, cloud or real file.
+// this process, so a change can be seen and screenshotted live with no Alto shell, cloud or real file.
 //
 //   - The page is served with the app's own Vite config. Its "@alto-os/sdk" is scripts/app-stub-client.ts: the real
 //     client with the shell's side stood in for (alto.embed and alto.setSelection are kept on window.apposStub; the
@@ -21,16 +21,16 @@
 //   - <url>/__appos/actor/kept/<path> reaches a second LiveWorker of the class, made when first asked for, with storage
 //     of its own (startStub's `kept()` answers it): another of the app's files, for a page that reads one (Draw).
 //   - Its schedules never come due, and signUrl() has no address to sign at.
-//   - appOS's connections are one stand-in for the page (alto.connections, alto.github: the client's appos:connections
+//   - Alto's connections are one stand-in for the page (alto.connections, alto.github: the client's appos:connections
 //     asks go to <url>/__appos/connections) and the LiveWorker (env.alto.connections, env.alto.github) alike:
 //     startStub's `platform.connections`, else none connected: an empty list, and GitHub or atproto "not-connected".
 //
 // An app with no LiveWorker in its manifest gets its page alone, on a local file (alto.liveFile() has no actor).
 //
-// <url>/__appos/shell[?<the page's query>] is the page inside a stand-in for appOS's shell: the page framed, and the
+// <url>/__appos/shell[?<the page's query>] is the page inside a stand-in for Alto's shell: the page framed, and the
 // shell's real embeds.ts and embed-file.ts showing what it embeds (alto.embedFile; alto.embed's pages are none here).
 // An address is a file when startStub's `files` ({ address: url }, the CLI's address=url after the app) names a page
-// for it, another stub's, as appOS's cloud would find the file for the person; any other address is refused, as one
+// for it, another stub's, as Alto's cloud would find the file for the person; any other address is refused, as one
 // they can't open. The file's app is that stub's (its manifest at <its url>/__appos/manifest): one without
 // alto.embeddableFiles is refused, and one with it runs read-only, its page given ?role=viewer as the shell caps its
 // role. A shown page's hello says it is shown.
@@ -202,7 +202,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     },
   };
 
-  // appOS's connections, for the page (appos:connections, which the stub client sends to /__appos/connections) and the
+  // Alto's connections, for the page (appos:connections, which the stub client sends to /__appos/connections) and the
   // LiveWorker (env.alto.connections, env.alto.github) alike: startStub's platform.connections, else none connected.
   let connections;
   async function connectionsCall(req, res) {
@@ -210,8 +210,8 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const { op, input } = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString("utf8") || "{}");
     sendJson(res, 200, await connections(req.headers["x-appos-ticket"] ?? null, op, input));
   }
-  // @alto-os/sdk's ask(), the one way a page asks appOS's shell, offers each ask to the stub client's stand-ins first
-  // (window.apposStub.ask): appOS's connections, whichever of the client's calls asks (alto.github.fetch, say).
+  // @alto-os/sdk's ask(), the one way a page asks Alto's shell, offers each ask to the stub client's stand-ins first
+  // (window.apposStub.ask): Alto's connections, whichever of the client's calls asks (alto.github.fetch, say).
   // Vite's ids are forward-slashed on every OS.
   const clientIndex = normalizePath(join(repo, "packages/sdk/src/index.ts"));
   const shellAsks = {
@@ -333,7 +333,7 @@ const served = (f) => (req, res) =>
     res.end(String(e?.stack ?? e));
   });
 
-/** The stand-in shell's page: the app's page at `src` framed, its embeds served by appOS's embeds.ts. */
+/** The stand-in shell's page: the app's page at `src` framed, its embeds served by Alto's embeds.ts. */
 function stubShell(src, by, files) {
   const json = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
   return `<!doctype html>
@@ -362,7 +362,7 @@ const embeds = serveEmbeds(frame, by, post, {
     try {
       origin = new URL(address).origin;
     } catch {}
-    // As appOS's shell finds it (sandbox.ts embedShell): the cloud's file at the address, then the app that opens it.
+    // As Alto's shell finds it (sandbox.ts embedShell): the cloud's file at the address, then the app that opens it.
     const file = await fileToEmbed(address, {
       origin,
       resolve: async () => {

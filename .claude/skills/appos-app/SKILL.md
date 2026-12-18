@@ -1,11 +1,11 @@
 ---
 name: appos-app
-description: Make an appOS app in this repo, or design, restyle or add to one under apps/. Covers the whole way from a one-line idea to an app that runs (the file and its backend, live state, agent tools, the page, the icon, checking it) and the design system every new app is drawn in (the kit). Use it whenever someone asks for a new app, screen, panel, menu or dialog in apps/, even if they say nothing about how it should look.
+description: Make an Alto app in this repo, or design, restyle or add to one under apps/. Covers the whole way from a one-line idea to an app that runs (the file and its backend, live state, agent tools, the page, the icon, checking it) and the design system every new app is drawn in (the kit). Use it whenever someone asks for a new app, screen, panel, menu or dialog in apps/, even if they say nothing about how it should look.
 ---
 
-# Make an appOS app
+# Make an Alto app
 
-An appOS app is a static page plus one small backend per file. People own the files; the app is a screen over them. Every
+An Alto app is a static page plus one small backend per file. People own the files; the app is a screen over them. Every
 file is live for everyone on it, and for their agents, through the same commands.
 
 Read [design.md](design.md) before you write any markup or CSS. It is how every new app looks. If the person asks for
@@ -39,7 +39,7 @@ on a page drawn with the kit. Read the four files below before you change them, 
 | `backend/src/host.ts` | `Store` (SQLite), the `State` the page shows, the `Commands`, the MCP tools |
 | `backend/src/index.ts` | the LiveWorker. It rarely changes |
 | `src/main.tsx`, `src/styles.css` | the page, and only the CSS that is this app's own |
-| `manifest.json` | name, description, the appOS APIs it uses (`alto.apis`), and `alto.mcpListing` |
+| `manifest.json` | name, description, the Alto APIs it uses (`alto.apis`), and `alto.mcpListing` |
 | `public/icon.svg` | the icon. The copy has Baseline's notes: draw this app's own, by the drawing rules of the `app-icon` skill in `workers/dashboard/src/lib/dev-skills.ts` (its file names and tools are for dev apps), and look at it |
 
 ## 3. Build it right

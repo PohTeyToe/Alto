@@ -3,7 +3,7 @@
 //
 //   1. The sandbox starts Craft Anything's MCP server (craft.sh: as `node` with no capabilities behind the run's
 //      firewall, Claude Code as its builder, Clean room or Deep as the run asks), on the run's folder: in a container
-//      of the run's own on this computer (dockerSandbox), or in appOS Cloud's runner container (cloud.ts). Claude Code
+//      of the run's own on this computer (dockerSandbox), or in Alto Cloud's runner container (cloud.ts). Claude Code
 //      reaches Claude through the runner's key proxy (keyproxy.ts) with a token for this run alone: the key itself
 //      never enters the run, whose builder a hostile site could steer into reading anything the run can.
 //   2. rebuild_start makes the project at <folder>/project and starts it. Craft Anything asks before it runs a coding
@@ -16,7 +16,7 @@
 //      pictures are read with no network (images.mjs) and sent with `add_image`, once each.
 //   4. When Craft Anything stops, Ready is done and anything else failed (outcome). Its sandbox is stopped and its
 //      token revoked; then the app it built in the project's app/ is read as the run's files (collect.mjs, which makes
-//      it a repository first), and on Ready packed and signed as an appOS app as a convert run's is (sign.mjs). Then
+//      it a repository first), and on Ready packed and signed as an Alto app as a convert run's is (sign.mjs). Then
 //      `finish`, and the folder goes.
 //
 // A run that takes longer than TIMEOUT_MS, or whose builder uses its budget of tokens (the proxy counts them), is

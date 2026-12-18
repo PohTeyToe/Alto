@@ -1,4 +1,4 @@
-// pnpm land: puts a worktree's commits on main, for appOS (scripts/land.mjs) and every repo that lands the same way
+// pnpm land: puts a worktree's commits on main, for Alto (scripts/land.mjs) and every repo that lands the same way
 // (the Board pins this package from git and runs it from its own scripts/land.mjs). Each repo says what it checks;
 // the rest is the same everywhere:
 //   1. fetch main, and rebase onto it (HEAD moved during the fetch stops it; a conflict stops it, naming the files; the
@@ -11,7 +11,7 @@
 //      pre-push hook would then refuse the rebased commit. So before rebasing, a commit with no Assisted-by trailer
 //      that TraceHub has a trace of gets that trace's trailer (carryTraces).
 //   2. install when the lockfile moved, and check what the branch's commits can break (the repo's `checks`, when it
-//      has any: appOS has none, its build errors are caught when the release builds)
+//      has any: Alto has none, its build errors are caught when the release builds)
 //   3. push what it rebased to main (HEAD moved meanwhile, by a branch switch or a commit, stops it). Main having moved
 //      meanwhile: fetch, rebase and push again, up to 5 times, checking again only what came in touches, and whatever
 //      wasn't checked before
@@ -19,7 +19,7 @@
 // ~/.local/state/appos/land-failures.log (nomOS Server reads it as error cases): the repo, the step and the error's
 // first line. It never stashes, force-pushes or skips the pre-push hook.
 //
-// land({ name, checks }) — `name` says whose land it is in the failure log ("appOS", "Board"); `checks` (optional):
+// land({ name, checks }) — `name` says whose land it is in the failure log ("Alto", "Board"); `checks` (optional):
 //   step                    the check's name in land's lines and the failure log ("check")
 //   ready()                 a reason the worktree can't be checked yet (no node_modules), or nothing
 //   readers()               what the tree reads, computed once and handed to affected() (may be anything)

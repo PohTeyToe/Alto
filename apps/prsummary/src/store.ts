@@ -1,6 +1,6 @@
-// Where PR Summaries keeps the person's summaries and the GitHub token they pasted (the fallback while appOS has no
+// Where PR Summaries keeps the person's summaries and the GitHub token they pasted (the fallback while Alto has no
 // GitHub): their file's LiveWorker on their host (backend/index.ts), the token sealed there. This origin's storage is
-// only a cache (Safari wipes it at every quit), so appOS moves a file on this device to the person's host as soon as one
+// only a cache (Safari wipes it at every quit), so Alto moves a file on this device to the person's host as soon as one
 // takes it, and what this browser kept from before moves into it, then leaves here. Signed out, the
 // summaries stay in this browser's localStorage, and a token pasted then is kept in memory only: a secret is never
 // kept in plain storage.
@@ -111,7 +111,7 @@ export async function openStore(): Promise<Store> {
   try {
     file = await alto.liveFile();
   } catch (e) {
-    // Outside appOS (vite dev): this browser.
+    // Outside Alto (vite dev): this browser.
     if (e instanceof CloudError && e.code === "no-shell") return browserStore();
     throw e;
   }

@@ -2,12 +2,12 @@
 // repository, with what it built. Its data lives in the LiveWorker's own SQLite (store.ts), and one Statewire host per
 // file (host.ts) serves both doors:
 //
-//   Through appOS, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
-//   Through appOS, signed in, for agents and runners: the file's address + /mcp, the host's MCP server, which the
-//     manifest declares (alto.mcp) and the platform hands to onMcp(). A runner reaches it with the appOS CLI's
+//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
+//   Through Alto, signed in, for agents and runners: the file's address + /mcp, the host's MCP server, which the
+//     manifest declares (alto.mcp) and the platform hands to onMcp(). A runner reaches it with the Alto CLI's
 //     sign-in (runner/runner.ts).
-//   Through appOS, signed in, anyone on the file: GET /runs/<id>/app.wbn, a convert or craft run's signed app (its
-//     blob), which the page hands appOS to install (alto.install) when someone presses Play or Open; and
+//   Through Alto, signed in, anyone on the file: GET /runs/<id>/app.wbn, a convert or craft run's signed app (its
+//     blob), which the page hands Alto to install (alto.install) when someone presses Play or Open; and
 //     GET /runs/<id>/images/<name>, a picture a craft run's check took.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";

@@ -1,7 +1,7 @@
 // A repository on the server: the file's LiveWorker (backend/index.ts), through
-// appOS's backend handle. Every read and write goes there and nothing is kept
+// Alto's backend handle. Every read and write goes there and nothing is kept
 // here, so the app, git clones and other people's tabs see one repository.
-// Requests through appOS carry at most 1 MB, so larger files and bundles go
+// Requests through Alto carry at most 1 MB, so larger files and bundles go
 // up in parts. The same methods as a Repo on this device (git.ts).
 import { CloudError, type LiveWorker } from "@alto-os/sdk";
 import { frameFiles, runs } from "./batch";

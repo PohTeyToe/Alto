@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pnpm host:kit [--out <dir>] [--web-out <dir>]: builds the appOS host kit
+// pnpm host:kit [--out <dir>] [--web-out <dir>]: builds the Alto host kit
 // (packages/host-kit/kit.ts) into dist-host/appos-host-kit.js with its types
 // (appos-host-kit.d.ts), and the shell's embed host for the browser
 // (workers/dashboard/src/lib/embeds.ts, which imports nothing) into dist-host/web/embeds.js with
@@ -45,11 +45,11 @@ const copy = (flag, what, files) => {
   for (const [from, to] of files) writeFileSync(join(out, to), head + readFileSync(from, "utf8"));
   console.log(`host-kit: copied to ${out}`);
 };
-copy("--out", "the appOS host kit (appos packages/host-kit/kit.ts", [
+copy("--out", "the Alto host kit (appos packages/host-kit/kit.ts", [
   [js, "kit.js"],
   [dts, "kit.d.ts"],
 ]);
-copy("--web-out", "appOS's embed host (appos workers/dashboard/src/lib/embeds.ts", [
+copy("--web-out", "Alto's embed host (appos workers/dashboard/src/lib/embeds.ts", [
   [webJs, "appos-embeds.js"],
   [join(web, "embeds.d.ts"), "appos-embeds.d.ts"],
 ]);

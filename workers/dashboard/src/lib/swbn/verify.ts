@@ -8,7 +8,7 @@
 //   5. the build (none is 0) is not
 //      lower than the highest this origin ran, and for an update higher
 //      than the one stored now (release.ts has the ordering).
-// The parent (appOS) only delivers bytes; it cannot skip any of this.
+// The parent (Alto) only delivers bytes; it cannot skip any of this.
 //
 // Shared by the sandbox (boot page, service worker) and the cloud worker
 // (cloud/), which runs these same checks before it stores or runs an app's

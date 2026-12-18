@@ -1,6 +1,6 @@
 // Brain Dump's page, kept to one thing: a box that takes what you say or type, a Format button with four shapes to
 // pick from, and the result beside it (one at a time: a new one replaces the last). The dump and its formatted versions are the file's Statewire host's (backend/src/host.ts), live for
-// everyone on the file. Speech comes as text from appOS (alto.voice), and the formatting from appOS's AI (format.ts).
+// everyone on the file. Speech comes as text from Alto (alto.voice), and the formatting from Alto's AI (format.ts).
 // Drawn with appos-ui, as the other apps are. A prototype.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
@@ -39,7 +39,7 @@ const SHAPES: { kind: Kind; name: string }[] = [
   { kind: "evaluate", name: "Evaluate" },
 ];
 
-/** The browser's own speech recognition, for local development outside appOS (Chrome has it). */
+/** The browser's own speech recognition, for local development outside Alto (Chrome has it). */
 type Recognition = {
   continuous: boolean;
   interimResults: boolean;
@@ -66,7 +66,7 @@ const NOTE_NAMES: [NoteType, string][] = [
   ["todo", "To do"],
 ];
 
-/** Only where the app runs from this machine (appOS's local sandbox, or the standalone page): the Demo button. */
+/** Only where the app runs from this machine (Alto's local sandbox, or the standalone page): the Demo button. */
 const LOCAL =
   location.hostname === "localhost" || location.hostname.endsWith(".localhost");
 
@@ -74,11 +74,11 @@ const LOCAL =
 const DEMOS: { name: string; text: string }[] = [
   {
     name: "What Brain Dump is",
-    text: "okay so brain dump is this little app I'm making for appOS, um, the idea is you just talk or type whatever is in your head and you don't have to organize it at all. there's one box and a mic button so it listens to you. then you pick a shape, like stickies or bullets or a write-up, and you hit format and it turns your mess into that. I really want it to stay super minimal, like one input and that's it, no extra stuff on the page. the stickies are my favorite part, and you can color them by type if you want, like green is stuff I want and red is stuff that worries me. the bullets are for when you just need the point fast, and the write-up is more formal, something you could send to somebody. and then evaluate is the one where it actually thinks with me, like it tells me which of my ideas hold up and pushes back on the ones that don't. I also want a clear button so you can start over. one problem is it needs your own AI key in Alto settings to work, which might confuse people. and I'm not sure four shapes is the right number, maybe that's too many? I need to ask Simon how apps get released. oh and can other people see my dump, like if I share the file, does it update live for them?",
+    text: "okay so brain dump is this little app I'm making for Alto, um, the idea is you just talk or type whatever is in your head and you don't have to organize it at all. there's one box and a mic button so it listens to you. then you pick a shape, like stickies or bullets or a write-up, and you hit format and it turns your mess into that. I really want it to stay super minimal, like one input and that's it, no extra stuff on the page. the stickies are my favorite part, and you can color them by type if you want, like green is stuff I want and red is stuff that worries me. the bullets are for when you just need the point fast, and the write-up is more formal, something you could send to somebody. and then evaluate is the one where it actually thinks with me, like it tells me which of my ideas hold up and pushes back on the ones that don't. I also want a clear button so you can start over. one problem is it needs your own AI key in Alto settings to work, which might confuse people. and I'm not sure four shapes is the right number, maybe that's too many? I need to ask Simon how apps get released. oh and can other people see my dump, like if I share the file, does it update live for them?",
   },
   {
-    name: "Naming appOS",
-    text: "Okay here's my thoughts about appOS naming. um the company name is Agentbase AI and I like the idea of family branding, like kind of how maybe Apple does it or Google does it where they have an identifiable name in their products. I like the idea of base specifically because Alto is like a home base for all your apps. um where I'm not sure is about naming it something like a base or base or along the lines of just base, because assistant-ui isn't following that family branding and it's the most popular product. but then I was thinking another direction could be that it's the apps that get the family branding, like the app names, and not every product has to follow the same family, or it could be like base assistant. like some actual names I've thought of are just Base, or AppBase, or Base OS, or maybe Homebase or Basestation, and then on the assistant side Assistant Base or Assistant OS. I don't know, this is why this is a brain dump and this is why I needed to make a brain dump app lol. and then I was also just wondering is Alto more so a consumer product or a developer product, and depending on the answer I think that could also change how we family name and brand the products.",
+    name: "Naming Alto",
+    text: "Okay here's my thoughts about Alto naming. um the company name is Agentbase AI and I like the idea of family branding, like kind of how maybe Apple does it or Google does it where they have an identifiable name in their products. I like the idea of base specifically because Alto is like a home base for all your apps. um where I'm not sure is about naming it something like a base or base or along the lines of just base, because assistant-ui isn't following that family branding and it's the most popular product. but then I was thinking another direction could be that it's the apps that get the family branding, like the app names, and not every product has to follow the same family, or it could be like base assistant. like some actual names I've thought of are just Base, or AppBase, or Base OS, or maybe Homebase or Basestation, and then on the assistant side Assistant Base or Assistant OS. I don't know, this is why this is a brain dump and this is why I needed to make a brain dump app lol. and then I was also just wondering is Alto more so a consumer product or a developer product, and depending on the answer I think that could also change how we family name and brand the products.",
   },
 ];
 
@@ -396,7 +396,7 @@ function kept(key: string): State | undefined {
 
 /**
  * A dump kept in this browser only, under `storage`: a file on this device, which has no LiveWorker behind it (signed
- * out of appOS Cloud). Speaking and formatting work the same; nothing is shared and agents can't reach it.
+ * out of Alto Cloud). Speaking and formatting work the same; nothing is shared and agents can't reach it.
  */
 function LocalDump({ storage }: { storage: string }) {
   const [state, setState] = useState<State>(
@@ -539,7 +539,7 @@ function Dump({ state, commands, canEdit = true }: Source & { canEdit?: boolean 
           setListening(false);
           setPartial("");
           setLevel(0);
-          // Outside appOS (local development) the browser's own recognition stands in.
+          // Outside Alto (local development) the browser's own recognition stands in.
           if (failed && BrowserRecognition) listenInBrowser();
           else if (failed) setProblem(failed);
         }
@@ -781,8 +781,8 @@ function Page({
 }
 
 /**
- * The file appOS opened the app on, or the person's home file; signed out of the cloud, a dump kept in this browser.
- * This browser's storage is only a cache (Safari wipes it at every quit): appOS moves a file on this device to the
+ * The file Alto opened the app on, or the person's home file; signed out of the cloud, a dump kept in this browser.
+ * This browser's storage is only a cache (Safari wipes it at every quit): Alto moves a file on this device to the
  * person's host as soon as one takes it, and what this browser kept moves into the file.
  */
 async function start(): Promise<{
@@ -797,7 +797,7 @@ async function start(): Promise<{
   const moveIn: string[] = [];
   try {
     const file = await alto.liveFile();
-    // A file kept on this device (signed out of the cloud) has no LiveWorker behind it: appOS moves it to the person's
+    // A file kept on this device (signed out of the cloud) has no LiveWorker behind it: Alto moves it to the person's
     // host when one takes it, and its dump goes with it (below). Until then its dump stays in this browser.
     if (file && !file.actor) return { local: localKey(file.id) };
     id = file?.actor ?? (await alto.files.open({ kind: "BrainDump" }))?.ids[0];

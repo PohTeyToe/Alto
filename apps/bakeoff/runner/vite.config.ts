@@ -1,4 +1,4 @@
-// The Bakeoff runner as one file, dist/bakeoff-runner.mjs, with the appOS CLI's sign-in and MCP client in it and the
+// The Bakeoff runner as one file, dist/bakeoff-runner.mjs, with the Alto CLI's sign-in and MCP client in it and the
 // sandbox (Dockerfile, firewall.sh, sandbox.sh, craft.sh and the scripts it runs in containers) as text, so it runs on
 // its own (`pnpm exec vite build -c apps/bakeoff/runner/vite.config.ts`; bin.ts and runner.ts say how). Node's own modules stay imports.
 import { execFileSync } from "node:child_process";
@@ -7,7 +7,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
 const REPO = resolve(import.meta.dirname, "../../..");
-/** Where the kit's CLI starts: appOS's CLI's developer commands (kit.ts, KIT_CLI). */
+/** Where the kit's CLI starts: Alto's CLI's developer commands (kit.ts, KIT_CLI). */
 const CLI_ENTRY = "packages/cli/dev/commands.mjs";
 /** A relative specifier in an import, an export from, or a dynamic import with a plain string. */
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']+)["']/g;
@@ -49,7 +49,7 @@ export default defineConfig({
   plugins: [
     kitCli(),
     {
-      // kit.ts ships appOS's SDK built (packages/sdk/dist), so it's built fresh before kit.ts reads it.
+      // kit.ts ships Alto's SDK built (packages/sdk/dist), so it's built fresh before kit.ts reads it.
       name: "appos-build",
       buildStart: () => void execFileSync("pnpm", ["client:build"], { cwd: `${import.meta.dirname}/../../..` }),
     },

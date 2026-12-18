@@ -19,7 +19,7 @@ export type GrantRole = Exclude<Role, "owner">;
 export const isRole = (r: unknown): r is Role => typeof r === "string" && (ROLES as readonly string[]).includes(r);
 export const isGrantRole = (r: unknown): r is GrantRole => r === "editor" || r === "viewer";
 
-/** The appOS cloud's host name in LiveWorker ids. */
+/** The Alto cloud's host name in LiveWorker ids. */
 export const CLOUD = "cloud";
 /** "cloud", or a host's name: a lowercase DNS name, maybe with a port. */
 export const HOST_RE = /^(?=.{1,259}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/;

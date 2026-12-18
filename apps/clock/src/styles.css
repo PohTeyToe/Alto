@@ -1,4 +1,4 @@
-/* Clock's look is Base's appOS layer (workers/dashboard/src/lib/skills/design.md): these tokens, the system font, the
+/* Clock's look is Base's Alto layer (workers/dashboard/src/lib/skills/design.md): these tokens, the system font, the
    compact density. The theme follows the system. */
 :root {
   color-scheme: light dark;

@@ -23,16 +23,16 @@ const CLOUD = "https://appos.assistant-ui.workers.dev/api/cloud";
 export async function newestBuild(did) {
   const res = await fetch(`${CLOUD}/bundles/${encodeURIComponent(did)}/latest`);
   if (res.status === 404) return undefined;
-  if (!res.ok) throw new Error(`The appOS cloud's newest build of ${did} answered ${res.status}.`);
+  if (!res.ok) throw new Error(`The Alto cloud's newest build of ${did} answered ${res.status}.`);
   const { version, build } = await res.json();
-  if (!Number.isInteger(build)) throw new Error(`The appOS cloud's newest build of ${did} has no build number.`);
+  if (!Number.isInteger(build)) throw new Error(`The Alto cloud's newest build of ${did} has no build number.`);
   return { version, build };
 }
 
 /** Whether the cloud holds a build of the app with this hash (verify.ts bundleHash): a build is public by its hash. */
 async function holds(did, hash) {
   const res = await fetch(`${CLOUD}/bundles/${encodeURIComponent(did)}/${hash}/info`);
-  if (res.status !== 404 && !res.ok) throw new Error(`The appOS cloud's build ${hash.slice(0, 16)}… of ${did} answered ${res.status}.`);
+  if (res.status !== 404 && !res.ok) throw new Error(`The Alto cloud's build ${hash.slice(0, 16)}… of ${did} answered ${res.status}.`);
   return res.ok;
 }
 

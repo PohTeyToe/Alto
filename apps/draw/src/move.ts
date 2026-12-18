@@ -1,4 +1,4 @@
-// A board from before appOS moved its file to a host. Draw used to make a board for a file on this device itself and
+// A board from before Alto moved its file to a host. Draw used to make a board for a file on this device itself and
 // keep its id in localStorage; now the file is a board of its own (its LiveWorker), empty at first. The strokes of the
 // board kept here go into the file's, then the id leaves here. localStorage is only a cache (Safari wipes it at every
 // quit): once it is gone, the old board is still among the person's files.

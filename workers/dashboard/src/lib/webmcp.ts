@@ -1,7 +1,7 @@
 import type { ToolDef } from "./tool-defs";
 import type { ToolImpl } from "./tools";
 
-// Registers the appOS tools with WebMCP so an agent in the browser (the
+// Registers the Alto tools with WebMCP so an agent in the browser (the
 // ChatGPT desktop app's built-in browser, Chrome with WebMCP enabled, or the
 // MCP-B extension) can call them.
 //

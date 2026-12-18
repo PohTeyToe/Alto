@@ -6,14 +6,14 @@
 //   const board = await alto.liveWorkers.open(id);
 //   await board.call("addStroke", stroke);              // RPC to a method of the class
 //   await board.fetch("/hello");                        // the class's fetch()
-//   await alto.share(id);                              // appOS's Share sheet: people and links
+//   await alto.share(id);                              // Alto's Share sheet: people and links
 //
 // The backend has no URL of the app's own: `backend.fetch` and `backend.connect` reach it. The app's data (a file's
 // routes, its server's) goes straight from this frame to the host it reaches (callTarget: the file's host, or the
-// shell's own for the app's server), with the app's own token from that host's broker (DBAT), so appOS's shell never
-// carries it. appOS's controls (controlCall: the app's files, a file's info, people, room and upgrade, and what only
+// shell's own for the app's server), with the app's own token from that host's broker (DBAT), so Alto's shell never
+// carries it. Alto's controls (controlCall: the app's files, a file's info, people, room and upgrade, and what only
 // the shell does) go over a MessagePort to the shell, which answers or sends them on itself. `backend.token()` gives
-// the app its token, for a backend outside appOS.
+// the app its token, for a backend outside Alto.
 //
 // Light or dark comes from the shell too, as plain prefers-color-scheme (the
 // frame's CSS color-scheme): style with @media or light-dark(), read it with
@@ -83,9 +83,9 @@ async function originProof(): Promise<{ did: string; chain: string }> {
 }
 
 /**
- * Takes the whole tab to a sign-in's start (liveWorker.oauth's signIn: the host's /dbcr/<DID>/start). appOS adds its
+ * Takes the whole tab to a sign-in's start (liveWorker.oauth's signIn: the host's /dbcr/<DID>/start). Alto adds its
  * way back (its /dbcr/callback and which window to reopen), after asking the person; a no rejects with "declined".
- * From the tap itself, else "needs-user-gesture". Outside appOS it goes there itself.
+ * From the tap itself, else "needs-user-gesture". Outside Alto it goes there itself.
  */
 async function signInRedirect(url: string): Promise<void> {
   if (window.parent === window) {
@@ -96,12 +96,12 @@ async function signInRedirect(url: string): Promise<void> {
 }
 
 /**
- * How long a request waits when appOS asks the person first (a sign-in, a permission, a connection, an install): they
+ * How long a request waits when Alto asks the person first (a sign-in, a permission, a connection, an install): they
  * take their time, and the shell answers once they decide or cancel, so it never times out while the dialog is up.
  */
 const PERSON_MS = 24 * 3600_000;
 
-/** Asks the appOS shell; it answers only frames it opened, on their own origin. */
+/** Asks the Alto shell; it answers only frames it opened, on their own origin. */
 function ask<T>(
   type: string,
   data: Record<string, unknown> = {},
@@ -111,7 +111,7 @@ function ask<T>(
   if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from Alto."));
   const id = `${Date.now()}-${++seq}`;
   const origin = parentOrigin();
-  // appOS's agent checked no parent here: the page framing this one is nobody's shell.
+  // Alto's agent checked no parent here: the page framing this one is nobody's shell.
   if (origin === NO_CHECKED_PARENT) return Promise.reject(new CloudError("no-shell", "Alto couldn't check the page this app runs in."));
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -146,7 +146,7 @@ function tell(type: string, data: Record<string, unknown>) {
 
 interface Hello {
   did: string;
-  /** The app's name, as appOS shows it: its manifest's (short_name, name), else its page's <title>. */
+  /** The app's name, as Alto shows it: its manifest's (short_name, name), else its page's <title>. */
   name?: string;
   /** The manifest's display version. */
   version: string;
@@ -165,7 +165,7 @@ interface Hello {
   embedded?: { app: { did: string; name: string }; role?: "viewer" };
   /** What is selected in that app now. */
   selection?: EmbeddedSelection | null;
-  /** A site runs this frame (appos-host's embed), not appOS (alto.onSite). */
+  /** A site runs this frame (appos-host's embed), not Alto (alto.onSite). */
   site?: true;
   /** Where the host's DBAT broker is (backend.token()): its frame name in the shell and the host's origin. */
   dbat?: BrokerInfo;
@@ -226,9 +226,9 @@ export interface AppFile {
   name: string;
   /** Its folder's path on its host ("Work/Plans"); "" at the top, and for a file someone shared with the person. */
   folder: string;
-  /** Where it is, as people read it: "appOS cloud", "This device" or a host's name. */
+  /** Where it is, as people read it: "Alto cloud", "This device" or a host's name. */
   host: string;
-  /** When it last changed (ms), to the minute, when its host keeps that (the appOS cloud does). */
+  /** When it last changed (ms), to the minute, when its host keeps that (the Alto cloud does). */
   updatedAt?: number;
   /** When the person last opened it on this device (ms). */
   openedAt?: number;
@@ -355,7 +355,7 @@ async function targetOf(h: Hello, path: string): Promise<CallTarget> {
 async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
   const target = await targetOf(h, path);
   let broker = await brokerOf(h, target);
-  // A host this appOS couldn't reach (a home server the browser keeps it from, say): "Connect <host>", then once more.
+  // A host this Alto couldn't reach (a home server the browser keeps it from, say): "Connect <host>", then once more.
   if (!broker && (await connectedHost(h, target))) {
     stateOf(target).broker = undefined;
     broker = await brokerOf(h, target);
@@ -441,8 +441,8 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
 
 /**
  * Whether the shell is the home of what `path` reaches: a personal host's own page framing the app (nomOS's), which
- * serves the app's files itself and carries their calls on its port, as appOS's shell did before DBAT. Such a shell
- * names no broker and doesn't take appos:dbat-broker at all ("unknown", "unsupported"); appOS's shell always takes it,
+ * serves the app's files itself and carries their calls on its port, as Alto's shell did before DBAT. Such a shell
+ * names no broker and doesn't take appos:dbat-broker at all ("unknown", "unsupported"); Alto's shell always takes it,
  * answering none while nobody is signed in (its Sign in sheet then). Only for the shell's own host: a call to a file on
  * another host never goes through the shell.
  */
@@ -755,7 +755,7 @@ function showSheet(opts: {
 }
 
 // Read as the module loads, so guarded: a Next.js client component that imports it is evaluated on the server too.
-/** The app's name in the SDK's sheets: appOS's (its manifest's) once a hello answered; until then the page's title. */
+/** The app's name in the SDK's sheets: Alto's (its manifest's) once a hello answered; until then the page's title. */
 let appName = (typeof document !== "undefined" && document.title) || "this app";
 /** setName() was called: its name stays. */
 let named = false;
@@ -822,7 +822,7 @@ export function explain(error: CloudError, liveWorkerPath?: string) {
   }
 }
 
-// --- The shell's port: appOS's controls (controlCall) and what the shell hears of the app's own calls ("seen")
+// --- The shell's port: Alto's controls (controlCall) and what the shell hears of the app's own calls ("seen")
 
 type Wire =
   | { op: "head"; id: number; status: number; statusText: string; headers: [string, string][] }
@@ -993,9 +993,9 @@ export const backend = {
   /**
    * Sends a request to the backend; resolves to its streamed response, whatever its status. The app's data (a file's
    * own routes, /server/…, /whoami) goes straight from this app's origin to the host the file is on, with this app's
-   * own token (backend.token()), so appOS's shell never carries it; appOS's controls (/actors, /trash, a file's _info,
+   * own token (backend.token()), so Alto's shell never carries it; Alto's controls (/actors, /trash, a file's _info,
    * people, room and upgrade, and what only the shell does) go through the shell. Rejects with a CloudError when there
-   * is no host to ask ("no-broker": nobody is signed in, with appOS's Sign in sheet), the host wants the person first
+   * is no host to ask ("no-broker": nobody is signed in, with Alto's Sign in sheet), the host wants the person first
    * ("login_required", "consent_required"), or the page's host isn't the file's ("wrong-host").
    */
   async fetch(input: string | Request, init: RequestInit = {}): Promise<Response> {
@@ -1011,7 +1011,7 @@ export const backend = {
     );
     const body = encoded.bytes;
     if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
-    // The app's data goes straight to its file's host with its own token: the shell never carries it. Only appOS's
+    // The app's data goes straight to its file's host with its own token: the shell never carries it. Only Alto's
     // controls (its files, who is on one, its room and build) go through the shell.
     if (!controlCall(path, method)) return ownCall(path, { method, headers, ...(body && method !== "GET" && method !== "HEAD" ? { body } : {}), signal });
     return portCall(path, method, headers, body, signal);
@@ -1019,7 +1019,7 @@ export const backend = {
 
   /**
    * A WebSocket to the backend, straight from the app's origin with its own token (backend.connect): the shell never
-   * carries it. Live connections reach files in the appOS cloud; another host answers whether it takes them. A host
+   * carries it. Live connections reach files in the Alto cloud; another host answers whether it takes them. A host
    * whose own page is the shell (shellIsHome) carries no sockets: "unsupported", and the app uses its HTTP transport.
    */
   async connect(path: string, protocols: string | string[] = []): Promise<WebSocket> {
@@ -1034,7 +1034,7 @@ export const backend = {
 
 };
 
-/** One call over the shell's port: appOS's controls, and the app's data on a host whose own page is the shell (shellIsHome). */
+/** One call over the shell's port: Alto's controls, and the app's data on a host whose own page is the shell (shellIsHome). */
 async function portCall(path: string, method: string, headers: Headers, body: ArrayBuffer | undefined, signal: AbortSignal | null | undefined): Promise<Response> {
   const pt = await bridge();
   // Cancelled while the body was read or the bridge opened: nothing is sent. From here to the post, no await.
@@ -1100,8 +1100,8 @@ function launchLinkOnce(): { actor: string; key: string } | undefined {
 // --- LiveWorkers (apps/examples/gallery/docs/01-spec/08-live-workers.md)
 //
 // An actor is one instance of a class the manifest lists in alto.actors,
-// with its own state, addressed by an id. The app asks for one; appOS puts
-// it on the user's default host (the appOS cloud, or a backend they signed
+// with its own state, addressed by an id. The app asks for one; Alto puts
+// it on the user's default host (the Alto cloud, or a backend they signed
 // in to). The id names that host, so the app keeps it and never needs to know.
 
 export type LiveWorkerRole = "owner" | "editor" | "viewer";
@@ -1194,7 +1194,7 @@ export class LiveWorker {
   /**
    * Experimental. Where this file's sign-in to the provider `client` describes stands, as a snapshot whose shape is the
    * next step (OAuthState): needs-client, signed-out (signIn()) or signed-in. Its actions answer the next snapshot. The
-   * calls go to the file's host from this app's origin with its own token, never through appOS's shell; the provider's
+   * calls go to the file's host from this app's origin with its own token, never through Alto's shell; the provider's
    * code goes to the host and on to the file's backend, never to this page. Reading it is for anyone who may call the
    * file; the actions are its owner's. Rejects with a CloudError, "unsupported" on a host without it.
    */
@@ -1217,7 +1217,7 @@ export class LiveWorker {
   /**
    * The owner and members to show: [{ id, role, name?, image? }]. `name` and
    * `image` (an https avatar URL) come from each person's assistant-ui
-   * account; someone who never signed in to appOS has only id and role.
+   * account; someone who never signed in to Alto has only id and role.
    * The backend reads the same list with env.alto.profiles(). Cloud LiveWorkers only.
    */
   async profiles(): Promise<LiveWorkerProfile[]> {
@@ -1279,13 +1279,13 @@ const liveWorkers = {
   /**
    * Owner only: takes `user`'s role in LiveWorker `id` away (a pending invite of theirs is withdrawn). A share link
    * doesn't let them back in. Works from the app's page and its server alike: taking access away is the app's to do;
-   * adding someone is the person's, in appOS's Share sheet (`appos.share(id)`).
+   * adding someone is the person's, in Alto's Share sheet (`appos.share(id)`).
    */
   async revoke(id: string, user: string): Promise<void> {
     await liveWorkerJson(`${new LiveWorker(id).path}/_members`, { method: "DELETE", json: { user } });
   },
   /**
-   * The LiveWorker a share link opened this app on, once joined (the person said yes to the link in appOS, which
+   * The LiveWorker a share link opened this app on, once joined (the person said yes to the link in Alto, which
    * joined it; this asks once per launch). Undefined when the app was not opened from one.
    */
   async launched(): Promise<LiveWorker | undefined> {
@@ -1312,7 +1312,7 @@ const liveWorkers = {
 };
 
 /**
- * Shares LiveWorker `id`: opens appOS's Share sheet for it, the people on it with their role and the link each joined
+ * Shares LiveWorker `id`: opens Alto's Share sheet for it, the people on it with their role and the link each joined
  * by, and, for its owner, inviting people and the share links (new, copy, revoke). The same sheet for every app;
  * resolves once it is shown. `id` is one of this app's files. Call it from the person's click or key press in the app,
  * within a few seconds of it: without one it rejects with code "needs-user-gesture" and nothing opens.
@@ -1322,7 +1322,7 @@ async function share(id: string): Promise<void> {
 }
 
 /**
- * What appOS tells the page when the person's role in a LiveWorker changed: their new role (granted, or changed by
+ * What Alto tells the page when the person's role in a LiveWorker changed: their new role (granted, or changed by
  * its owner), or null once they lost access (revoked, or they left on another device).
  */
 export interface AccessChange {
@@ -1331,7 +1331,7 @@ export interface AccessChange {
 }
 
 /**
- * Calls `fn` when appOS finds the signed-in person's role in a LiveWorker
+ * Calls `fn` when Alto finds the signed-in person's role in a LiveWorker
  * changed: an answer from it, to this page's calls, says a role other than
  * the last one did. A role change ends their connections to it: a page
  * holding an event stream hears the new role when it redials, and a page
@@ -1350,7 +1350,7 @@ function onAccess(fn: (change: AccessChange) => void): () => void {
   return () => removeEventListener("message", listener);
 }
 
-// --- Shared by link: a live file whose data lives in the appOS cloud
+// --- Shared by link: a live file whose data lives in the Alto cloud
 //
 // No owner and no sign-in: the file's link (/f/<id>#k=<key>) is the
 // capability, and anyone who has it can open and edit the file. The data is
@@ -1496,7 +1496,7 @@ async function liveText(): Promise<LiveText | undefined> {
 }
 
 /**
- * Moves the file this frame runs to the appOS cloud as a live file holding
+ * Moves the file this frame runs to the Alto cloud as a live file holding
  * `data` (text, at most 512 KB), and returns its link. Anyone with the link
  * opens the file and edits it live; no sign-in. Already live: its link.
  * Afterwards alto.liveText() connects to it.
@@ -1654,15 +1654,15 @@ const permissions = {
 
 // --- Connections (apps/examples/gallery/docs/01-spec/10-connections.md)
 //
-// The person's accounts at other services, held by appOS: GitHub and their Atmosphere account ("atproto", to publish
-// records: apps/examples/gallery/docs/01-spec/11-atproto.md), each connected once in appOS Settings, and servers they choose (an MCP server, an
-// API), connected in appOS's own dialog when the app asks. The app sends requests without
-// credentials and appOS adds the token or key on the way out, only to the connection's own server. The app never
+// The person's accounts at other services, held by Alto: GitHub and their Atmosphere account ("atproto", to publish
+// records: apps/examples/gallery/docs/01-spec/11-atproto.md), each connected once in Alto Settings, and servers they choose (an MCP server, an
+// API), connected in Alto's own dialog when the app asks. The app sends requests without
+// credentials and Alto adds the token or key on the way out, only to the connection's own server. The app never
 // sees one. Declared in the manifest: alto.connections { github: { scopes }, atproto: { scopes }, custom: true }.
 
 export interface ConnectionInit {
   method?: string;
-  /** appOS sets authorization itself; an app's own, and its cookies, are dropped. */
+  /** Alto sets authorization itself; an app's own, and its cookies, are dropped. */
   headers?: Record<string, string> | Headers;
   /** A string, or an object sent as JSON. */
   body?: string | Record<string, unknown> | null;
@@ -1685,7 +1685,7 @@ export interface Connection {
 /**
  * One request through a connection, to a full https URL on its own server: connections.fetch("github",
  * "https://api.github.com/user") answers a Response. Bodies are text, up to 8 MB; redirects come back as they are.
- * Throws a CloudError when appOS won't make the call: "not-found" (no such connection for this app: never added, or
+ * Throws a CloudError when Alto won't make the call: "not-found" (no such connection for this app: never added, or
  * the person removed it), "host" (a URL that isn't the connection's server), "not-declared", "not-connected",
  * "reconnect", "bad-request", and for GitHub and atproto "denied" and "scope".
  */
@@ -1704,9 +1704,9 @@ async function connectionFetch(id: string, url: string, init: ConnectionInit = {
 
 const connections = {
   /**
-   * Asks the person to connect this app to the server at `url`, in appOS's own dialog: they sign in at the server
+   * Asks the person to connect this app to the server at `url`, in Alto's own dialog: they sign in at the server
    * (MCP's OAuth) or type a key there, never into the app's page. Answers the new connection's { id }; throws
-   * "denied" when they don't, and "rate-limited", with no dialog, past 5 of what the app asks appOS to show in 10
+   * "denied" when they don't, and "rate-limited", with no dialog, past 5 of what the app asks Alto to show in 10
    * seconds. `liveWorker`: the file whose LiveWorker is to use it (env.alto.connections), for the file's owner and
    * editors; by default the file this page runs.
    */
@@ -1718,7 +1718,7 @@ const connections = {
     return (await ask<{ connections: Connection[] }>("appos:connections", { op: "list" })).connections;
   },
   fetch: connectionFetch,
-  /** Removes a connection the person added for this app: appOS forgets its key or sign-in. False when there was none. */
+  /** Removes a connection the person added for this app: Alto forgets its key or sign-in. False when there was none. */
   async remove(id: string): Promise<boolean> {
     return (await ask<{ removed: boolean }>("appos:connections", { op: "remove", connection: id })).removed;
   },
@@ -1730,8 +1730,8 @@ const GITHUB_API = "https://api.github.com";
 
 /**
  * GitHub's REST or GraphQL API as the person: github.fetch("/repos/o/r/pulls/1") is connections.fetch("github",
- * "https://api.github.com/repos/o/r/pulls/1"). The first call asks the person (appOS's prompt); "not-connected" makes
- * appOS offer Connect GitHub itself.
+ * "https://api.github.com/repos/o/r/pulls/1"). The first call asks the person (Alto's prompt); "not-connected" makes
+ * Alto offer Connect GitHub itself.
  */
 const githubFetch = (path: string, init: ConnectionInit = {}): Promise<Response> => connectionFetch("github", path.startsWith("/") ? `${GITHUB_API}${path}` : path, init);
 
@@ -1766,10 +1766,10 @@ export const alto = {
   backend,
   /** The app's LiveWorkers: create, open, list, revoke, launched (alto.actors in the manifest). */
   liveWorkers,
-  /** Shares a LiveWorker: opens appOS's Share sheet for it, its people and links. */
+  /** Shares a LiveWorker: opens Alto's Share sheet for it, its people and links. */
   share,
   /**
-   * appOS's Share sheet for a LiveWorker.
+   * Alto's Share sheet for a LiveWorker.
    * @deprecated The same call as alto.share(id), which stays; openShare goes in a later release.
    */
   openShare: share,
@@ -1843,7 +1843,7 @@ export const alto = {
   shareFile,
   /**
    * The live file this frame runs; undefined when this frame was opened without a file. In an app with LiveWorkers
-   * (alto.actors) a file is a LiveWorker on the person's host: open `actor` with alto.liveWorkers.open(). appOS
+   * (alto.actors) a file is a LiveWorker on the person's host: open `actor` with alto.liveWorkers.open(). Alto
    * picks the host, and moves a file made on this device (signed out) to it the next time it opens with a host that
    * takes it, under the same `id` (only for an app whose manifest says `"alto": { "movesIn": true }`; any other
    * app's file stays on this device). So `actor` is missing while no host can (signed out, offline). A frame's own
@@ -1934,8 +1934,8 @@ export const alto = {
      * The Files app only: forks a file, which copies it on its host. The copy has the file's data and one member, the
      * user; the file's sign-ins and who it is shared with are never copied, and the file itself doesn't change. With no
      * `into` the copy is a duplicate, a file of the same app. With `into` (a `did` from the file's `forks`) it belongs
-     * to that fork of the app, and appOS asks the user first, naming the fork: when they say no, this rejects with
-     * CloudError "cancelled". Only the owner of a file on the appOS cloud forks it (CloudError "forbidden",
+     * to that fork of the app, and Alto asks the user first, naming the fork: when they say no, this rejects with
+     * CloudError "cancelled". Only the owner of a file on the Alto cloud forks it (CloudError "forbidden",
      * "unsupported"). Resolves to the copy's name. `from`: as for rename().
      */
     async fork(key: string, { into, from }: { into?: string; from?: string } = {}): Promise<string> {
@@ -2009,8 +2009,8 @@ export const alto = {
     await ask("appos:open-grain", { file: id });
   },
   /**
-   * Asks appOS to open the file this frame runs (a LiveWorker in the appOS cloud) to the open web, for an app whose
-   * manifest declares alto.openWeb. appOS shows its own prompt to the file's owner; the app never sets it. Answers
+   * Asks Alto to open the file this frame runs (a LiveWorker in the Alto cloud) to the open web, for an app whose
+   * manifest declares alto.openWeb. Alto shows its own prompt to the file's owner; the app never sets it. Answers
    * { open: true, url } (already open: no prompt), or { open: false } when the owner said no. `url` is the file's
    * address plus ".git" (none while the file has no address yet): git's smart HTTP there (`<url>/info/refs`,
    * `/git-upload-pack`, `/git-receive-pack`) reaches the LiveWorker's fetch() at that route, with no user the platform
@@ -2023,7 +2023,7 @@ export const alto = {
   /**
    * Asks for room for `bytes` of blobs in all (env.alto.blobs) in the file this frame runs, past the 1 GB every file
    * has, for an app whose manifest declares alto.storage. Room enough already: { allowed: true, bytes } at once, the
-   * room it has. Otherwise appOS asks the file's owner in its own prompt: { allowed: true, bytes } with the new room, or
+   * room it has. Otherwise Alto asks the file's owner in its own prompt: { allowed: true, bytes } with the new room, or
    * { allowed: false, bytes } with the room it still has. Rejects with CloudError "host-limit" (its `most`: the most
    * the file's host gives one, when it gives any) for more than the host gives, "forbidden" for someone other than
    * the owner when it would need a prompt, "not-declared" without alto.storage. The owner can take it back in App
@@ -2036,7 +2036,7 @@ export const alto = {
    * Local live files the user deleted since the app last ran: delete their data
    * (it shares this origin). Called once per launch with the ids; return a promise that settles once they're deleted.
    * Until it resolves (a launch closed first, or it rejects), the next launch hands the same ids again. That holds
-   * for a callback set before the app's first appOS call (at its module's top, say); the ids go to a later one once.
+   * for a callback set before the app's first Alto call (at its module's top, say); the ids go to a later one once.
    */
   onLiveFileRemoved(fn: (ids: string[]) => void | Promise<void>) {
     removedListeners.push(fn);
@@ -2057,7 +2057,7 @@ export const alto = {
   },
   /**
    * A count for the shell to show on this app's tile or tab (unread items, say); 0 clears it. A whole number,
-   * 0 or more. Nothing comes back, and a shell may show it or ignore it (appOS itself ignores it).
+   * 0 or more. Nothing comes back, and a shell may show it or ignore it (Alto itself ignores it).
    * Outside a shell it does nothing.
    */
   setBadge(count: number): void {
@@ -2065,9 +2065,9 @@ export const alto = {
     tell("appos:badge", { count });
   },
   /**
-   * Reports an error the app caught and showed (a screen that says something failed), as appOS's sandbox reports the
-   * page's uncaught errors on its own: appOS files it where the app's errors go (the host of the file it has open, or
-   * appOS's log), once per code and message, repeats as a count. `code` names what failed, steadily
+   * Reports an error the app caught and showed (a screen that says something failed), as Alto's sandbox reports the
+   * page's uncaught errors on its own: Alto files it where the app's errors go (the host of the file it has open, or
+   * Alto's log), once per code and message, repeats as a count. `code` names what failed, steadily
    * ("runs-didnt-load"); `error` is what was thrown or shown, of which only its first line goes. Never put what people
    * wrote in either. Nothing comes back; outside a shell it does nothing (appos:error-report).
    */
@@ -2083,19 +2083,19 @@ export const alto = {
   setSelection,
   /** In a page another app shows: what is selected in that app, now and as it changes. */
   onSelection,
-  /** Whether a site runs this page (appos-host's embed) rather than appOS. False in a tab of its own. */
+  /** Whether a site runs this page (appos-host's embed) rather than Alto. False in a tab of its own. */
   async onSite(): Promise<boolean> {
     if (window.parent === window) return false;
     try {
       return (await getHello()).site === true;
     } catch (e) {
-      // appos-host up to 0.0.41 answers hello "unavailable"; appOS's shells always answer it.
+      // appos-host up to 0.0.41 answers hello "unavailable"; Alto's shells always answer it.
       return e instanceof CloudError && e.code === "unavailable";
     }
   },
   /**
    * How many CSS px of the shell's own chrome (a host page's mark, say) cover the start of the app's header, from
-   * the shell's hello: pad the header's start by it. 0 when the shell says nothing (appOS itself) or outside a shell.
+   * the shell's hello: pad the header's start by it. 0 when the shell says nothing (Alto itself) or outside a shell.
    */
   async markSpace(): Promise<number> {
     if (window.parent === window) return 0;
@@ -2105,7 +2105,7 @@ export const alto = {
   /**
    * Starts the app again in a fresh frame, on the page it is on: what a grant that the frame gets only as it loads
    * needs (the "clipboard" permission). Save what must survive first; nothing else carries over. The promise never
-   * resolves; it rejects where nothing can restart the app. Outside appOS it reloads the page.
+   * resolves; it rejects where nothing can restart the app. Outside Alto it reloads the page.
    */
   restart(): Promise<never> {
     if (window.parent === window) {
@@ -2115,10 +2115,10 @@ export const alto = {
     return ask<never>("appos:restart", {}, 10_000);
   },
   /**
-   * Holds the app off the screen while it gets ready: appOS shows the app's frame once its page has painted, and, after
+   * Holds the app off the screen while it gets ready: Alto shows the app's frame once its page has painted, and, after
    * a call to this, not before every hold is released (call what it returns once the app looks ready). Call it before
-   * the page first paints, as the app starts; a hold taken after appOS showed the app does nothing. A hold appOS hears
-   * no release for lasts a few seconds at most. Outside appOS, nothing.
+   * the page first paints, as the app starts; a hold taken after Alto showed the app does nothing. A hold Alto hears
+   * no release for lasts a few seconds at most. Outside Alto, nothing.
    */
   delayShow(): () => void {
     if (window.parent === window) return () => {};
@@ -2135,7 +2135,7 @@ export const alto = {
    * Opens a web page (https) as a new top-level page with no opener: sign-in pages, docs, anything outside the
    * app. Call it from the tap or click itself. A popup the app's sandboxed frame opens inherits the sandbox,
    * and browsers won't show pages that send Cross-Origin-Opener-Policy there; the shell opens it instead.
-   * Outside appOS it opens the page itself.
+   * Outside Alto it opens the page itself.
    */
   async openExternal(url: string): Promise<void> {
     if (window.parent === window) {
@@ -2149,13 +2149,13 @@ export const alto = {
    * file's host with the app's own token. These stay one more release.
    *
    * Experimental. DBAT (DID-Bound App Tokens): a short token from the person's host for this app alone, which the app
-   * presents to its own backend (one outside appOS too). The host's broker, a frame the shell shows beside the app,
+   * presents to its own backend (one outside Alto too). The host's broker, a frame the shell shows beside the app,
    * hands it straight to this app's origin after checking it against the app's DID, so the shell never holds it.
    *   - `token()`: `{ token, expires_in }`, a JWT whose `aud` is this app's DID, `iss` the host's origin, `sub` the
    *     person there and `origin` this app's origin, signed with a key at the host's
    *     `/.well-known/openid-configuration` jwks_uri. Kept until a minute before it runs out. When the broker needs a
    *     tap (Safari, a new shell), it shows its own button and this waits for it. Rejects with a CloudError: "no-broker"
-   *     (this appOS has no host to ask, or it's signed out), "login_required", "consent_required", "wrong_origin",
+   *     (this Alto has no host to ask, or it's signed out), "login_required", "consent_required", "wrong_origin",
    *     "timeout".
    */
   dbat: {
@@ -2167,17 +2167,17 @@ export const alto = {
     connect: (path: string, protocols: string | string[] = []): Promise<WebSocket> => backend.connect(path, protocols),
   },
   /**
-   * Hands appOS a signed app bundle (.wbn bytes) to install: appOS asks the person in its own prompt, then installs
+   * Hands Alto a signed app bundle (.wbn bytes) to install: Alto asks the person in its own prompt, then installs
    * the app and opens it in a tab. Rejects with code "declined" when they say no. The app it installs is like any
    * other: its own sandbox, its own data, and its manifest's alto.network. A bundle of an installed app updates it, and
-   * only with a newer release; the very bundle installed only opens it. For one that isn't newer, appOS tells the
+   * only with a newer release; the very bundle installed only opens it. For one that isn't newer, Alto tells the
    * person, and it rejects with "declined" once they close that, as after a no.
    */
   async install(bundle: ArrayBuffer): Promise<{ name: string; did: string }> {
     return (await ask<{ app: { name: string; did: string } }>("appos:install", { bundle }, PERSON_MS, [bundle])).app;
   },
   /**
-   * Opens appOS Settings (AI & voice, permissions), e.g. after a "not-configured" error. Call it from the person's
+   * Opens Alto Settings (AI & voice, permissions), e.g. after a "not-configured" error. Call it from the person's
    * click or key press in the app (a button's onClick), within a few seconds of it: without one it rejects with code
    * "needs-user-gesture" and nothing opens, so an app can't put Settings in front of the person on its own.
    */
@@ -2192,9 +2192,9 @@ export const alto = {
   LanguageModel,
   /** Live transcription through the shell (the "microphone" capability). */
   voice: { transcribe },
-  /** The person's accounts at other services through appOS (alto.connections in the manifest): add, list, fetch, remove. */
+  /** The person's accounts at other services through Alto (alto.connections in the manifest): add, list, fetch, remove. */
   connections,
-  /** GitHub through appOS, as the person: the "github" connection's fetch, and permission. */
+  /** GitHub through Alto, as the person: the "github" connection's fetch, and permission. */
   github,
 };
 

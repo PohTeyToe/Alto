@@ -1,4 +1,4 @@
-# appOS's deploy runner (README.md). From the repo's root:
+# Alto's deploy runner (README.md). From the repo's root:
 #   docker compose -f infra/deploy-runner/compose.yaml up -d --build
 # The secrets are files in the appos-deploy-runner-secrets volume, root's alone (install.sh fills it; a folder from
 # the Mac can't be: OrbStack lets every user in the container read a bind mount). Its logs are the
@@ -22,7 +22,7 @@ services:
       - data:/data
       - logs:/logs
       - secrets:/run/secrets:ro
-      # The Mac's appOS clone, read-only: a commit pushed from this Mac (pre-push hook) is fetched from it.
+      # The Mac's Alto clone, read-only: a commit pushed from this Mac (pre-push hook) is fetched from it.
       - ${APPOS_GIT:-${HOME}/code/appos/.git}:/host/appos.git:ro
   logs:
     image: appos-deploy-runner

@@ -6,7 +6,7 @@
 // decompress to the file's exact bytes (zstd reads concatenated frames as one stream). Nothing is converted on the
 // way in: the raw file is the truth, and the ATIF view is made from it whenever someone reads it (packages/atif).
 //
-//   machines  one row per machine name: who imports it (the appOS user whose append first used the name).
+//   machines  one row per machine name: who imports it (the Alto user whose append first used the name).
 //   files     one row per file: where it came from (machine, agent, path in the agent's store), the session the
 //             agent's converter says it belongs to, the raw bytes held (size), the blob's bytes and frames, the last 4 KB of raw bytes (so the CLI can tell an
 //             append from a rewrite), and for a log, its summary (the converter's FileSummary) of the lines its
@@ -199,7 +199,7 @@ export class Store {
   }
 
   /**
-   * Appends one zstd frame of a file's bytes at `offset`, for `by` (the caller: their appOS user, and whether they own
+   * Appends one zstd frame of a file's bytes at `offset`, for `by` (the caller: their Alto user, and whether they own
    * the Tracelake file): 0 replaces the file, anything else must be what is held. Answers the raw size held after it.
    * Refuses (Refusal) a frame at the wrong offset with what is held, a machine someone else imports (unless `by` is the
    * owner), a path no converter knows, and a frame that isn't one or holds too much.

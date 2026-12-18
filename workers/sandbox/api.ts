@@ -10,7 +10,7 @@
 //   anyone may use.
 //   No proxy for apps from a URL: the app's service worker reads its server
 //   straight from the browser, which must send Access-Control-Allow-Origin
-//   (AUI-889; workers/sandbox/src/sw.ts serveRemote), and appOS reads its
+//   (AUI-889; workers/sandbox/src/sw.ts serveRemote), and Alto reads its
 //   manifest the same way (workers/dashboard/src/lib/remote-apps.ts).
 //   /__appos/remote and /__appos/remote-manifest answer 404.
 //   POST /__appos/clear

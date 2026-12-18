@@ -1,4 +1,4 @@
-// appOS's slug rule: Switchboard names its connections with it (apps/switchboard/backend/src/store.ts).
+// Alto's slug rule: Switchboard names its connections with it (apps/switchboard/backend/src/store.ts).
 
 /**
  * `name` in lowercase letters, digits and dashes (accents dropped), at most `max` characters, and unique among

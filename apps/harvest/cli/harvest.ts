@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // harvest: post an idea or feedback to a Harvest file (apps/harvest), from a coding agent mid-work, and triage what's
-// there. It signs in as the appOS CLI does and calls the file's MCP tools (post, list, mark): Harvest has no URL that
+// there. It signs in as the Alto CLI does and calls the file's MCP tools (post, list, mark): Harvest has no URL that
 // takes posts without a sign-in (AUI-540).
 //
 //   harvest "<text>" [--card <KEY>]   post it; prints the item's id
@@ -8,11 +8,11 @@
 //   harvest list [--status <s>] [--source review|error|perf] [--card <KEY>] [--since <when>] [--changed-since <when>] [--json]
 //   harvest show <id> [--json]        one item, its whole text, its mark and its history
 //   harvest mark <id> <status> [--note "<why>"] [--link <url|KEY>]... [--until <when>]
-//   harvest login <link>              the file to post to (its link from Share in appOS, or its address), signed in
+//   harvest login <link>              the file to post to (its link from Share in Alto, or its address), signed in
 //
-// The sign-in is the appOS CLI's (packages/cli/src/auth.ts, the Board CLI's too): a device login with the
+// The sign-in is the Alto CLI's (packages/cli/src/auth.ts, the Board CLI's too): a device login with the
 // file's host, kept in ~/.config/aui/credentials, and an app token for the file, cached in ~/.config/appos/tokens.json.
-// In appOS cloud one sign-in serves every app, so a machine whose Board CLI is signed in is signed in here; on a
+// In Alto cloud one sign-in serves every app, so a machine whose Board CLI is signed in is signed in here; on a
 // personal host the sign-in is for Harvest alone (AUI-522). Only `harvest login` starts a device login, and only at a
 // terminal: an agent's shell is told what its owner runs. The file is in ~/.config/harvest/config.json ({ file }, its
 // CLI URL).
@@ -248,7 +248,7 @@ const showOne = (id: string) => withHarvest((client) => wholeOf(client, id));
 
 /**
  * `harvest login <link>`: the file at the link (its CLI URL, its page's URL, or its address, looked up as you), signed
- * in to as the appOS CLI signs in (a device login only at a terminal), and saved as the file to post to.
+ * in to as the Alto CLI signs in (a device login only at a terminal), and saved as the file to post to.
  */
 async function login(raw: string) {
   if (!URL.canParse(raw)) die(`That isn't a link: harvest login <the file's link> (Share in Alto, Copy link).`, 2);

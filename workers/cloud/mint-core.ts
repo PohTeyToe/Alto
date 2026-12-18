@@ -1,4 +1,4 @@
-// Mint's rules (AUI-844): your own app store, a deployments cloud for appOS apps. No Workers imports;
+// Mint's rules (AUI-844): your own app store, a deployments cloud for Alto apps. No Workers imports;
 // workers/cloud/mint.ts is the Durable Object that keeps a store.
 //
 // One app is one identity from its first deploy to production: did:web:<Mint's host>:mint:<store>:<app>. Mint holds
@@ -7,10 +7,10 @@
 //
 //   deploy    the author's .wbn (signed or not: only its contents count) with its manifest
 //             restamped: alto.did the app's, alto.build the store's next, alto.update the app's production feed.
-//             Mint signs it, the cloud's AppStore verifies and keeps it, and it has its own link that opens it in appOS
+//             Mint signs it, the cloud's AppStore verifies and keeps it, and it has its own link that opens it in Alto
 //             (an install link to the build by hash: the hash is the secret).
 //   promote   the production feed lists that build; every installed copy takes it on its next update check.
-//   rollback  promoting an older build: appOS never installs a lower build than one it ran, so Mint restamps the older
+//   rollback  promoting an older build: Alto never installs a lower build than one it ran, so Mint restamps the older
 //             build's contents as a new, higher build ("rollback of …") and promotes that.
 //   unlist    the store's catalog drops the app and its feed lists nothing, so nobody new gets it. Its key and DID
 //             document stay: installed copies keep running and verifying, on the build they have.
@@ -30,7 +30,7 @@ export const MAX_DEPLOY_BYTES = 30 * 1024 * 1024;
 export const MAX_NOTE = 200;
 
 /**
- * appOS's name and its maker's, and the marks only appOS gives, on the publisher line (workers/dashboard/src/lib/apps.ts
+ * Alto's name and its maker's, and the marks only Alto gives, on the publisher line (workers/dashboard/src/lib/apps.ts
  * publisherLabel): no store name is one of them or has one as a part, whatever its hyphens (app-os-team, aui-apps).
  */
 const BRANDS = ["appos", "assistantui", "aui", "official", "verified"];
@@ -56,7 +56,7 @@ function brandIn(slug: string): boolean {
   return false;
 }
 
-/** Refuses a store name kept back (RESERVED_STORES), or one made of appOS's name (BRANDS). */
+/** Refuses a store name kept back (RESERVED_STORES), or one made of Alto's name (BRANDS). */
 export function checkClaimable(slug: string): void {
   if (RESERVED_STORES.has(slug) || brandIn(slug.toLowerCase())) {
     throw new MintError("reserved", `The store name ${slug} is kept for Alto.`, 409);
@@ -94,7 +94,7 @@ export function mintUrls(origin: string, store: string, app: string) {
 export const catalogUrl = (origin: string, store: string) => `${origin}/mint/${store}/catalog.json`;
 
 
-/** The link that opens a build in appOS: an install link (workers/dashboard/src/pages/Dashboard.tsx, ?install=). */
+/** The link that opens a build in Alto: an install link (workers/dashboard/src/pages/Dashboard.tsx, ?install=). */
 export const openLink = (page: string, bundle: string) => `${page}/?install=${encodeURIComponent(bundle)}`;
 
 /** A Mint path on its origin: /mint/<store>/<app>/did.json and the rest. */

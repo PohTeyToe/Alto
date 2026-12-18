@@ -1,8 +1,8 @@
 // The Draw backend: one LiveWorker per board. Its finished strokes live in the LiveWorker's own SQLite (Strokes), and
 // one Statewire host per board, @alto-os/sdk/statewire's statewireFile, serves both doors:
 //
-//   Through appOS, signed in (the page): /sw/stream and /sw/frames, the board's state over Statewire, and its commands
-//   Through appOS, signed in, for agents: the board's address + /mcp, the host's MCP server, which the manifest declares
+//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the board's state over Statewire, and its commands
+//   Through Alto, signed in, for agents: the board's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp(). `alto attach <link>`, then `appos draw <tool>`, reaches the same.
 //
 //   Tools   list_strokes { from? }             anyone on the board: a page of its finished strokes, oldest first
@@ -154,7 +154,7 @@ const BoardHost = resource((store: Strokes) => {
       state.strokes.push(done);
     },
     /**
-     * The owner's only: strokes of the board Draw kept for this file before appOS moved the file to a host
+     * The owner's only: strokes of the board Draw kept for this file before Alto moved the file to a host
      * (src/move.ts). Those the board doesn't have go in, as the owner's, up to what a board holds.
      */
     takeIn(sent: Stroke[]) {

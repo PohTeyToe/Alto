@@ -2,7 +2,7 @@
 // relays none of what it carries (a sign-in's code, a client secret, mail or events): Mail's and Calendar's every call
 // to their file, through backend.fetch, which sends the app's data straight to the file's host.
 //
-// No fallback to the shell's port: where the shell names no broker for the file's host (a file on another host, appOS
+// No fallback to the shell's port: where the shell names no broker for the file's host (a file on another host, Alto
 // signed out), the call fails with words that say so.
 import { backend, CloudError, type LiveWorker } from "@alto-os/sdk";
 
@@ -34,7 +34,7 @@ export async function callDirect<T = unknown>(worker: LiveWorker, method: string
 
 /**
  * What a failed call shows, and its way on: Sign in when the file's host wants the person first (signed out there, or
- * this appOS not let in yet). Asking again then brings up appOS's "Connect <host>", whose Continue goes to that host's
+ * this Alto not let in yet). Asking again then brings up Alto's "Connect <host>", whose Continue goes to that host's
  * sign-in; anything else, Try again. A problem is never shown without one.
  */
 export type Problem = { text: string; signIn: boolean };

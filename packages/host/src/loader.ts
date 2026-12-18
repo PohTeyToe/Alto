@@ -1,6 +1,6 @@
-// @alto-os/host/loader: runs a signed appOS app in an iframe, in appOS's sandbox, on the origin made for
+// @alto-os/host/loader: runs a signed Alto app in an iframe, in Alto's sandbox, on the origin made for
 // this page (its copy of the app), and nothing more. A page that is the app's shell (embedApp below it, or a shell of
-// its own such as nomOS) answers the app's requests itself, through `onMessage`. The loader does the rest, as appOS's
+// its own such as nomOS) answers the app's requests itself, through `onMessage`. The loader does the rest, as Alto's
 // shell does:
 //
 // - the bundle: read by range from its https URL when it can be (one streamed GET of its head and startup files, each
@@ -13,7 +13,7 @@
 // - the boot page's messages taken only from the boot page (sandbox-frame.ts BOOT_STATES)
 // - the frame shown at the page's first paint, once its alto.delayShow() holds are released
 //
-// Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/lib/sandbox.ts appOS's):
+// Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/lib/sandbox.ts Alto's):
 //   host -> frame a direct open of the app's page (directOpenUrl), when this page holds the bundle's hash and start
 //                 path from an earlier visit and the identity needs no fresh read; the service worker serves it
 //   frame -> host appos:empty   the direct open found nothing stored: the boot page below, from the source
@@ -62,7 +62,7 @@ export interface EmbeddedApp {
   origin: string;
 }
 
-/** An app served from a URL rather than a bundle (as appOS adds one by its address): the sandbox serves its server's paths. */
+/** An app served from a URL rather than a bundle (as Alto adds one by its address): the sandbox serves its server's paths. */
 export interface RemoteSrc {
   /** The app's URL: https, no query; its path is the app's base. */
   remote: string | URL;
@@ -104,7 +104,7 @@ export interface LoadOptions {
   colorScheme?: ColorSchemePreference;
   /**
    * The frame's `allow` for the features the app's manifest declares (alto.permissions). Default: the frame's own
-   * allow, appOS's base features (copying, the wake lock), and the declared ones that ask nobody.
+   * allow, Alto's base features (copying, the wake lock), and the declared ones that ask nobody.
    */
   allow?: string | ((permissions: FramePermission[] | undefined) => string);
   /** What reads the bundle (its URL is public: no cookies). Default: fetch. */
@@ -214,7 +214,7 @@ export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, s
     throw new EmbedError("bad-signature", `The bundle's signature does not check out: ${(e as Error).message}`);
   }
   if (!parseDid(signed.did)) {
-    throw new EmbedError("bad-identity", `"${signed.did}" is not a DID appOS runs (did:key, did:web, did:plc).`);
+    throw new EmbedError("bad-identity", `"${signed.did}" is not a DID Alto runs (did:key, did:web, did:plc).`);
   }
   return { bytes, hash, build: await bytesHash(view), id: signed.did, signed: true, ...nameOf(signed.bundle) };
 }
@@ -393,7 +393,7 @@ async function ranged(read: BundleAt): Promise<RangedBundle> {
   } catch (e) {
     throw new EmbedError("bad-signature", `The bundle's signature does not check out: ${(e as Error).message}`);
   }
-  if (!parseDid(read.did)) throw new EmbedError("bad-identity", `"${read.did}" is not a DID appOS runs (did:key, did:web, did:plc).`);
+  if (!parseDid(read.did)) throw new EmbedError("bad-identity", `"${read.did}" is not a DID Alto runs (did:key, did:web, did:plc).`);
   // For third-party hosts, leave the head out of the seed so the sandbox reads it itself and proves CORS before
   // committing to range reads. Our own public bundle CDN always allows cross-origin reads, so skip that extra RTT.
   const keepHead = new URL(read.url).origin === BUNDLES_ORIGIN;
@@ -615,7 +615,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       frame.post({ type: "appos:open", hash: bundle.hash, bundleHash: bundle.build, ...trusted(), ...rechecked(), ...landing() });
       return;
     }
-    // As appOS opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
+    // As Alto opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
     const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
     frame.post(
       { type: "appos:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, seed, trust, ...rechecked(), ...landing() },

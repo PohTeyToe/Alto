@@ -284,7 +284,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
 
 /**
  * The person's OS roles (workers/cloud/roles.ts), for Settings alone: GET /roles (each role's holder), PUT /roles
- * { role, app } (app null: appOS's own). No app reaches these: an app's origin has no path to ShellEntry, so a role
+ * { role, app } (app null: Alto's own). No app reaches these: an app's origin has no path to ShellEntry, so a role
  * changes only in Settings. PUT /roles/dev-mode, from a shell built before developer mode was removed, changes nothing
  * and answers the roles; remove it once those shells are gone.
  */
@@ -313,7 +313,7 @@ async function rolesRoute(request: Request, path: string, user: string, exports:
  * - A provider's, for Settings: POST /connections/<provider>/connect { account? } (its sign-in URL; account is the
  *   handle to sign in as, where a provider needs one) and { code, state, iss? } (finish it), DELETE
  *   /connections/<provider> (disconnect), PUT /connections/<provider>/apps (decisions by DID).
- * - Custom ones, for appOS's own Add connection dialog: POST /connections/custom/probe { app, liveWorker?, url } (does the server sign
+ * - Custom ones, for Alto's own Add connection dialog: POST /connections/custom/probe { app, liveWorker?, url } (does the server sign
  *   people in itself?), POST /connections/custom { app, liveWorker?, url, label?, key? } (with the key the person
  *   typed there, or none), POST /connections/custom/oauth { app, liveWorker?, url, label? } (the server's sign-in
  *   URL) and { code, state, iss? } (finish it), DELETE /connections/custom/<id> (remove; with ?app= only that app's).
@@ -869,8 +869,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return json({ move: await moves.watch(from) });
     }
     // Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
-    // bundles by hash: the sandbox resolves the DIDs, appOS reads the feeds; a store's catalog is
-    // there for whoever is given its link (Mint's page and CLI print it), and nothing in appOS reads it.
+    // bundles by hash: the sandbox resolves the DIDs, Alto reads the feeds; a store's catalog is
+    // there for whoever is given its link (Mint's page and CLI print it), and nothing in Alto reads it.
     const mintFile = request.method === "GET" || request.method === "HEAD" ? parseMintPath(path) : undefined;
     if (mintFile) {
       const doc = await mintPublic(this.ctx.exports, mintFile.store, mintFile.app, mintFile.file);
@@ -1021,7 +1021,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         () => new Request("https://runner.invalid/_hook", { method: "POST", headers, body: request.body }),
       );
     }
-    // appOS as the OAuth server for agents (workers/cloud/oauth-routes.ts): the public endpoints need no
+    // Alto as the OAuth server for agents (workers/cloud/oauth-routes.ts): the public endpoints need no
     // sign-in; the consent page's calls check it themselves.
     const oauth = await oauthRoute(request, path, {
       origin: shellOrigins(this.env)[0] ?? "",
@@ -1071,7 +1071,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     const who = /^\/people\/([^/]+)$/.exec(path);
     if (who && request.method === "GET") {
-      // Invite by handle: the person it names, with what appOS shows of them. Never an email.
+      // Invite by handle: the person it names, with what Alto shows of them. Never an email.
       let handle: string;
       try {
         handle = cleanHandle(decodeURIComponent(who[1]));
@@ -1114,7 +1114,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         img: person!.image,
         ...(cli ? { via: "cli" as const } : isJkt(jkt) ? { jkt } : {}),
       });
-      // What appOS last saw of this person, for LiveWorkers they are a member of but never opened.
+      // What Alto last saw of this person, for LiveWorkers they are a member of but never opened.
       if (person!.name || person!.image) {
         await this.ctx.exports.Inbox.getByName(user).setProfile({ name: person!.name, image: person!.image }).catch(() => {});
       }

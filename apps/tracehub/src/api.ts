@@ -33,7 +33,7 @@ export interface TraceSummary {
   committedAt: string;
   sessions: number;
   agents: Agent[];
-  /** appOS ids of who uploaded its sessions. */
+  /** Alto ids of who uploaded its sessions. */
   uploaders: string[];
   /** The commits the CLI linked it to. */
   commits: string[];

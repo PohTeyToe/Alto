@@ -1,6 +1,6 @@
 // More room for files: every file's LiveWorker keeps up to 1 GB of blobs. An
 // app whose manifest declares alto.storage may ask for more for the file a frame runs (alto.requestStorage(bytes));
-// appOS asks the file's owner in its own prompt ("Let <app> keep up to 20 GB of files in <file>?"), within the most the
+// Alto asks the file's owner in its own prompt ("Let <app> keep up to 20 GB of files in <file>?"), within the most the
 // file's host gives one. The grant lives on the LiveWorker, on its host; App info shows it and takes it back.
 import { authorLine } from "./publisher";
 import type { InstalledApp } from "./apps";

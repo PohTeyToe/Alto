@@ -2,7 +2,7 @@
 // calls and backend.connect go straight from the app's origin to the host they reach, with the app's own token
 // (DBAT: @alto-os/sdk's ownCall, and workers/dashboard/app-direct.ts on the cloud's side). What the port carries:
 //
-//   - appOS's controls (@alto-os/sdk's controlCall): /actors and /trash, a file's _info, _members, _profiles,
+//   - Alto's controls (@alto-os/sdk's controlCall): /actors and /trash, a file's _info, _members, _profiles,
 //     _upgrade, _invite and _join, and what only the shell does (shellOnlyCall). They go to
 //     /api/cloud/app/v1/<path> on this origin with the app's token and its running build, which the shell adds
 //     itself, or to the host a file is on (the LiveWorker router, src/lib/live-workers/hosts.ts, which also picks a
@@ -82,7 +82,7 @@ type Message =
 async function checkSignedIn() {
   const acct = await loadAccount();
   if (acct.status === "unavailable" && acct.unreachable) throw new CloudError("unreachable", "Alto can't reach your account right now.");
-  // This appOS has no cloud at all (no sign-in configured): an app's server runs in its page, as outside appOS.
+  // This Alto has no cloud at all (no sign-in configured): an app's server runs in its page, as outside Alto.
   if (acct.status === "unavailable") throw new CloudError("no-cloud", "The Alto cloud is not available here.");
   if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in to Alto first.");
 }
@@ -377,12 +377,12 @@ export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[
 }
 
 /**
- * Home's own calls on a LiveWorker (Delete, Restore, Delete now), its Trash, opening it to the web (appOS's
+ * Home's own calls on a LiveWorker (Delete, Restore, Delete now), its Trash, opening it to the web (Alto's
  * prompt, App info, Files; src/lib/open-web.ts) and giving it room (src/lib/storage.ts): never an app frame's.
  */
 export type ShellCall = "_delete" | "_restore";
 /**
- * Who a file is shared with grows by the person's choice in appOS's Share sheet, never an app's (Simon, Dec 12): an
+ * Who a file is shared with grows by the person's choice in Alto's Share sheet, never an app's (Simon, Dec 12): an
  * app frame's call to add members or make links (`_members` POST, `_links`, `_invite`) is refused and opens the Share
  * sheet instead, so an app built on an older SDK (alto.share() through _invite) still gets the person there. Its
  * LiveWorker id, else undefined.

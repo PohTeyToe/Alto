@@ -108,7 +108,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
   );
 }
 
-/** The file appOS opened the app on, or one the person picks. */
+/** The file Alto opened the app on, or one the person picks. */
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {

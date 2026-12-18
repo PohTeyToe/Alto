@@ -39,7 +39,7 @@ document.title = NAME;
 type Client = ReturnType<typeof useStatewire<State | undefined, Commands>>;
 
 // --- Where the page is: / the runs, /runs/<id> one run (/runs/<id>/output its output), and ?base= the run's files are
-// compared with when it isn't the default (compare.ts). Real paths, so appOS's address bar shows them and a reload or a
+// compared with when it isn't the default (compare.ts). Real paths, so Alto's address bar shows them and a reload or a
 // copied link lands on the same run.
 
 type Place = { run?: number; output?: boolean; base?: Base };
@@ -230,7 +230,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
   const offered = offeredAgents(client.state?.agents);
   const first = (from && from.agent in offered ? from.agent : (Object.keys(offered)[0] as Agent)) ?? "claude-code";
   const same = from?.agent === first;
-  // What was typed and not run yet comes back after appOS put the tab to sleep; running it drops it.
+  // What was typed and not run yet comes back after Alto put the tab to sleep; running it drops it.
   const key = composerKey(from?.id);
   const [left] = useState(() => kept<KeptRun>(key));
   const [prompt, setPrompt] = useState(left?.prompt ?? from?.prompt ?? "");
@@ -441,14 +441,14 @@ function useDetail(client: Client, id: number | undefined): Detail | undefined {
   );
 }
 
-// --- Play: a finished run's output as an appOS app. A convert run (from: the run) has an agent make it one, and the
-// runner packs and signs it with a key made for that run alone; Play hands its bundle to appOS, which asks, installs
+// --- Play: a finished run's output as an Alto app. A convert run (from: the run) has an agent make it one, and the
+// runner packs and signs it with a key made for that run alone; Play hands its bundle to Alto, which asks, installs
 // and opens it (alto.install).
 
 /** The convert run that makes `run` playable: the newest that hasn't failed. */
 const conversionOf = (run: Run, runs: Run[]) => runs.find((r) => r.from === run.id && r.status !== "failed");
 
-/** Fetches a convert run's app from the file and hands it to appOS to install and open. */
+/** Fetches a convert run's app from the file and hands it to Alto to install and open. */
 async function install(worker: LiveWorker, run: Run): Promise<void> {
   const res = await worker.fetch(`/runs/${run.id}/app.wbn`);
   if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? `The app didn't load (${res.status}).`);
@@ -760,7 +760,7 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file appOS opened the app on, or the person's home file. */
+/** The file Alto opened the app on, or the person's home file. */
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {

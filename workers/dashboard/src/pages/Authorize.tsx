@@ -4,7 +4,7 @@ import { useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { listApps } from "../lib/apps";
 
-// appOS's consent page for agents: /oauth/authorize, where an MCP client, a CLI or git sends the
+// Alto's consent page for agents: /oauth/authorize, where an MCP client, a CLI or git sends the
 // person to let it act as them in one file. The cloud checks the request (POST /api/cloud/oauth/request) and keeps
 // it signed while the person decides; Allow or Deny (POST /api/cloud/oauth/decide) answers where to send them back.
 // The page never sees a code before the person allows, and never sends anyone to an address the client didn't

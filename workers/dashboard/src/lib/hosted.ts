@@ -1,4 +1,4 @@
-// Apps their host serves (AUI-745): the App Store, the appOS cloud and personal hosts keep signed bundles and answer
+// Apps their host serves (AUI-745): the App Store, the Alto cloud and personal hosts keep signed bundles and answer
 // GET and Range for them, so the shell opens an app there without keeping it whole. Its record keeps the bundle's URL,
 // hash and signed manifest. A queued update also keeps its startup ranges until activation. The sandbox reads the
 // gaps by range, and checks each file against the bundle's signed head (src/lib/swbn/range.ts), caching what it

@@ -1,10 +1,10 @@
 # @alto-os/host
 
-Embed an appOS app in your website. Your page becomes the app's shell: it
-loads the app's bundle, runs it in appOS's sandbox on an origin made for your page,
+Embed an Alto app in your website. Your page becomes the app's shell: it
+loads the app's bundle, runs it in Alto's sandbox on an origin made for your page,
 answers the app's capability calls with services you provide, and sets the
 default permissions. The app needs no changes. It calls `alto.LanguageModel` exactly as it does
-inside appOS.
+inside Alto.
 
 ```tsx
 import { aiGateway } from "@alto-os/host";
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 
 ## Host tokens (experimental)
 
-An app can get a token of its own from the visitor's appOS host, for its own backend: `backend.token()` (DBAT,
+An app can get a token of its own from the visitor's Alto host, for its own backend: `backend.token()` (DBAT,
 DID-bound app tokens). The host hands it to the app through one frame of the host's on your page, the broker, so your
 page never holds it. Give your page the broker and each embed its place:
 
@@ -58,7 +58,7 @@ your site may open their apps. The broker stays hidden until it needs a tap (Saf
 cookies off): then it shows as a bar at the foot of the page, and the tap lands on its own button.
 
 `host` is yours to name here only because your page opens no file: the app's own calls (`backend.fetch()`) go to
-it, from your page's own copy of the app. In appOS an app takes its host from the file it runs, whose address names
+it, from your page's own copy of the app. In Alto an app takes its host from the file it runs, whose address names
 it, never from the page, and refuses a page whose broker is elsewhere.
 
 ## Signed or unsigned
@@ -72,7 +72,7 @@ it, never from the page, and refuses a page whose broker is elsewhere.
 - **An unsigned `.wbn`** (`alto pack`, or `pack()` below) at a URL on your
   own site, https (or http on localhost, *.localhost or 127.0.0.1). Its identity is that URL (without
   query or fragment): the origin is `{hash of the URL}.apps.auiusercontent.com`,
-  as appOS does for apps opened from a URL. Trust is your HTTPS: **whoever
+  as Alto does for apps opened from a URL. Trust is your HTTPS: **whoever
   controls that URL controls the app**, and the sandbox only accepts the
   bundle from a page on the same origin. Moving the file to a new URL makes
   it a new app, with new, empty storage. Use this for a site's own examples;
@@ -119,9 +119,9 @@ store a very big one.
 
 ### Serving an app from a URL: CORS
 
-`src: { remote: url }` (and appOS's Open by URL) runs whatever a server serves now, with a Web App Manifest linked
-from its page. Nothing of appOS's fetches it for you: the app's sandbox origin reads each file straight from your
-server in the browser, without cookies, and appOS reads its page, manifest and icon the same way. So your server must
+`src: { remote: url }` (and Alto's Open by URL) runs whatever a server serves now, with a Web App Manifest linked
+from its page. Nothing of Alto's fetches it for you: the app's sandbox origin reads each file straight from your
+server in the browser, without cookies, and Alto reads its page, manifest and icon the same way. So your server must
 send **`Access-Control-Allow-Origin: *`** on every file (the readers are the app's sandbox origin and the page that
 opens it). Redirects must stay on your server. Without the header the app doesn't load.
 
@@ -130,14 +130,14 @@ Make the bundle with the app side's build tools, `@alto-os/sdk`:
 
 ## Install
 
-The host side of appOS, `@alto-os/host` (formerly `@assistant-ui/appos-host`; until
+The host side of Alto, `@alto-os/host` (formerly `@assistant-ui/appos-host`; until
 0.0.5 of that, part of `@assistant-ui/appos`, now `@alto-os/sdk`, the app side), on npm:
 
 ```sh
 pnpm add @alto-os/host
 ```
 
-It ships built: the bundle verification code it shares with appOS is bundled
+It ships built: the bundle verification code it shares with Alto is bundled
 into `dist/`.
 
 ## Why this name and shape
@@ -148,8 +148,8 @@ into `dist/`.
 - `<AppOSApp src>` reads like `<iframe src>` or `<video src>`: one element,
   one URL. Everything else is optional.
 - `services` is keyed by capability (`ai`), the same names apps ask for
-  and appOS grants. `ai` with no service is unavailable to the app.
-- `permissions` takes appOS's three states. `"granted"` and `"denied"`
+  and Alto grants. `ai` with no service is unavailable to the app.
+- `permissions` takes Alto's three states. `"granted"` and `"denied"`
   answer without asking; `"prompt"` (the default) asks the visitor once per
   page load, with a small built-in dialog over the frame, or your own
   `onPermissionRequest`. `clipboard` is reading the clipboard, for an app
@@ -162,7 +162,7 @@ into `dist/`.
   `"granted"` or `"denied"` (a sign-out, a plan change) and the app's next
   ask and next call get it, whatever the visitor answered; their answer
   counts again if you go back to `"prompt"`. A call already running
-  finishes, as in appOS when someone turns AI off. A frame that may read the
+  finishes, as in Alto when someone turns AI off. A frame that may read the
   clipboard loads again without it, where it was, once `clipboard` stops
   being granted.
 - Asks are per capability and can overlap: an app may ask for `clipboard`
@@ -190,7 +190,7 @@ into `dist/`.
 | `spendLimit` | the app's AI spend limit, US dollars per UTC day; default `5`, `null` for none, `0` for no AI spend; see [Spend limit](#spend-limit) |
 | `colorScheme` | `"light" \| "dark" \| "system"` (default); see [Light and dark](#light-and-dark) |
 | `trustStore` | where your page keeps what the sandbox checks its copy of a signed app against (`{ get(copy), set(copy, record) }`, may be async); default `localStorage`; see [Security model](#security-model) |
-| `sandbox` | origin template with `{key}`; default `https://{key}.apps.auiusercontent.com`, or in an appOS app's own page the sandbox it runs in |
+| `sandbox` | origin template with `{key}`; default `https://{key}.apps.auiusercontent.com`, or in an Alto app's own page the sandbox it runs in |
 | `onPermissionRequest` | `({ capability, app }) => boolean \| Promise<boolean>`; replaces the built-in dialog |
 | `onVerified`, `onLoad`, `onError`, `onLog` | progress, the app's console |
 | `forwardErrors` | a URL the app's error reports go to; see [Error reports](#error-reports) |
@@ -219,7 +219,7 @@ const app = loadApp(iframe, {
 });
 ```
 
-It does what appOS's shell does to open an app: the bundle read (by range from its URL, else whole), a direct open of
+It does what Alto's shell does to open an app: the bundle read (by range from its URL, else whole), a direct open of
 the app's page when this page saw its sandbox store that build, the boot page started beside the read when `did` is
 known, the build pin, the trust record (`trustStore`, kept from an answer only as this page's own read of the DID
 confirms it, and the DID read again while the app runs), and the frame shown at the page's first paint. `bundle` is
@@ -235,7 +235,7 @@ permission back: the frame keeps what it loaded with until it loads again.
 
 Also exported:
 
-- `stageApp(src, { sandbox?, salt?, apply?, trustStore? })`: checks an update for this page's copy while the app runs, as appOS
+- `stageApp(src, { sandbox?, salt?, apply?, trustStore? })`: checks an update for this page's copy while the app runs, as Alto
   does: every install check, and a higher build than the copy holds. With `apply`, the copy stores it and the app runs
   it from its next open. A page with its own `trustStore` passes it here too. Resolves `{ version, build?, applied }`, or rejects with the sandbox's reason.
 - `keepSalt(fresh?, { sandbox? })`: the salt the sandbox keeps for this page's origin, or `fresh` (else a new one), kept
@@ -274,16 +274,16 @@ default `dark:` variant, or `@custom-variant dark (@media
 (prefers-color-scheme: dark))`), `light-dark()` under `color-scheme: light
 dark`, or system colors (`Canvas`, `CanvasText`), and reads it with
 `matchMedia("(prefers-color-scheme: dark)")` and its `change` event. There's
-no appOS API for it and nothing on `<html>`: outside a shell the same CSS
+no Alto API for it and nothing on `<html>`: outside a shell the same CSS
 follows the system. Chromium before 159 doesn't map the iframe's
 `color-scheme`, so there the app follows the system.
 
-The appOS dashboard does the same for the apps it opens, with its own theme
+The Alto dashboard does the same for the apps it opens, with its own theme
 (the system's).
 
 ### "Set up AI" is the host's job
 
-Inside appOS, a call with no provider fails with `not-configured` and the
+Inside Alto, a call with no provider fails with `not-configured` and the
 shell offers Settings. An embed has no settings: the host decides which
 model serves its apps, so the service is either there or not. A host with no
 AI leaves out `services.ai` (the app sees `unavailable`). `aiGateway` and
@@ -292,7 +292,7 @@ fail at startup, or answer `unavailable`.
 
 ### Spend limit
 
-An embedded app gets the same daily AI spend limit as in appOS, and your
+An embedded app gets the same daily AI spend limit as in Alto, and your
 page sets it: `spendLimit` (dollars per UTC day, `5` when you leave it out,
 `null` for none, `0` for no AI spend at all, whole cents up to `10000`). It
 can change live. Any other value (negative, `NaN`, over `10000`) throws a
@@ -300,7 +300,7 @@ can change live. Any other value (negative, `NaN`, over `10000`) throws a
 falls back to `5`.
 
 - **Metered in the page, per visitor.** Each call's token usage times the
-  model's list price (appOS's price table), priced by the model your
+  model's list price (Alto's price table), priced by the model your
   service's stream names in `response-metadata` (`modelId`; `aiGateway`
   passes on the AI SDK's). A stream that names none, or a model the table
   doesn't know, costs as much as the dearest one: the app's hint never
@@ -315,17 +315,17 @@ falls back to `5`.
   "This app reached its AI spend limit for today on this site ($5/day)."
 - **Your service is sent that output limit** as `maxOutputTokens` (and any
   thinking budget the app names): the app's own, else 4,096 tokens as in
-  appOS, cut to what the limit has left. A service that raises it writes
+  Alto, cut to what the limit has left. A service that raises it writes
   past what the limit counted.
-- **Why the host's limit, not the visitor's appOS account:** an embed has
-  no appOS sign-in, and your backend pays for the calls, so the limit is
+- **Why the host's limit, not the visitor's Alto account:** an embed has
+  no Alto sign-in, and your backend pays for the calls, so the limit is
   yours to set.
 - **It stops a runaway app, not an attacker.** Anyone can call your
   gateway without the page; rate-limit and budget it on the server too.
 
 ### Error reports
 
-Inside appOS, the shell sends an app's errors to the host of the file it has open, or to the appOS cloud's log.
+Inside Alto, the shell sends an app's errors to the host of the file it has open, or to the Alto cloud's log.
 Embedded, they go to your site when you say where:
 
 ```tsx
@@ -333,9 +333,9 @@ Embedded, they go to your site when you say where:
 ```
 
 The app sends a report for each uncaught error, rejection and resource that
-failed to load (appOS's sandbox does it for every app), and for each error
+failed to load (Alto's sandbox does it for every app), and for each error
 it caught and showed (`alto.reportError(code, error)`). Your page sends
-them on as appOS's shell does:
+them on as Alto's shell does:
 
 - **The wire:** `POST <forwardErrors>`, `content-type: application/json`,
   `{ app, reports: [{ code, message, route?, count }] }`. `app` is the app's
@@ -407,24 +407,24 @@ A report carries what failed, never what people wrote. Without
 - **What the host sees.** The bundle (it is public), every capability call
   the app makes (the prompt, tools, options) and the app's console output.
   It answers those calls, so it can answer anything: the app trusts its
-  host's services the way it trusts appOS's. The host never sees the app's
+  host's services the way it trusts Alto's. The host never sees the app's
   storage.
 - **What the app sees.** Only the services the host gives it, the answers to
   its calls and `granted`/`denied`. Never a key: the host's backend holds
-  it. Call options are filtered by the same rules as appOS's own shell
+  it. Call options are filtered by the same rules as Alto's own shell
   (`sanitizeAiOptions`): no headers, no signals, no Anthropic `container` or
   `mcpServers`.
 - **Storage.** Browsers partition a framed origin's storage by the top-level
   site, so an app embedded on your site has its own data, separate from the
-  same app in appOS or on another site.
+  same app in Alto or on another site.
 - **Your gateway is public.** Anyone can call `/api/ai`, not just the app.
   Rate-limit it, cap `maxOutputTokens` if you need to, and pick the model on
   the server.
 
 ## Who may embed
 
-Any https page, or http on `localhost` or `127.0.0.1` (not `*.localhost`) while you build, in any browser, and any appOS app's page. There
-is no list to join, and no page is trusted more than another, appOS included (the sandbox's frame policy): every page
+Any https page, or http on `localhost` or `127.0.0.1` (not `*.localhost`) while you build, in any browser, and any Alto app's page. There
+is no list to join, and no page is trusted more than another, Alto included (the sandbox's frame policy): every page
 may open, load, update (`stageApp`) and erase an app, and run one from a URL, for its own
 copy only.
 
@@ -436,7 +436,7 @@ can't open or erase another's.
 
 **With a salt.** `salt` (a secret of your page: 32 random bytes, `keepSalt()`) runs the app on
 `labelInSalted(id, your origin, salt)` instead: still your page's alone, since the origin is checked too, but the label
-no longer names the app or your page to anyone without the salt, the app included. appOS runs every app this way. Off
+no longer names the app or your page to anyone without the salt, the app included. Alto runs every app this way. Off
 by default. The salt never reaches the app's origin: the boot page's fragment carries the app's key from it (HMAC-SHA-256 of
 the app's id, keyed by the salt), which the app can read. The key tells the app only how to compute its own label; it
 can't get the salt back, or another app's key. The label is two hashes, `chain = SHA-256(["appos:chain", your origin,
@@ -451,12 +451,12 @@ app who frames it:
 - `document.referrer` is the app's own boot page, never yours.
 - Its own origin's label, without the salt, names nothing.
 
-What appOS's sandbox server sees: the label, in the host name of every request for the sandbox's own files. The boot
+What Alto's sandbox server sees: the label, in the host name of every request for the sandbox's own files. The boot
 page reads DID documents straight from the publisher, in the browser (so a did:web host must send
 `Access-Control-Allow-Origin: *`), a bundle at a URL is read from its own host, and `stageApp` takes the bundle from
 your page. With a salt, the label names neither the app nor your page; without one, anyone who knows the app and your
 origin can compute it. An app from a URL takes no salt; its files are read from its server in the browser, never
-through appOS (below).
+through Alto (below).
 
 **Where the boot page learns its parent.** From the parent's first message (`event.origin`) and whether it is the top
 page; never from `document.referrer` or `location.ancestorOrigins`. An app's page then runs only in the frame its boot
@@ -464,10 +464,10 @@ page named with a token, or one the page its copy was opened for framed directly
 `ancestorOrigins` for that, so in Firefox it boots the long way instead). Anywhere else it stops before the app's
 scripts run.
 
-**Apps hosting apps.** An appOS app may use `<AppOSApp>` in its own page, at any depth. Nothing about it is special:
+**Apps hosting apps.** An Alto app may use `<AppOSApp>` in its own page, at any depth. Nothing about it is special:
 the app runs on `labelIn(id, the hosting app's origin)`, with its own storage. The page's `permissions`, `services` and
 `onPermissionRequest` answer none of its asks then: its AI calls and permission asks go up as the host page's own, to
-appOS (or the site on top), which asks the person and counts the spend. An app that sets its own
+Alto (or the site on top), which asks the person and counts the spend. An app that sets its own
 Content-Security-Policy must allow the sandbox origins in `frame-src`.
 
 Why the page's identity doesn't need a list:
@@ -481,7 +481,7 @@ Why the page's identity doesn't need a list:
 - **What the app can do to its page**: post messages, which appos-host checks by origin and source and answers only for
   the services the page gave it. The frame has no `allow-top-navigation`, so it can't navigate the page. It can open
   popups (`allow-popups`), which run unsandboxed (`allow-popups-to-escape-sandbox`), and hand the person a file
-  (`allow-downloads`), as in appOS.
+  (`allow-downloads`), as in Alto.
 
 Limits:
 
@@ -491,10 +491,10 @@ Limits:
 - Apps embedded before 0.0.14 ran on the app's own origin (`labelForId`). They start fresh on their new origin: nothing
   moves.
 
-For appOS contributors, your own sandbox: deploy appOS's `workers/sandbox/` on a wildcard domain you control, add
+For Alto contributors, your own sandbox: deploy Alto's `workers/sandbox/` on a wildcard domain you control, add
 it to `APP_HOST_SUFFIXES`, and pass `sandbox="https://{key}.apps.example.com"`.
 `appos origin <did> --parent <your origin>` prints an app's origin for your page.
-Locally, `pnpm sandbox` in a clone of appOS serves `http://{key}.localhost:10032`.
+Locally, `pnpm sandbox` in a clone of Alto serves `http://{key}.localhost:10032`.
 
 ## Not supported yet
 

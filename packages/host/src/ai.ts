@@ -1,4 +1,4 @@
-// The "ai" service a host gives an embedded app. The app calls alto.LanguageModel exactly as inside appOS; each call
+// The "ai" service a host gives an embedded app. The app calls alto.LanguageModel exactly as inside Alto; each call
 // reaches the host as one AiService invocation.
 import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "../../../workers/dashboard/src/lib/ai-call.ts";
 import { callMeter, DEFAULT_LIMIT, fitOutput, formatLimit, holdSpend, limitMicros, MAX_LIMIT, parseLimit, utcDay, withCost, type CallCost, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
@@ -137,7 +137,7 @@ export function browserSpendStore(): SpendStore {
 }
 
 /**
- * One app's daily AI spend limit in an embed, metered like appOS's signed-out
+ * One app's daily AI spend limit in an embed, metered like Alto's signed-out
  * shell (workers/dashboard/src/lib/ai-budget.ts): each call's token usage times the model's list
  * price (workers/dashboard/src/lib/ai-spend.ts), per UTC day. A call starts only while the app
  * is under its limit, counting what the calls still running hold.
@@ -200,7 +200,7 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
 }
 
 /**
- * Serves one call on the app's port, as appOS's shell does
+ * Serves one call on the app's port, as Alto's shell does
  * (workers/dashboard/src/lib/capabilities/ai.ts): { op: "stream", options, model? } in;
  * { part } messages, then { done } or { error }, out. { op: "abort" } stops
  * it. `allowed` runs the permission check (and prompt) first, then `budget`
@@ -230,7 +230,7 @@ export function serveAiPort(
       const meter = callMeter(options);
       // The site's service picks the model, and the hint may name a cheap one: the hold is priced as the dearest.
       const cost = meter.costOf("");
-      // Always set, as appOS's shell does: a call that sets none is held for DEFAULT_OUTPUT_TOKENS, but the site's
+      // Always set, as Alto's shell does: a call that sets none is held for DEFAULT_OUTPUT_TOKENS, but the site's
       // service would write the provider's default (the model's most), many times what was held.
       const end = budget?.start(cost, (most) => fitOutput(options, "", most));
       // Charged once the model answered, or the call was stopped after it went out: either may have been billed.

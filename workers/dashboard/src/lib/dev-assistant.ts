@@ -29,7 +29,7 @@ const MAX_STEPS = 24;
 
 /**
  * Who the assistant is where an app is named (the AI question, Settings' App permissions): its AI grant, limit and
- * spend are under this id. It is part of appOS, so its publisher is appOS's host, checked.
+ * spend are under this id. It is part of Alto, so its publisher is Alto's host, checked.
  */
 const ID = "did:web:appos.assistant-ui.workers.dev:shell:developer";
 export const DEV_ASSISTANT = { id: ID, bundleId: ID, verifiedId: ID, name: "Developer's assistant", key: "developer-assistant" };

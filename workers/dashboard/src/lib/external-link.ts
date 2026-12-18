@@ -8,7 +8,7 @@
 
 /**
  * The URL to open: https, or http on a loopback host. Anything else (javascript:, data:, blob:, file:) is refused, and
- * so is the shell's own origin: an app sending the person to appOS's pages (an install link, say) would be appOS
+ * so is the shell's own origin: an app sending the person to Alto's pages (an install link, say) would be Alto
  * acting on the app's word. In an embed the shell is the host site, and the same holds for its pages.
  */
 function externalUrl(value: unknown): string | undefined {

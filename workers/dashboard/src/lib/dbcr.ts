@@ -21,7 +21,7 @@ export function addShellPart(url: URL, href: string) {
   try {
     sessionStorage.setItem(KEY + state, JSON.stringify({ href, at: Date.now() }));
   } catch {
-    // Without sessionStorage the callback opens appOS's home.
+    // Without sessionStorage the callback opens Alto's home.
   }
   url.searchParams.set("redirect_uri", `${location.origin}${DBCR_CALLBACK}`);
   url.searchParams.set("state", state);
@@ -60,7 +60,7 @@ export interface LeavePrompt {
   appName: string;
   icon?: string;
   appKey: string;
-  /** Who the app is by, as appOS checked it (publisher.ts authorLine). */
+  /** Who the app is by, as Alto checked it (publisher.ts authorLine). */
   publisher: string;
   /** The file the app runs, and its host: the sign-in is for it. */
   file?: { name: string; host: string };
@@ -75,7 +75,7 @@ export const onLeavePrompts = leavePrompts.on;
 /** The dialog's answer; called by PermissionPrompts. Dismissed is a no. */
 export const answerLeavePrompt = leavePrompts.answer;
 
-/** "Mail wants to sign you in with Google": asks before the tab leaves appOS for a sign-in; true once it went. */
+/** "Mail wants to sign you in with Google": asks before the tab leaves Alto for a sign-in; true once it went. */
 export async function askToLeave(prompt: Omit<LeavePrompt, "id" | "answer">): Promise<boolean> {
   const file = prompt.file && { name: shownName(prompt.file.name), host: prompt.file.host };
   const [went] = await leavePrompts.ask({ ...prompt, appName: shownName(prompt.appName), ...(file ? { file } : {}) });

@@ -1,6 +1,6 @@
 // Open to the web: a file of an app whose
 // manifest declares alto.openWeb can be reached from the open web, once the
-// file's owner says so in appOS's own prompt ("Allow connections from the open
+// file's owner says so in Alto's own prompt ("Allow connections from the open
 // web to <file>?"): git at its address plus .git, its webhook URL and the URLs
 // it signs. Every public URL to a file needs this one grant. The app only asks
 // (alto.requestOpenWeb()); the grant lives on the LiveWorker in the cloud,
@@ -35,7 +35,7 @@ export async function setOpenWeb(app: InstalledApp, liveWorker: string, open: bo
 }
 
 /**
- * alto.requestOpenWeb() for the file a frame runs: open already, its address; closed, its owner is asked in appOS's
+ * alto.requestOpenWeb() for the file a frame runs: open already, its address; closed, its owner is asked in Alto's
  * prompt first. Only the owner opens a file; one question per file at a time.
  */
 export function requestOpenWeb(app: InstalledApp, liveWorker: string, fileName: string): Promise<{ open: boolean; url?: string }> {

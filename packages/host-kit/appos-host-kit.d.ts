@@ -1,4 +1,4 @@
-// Types of the appOS host kit (packages/host-kit/kit.ts, built by `pnpm host:kit`).
+// Types of the Alto host kit (packages/host-kit/kit.ts, built by `pnpm host:kit`).
 // Kept by hand next to the source (TypeScript 7 can't emit one file); the end
 // of packages/host-kit/kit.ts holds it to the module at `pnpm typecheck`.
 
@@ -60,7 +60,7 @@ export interface Deployed {
    * the service ignores it.
    */
   connections?: { github?: { scopes: ("read" | "write")[] }; atproto?: { scopes: string[] }; custom?: true };
-  /** alto.apis: the appOS APIs the build may use; absent means every API. */
+  /** alto.apis: the Alto APIs the build may use; absent means every API. */
   apis?: ("ai" | "microphone" | "notifications" | "files" | "install" | "sign-in")[];
   /** alto.roles: the OS roles the build can fill. */
   roles?: "ai-gateway"[];
@@ -213,7 +213,7 @@ export type EgressVerdict =
   | { ok: false; status: number; reason: "not-listed" | "not-https" | "platform" | "private-address" | "unresolved"; message: string };
 /**
  * Whether app code may send this request, as the cloud's Gateway asks before each one: https on 443 only, to a host
- * `network` lists (or any for "public"), never an IP literal, a private or special-use name, or appOS's own hosts, and
+ * `network` lists (or any for "public"), never an IP literal, a private or special-use name, or Alto's own hosts, and
  * every address the name resolves to public. `lookup` defaults to DNS over HTTPS; a host on Node passes its own and
  * connects only to the addresses an ok verdict names, so a name that changes its answer (DNS rebinding) can't reach
  * another address.
@@ -222,7 +222,7 @@ export declare function checkEgress(url: URL, network: Network, lookup?: (host: 
 /**
  * True for an address that isn't on the public internet (or isn't an address at all): loopback, private, link-local,
  * CGNAT and Tailscale, multicast, reserved, and IPv6 forms of them. checkEgress's address rule, for a host's own
- * fetches (a shell's client document, a did:web document), which may reach appOS's own hosts as a box may not.
+ * fetches (a shell's client document, a did:web document), which may reach Alto's own hosts as a box may not.
  */
 export declare function isPrivateAddress(addr: string): boolean;
 /**
@@ -241,7 +241,7 @@ export interface LiveWorkerRef {
   name: string;
   key: string;
 }
-/** "cloud": the appOS cloud's name in actor ids. Other hosts are named by their URL's host. */
+/** "cloud": the Alto cloud's name in actor ids. Other hosts are named by their URL's host. */
 export declare const CLOUD: "cloud";
 /** "<host>-<Class>-<key>", as apps see it. */
 export declare function liveWorkerId(ref: LiveWorkerRef): string;
@@ -742,7 +742,7 @@ export interface DbatDeps {
   sandboxes: string[];
   members?: string;
   fetch?: typeof fetch;
-  /** This host's name as its pages show it (the broker's button, the sign-in's question): "appOS" by default. */
+  /** This host's name as its pages show it (the broker's button, the sign-in's question): "Alto" by default. */
   hostName?: string;
   loginUrl?: (back: string) => string;
 }
@@ -756,7 +756,7 @@ export declare function onSandbox(origin: string, templates: readonly string[]):
 export declare function directAppOrigin(request: Request, templates: readonly string[]): string | undefined;
 export declare function appPreflight(request: Request, templates: readonly string[]): Response;
 export declare function withAppCors(res: Response, origin: string): Response;
-/** The backend calls only appOS's shell makes, never an app's own token. */
+/** The backend calls only Alto's shell makes, never an app's own token. */
 export declare const shellOnlyCall: (path: string, method: string) => boolean;
 export declare const APP_SANDBOXES: readonly ["https://{key}.apps.auiusercontent.com"];
 

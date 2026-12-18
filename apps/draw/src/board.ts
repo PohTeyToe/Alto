@@ -7,7 +7,7 @@ export interface Stroke {
   /** Line width, as a fraction of the board's width. */
   size: number;
   points: number[];
-  /** The appOS user who drew it (set by the backend). */
+  /** The Alto user who drew it (set by the backend). */
   by?: string;
   /** When the backend last heard of it, for a stroke in progress (set by the backend). */
   at?: number;

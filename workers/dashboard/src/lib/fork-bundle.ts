@@ -29,7 +29,7 @@ export function forkedManifest(manifest: Record<string, unknown>, from: ForkedFr
 }
 
 /**
- * The unsigned .wbn of a fork of the app whose .wbn is `wbn`. Undefined for a bundle appOS's packer didn't write, or
+ * The unsigned .wbn of a fork of the app whose .wbn is `wbn`. Undefined for a bundle Alto's packer didn't write, or
  * one without a manifest: those can't be forked yet.
  */
 export function forkWbn(wbn: Uint8Array, from: ForkedFrom, now = new Date()): Uint8Array | undefined {

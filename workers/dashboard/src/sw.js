@@ -1,5 +1,5 @@
 // The dashboard's service worker (production builds only; see
-// scripts/pwa.ts, which fills in the version and file lists). It makes appOS open
+// scripts/pwa.ts, which fills in the version and file lists). It makes Alto open
 // offline. It is not the sandbox worker: that one runs on the apps origins
 // and serves app bundles.
 //
@@ -17,7 +17,7 @@
 // open or opening and nothing was just clicked, else once the page is hidden
 // and its work done, showing "Update available" meanwhile. Then one posts
 // SKIP_WAITING and each reloads into it, so activate deletes caches no tab
-// still runs on. Otherwise it takes over once every appOS window has closed.
+// still runs on. Otherwise it takes over once every Alto window has closed.
 
 const VERSION = self.__APPOS_VERSION__;
 const PRECACHE = self.__APPOS_PRECACHE__;
@@ -142,7 +142,7 @@ self.addEventListener("fetch", (event) => {
 
 // A push is a notice an app sent (workers/cloud/push.ts PushPayload). Every push shows one, since Safari ends a
 // subscription whose pushes show nothing: the app's name as the title (as the person allowed it), so no app passes as
-// appOS or as another app, and its text under it. A notice with an Inbox key (notify()'s key, which the cloud keeps
+// Alto or as another app, and its text under it. A notice with an Inbox key (notify()'s key, which the cloud keeps
 // per app and file) is tagged with it, so a newer one replaces it and the shell closes it once the notice is gone
 // (src/lib/push.ts); one without a key stands alone.
 self.addEventListener("push", (event) => {
@@ -150,7 +150,7 @@ self.addEventListener("push", (event) => {
   try {
     p = event.data?.json() ?? null;
   } catch {
-    // Not a notice: still shown, as appOS's.
+    // Not a notice: still shown, as Alto's.
   }
   const text = (v) => (typeof v === "string" && v.trim() ? v : undefined);
   const lines = [text(p?.title), text(p?.body)].filter(Boolean);
@@ -167,7 +167,7 @@ self.addEventListener("push", (event) => {
   );
 });
 
-// A tap opens the notice's path in the shell (one of its own pages, never another origin), else Home: in an appOS
+// A tap opens the notice's path in the shell (one of its own pages, never another origin), else Home: in an Alto
 // window that's open, else in a new one.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

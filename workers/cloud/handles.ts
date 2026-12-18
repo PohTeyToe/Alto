@@ -6,7 +6,7 @@
 // auth adapter derives (handleFrom).
 //
 // The Directory also keeps each person's latest sign-in membership (noteMembership): staff, email, whether it's
-// verified, and their orgs. The email is kept because, while appOS is for members only, an agent's refresh has no
+// verified, and their orgs. The email is kept because, while Alto is for members only, an agent's refresh has no
 // sign-in, and memberNow checks the email again against today's extra members. It is never shown, sent, or reached
 // from a handle. Pure over a Durable Object's SQL (one Directory for the host, worker.ts).
 import type { Sql } from "./drive";

@@ -1,5 +1,5 @@
 // The App Store's apps for the explore page, as the module "virtual:store-apps": each app's name, description, what it
-// needs, publisher and the appOS APIs its manifest lists, read from the catalog (public/apps/catalog.json) when the page is built, then the apps that are coming soon (SOON). The catalog itself is for members
+// needs, publisher and the Alto APIs its manifest lists, read from the catalog (public/apps/catalog.json) when the page is built, then the apps that are coming soon (SOON). The catalog itself is for members
 // (workers/dashboard/store.ts), so the page can't fetch it, and only what the page shows is copied: no DID, feed or
 // bundle. Each app's icon is the store's own (apps/<app>/public/icon.svg, or the store's copy in public/apps/ for an app
 // not in this repository), inlined as a data: URL, so the page keeps no copy of its own and loads none from /apps/.
@@ -11,7 +11,7 @@ const dashboard = join(import.meta.dirname, "..");
 const catalog = join(dashboard, "public/apps/catalog.json");
 const ID = "virtual:store-apps";
 
-/** The appOS APIs the app's manifest lists (alto.apis), for an app in this repository (apps/<its feed's folder>/). */
+/** The Alto APIs the app's manifest lists (alto.apis), for an app in this repository (apps/<its feed's folder>/). */
 function apis(feed: string): string[] | undefined {
   const manifest = join(dashboard, "../../apps", feed.split("/")[0]!, "manifest.json");
   if (/^[a-z]+:/i.test(feed) || !existsSync(manifest)) return undefined;

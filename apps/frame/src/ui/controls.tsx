@@ -223,7 +223,7 @@ export function HexField({ label, color, onCommit }: { label: string; color: str
 
 export function SelectField<T extends string | number>({ label, value, options, onChange }: { label: string; value: T | "mixed"; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
   return (
-    // The panel's field look (as NumberField's and HexField's) on appOS's select, which brings the chevron and the list.
+    // The panel's field look (as NumberField's and HexField's) on Alto's select, which brings the chevron and the list.
     <Select
       size="sm"
       aria-label={label}

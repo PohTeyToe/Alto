@@ -30,10 +30,10 @@ import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
 import { DEVICE_PUSH_TEXT, turnOnPush, useDevicePush } from "../lib/push";
 
 /**
- * appOS's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",
+ * Alto's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",
  * "Set up AI", a file owner's questions, an app's delete of a file, an app to install, a connection, a sign-in that leaves the tab, an update
  * that wants to reach new hosts. Then the AI spend limit's notice bar. Each question for an app says under its name who
- * the app is by, as appOS checked it (src/lib/publisher.ts authorLine), never what the app says of itself.
+ * the app is by, as Alto checked it (src/lib/publisher.ts authorLine), never what the app says of itself.
  */
 export function PermissionPrompts() {
   // Re-rendered whenever the question on screen changes, of whatever kind (src/lib/prompt-kinds.ts keeps the order).
@@ -96,7 +96,7 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
 /**
  * "Connect Switchboard to mcp.example.com?": an app asked for a connection to a server (alto.connections.add). The
  * person signs in at the server (when it offers that), or types a key here, or connects with none. The key goes from
- * this dialog to the appOS cloud; the app's page never gets it. Escape or Cancel: nothing is added.
+ * this dialog to the Alto cloud; the app's page never gets it. Escape or Cancel: nothing is added.
  */
 function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
   const answered = useRef(false);
@@ -227,7 +227,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
   const [limit, setLimit] = useState<SpendLimit | undefined>(DEFAULT_LIMIT);
   const ai = prompt.cap === "ai";
   // AI while an AI gateway app holds the role: the cloud sends its calls there, under the gateway's own keys and limits,
-  // so this limit doesn't apply and isn't asked (it's kept, at the default, for when appOS serves AI again).
+  // so this limit doesn't apply and isn't asked (it's kept, at the default, for when Alto serves AI again).
   const [gateway, setGateway] = useState(false);
   useEffect(() => {
     if (!ai) return;
@@ -314,7 +314,7 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
 }
 
 /**
- * appOS's question to a file's owner about that file; the app only asked. Escape or Don't allow: no, and the app may ask
+ * Alto's question to a file's owner about that file; the app only asked. Escape or Don't allow: no, and the app may ask
  * again.
  * - "Allow connections from the open web to <file>?": anyone may then send requests to the file, at its address, its
  *   webhook URL or a URL it signed; the app decides who gets in.
@@ -377,7 +377,7 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
 
 /**
  * "Install an app from cdn.example?": an install link, or an agent, named a bundle's address. The address shows whole
- * in a box of its own, as text: the question's words are appOS's, never the URL's. An address appOS doesn't install
+ * in a box of its own, as text: the question's words are Alto's, never the URL's. An address Alto doesn't install
  * from (not https) gets a notice saying so instead, with the address shown the same way.
  */
 function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
@@ -431,7 +431,7 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
 /**
  * "Install <name> from <app>?", or when that app is installed "Update <name> to <release>, from <app>?", "Open <name>
  * from <app>?" for the very bundle installed, or "<name> is already on <release> or newer" for one that isn't newer: an
- * app hands appOS a bundle (alto.install); appOS asks, never the app. Escape, Cancel or OK on that notice: nothing is
+ * app hands Alto a bundle (alto.install); Alto asks, never the app. Escape, Cancel or OK on that notice: nothing is
  * installed.
  */
 function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
@@ -529,7 +529,7 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
 
 /**
  * "Connect home.example.com": an app needs a file on that host, and the host wants the person to sign in there, or to
- * let this appOS use their account there, before the app's own calls get a token. Continue takes the tab to the host's
+ * let this Alto use their account there, before the app's own calls get a token. Continue takes the tab to the host's
  * sign-in and back here; the app tries again then. Escape or Cancel: the app's call fails as it was.
  */
 function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
@@ -570,7 +570,7 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
 
 /**
  * "Mail's update wants to reach: api.example.com": a newer build of the app whose backend may reach hosts the
- * installed one may not (alto.network). Allow installs it; Not now (or Escape) keeps the installed build, and appOS
+ * installed one may not (alto.network). Allow installs it; Not now (or Escape) keeps the installed build, and Alto
  * asks again the next time the app opens.
  */
 function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {

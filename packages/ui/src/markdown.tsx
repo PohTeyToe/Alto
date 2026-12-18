@@ -1,4 +1,4 @@
-// What a person or an agent wrote, as Markdown in appOS's document look (.prose, styles.css). Raw HTML in it shows as
+// What a person or an agent wrote, as Markdown in Alto's document look (.prose, styles.css). Raw HTML in it shows as
 // text, and its links open in a new tab. A remote image would tell its host who read the text and when, so it shows as
 // a link to it (as text inside a link); an image from the app's own origin shows.
 import { createContext, useContext, type ComponentProps, type ReactElement } from "react";

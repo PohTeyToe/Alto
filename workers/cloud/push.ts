@@ -1,7 +1,7 @@
 // Web push (RFC 8030) for the notices apps send people (env.alto.notify): the Inbox (worker.ts) sends each notice of
 // an app the person allowed to every device they turned notifications on for (workers/dashboard/src/lib/push.ts), and
 // the shell's service worker shows it (workers/dashboard/src/sw.js). The payload is encrypted to its device (RFC 8291,
-// in RFC 8188's aes128gcm), so a push service carries only ciphertext, and appOS signs for it with its VAPID key
+// in RFC 8188's aes128gcm), so a push service carries only ciphertext, and Alto signs for it with its VAPID key
 // (RFC 8292). WebCrypto only: no library sends aes128gcm with a salt and sender keys a test can fix.
 //
 // APPOS_VAPID_KEY, a cloud secret, is that key: a P-256 private key as a JWK. `node scripts/vapid-key.mjs` makes one
@@ -111,7 +111,7 @@ const NOTICE_KEY = /^[\x20-\x7e]{1,64}$/;
 
 /**
  * A notify() notice's key in the Inbox (and its push's tag): the app's key, under the app and the file, so an app
- * replaces or removes only its own notices from that file, never another app's or appOS's own (storage-warning.ts).
+ * replaces or removes only its own notices from that file, never another app's or Alto's own (storage-warning.ts).
  * Throws for a key that isn't 1 to 64 printable ASCII characters; undefined for none.
  */
 export function appNoticeKey(app: string, file: string, key: unknown, call: string): string | undefined {
@@ -254,7 +254,7 @@ export interface VapidKey {
 
 let vapid: { secret: string; key: Promise<VapidKey> } | undefined;
 
-/** appOS's VAPID key from APPOS_VAPID_KEY; undefined when it isn't set. Rejects when it isn't a P-256 private JWK. */
+/** Alto's VAPID key from APPOS_VAPID_KEY; undefined when it isn't set. Rejects when it isn't a P-256 private JWK. */
 export function vapidKey(secret: string | undefined): Promise<VapidKey> | undefined {
   if (!secret) return undefined;
   if (vapid?.secret !== secret) {
@@ -269,7 +269,7 @@ export function vapidKey(secret: string | undefined): Promise<VapidKey> | undefi
   return vapid.key;
 }
 
-/** The Authorization header for one push service (RFC 8292 §3): a JWT for its origin, signed with appOS's key. */
+/** The Authorization header for one push service (RFC 8292 §3): a JWT for its origin, signed with Alto's key. */
 async function vapidAuthorization(endpoint: string, key: VapidKey, contact: string, now: number): Promise<string> {
   const part = (o: unknown) => toBase64Url(enc.encode(JSON.stringify(o)));
   const unsigned = `${part({ typ: "JWT", alg: "ES256" })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: contact })}`;
@@ -297,7 +297,7 @@ export async function pushRequest(device: PushDevice, plaintext: Uint8Array, key
 
 /**
  * Sends one push; answers the push service's status (pushGone reads it). `contact` is the VAPID subject, the push
- * service's way to reach appOS: the shell's origin.
+ * service's way to reach Alto: the shell's origin.
  */
 export async function sendPush(device: PushDevice, plaintext: Uint8Array, key: VapidKey, contact: string): Promise<{ status: number }> {
   const res = await fetch(await pushRequest(device, plaintext, key, contact), { signal: AbortSignal.timeout(SEND_MS) });
@@ -307,7 +307,7 @@ export async function sendPush(device: PushDevice, plaintext: Uint8Array, key: V
 
 /** A notice as a push carries it: what the shell's service worker reads (workers/dashboard/src/sw.js). */
 export interface PushPayload {
-  /** The app's name, as the person allowed it: the notification's title, so no app shows as appOS or another app. */
+  /** The app's name, as the person allowed it: the notification's title, so no app shows as Alto or another app. */
   name: string;
   title: string;
   body?: string;

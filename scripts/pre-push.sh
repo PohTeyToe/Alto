@@ -1,12 +1,12 @@
 #!/bin/sh
 # Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), whose
 # examples stop using an export they used or leave apps/examples/coverage.json stale (apps/examples/scripts/coverage.ts),
-# whose appOS CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify), or where two
+# whose Alto CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify), or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
 # a build, record or request to a storage DID (keptDid). No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
-# A push to appOS's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
+# A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
 #   sh scripts/pre-push.sh install   writes the git hook (pnpm install runs it)
 set -u
@@ -16,7 +16,7 @@ if [ "${1-}" = install ]; then
   [ -d "$hooks" ] || exit 0
   hook="$hooks/pre-push"
   if [ -e "$hook" ] && ! grep -q 'scripts/pre-push.sh' "$hook"; then
-    echo "pre-push: $hook is someone else's; appOS's check isn't installed (run sh scripts/pre-push.sh from it)" >&2
+    echo "pre-push: $hook is someone else's; Alto's check isn't installed (run sh scripts/pre-push.sh from it)" >&2
     exit 0
   fi
   cat > "$hook" <<'HOOK'
@@ -75,8 +75,8 @@ done
 [ "$status" = 0 ] || echo "pre-push: refused, a check above failed. Fix it and push again." >&2
 if [ "$status" = 0 ] && [ -n "${main_sha-}" ]; then
   case ${2-} in
-  # The repo's name before and after its rename to alto: clones keep the remote they were made with.
-  *assistant-ui/appOS | *assistant-ui/appOS.git | *assistant-ui/alto | *assistant-ui/alto.git) (curl -s -m 2 -H "x-appos-prepush: 1" --data "$main_sha" http://127.0.0.1:47870/prepush </dev/null >/dev/null 2>&1 &) ;;
+  # The repo on GitHub.
+  *assistant-ui/alto | *assistant-ui/alto.git) (curl -s -m 2 -H "x-appos-prepush: 1" --data "$main_sha" http://127.0.0.1:47870/prepush </dev/null >/dev/null 2>&1 &) ;;
   esac
 fi
 exit "$status"

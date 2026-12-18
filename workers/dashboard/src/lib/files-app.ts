@@ -4,7 +4,7 @@
 // never its data, and can ask the shell to open one in its own app, rename,
 // move, share or delete it, and keep its host's folders and Trash. The
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
-// The DID is a did:web on appOS's own domain, so only appOS's key signs a
+// The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
 import { listApps, type AppSummary } from "./apps";
 import { forkPlan } from "./file-fork";
@@ -60,9 +60,9 @@ interface FilesOps {
   share(appId: string, liveWorker: string, title: string): void;
   /** Opens a live file in its app's tab. */
   open(liveFile: string): void;
-  /** appOS's own question to the file's owner before a copy of it goes into `fork`, a fork of its app. */
+  /** Alto's own question to the file's owner before a copy of it goes into `fork`, a fork of its app. */
   askFork(fork: AppSummary, fileName: string): Promise<boolean>;
-  /** appOS's own question before the app's delete of `file`, naming the app that asks (delete-question.ts). */
+  /** Alto's own question before the app's delete of `file`, naming the app that asks (delete-question.ts). */
   askDelete(file: HomeFile): Promise<boolean>;
 }
 

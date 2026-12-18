@@ -1,10 +1,10 @@
 #!/bin/sh
-# Builds and starts appOS's deploy runner on this Mac (README.md), with its secrets from nomOS's store put in the
+# Builds and starts Alto's deploy runner on this Mac (README.md), with its secrets from nomOS's store put in the
 # appos-deploy-runner-secrets volume (root's alone in the container), and its launchd job, which starts OrbStack and
 # the container at login (Docker's restart policy restarts it if it stops). Run again after changing the runner, or to
 # refresh a secret: the container is made anew, its volumes (the warm checkout, node_modules) stay.
 #   sh infra/deploy-runner/install.sh
-# The Mac's appOS clone (~/code/appos, or APPOS_GIT=<its .git>) is mounted read-only, for pushes from this Mac.
+# The Mac's Alto clone (~/code/appos, or APPOS_GIT=<its .git>) is mounted read-only, for pushes from this Mac.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$HOME/.appos-deploy-runner/logs/runner"
@@ -26,7 +26,7 @@ put APPOS_DEPLOY_RUNNER_DEPLOY_KEY deploy_key
 put APPOS_DEPLOY_RUNNER_WEBHOOK_SECRET webhook_secret
 put APPOS_CLI_RELEASE_KEY appos_cli_release_key
 put APPOS_DEPLOY_CLOUDFLARE_TOKEN cloudflare_api_token
-# The GitHub App that posts each deploy's check run (assistant-ui-harvest; it needs Checks: write on appOS).
+# The GitHub App that posts each deploy's check run (assistant-ui-harvest; it needs Checks: write on Alto).
 put HARVEST_APP_ID github_app_id
 put HARVEST_APP_PRIVATE_KEY github_app_key
 

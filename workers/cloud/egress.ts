@@ -1,7 +1,7 @@
 // What app code may fetch: the Gateway (workers/cloud/worker.ts) asks `checkEgress` before every request a
 // LiveWorker or an app server sends, and sends it only when the answer is ok.
 //
-// - https on 443 only, to a hostname (never an IP literal), never appOS's own hosts or a private or special-use name;
+// - https on 443 only, to a hostname (never an IP literal), never Alto's own hosts or a private or special-use name;
 // - a host the manifest lists (`appos.network: [..]`), or any such host for `"public"` (an app that reaches URLs
 //   its user picks);
 // - every address the host resolves to (A and AAAA, through DNS over HTTPS) is public: no loopback, private,
@@ -120,7 +120,7 @@ const isIpLiteral = (host: string) => v4(host) !== undefined || v6(host) !== und
 /**
  * Whether app code may send this request. `host` checks come first and need no network; the name is looked up only for
  * a host the rules allow (`lookup`: DNS over HTTPS unless the host passes its own), and the verdict names the addresses.
- * `isPublicHost` and `isPlatformHost` are appOS's name rules (workers/dashboard/src/lib/swbn/identity.ts).
+ * `isPublicHost` and `isPlatformHost` are Alto's name rules (workers/dashboard/src/lib/swbn/identity.ts).
  */
 export async function checkEgress(url: URL, network: Network, lookup: (host: string) => Promise<string[]> = resolve): Promise<EgressVerdict> {
   const host = url.hostname;

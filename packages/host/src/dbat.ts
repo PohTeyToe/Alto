@@ -1,7 +1,7 @@
-// DBAT (DID-Bound App Tokens) on a site that embeds apps: the site is their shell, and the person's appOS host hands
+// DBAT (DID-Bound App Tokens) on a site that embeds apps: the site is their shell, and the person's Alto host hands
 // each app a short token of its own (backend.token(), backend.fetch()) through one frame of the host's on this
 // page, the broker (the spec's Section 4; workers/dashboard/dbat.ts is the host's end, workers/dashboard/src/lib/dbat.ts
-// appOS's own shell's). This page:
+// Alto's own shell's). This page:
 //   - reads the host's /.well-known/openid-configuration for its broker (dbat_frame_endpoint) and sign-in
 //     (dbat_signin_endpoint), both on the host's origin;
 //   - frames the broker once, named, hidden until it needs a tap (storage access: Safari, a new site), then as a bar at
@@ -9,14 +9,14 @@
 //   - names itself to it (its CIMD URL, `clientId`): the broker serves apps only in a shell that did, and that the
 //     person let use their account on the host's own page (dbat_signin_endpoint, top-level, never framed);
 //   - tells each app where the broker is (embedApp's hello: its frame name and the host's origin). This page names the
-//     host only because it opens no file: in appOS an app's own calls go to the host its file names, never the page's.
+//     host only because it opens no file: in Alto an app's own calls go to the host its file names, never the page's.
 // An app asks the broker itself, window to window, on the host's origin exactly; the token comes back the same way. This
 // page never sees an app's token. The broker's answer to this page's own ask is a token for the site, which this page
 // drops: nothing takes one yet.
 import { webOrigin } from "../../../workers/dashboard/src/lib/web-origin.ts";
 
 export interface DbatBrokerOptions {
-  /** The person's appOS host: its origin (it serves /.well-known/openid-configuration). */
+  /** The person's Alto host: its origin (it serves /.well-known/openid-configuration). */
   host: string | URL;
   /**
    * This site's client metadata document (CIMD): its URL, on this page's origin, serving JSON
@@ -27,7 +27,7 @@ export interface DbatBrokerOptions {
   /** Where the host's sign-in sends the person back: one of the CIMD's redirect_uris, exactly. */
   redirectUri: string | URL;
   /**
-   * The only path this page frames a broker at (its CSP's frame-src may allow just that, as appOS's shell does): a host
+   * The only path this page frames a broker at (its CSP's frame-src may allow just that, as Alto's shell does): a host
    * whose metadata names another counts as one without a broker. Any path when left out.
    */
   framePath?: string;
@@ -106,7 +106,7 @@ export function unstable_dbatBroker(options: DbatBrokerOptions): DbatBroker {
   const name = freeName();
   const frame = document.createElement("iframe");
   frame.name = name;
-  frame.title = "appOS";
+  frame.title = "Alto";
   frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-storage-access-by-user-activation");
   // The host may be on the person's own network (a home server on a tailnet): its own page may reach it.
   frame.allow = "storage-access; local-network-access";

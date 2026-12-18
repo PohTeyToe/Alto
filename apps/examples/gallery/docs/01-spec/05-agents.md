@@ -45,7 +45,7 @@ claude mcp add --transport http friction "<file address>/mcp"   # https://appos.
 ## Push a folder or bundle
 
 ```sh
-pnpm alto push ./my-app               # in the appOS repo
+pnpm alto push ./my-app               # in the Alto repo
 node /tmp/appos.mjs push ./my-app      # anywhere, after the curl below
 ```
 
@@ -64,37 +64,37 @@ pnpm alto dev ./my-app
 Paste this into the agent, with your dashboard's URL:
 
 ```
-You can build and install apps in my appOS at $APPOS_URL.
+You can build and install apps in my Alto at $APPOS_URL.
 
-An appOS app is a static web app: an index.html at the root plus any
+An Alto app is a static web app: an index.html at the root plus any
 CSS, JS (ES modules), images and JSON. No server code. It runs on its own
 sandbox origin, so it may use fetch, localStorage and IndexedDB, but only as
 a cache: Safari clears them when it quits. Keep data that must last in a
 LiveWorker (alto.newLiveFile()). Use relative or root paths (/main.js). For npm packages use an import map to
 https://esm.sh, or build with Vite and push the dist/ folder.
 
-To look like appOS's own apps, build the page with appos-ui
-(packages/ui in the appOS repo): React and Tailwind v4 with the
+To look like Alto's own apps, build the page with appos-ui
+(packages/ui in the Alto repo): React and Tailwind v4 with the
 tokens, Geist type and components of nomOS and the Board, light and dark.
 Import appos-ui/styles.css from the app's CSS.
 
 To install or update an app from a folder:
 
-  export APPOS_URL=<your appOS URL>
-  export APPOS_TOKEN=<token from .appos-token in the appOS repo>
+  export APPOS_URL=<your Alto URL>
+  export APPOS_TOKEN=<token from .appos-token in the Alto repo>
   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o /tmp/appos.mjs
   node /tmp/appos.mjs push ./my-app        # or a .wbn file
 
 Pushing the same folder again updates the app in place: push signs it with
 a key kept for that folder in ~/.config/appos/keys/, so it keeps its
-did:key, origin and data. On the machine with the appOS repo,
-`pnpm --dir <appOS repo> alto push ./my-app` works too. To publish an
-app under a domain, see the Signing and identity page of the appOS docs.
+did:key, origin and data. On the machine with the Alto repo,
+`pnpm --dir <Alto repo> alto push ./my-app` works too. To publish an
+app under a domain, see the Signing and identity page of the Alto docs.
 
-To iterate live instead, use the appOS MCP server ($APPOS_URL/__appos/mcp,
+To iterate live instead, use the Alto MCP server ($APPOS_URL/__appos/mcp,
 header Authorization: Bearer $APPOS_TOKEN): create_dev_app, write_file,
 open_app, get_app_logs to check for errors, then promote_dev_app to put it
-on the home screen. The appOS page must be open in a browser for tools to run.
+on the home screen. The Alto page must be open in a browser for tools to run.
 ```
 
 ## Tools

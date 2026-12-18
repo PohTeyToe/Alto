@@ -6,7 +6,7 @@
 //   "alto": { "did": "did:web:…", "update": "https://…/updates.json" }
 // The update manifest (as in Chrome's Isolated Web Apps, plus builds):
 //   { "versions": [ { "version": "2.3.1", "build": 42, "src": "https://…/app-2.3.1-42.wbn" } ] }
-// `src` may be relative to the updates.json URL. appOS picks the highest
+// `src` may be relative to the updates.json URL. Alto picks the highest
 // build above the installed one (release.ts; an entry without a build is
 // build 0). Where a file was fetched
 // from says nothing about trust: the bundle still has to pass the sandbox's
@@ -108,7 +108,7 @@ export async function fetchPublished(url: URL, type: "manifest" | "bundle"): Pro
 }
 
 /**
- * Checks a URL appOS may fetch for an update: https on the default port,
+ * Checks a URL Alto may fetch for an update: https on the default port,
  * no credentials, a public host (no IP addresses, localhost, .local or other
  * special-use names). Returns the URL, or an error message.
  *

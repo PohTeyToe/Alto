@@ -1,6 +1,6 @@
 // A page loaded before a deploy can ask for a lazy chunk by a hash the new deploy no longer has. The deploy keeps old
 // chunks for a day (scripts/deploy-dashboard.mjs), so this is rare. When a chunk fails to load, the shell asks for it
-// once more: gone (404) means a newer appOS is live, and the page reloads onto it, the URL holding the person's place.
+// once more: gone (404) means a newer Alto is live, and the page reloads onto it, the URL holding the person's place.
 // An error that names no chunk (WebKit's) asks the page instead: another build there means the same. Then the page
 // reloads; or, while an app is open (its unsaved work is the app's, not the shell's), a notice
 // offers the reload. A chunk that answers is a real error, filed as one; a request that fails is the network, and
@@ -47,7 +47,7 @@ export function reloadOrNotice(): boolean {
 }
 
 /**
- * "appOS updated." with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when
+ * "Alto updated." with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when
  * styles.css didn't load (shell-styles.ts). It looks like the shell's other notices (styles.css .ai-limit-notice).
  */
 function showNotice() {

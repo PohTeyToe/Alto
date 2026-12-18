@@ -1,4 +1,4 @@
-// The App Store's catalog: apps published for appOS, as a static file the
+// The App Store's catalog: apps published for Alto, as a static file the
 // dashboard serves (public/apps/catalog.json). Home lists it under its Store
 // tab (src/pages/Dashboard.tsx). Opening one adds it to your apps, served by
 // the store's host (storeApp, src/lib/hosted.ts): nothing is downloaded, and

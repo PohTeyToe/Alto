@@ -1,7 +1,7 @@
 import { installOrUpdate, notifyAppsChanged } from "./apps";
 import { callTool, type ToolImpl } from "./tools";
 
-// Connects the open dashboard to the dev relay on the appOS dev server, so
+// Connects the open dashboard to the dev relay on the Alto dev server, so
 // `alto push` uploads get installed here and MCP clients (Codex, the
 // ChatGPT desktop app) can call the same tools the page offers over WebMCP.
 // The relay exists only on the dev server; a production build never connects.

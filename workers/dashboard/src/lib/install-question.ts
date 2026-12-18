@@ -1,5 +1,5 @@
-// What appOS asks before it installs from a URL someone else named (an install link, an agent's tool call). The
-// question is appOS's own dialog (PermissionPrompts' UrlInstallDialog), and the address shows whole, as text in a box
+// What Alto asks before it installs from a URL someone else named (an install link, an agent's tool call). The
+// question is Alto's own dialog (PermissionPrompts' UrlInstallDialog), and the address shows whole, as text in a box
 // of its own, so the URL can't write the question's words or hide its query.
 
 import { promptQueue } from "./prompt-queue";
@@ -18,11 +18,11 @@ export function installSource(url: string): URL | undefined {
 
 export interface UrlInstallPrompt {
   id: number;
-  /** Who asked: an install link, or an agent through appOS's tools. */
+  /** Who asked: an install link, or an agent through Alto's tools. */
   asker: "link" | "agent";
   /** The address as given, whole. */
   href: string;
-  /** Checked (installSource): the question. Absent: the notice that appOS doesn't install from such an address. */
+  /** Checked (installSource): the question. Absent: the notice that Alto doesn't install from such an address. */
   url?: URL;
   answer: (install: boolean) => void;
 }

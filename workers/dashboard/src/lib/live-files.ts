@@ -26,7 +26,7 @@ export interface LiveFile {
   /** Local live files made from a file link (/a/<did>/<name>#d=…): the link's name. */
   link?: string;
   /**
-   * A live file in the appOS cloud (/f/<id>#k=<key>): its data lives there and
+   * A live file in the Alto cloud (/f/<id>#k=<key>): its data lives there and
    * syncs with everyone who has the link. No owner; the key is the capability.
    */
   live?: { id: string; key: string };
@@ -233,7 +233,7 @@ export async function removeAppsConfirm(apps: { id: string; name: string }[]): P
   const text = [
     here === 0 ? `${Its} data on this device is deleted.` : here === 1 ? `${Its} file on this device and ${its} data are deleted.` : `${Its} ${here} files on this device and ${its} data are deleted.`,
     each.some((files, i) => files.length > local[i]!.length) ? `${Its} files on your hosts stay there.` : "",
-    // A file shared by link (`live`) is a row here, but its data stays in the appOS cloud for whoever has the link.
+    // A file shared by link (`live`) is a row here, but its data stays in the Alto cloud for whoever has the link.
     each.some((files) => files.some((f) => f.kind === "local" && f.live)) ? "Files shared by link stay open to anyone with the link." : "",
   ];
   const title = apps.length === 1 ? `Remove ${apps[0]!.name}?` : `Remove ${apps.length} apps?`;

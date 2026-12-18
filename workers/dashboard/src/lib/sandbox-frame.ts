@@ -1,4 +1,4 @@
-// Shared sandbox iframe core for both appOS's shell (sandbox.ts, origins.ts) and @alto-os/host
+// Shared sandbox iframe core for both Alto's shell (sandbox.ts, origins.ts) and @alto-os/host
 // (embed.ts, copies.ts): boot-page document gating (AUI-874), direct-open + appos:empty fallback, hidden boot
 // frames, color-scheme + pinch forwarding, external links, and offline-first background head checks.
 //
@@ -12,7 +12,7 @@ import { hex } from "./swbn/digest.ts";
 import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
 
 /**
- * The iframe's sandbox flags: shared by appOS app frames, hidden boot frames, and @alto-os/host embeds.
+ * The iframe's sandbox flags: shared by Alto app frames, hidden boot frames, and @alto-os/host embeds.
  * `allow-downloads`: an app hands the person a file (a link with `download`), e.g. a file kept in its blob storage.
  * `allow-popups-to-escape-sandbox`: a sign-in popup (a developer's own page, opened from the auth proxy's button in the
  * app) runs as that site does anywhere. `allow-storage-access-by-user-activation`: a developer's frame in the app may

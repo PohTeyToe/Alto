@@ -61,7 +61,7 @@ export function linkState(l: Link, now: number): LinkState {
 
 /**
  * The live links that never expire, by id: the keys from before links, and links rotated from them. Shared before
- * appOS's Share sheet, under an app's own approval (the Board's), they are rotated once (AppRunner #links).
+ * Alto's Share sheet, under an app's own approval (the Board's), they are rotated once (AppRunner #links).
  */
 export const neverExpiringLive = (links: Record<string, Link>, now: number): string[] =>
   Object.values(links)

@@ -537,7 +537,7 @@ const GITHUB_API = "https://api.github.com";
 const PERMISSIONS = ["admin", "maintain", "push", "triage", "pull"];
 const LEVELS = { push: "write", pull: "read" };
 
-/** An error with appOS's code, as env.alto.connections throws it. */
+/** An error with Alto's code, as env.alto.connections throws it. */
 function codedError(code, message) {
   const e = new Error(message);
   e.code = code;
@@ -572,7 +572,7 @@ function makeConnections(platform) {
     },
     /**
      * One request through connection id, to a full https URL on its own server, with the person's token or key,
-     * which the app never sees: answers a Response. Throws with a code when appOS won't make the call: "not-found"
+     * which the app never sees: answers a Response. Throws with a code when Alto won't make the call: "not-found"
      * (no such connection for this file and this caller: never added, removed, or the caller only reads the file), "host" (a URL that isn't the connection's
      * server), "no-caller" (no person: a schedule, a webhook, the open web), "not-declared", "reconnect",
      * "bad-request", and a provider's "ask", "not-connected", "denied", "scope".
@@ -742,7 +742,7 @@ function makeAppos(state) {
       return later((p) => p.cancelSchedule(id));
     },
     /**
-     * notify({ title, body?, user?, key? }): a notice for a user of this instance (the owner by default) in their appOS
+     * notify({ title, body?, user?, key? }): a notice for a user of this instance (the owner by default) in their Alto
      * Inbox, which opens this file when tapped, and pushed to their devices if they allowed the app notifications (an
      * app that lists "notifications" in alto.apis). A newer notice with the same key replaces it.
      */
@@ -841,7 +841,7 @@ function makeAppos(state) {
       });
     },
     /**
-     * The person's accounts at other services through appOS, for an app whose manifest declares alto.connections
+     * The person's accounts at other services through Alto, for an app whose manifest declares alto.connections
      * (apps/examples/gallery/docs/01-spec/10-connections.md): list() and fetch(id, url, init), with a token or key the app never sees.
      * Undefined on a host without the service.
      */
@@ -893,7 +893,7 @@ function makeAppos(state) {
     /**
      * The owner and members as [{ id, role, name?, image? }]: who they are to
      * show (a display name and an avatar URL from their assistant-ui account).
-     * A member who never signed in to appOS has only id and role. No email.
+     * A member who never signed in to Alto has only id and role. No email.
      */
     profiles() {
       return later((p) => p.profiles());

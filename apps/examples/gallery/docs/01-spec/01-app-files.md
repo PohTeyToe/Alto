@@ -121,7 +121,7 @@ await alto.files.move(key, folders[0].id);                // "" for the top
 await alto.files.delete(key);                             // Alto asks first; resolves to "trash" | "delete" | "remove", "cancelled" on no
 await alto.files.share(key);                              // the shell's Share sheet
 await alto.files.fork(key);                               // a duplicate; resolves to its name
-await alto.files.fork(key, { into: file.forks[0].did });  // into a fork of its app; appOS asks first ("cancelled" on no)
+await alto.files.fork(key, { into: file.forks[0].did });  // into a fork of its app; Alto asks first ("cancelled" on no)
 const trash = await alto.files.trash();                   // then restore(key), purge(key) or emptyTrash()
 await alto.files.folders.create("cloud", "Work");         // rename, move, delete
 ```
@@ -179,7 +179,7 @@ await alto.openLiveFile(otherId);          // another of its files, in its tab
 An app whose file is one text value in its own format (Markdown, JSON) can share it by link, with no LiveWorker. Markdown's Copy link does.
 
 ```js
-const { url, created } = await alto.shareFile(text); // this file, moved to the appOS cloud: its link
+const { url, created } = await alto.shareFile(text); // this file, moved to the Alto cloud: its link
 const file = await alto.liveText();                  // undefined while the file isn't shared by link
 const first = await file.loaded();
 file.onChange((text) => show(text));                  // someone else's write

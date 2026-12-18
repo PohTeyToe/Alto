@@ -13,7 +13,7 @@
  *   alto host push <host> <bundle>
  *                               a newer build of an app (files:create, the same POST bundles `new` sends first): a signed
  *                               bundle the host checks as the shell's upload and keeps, making no file; the app's files
- *                               there move to it when appOS opens them
+ *                               there move to it when Alto opens them
  *   alto host logout <host>    ends the sign-in on the host and forgets it here
  *   alto hosts                 the hosts this machine has a host sign-in for
  *
@@ -59,7 +59,7 @@ const hostLogin = (host: string, notice?: (line: string) => void) => personalSig
 /** A device sign-in on a personal host for host actions (`scope`), kept in `file`. */
 export async function personalSignIn(host: string, scope: string, file: string, notice?: (line: string) => void) {
   const issuer = hostIssuer(host) ?? (await discoverIssuer(host));
-  if (issuer !== host) throw new Usage(`${host} signs in through ${issuer}. Host actions only work on a personal host, one that signs you in itself (like appOS on a Mac).`);
+  if (issuer !== host) throw new Usage(`${host} signs in through ${issuer}. Host actions only work on a personal host, one that signs you in itself (like Alto on a Mac).`);
   return cli({ issuer: host, clientId: host, app: host, audience: host, scope, file, fetch: signInFetch(host, fetch, undefined, notice) });
 }
 
@@ -105,7 +105,7 @@ async function hostApps(host: string): Promise<HostApp[]> {
 export function bundleSource(app: string): { url: string } | { file: string } | undefined {
   if (/^https?:\/\//i.test(app)) {
     const url = new URL(app);
-    // appOS's install link (…/?install=/apps/x/x.wbn) names the bundle on its own origin.
+    // Alto's install link (…/?install=/apps/x/x.wbn) names the bundle on its own origin.
     const named = url.searchParams.get("install");
     return { url: named ? new URL(named, url.origin).href : url.href };
   }
@@ -162,12 +162,12 @@ export const HOST_HELP = `  alto host login <host>         Sign this machine's a
                                   send builds: prints the host's approve link and code, then waits for the person to approve it there.
   alto host apps <host> [--json] The apps the host keeps a build of.
   alto host new <host> <app> [--class <Class>] [--json]
-                                  A new file of the app on the host, and its link in appOS. <app> is one the host keeps
+                                  A new file of the app on the host, and its link in Alto. <app> is one the host keeps
                                   (its DID or name), or the app's signed bundle (a .wbn URL, an install link or a
                                   file), which goes to the host first.
   alto host push <host> <bundle> [--json]
                                   Send a newer build of an app to the host (a .wbn URL, an install link or a file),
-                                  making no file: its files there move to it when appOS opens them.
+                                  making no file: its files there move to it when Alto opens them.
   alto host logout <host>        End the host sign-in there and forget it here.
   alto hosts                     The hosts this machine has a host sign-in for.`;
 

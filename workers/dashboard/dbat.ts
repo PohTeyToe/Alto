@@ -65,9 +65,9 @@ export interface DbatDeps {
   members?: string;
   /** What fetches a shell's CIMD (a test's stub). */
   fetch?: typeof fetch;
-  /** This host's name as its pages show it to the person (the broker's button, the sign-in's question): "appOS" by default. */
+  /** This host's name as its pages show it to the person (the broker's button, the sign-in's question): "Alto" by default. */
   hostName?: string;
-  /** Where this host signs a person in, back to `back` (a path here) after: appOS's /api/auth/login by default. */
+  /** Where this host signs a person in, back to `back` (a path here) after: Alto's /api/auth/login by default. */
   loginUrl?: (back: string) => string;
 }
 
@@ -367,7 +367,7 @@ button.addEventListener("click", async (e) => {
 if (parent !== window) parent.postMessage({ type: "dbat:ready" }, "*");
 `;
 
-/** The name a host's pages show: its own (DbatDeps.hostName), cut to a line, or "appOS". */
+/** The name a host's pages show: its own (DbatDeps.hostName), cut to a line, or "Alto". */
 const hostNameOf = (deps: DbatDeps) => (deps.hostName?.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40) || "Alto");
 
 function brokerPage(host: URL, setCookies: string[], name: string): Response {

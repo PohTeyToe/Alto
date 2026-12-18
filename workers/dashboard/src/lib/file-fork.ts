@@ -1,6 +1,6 @@
 // alto.files.fork(key, { into }) for the Files app (files-app.ts): which copies of a file the shell offers and makes.
 // A duplicate stays with the file's app. A copy into another app goes only to a fork of the file's app that the person
-// made on this device, and only once appOS itself asked the file's owner, naming that app: the Files app only asks.
+// made on this device, and only once Alto itself asked the file's owner, naming that app: the Files app only asks.
 //
 // Whose fork an app is comes from what this shell wrote down as it made the fork (AppSource.of, src/lib/fork.ts), and
 // the fork's key being one this device holds. A bundle's alto.heritage is credit anyone can write: an app that only
@@ -31,7 +31,7 @@ export interface ForkFile {
   app: Pick<ForkApp, "id" | "bundleId">;
 }
 
-/** Whether a copy of the file can be made at all: a file on the appOS cloud that the user owns, of an app on this device. */
+/** Whether a copy of the file can be made at all: a file on the Alto cloud that the user owns, of an app on this device. */
 export const mayFork = (f: ForkFile): boolean => f.host === "cloud" && !!f.liveWorker && f.role === "owner" && !f.workspace && !f.install;
 
 /** The app this one was forked from on this device, by the shell's own record; undefined for any app the shell's Fork didn't make. */

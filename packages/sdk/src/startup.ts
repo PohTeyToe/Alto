@@ -20,7 +20,7 @@ export function startupInput(bundle: Rolldown.OutputBundle, extra: string[] = []
     if ((chunk.isEntry && id?.endsWith("/index.html")) || extra.some((path) => id?.endsWith("/" + path))) visit(chunk.fileName);
   }
   if (!files.size) return;
-  // The default appOS UI face. Other scripts, weights and monospace load on demand.
+  // The default Alto UI face. Other scripts, weights and monospace load on demand.
   for (const path of Object.keys(bundle)) if (/(^|\/)geist-latin-wght-normal-[^/]+\.woff2$/.test(path)) files.add(path);
   return { type: "asset" as const, fileName: ".vite/appos-startup.json", source: JSON.stringify([...files].sort()) };
 }

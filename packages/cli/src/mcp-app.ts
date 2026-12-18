@@ -31,7 +31,7 @@ async function connectOnce(file: McpFile, caller: McpCaller): Promise<Client> {
 }
 
 /**
- * A connected client of the file's MCP server, signed in as this CLI is; the harvest CLI's too (appOS apps/harvest/cli).
+ * A connected client of the file's MCP server, signed in as this CLI is; the harvest CLI's too (Alto apps/harvest/cli).
  * A token the server refused (expired, revoked): once more with a new one. Signed out: SignedOut, as auth.ts says it.
  */
 export async function connect(file: McpFile, caller: McpCaller): Promise<Client> {

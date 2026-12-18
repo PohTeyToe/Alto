@@ -1,4 +1,4 @@
-// The provider table (workers/cloud/connections.ts): each service appOS connects people to in Settings. A connection's id for
+// The provider table (workers/cloud/connections.ts): each service Alto connects people to in Settings. A connection's id for
 // an app is the provider's name here.
 import type { Provider } from "./connections";
 import { atproto } from "./atproto";

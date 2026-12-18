@@ -587,7 +587,7 @@ function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: A
 
 /**
  * Open a connection: one of the person's connections for their agent sessions (Settings lists them), or a new one, added
- * here with the server's own sign-in or a key, in appOS: neither ever passes through an agent.
+ * here with the server's own sign-in or a key, in Alto: neither ever passes through an agent.
  */
 function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (connection: string, alias?: string) => void; onCancel: () => void }) {
   const [mine, setMine] = useState<{ id: string; label: string; url: string }[]>();

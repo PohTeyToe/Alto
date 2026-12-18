@@ -1,4 +1,4 @@
-// appOS's own questions to a file's owner about that one file, one at a time (PermissionPrompts shows them): opening
+// Alto's own questions to a file's owner about that one file, one at a time (PermissionPrompts shows them): opening
 // it to the open web (src/lib/open-web.ts), giving it more room for its files (src/lib/storage.ts) and copying it into
 // a fork of its app (src/lib/files-app.ts). The app only asks; the answer becomes a grant on the file's LiveWorker,
 // or the copy, never something the app holds.
@@ -11,7 +11,7 @@ export interface OwnerPrompt {
   appName: string;
   icon?: string;
   appKey: string;
-  /** Who the app is by, as appOS checked it (publisher.ts authorLine). */
+  /** Who the app is by, as Alto checked it (publisher.ts authorLine). */
   publisher: string;
   fileName: string;
   /** More room: the bytes asked for, and what the file has now. Absent, with no `fork`: opening it to the open web. */

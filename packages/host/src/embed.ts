@@ -1,5 +1,5 @@
-// Runs a signed appOS app in an iframe on the host's page, with the host as
-// its shell. The same sandbox appOS uses: the app runs on an origin made for
+// Runs a signed Alto app in an iframe on the host's page, with the host as
+// its shell. The same sandbox Alto uses: the app runs on an origin made for
 // this page, labelIn(its id, this page's origin) (`{key}`), or
 // labelInSalted(id, origin, salt) with `salt` (the salt never leaves this page), whose boot page checks every
 // signature and the identity before it serves a byte. That origin is this
@@ -7,7 +7,7 @@
 // capability calls (appos:ai, appos:permission) with its own services and
 // default permissions.
 //
-// A signed bundle at an https URL loads as appOS loads the apps their host
+// A signed bundle at an https URL loads as Alto loads the apps their host
 // serves (workers/dashboard/src/lib/read-hosted.ts): this page reads its head and small files
 // from one stream, seeking by Range when needed. The sandbox reads the rest
 // from the same URL, file by file, each checked against its signed head.
@@ -16,10 +16,10 @@
 // answers the whole file to each read: it works, slowly, and nothing is
 // stored whole.
 //
-// A host page that is itself framed (an appOS app's page, or a site inside
+// A host page that is itself framed (an Alto app's page, or a site inside
 // another) runs the app the same way (workers/sandbox/src/frame-policy.ts and
 // frame-policy.md), and answers none of its asks: appos:ai and appos:permission go up to this page's
-// own parent as this page's, so appOS asks the person and meters the spend.
+// own parent as this page's, so Alto asks the person and meters the spend.
 //
 // Booting it is the loader's (loader.ts: the bundle read, the direct open, trust, the build pin, the reveal at
 // first paint); what is here is the embed's half, its answers to the app:
@@ -77,14 +77,14 @@ export interface EmbedOptions {
   /**
    * A secret of this page (keepSalt makes and keeps one): the app then runs on labelInSalted(its id, this page's
    * origin, salt), an origin that names neither the app nor this page to anyone without the salt, the app included,
-   * as appOS's own salt does. Still this page's alone: the sandbox checks the page's origin too. Changing it gives the
+   * as Alto's own salt does. Still this page's alone: the sandbox checks the page's origin too. Changing it gives the
    * page new, empty copies. Not for an app from a URL. Off by default.
    */
   salt?: string;
   services?: Services;
   permissions?: Permissions;
   /**
-   * The app's daily AI spend limit in US dollars, per UTC day, as in appOS:
+   * The app's daily AI spend limit in US dollars, per UTC day, as in Alto:
    * $5 (DEFAULT_LIMIT) when missing, null for none, 0 for no AI spend at all, at most $10,000.
    * Anything else (negative, NaN, over $10,000) throws a RangeError from embedApp and update. Metered in this page per
    * visitor (localStorage, per app), from each call's token usage and the
@@ -124,7 +124,7 @@ export interface EmbedOptions {
   /** The app's console output and errors. */
   onLog?: (entry: { level: string; text: string; time: number }) => void;
   /**
-   * A URL the app's error reports go to, as appOS's shell files them: this page POSTs
+   * A URL the app's error reports go to, as Alto's shell files them: this page POSTs
    * `{ app, reports: [{ code, message, route?, count }] }` (`app` the app's id), batched, each code and message once
    * and its repeats as a count, at most 20 reports and 32 KB a request. What is still held goes when the page hides or
    * closes, or the embed is destroyed, as keepalive requests that outlive the page while the page's 64 KiB of them,
@@ -135,7 +135,7 @@ export interface EmbedOptions {
    */
   forwardErrors?: string | URL;
   /**
-   * Experimental. The person's appOS host's DBAT broker on this page (unstable_dbatBroker): the app gets a token of its
+   * Experimental. The person's Alto host's DBAT broker on this page (unstable_dbatBroker): the app gets a token of its
    * own from it (backend.token()), for its own backend, and this page never holds it. Missing: the app has none.
    */
   unstable_dbat?: DbatBroker;
@@ -158,7 +158,7 @@ export interface Embed {
 
 /**
  * Checks an update for this page's copy of the app at `src` (a signed .wbn, its URL or bytes) while the app runs, as
- * appOS checks its updates: every install check (signatures, the DID's keys now, the origin), and a higher build than
+ * Alto checks its updates: every install check (signatures, the DID's keys now, the origin), and a higher build than
  * the copy holds. With `apply`, the copy stores it, and the app runs it from its next open. Rejects with the
  * sandbox's reason otherwise.
  */
@@ -184,11 +184,11 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   const abort = new AbortController();
   /** The frame's allow as the site set it: this app's features go on top, and come off on destroy(), so an app shown next in it starts from the site's. */
   const ownAllow = iframe.allow;
-  // Nested: this page is an app's own, in a sandbox, so the page above is its shell (appOS, or a site that embeds it).
+  // Nested: this page is an app's own, in a sandbox, so the page above is its shell (Alto, or a site that embeds it).
   // Any other page framed by a site keeps its calls: the site above it is nobody it trusts.
   const nested = window.parent !== window && ownSandbox() !== undefined;
 
-  // The app's error reports, held and sent as appOS's shell sends its own (workers/dashboard/src/lib/error-filing.ts); `host` is the
+  // The app's error reports, held and sent as Alto's shell sends its own (workers/dashboard/src/lib/error-filing.ts); `host` is the
   // URL each was filed for. The site's own sendBeacon and keepalive fetches share the page's keepalive budget, which
   // withKeepalive can't count, so a keepalive request that fails goes once more as a plain one. That may send a batch
   // twice: a request that reached the site's server but whose answer was lost fails too.
@@ -234,7 +234,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   };
 
   /**
-   * Nested: the app's ask for AI, sent up as this page's own. appOS (or the site on top) answers it, asking the person
+   * Nested: the app's ask for AI, sent up as this page's own. Alto (or the site on top) answers it, asking the person
    * there if it must; this page's permissions and onPermissionRequest never do.
    */
   const askUp = (request: boolean) =>
@@ -323,7 +323,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         case "appos:ai": {
           const port = event.ports[0];
           if (!port) return;
-          // Nested: the call goes up as this page's own, so appOS (or the site on top) asks and meters it.
+          // Nested: the call goes up as this page's own, so Alto (or the site on top) asks and meters it.
           // To this page's parent, whichever origin it is: it holds this page's frame for as long as the page lives.
           if (nested) window.parent.postMessage({ type: "appos:ai" }, "*", [port]);
           else cleanups.push(serveAiPort(port, live.services?.ai, () => allowed(current, "ai"), budgetOf(current)));

@@ -146,7 +146,7 @@ export async function labelForUrl(base: string): Promise<string> {
  * DID starts with "did:" and a URL with "http", so it never equals another app's own label. A parent that is itself an
  * app has such a label in its origin, so the whole chain is folded in, one step at a time, without being spelled out
  * anywhere: 52 characters at any depth. Without a parent, its own label (labelForId, or labelForUrl):
- * no origin's since AUI-856, the name the sandbox checks a bundle's signatures and appOS keys an app by.
+ * no origin's since AUI-856, the name the sandbox checks a bundle's signatures and Alto keys an app by.
  */
 export async function labelIn(id: string, parent?: string): Promise<string> {
   const own = await (id.startsWith("did:") ? labelForId(id) : labelForUrl(id));
@@ -157,12 +157,12 @@ export async function labelIn(id: string, parent?: string): Promise<string> {
 /**
  * Whether a copy of `id` takes its page's salt (labelInSalted): only a signed app's, named by its DID. An app from a URL
  * or an unsigned bundle runs on labelIn(its URL, the page) even where the page brings a salt. The one rule for the
- * sandbox (boot.ts), appOS (origins.ts) and appos-host (copies.ts).
+ * sandbox (boot.ts), Alto (origins.ts) and appos-host (copies.ts).
  */
 export const takesSalt = (id: string): boolean => id.startsWith("did:");
 
 /**
- * The origin label of an app whose page brings a secret salt (appOS's per-install salt, src/lib/origins.ts; any site's
+ * The origin label of an app whose page brings a secret salt (Alto's per-install salt, src/lib/origins.ts; any site's
  * `salt`, @alto-os/host): labelInChain on the chain from the page's origin and the app's key from that salt
  * (chainOf, copyKey). Still bound to the page around it, which the sandbox checks against the origin the browser
  * reports; the salt only keeps the origin from naming the app, or the page, to anyone without it.
@@ -264,7 +264,7 @@ export function bundleUrlId(raw: unknown): string | undefined {
 }
 
 /**
- * appOS's own hosts: app origins, the dashboard and its account's
+ * Alto's own hosts: app origins, the dashboard and its account's
  * workers.dev names. Nothing fetches these on an app's behalf.
  */
 export function isPlatformHost(host: string): boolean {
@@ -362,7 +362,7 @@ interface PublisherKeys {
 /**
  * Which keys may sign for this DID right now. A did:key needs no network: the DID is the key. A did:web or did:plc
  * document is read for a `/__appos/did?id=<did>` request: by default straight from the publisher, in the browser
- * (did-fetch.ts browserDidFetch), so no server of appOS's learns which app runs; the cloud passes its own.
+ * (did-fetch.ts browserDidFetch), so no server of Alto's learns which app runs; the cloud passes its own.
  */
 export async function allowedKeys(identity: AppIdentity, fetcher: (url: string) => Promise<Response> = browserDidFetch): Promise<PublisherKeys> {
   if (identity.method === "key") return { keys: [formatKey(identity.key)], reached: true };

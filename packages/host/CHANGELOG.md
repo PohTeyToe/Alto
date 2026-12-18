@@ -13,8 +13,8 @@
 
 ## 0.0.50
 
-- Reads appOS bundles: a `.wbn` signed in its own `integrity` and `signature` sections, named by its 64-digit build
-  hash, which is how appOS signs apps now. A `.swbn` still loads. An older version takes such a bundle for an unsigned
+- Reads Alto bundles: a `.wbn` signed in its own `integrity` and `signature` sections, named by its 64-digit build
+  hash, which is how Alto signs apps now. A `.swbn` still loads. An older version takes such a bundle for an unsigned
   `.wbn` and refuses it.
 - `update()` with `permissions.clipboard` no longer `"granted"` loads the app again, where it was, when its frame
   loaded able to read the clipboard: a frame keeps the `allow` it loaded with, so it could read on after the page took
@@ -23,7 +23,7 @@
   `spendLimit` that isn't a limit (negative, `NaN`, over `10000`) throws a `RangeError` from `embedApp` and `update`
   instead of quietly becoming `5`.
 - An app's AI call that sets no `maxOutputTokens` is sent `maxOutputTokens: 4096`, cut to what its `spendLimit` has
-  left: the output its hold counts, as inside appOS. It used to go out with none, so the service wrote the provider's
+  left: the output its hold counts, as inside Alto. It used to go out with none, so the service wrote the provider's
   default (128,000 tokens on current Claude models) and calls running at once could pass the limit many times over.
 - `unstable_dbatBroker` takes `onAllowNeeded(needed)`: given, the page shows the broker's frame itself while it waits for
   a tap for storage access (its button now says "Allow"); without it the broker shows its bar at the foot of the page.
@@ -40,7 +40,7 @@
   publisher (never from your page): opening one below it fails with code `below-floor`, and a copy running when the
   floor rises stops until it gets a newer build.
 - `unstable_dbatBroker({ host, clientId, redirectUri, onSignInRequired?, onReady? })` (experimental) and `embedApp`'s
-  `unstable_dbat`: the person's appOS host's DBAT broker on your page, so each app you embed gets a token of its own
+  `unstable_dbat`: the person's Alto host's DBAT broker on your page, so each app you embed gets a token of its own
   from it (`appos.dbat.token()` in @assistant-ui/appos), which your page never holds. The page reads the host's
   `/.well-known/openid-configuration`, frames its broker once (hidden until it needs a tap, then a bar at the foot of
   the page), names your site to it by `clientId` (your client metadata document, on your origin, listing
@@ -188,7 +188,7 @@
 
 ## 0.0.32
 
-- The built-in permission dialog shows the app's name as appOS's own questions do: on one line, at most 40
+- The built-in permission dialog shows the app's name as Alto's own questions do: on one line, at most 40
   characters.
 
 ## 0.0.31
@@ -218,7 +218,7 @@
 
 - `did` (EmbedOptions) pins the app: only a bundle signed as that DID runs, and another fails with `wrong-app`. It was a
   hint that a different bundle ignored.
-- An embed forwards an app's AI calls and permission asks to the page above only when its own page is an appOS app's
+- An embed forwards an app's AI calls and permission asks to the page above only when its own page is an Alto app's
   (on a sandbox origin). A site framed by another site serves them itself, as it does unframed.
 - The built-in permission dialog's Allow takes a click only 600 ms after it shows, so a click meant for the app can't
   land on it.
@@ -268,7 +268,7 @@
 - An embed's first open or load always carries its page's record of the copy (AUI-874): an early boot page that was
   ready before the record was read waits for it, an async `trustStore` too, rather than opening the copy as a first
   install (no pinned keys, no highest release).
-- `checkKeys` and `KeysCheck`: the rule appOS and its embeds follow for an app whose DID may have dropped its keys,
+- `checkKeys` and `KeysCheck`: the rule Alto and its embeds follow for an app whose DID may have dropped its keys,
   for other shells that frame the sandbox themselves (nomOS's do).
 
 ## 0.0.20
@@ -324,11 +324,11 @@
 
 ### Every page gets its own copy of an app, and the whole protocol for it (AUI-856)
 
-The sandbox trusts no page over another: appOS, any https site and any app's page get the same protocol. An app now
+The sandbox trusts no page over another: Alto, any https site and any app's page get the same protocol. An app now
 runs on an origin made for the page around it, a hash of the app's id and the page's origin (26 base32 characters), and
 the sandbox checks that origin against the page's as the browser names it. Two pages never share a copy, same-site ones
 included (two `localhost` ports, a site's subdomains), and a page can act only on its own. **Apps embedded before ran on
-the app's own origin: they start fresh on the new one. Nothing moves.** Once appOS cuts over, the old origins stop
+the app's own origin: they start fresh on the new one. Nothing moves.** Once Alto cuts over, the old origins stop
 opening.
 
 New, for a page's own copy:
@@ -341,7 +341,7 @@ New, for a page's own copy:
 - `erase()` on the embed's handle: erases this page's copy.
 - `stageApp(src, { apply? })`: checks, or applies, an update to this page's copy while the app runs.
 - `keepSalt(fresh?)`: the salt the sandbox keeps for this page's origin.
-- `src: { remote, start? }`: an app served from a URL, as appOS adds one by its address.
+- `src: { remote, start? }`: an app served from a URL, as Alto adds one by its address.
 
 A did:web app's DID document is now read in the browser, straight from its host, which must send
 `Access-Control-Allow-Origin: *`: the sandbox's server no longer reads DID documents, so it never learns which app runs.
@@ -368,7 +368,7 @@ it verified and stored, instead of checking and storing the whole bundle again.
 
 ### A signed bundle at a URL loads by range, never downloaded or stored whole (AUI-865)
 
-`<AppOSApp src>` and `embedApp` with a signed `.swbn` at an https URL now load it as appOS loads the apps their host
+`<AppOSApp src>` and `embedApp` with a signed `.swbn` at an https URL now load it as Alto loads the apps their host
 serves: the page reads the bundle's head and small files by HTTP Range requests, and the app's sandbox reads the rest
 from the same URL, file by file, each checked against the bundle's signed file list. A 105 MB app no longer has to be
 downloaded first, and no longer fails to store in WebKit. The bundle's host must answer Range requests and send
@@ -389,7 +389,7 @@ the visitor too.
 
 ### An app's apps run in its own sandbox, a local one too (AUI-844)
 
-In an appOS app's own page, `<AppOSApp>` and `embedApp` default to the sandbox that page runs in, so an app hosting
+In an Alto app's own page, `<AppOSApp>` and `embedApp` default to the sandbox that page runs in, so an app hosting
 apps in a local or test sandbox keeps them there rather than in the hosted one. An unsigned bundle may come over http
 from a `*.localhost` name as well as `localhost` and `127.0.0.1`: in a local sandbox, that is an app's own origin.
 
@@ -397,10 +397,10 @@ from a `*.localhost` name as well as `localhost` and `127.0.0.1`: in a local san
 
 ### Apps can host apps (AUI-844)
 
-`<AppOSApp>` and `embedApp` work in an appOS app's own page, at any depth. When the host page is itself framed, the
+`<AppOSApp>` and `embedApp` work in an Alto app's own page, at any depth. When the host page is itself framed, the
 app runs on an origin of its own for that page (a hash of the app's id and the page's origin, so a deeper chain is
 folded in one step at a time and spelled out nowhere), with its own storage, and its AI calls and
-permission asks go up as the host page's own, to appOS or the site on top; the page's `permissions`, `services` and
+permission asks go up as the host page's own, to Alto or the site on top; the page's `permissions`, `services` and
 `onPermissionRequest` answer none of them. The sandbox enforces both (sandbox/src/frame-policy.md). A site embedded in
 another site is framed too, so its apps move to an origin of their own, with fresh storage. The sandbox now learns
 the page around an app from that page's messages, not from `location.ancestorOrigins`, so embeds work in Firefox too,

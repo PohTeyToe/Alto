@@ -8,7 +8,7 @@
 //       alto.requestOpenWeb()), with a token this repository gave out as the
 //       HTTP password; from a CLI at its CLI URL (…/[<name>.git/]info/refs)
 //       as its signed-in user. Owners and editors push; viewers fetch. At an
-//       address, appOS answers every refusal as it answers an address that
+//       address, Alto answers every refusal as it answers an address that
 //       names nothing, so a viewer's push is refused in git's own words.
 //   /api/…  the app's own calls, signed in only (the platform names the user):
 //       refs, log, trees, files, commits, branches, uploads (small files many
@@ -570,7 +570,7 @@ export class Repo extends DurableObject<Env> {
   }
 
   /**
-   * Uploads past the 1 MB a request through appOS carries: parts (`n` from 0, UPLOAD_MAX in all), then `blob` (a file
+   * Uploads past the 1 MB a request through Alto carries: parts (`n` from 0, UPLOAD_MAX in all), then `blob` (a file
    * to commit, at most OBJECT_MAX, else refused with nothing written) or `bundle` (fills an empty repository, as Move
    * to server and Import a git bundle do: its header read from its first parts, then its pack from the rest into
    * storage, a part at a time). A refused upload's parts go; so do those of uploads past UPLOADS_OPEN, UPLOAD_MAX in

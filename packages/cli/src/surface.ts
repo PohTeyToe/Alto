@@ -33,7 +33,7 @@ export const saveFiles = (all: Record<string, FileEntry>) => writeJson(filesFile
 
 const NOTHING_THERE = "No file at that address you can open.";
 
-/** A file's app and CLI URL, from its CLI URL, the page's URL appOS opened it at, or its address (looked up as you). */
+/** A file's app and CLI URL, from its CLI URL, the page's URL Alto opened it at, or its address (looked up as you). */
 export async function lookupFile(raw: string): Promise<{ url: string; app: string; id: string }> {
   let url: URL;
   try {
@@ -110,11 +110,11 @@ export async function surfaceOf(file: string, retried = false): Promise<Surface 
   return undefined;
 }
 
-/** The hosts whose apps are appOS's own: only theirs take a bare name (`harvest`), so no other app can take one of them. */
+/** The hosts whose apps are Alto's own: only theirs take a bare name (`harvest`), so no other app can take one of them. */
 const FIRST_PARTY = ["appos.assistant-ui.workers.dev", "assistant-ui.com"];
 
 /**
- * The command a file of `app` runs as, by default. One of appOS's own apps (`did:web:<FIRST_PARTY>:apps:harvest`): the
+ * The command a file of `app` runs as, by default. One of Alto's own apps (`did:web:<FIRST_PARTY>:apps:harvest`): the
  * last part, `harvest`. Any other app's is qualified, so it never takes an own app's name: a Mint app's by its store
  * (`…:mint:acme:harvest` → acme-harvest), another host's by its first label (`did:web:example.com:apps:draw` →
  * example-draw). Undefined when that isn't a name; `--as` names it then.

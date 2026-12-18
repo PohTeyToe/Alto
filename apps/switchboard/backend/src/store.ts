@@ -1,7 +1,7 @@
-// Switchboard's file, in its SQLite: the connections (each with the id of its appOS connection, and its tool list as
+// Switchboard's file, in its SQLite: the connections (each with the id of its Alto connection, and its tool list as
 // it was last read), and the log.
 //
-// Keys are appOS's: a connection's key or sign-in is sealed there, and the file keeps only the connection's id. A file
+// Keys are Alto's: a connection's key or sign-in is sealed there, and the file keeps only the connection's id. A file
 // made when Switchboard kept keys itself has them in a `key` column: opening it deletes them and the column, and each
 // such connection waits to be connected again.
 //
@@ -30,7 +30,7 @@ export type Connection = {
   slug: string;
   name: string;
   url: string;
-  /** Its appOS connection's id, once it is connected. */
+  /** Its Alto connection's id, once it is connected. */
   connection?: string;
   status: ConnectionStatus;
   /** Why it failed, when it did. */
@@ -66,7 +66,7 @@ export const MAX_CONNECTIONS = 50;
 /** A connection's slug: lowercase letters, digits and dashes, unique in the file. */
 const SLUG_CHARS = 32;
 
-/** The slug for a connection's name, unique among `taken`: appOS's slug rule, as the workspace names files. */
+/** The slug for a connection's name, unique among `taken`: Alto's slug rule, as the workspace names files. */
 export const slugFor = (name: string, taken: ReadonlySet<string>) => slug(name, taken, { max: SLUG_CHARS, fallback: "connection" });
 
 /** A connection's URL: https, with no credentials or fragment. */
@@ -99,7 +99,7 @@ export class Store {
     if (!columns.has("connection")) sql(`ALTER TABLE connections ADD COLUMN connection TEXT`);
     if (!columns.has("read_only")) sql(`ALTER TABLE connections ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0`);
     // A file from when Switchboard kept keys itself: the keys are deleted, never sent or moved anywhere. Each row
-    // keeps its name, address and tools, has no appOS connection, and so reads as not connected.
+    // keeps its name, address and tools, has no Alto connection, and so reads as not connected.
     if (columns.has("key")) {
       sql(`UPDATE connections SET key = NULL`);
       sql(`ALTER TABLE connections DROP COLUMN key`);
@@ -126,7 +126,7 @@ export class Store {
   }
 
   /**
-   * A new URL, a new appOS connection, or both. A new URL without a new connection clears the connection: it was for
+   * A new URL, a new Alto connection, or both. A new URL without a new connection clears the connection: it was for
    * the old server.
    */
   change(slug: string, change: { url?: string; connection?: string }): void {

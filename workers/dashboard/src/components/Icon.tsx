@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-// The appOS design system's glyphs, as the shell uses them: Hugeicons, free stroke rounded, on a 24-unit grid at a 1.5
+// The Alto design system's glyphs, as the shell uses them: Hugeicons, free stroke rounded, on a 24-unit grid at a 1.5
 // stroke. Another glyph comes from the same set, never a second icon family.
 const PATHS = {
   "add-01": ["M12.001 4.00101V20.001", "M20.001 12.001L4.00098 12.001"],

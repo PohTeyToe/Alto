@@ -1,9 +1,9 @@
 // A TraceHub host: one file of the TraceHub app is one host, and its address is the host URL the tracehub CLI asks
 // for in `tracehub setup`. The CLI uploads, retracts and reads there with the hosted API's own routes; the platform
-// signs it in (appOS's sign-in for files) and stamps who it is. Traces are kept in the file's SQLite and stored,
+// signs it in (Alto's sign-in for files) and stamps who it is. Traces are kept in the file's SQLite and stored,
 // redacted and built into documents by TraceHub's own code (upstream/, `pnpm tracehub:sync`).
 //
-// Who sees what is backend/access.ts's one decision, per repository: write access to it on GitHub, asked through appOS
+// Who sees what is backend/access.ts's one decision, per repository: write access to it on GitHub, asked through Alto
 // as the caller, on top of a role in this file. A viewer of the file reads; only its owner and editors upload, retract
 // and link. Only who uploaded a session replaces or retracts it, as on the web. There is no GitHub App here: no
 // pull requests, checks or translations.
@@ -32,7 +32,7 @@ import type { HiddenTrace, HostSummary, RepoSummary, TraceSummary } from "../src
 
 import { type Github, mayAccess, NoGithub, refusal } from "./access";
 
-/** Who the platform says is calling: an appOS user with a role in this file. */
+/** Who the platform says is calling: an Alto user with a role in this file. */
 type Caller = { user: string; roles: readonly string[] };
 /** The roles that change what the file holds: a viewer only reads. */
 const WRITERS = ["owner", "editor"];
@@ -231,7 +231,7 @@ export class Host extends DurableObject<Env> {
 
   async #uploader(user: string): Promise<Uploader> {
     const me = (await this.env.alto.profiles().catch(() => [])).find((p) => p.id === user);
-    // `login` names the person on GitHub on the hosted pages; here it is their appOS id, and the page shows their name.
+    // `login` names the person on GitHub on the hosted pages; here it is their Alto id, and the page shows their name.
     return { id: user, login: user, name: me?.name ?? "Someone" };
   }
 
@@ -341,7 +341,7 @@ export class Host extends DurableObject<Env> {
       return json({ names });
     }
     if (seg.length === 7 && seg[3] === "traces" && seg[5] === "sessions" && isTraceId(seg[4]!)) {
-      // One session as the pages show it, gzipped: the page's requests through appOS carry at most 1 MB.
+      // One session as the pages show it, gzipped: the page's requests through Alto carry at most 1 MB.
       const record = await readTrace(this.#bucket, scope, seg[4]!, seg[6]!);
       if (!record) return error(404, "no such session");
       return new Response((await gzip(JSON.stringify(record))) as Uint8Array<ArrayBuffer>, { headers: { "content-type": "application/gzip", "cache-control": "no-store" } });

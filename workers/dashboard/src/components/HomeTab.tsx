@@ -3,7 +3,7 @@ import { PRODUCT_NAME } from "../name";
 import { AppIcon } from "./AppIcon";
 import { Tooltip } from "./Tooltip";
 
-/** appOS's mark, first in the header, before the tabs: the link to Home. */
+/** Alto's mark, first in the header, before the tabs: the link to Home. */
 export function HomeTab() {
   return (
     <Tooltip

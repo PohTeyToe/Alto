@@ -1,6 +1,6 @@
-// GitHub, the first provider of appOS's connections (workers/cloud/connections.ts, apps/examples/gallery/docs/01-spec/09-github.md): what an app may ask
-// GitHub for, and how. The user connects GitHub once (Settings → Connections, an OAuth sign-in to appOS's GitHub App);
-// their token stays in their account (workers/cloud/connections-account.ts), and appOS makes each call for the app. Apps send
+// GitHub, the first provider of Alto's connections (workers/cloud/connections.ts, apps/examples/gallery/docs/01-spec/09-github.md): what an app may ask
+// GitHub for, and how. The user connects GitHub once (Settings → Connections, an OAuth sign-in to Alto's GitHub App);
+// their token stays in their account (workers/cloud/connections-account.ts), and Alto makes each call for the app. Apps send
 // a request without credentials and get GitHub's answer back: status, a few headers, the body. No route returns the
 // token.
 //
@@ -34,10 +34,10 @@ const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 const PATH = /^\/[A-Za-z0-9._~!$&'()*+,;=:@%\/-]*(\?[\x21-\x7e]*)?$/;
 /**
  * Never for an app, whatever its scope: the endpoints that manage tokens and the App itself, and the user's private
- * email addresses (no email reaches an app through appOS, 08-live-workers.md "Profiles").
+ * email addresses (no email reaches an app through Alto, 08-live-workers.md "Profiles").
  */
 const BLOCKED = [/^\/applications(\/|$)/i, /^\/authorizations(\/|$)/i, /^\/app(\/|$)/i, /^\/user\/(emails|public_emails)(\/|$|\?)/i, /^\/installation(\/|$)/i];
-/** Request headers an app may set; appOS sets authorization and user-agent itself. */
+/** Request headers an app may set; Alto sets authorization and user-agent itself. */
 const REQUEST_HEADERS = new Set(["accept", "content-type", "if-none-match", "if-modified-since", "x-github-api-version"]);
 /** Answer headers an app gets back. */
 const ANSWER_HEADERS = [
@@ -57,7 +57,7 @@ const ANSWER_HEADERS = [
 
 /**
  * A GraphQL document that may change something: anything but query and fragment definitions, as the spec's lexer
- * reads it (October 2021, "Language"), or anything appOS can't read that way. A pattern over the text isn't enough:
+ * reads it (October 2021, "Language"), or anything Alto can't read that way. A pattern over the text isn't enough:
  * a comment ends at \r as well as \n, and a block string holds \""" (AUI-888). Where readers of the spec could differ
  * (a block string with a backslash before a quote, a string escape beyond the spec's few), it counts as a write.
  */
@@ -150,7 +150,7 @@ function isGraphqlWrite(body: string | null | undefined): boolean {
   return depth !== 0 || !between || definitions === 0;
 }
 
-/** The request as appOS sends it, if `scopes` allow it; else a refusal. */
+/** The request as Alto sends it, if `scopes` allow it; else a refusal. */
 function checkRequest(req: unknown, scopes: readonly GithubScope[]): { method: string; path: string; headers: Record<string, string>; body: string | null } {
   const r = req as GithubRequest | null;
   if (!r || typeof r !== "object" || typeof r.path !== "string") throw refusal("bad-request", "Send { method, path, headers?, body? }.");
@@ -193,16 +193,16 @@ function checkRequest(req: unknown, scopes: readonly GithubScope[]): { method: s
   return { method, path, headers, body };
 }
 
-/** The headers a call goes out with: the app's few, then appOS's. The token joins them in withCredential alone. */
+/** The headers a call goes out with: the app's few, then Alto's. The token joins them in withCredential alone. */
 function outgoingHeaders(app: Record<string, string>): Headers {
   const h = new Headers(app);
   if (!h.has("accept")) h.set("accept", "application/vnd.github+json");
   if (!h.has("x-github-api-version")) h.set("x-github-api-version", "2022-11-28");
-  h.set("user-agent", "appOS");
+  h.set("user-agent", "Alto");
   return h;
 }
 
-// --- OAuth: the user's sign-in to appOS's GitHub App (user-to-server tokens)
+// --- OAuth: the user's sign-in to Alto's GitHub App (user-to-server tokens)
 
 /** GitHub's authorize page for this sign-in. */
 function authorizeUrl(app: Pick<OAuthApp, "clientId">, redirectUri: string, state: string): string {
@@ -235,7 +235,7 @@ async function tokenCall(app: OAuthApp, form: Record<string, string>): Promise<T
   try {
     res = await fetch(`${GITHUB_WEB}/login/oauth/access_token`, {
       method: "POST",
-      headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "appOS" },
+      headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "Alto" },
       body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, ...form }),
     });
   } catch {
@@ -250,7 +250,7 @@ const exchangeCode = (app: OAuthApp, code: string, redirectUri: string) => token
 /** New tokens for ones near their end (GitHub rotates the refresh token too). */
 const refreshTokens = (app: OAuthApp, refresh: string) => tokenCall(app, { grant_type: "refresh_token", refresh_token: refresh });
 
-/** Ends the user's authorization of appOS's App at GitHub: every token it gave appOS stops working. Best effort. */
+/** Ends the user's authorization of Alto's App at GitHub: every token it gave Alto stops working. Best effort. */
 async function revokeGrant(app: OAuthApp, access: string): Promise<boolean> {
   try {
     const res = await fetch(`${GITHUB_API}/applications/${encodeURIComponent(app.clientId)}/grant`, {
@@ -259,7 +259,7 @@ async function revokeGrant(app: OAuthApp, access: string): Promise<boolean> {
         authorization: `Basic ${btoa(`${app.clientId}:${app.clientSecret}`)}`,
         accept: "application/vnd.github+json",
         "content-type": "application/json",
-        "user-agent": "appOS",
+        "user-agent": "Alto",
       },
       body: JSON.stringify({ access_token: access }),
     });
@@ -286,7 +286,7 @@ function githubApp(env: { GITHUB_CLIENT_ID?: unknown; GITHUB_CLIENT_SECRET?: unk
 }
 
 /**
- * A person's sign-in at GitHub, through appOS's own GitHub App: the tokens in the "token" row, renewed
+ * A person's sign-in at GitHub, through Alto's own GitHub App: the tokens in the "token" row, renewed
  * near their end, one renewal at a time, and joined to a request in withCredential alone.
  */
 function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession | undefined {

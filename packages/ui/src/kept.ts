@@ -1,5 +1,5 @@
 // Words typed and not sent yet, kept in the app's own storage (its origin's localStorage), so they come back when
-// appOS puts a background tab to sleep and later wakes it, or the page reloads. Each is kept a moment after the last
+// Alto puts a background tab to sleep and later wakes it, or the page reloads. Each is kept a moment after the last
 // change (and at once as the page goes away), until the app drops it: once sent, or discarded. One left behind (its
 // page never opened again) goes after KEEP_DAYS.
 

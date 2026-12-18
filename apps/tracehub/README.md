@@ -5,7 +5,7 @@
 `…/<handle>/TraceHub`, is the address `tracehub setup` asks for. The tracehub CLI signs in to that file through
 Alto's OAuth (its client document is `https://tracehub.aui.dev/cli/appos-client.json`) and uploads, retracts and
 reads at the file's address with the hosted API's own routes (`backend/index.ts`): `PUT
-/repos/<owner>/<repo>/traces/<id>/sessions/<name>` (gzipped: appOS takes 1 MB a request), `PUT
+/repos/<owner>/<repo>/traces/<id>/sessions/<name>` (gzipped: Alto takes 1 MB a request), `PUT
 …/commits/<sha>/traces/<id>`, `DELETE …/traces/<id>`, and `GET /t/…` and `/c/…` with `.json`.
 
 - **Who:** as on tracehub.aui.dev, a repository's traces are for people with write, maintain or admin access to it on

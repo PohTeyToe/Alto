@@ -22,7 +22,7 @@
 // Explicit installs and "Update to join" still switch builds immediately.
 //
 // A build whose alto.network lists a host the installed one doesn't is never installed on its own, whichever way it
-// came (a feed, a host's file, the cloud's build): it is held (UpdateState.held) and appOS asks as the app next opens,
+// came (a feed, a host's file, the cloud's build): it is held (UpdateState.held) and Alto asks as the app next opens,
 // naming the new hosts (askHeld). Allow installs it; Not now keeps the installed build until the app opens again.
 //
 // Check in the background at launch, every CHECK_INTERVAL_MS and by hand.
@@ -77,7 +77,7 @@ import {
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** How often the scheduler looks for apps that are due a check. */
 const SCAN_MS = 15 * 60 * 1000;
-/** The first scan waits this long after appOS loads. */
+/** The first scan waits this long after Alto loads. */
 const FIRST_SCAN_MS = 5000;
 const STAGE_TIMEOUT_MS = 90_000;
 
@@ -139,7 +139,7 @@ export function channelOptions(app: FeedFields): { name: string; url: string }[]
   return out;
 }
 
-/** True if the app follows an update feed, so appOS updates it. */
+/** True if the app follows an update feed, so Alto updates it. */
 export function takesUpdates(app: FeedFields): boolean {
   return typeof feedUrl(app) === "string" || channelOptions(app).length > 0;
 }

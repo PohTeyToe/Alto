@@ -5,7 +5,7 @@
 //   GET  /actors              the user's LiveWorkers on every host
 //   POST /actors/<Name>       a new LiveWorker, on the default host
 //   *    /actor/<id>/<rest>   one LiveWorker, on the host its id names
-// The appOS cloud is one host (Durable Objects, workers/cloud/worker.ts, reached
+// The Alto cloud is one host (Durable Objects, workers/cloud/worker.ts, reached
 // through CloudSide). The others are backends the shell is signed in to
 // (host-client.ts); they plug in with registerLiveWorkerHost.
 import type { LazyBundle } from "../cloud";
@@ -20,7 +20,7 @@ export interface LiveWorkerEntry {
   url?: string;
   /** The app's home file on its host (apps/examples/gallery/docs/01-spec/01-app-files.md, "Home files"). */
   home?: true;
-  /** Its storage in bytes, when its host measures it (the appOS cloud does). */
+  /** Its storage in bytes, when its host measures it (the Alto cloud does). */
   size?: number;
   /** Its owner opened it to the web. */
   openWeb?: true;
@@ -34,7 +34,7 @@ export interface LiveWorkerEntry {
   folder?: string;
   /** Its address on its host: /<owner's handle>/<folders>/<name>, URL-encoded. */
   path?: string;
-  /** When it last changed (ms), to the minute, when its host keeps that (the appOS cloud does). */
+  /** When it last changed (ms), to the minute, when its host keeps that (the Alto cloud does). */
   updated?: number;
 }
 
@@ -79,7 +79,7 @@ export interface HostedApp {
 }
 
 /**
- * A host other than the appOS cloud: a backend the shell is signed
+ * A host other than the Alto cloud: a backend the shell is signed
  * in to. It gives each request the same claims the cloud does ({ app, user,
  * roles }), and runs the app's LiveWorker class unchanged. Ids in and out are
  * whole ones, with this host's name.
@@ -131,7 +131,7 @@ export function liveWorkerHosts(): LiveWorkerHost[] {
 }
 
 /**
- * Whether a host is an always-on server: the appOS cloud, or a host whose sign-in metadata says so (alwaysOn). Any
+ * Whether a host is an always-on server: the Alto cloud, or a host whose sign-in metadata says so (alwaysOn). Any
  * other is a device: a computer that sleeps, which agents reach only while it's awake. The New dialog warns before
  * an app with alto.placement "server" makes a file on one.
  */
@@ -161,7 +161,7 @@ export function setDefaultLiveWorkerHost(id: string | undefined): void {
   defaultHost = id ?? CLOUD;
 }
 
-/** How the router reaches the appOS cloud for this app. */
+/** How the router reaches the Alto cloud for this app. */
 export interface CloudSide {
   /** The handle path under /api/cloud/app/v1, as the cloud worker reads it. */
   fetch(path: string, init: { method: string; headers?: Headers; body?: ArrayBuffer; signal?: AbortSignal }): Promise<Response>;

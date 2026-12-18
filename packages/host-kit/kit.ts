@@ -1,5 +1,5 @@
-// The appOS host kit: what a host (apps/examples/gallery/docs/01-spec/08-live-workers.md,
-// "Hosts") needs from appOS, as one self-contained ES module for Node.
+// The Alto host kit: what a host (apps/examples/gallery/docs/01-spec/08-live-workers.md,
+// "Hosts") needs from Alto, as one self-contained ES module for Node.
 // `pnpm host:kit` builds it into dist-host/; a host vendors that file (nomOS
 // keeps it in apps/web/server/appos-host/kit.js), so the checks run as the
 // cloud runs them, from one source:
@@ -56,7 +56,7 @@ export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(b
 export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/digest";
 export { packFiles } from "../../workers/dashboard/src/lib/pack";
 
-// What every appOS host gives a LiveWorker, from one source: schedules delivered at
+// What every Alto host gives a LiveWorker, from one source: schedules delivered at
 // least once over the runtime's one wake primitive, the auth adapter (accounts, or a host's single account),
 // app tokens (a CLI's token trade), and the routing checks a CLI's requests pass.
 export { SCHEDULE_LIMITS, Schedules, type Deliver, type ScheduleExec, type ScheduleOptions, type ScheduleRuntime } from "../../workers/cloud/schedules";
@@ -82,14 +82,14 @@ export { fileBlobObjects } from "./file-blobs";
 // The cloud Gateway's egress rule (workers/cloud/egress.ts), for a host that sends a box's fetches itself: pass a
 // `lookup` of your own and connect only to the addresses the verdict names, so no second DNS answer is ever used.
 // isPrivateAddress is its address rule alone, for the host's own fetches (a shell's client document, a did:web
-// document), which may reach appOS's hosts as a box may not.
+// document), which may reach Alto's hosts as a box may not.
 export { checkEgress, isPrivateAddress, type EgressVerdict, type Network } from "../../workers/cloud/egress";
 // How verifyDeploy's `fetcher` answers a `/__appos/did?id=<did>` request (no redirects, 64 KB, JSON, the DID's own
 // document), over the network fetch a host passes: on Node, one that keeps off private addresses.
 export { fetchDidDocument } from "../../workers/dashboard/src/lib/swbn/did-fetch";
 
 // DBAT (DID-Bound App Tokens; the spec's Section 4): a host's broker, its record and keys, and the checks on an app's
-// own calls to its backend, as appOS cloud runs them. The host signs tokens with a key of its own (never its app-token
+// own calls to its backend, as Alto cloud runs them. The host signs tokens with a key of its own (never its app-token
 // key), keeps a record per person over its SQLite (DbatRecord on DBAT_TABLES), serves dbatRoute, puts the broker cookie
 // next to its sign-in on its own pages (syncBrokerCookie, endBrokerCookie), and checks an app's token at
 // /api/cloud/app/v1 (verifyDbatToken, the request's Origin against the token's, CORS for the web shims' origins).
@@ -167,7 +167,7 @@ export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
   const result = await verifyCloudDeploy(...args);
   if (result.record.network === "public") {
     throw new DeployError(
-      'This app asks to reach any public host (alto.network "public"), which only appOS\'s cloud runs: a host can\'t keep it off the networks around it. Open it in the appOS cloud.',
+      'This app asks to reach any public host (alto.network "public"), which only Alto\'s cloud runs: a host can\'t keep it off the networks around it. Open it in the Alto cloud.',
       "network-public",
       422,
     );
@@ -179,7 +179,7 @@ export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
 // can't emit one file, so it's kept by hand, and `pnpm typecheck` holds it to this module: it declares exactly the
 // values exported here, each one the kit's export satisfies, and the records a host reads or implements match theirs,
 // field for field and type for type
-// (AUI-518: nomOS read record.mcp, which the types left out; appOS#211: HostSignIn.alwaysOn). A mismatch fails below.
+// (AUI-518: nomOS read record.mcp, which the types left out; alto#211: HostSignIn.alwaysOn). A mismatch fails below.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Fields<A, B> = { [K in keyof A | keyof B]-?: K extends keyof A ? (K extends keyof B ? Same<A[K], B[K]> : false) : false };
 type AllSame<A, B> = false extends Fields<A, B>[keyof Fields<A, B>] ? false : true;

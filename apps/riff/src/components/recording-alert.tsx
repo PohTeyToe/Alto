@@ -3,7 +3,7 @@ import { alto } from "@alto-os/sdk";
 import { Button } from "appos-ui";
 import type { TranscriptionStatus } from "@/hooks/use-transcription";
 
-/** Why recording stopped, under the record button; settings problems link to appOS Settings. */
+/** Why recording stopped, under the record button; settings problems link to Alto Settings. */
 export function RecordingAlert({
   status,
   error,

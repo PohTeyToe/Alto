@@ -2,15 +2,15 @@
 // embeds): one rule, so no copy misses a part of it.
 
 /**
- * What parentOrigin says when appOS served this page with its agent (workers/sandbox/src/inject.ts) and the agent didn't
+ * What parentOrigin says when Alto served this page with its agent (workers/sandbox/src/inject.ts) and the agent didn't
  * name a parent: it didn't run (a policy or browser that refused it), so nobody checked the page that frames this one.
  * No message's origin is this, and a message posted to it reaches no window.
  */
 export const NO_CHECKED_PARENT = "appos:unchecked";
 
 /**
- * The parent's origin: the one appOS's sandbox checked (workers/sandbox/src/inject.ts names it), never whichever page
- * frames this one now. On a page appOS served (its agent's script element is in it) and the agent named none, a parent
+ * The parent's origin: the one Alto's sandbox checked (workers/sandbox/src/inject.ts names it), never whichever page
+ * frames this one now. On a page Alto served (its agent's script element is in it) and the agent named none, a parent
  * on this page's own origin (the app's own frame, where the agent stands aside), else NO_CHECKED_PARENT: the page
  * framing it is never taken for the shell. Elsewhere (a dev server, a site serving the app itself), what the browser
  * says framed it (ancestorOrigins; Firefox has none), else the referrer. Undefined at the top.

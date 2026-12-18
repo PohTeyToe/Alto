@@ -182,7 +182,7 @@ export async function zipToDraft(file: File): Promise<DevApp> {
 /**
  * A fork of an app as a draft, to edit: the files of its signed build `bytes`, as built, with its manifest as a fork's
  * (fork-bundle.ts: no alto.did or update feed, and `from` in alto.heritage), so the draft is the person's own app
- * and never follows the original. The original stays as it is. Not for a build appOS's packer didn't write.
+ * and never follows the original. The original stays as it is. Not for a build Alto's packer didn't write.
  */
 export async function forkToDraft(bytes: ArrayBuffer, from: ForkedFrom & { name: string }): Promise<DevApp> {
   const wbn = forkWbn(innerBundle(new Uint8Array(bytes)), from);

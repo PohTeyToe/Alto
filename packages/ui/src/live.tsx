@@ -31,7 +31,7 @@ type Connection = { reconnect: () => void } & (
 /**
  * Before the file's state comes: that it's on its way (a quiet line, no spinner), or why it can't come, and Try again. A stream that stopped says
  * only its HTTP status, so the file's own answer (info) says why: deleted, not shared with you, its host away. A stop is
- * reported to appOS with the words shown.
+ * reported to Alto with the words shown.
  */
 function Waiting({ connection, worker, loading, failed }: { connection: Connection; worker: Pick<LiveWorker, "info">; loading: string; failed: string }) {
   const stopped = connection.degraded && connection.status === "stopped"

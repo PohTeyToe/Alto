@@ -186,7 +186,7 @@ export class Session {
 
   /**
    * While runs are failing, tries again now instead of at the end of the wait: Try again, recording again, picking a
-   * model, or the person coming back to the page (from appOS Settings, say). The wait keeps growing if it fails again.
+   * model, or the person coming back to the page (from Alto Settings, say). The wait keeps growing if it fails again.
    */
   retry() {
     if (!this.state.failing) return;

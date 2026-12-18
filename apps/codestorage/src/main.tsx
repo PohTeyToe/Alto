@@ -1,5 +1,5 @@
-// CodeStorage on appOS: each file is one git repository. On the server (a
-// file in the appOS cloud), the file's LiveWorker holds it and is its git
+// CodeStorage on Alto: each file is one git repository. On the server (a
+// file in the Alto cloud), the file's LiveWorker holds it and is its git
 // server (backend/); this page reads and writes it there (server.ts). A file
 // from before, on this device, keeps its repository here (git.ts over
 // IndexedDB) until it is opened signed in, when it moves to the server in place.
@@ -129,7 +129,7 @@ let server: ServerRepo | undefined;
 let worker: LiveWorker | undefined;
 /** Open to git from the web (alto.requestOpenWeb()), and its address once it has one. */
 let openWeb: { url?: string; since: number } | null = null;
-/** On a host other than the appOS cloud, which has no addresses yet. */
+/** On a host other than the Alto cloud, which has no addresses yet. */
 let otherHost = false;
 /** A token just made: shown once. */
 let freshToken: string | undefined;
@@ -1451,7 +1451,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
       </Box>
     );
   const text = asText(data);
-  // An edit left open when appOS put the tab to sleep (or the page went): its editor again, with what was typed.
+  // An edit left open when Alto put the tab to sleep (or the page went): its editor again, with what was typed.
   const left = keptEdit(p);
   if (text !== undefined && left && canWrite) editing = true;
   if (text !== undefined && editing) {
@@ -2113,7 +2113,7 @@ async function newRepo() {
   }
 }
 
-/** One repository in the lists: its name and where it is; a click opens it in its own tab, through appOS. */
+/** One repository in the lists: its name and where it is; a click opens it in its own tab, through Alto. */
 function RepoRow({ f, kind }: { f: AppFile; kind: "changed" | "opened" }) {
   const at = kind === "changed" ? f.updatedAt : f.openedAt;
   const open = async () => {
@@ -2357,7 +2357,7 @@ async function readHeader() {
 /**
  * This file, just moved to the server and empty there, takes in the repository this device kept for it: its history,
  * name and description (its draft stays this file's). The copy here is deleted only once the server's reads back whole
- * (bringIn); if anything fails, it stays as it was, the next open tries again, and appOS hears of it.
+ * (bringIn); if anything fails, it stays as it was, the next open tries again, and Alto hears of it.
  */
 async function adopt() {
   const was = await getMeta(id);
@@ -2366,7 +2366,7 @@ async function adopt() {
     await bringIn(await Repo.open(await openFs(id)), server!);
     if (named) await server!.setName(named);
   } catch (e) {
-    // Only which step failed goes to appOS: an error's words can name a branch.
+    // Only which step failed goes to Alto: an error's words can name a branch.
     alto.reportError("move-to-server-failed", e instanceof MoveFailed ? e.step : "finish");
     return say(`Couldn't move ${named ?? "the repository"} to the server: it stays on this device. ${e instanceof Error ? e.message : String(e)}`, 0);
   }
@@ -2803,9 +2803,9 @@ async function start() {
   }
   const had = await getMeta(id);
   meta = had ?? { id, name: NEW_NAME };
-  // appOS moves a file on this device to the person's host as soon as one takes it (signed in), keeping its id: the
+  // Alto moves a file on this device to the person's host as soon as one takes it (signed in), keeping its id: the
   // repository this origin kept for it moves into it below. Signed out, it stays here.
-  // A file in the appOS cloud: its LiveWorker holds the repository. Anything else keeps it on this device.
+  // A file in the Alto cloud: its LiveWorker holds the repository. Anything else keeps it on this device.
   if (file?.kind === "cloud" && file.actor) {
     worker = await alto.liveWorkers.open(file.actor);
     server = new ServerRepo(worker);

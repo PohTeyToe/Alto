@@ -1,5 +1,5 @@
 // Who may read and upload a repository's traces on this host: the hosted TraceHub's rule (PRIVACY.md, "Who sees a
-// trace"), current GitHub write, maintain or admin access to the exact repository. appOS asks GitHub as the person
+// trace"), current GitHub write, maintain or admin access to the exact repository. Alto asks GitHub as the person
 // calling (env.alto.github, apps/examples/gallery/docs/01-spec/09-github.md); the app never sees their token. Every route asks here, per
 // repository, before it reads or stores anything, and an answer GitHub can't give is a no.
 import type { RepoScope } from "../upstream/tracehub/src/storage/keys";

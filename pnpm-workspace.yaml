@@ -1,4 +1,4 @@
-# The appOS libraries and CLI (packages/*; README.md lists them).
+# The Alto libraries and CLI (packages/*; README.md lists them).
 packages:
   - "."
   - "packages/*"
@@ -21,7 +21,7 @@ allowBuilds:
 # minimumReleaseAgeExclude as name@version.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
-  # aui-auth 0.4.0 (Dec 12), assistant-ui's own: renewal.ts names the token cookies through its tokenCookieNames (appOS#413, AUI-888). Can go after Dec 15.
+  # aui-auth 0.4.0 (Dec 12), assistant-ui's own: renewal.ts names the token cookies through its tokenCookieNames (alto#413, AUI-888). Can go after Dec 15.
   - "aui-auth@0.4.0"
   # aui-auth 0.5.0 (Dec 12), assistant-ui's own: the cloud holds a CLI's DPoP-bound device token to its proof (verifyRequest). Can go after Dec 15.
   - "aui-auth@0.5.0"

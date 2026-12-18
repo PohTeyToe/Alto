@@ -433,7 +433,7 @@ export class AppRunner extends DurableObject<Env> {
     // _delete failed at AppStore or the Drive (#trashCall).
     const trashCall = target.call === "_delete" || target.call === "_restore" || target.call === "_purge";
     // A CLI (an agent on its person's device login) moves a file to Trash and back; deleting it for good is the
-    // person's own act, in appOS (Simon, 2026-12-11: "deletions should go through after, say, 30 days in trash").
+    // person's own act, in Alto (Simon, 2026-12-11: "deletions should go through after, say, 30 days in trash").
     if (target.call === "_purge" && call.via === "cli") return fail("shell-only", "Only Alto itself deletes a file for good. Trash keeps it 30 days, then deletes it.", 403);
     if (meta.deleted !== undefined && !(isOwner && trashCall)) {
       return fail("no-actor", "This file was deleted.", 404);
@@ -756,7 +756,7 @@ export class AppRunner extends DurableObject<Env> {
       openWeb: await this.#openWebState(meta, { address }),
       // Its address, for whoever may open it: what an agent or a CLI names it by. None while it has none.
       ...(address ? { address } : {}),
-      // Room for its blobs, and the most this host gives (appOS's prompt asks for more within it).
+      // Room for its blobs, and the most this host gives (Alto's prompt asks for more within it).
       storage: (await this.#blobs()).room(),
       running: running && { version: running.version, build: running.build, hash: running.bundleHash },
       pending: pending && {
@@ -1594,7 +1594,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * A file filling up is told before it refuses writes (workers/cloud/storage-warning.ts): at STORAGE_WARN of
-   * LIMITS.storageBytes its owner gets one notice in their appOS Inbox, naming the file and opening it when tapped, and
+   * LIMITS.storageBytes its owner gets one notice in their Alto Inbox, naming the file and opening it when tapped, and
    * the log has a `storage-warning` line; the notice goes once the file is back under STORAGE_WARN_CLEAR, and only then
    * can it come again. (kv "usage-warned" marked the notices before they named the file: those are no longer listed.)
    */
@@ -1643,7 +1643,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * The links, with the two keys from before links (kv invite:<role>) made links on first read. On a file's first read
-   * since, its live links that never expire are rotated, once (Simon, Dec 12): they were handed out before appOS's
+   * since, its live links that never expire are rotated, once (Simon, Dec 12): they were handed out before Alto's
    * access, when an app's own approval (the Board's) still stood between a holder and the file, and now let anyone
    * holding one straight in. Whoever joined by one keeps their role; the new keys are derived (#linkKeyOf), read only by
    * the Share sheet (GET _links, the shell's alone). The mark is set first, so two reads never rotate twice.
@@ -1872,7 +1872,7 @@ export class AppRunner extends DurableObject<Env> {
       return json({ left: true });
     }
     if (!isOwner) return fail("forbidden", "Only the live file's owner can change members.", 403);
-    // Who a file is shared with grows in appOS's Share sheet alone (Simon, Dec 12): an app adds no one and changes no
+    // Who a file is shared with grows in Alto's Share sheet alone (Simon, Dec 12): an app adds no one and changes no
     // role. Taking a role away is the safe direction, so the owner's app may (its page or its server: liveWorkers.revoke),
     // never a CLI or an agent.
     if (!ownerMayChangeMembers(request.method, call)) return fail("shell-only", SHELL_SHARES, 403);
@@ -2183,7 +2183,7 @@ export class AppRunner extends DurableObject<Env> {
 
 
   /**
-   * The shell's _storage { bytes }: appOS's prompt gave this file room for that many bytes of blobs, or App info took
+   * The shell's _storage { bytes }: Alto's prompt gave this file room for that many bytes of blobs, or App info took
    * it back (any amount up to 1 GB is the 1 GB every file has). Only its owner, never with a CLI's token, and never from
    * a frame (the shell's relay refuses it, workers/dashboard/src/lib/backend.ts shellOnly). More room needs a build that declares
    * alto.storage; less never does. Taking it back deletes nothing: puts over the room fail `full`.
@@ -2276,7 +2276,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * env.alto.removeNotification({ key, user? }): takes this file's notice with that key out of the person's Inbox
-   * (Inbox remove); each device closes its notification as appOS next opens or comes into view there. No push.
+   * (Inbox remove); each device closes its notification as Alto next opens or comes into view there. No push.
    */
   async platformRemoveNotification(message: unknown): Promise<boolean> {
     this.#budget.charge();
@@ -2429,7 +2429,7 @@ export class AppRunner extends DurableObject<Env> {
    *   file's owner or an editor (#connectionsNow); otherwise "not-found". Answers { ok: { status, headers, body } }
    *   or { refused, message }.
    *   A custom one is also only for a caller who is the file's owner or an editor now, and whose request is too (an
-   *   agent's is capped at its person's role when they consented): appOS checks that itself, so an app that forgets
+   *   agent's is capped at its person's role when they consented): Alto checks that itself, so an app that forgets
    *   to can't let a viewer, or anyone else it serves, spend the adder's key. Each such call counts for its caller
    *   where only the adder sees it: who, how often, when last (ConnectionsAccount #noteUse).
    * - list: the connections fetch would take now, for this caller.
@@ -2741,7 +2741,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * The owner's grant, which every way a plain URL reaches this LiveWorker needs (its address, its webhook URL, a URL it
-   * signed): set through appOS's own prompt, cleared in App info or Files. A webhook URL made before URLs needed it
+   * signed): set through Alto's own prompt, cleared in App info or Files. A webhook URL made before URLs needed it
    * counts as allowed once: the grant is written then, and its owner sees it and closes it like any other. Closing
    * (and Trash) deletes the URL's key, so a key with no grant is only ever one of those. A URL it signed names the
    * grant's `at`, so it is good under that grant alone.
@@ -2770,7 +2770,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The shell's _openweb { open }: appOS's prompt opened this file to the web, or App info or Files closed it. Only its
+   * The shell's _openweb { open }: Alto's prompt opened this file to the web, or App info or Files closed it. Only its
    * owner, and never with a CLI's token (an agent on the person's account doesn't open their file to the internet).
    * App frames never reach it: the shell's relay refuses it, as it does Delete (workers/dashboard/src/lib/backend.ts, shellOnly).
    * Closing ends the webhook URL and every URL the file signed for good (opening again makes a new grant and a new
@@ -2918,7 +2918,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The Share sheet's agents: GET lists the grants that can still be used, all of them for the owner
    * and a member's own for a member; DELETE { id } revokes one (the owner any, a member their own), which refuses its
-   * tokens and closes what it has open. Only appOS's own sheet: never a CLI's or an agent's token, and never a frame
+   * tokens and closes what it has open. Only Alto's own sheet: never a CLI's or an agent's token, and never a frame
    * (the shell's relay refuses it, workers/dashboard/src/lib/backend.ts shellOnly).
    */
   async #agentsCall(request: Request, call: Call, user: string, isOwner: boolean): Promise<Response> {
@@ -2996,8 +2996,8 @@ export class AppRunner extends DurableObject<Env> {
    * The owner and every member as { id, role, name?, image? }: env.alto.profiles()
    * and a frame's _profiles. Names and avatars come from each person's own
    * requests here (their app token carries them); for a member who has never
-   * opened this LiveWorker, from what appOS last saw of them (their Inbox). Someone
-   * who never signed in to appOS has an id and a role only. No email, ever.
+   * opened this LiveWorker, from what Alto last saw of them (their Inbox). Someone
+   * who never signed in to Alto has an id and a role only. No email, ever.
    */
   platformProfiles(): Promise<{ id: string; role: Role; name?: string; image?: string }[]> {
     this.#budget.charge();

@@ -1,4 +1,4 @@
-// appOS's OAuth endpoints, as ShellEntry serves them under /api/cloud/oauth/*. The dashboard maps
+// Alto's OAuth endpoints, as ShellEntry serves them under /api/cloud/oauth/*. The dashboard maps
 // the public ones from their RFC paths, with no session and no cookie:
 //   GET  /.well-known/oauth-authorization-server      → /oauth/metadata       RFC 8414
 //   GET  /.well-known/oauth-protected-resource/<path> → /oauth/resource?path=  RFC 9728, for any address
@@ -74,7 +74,7 @@ interface OAuthDeps {
   keys(): Promise<{ signing: SigningKey; verifying: VerifyingKey }>;
   /** GETs a public https URL (no redirects, capped at `max` bytes), as anyone on the internet would: never an internal path. */
   fetchDoc(url: string, max: number): Promise<{ bytes: Uint8Array; cacheControl: string | null }>;
-  /** Whether a host is appOS's own (the shell's, the store's, apps'): never a client's metadata document or redirect URI. */
+  /** Whether a host is Alto's own (the shell's, the store's, apps'): never a client's metadata document or redirect URI. */
   ownHost(host: string): boolean;
   /** The signed-in person, from the request's accounts token. */
   person(): Promise<{ sub: string; name?: string; handle?: string } | undefined>;
@@ -220,7 +220,7 @@ export function ipKey(ip: string): string {
 }
 
 /**
- * The client a client_id names: appOS's own, its metadata document (fetched, or remembered), or a registration here.
+ * The client a client_id names: Alto's own, its metadata document (fetched, or remembered), or a registration here.
  * `person`: a signed-in person's page asks, which keeps a registration (OAuthClients.registered).
  */
 async function clientOf(id: unknown, deps: OAuthDeps, person = false): Promise<ClientInfo> {
@@ -228,7 +228,7 @@ async function clientOf(id: unknown, deps: OAuthDeps, person = false): Promise<C
   if (Object.hasOwn(APPOS_CLIENTS, id)) return APPOS_CLIENTS[id]!;
   const doc = clientDocUrl(id);
   if (doc) {
-    // appOS's own origins never publish a client: anyone who can put a file there would borrow appOS's name.
+    // Alto's own origins never publish a client: anyone who can put a file there would borrow Alto's name.
     if (deps.ownHost(doc.hostname)) throw new OAuthError("invalid_client", "A client's metadata document can't be on Alto's own hosts.");
     const store = deps.exports.OAuthClients.getByName("cimd");
     const known: ClientInfo | null = await store.document(id);
@@ -280,11 +280,11 @@ async function authorizeRequest(body: Record<string, unknown> | null, person: { 
   if (!redirect || !redirectMatches(client.redirect_uris, redirect, client.native)) {
     return pageError("invalid_request", `${client.client_name} asked to send you back to an address it didn't register. Alto won't send you there.`);
   }
-  // Only appOS's own clients return to appOS's own origins: another's "Returns to" would read as appOS itself, and its
+  // Only Alto's own clients return to Alto's own origins: another's "Returns to" would read as Alto itself, and its
   // code would land where anyone who can put a file there could read it.
   if (client.kind !== "appos" && deps.ownHost(new URL(redirect).hostname)) return pageError("invalid_request", "A client's redirect URI can't be on Alto's own hosts.");
   const state = q.get("state") ?? undefined;
-  // A client that registered itself is nobody appOS can vouch for: its redirect URI gets a code once the person allows
+  // A client that registered itself is nobody Alto can vouch for: its redirect URI gets a code once the person allows
   // it, never an error the page would send them to without asking (RFC 9700 §4.11.2).
   const back = (error: string, message: string) =>
     pageError(error, message, 400, client.kind !== "dcr" ? { redirect: redirectWith(redirect, { error, error_description: message, state }, origin), client: { name: client.client_name } } : {});
@@ -376,14 +376,14 @@ const DEVICE_CODE = /^dc\.[A-Za-z0-9_-]{43}$/;
 
 /**
  * POST /oauth/device_authorization (RFC 8628 §3.1): a CLI that can't take a redirect (an agent, a machine with no
- * browser) asks for one file, and gets a code for the person to approve on appOS's page from any device. Only a client
- * that takes the device grant (appOS's own CLI client), and only a file's address or a URL under it.
+ * browser) asks for one file, and gets a code for the person to approve on Alto's page from any device. Only a client
+ * that takes the device grant (Alto's own CLI client), and only a file's address or a URL under it.
  */
 async function deviceAuthorization(request: Request, deps: OAuthDeps): Promise<Response> {
   const { origin, exports } = deps;
   const f = await form(request);
   if (!f) return oauthError("invalid_request", "Send a form (application/x-www-form-urlencoded), each parameter once.");
-  // Only appOS's own clients can take the device grant (a registered or URL client never does), so the lookup goes no
+  // Only Alto's own clients can take the device grant (a registered or URL client never does), so the lookup goes no
   // further: no fetch of a client's document, no row, for a request that would be refused anyway.
   const id = f.get("client_id") ?? "";
   const client: ClientInfo | undefined = Object.hasOwn(APPOS_CLIENTS, id) ? APPOS_CLIENTS[id] : undefined;
@@ -580,7 +580,7 @@ const NOT_A_MEMBER = "You are no longer an Alto member, so this agent's access e
 const MEMBERSHIP_FRESH_MS = 60 * 60 * 1000;
 
 /**
- * While appOS is for members only (the dashboard names the extra members, auth.ts MEMBERS_ONLY): whether `user` is
+ * While Alto is for members only (the dashboard names the extra members, auth.ts MEMBERS_ONLY): whether `user` is
  * no longer one, by their latest sign-in (handles.ts memberNow) and today's list. A refresh has no sign-in of its own,
  * so this is what stops an ex-member's agent. When what's kept is over an hour old (or nothing is), accounts is asked
  * again and its answer kept: a disabled or deleted account is no member. Accounts out of reach (no key yet, a failed

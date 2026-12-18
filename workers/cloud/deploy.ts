@@ -51,7 +51,7 @@ export interface Deployed {
   /** alto.network: the hosts listed, or "public" (any public host): workers/cloud/egress.ts. */
   network: "public" | string[];
   /**
-   * alto.apis: the appOS APIs the build may use (workers/dashboard/src/lib/swbn/manifest.ts APIS); its server's model
+   * alto.apis: the Alto APIs the build may use (workers/dashboard/src/lib/swbn/manifest.ts APIS); its server's model
    * calls are refused without "ai" (Gateway). Absent for a manifest without the field, and for a build kept before it:
    * every API.
    */

@@ -10,7 +10,7 @@
 // one LiveWorker: its key is the LiveWorker's own name for it, and no other LiveWorker can name it.
 //
 // Room: every LiveWorker has 1 GB and 10,000 blobs. Its owner can give it more, up to what its host offers (`most`),
-// through appOS's own prompt; the grant is kept here, beside the index.
+// through Alto's own prompt; the grant is kept here, beside the index.
 // Taking it back deletes nothing: puts past the room fail `full` until the app deletes enough.
 //
 // Blobs owns the order of every write and the recovery from one cut off midway; a host's objects only store bytes,

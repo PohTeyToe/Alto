@@ -1,4 +1,4 @@
-// Kit: the design system of appOS apps, to look at. A page for each part, and the kit's own pieces for everything.
+// Kit: the design system of Alto apps, to look at. A page for each part, and the kit's own pieces for everything.
 import "./styles.css";
 import { Layers01Icon } from "@hugeicons/core-free-icons";
 import { Icon, Item, Menu, Toasts, type Toast, useNarrow } from "appos-ui/kit";
@@ -14,13 +14,13 @@ import { go, PAGES, usePage, type Page } from "./route";
 import { Rules } from "./rules";
 
 const ABOUT: Record<Page, string> = {
-  components: "The pieces every appOS app is made of. Try them, then copy the code.",
+  components: "The pieces every Alto app is made of. Try them, then copy the code.",
   motion: "Small motions that say something changed, came or is on its way. One at a time.",
   charts: "Charts come from Diagrammatic, which has about 70. These are the ones to reach for first, in the kit's colors.",
   foundations: "Colors, type, corners, shadows, space and motion. Each color is shown in light, then dark.",
   rules: "How the pieces are used, so apps look like one family.",
   icons: "Icons are Hugeicons, with the line they come with. Nobody draws their own or makes one bolder.",
-  build: "The skill an agent follows. Ask for an app in the appOS repo and it reads this by itself.",
+  build: "The skill an agent follows. Ask for an app in the Alto repo and it reads this by itself.",
 };
 const LIST = Object.keys(PAGES) as Page[];
 

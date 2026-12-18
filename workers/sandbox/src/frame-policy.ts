@@ -1,4 +1,4 @@
-// Which pages may frame an app, and on which origin it runs there. There are no trusted shells (AUI-856): appOS,
+// Which pages may frame an app, and on which origin it runs there. There are no trusted shells (AUI-856): Alto,
 // nomOS, any https site (or http on localhost or 127.0.0.1, for dev) and other apps' pages all get the same protocol
 // (boot.ts), for their own copy of the app. The one rule: an app runs on labelIn(its id, the origin of the page right
 // around its frame) (workers/dashboard/src/lib/swbn/identity.ts), or labelInSalted(id, that origin, salt) when the page brings a secret
@@ -41,7 +41,7 @@ export function frameParent(origin: string, parentIsTop: boolean): FrameParent {
   if (!isApp && !site) {
     return { refused: `${origin} can't embed Alto apps: the page around the app must be an https page (or http on localhost or 127.0.0.1), or an Alto app.`, origin };
   }
-  // The rule: an app as the top page frames no apps. appOS and the sites that embed apps put an app's pages in a frame;
+  // The rule: an app as the top page frames no apps. Alto and the sites that embed apps put an app's pages in a frame;
   // at the top (someone opened its address), the page runs without them (inject.ts), and hosts nothing.
   if (parentIsTop && isApp) return { refused: "An app's page can't embed apps as the top page.", origin };
   return { origin };

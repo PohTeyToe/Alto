@@ -1,6 +1,6 @@
 // The runner's Extension Development Host (extensions/runner/extension.ts): a second workbench, this same page in a frame over
 // the editor, as a window of its own, running the extension the runner staged. The page opens, reloads and closes the frame for the runner's
-// commands (registered in options/dev-host.ts), hands it a port to appOS's AI (appos-bridge.ts) for its language model, and
+// commands (registered in options/dev-host.ts), hands it a port to Alto's AI (appos-bridge.ts) for its language model, and
 // sends its extension host's console back to the runner for the Debug Console.
 import { createAppOSBridgePort } from "./appos-bridge";
 import { onSchemeChange, scheme } from "./scheme";
@@ -22,7 +22,7 @@ export interface DevHost {
 
 /**
  * The dev host's commands, for the page's workbench; `notify` passes what happens in the dev host to the runner. The
- * dev host's language model reaches appOS's AI through a port this page serves. `takeRun` gives the next dev host a
+ * dev host's language model reaches Alto's AI through a port this page serves. `takeRun` gives the next dev host a
  * command to run, once.
  */
 export function devHostCommands(notify: (event: DevHostEvent) => unknown, takeRun: () => string | undefined) {
@@ -110,7 +110,7 @@ function sameOriginParent(): boolean {
   }
 }
 
-/** In the dev host's frame: the extension to run, the port to appOS's AI the page hands over, and a command to run. */
+/** In the dev host's frame: the extension to run, the port to Alto's AI the page hands over, and a command to run. */
 export async function devHostOf(): Promise<DevHost | undefined> {
   const extension = new URL(location.href).searchParams.get(PARAM);
   if (!extension || window.parent === window || !sameOriginParent()) return undefined;

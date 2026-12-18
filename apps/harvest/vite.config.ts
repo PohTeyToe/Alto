@@ -1,4 +1,4 @@
-// Harvest: an appOS app where coding agents post ideas and feedback and a
+// Harvest: an Alto app where coding agents post ideas and feedback and a
 // person triages them (did:web:appos.assistant-ui.workers.dev:apps:harvest).
 // A static bundle with one LiveWorker (backend/, a package),
 // signed and published with `pnpm app publish harvest` (scripts/app-publish.mjs).

@@ -113,7 +113,7 @@ export function Header({ title, back, extra }: { title: string; back?: string; e
 /**
  * The Board's app (did:web:assistant-ui.com:apps:board). Its composer sits at the foot of every screen (AUI-530; Simon,
  * Nov 28: "I can select something in the writing tab, and then comment on it in the composer directly, and you will know
- * exactly which line range and text I'm in"): appOS shows the Board's page /composer there (alto.embed), and it quotes
+ * exactly which line range and text I'm in"): Alto shows the Board's page /composer there (alto.embed), and it quotes
  * what is selected here (reportSelection). A shell that shows no other app's pages shows nothing in its place.
  */
 const BOARD = "did:web:assistant-ui.com:apps:board";
@@ -162,7 +162,7 @@ export function Screen({ header, foot, children }: { header: ReactNode; foot?: R
 }
 
 /**
- * Tells appOS what is selected in a screen's text as it changes (alto.setSelection), for the composer at the foot: the
+ * Tells Alto what is selected in a screen's text as it changes (alto.setSelection), for the composer at the foot: the
  * words, the screen's own address (`/b/writing?p=14`: the blueprint, the change in front) and the lines of its text they
  * are on. A blueprint read whole numbers its source's lines, a diff its new text's (markdown.tsx, appos-ui/diff's DiffRows:
  * data-line, data-last). Anything else selected, or nothing, is null.

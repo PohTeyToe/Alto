@@ -1,15 +1,15 @@
-// The page side of a Next.js app built for appOS: a classic script the
-// adapter puts first in every page's <head>. appOS serves the bundle's files
+// The page side of a Next.js app built for Alto: a classic script the
+// adapter puts first in every page's <head>. Alto serves the bundle's files
 // (GET only), so this answers what a Next server would:
 // - The sandbox's service worker hands this page every request to a route
-//   handler (the manifest's alto.server.routes). Inside appOS they go to the
-//   app's server Worker in the appOS cloud through the backend handle, and
+//   handler (the manifest's alto.server.routes). Inside Alto they go to the
+//   app's server Worker in the Alto cloud through the backend handle, and
 //   only there: signed out they answer 401 sign-in-required (the shell shows
 //   "Sign in to use this app"), and with the cloud down or absent 503
-//   cloud-unavailable. Only with no appOS shell (a tab of its own, or a
+//   cloud-unavailable. Only with no Alto shell (a tab of its own, or a
 //   site's embed through appos-host) does the page run the same module itself
 //   (/_appos/server.js, `export default { fetch }`).
-// - Requests to the Vercel AI Gateway with appOS's key, from that module
+// - Requests to the Vercel AI Gateway with Alto's key, from that module
 //   running here, reach this page the same way and go to the shell's AI.
 // - The router's RSC requests (header `rsc: 1`) get the prerendered
 //   payloads, so client navigation works between static pages.
@@ -31,7 +31,7 @@ interface Relayed {
 /** Platform answers that mean the cloud can't serve this app now, or here at all. */
 const CLOUD_DOWN = new Set(["unavailable", "unreachable", "timeout", "cloud-unavailable", "no-cloud", "sign-in-not-configured"]);
 const cloudUnavailable = () =>
-  Response.json({ error: "cloud-unavailable", message: "The appOS cloud can't run this app's server right now." }, { status: 503 });
+  Response.json({ error: "cloud-unavailable", message: "The Alto cloud can't run this app's server right now." }, { status: 503 });
 const signInRequired = () => Response.json({ error: "sign-in-required", message: "Sign in to Alto to use this app." }, { status: 401 });
 
 const SERVER_URL = "/_appos/server.js";
@@ -39,15 +39,15 @@ let server: Promise<Server> | undefined;
 const local = () => (server ??= import(SERVER_URL).then((m: { default: Server }) => m.default));
 
 /**
- * Whether appOS's shell runs this page. None in a tab of its own, or in a site's embed: appos-host says `site` in
- * its hello (0.0.41 and earlier answer hello "unavailable", which onSite reads as a site). appOS's shell always
+ * Whether Alto's shell runs this page. None in a tab of its own, or in a site's embed: appos-host says `site` in
+ * its hello (0.0.41 and earlier answer hello "unavailable", which onSite reads as a site). Alto's shell always
  * answers hello, as itself (one that doesn't answer counts as the shell: its requests then fail as the cloud's).
  */
 let shell: Promise<boolean> | undefined;
 const inShell = () =>
   (shell ??= window.parent === window ? Promise.resolve(false) : client().then(async ({ alto }) => !(await alto.onSite())));
 
-/** A route handler request: the app's server Worker in the cloud inside appOS, else the module in this page. */
+/** A route handler request: the app's server Worker in the cloud inside Alto, else the module in this page. */
 async function serverFetch(request: Request, signal: AbortSignal): Promise<Response> {
   const { CloudError, backend } = await client();
   if (!(await inShell())) return (await local()).fetch(request);
@@ -70,13 +70,13 @@ async function serverFetch(request: Request, signal: AbortSignal): Promise<Respo
   }
 }
 
-/** appOS's AI gateway in the page: the Vercel gateway protocol (workers/cloud/ai.ts), served by the shell's AI. */
+/** Alto's AI gateway in the page: the Vercel gateway protocol (workers/cloud/ai.ts), served by the shell's AI. */
 async function gatewayFetch(request: Request): Promise<Response> {
   if (request.headers.get("authorization") !== `Bearer ${APPOS_GATEWAY_KEY}`) {
-    return gatewayError(401, "authentication_error", "appOS answers AI gateway calls made with its own key only.");
+    return gatewayError(401, "authentication_error", "Alto answers AI gateway calls made with its own key only.");
   }
   if (request.method !== "POST" || !/\/language-model$/.test(new URL(request.url).pathname)) {
-    return gatewayError(404, "not_found", "appOS's AI gateway serves language models only.");
+    return gatewayError(404, "not_found", "Alto's AI gateway serves language models only.");
   }
   // "anthropic/claude-…" names the shell's own models; others are a hint it maps to its default.
   const id = (request.headers.get("ai-language-model-id") ?? "default").replace(/^anthropic\//, "");

@@ -17,7 +17,7 @@
 // A token: header { alg: "EdDSA", typ: DBAT_TOKEN_TYPE, kid }, payload { iss: the host's origin, aud: the app's DID or
 // the shell's client_id, sub, origin: the window it went to, scope, iat, exp (iat + TOKEN_S) }, signed with the DBAT
 // key (KeyStore "dbat", published at the host's /.well-known/jwks.json), never the platform key, so no other token of
-// appOS's verifies against it.
+// Alto's verifies against it.
 //
 // An app presents its token to this host's app backends itself (verifyDbatToken; workers/cloud/app-entry.ts), from the
 // origin it was handed to, so its calls never pass through the shell.

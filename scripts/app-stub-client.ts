@@ -1,13 +1,13 @@
-// The @alto-os/sdk of a page that scripts/app-stub.mjs serves: the real one, with what would go through an appOS shell
+// The @alto-os/sdk of a page that scripts/app-stub.mjs serves: the real one, with what would go through an Alto shell
 // stood in for, since no shell is around the page. The backend is the stub server's /__appos, the file the page runs
 // is the stub's LiveWorker, and the shell's chrome takes no room. Another app's page (alto.embed) or a file
 // (alto.embedFile), what the page says is selected (alto.setSelection) and each backend call, by the way it would go
-// (`calls`: "shell" for appOS's controls, "direct" for the app's own data: controlCall), are kept on window.apposStub,
+// (`calls`: "shell" for Alto's controls, "direct" for the app's own data: controlCall), are kept on window.apposStub,
 // for a check to read, with `appos` itself for a check to call. A sign-in (liveWorker.oauth) takes
-// the tab to the stub's own /dbcr/<DID>/start, as outside appOS. appOS's connections (alto.connections.fetch and list,
+// the tab to the stub's own /dbcr/<DID>/start, as outside Alto. Alto's connections (alto.connections.fetch and list,
 // alto.github) are the stub's platform.connections (app-stub.mjs), the LiveWorker's too: with none given, none is
 // connected. What the shell gives the Files app (alto.files.all() and the rest) is app-stub-files.ts's small index.
-// Anything else that asks the shell fails as it does outside appOS.
+// Anything else that asks the shell fails as it does outside Alto.
 import { alto, backend, CloudError, LiveWorker, type Connection, type LiveFile, type Selection } from "../packages/sdk/src/index.ts";
 import { controlCall } from "../packages/sdk/src/dbat.ts";
 import "./app-stub-files.ts";
@@ -48,7 +48,7 @@ Object.assign(window, { apposStub: stub });
 const role = new URLSearchParams(location.search).get("role");
 const shared = role === "editor" || role === "viewer" ? role : undefined;
 
-// Every call goes to the stub, with no broker to ask for a token; `via` says which way it would go under appOS.
+// Every call goes to the stub, with no broker to ask for a token; `via` says which way it would go under Alto.
 backend.fetch = async (path: string | Request, init: RequestInit = {}) => {
   if (typeof path !== "string") throw new TypeError("The stub's backend.fetch takes a backend path.");
   const method = (init.method ?? "GET").toUpperCase();

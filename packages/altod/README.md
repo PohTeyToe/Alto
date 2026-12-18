@@ -1,23 +1,23 @@
 # apposd
 
-**An appOS host you run yourself, on a Mac, a Linux machine, or a Linux VM at home or in the cloud: each live file
+**An Alto host you run yourself, on a Mac, a Linux machine, or a Linux VM at home or in the cloud: each live file
 runs walled off in a box of its own.**
 
-appOS opens an app's files on a host: the appOS cloud by default, or any host you add in Manage accounts. apposd is
-one you run yourself. appOS's shell signs in to it, sends it each app's signed build, and calls each file's
+Alto opens an app's files on a host: the Alto cloud by default, or any host you add in Manage accounts. apposd is
+one you run yourself. Alto's shell signs in to it, sends it each app's signed build, and calls each file's
 LiveWorker there. The LiveWorker is the app's own code, unchanged. apposd runs it in a box that can't read your files,
 reach your network, or see the other files.
 
-In your appOS checkout:
+In your Alto checkout:
 
 ```sh
 pnpm install
 pnpm host:kit                                            # the host kit apposd runs on, built from this checkout
-node packages/altod/src/cli.ts init --name "Your Name"  # asks for the password that approves appOS here
+node packages/altod/src/cli.ts init --name "Your Name"  # asks for the password that approves Alto here
 node packages/altod/src/cli.ts start                    # http://localhost:8787
 ```
 
-Then in appOS: **Manage accounts → Add account → Custom**, type `http://localhost:8787`, and approve it on the page
+Then in Alto: **Manage accounts → Add account → Custom**, type `http://localhost:8787`, and approve it on the page
 that opens. `start` prints the exact address to type. To use it from your other devices, put HTTPS in front of it:
 [on Linux](#run-it-on-linux-a-vm-a-server-or-a-machine-at-home), [on a Mac](#run-it-on-a-mac).
 
@@ -40,11 +40,11 @@ Anything else is refused at `start`, before apposd serves.
 
 ## What it does
 
-- **Speaks `appos-host/v1`**, the protocol appOS's shell uses for hosts other than the cloud (appOS's spec,
+- **Speaks `appos-host/v1`**, the protocol Alto's shell uses for hosts other than the cloud (Alto's spec,
   `08-live-workers.md`, "Other hosts"). apposd is its own OAuth server: you approve a shell with your password, the
   shell gets a token bound to its own key (DPoP), and only requests signed with that key, from that shell's origin,
   stand.
-- **Runs only code a signed bundle carries.** Each build the shell sends is checked with appOS's own deploy checks:
+- **Runs only code a signed bundle carries.** Each build the shell sends is checked with Alto's own deploy checks:
   the signature, the app's DID and its keys (did:key, or did:web fetched from its publisher), and no downgrade.
   apposd runs the LiveWorker module out of that build, and nothing else. On first use after an upgrade, apposd can
   recover a missing `<hash>.wbn` from a signed bundle an earlier host kept as `<hash>.swbn`. It checks the 64-digit
@@ -97,7 +97,7 @@ Anything else is refused at `start`, before apposd serves.
   shell you approved needs no second consent.
 
 ```
-appOS shell ──appos-host/v1 (DPoP)──▶ apposd ──▶ Pinboard instance "Doc-…" ──▶ box: the app's Doc class
+Alto shell ──appos-host/v1 (DPoP)──▶ apposd ──▶ Pinboard instance "Doc-…" ──▶ box: the app's Doc class
 app's frame ──/api/cloud/app/v1 (its app token)──▶ ┘
                                          │                                       └─ boxes/Doc-…/  (its SQLite)
                                          ├─ apposd.sqlite  (owner, sign-ins, app token record and key, builds, files)
@@ -141,8 +141,8 @@ Restore the missing parts to their original folder and restart apposd. The next 
 ## What it doesn't do (yet)
 
 - **No live sockets.** A WebSocket upgrade is refused (501), and a request's body arrives whole; only answers stream.
-  appOS's spec doesn't open live sockets to other hosts yet either.
-- **No `schedule()`, alarms or notifications**, which appOS's spec also lists as not yet on other hosts.
+  Alto's spec doesn't open live sockets to other hosts yet either.
+- **No `schedule()`, alarms or notifications**, which Alto's spec also lists as not yet on other hosts.
 - **One person.** Every file is yours, and there is no sharing.
 - **No agent sign-ins** (`alto host login`), no MCP at a file's `/mcp`, and no open web.
 
@@ -193,9 +193,9 @@ sudo apparmor_parser -r /etc/apparmor.d/bwrap
 `start` runs an empty box before it serves. Without bubblewrap, or with AppArmor still in its way, it stops there and
 prints why (`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted` is the missing profile).
 
-### 3. appOS and the host kit
+### 3. Alto and the host kit
 
-Clone appOS onto the machine (apposd is its `packages/altod`), then in the checkout:
+Clone Alto onto the machine (apposd is its `packages/altod`), then in the checkout:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -206,7 +206,7 @@ node packages/altod/src/cli.ts init --name "Your Name"
 ### 4. HTTPS in front
 
 apposd listens on 127.0.0.1:8787 only. Pick how your devices reach it, and start it with that address as `--origin`.
-Serve it on https's own port, 443: appOS's shell frames a host's broker page (`/dbat/frame`) only there, so on another
+Serve it on https's own port, 443: Alto's shell frames a host's broker page (`/dbat/frame`) only there, so on another
 port an app's page can't get its token and says the host can't be reached.
 
 - **Tailscale**, so only your own devices reach it. On the VM, with Tailscale installed and signed in:
@@ -241,10 +241,10 @@ A systemd user service, at `~/.config/systemd/user/apposd.service` (`%h` is your
 
 ```ini
 [Unit]
-Description=apposd, an appOS host
+Description=apposd, an Alto host
 
 [Service]
-ExecStart=%h/node/bin/node %h/appOS/packages/altod/src/cli.ts start --origin https://your-vm.your-tailnet.ts.net --always-on --local-network
+ExecStart=%h/node/bin/node %h/Alto/packages/altod/src/cli.ts start --origin https://your-vm.your-tailnet.ts.net --always-on --local-network
 Restart=on-failure
 
 [Install]
@@ -266,7 +266,7 @@ An app's own `503` streams like any other response and keeps its `Retry-After` h
 Node 24 or later from nodejs.org, `nvm install 24`, or `brew install node`, then `npm install -g pnpm@11`. Seatbelt
 is built in, so nothing else is needed.
 
-For your other devices, Tailscale's `serve` puts HTTPS in front of it, on port 443 (the only port appOS's shell
+For your other devices, Tailscale's `serve` puts HTTPS in front of it, on port 443 (the only port Alto's shell
 frames a host's broker page on):
 
 ```sh
@@ -286,7 +286,7 @@ paths, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.apposd.
   <key>ProgramArguments</key>
   <array>
     <string>/opt/homebrew/bin/node</string>
-    <string>/Users/you/appOS/packages/altod/src/cli.ts</string>
+    <string>/Users/you/Alto/packages/altod/src/cli.ts</string>
     <string>start</string>
     <string>--origin</string><string>https://your-mac.your-tailnet.ts.net</string>
     <string>--always-on</string>
@@ -309,8 +309,8 @@ Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and thei
   This requires a non-empty owner name.
 - `--origin`: the address shells reach this host at. It defaults to `http://localhost:<port>`, or `http://localhost`
   on port 80. Every sign-in and proof is checked against it.
-- `--always-on`: tells appOS this is a server that stays up.
-- `--local-network`: tells appOS it's on your own network (a tailnet or your LAN), so apps opened on its files may
+- `--always-on`: tells Alto this is a server that stays up.
+- `--local-network`: tells Alto it's on your own network (a tailnet or your LAN), so apps opened on its files may
   reach it from the browser. Leave it off for a public address.
 - `--listen` (127.0.0.1) and `--port` (8787): where it listens. For `--port`, enter a number from 1 to 65535 using
   only decimal digits. Keep it on 127.0.0.1 behind a proxy on the same machine.
@@ -327,12 +327,12 @@ Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and thei
   If you pass `--data`, the suggested `init`, `start`, `passwd`, `devices`, and `revoke` commands quote the path for a POSIX shell, as in
   `apposd passwd --data 'host data'`.
 
-`start` prints the address to add in appOS (Settings → Accounts → Add account → Custom). Add it by exactly that
-address: appOS refuses a host whose sign-in names another one, so `127.0.0.1:8787` doesn't add a host that calls itself
+`start` prints the address to add in Alto (Settings → Accounts → Add account → Custom). Add it by exactly that
+address: Alto refuses a host whose sign-in names another one, so `127.0.0.1:8787` doesn't add a host that calls itself
 `localhost:8787`.
 
 `apposd devices` lists the shells signed in to this host, and `apposd revoke <device>` signs one out. A sign-in on
-apposd's own pages isn't tied to a device, so signing any shell out (here, or by removing the account in appOS) also
+apposd's own pages isn't tied to a device, so signing any shell out (here, or by removing the account in Alto) also
 ends every one of those and every app token cookie made from them: a lost laptop's apps get no new token. Your other
 devices stay signed in; their apps ask for the password once more. `apposd passwd` changes the password and signs
 every shell out as well. apposd's status page (`/`) signs you out of its pages.
@@ -360,7 +360,7 @@ transaction. If either write fails, retrying the batch after fixing the storage 
 | --- | --- | --- |
 | A shell you approved | Act as you on this host, from its own origin, with its own key | Use its token from anywhere else, or without a fresh proof (5 minutes, once) |
 | An app's page, in that shell | Call its own files here with a 10-minute token of its own | Use the token from another origin, reach another app's files, or do what only the shell does |
-| An app's code (in a box) | Its own folder, `env.alto`, https to its listed hosts | Other files' folders, the host's records, your files, sockets, private addresses, appOS's own hosts |
+| An app's code (in a box) | Its own folder, `env.alto`, https to its listed hosts | Other files' folders, the host's records, your files, sockets, private addresses, Alto's own hosts |
 | Anyone who can reach the port | See the sign-in page | Approve a shell without the password. One password check runs at a time, and after 5 wrong tries each try waits longer, up to 15 minutes. Send more than 16 KB to a sign-in or app token route, or make apposd fetch more than 4 client documents at once. |
 
 The token stays with the host: a file's `fetch()` never sees `authorization` or `dpop`, and an app's answer can't set
@@ -372,22 +372,22 @@ Known limits:
 - A new device can read a kept bundle without signing in at `/apps/<hash>.wbn`. GET serves
   the whole bundle or a single byte range. HEAD gives the full size. Someone who knows a public app's hash can tell
   whether this host keeps it.
-- App tokens have been run end to end through appOS's production shell once, by hand, in Chrome on a Mac, with
+- App tokens have been run end to end through Alto's production shell once, by hand, in Chrome on a Mac, with
   apposd behind `tailscale serve` on 443: sign-in, an app token, a new Markdown file, and typing into it. Safari, where
   the broker frame needs a tap for storage access, hasn't been run.
-- Files on apposd can't be renamed or moved from appOS yet. appOS's shell offers that only for files in its own cloud
+- Files on apposd can't be renamed or moved from Alto yet. Alto's shell offers that only for files in its own cloud
   and says "Files on <host> can't be renamed yet" for every other host.
 - While apposd's own origin is on `localhost`, a sign-in may name a shell on any `localhost` port. apposd then reads
-  that port's client document (a GET). That's appOS's dashboard in development; an `https` origin turns it off.
-  Apps on appOS's development sandbox (`*.localhost:10032`) get app tokens then too, so whatever listens on that port
+  that port's client document (a GET). That's Alto's dashboard in development; an `https` origin turns it off.
+  Apps on Alto's development sandbox (`*.localhost:10032`) get app tokens then too, so whatever listens on that port
   can ask for any app's.
-- Cookies don't keep ports apart. apposd and appOS's dashboard both on `localhost` set the same app token cookies, so
+- Cookies don't keep ports apart. apposd and Alto's dashboard both on `localhost` set the same app token cookies, so
   using cloud apps and apposd's apps side by side in development may sign one of them out.
 - An app token already handed out keeps working until it expires (10 minutes) after its device is signed out.
 
 ## Checking it
 
-appOS commits no tests (AGENTS.md), so check a change to apposd locally. The type-check is in the repo:
+Alto commits no tests (AGENTS.md), so check a change to apposd locally. The type-check is in the repo:
 
 ```sh
 pnpm -C packages/altod typecheck    # builds the host kit, then type-checks apposd against it

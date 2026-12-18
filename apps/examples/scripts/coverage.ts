@@ -1,4 +1,4 @@
-// Which public exports of appOS's two packages the examples use: @alto-os/sdk (what an app imports, and the
+// Which public exports of Alto's two packages the examples use: @alto-os/sdk (what an app imports, and the
 // build tools that make it a bundle) and @alto-os/host (what a site that embeds apps imports).
 //
 // The exports are the packages' own in this repo (packages/sdk, packages/host), as main has them: each
@@ -38,7 +38,7 @@ const nameOf = (n: unknown) => {
 
 /**
  * Each entry of a package in this repo, by its specifier, and the names it exports: its public-exports.json, the names
- * npm gets, which appOS's pre-push check (scripts/check-exports.mjs) holds equal to what the entries export, approved
+ * npm gets, which Alto's pre-push check (scripts/check-exports.mjs) holds equal to what the entries export, approved
  * names and those pending a decision.
  */
 export function packageExports(packageDir: string): { name: string; version: string; exports: Names } {

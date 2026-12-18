@@ -1,5 +1,5 @@
 // The shell's side of error reports (src/lib/error-reports.ts): an app page's go to the host of the file the app has
-// open (POST /appos-host/v1/error-reports through host-client.ts), or to the appOS cloud's log when that's the cloud
+// open (POST /appos-host/v1/error-reports through host-client.ts), or to the Alto cloud's log when that's the cloud
 // or there is no file; the shell's own go to the cloud as app "appos-shell". Nothing is sent signed out of the cloud
 // or to a host the shell isn't signed in to; a host without the path (404) or no connection drops the batch.
 import { accountNow, loadAccount, signedInFetch } from "./cloud";

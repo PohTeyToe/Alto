@@ -10,7 +10,7 @@ const devApps = () => import("./dev-apps");
 
 /** What the tools need from the page around them. */
 interface ToolHost {
-  /** Client-side navigation within appOS, e.g. "/dev/<id>". */
+  /** Client-side navigation within Alto, e.g. "/dev/<id>". */
   navigate: (path: string) => void;
   /** Ids of apps currently running in this tab (for log hints). */
   runningApps?: () => string[];

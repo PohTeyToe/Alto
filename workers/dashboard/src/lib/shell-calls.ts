@@ -1,4 +1,4 @@
-// The calls on an app's backend that only appOS's shell makes, never an app (Home's Delete, Restore, Trash and Fork, sharing,
+// The calls on an app's backend that only Alto's shell makes, never an app (Home's Delete, Restore, Trash and Fork, sharing,
 // opening a file to the web, its agents and room, the build it runs): the shell refuses them from an app's handle (src/lib/backend.ts),
 // and the cloud refuses them from an app's own DBAT token (workers/cloud/app-entry.ts). `path` is the backend path
 // ("/actor/<id>/_delete"), with or without its query.

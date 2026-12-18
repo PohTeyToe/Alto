@@ -1,6 +1,6 @@
-// An app's name as appOS's own questions and notices show it (PermissionPrompts, SpendLimit, appos-host's built-in
+// An app's name as Alto's own questions and notices show it (PermissionPrompts, SpendLimit, appos-host's built-in
 // permission dialog): the app's own words, so on one line and at most 40 characters, never a paragraph that reads as
-// appOS's.
+// Alto's.
 
 export function shownName(name: string): string {
   const one = name.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim();
@@ -8,7 +8,7 @@ export function shownName(name: string): string {
 }
 
 /**
- * Text a person or a client typed, as appOS keeps it (a name in a token, a client's or device's name, a name in a
+ * Text a person or a client typed, as Alto keeps it (a name in a token, a client's or device's name, a name in a
  * shared frame): one line, no control or format characters (bidi controls, zero-width ones), at most `max` characters.
  * Undefined when nothing is left. No imports: the cloud uses it too.
  */

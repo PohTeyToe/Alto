@@ -1,7 +1,7 @@
 // What packages/atif's converters share: the ATIF v2.0 draft revision their documents follow, and the steps every
 // converter takes to finish a document. ATIF is the Agent Trajectory Interchange Format of the Harbor framework
 // (Apache-2.0), drafted as RFC 0004 (https://github.com/harbor-framework/harbor/pull/4134). Its types are atif-ui's
-// (packages/atif-ui, copied from assistant-ui), at the revision below: the one copy of them in appOS, so a document a
+// (packages/atif-ui, copied from assistant-ui), at the revision below: the one copy of them in Alto, so a document a
 // converter writes is the document atif-ui draws.
 import type { AtifTrajectoriesDocument, DocumentMeta, FinalMetrics, Session, SessionRecord, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
 

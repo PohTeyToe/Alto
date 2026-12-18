@@ -64,7 +64,7 @@ function partsOf(content: unknown): OutputContentPart[] {
 
 const STOP: Record<string, string> = { end_turn: "completed", tool_use: "tools", max_tokens: "max_tokens", stop_sequence: "completed", refusal: "refused", pause_turn: "tools", model_context_window_exceeded: "context_limit" };
 
-/** The lines an edit adds and deletes, counted as appOS counts a file's (appos-ui's lineCounts). */
+/** The lines an edit adds and deletes, counted as Alto counts a file's (appos-ui's lineCounts). */
 function changed(before = "", after = ""): [added: number, deleted: number] {
   const { add, del } = lineCounts(before, after);
   return [add, del];

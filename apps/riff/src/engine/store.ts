@@ -1,4 +1,4 @@
-// One recording = one appOS live file. Its whole state (transcript, map,
+// One recording = one Alto live file. Its whole state (transcript, map,
 // agent runs) is kept in the file's LiveWorker on the person's host (backend/index.ts), or, for a file on this device
 // (signed out), as one record in this origin's IndexedDB, keyed by the live file's id. That storage is only a cache
 // (Safari wipes it at every quit): a file on this
@@ -147,7 +147,7 @@ function fileKept(id: string, worker: LiveWorker): Kept {
 }
 
 /**
- * This frame's file: its live file id, and where its recording is kept. appOS moves a file on this device to the
+ * This frame's file: its live file id, and where its recording is kept. Alto moves a file on this device to the
  * person's host as soon as one takes it (signed in), and the record this origin kept for it goes into the file, then
  * leaves here; a file that has a recording already keeps its own, and the record here stays. Signed out, it stays here.
  */
@@ -173,7 +173,7 @@ export const openFile = () =>
     return { id: file.id, kept, worker };
   })());
 
-/** Deletes the data of recordings the user deleted in appOS (they share this origin). */
+/** Deletes the data of recordings the user deleted in Alto (they share this origin). */
 alto.onLiveFileRemoved(async (ids) => {
   for (const id of ids) await tx("readwrite", (s) => s.delete(id)).catch(() => {});
 });
@@ -333,14 +333,14 @@ async function openRecording(readOnly: boolean): Promise<Recording> {
   return new Recording(id, rec?.createdAt ?? Date.now(), rec?.state, readOnly, kept, worker ? HOST_SAVE_MS : SAVE_MS);
 }
 
-/** This frame's file in appOS, or "dev" when Riff runs on its own (pnpm dev). */
+/** This frame's file in Alto, or "dev" when Riff runs on its own (pnpm dev). */
 async function currentFile(): Promise<Pick<LiveFile, "id"> & Partial<Pick<LiveFile, "kind" | "actor">>> {
   const of = (file: LiveFile | undefined) => ({ id: file?.id ?? "primary", ...(file && { kind: file.kind }), ...(file?.actor && { actor: file.actor }) });
   try {
     return of(await alto.liveFile());
   } catch (e) {
     if (e instanceof CloudError && e.code === "no-shell") return { id: "dev" };
-    // A lookup that failed inside appOS is asked again; another failure shows, never another file's recording.
+    // A lookup that failed inside Alto is asked again; another failure shows, never another file's recording.
     return of(await alto.liveFile());
   }
 }

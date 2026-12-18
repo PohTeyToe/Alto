@@ -4,7 +4,7 @@
 // URL and no URL it signs, so nobody who isn't on the file posts, reads or
 // triages (AUI-540).
 //
-//   Through appOS, signed in (the page):
+//   Through Alto, signed in (the page):
 //     GET  /items?state=<state>&source=<source>&before=<n>   newest first (sort=severity: most severe, then most
 //                                            recently seen, next an offset)
 //     GET  /dashboard?source=<source>        a source's counts, what's open (most severe first), what came back, what's parked
@@ -12,7 +12,7 @@
 //     POST /items/<id> { state, note?, links?, until? }   triage (owner, editor)
 //     /sw/stream, /sw/frames                 the file's state ({ head }, mcp.ts) over Statewire: it moves with every
 //                                            change, and the page reads again when it does
-//   Through appOS, signed in, for agents: the file's address + /mcp, its MCP
+//   Through Alto, signed in, for agents: the file's address + /mcp, its MCP
 //     server (backend/src/mcp.ts), which the manifest declares (alto.mcp) and the
 //     platform hands to onMcp(): post, list and mark as tools; `posted`, an
 //     event for each new item, and `marked`, one for each status change

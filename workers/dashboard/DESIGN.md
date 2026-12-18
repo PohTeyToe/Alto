@@ -34,7 +34,7 @@ Base's hard rules win over everything here.
 
 ## Density
 
-The shell is product UI, so it is Base's appOS layer throughout (the `--os-*` set): the system font, 13px controls and
+The shell is product UI, so it is Base's Alto layer throughout (the `--os-*` set): the system font, 13px controls and
 labels, 14px body, 16px corners on panels. There is no setting to change it.
 
 ## Tokens
@@ -42,7 +42,7 @@ labels, 14px body, 16px corners on panels. There is no setting to change it.
 Every rule in `src/styles.css` takes its colour, corner and shadow from these, and its type from `src/type.css`. A value
 written out in a rule is off the system.
 
-| Shell token | Base's appOS token | Light | Dark |
+| Shell token | Base's Alto token | Light | Dark |
 |---|---|---|---|
 | `--bg` | `--os-surface` | #ffffff | #0a0a0a |
 | `--subtle` | `--os-surface-sunken` | #f7f7f7 | #111111 |
@@ -72,7 +72,7 @@ title.
 
 ## Where the shell keeps its own
 
-- The dark values are the shell's: Base's appOS set has light values only.
+- The dark values are the shell's: Base's Alto set has light values only.
 - `--ink-subtle` (#737373, #a3a3a3 in the dark) is darker than Base's, so quiet labels keep 4.5:1 against the ground.
 - A control focused from the keyboard takes a 2px outline in a tone of the ink (`--ring`). It is not blue, and a
   pointer never shows it; without it the keyboard has no place on the page.

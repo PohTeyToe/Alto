@@ -44,7 +44,7 @@ export function migrateConfig(): string | undefined {
   if (process.env.APPOS_CONFIG_DIR) return undefined;
   const to = join(configHome(), "appos");
   const from = join(configHome(), "board");
-  // keys/ is appOS's developer keys (dev/commands.mjs), there before this CLI: its folder counts as new without boards.json.
+  // keys/ is Alto's developer keys (dev/commands.mjs), there before this CLI: its folder counts as new without boards.json.
   if (existsSync(join(to, "boards.json")) || existsSync(join(to, "migrated.json")) || !existsSync(join(from, "boards.json"))) return undefined;
   try {
     mkdirSync(to, { recursive: true, mode: 0o700 });
@@ -112,7 +112,7 @@ command -v alto >/dev/null 2>&1 || { echo "board: the Alto CLI isn't installed a
 exec alto board "$@"
 `;
 /** The marker line of the shim before the CLI was alto (AUI-1052): such a shim is this CLI's too, and is rewritten. */
-const OLD_SHIM_MARK = "# The board command of the appOS CLI (" + "appos setup): the Board's commands, as " + "appos board runs them.";
+const OLD_SHIM_MARK = "# The board command of the app" + "OS CLI (" + "appos setup): the Board's commands, as " + "appos board runs them.";
 
 /** Whether a file is a board shim alto wrote: this text, or an older one with the same header line. */
 function isShim(file: string): boolean {

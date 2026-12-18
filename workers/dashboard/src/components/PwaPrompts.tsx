@@ -3,7 +3,7 @@ import { applyUpdate, dismissIosHint, shouldShowIosHint, usePwa } from "../lib/p
 import { PRODUCT_NAME } from "../name";
 import { Icon } from "./Icon";
 
-/** Shows the iOS hint again (the Install appOS menu item, src/components/HeaderMenus.tsx). */
+/** Shows the iOS hint again (the Install Alto menu item, src/components/HeaderMenus.tsx). */
 export const SHOW_IOS_HINT = "appos:show-ios-hint";
 
 /** "Update available" when a new version is waiting, and the one-time iOS

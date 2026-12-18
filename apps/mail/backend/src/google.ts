@@ -1,5 +1,5 @@
 // Gmail, read-only (gmail.readonly), through the person's Google account signed in from this file: the sign-in is
-// appOS's apps' one Google sign-in (apps/shared/google/account.ts, Calendar's too), with Gmail's scope and API (GMAIL).
+// Alto's apps' one Google sign-in (apps/shared/google/account.ts, Calendar's too), with Gmail's scope and API (GMAIL).
 // Below: Gmail's messages, as Mail shows them.
 import type { GoogleAccount, GoogleApp } from "../../../shared/google/account";
 import { gmail } from "../../../shared/google/clients";

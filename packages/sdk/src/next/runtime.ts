@@ -1,12 +1,12 @@
-// The server side of a Next.js app built for appOS: its route handlers
-// behind one WinterTC module, `export default { fetch }`. The appOS cloud
+// The server side of a Next.js app built for Alto: its route handlers
+// behind one WinterTC module, `export default { fetch }`. The Alto cloud
 // runs it as the app's server Worker; without a cloud the page runs it
 // (page.ts). The same file runs in both.
 //
 // Model strings ("openai/gpt-5") go through the AI SDK's stock gateway
 // provider, as on Vercel. AI_GATEWAY_API_KEY is "appos" unless the app sets
 // its own: requests to the Vercel gateway host with that key are answered
-// by appOS's AI gateway (the cloud's outbound gateway, or the page through
+// by Alto's AI gateway (the cloud's outbound gateway, or the page through
 // the service worker).
 import { byPriority, compile } from "./routes.ts";
 import { NextRequest } from "./server.ts";

@@ -51,10 +51,10 @@ export const OWN = new Set([
 /** The apps' commands this CLI has built in. */
 const APPS = new Set(["board"]);
 
-export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to appOS apps, the Board first.
+export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to Alto apps, the Board first.
 
   alto attach <url|address> [--as <name>]
-                                  Attach a file (its URL or its address in appOS) here, signing you in when needed.
+                                  Attach a file (its URL or its address in Alto) here, signing you in when needed.
                                   A board goes to the Board's commands; a file of an app with an MCP server runs as
                                   its app's name (--as: another), its tools as alto <name> <tool> --<arg> <value>.
                                   The first time, it installs the Alto plugin in Claude Code for every session, and
@@ -78,7 +78,7 @@ export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Cl
 ${HOST_HELP}
 ${DRIVE_HELP}
   alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id>
-                                  Your appOS agent sessions (Agents, in appOS's menu): one MCP server you connect any agent to,
+                                  Your Alto agent sessions (Agents, in Alto's menu): one MCP server you connect any agent to,
                                   and the files you open in it for the agent.
   alto session connect <url|id>   Connect this machine's agent to a session; alto session headers <id> prints its
                                   headers (harness-launcher's headersCommand).
@@ -96,7 +96,7 @@ ${DRIVE_HELP}
                                   Antigravity's CLI (in a terminal with no flag, it asks which). --channels (Claude
                                   Code, a trial): the boards' events through a Claude Code channel. Claude Code may
                                   ask you to confirm it.
-  alto update                     Install the Alto CLI the appOS site serves, when it is a newer signed release. The
+  alto update                     Install the Alto CLI the Alto site serves, when it is a newer signed release. The
                                   CLI does this itself at most once an hour; APPOS_AUTO_UPDATE=0 turns that off.
   ${DEV_HELP}
   alto version | help

@@ -3,13 +3,13 @@
 //   bakeoff-runner <the Bakeoff file's link>        CLAUDE_CODE_OAUTH_TOKEN in its environment: the agent's account;
 //                                                    ANTHROPIC_API_KEY for craft runs (keyproxy.ts), and
 //                                                    BAKEOFF_RUN_TOKENS, each craft run's budget (2,000,000)
-//   bakeoff-runner --kind cloud <link>               appOS Cloud's runner: craft runs queued for appOS Cloud only,
+//   bakeoff-runner --kind cloud <link>               Alto Cloud's runner: craft runs queued for Alto Cloud only,
 //                                                    paid from ANTHROPIC_API_KEY through the key proxy (cloud.ts);
 //                                                    signed out, it signs in first, its link and code in its output
 //   bakeoff-runner copy <from link> <to link>        copies one file's ended runs into another (copyRuns), to move
 //                                                    a file to another host
 //
-// It is an agent on the file like any other: signed in as the appOS CLI is on this machine (packages/cli's
+// It is an agent on the file like any other: signed in as the Alto CLI is on this machine (packages/cli's
 // sign-in, the owner's), it calls the file's MCP tools (backend/src/host.ts). It waits for `queued` on the file's event
 // stream (statewire's events/stream), claims the oldest queued run, and for each run:
 //
@@ -30,7 +30,7 @@
 //      changed), and the rest of the trace goes; then `finish`, done or failed. The folders are deleted.
 //
 // A convert run (a run's Play: run.from is the run it converts) is the same, but for three things: its repository
-// starts as the files of the run it converts (seed.mjs), its agent also gets appOS's kit read-only at /appos (kit.ts),
+// starts as the files of the run it converts (seed.mjs), its agent also gets Alto's kit read-only at /appos (kit.ts),
 // and before `finish` the app the agent left in dist/ is packed and signed, in a container with no network and no
 // token, as the did:key of a key made there for that run alone (sign.mjs), and goes to the file with `add_app`.
 //
@@ -815,7 +815,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         }
       });
   };
-  /** A convert run: appOS's kit, at /appos in its containers. */
+  /** A convert run: Alto's kit, at /appos in its containers. */
   let kit: string | undefined;
   const inContainer = (args: string[], input = "") => script(args, input, ["-v", `${dir}:/work`]);
   try {
@@ -831,7 +831,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
     };
     if (run.from !== undefined) {
       // It starts from the run it converts.
-      pending.push({ kind: "note", text: cut(`${await seedFrom(run.from)}, with appOS's docs and SDK at /appos.`, LIMITS.entry) });
+      pending.push({ kind: "note", text: cut(`${await seedFrom(run.from)}, with Alto's docs and SDK at /appos.`, LIMITS.entry) });
       snapshot();
     } else if (run.base && "run" in run.base) {
       pending.push({ kind: "note", text: cut(`${await seedFrom(run.base.run)}.`, LIMITS.entry) });
@@ -1111,5 +1111,5 @@ export async function serve(file: Bakeoff, runner: string, claims: Claims, run: 
   }
 }
 
-/** A Bakeoff file by its CLI URL, signed in as the appOS CLI is on this machine. */
+/** A Bakeoff file by its CLI URL, signed in as the Alto CLI is on this machine. */
 export const fileAt = (link: string) => new Bakeoff(() => connect({ url: link, command: "bakeoff", endpoint: `${link}/mcp` }, { name: "bakeoff-runner", version: pkg.version }));

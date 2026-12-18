@@ -1,8 +1,8 @@
 // AI Gateway's LiveWorker (alto.actors.Gateway): the person's home file, holding their AI provider keys, and the app
-// that serves every other app's AI calls once the person makes it their AI gateway (appOS Settings, Roles; the
+// that serves every other app's AI calls once the person makes it their AI gateway (Alto Settings, Roles; the
 // manifest's alto.roles: ["ai-gateway"]).
 //
-//   The host's calls (POST /appos/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as appOS's own
+//   The host's calls (POST /appos/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as Alto's own
 //   gateway answers it: workers/cloud/ai.ts): only with env.alto.caller().serving, which the host sets on its own call
 //   for the role and no client can, naming the app that called. Served with the key of the provider the model names,
 //   or the first provider with a key.
@@ -15,7 +15,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
-// The same option rules as appOS's own gateway (no imports there; it bundles as is).
+// The same option rules as Alto's own gateway (no imports there; it bundles as is).
 import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../../../workers/dashboard/src/lib/ai-call";
 import { callMeter } from "../../../../workers/dashboard/src/lib/ai-spend";
 import { StatewireReject } from "statewire/host";
@@ -29,7 +29,7 @@ const ROLE_PATH = "/appos/ai-gateway/v1/language-model";
 const ORDER = Object.keys(PROVIDERS) as Provider[];
 const isProvider = (v: unknown): v is Provider => typeof v === "string" && Object.hasOwn(PROVIDERS, v);
 
-/** The most one call may write, and what it writes unless it asks: as appOS's own gateway. */
+/** The most one call may write, and what it writes unless it asks: as Alto's own gateway. */
 const MAX_OUTPUT_TOKENS = 128_000;
 const DEFAULT_OUTPUT_TOKENS = 4096;
 
@@ -204,7 +204,7 @@ export class Gateway extends DurableObject {
     const opts = { ...options, abortSignal: request.signal } as Parameters<typeof model.doStream>[0];
     const name = PROVIDERS[picked.provider].name;
     // Counted once, however the call ends: its usage, or for one stopped or cut off, what it sent and streamed (the
-    // provider bills those either way), as appOS's own gateway charges it. Nothing for a call refused before answering.
+    // provider bills those either way), as Alto's own gateway charges it. Nothing for a call refused before answering.
     const meter = callMeter(options);
     let counted = false;
     const count = () => {

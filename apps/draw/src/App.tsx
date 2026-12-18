@@ -23,12 +23,12 @@ async function pickBoard(): Promise<Picked> {
   if (linked) return { board: linked };
   // A shared file is one board. A local file remembers the board it last
   // showed, under its own id.
-  // Outside appOS there is no file; a lookup that failed inside it is asked again, and a second failure shows, rather
+  // Outside Alto there is no file; a lookup that failed inside it is asked again, and a second failure shows, rather
   // than opening the primary file's board in its place.
   const liveFile = await alto.liveFile().catch((e: unknown) => (e instanceof CloudError && e.code === "no-shell" ? undefined : alto.liveFile()));
   const key = liveFile && !liveFile.primary ? `${BOARD_KEY}:${liveFile.id}` : BOARD_KEY;
   if (liveFile?.actor) {
-    // appOS moved a file made on this device to a host: the board Draw made for it before moves into it (move.ts).
+    // Alto moved a file made on this device to a host: the board Draw made for it before moves into it (move.ts).
     const id = localStorage.getItem(key);
     return { board: await alto.liveWorkers.open(liveFile.actor), ...(id && id !== liveFile.actor ? { kept: { key, id } } : {}) };
   }

@@ -1,4 +1,4 @@
-// appOS's AI as the workbench's language model: vendor "appos", one model, "appOS" (id "appos"), so any extension gets
+// Alto's AI as the workbench's language model: vendor "appos", one model, "Alto" (id "appos"), so any extension gets
 // it with vscode.lm.selectChatModels({ vendor: "appos" }). The workbench serves it from this page
 // (patches/embedder-language-model.patch, `languageModelProvider` in options/language-model.ts) and asks before each
 // extension's first request. Nothing of it enters the extension host, where every extension shares one realm.
@@ -9,7 +9,7 @@ import { EXTENSION_ID } from "./options/store-port";
 import { type CallOptions, estimateTokens, fromStreamPart, languageModelError, type Message, type RequestOptions, toCallOptions } from "./chat-request";
 
 /**
- * An appOS AI call's stream parts. An appOS error ends it, thrown with its code. `model` is the extension's hint
+ * An Alto AI call's stream parts. An Alto error ends it, thrown with its code. `model` is the extension's hint
  * (`modelOptions.model`, "claude-opus-5-5"), which the shell's provider takes when it serves that model.
  */
 export type Call = (options: CallOptions, signal: AbortSignal, model?: string) => AsyncIterable<LanguageModelV4StreamPart>;
@@ -43,7 +43,7 @@ const MODEL = {
   toolCalling: true,
 };
 
-/** An appOS error as the error the extension host turns into a vscode.LanguageModelError. */
+/** An Alto error as the error the extension host turns into a vscode.LanguageModelError. */
 function toLanguageModelError(error: unknown): Error {
   const code = (error as { code?: unknown })?.code;
   const { kind, message } = languageModelError({ code: typeof code === "string" ? code : "error", message: error instanceof Error ? error.message : String(error) });

@@ -1,5 +1,5 @@
-// Quick open (⌘K or Ctrl+K, Layout.tsx): an app, a draft in Dev, a file on this device or any host, or a place in appOS
-// (Settings and its panes, accounts, Dev), found by name and opened as Home and appOS's menus open it. Names only (appos-ui/find,
+// Quick open (⌘K or Ctrl+K, Layout.tsx): an app, a draft in Dev, a file on this device or any host, or a place in Alto
+// (Settings and its panes, accounts, Dev), found by name and opened as Home and Alto's menus open it. Names only (appos-ui/find,
 // as the Files app's search), never what's in a file. The tabs along its foot (the design system's CommandPalette's) keep
 // it to one kind.
 import { useEffect, useRef, useState } from "react";
@@ -21,7 +21,7 @@ const SHOWN = 50;
 
 const SHELL_ICON = { name: PRODUCT_NAME, icon: "/icons/icon.svg", appKey: "appos" };
 
-/** appOS's own places, as its menus reach them: Settings at each of its panes (components/Settings.tsx), and Dev. */
+/** Alto's own places, as its menus reach them: Settings at each of its panes (components/Settings.tsx), and Dev. */
 const PLACES: ({ name: string; meta: string } & Where)[] = [
   { name: "Settings", settings: "ai", meta: PRODUCT_NAME },
   { name: "AI & voice", settings: "ai", meta: "Settings" },
@@ -110,7 +110,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     Files: files,
   };
   const typed = query.trim();
-  // All, nothing typed: Home's files in Home's order (the last opened first). Typed: apps, drafts, appOS's places, then
+  // All, nothing typed: Home's files in Home's order (the last opened first). Typed: apps, drafts, Alto's places, then
   // files, best match first; equal ones keep that order, so "mark" puts the Markdown app ahead of a file called
   // "Markdown notes". Another tab is its kind alone: all of it, or what of it matches.
   const among = tab === "All" ? [...kinds.Apps, ...kinds.Drafts, ...kinds.Settings, ...files] : kinds[tab];

@@ -1,4 +1,4 @@
-// appOS bundles (AUI-846): a plain Web Bundle (version b2) with two more sections, so every file checks on its own,
+// Alto bundles (AUI-846): a plain Web Bundle (version b2) with two more sections, so every file checks on its own,
 // read by range, and the bundle's name survives adding a signature. Other Web Bundle readers skip both sections.
 //
 //   integrity = [
@@ -86,7 +86,7 @@ export interface AppBundleHead {
 const uint = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 
 /**
- * The head of an appOS bundle from its first bytes, checked: the section table, every listed section's hash, the
+ * The head of an Alto bundle from its first bytes, checked: the section table, every listed section's hash, the
  * index against the response hashes, all decoded strictly (deterministic CBOR only). Signatures are read, not checked
  * (the caller checks them against `buildHash`). Undefined for a b2 bundle with no integrity section (a plain .wbn).
  */
@@ -305,7 +305,7 @@ function assemble(sections: [string, Uint8Array[]][]): Uint8Array {
 }
 
 /**
- * An unsigned appOS bundle of `exchanges`, laid out in the order given, opening on `primary`. Same input, same bytes.
+ * An unsigned Alto bundle of `exchanges`, laid out in the order given, opening on `primary`. Same input, same bytes.
  * A URL given twice is refused.
  */
 export function writeAppBundle(exchanges: Exchange[], primary?: string): Uint8Array {

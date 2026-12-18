@@ -1,4 +1,4 @@
-// appOS as an OAuth 2.1 authorization server for agents: MCP clients, CLIs and git. Pure parts:
+// Alto as an OAuth 2.1 authorization server for agents: MCP clients, CLIs and git. Pure parts:
 // the metadata, client checks (Client ID Metadata Documents and dynamic registration), redirect URIs, PKCE, the
 // resource a token is for, and the shapes of codes and refresh tokens. workers/cloud/oauth-routes.ts wires them up; the grants
 // themselves live with each file (AppRunner), so revoking one is immediate.
@@ -147,15 +147,15 @@ export function underResource(granted: readonly string[], request: readonly stri
 }
 
 /**
- * How `client` says it reaches files: only appOS's own clients (APPOS_CLIENTS) say. Another client's appos_via counts
- * for nothing, a record stored before clientFrom dropped it too: a stranger's client can't pose as appOS's CLI or git.
+ * How `client` says it reaches files: only Alto's own clients (APPOS_CLIENTS) say. Another client's appos_via counts
+ * for nothing, a record stored before clientFrom dropped it too: a stranger's client can't pose as Alto's CLI or git.
  */
 export function clientVia(client: Pick<ClientInfo, "client_id">): Via | undefined {
   return Object.hasOwn(APPOS_CLIENTS, client.client_id) ? APPOS_CLIENTS[client.client_id]!.appos_via : undefined;
 }
 
 /**
- * How the client `clientId` reaches the resource with these path segments, as the app sees it: what one of appOS's own
+ * How the client `clientId` reaches the resource with these path segments, as the app sees it: what one of Alto's own
  * clients says, else a git resource (…/<name>.git or under it) as git and anything else as mcp. The one rule, for the
  * consent routes (viaFor) and for a stored grant as it is read (agents.ts).
  */
@@ -179,8 +179,8 @@ export function capRole(cap: Role, now: Role): Role {
 // --- Clients
 
 /**
- * Where appOS knows a client from: "cimd", a Client ID Metadata Document on the client_id URL's own host; "dcr", it
- * registered itself here; "appos", appOS's own (APPOS_CLIENTS).
+ * Where Alto knows a client from: "cimd", a Client ID Metadata Document on the client_id URL's own host; "dcr", it
+ * registered itself here; "appos", Alto's own (APPOS_CLIENTS).
  */
 export type ClientKind = "cimd" | "dcr" | "appos";
 
@@ -197,12 +197,12 @@ export interface ClientInfo {
    * when it runs, so a loopback redirect URI matches at any port (RFC 8252 §7.3). A web client's match exactly.
    */
   native: boolean;
-  /** How this client reaches files ("mcp" when absent): appOS's own clients only (viaFor). */
+  /** How this client reaches files ("mcp" when absent): Alto's own clients only (viaFor). */
   appos_via?: Via;
 }
 
 /**
- * appOS's own clients, built in with fixed ids: the consent page shows them as appOS's, and Deny returns to them. Its
+ * Alto's own clients, built in with fixed ids: the consent page shows them as Alto's, and Deny returns to them. Its
  * own hosts can't publish a metadata document (clientOf) or be another client's redirect URI (authorizeRequest), and
  * its own tools don't register themselves. The git credential helper (packages/cli/dev/commands.mjs) is a native
  * client on a loopback port.
@@ -219,7 +219,7 @@ export const APPOS_CLIENTS: Readonly<Record<string, ClientInfo>> = {
   },
   /**
    * An app's own command-line tool (apps/tracelake/cli/file-grant.ts signInToFile): it signs in to one
-   * file with the device grant, so the person approves on appOS's page from any device, and an agent with no browser
+   * file with the device grant, so the person approves on Alto's page from any device, and an agent with no browser
    * or terminal can ask. It names the program and the machine as `device_name`, which the page shows as the CLI's own
    * words.
    */
@@ -234,7 +234,7 @@ export const APPOS_CLIENTS: Readonly<Record<string, ClientInfo>> = {
   },
 };
 
-/** Whether a client may use the device grant (RFC 8628): it says so in its grant types. Only appOS's own CLI does now. */
+/** Whether a client may use the device grant (RFC 8628): it says so in its grant types. Only Alto's own CLI does now. */
 export const takesDeviceGrant = (client: ClientInfo) => client.grant_types.includes(DEVICE_GRANT);
 
 // --- Device authorization (RFC 8628)
@@ -287,8 +287,8 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 export const isLoopback = (u: URL) => u.protocol === "http:" && LOOPBACK.has(u.hostname);
 
 /**
- * A redirect URI a client may register: https, or http on a loopback host; no fragment, no credentials. Only appOS's
- * own clients return to appOS's own hosts (oauth-routes.ts authorizeRequest).
+ * A redirect URI a client may register: https, or http on a loopback host; no fragment, no credentials. Only Alto's
+ * own clients return to Alto's own hosts (oauth-routes.ts authorizeRequest).
  */
 function checkRedirectUri(raw: unknown): string | undefined {
   if (typeof raw !== "string" || raw.length > 2048) return undefined;
@@ -340,9 +340,9 @@ const httpsUrl = (v: unknown) => {
 };
 
 /**
- * Client metadata as appOS keeps it, from a Client ID Metadata Document (kind "cimd", `id` its URL) or a dynamic
- * registration (kind "dcr"). Throws OAuthError for metadata appOS can't use: no redirect URIs, one that is neither
- * https nor loopback, a document whose token endpoint auth method isn't "none" (appOS's clients are public: PKCE is
+ * Client metadata as Alto keeps it, from a Client ID Metadata Document (kind "cimd", `id` its URL) or a dynamic
+ * registration (kind "dcr"). Throws OAuthError for metadata Alto can't use: no redirect URIs, one that is neither
+ * https nor loopback, a document whose token endpoint auth method isn't "none" (Alto's clients are public: PKCE is
  * their proof), or a document whose client_id isn't its own URL.
  */
 export function clientFrom(meta: unknown, kind: "cimd" | "dcr", id: string): ClientInfo {

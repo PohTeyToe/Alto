@@ -5,10 +5,10 @@
 //
 // Who the owner is "in person" (`simon` below): the platform's caller has the role `owner`, with no `via` (an
 // agent's or a CLI's token: cli, mcp, git) and no `host` role (the host's own code acting for an agent: nomOS's
-// `nomos blueprints`). That is a page the owner opened, in appOS or in a host's own shell (nomOS's dashboard). Every
+// `nomos blueprints`). That is a page the owner opened, in Alto or in a host's own shell (nomOS's dashboard). Every
 // other caller with owner or editor is an agent, and may edit, propose, revise, reply and withdraw, never decide.
 //
-//   Signed in, through appOS (the page, an agent's CLI token, a host's own calls):
+//   Signed in, through Alto (the page, an agent's CLI token, a host's own calls):
 //     GET  /blueprints                        { blueprints, waiting, back, removed }: each blueprint (no text); what
 //                                             waits for the owner, oldest first (proposals, and edits he hasn't looked
 //                                             at); what went back to its author with his comment; the removed ones
@@ -52,7 +52,7 @@
 //                                             .review-answered on nom's stream)
 //     /sw/stream, /sw/frames                  the file's state for the page ({ head }, mcp.ts): Statewire over HTTP
 //   An agent names itself with `by`; without it, how it came ("an agent").
-//   Through appOS, for agents: the file's address + /mcp (mcp.ts, the platform hands it to onMcp), which the manifest
+//   Through Alto, for agents: the file's address + /mcp (mcp.ts, the platform hands it to onMcp), which the manifest
 //   declares (alto.mcp).
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite, fileEvents, type FileEvents } from "@alto-os/sdk/statewire";
@@ -120,7 +120,7 @@ export class Blueprints extends DurableObject<Env> {
     this.#reviews = new Reviews(this.#store, run);
   }
 
-  /** The file's name in appOS's Open sheet. */
+  /** The file's name in Alto's Open sheet. */
   title() {
     return "Blueprints";
   }

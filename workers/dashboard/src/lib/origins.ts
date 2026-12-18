@@ -1,23 +1,23 @@
-// Where an installed app runs. An app used to run on its id's own origin, labelForId(its DID), the same in every appOS
+// Where an installed app runs. An app used to run on its id's own origin, labelForId(its DID), the same in every Alto
 // and every site, so the origin named the app to anyone who saw it; then (AUI-844 step 6) on a hash of its id and salt.
-// Now (AUI-856) every page that frames an app gets its own copy, bound to that page's origin, and appOS is one such
-// page: an app it installs runs on labelInSalted(its id, appOS's origin, this install's salt). The same app gets
-// another origin on each install, and only this appOS can tell which app an origin is.
+// Now (AUI-856) every page that frames an app gets its own copy, bound to that page's origin, and Alto is one such
+// page: an app it installs runs on labelInSalted(its id, Alto's origin, this install's salt). The same app gets
+// another origin on each install, and only this Alto can tell which app an origin is.
 //
 // The salt never goes to an app's origin (AUI-874): a boot page's fragment (src/lib/fragment.ts) carries the app's key
 // from it (copyKey, swbn/identity.ts), which the app can read, and which tells it only how to compute its own label. The
-// salt is kept in this appOS's IndexedDB ("meta"), and a copy on the keep origin (KEEP_LABEL), so an appOS that loses
+// salt is kept in this Alto's IndexedDB ("meta"), and a copy on the keep origin (KEEP_LABEL), so an Alto that loses
 // its own storage but not its apps' finds its apps' data again. Salt secrecy is privacy only: what keeps an app from another's data is the boot page's parent check.
 //
 // The sandbox opens neither of those old labels any more (AUI-856's cut), nor a salted label from before AUI-874, which
-// hashed the salt itself, nor one from before AUI-917, which hashed the app's id, appOS's origin and its key in one
+// hashed the salt itself, nor one from before AUI-917, which hashed the app's id, Alto's origin and its key in one
 // step (labelInSalted now hashes them in two, so the app can prove its origin), nor a label of 26 characters, the
 // first half of today's (before AUI-941). An app installed before and not opened since still names one (runsOn
 // missing, or not the label it gets now); bootTarget places it on its new origin before it boots. From the 26-character
 // one, its data comes along (the boot page there moves it, workers/sandbox/src/move.ts); from the older ones it
 // started fresh. placeApp and onOldLabel are the only readers of old labels.
 //
-// Not salted: apps from a URL, on labelIn(their URL, appOS's origin): the sandbox's server proxies their files and
+// Not salted: apps from a URL, on labelIn(their URL, Alto's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
 import { updateApp, type InstalledApp } from "./apps";
 import { db, META, req } from "./db";
@@ -33,7 +33,7 @@ const SALT_KEY = "origin-salt";
 const KEPT_KEY = "origin-salt-kept";
 
 /**
- * Where a newly installed app runs: on its origin for this appOS (labelInSalted, with this install's salt, which the
+ * Where a newly installed app runs: on its origin for this Alto (labelInSalted, with this install's salt, which the
  * first install makes), or for an app that doesn't salt, labelIn(its id, this origin). Never its id's own.
  */
 export async function newPlacement(app: Pick<InstalledApp, "remote" | "bundleId">): Promise<Pick<InstalledApp, "runsOn">> {
@@ -122,7 +122,7 @@ export function getSalt(): Promise<string> {
       if (!(await req((await db()).transaction(META).objectStore(META).get(KEPT_KEY)))) void keepSalt(stored).then(() => markKept(), () => {});
       return stored;
     }
-    // appOS's storage was cleared, or this is a new install: the keep origin may still hold the salt its apps use.
+    // Alto's storage was cleared, or this is a new install: the keep origin may still hold the salt its apps use.
     const fresh = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
     const kept = await keepSalt(fresh).catch(() => undefined);
     const chosen = kept && SALT_RE.test(kept) ? kept : fresh;
@@ -141,7 +141,7 @@ export function getSalt(): Promise<string> {
   return salt;
 }
 
-/** The salt this appOS's IndexedDB holds, if any. */
+/** The salt this Alto's IndexedDB holds, if any. */
 async function storedSalt(): Promise<string | undefined> {
   const stored = (await req((await db()).transaction(META).objectStore(META).get(SALT_KEY))) as unknown;
   return typeof stored === "string" && SALT_RE.test(stored) ? stored : undefined;

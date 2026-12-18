@@ -1,5 +1,5 @@
 /**
- * An answer app code wrote, without the cookies it set. Apps answer at appOS's own origin (the shell's page relays
+ * An answer app code wrote, without the cookies it set. Apps answer at Alto's own origin (the shell's page relays
  * their backends, a file's address reaches them), and a cookie set there is the shell's: one named like the sign-in's
  * would sign the person out, into another account, or into the renewal record (workers/dashboard/renewal.ts). A
  * WebSocket's 101 too: the browser stores the cookies of a handshake's answer. The socket goes along, which

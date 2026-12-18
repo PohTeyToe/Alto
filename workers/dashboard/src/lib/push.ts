@@ -59,8 +59,8 @@ export function takePushPolicy(did: string, policy: PushPolicy | null): void {
 }
 
 /**
- * Where this device stands: no web push here; an iPhone or iPad, which gets it only with appOS on its Home Screen;
- * notifications blocked for appOS in the browser; off; or on, for the account signed in here.
+ * Where this device stands: no web push here; an iPhone or iPad, which gets it only with Alto on its Home Screen;
+ * notifications blocked for Alto in the browser; off; or on, for the account signed in here.
  */
 export type DevicePush = "unsupported" | "home-screen" | "blocked" | "off" | "on";
 
@@ -208,7 +208,7 @@ export async function endPushForSignOut(): Promise<void> {
 /**
  * At start: a subscription this device holds for anyone but who is signed in here now ends (they signed out where it
  * couldn't, or their sign-in ran out). Signed in, the notifications whose notice is gone close, now and each time
- * appOS comes back into view.
+ * Alto comes back into view.
  */
 export async function startPush(): Promise<void> {
   if (!supported()) return;

@@ -1,4 +1,4 @@
-// Live files in the appOS cloud: the wire format and the limits. Pure, so the
+// Live files in the Alto cloud: the wire format and the limits. Pure, so the
 // cloud worker (workers/cloud/livefile.ts) and the shell share one copy.
 //
 // A live file has no owner and no account behind it. Its link is the

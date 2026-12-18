@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// apposd init | start | passwd | devices | revoke: an appOS host on this machine. See README.md.
+// apposd init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -16,22 +16,22 @@ import { openStore } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
 
-const USAGE = `apposd: an appOS host on this machine; each live file runs walled off in a box of its own.
+const USAGE = `apposd: an Alto host on this machine; each live file runs walled off in a box of its own.
 
   apposd init [--name <your name>] [--data <dir>]
-      Makes this host's owner, and asks for the password that approves appOS on it.
+      Makes this host's owner, and asks for the password that approves Alto on it.
       For scripts, pass --name and read the password from stdin with --password-stdin.
   apposd start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
                [--always-on] [--local-network] [--box-memory-mb ${DEFAULT_LIMITS.memoryMb}] [--call-ms ${DEFAULT_LIMITS.callMs}] [--max-boxes 32]
       Serves the host. ${PORT_USAGE}
       --box-memory-mb and --call-ms are each box's limits; start refuses ones Pinboard's sandbox can't use.
-      --origin is the address appOS reaches it at, https on port 443 with no port in it
+      --origin is the address Alto reaches it at, https on port 443 with no port in it
       (https://home-server.example.ts.net). The default is http://localhost:<port>, or http://localhost
-      on port 80, which appOS on this machine can use.
+      on port 80, which Alto on this machine can use.
   apposd passwd [--data <dir>]
-      Changes the password, and signs every appOS shell out of this host.
+      Changes the password, and signs every Alto shell out of this host.
   apposd devices [--data <dir>]
-      Lists the appOS shells signed in to this host.
+      Lists the Alto shells signed in to this host.
   apposd revoke <device> [--data <dir>]
       Signs one of them out: <device> is its id from apposd devices.
 
@@ -105,7 +105,7 @@ async function main(argv: string[]): Promise<number> {
       if (!store.owner()) throw noOwner;
       const devices = store.tokens();
       if (command === "devices") {
-        if (devices.length === 0) console.log("No appOS shell is signed in to this host.");
+        if (devices.length === 0) console.log("No Alto shell is signed in to this host.");
         const day = (t: number) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
         for (const d of devices)
           console.log(`${d.hash.slice(0, DEVICE_ID)}  ${d.clientId}  signed in ${day(d.created)}${d.used ? `, last used ${day(d.used)}` : ""}`);
@@ -141,7 +141,7 @@ async function main(argv: string[]): Promise<number> {
       const hash = await hashPassword(password);
       if (command === "init") {
         const name =
-          suppliedName || (await ask("Your name, as appOS shows this host's account: ")).trim();
+          suppliedName || (await ask("Your name, as Alto shows this host's account: ")).trim();
         if (!name) throw new Usage(`Give a name: ${apposdCommand("init --name <your name>", values.data)}`);
         const created = store.createOwner({
           id: `u_${randomBytes(12).toString("base64url")}`,
@@ -156,7 +156,7 @@ async function main(argv: string[]): Promise<number> {
         store.setOwner({ ...existing!, password: hash });
         store.revokeAllTokens();
         store.endAllSessions();
-        console.log("apposd: the password changed, and every appOS shell and every sign-in on this host's pages was signed out.");
+        console.log("apposd: the password changed, and every Alto shell and every sign-in on this host's pages was signed out.");
       }
     } finally {
       store.close();
@@ -195,7 +195,7 @@ async function main(argv: string[]): Promise<number> {
     const server = await listenFetch({ fetch: host.fetch }, { port, host: values.listen ?? "127.0.0.1" });
     console.error(`[apposd] listening on ${values.listen ?? "127.0.0.1"}:${server.port}, data in ${dataDir}`);
     // The shell checks that the host names itself by the address typed, so only this one adds it.
-    console.error(`[apposd] Add it in appOS (Settings → Accounts → Add account → Custom) as: ${host.origin}`);
+    console.error(`[apposd] Add it in Alto (Settings → Accounts → Add account → Custom) as: ${host.origin}`);
     let closing = false;
     const close = async () => {
       if (closing) return;
@@ -231,7 +231,7 @@ async function readPassword(fromStdin: boolean): Promise<string> {
     return password;
   }
   if (!process.stdin.isTTY) throw new Usage("No terminal to ask for a password on: pass --password-stdin and pipe it in.");
-  const first = await ask("Password that approves appOS here: ", true);
+  const first = await ask("Password that approves Alto here: ", true);
   if (first.length < MIN_PASSWORD) throw new Usage(`A password is at least ${MIN_PASSWORD} characters.`);
   const again = await ask("The same password again: ", true);
   if (first !== again) throw new Usage("The passwords differ.");

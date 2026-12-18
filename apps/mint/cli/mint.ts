@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // mint: your own app store, from a terminal (apps/mint, workers/cloud/mint.ts).
 //
-//   mint login                         sign in to appOS (a device login: a link and a code to approve)
+//   mint login                         sign in to Alto (a device login: a link and a code to approve)
 //   mint store [<name>]                your store; with a name, make it (one each; the name can't change later)
 //   mint deploy [<dir|file>] [--app <name>] [--note "<text>"] [--store <name>]
 //                                      deploy a build: a .wbn, a folder's dist/app.wbn, or a built folder
-//                                      (its dist/, else itself), packed here. Prints its link, which opens it in appOS.
+//                                      (its dist/, else itself), packed here. Prints its link, which opens it in Alto.
 //                                      --app defaults to the folder's package.json name; --store makes your store
 //                                      on your first deploy.
 //   mint apps                          your apps and what each runs in production
@@ -37,9 +37,9 @@
 //
 // Add --json to any of them for the cloud's answer as it is.
 //
-// The sign-in is the appOS CLI's (packages/cli/src/auth.ts): a device login with appOS, kept in
+// The sign-in is the Alto CLI's (packages/cli/src/auth.ts): a device login with Alto, kept in
 // ~/.config/aui/credentials, so a machine whose Board CLI is signed in is signed in here too. Mint never hands out a
-// signing key: it holds each app's and signs every build itself. MINT_HOST points it at another appOS (a dev server's); MINT_TOKEN, an accounts access token for it,
+// signing key: it holds each app's and signs every build itself. MINT_HOST points it at another Alto (a dev server's); MINT_TOKEN, an accounts access token for it,
 // stands in for the sign-in (a CI job's).
 //
 // Built into one file with `pnpm exec vite build -c apps/mint/cli/vite.config.ts`: dist/mint.mjs. The app publishes it beside its DID

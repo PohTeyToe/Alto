@@ -1,4 +1,4 @@
-// The host's own sign-in (appOS spec 08-live-workers.md, "Other hosts"): apposd is its own OAuth authorization server.
+// The host's own sign-in (Alto spec 08-live-workers.md, "Other hosts"): apposd is its own OAuth authorization server.
 // A shell is a public client whose client_id is the URL of its metadata document; the owner approves it here with
 // their password, and the shell trades the code (PKCE S256) for an opaque host token bound to its DPoP key.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -69,7 +69,7 @@ export function createSignIn(options: SignInOptions) {
   const { store, origin, replay } = options;
   const now = options.now ?? Date.now;
   const lookup = options.lookup ?? systemLookup;
-  // A shell served from this machine (appOS's dashboard in dev) is a client only while the host is too.
+  // A shell served from this machine (Alto's dashboard in dev) is a client only while the host is too.
   const devHost = isLoopback(new URL(origin).hostname);
   const clients = new Map<string, { client: Client; at: number }>();
   let fetching = 0;
@@ -216,7 +216,7 @@ export function createSignIn(options: SignInOptions) {
     const form = new URLSearchParams(await readCapped(request, 16 * 1024));
     const id = form.get("request") ?? "";
     const p = unseal(id);
-    if (!p) return page(400, errorPage("This sign-in expired. Start again from appOS."));
+    if (!p) return page(400, errorPage("This sign-in expired. Start again from Alto."));
     if (form.get("decision") === "deny") return back(p.redirectUri, { error: "access_denied", state: p.state });
     const owner = store.owner();
     if (!owner) return page(503, errorPage("This host has no owner yet. Run apposd init on it."));
@@ -326,11 +326,11 @@ export function createSignIn(options: SignInOptions) {
     const refuse = (status: number, error: string, message: string) =>
       Response.json({ error, message }, { status, headers: { ...cors(), ...(status === 401 ? { "www-authenticate": `DPoP error="${error}"` } : {}) } });
     const m = /^DPoP ([A-Za-z0-9_-]{32,256})$/.exec(request.headers.get("authorization") ?? "");
-    if (!m) return refuse(401, "invalid_token", "Sign in to this host from appOS (Manage accounts).");
+    if (!m) return refuse(401, "invalid_token", "Sign in to this host from Alto (Manage accounts).");
     const accessToken = m[1]!;
     const hash = await sha256(accessToken);
     const row = store.token(hash);
-    if (!row) return refuse(401, "invalid_token", "This host no longer takes this sign-in. Sign in to it again from appOS.");
+    if (!row) return refuse(401, "invalid_token", "This host no longer takes this sign-in. Sign in to it again from Alto.");
     const path = new URL(request.url).pathname;
     const jkt = await dpopKey(
       { proof: request.headers.get("dpop"), method: request.method, url: `${origin}${path}`, accessToken, jkt: row.jkt, now: now() },
@@ -457,7 +457,7 @@ function shell(title: string, inner: string): string {
 
 function approvePage(id: string, client: { name: string; origin: string }, owner: string, error?: string): string {
   return shell(
-    "Approve appOS · apposd",
+    "Approve Alto · apposd",
     `<p class="label">apposd / Sign in</p>
     <h1>Run apps on this machine?</h1>
     <p><b>${escape(client.name)}</b> (${escape(client.origin)}) wants to run apps on this machine as <b>${escape(owner)}</b>. Each app's files run walled off from this machine and from each other.</p>
@@ -479,7 +479,7 @@ function loginPage(to: string, owner: string, error?: string): string {
     "Sign in · apposd",
     `<p class="label">apposd / Sign in</p>
     <h1>Sign in to this host.</h1>
-    <p>As <b>${escape(owner)}</b>, so the apps you open in appOS get their own short tokens from here.</p>
+    <p>As <b>${escape(owner)}</b>, so the apps you open in Alto get their own short tokens from here.</p>
     <form method="post" action="/login">
       <input type="hidden" name="return" value="${escape(to)}">
       <label for="password">The host's password</label>

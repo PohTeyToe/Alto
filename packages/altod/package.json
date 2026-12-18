@@ -2,7 +2,7 @@
   "name": "apposd",
   "version": "0.0.0",
   "private": true,
-  "description": "An appOS host for your own machine, macOS or Linux: each LiveWorker file runs in its own walled box.",
+  "description": "An Alto host for your own machine, macOS or Linux: each LiveWorker file runs in its own walled box.",
   "type": "module",
   "bin": {
     "apposd": "./src/cli.ts"

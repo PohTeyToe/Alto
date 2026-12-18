@@ -1,4 +1,4 @@
-// The person's connections in their appOS account (workers/cloud/connections-account.ts, apps/examples/gallery/docs/01-spec/10-connections.md), as the
+// The person's connections in their Alto account (workers/cloud/connections-account.ts, apps/examples/gallery/docs/01-spec/10-connections.md), as the
 // shell reaches them. Every credential stays in the cloud; the shell starts a sign-in, finishes it with the code the
 // service sends back, takes a key in its own dialog, and relays an app frame's calls (POST
 // /api/cloud/connections/call) with what the app's signed manifest declares.
@@ -6,7 +6,7 @@
 // - A provider's (GitHub, apps/examples/gallery/docs/01-spec/09-github.md; an Atmosphere account, apps/examples/gallery/docs/01-spec/11-atproto.md): connected once in
 //   Settings. Each app's decision is a grant like AI's (src/lib/permissions.ts), kept in the account so every device
 //   and the app's LiveWorkers follow it.
-// - Custom connections: a server the person chose, added in appOS's own dialog (ConnectionDialog) when an app asks
+// - Custom connections: a server the person chose, added in Alto's own dialog (ConnectionDialog) when an app asks
 //   (alto.connections.add), removed in Settings.
 import { authorLine, type PublisherOf } from "./publisher";
 import { shownName } from "./shown-name";
@@ -90,7 +90,7 @@ export async function finishConnect(provider: ProviderCapability, code: string, 
   return login;
 }
 
-/** Disconnect: the provider ends appOS's authorization, and the account forgets the token. */
+/** Disconnect: the provider ends Alto's authorization, and the account forgets the token. */
 export async function disconnect(provider: ProviderCapability): Promise<void> {
   const res = await call(`/${provider}`, { method: "DELETE" });
   if (!res.ok) throw await failure(res);
@@ -124,7 +124,7 @@ export function takePolicy(provider: ProviderCapability, did: string, policy: Co
   });
 }
 
-/** One call of an app frame's through connection `id`, made by the cloud as the user. Throws ConnectionError when appOS won't make it. */
+/** One call of an app frame's through connection `id`, made by the cloud as the user. Throws ConnectionError when Alto won't make it. */
 export async function connectionCall(did: string, declared: ConnectionsInfo | undefined, id: string, request: unknown): Promise<ConnectionAnswer> {
   if (!(await signedIn())) throw new ConnectionError("not-connected", "Sign in to Alto first.");
   return post<ConnectionAnswer>("/call", { app: did, declared: declared ?? {}, id, request });
@@ -144,7 +144,7 @@ export async function removeConnection(id: string, app?: string): Promise<boolea
   return ((await res.json()) as { removed: boolean }).removed;
 }
 
-// --- Adding a custom connection: appOS's own dialog (ConnectionDialog in src/components/PermissionPrompts.tsx).
+// --- Adding a custom connection: Alto's own dialog (ConnectionDialog in src/components/PermissionPrompts.tsx).
 
 /** What a custom connection is added for: the app, and the file whose LiveWorker is to use it, if one. */
 interface AddTarget {
@@ -159,7 +159,7 @@ export interface ConnectionPrompt {
   appName: string;
   icon?: string;
   appKey: string;
-  /** Who the app is by, as appOS checked it (publisher.ts authorLine). */
+  /** Who the app is by, as Alto checked it (publisher.ts authorLine). */
   publisher: string;
   /** The server's host, from the address as the cloud will bind it (parseCustomUrl): where the key or sign-in goes. */
   host: string;
@@ -185,7 +185,7 @@ export function answerConnectionPrompt(id: number, added: { id: string } | undef
 }
 
 /**
- * alto.connections.add: asks the person, in appOS's own dialog, to connect `app` to the server at `target.url`. The
+ * alto.connections.add: asks the person, in Alto's own dialog, to connect `app` to the server at `target.url`. The
  * key they type, or the sign-in they make at the server, goes to the cloud from the dialog; the app gets the new
  * connection's id, or "denied". Null: not asked, as `mayAsk` said, or refused unseen (shell-actions.ts answerAddPrompt).
  */

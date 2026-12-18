@@ -1,7 +1,7 @@
 // Tracelake's LiveWorker (alto.actors.Tracelake): one file of coding agents' sessions, each kept as its raw files
-// (store.ts: a blob per file, the index in the LiveWorker's SQLite). Its doors, all through appOS, signed in:
+// (store.ts: a blob per file, the index in the LiveWorker's SQLite). Its doors, all through Alto, signed in:
 //
-//   The CLI (cli/tracelake.ts), on the file's CLI URL with the appOS CLI's sign-in:
+//   The CLI (cli/tracelake.ts), on the file's CLI URL with the Alto CLI's sign-in:
 //     GET  /api/files?machine=<m>                 what the file holds from that machine: { files: Held[], dropped,
 //                                                 stored, blobs }; dropped: its deleted sessions ({ agent, session })
 //     POST /api/append?machine&agent&path&offset  one zstd frame of a file's bytes past `offset` (owner, editor);

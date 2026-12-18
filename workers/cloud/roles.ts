@@ -7,7 +7,7 @@
 // env.alto.caller().serving. The shell's own AI calls for an app's page name that app, as they did before roles; the
 // sign-in work's origin proof is what will prove a page's app (the federation notes).
 //
-// AI gateway: with no holder, appOS's built-in gateway serves the call (workers/cloud/ai.ts, the person's key in
+// AI gateway: with no holder, Alto's built-in gateway serves the call (workers/cloud/ai.ts, the person's key in
 // AiAccount, as before). With one, the host still asks AiAccount whether the person allowed the calling app AI at all
 // (the same grant and prompt), then sends the call to the holder in the gateway's wire protocol, which keeps its own
 // keys and spend.
@@ -27,7 +27,7 @@ export function rolesOf(exports: any, user: string): Promise<RolesState> {
 
 /**
  * Settings' PUT /roles { role, app } (app null: the built-in one): `app` must be a DID whose newest build in the cloud
- * declares the role (alto.roles), and one appOS lists for the role (mayHoldRole). Answers the roles after, or a
+ * declares the role (alto.roles), and one Alto lists for the role (mayHoldRole). Answers the roles after, or a
  * refusal.
  */
 export async function pickHolder(exports: any, user: string, role: unknown, app: unknown): Promise<RolesState | Response> {
@@ -96,7 +96,7 @@ const refusal = (r: GatewayRefusal) =>
 
 /**
  * One AI call of `caller`'s for `user`, served by their AI gateway app when one holds the role; undefined when none
- * does, and appOS's built-in gateway serves it. `request`: the call in the gateway's wire protocol (its model and
+ * does, and Alto's built-in gateway serves it. `request`: the call in the gateway's wire protocol (its model and
  * streaming headers, its JSON body), read here up to MAX_AI_REQUEST. `grant`: the person's AI grant for the caller
  * (AiAccount), checked first, a refusal in the gateway's shape.
  */

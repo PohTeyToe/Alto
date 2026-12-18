@@ -1,4 +1,4 @@
-// appOS as an installed app: the dashboard's service worker (workers/dashboard/src/sw.js,
+// Alto as an installed app: the dashboard's service worker (workers/dashboard/src/sw.js,
 // production builds only), its updates (applied once every tab agrees: at once when nothing is in use or running,
 // else when the page is hidden and its work done),
 // and the install affordances (beforeinstallprompt on Chromium, a Share-sheet hint on iOS Safari).
@@ -14,7 +14,7 @@ interface BeforeInstallPromptEvent extends Event {
 interface PwaState {
   /** A new version is installed and waiting for a reload. */
   updateReady: boolean;
-  /** Chromium's install prompt, saved for the "Install appOS" button. */
+  /** Chromium's install prompt, saved for the "Install Alto" button. */
   canInstall: boolean;
 }
 
@@ -117,7 +117,7 @@ async function register() {
       if (sw !== watched || sw.state !== "installed") return;
       if (runs) return current(sw);
       pending(sw);
-      // A tab left open keeps no old appOS: the update applies at once when nothing is in use, else when the page is
+      // A tab left open keeps no old Alto: the update applies at once when nothing is in use, else when the page is
       // next hidden, with "Update available · Reload" meanwhile. Open apps come back (tabs are kept) and relaunch.
       applyWhenQuiet();
     };
@@ -132,7 +132,7 @@ async function register() {
   watch(reg.waiting);
   watch(reg.installing);
   reg.addEventListener("updatefound", () => watch(reg.installing));
-  // Check for a new deploy when appOS comes back to the front, and hourly.
+  // Check for a new deploy when Alto comes back to the front, and hourly.
   const update = () => void reg.update().catch(() => {});
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") update();
@@ -402,7 +402,7 @@ interface LaunchParams {
   files: { getFile(): Promise<File> }[];
 }
 
-/** Bundle files opened with appOS (file_handlers in the manifest, Chromium
+/** Bundle files opened with Alto (file_handlers in the manifest, Chromium
  * installed apps): hands them to `install`, the drop-to-install path. */
 export function consumeLaunchQueue(install: (files: File[]) => void) {
   const queue = (window as Window & {

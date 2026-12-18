@@ -49,10 +49,10 @@ const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default:
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
 const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Agents })));
 
-// appOS Desktop is gone (Dec 12, 2026), but installed copies still open this page and hand it a bridge to the Mac (a
+// Alto Desktop is gone (Dec 12, 2026), but installed copies still open this page and hand it a bridge to the Mac (a
 // shell among it). The page never uses one: in Desktop it says so and starts nothing, no app loads, so a stale
-// Desktop.app gives no page of appOS a way in. Only Desktop's own bridge says so: other Electron apps (nomOS.app, Slack,
-// editors' webviews) run appOS as any browser.
+// Desktop.app gives no page of Alto a way in. Only Desktop's own bridge says so: other Electron apps (nomOS.app, Slack,
+// editors' webviews) run Alto as any browser.
 const isApposDesktop = () => "apposDesktop" in window;
 
 if (isApposDesktop()) {
@@ -98,7 +98,7 @@ function start() {
           <Suspense fallback={null}>
             <Routes>
               {/* Sign-ins' ways back and the consent pages stay on an origin the shell moved from (worker.ts STAYS): list a new one there. */}
-              {/* appOS's consent page for agents: no shell around it either. */}
+              {/* Alto's consent page for agents: no shell around it either. */}
               <Route path="oauth/authorize" element={<Authorize />} />
               <Route path="oauth/device" element={<Authorize device />} />
               {/* Where a custom connection's server sends its sign-in window back (src/lib/connections-account.ts): no shell around it. */}

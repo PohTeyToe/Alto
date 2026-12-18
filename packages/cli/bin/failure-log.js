@@ -2,7 +2,7 @@
 // cases), mint's from the repository (its own files are anywhere in it): one line each, its time, the command's name (its first words, never its arguments or values) and what
 // happened: the exit code, or a crash's error class and the file it came from. Never throws.
 //
-// appOS's CLIs share one exit-code rule: 0 done, 1 failed (logged), 2 the caller's mistake (a usage error, signed out:
+// Alto's CLIs share one exit-code rule: 0 done, 1 failed (logged), 2 the caller's mistake (a usage error, signed out:
 // not logged). pnpm land (packages/land) writes its failed lands to land-failures.log the same way.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";

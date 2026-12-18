@@ -1,6 +1,6 @@
 # @alto-os/sdk
 
-The app side of appOS: the SDK an app's page imports, and the build tools
+The app side of Alto: the SDK an app's page imports, and the build tools
 that make the app a bundle. A website that runs apps imports the host side,
 [`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host).
 
@@ -13,9 +13,9 @@ console.log(await model.prompt("Hello"));
 
 `alto.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).
 
-appOS shows an app once its page has first painted. An app that paints before
+Alto shows an app once its page has first painted. An app that paints before
 it looks ready holds it off: `const show = alto.delayShow()` as it starts,
-then `show()` once it's ready (appOS waits a few seconds at most).
+then `show()` once it's ready (Alto waits a few seconds at most).
 
 ## Keeping data
 
@@ -23,7 +23,7 @@ An app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an
 ephemeral cache. Safari and the iPhone app wipe it every time they quit, and
 every browser keeps it apart for each site the app is embedded in. Real data
 goes in files or the app's backend: a LiveWorker (`alto.actors`; open the
-file's with `alto.liveWorkers.open(file.actor)`), on the host appOS picks for
+file's with `alto.liveWorkers.open(file.actor)`), on the host Alto picks for
 the person. Keep only what can be rebuilt from there (a view setting, a copy
 for speed) in the frame. A secret a person gives the app goes to its backend,
 sealed with `env.alto.sealKey()`.
@@ -55,9 +55,9 @@ for an app with no file yet; with a file, App info asks that file's server.
 missing or malformed, and say what is wrong, but never compare it with the
 server: write it from the server's answers in your build, not by hand.
 
-Callers are the people appOS verified (`this.caller.auth`, their roles in
+Callers are the people Alto verified (`this.caller.auth`, their roles in
 `this.caller.claims`; `canWrite(this)` for an owner or editor), and a page
-attaches only from appOS's own pages.
+attaches only from Alto's own pages.
 
 ## Making the bundle
 
@@ -91,7 +91,7 @@ What stays out:
   (a nested one for its own folder, as git reads them). A built file the
   `.gitignore` names stays out too: pack the build's own folder instead.
 
-appOS requires a web app manifest: the one `index.html` links, else
+Alto requires a web app manifest: the one `index.html` links, else
 `manifest.webmanifest` or `manifest.json`. A folder with none gets a default
 `manifest.webmanifest` in the bundle (not on disk), and `alto-sdk pack` says so:
 named for the page's `<title>`, else package.json's `name`, with its
@@ -112,13 +112,13 @@ storage, on every change; use a stable name if the app keeps data.
 A Vite app can pack itself instead: `appos()` from `@alto-os/sdk/vite`
 has `vite build` write the app into `node_modules/.appos/dist/` and packs it
 into `out`, relative to the app's Vite root (default `dist/app.wbn`, in
-`build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web
+`build.outDir`, `[hash]` as above): `dist/` holds only the bundle. Alto requires a web
 app manifest, which it finds as the web does, by `index.html`'s
 `<link rel="manifest">`. When the page links none, `appos()` adds the link: to
 `public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to
 a `manifest.webmanifest` named for the page's `<title>`, else
 `package.json`'s `name` (without its scope), with `start_url` `/`, which the
-build writes and `vite` dev serves. With no icon in it, appOS uses the page's
+build writes and `vite` dev serves. With no icon in it, Alto uses the page's
 `<link rel="icon">` or `/favicon.*`. The page's own link always wins;
 `appos({ manifest: false })` adds nothing.
 
@@ -141,11 +141,11 @@ An app with a server names it, as `withAppOS` finds a Next app's route handlers:
 `{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);
 `routes` are the paths it answers, Next-style. `vite build` bundles it into
 `_appos/server.js`, declares it as the manifest's `alto.server`, and puts a
-small script first in the page. In appOS the app's requests to those paths
-go to its server in the appOS cloud, and only there: signed out they answer
-401 `{ "error": "sign-in-required" }` (appOS shows "Sign in to use this app"),
+small script first in the page. In Alto the app's requests to those paths
+go to its server in the Alto cloud, and only there: signed out they answer
+401 `{ "error": "sign-in-required" }` (Alto shows "Sign in to use this app"),
 and with the cloud unreachable 503 `{ "error": "cloud-unavailable" }`. Only
-with no appOS shell (the page in a tab of its own, or embedded in a site with
+with no Alto shell (the page in a tab of its own, or embedded in a site with
 appos-host) does the same module run in the app's page. Like every
 file of a bundle, the server's code is public: secrets go in `alto secrets`,
 which its LiveWorkers get as `env` too (a Next app's `.env` files, else the
@@ -153,10 +153,10 @@ app's `.env` or `--env <file>`).
 
 ## The APIs an app uses
 
-An app's manifest lists the appOS APIs it may use in `alto.apis`. The list is
+An app's manifest lists the Alto APIs it may use in `alto.apis`. The list is
 a ceiling, not a grant: a call to an API it doesn't list fails at once with a
 `CloudError` of code `"not-declared"`, whose message names the entry to add,
-and appOS asks the person nothing.
+and Alto asks the person nothing.
 
 ```json
 { "name": "Riff", "alto": { "apis": ["ai", "microphone", "files"] } }
@@ -166,10 +166,10 @@ and appOS asks the person nothing.
 | --- | --- | --- |
 | `"ai"` | `alto.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |
 | `"microphone"` | `alto.voice.transcribe` | the first time it listens |
-| `"notifications"` | pushing the notices its LiveWorkers send with `env.alto.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.alto.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |
+| `"notifications"` | pushing the notices its LiveWorkers send with `env.alto.notify` to the person's devices, even with Alto closed (without it they stay in Alto's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.alto.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |
 | `"files"` | `alto.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |
-| `"install"` | `alto.install` | appOS's install prompt, as before |
-| `"sign-in"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |
+| `"install"` | `alto.install` | Alto's install prompt, as before |
+| `"sign-in"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: Alto asks first, naming the app and the file |
 
 What has a field of its own is declared there, as before: `alto.network`
 (what its server and LiveWorkers may fetch), `alto.actors` (LiveWorkers, and
@@ -179,7 +179,7 @@ sharing their files), `alto.server`, `alto.connections`, `alto.storage`,
 (`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,
 `openSettings`, `openExternal`, `embed` and `embedFile`.
 
-A manifest without `alto.apis` is from before it: appOS leaves every API open
+A manifest without `alto.apis` is from before it: Alto leaves every API open
 to it except `"notifications"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add
 each API the app's code calls (`appos()` reads every module the build reads,
 `withAppOS` the app's own source files), keep what it lists, and say what they
@@ -188,7 +188,7 @@ APIs. A call the build can't see (through a package `withAppOS` doesn't read,
 say) fails with `"not-declared"`: add the entry it names.
 
 A Next.js app (16.2+) packs itself with the adapter in `@alto-os/sdk/next`:
-wrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in
+wrap next.config in `withAppOS`, and `next build` writes the app as an Alto app in
 `.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path
 `out` names (relative to that folder, `[hash]` as above). `manifest: false` works as
 in `appos()`: the build then fails when no page links a manifest. `next dev` is
@@ -196,7 +196,7 @@ untouched. Nothing else to install: the adapter bundles route handlers with
 `esbuild-wasm`, a dependency with no install script.
 
 A build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `alto pack`
-does, or a site that embeds the app and builds it for appOS) is only for appOS:
+does, or a site that embeds the app and builds it for Alto) is only for Alto:
 it writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,
 so the two can run at the same time. It checks its own types with
 `node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it
@@ -220,7 +220,7 @@ host side, now `@alto-os/host`.
 
 ## Developing it
 
-In the appOS repo, apps import this package's source (`exports`); npm gets
+In the Alto repo, apps import this package's source (`exports`); npm gets
 `dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).
 `pnpm client:build` writes it, and nothing in git holds it. A 0.0.x patch bump
 of its package.json on main publishes it; any other version needs a manual run

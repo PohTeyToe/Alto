@@ -56,7 +56,7 @@ import { onShellHost } from "../../../../packages/sdk/src/dbat";
 import { hostSignIn } from "./sign-in-start";
 
 /**
- * Whose an app's device key is here (kept.ts keepKey): the person signed in to appOS, "" on a shell with no one
+ * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
  * signed in; null while the sign-in can't be read (the page then keeps its own and tells the shell nothing).
  */
 async function keyOwner(): Promise<string | null> {
@@ -275,21 +275,21 @@ async function cloudRequest(
       return {};
     }
     case "appos:open-web": {
-      // alto.requestOpenWeb(): appOS's own prompt opens this frame's file to the open web.
+      // alto.requestOpenWeb(): Alto's own prompt opens this frame's file to the open web.
       const actor = liveFile?.actor;
       if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the Alto cloud open to the web.");
       const title = (await getLiveFile(liveFile.id))?.title || current.name;
       return { ...(await requestOpenWeb(current, actor, title)) };
     }
     case "appos:install": {
-      // alto.install(bundle): appOS's own prompt, then the app installs and opens in a tab (src/lib/app-install.ts).
+      // alto.install(bundle): Alto's own prompt, then the app installs and opens in a tab (src/lib/app-install.ts).
       const installed = await requestInstall(current, msg.bundle);
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: await openApp(installed.id) }));
       return { app: { name: installed.name, did: installed.bundleId } };
     }
     case "appos:storage": {
       // alto.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
-      // allows it in appOS's own prompt.
+      // allows it in Alto's own prompt.
       const actor = liveFile?.actor;
       if (!actor) throw new CloudError("no-file", "This page runs no file to give room to.");
       const title = (await getLiveFile(liveFile.id))?.title || current.name;
@@ -489,7 +489,7 @@ async function stopFrames(appId: string): Promise<void> {
 async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">, mark?: (step: EraseMark) => void): Promise<void> {
   mark?.("stop");
   await stopFrames(app.id);
-  // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this appOS's copy of the
+  // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this Alto's copy of the
   // app it names. On its erase page (workers/sandbox/src/erase-page.ts), not its boot page: the service worker never
   // answers that page, so a copy whose worker or boot page is broken still goes.
   const { url } = await bootTarget(app, ERASE_PATH);
@@ -632,7 +632,7 @@ function takeOpenStart() {
 }
 
 /**
- * How appOS shows another app's page in `app`'s frame (embeds.ts): an app installed here, launched in a frame of its
+ * How Alto shows another app's page in `app`'s frame (embeds.ts): an app installed here, launched in a frame of its
  * own with its grants, on the app's file the person opened last here (none: the page runs without one; never a new
  * one). A file (alto.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
  * that opens it, as opening the address gets that app (ShareOpen's appForLink); it runs on this device's live file for
@@ -1285,7 +1285,7 @@ export function launch(
         //   fetch { id, request }   the connection's { answer }. For a provider ("github", "atproto") the permission
         //                           prompt runs on the first call, and Connect when there is none.
         //   list                    { connections }: what fetch takes now
-        //   add { url, label?, liveWorker? }   appOS's own dialog; { connection: { id } }, or "denied"
+        //   add { url, label?, liveWorker? }   Alto's own dialog; { connection: { id } }, or "denied"
         //   remove { id }           one this app added; { removed }
         const msg = event.data as { id?: unknown; op?: unknown; connection?: unknown; request?: unknown; url?: unknown; label?: unknown; liveWorker?: unknown };
         const reply = (body: Record<string, unknown>) => post({ type: `${data.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
@@ -1359,7 +1359,7 @@ export function launch(
         const msg = event.data as { id?: unknown; cap?: unknown; request?: unknown };
         const reply = (body: Record<string, unknown>) =>
           post({ type: "appos:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
-        // Notifications are appOS's to ask about (as the app opens, or from its notice in the avatar's menu): the frame
+        // Notifications are Alto's to ask about (as the app opens, or from its notice in the avatar's menu): the frame
         // can neither ask nor read them.
         if (!isCapability(msg.cap) || msg.cap === "notifications") {
           reply({ error: "bad-request", message: "Unknown capability." });
@@ -1372,9 +1372,9 @@ export function launch(
           reply({ error: "not-declared", message: notDeclared(msg.cap as Api) });
           break;
         }
-        // A provider only for an app whose signed manifest declares it, signed in to appOS.
+        // A provider only for an app whose signed manifest declares it, signed in to Alto.
         const noProvider = isProvider(msg.cap) && (!a.connections?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
-        // The clipboard only for an app whose manifest declares it, in a frame appOS can relaunch for it.
+        // The clipboard only for an app whose manifest declares it, in a frame Alto can relaunch for it.
         const noClipboard = msg.cap === "clipboard" && (!a.permissions?.includes("clipboard-read") || !onRestart);
         // The local network only for an app whose manifest declares it, also asked about as it opens (AppView).
         const noNetwork = msg.cap === "local-network" && (!a.permissions?.includes("local-network") || !onRestart);
@@ -1483,7 +1483,7 @@ export function launch(
           post({ type: "appos:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in starts only at the file's own host, at /dbcr/<the app's DID>/start." });
           break;
         }
-        // appOS's own question, in the shell's own dialog (PermissionPrompts), naming the app and the file the sign-in is
+        // Alto's own question, in the shell's own dialog (PermissionPrompts), naming the app and the file the sign-in is
         // for, on its host, as the connection dialog names it. Continue's own click takes the tab there.
         const forFile = async () => {
           if (!liveFile) return undefined;

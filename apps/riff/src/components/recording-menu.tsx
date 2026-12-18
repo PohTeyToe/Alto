@@ -11,8 +11,8 @@ import {
 } from "appos-ui";
 
 /**
- * What Riff's session sidebar did, now that recordings are appOS files: a new recording is a new file (it opens in
- * its own tab and shows on Home), and the list, renaming and deleting are appOS's.
+ * What Riff's session sidebar did, now that recordings are Alto files: a new recording is a new file (it opens in
+ * its own tab and shows on Home), and the list, renaming and deleting are Alto's.
  */
 export function RecordingMenu({
   onNew,

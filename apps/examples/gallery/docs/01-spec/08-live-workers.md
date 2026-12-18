@@ -71,7 +71,7 @@ A host other than the cloud is its own OAuth authorization server. Any shell con
   ```json
   {
     "client_id": "https://appos.example/oauth-client.json",
-    "client_name": "appOS",
+    "client_name": "Alto",
     "client_uri": "https://appos.example",
     "redirect_uris": ["https://appos.example/accounts"],
     "token_endpoint_auth_method": "none",
@@ -255,8 +255,8 @@ const line = await alto.cliLine("tracelake", ["login", address]);
 ## Share
 
 ```js
-await alto.share(id); // appOS's Share sheet for the file
-await alto.liveWorkers.revoke(id, appOSId);
+await alto.share(id); // Alto's Share sheet for the file
+await alto.liveWorkers.revoke(id, altoId);
 
 const board = await alto.liveWorkers.launched(); // opened from a link: joined, with its role
 const stop = alto.onAccess(({ actor, role }) => (role === null ? closeFile(actor) : setReadOnly(actor, role === "viewer")));

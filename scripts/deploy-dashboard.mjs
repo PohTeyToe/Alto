@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deploys appOS's dashboard Worker, appos (workers/dashboard/wrangler.jsonc; app-os is a redirect, workers/app-os/).
+// Deploys Alto's dashboard Worker, appos (workers/dashboard/wrangler.jsonc; app-os is a redirect, workers/app-os/).
 //   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy
 //   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version, not live, its id in <dir>
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release

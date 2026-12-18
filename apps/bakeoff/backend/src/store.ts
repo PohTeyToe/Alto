@@ -12,7 +12,7 @@
 // https URL, a ref and a folder in it), or an ended run's files. The agent gets the prompt on top of them.
 //
 // A craft run (build 11, craft.ts) is Craft Anything rebuilding a target from the prompt: it keeps its job, where it
-// runs (a runner of the owner's, or appOS's in the cloud) and its progress: Craft Anything's steps, questions and
+// runs (a runner of the owner's, or Alto's in the cloud) and its progress: Craft Anything's steps, questions and
 // checks.
 import type { Craft, Place, Progress } from "./craft.ts";
 
@@ -45,7 +45,7 @@ type Status = "queued" | "running" | "done" | "failed";
 
 /**
  * What a run does: build, an agent on a prompt in an empty repository; base, the same from a base's files (RunBase); convert, an agent that makes another run's
- * output an appOS app (the run's Play), which the runner then packs and signs with a key made for it alone; or craft,
+ * output an Alto app (the run's Play), which the runner then packs and signs with a key made for it alone; or craft,
  * Craft Anything rebuilding a target (craft.ts), whose app the runner packs and signs the same way.
  */
 export type Kind = "build" | "base" | "convert" | "craft";
@@ -73,7 +73,7 @@ interface App {
   did: string;
   size: number;
 }
-/** The blob's name keeps the extension signed bundles had before appOS bundles (AUI-846): the runs kept since have it. */
+/** The blob's name keeps the extension signed bundles had before Alto bundles (AUI-846): the runs kept since have it. */
 export const appKey = (id: number) => `run-${id}.swbn`;
 
 /** A run as the list shows it. */
@@ -205,7 +205,7 @@ export const LIMITS = {
   commits: 200,
   subject: 300,
   error: 2_000,
-  /** A convert run's bundle, in bytes: the appOS cloud's own cap on a bundle. */
+  /** A convert run's bundle, in bytes: the Alto cloud's own cap on a bundle. */
   app: 32 * 1024 * 1024,
   /** A part of it, base64, under the 1 MB request cap. */
   appPart: 700 * 1024,
@@ -225,19 +225,19 @@ export const LIMITS = {
   runs: 100,
 } as const;
 
-/** What a convert run's agent is told. The runner gives it the run's files as its repository and appOS's kit at /appos. */
+/** What a convert run's agent is told. The runner gives it the run's files as its repository and Alto's kit at /appos. */
 export const convertPrompt = (from: Run) => `This repository holds what a coding agent built in Bakeoff run ${from.id}, from this prompt:
 
 ${from.prompt.split("\n").map((l) => `> ${l}`).join("\n")}
 
-Make it an appOS app that someone can install and use, with nothing else to set up. /appos/README.md says how, in two steps: a web app manifest, then \`npx vite build\` with \`appos()\` from \`@alto-os/sdk/vite\` (the SDK, on npm), which builds the page and the LiveWorker and packs them. Install what it names from npm; don't copy appOS's code into the repository.
+Make it an Alto app that someone can install and use, with nothing else to set up. /appos/README.md says how, in two steps: a web app manifest, then \`npx vite build\` with \`appos()\` from \`@alto-os/sdk/vite\` (the SDK, on npm), which builds the page and the LiveWorker and packs them. Install what it names from npm; don't copy Alto's code into the repository.
 
 1. The page stays a static site.
 2. What has to be kept or shared on a server (a Node or Statewire server, an API, a database) becomes the app's LiveWorker: name its source in the manifest's appos.actors. A Statewire host moves onto statewireFile from @alto-os/sdk/statewire, as /appos/examples/baseline does.
 3. Leave appos.network, appos.did and appos.update out of the manifest: Bakeoff signs the app with a key of its own.
 4. Build it with \`npx vite build\`.
 
-Don't sign or publish it: when you end, Bakeoff takes the build, signs it with a key made for this run alone and keeps it with the run, where it can be played. The npm registry is reachable; appOS isn't. Commit your work.`;
+Don't sign or publish it: when you end, Bakeoff takes the build, signs it with a key made for this run alone and keeps it with the run, where it can be played. The npm registry is reachable; Alto isn't. Commit your work.`;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
@@ -302,7 +302,7 @@ export class Store {
     for (const column of ["mode TEXT", "blob_oid TEXT"]) {
       try {
         sql(`ALTER TABLE files ADD COLUMN ${column}`);
-        // Files from before, kept in a real oid column where SQLite added one (appOS cloud).
+        // Files from before, kept in a real oid column where SQLite added one (Alto cloud).
         if (column === "blob_oid TEXT" && sql(`SELECT 1 FROM pragma_table_info('files') WHERE name = 'oid'`).length) sql(`UPDATE files SET blob_oid = oid`);
       } catch {
         // Added already.

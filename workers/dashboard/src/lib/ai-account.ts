@@ -1,4 +1,4 @@
-// The user's AI in their appOS account (workers/cloud/ai-account.ts), when signed
+// The user's AI in their Alto account (workers/cloud/ai-account.ts), when signed
 // in: one AI key, saved in Settings and synced there encrypted, and each
 // app's grant and spend limit. Signed in, the shell's own AI calls go
 // through the cloud too (cloudModel), so both paths spend one key against
@@ -19,7 +19,7 @@ const call = ai.call;
 
 async function failure(res: Response): Promise<{ code: string; message: string }> {
   const body = (await res.json().catch(() => null)) as { error?: string | { code?: string; type?: string; message?: string }; message?: string } | null;
-  // The gateway's errors name a code where appOS refuses the call, else only the gateway's type (workers/cloud/ai.ts).
+  // The gateway's errors name a code where Alto refuses the call, else only the gateway's type (workers/cloud/ai.ts).
   if (typeof body?.error === "object") return { code: body.error.code ?? body.error.type ?? "provider", message: body.error.message ?? `Something went wrong (${res.status}). Try again.` };
   return { code: body?.error ?? "unavailable", message: body?.message ?? `Something went wrong (${res.status}). Try again.` };
 }

@@ -1,6 +1,6 @@
-// appOS's kit for a convert run's agent, mounted read-only at /appos (kit/README.md says what is in it): appOS's docs,
+// Alto's kit for a convert run's agent, mounted read-only at /appos (kit/README.md says what is in it): Alto's docs,
 // its SDK built with its guide, two example apps, and its CLI with the packer it uses, from this runner's own build of the repo.
-// Files only: the agent gets no access to appOS's repositories.
+// Files only: the agent gets no access to Alto's repositories.
 import kitCliFiles from "virtual:bakeoff-kit-cli";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 
 /**
- * The runner's folder on this machine: kits, runs/ and secrets/ (runner.ts). appOS Cloud's image sets BAKEOFF_HOME to
+ * The runner's folder on this machine: kits, runs/ and secrets/ (runner.ts). Alto Cloud's image sets BAKEOFF_HOME to
  * a folder its run user can reach, which root's home isn't (Dockerfile, cloud stage).
  */
 export const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
@@ -18,7 +18,7 @@ const KIT_FILES = import.meta.glob(
   [
     "./packages/sdk/README.md",
     "./packages/sdk/package.json",
-    // The SDK as npm has it, built (vite.config.ts builds it first): its source imports appOS's workers/dashboard/src/lib
+    // The SDK as npm has it, built (vite.config.ts builds it first): its source imports Alto's workers/dashboard/src/lib
     // by paths out of the package, which break once an agent copies it into its repository. The page's entry, its
     // Statewire and the chunk they share (src.js), and their types only: the build tools stay out, and the kit's CLI
     // packs and signs instead.
@@ -32,22 +32,22 @@ const KIT_FILES = import.meta.glob(
     "!./apps/**/dist/**",
     "./apps/static-app.vite.ts",
     "./apps/bakeoff/runner/kit/README.md",
-    // appOS's docs for app authors (the examples gallery's Docs): the spec, the essays and the guides, under docs/.
+    // Alto's docs for app authors (the examples gallery's Docs): the spec, the essays and the guides, under docs/.
     "./apps/examples/gallery/docs/**/*.{md,svg}",
   ],
   { base: "../../../", query: "?raw", import: "default", eager: true },
 ) as Record<string, string>;
 /**
- * appOS's CLI's developer commands (the kit's CLI: KIT_CLI runs them) and every file they import from source, found by
+ * Alto's CLI's developer commands (the kit's CLI: KIT_CLI runs them) and every file they import from source, found by
  * walking their imports at build time (vite.config.ts, kitCli), so the list can't fall behind the code.
  */
 const CLI_FILES: Record<string, string> = kitCliFiles;
 /**
- * The kit's CLI, scripts/appos.mjs: the appOS CLI's developer commands alone (its whole CLI needs its packages
- * installed, which the kit has none of), as appOS's scripts/appos.mjs ran them before they moved into the CLI.
+ * The kit's CLI, scripts/appos.mjs: the Alto CLI's developer commands alone (its whole CLI needs its packages
+ * installed, which the kit has none of), as Alto's scripts/appos.mjs ran them before they moved into the CLI.
  */
 const KIT_CLI = `#!/usr/bin/env node
-// appOS's CLI in this kit: its developer commands (pack, sign, keygen and the rest; --help lists them).
+// Alto's CLI in this kit: its developer commands (pack, sign, keygen and the rest; --help lists them).
 import { devCommand } from "../packages/cli/dev/commands.mjs";
 await devCommand(process.argv.slice(2));
 `;
@@ -80,7 +80,7 @@ function kitFiles(): Record<string, string> {
 }
 /**
  * The kit's folder on this machine, written the first time this version of it is needed. `docs: false` leaves out
- * appOS's docs: packing and signing need only the CLI.
+ * Alto's docs: packing and signing need only the CLI.
  */
 export async function ensureKit({ docs = true }: { docs?: boolean } = {}): Promise<string> {
   const files = Object.fromEntries(Object.entries(kitFiles()).filter(([path]) => docs || !path.startsWith("docs/")));
@@ -101,7 +101,7 @@ export async function ensureKit({ docs = true }: { docs?: boolean } = {}): Promi
     mkdirSync(dirname(at), { recursive: true });
     writeFileSync(at, text);
   }
-  // The packer the image installs (Dockerfile), where appOS's CLI looks for it.
+  // The packer the image installs (Dockerfile), where Alto's CLI looks for it.
   symlinkSync("/usr/local/lib/node_modules", join(making, "node_modules"));
   renameSync(making, kit);
   // A kit is a new folder each time the docs or the kit's files change. One last used a day ago is no run's: a run

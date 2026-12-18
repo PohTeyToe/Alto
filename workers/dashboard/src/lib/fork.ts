@@ -27,7 +27,7 @@ export function forkRefusal(app: Pick<InstalledApp, "remote" | "name">): string 
 
 /**
  * Forks the installed app `id`: installs the build it runs as a new app of the person's own, beside it. Needs the whole
- * build (kept here, or still at its host), packed by appOS's packer.
+ * build (kept here, or still at its host), packed by Alto's packer.
  */
 export async function forkApp(id: string): Promise<AppSummary> {
   const app = await getApp(id);
@@ -60,7 +60,7 @@ export function filesForkConfirm(count: number, fork: Pick<AppSummary, "name">):
   };
 }
 
-/** Whether a file can be forked from here: one on the appOS cloud (other hosts have no _fork yet). */
+/** Whether a file can be forked from here: one on the Alto cloud (other hosts have no _fork yet). */
 const forkableFile = (liveWorker: string | undefined): liveWorker is string => !!liveWorker && parseLiveWorkerId(liveWorker)?.host === CLOUD;
 
 /** The files of `app` the person owns that can be forked, by id with their names. */

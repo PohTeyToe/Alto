@@ -4,7 +4,7 @@
 //   tools()                      the connection's tool list (MCP tools/list, every page)
 //   call(name, args)             one tool call; the result exactly as the connection answered it
 //
-// v1 has one kind, a remote MCP server reached over Streamable HTTP through its appOS connection (mcpUpstream): appOS
+// v1 has one kind, a remote MCP server reached over Streamable HTTP through its Alto connection (mcpUpstream): Alto
 // holds the connection's key or sign-in and attaches it on the way out, so nothing here ever holds one. A runner (a
 // machine that offers tools the cloud can't reach: stdio servers, a private network) is the next kind, behind the same
 // two calls.
@@ -38,14 +38,14 @@ export class UpstreamError extends Error {
 
 /** The part of the LiveWorker's env.alto.connections Switchboard uses. */
 export interface Connections {
-  /** One request through connection `id` to a URL on its own server; throws an Error with a `code` when appOS won't make it. */
+  /** One request through connection `id` to a URL on its own server; throws an Error with a `code` when Alto won't make it. */
   fetch(id: string, url: string, init?: { method?: string; headers?: Record<string, string> | Headers; body?: string | null }): Promise<Response>;
 }
 
 export const NOT_CONNECTED = "This connection isn't connected yet. Connect it on Switchboard's page in Alto.";
 
 /**
- * fetch for a connection, through appOS: each request goes out as `connections.fetch(id, url, ...)`, where appOS adds
+ * fetch for a connection, through Alto: each request goes out as `connections.fetch(id, url, ...)`, where Alto adds
  * the connection's key or sign-in and sends it only to the connection's own server. A redirect comes back as it is
  * and is refused here. A 401 or 403 says the server no longer takes the key or sign-in.
  */

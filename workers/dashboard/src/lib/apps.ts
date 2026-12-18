@@ -58,7 +58,7 @@ export interface InstalledApp {
   home?: true;
   /** The signed manifest's alto.permissions: what its frame is delegated (swbn/manifest.ts). */
   permissions?: FramePermission[];
-  /** The signed manifest's alto.apis: the appOS APIs it may use. Undefined for a manifest from before it: all of them. */
+  /** The signed manifest's alto.apis: the Alto APIs it may use. Undefined for a manifest from before it: all of them. */
   apis?: Api[];
   /** The signed manifest's alto.network: what its backend may fetch, shown in App info (workers/cloud/egress.ts). */
   network?: "public" | string[];
@@ -68,7 +68,7 @@ export interface InstalledApp {
   embeddableFiles?: true;
   /** The signed manifest's alto.movesIn: this build moves in what its frame kept for a device file (src/lib/moves-in.ts). */
   movesIn?: true;
-  /** The signed manifest's alto.connections: what the app uses through appOS (apps/examples/gallery/docs/01-spec/10-connections.md). */
+  /** The signed manifest's alto.connections: what the app uses through Alto (apps/examples/gallery/docs/01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
   /** The signed manifest's alto.roles: the OS roles it can fill, which Settings offers it for (src/lib/roles.ts). */
   roles?: RoleName[];
@@ -111,8 +111,8 @@ export interface InstalledApp {
   /** An app its host serves: its signed manifest as read when it was opened (there are no bytes here to read it from). */
   manifest?: ManifestInfo;
   /**
-   * The label of the origin the app runs on in this appOS: labelInSalted(bundleId, appOS's origin, this install's salt),
-   * or labelIn(bundleId, appOS's origin) for an app that doesn't salt (src/lib/origins.ts). Missing or any other: an old
+   * The label of the origin the app runs on in this Alto: labelInSalted(bundleId, Alto's origin, this install's salt),
+   * or labelIn(bundleId, Alto's origin) for an app that doesn't salt (src/lib/origins.ts). Missing or any other: an old
    * label, which bootTarget places anew before the app boots.
    */
   runsOn?: string;
@@ -146,7 +146,7 @@ export function bundleless(app: Pick<InstalledApp, "remote" | "bundleUrl">): boo
   return !!app.remote || !!app.bundleUrl;
 }
 
-/** What appOS knows about an app's updates. */
+/** What Alto knows about an app's updates. */
 export interface UpdateState {
   /** auto (the default) installs updates, ask offers them, off never checks. */
   mode?: UpdateMode;
@@ -541,7 +541,7 @@ export async function installFromFile(file: File): Promise<AppSummary> {
 }
 
 /**
- * Opens an app file (a .wbn opened with appOS): no install step.
+ * Opens an app file (a .wbn opened with Alto): no install step.
  * Its code is cached, and the app's most recent live file opens, or a new one
  * in Recent. Returns the live file's id.
  */

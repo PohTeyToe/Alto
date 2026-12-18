@@ -1,4 +1,4 @@
-// appOS's auth proxy: a page on its own fixed origin (config.ts AUTH_PROXY_URL, appos-auth.apps.auiusercontent.com)
+// Alto's auth proxy: a page on its own fixed origin (config.ts AUTH_PROXY_URL, appos-auth.apps.auiusercontent.com)
 // that an app frames to sign in to its developer's service. It
 // speaks for an app only after checking the app's proof against the origin the browser reports (provesOrigin), so a
 // developer trusts this page's word "verified app <did> asks" and nothing the host says.

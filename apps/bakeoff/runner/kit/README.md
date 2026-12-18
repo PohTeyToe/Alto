@@ -1,13 +1,13 @@
-# appOS, for an agent making an app
+# Alto, for an agent making an app
 
-An appOS app is one bundle: a static page and its web app manifest, and, when the app keeps state on a server, a
-backend that runs in appOS's cloud as a **LiveWorker** (a Durable Object class, one instance per file of the app).
+An Alto app is one bundle: a static page and its web app manifest, and, when the app keeps state on a server, a
+backend that runs in Alto's cloud as a **LiveWorker** (a Durable Object class, one instance per file of the app).
 There is no other server. Its page runs in a sandboxed frame that can fetch only its own files; it reaches its
 LiveWorker through the SDK.
 
 ## Making one: a manifest, then a build
 
-The SDK is `@alto-os/sdk` on npm: its build tools are in it, and so is Statewire for appOS
+The SDK is `@alto-os/sdk` on npm: its build tools are in it, and so is Statewire for Alto
 (`@alto-os/sdk/statewire`, with `statewire` installed beside it). Nothing needs copying from here.
 
 ```sh
@@ -47,12 +47,12 @@ manifest, and packs it all into `dist/app.wbn`. `"mcp": true` makes each file an
 - With Statewire: the LiveWorker serves a Statewire host with `statewireFile` from `@alto-os/sdk/statewire`, and
   the page connects with `useStatewire` from `statewire` over `cloudTransport` from `@alto-os/sdk/statewire`.
   `examples/baseline/` is a whole app this way: `backend/src/index.ts` and `host.ts`, and `src/main.tsx`.
-- The page talks to appOS with `appos` from `@alto-os/sdk`; `packages/sdk/README.md` is its guide.
+- The page talks to Alto with `appos` from `@alto-os/sdk`; `packages/sdk/README.md` is its guide.
 
 ## What else is here
 
 | | |
 |---|---|
-| `docs/` | appOS's docs for app authors: `01-spec/` (app files, cloud backends, LiveWorkers in `08-live-workers.md`, AI, connections, agents) |
-| `examples/baseline/`, `examples/draw/` | two appOS apps from appOS's own repository (their builds and `workspace:` dependencies are that repository's: read them, don't copy them) |
+| `docs/` | Alto's docs for app authors: `01-spec/` (app files, cloud backends, LiveWorkers in `08-live-workers.md`, AI, connections, agents) |
+| `examples/baseline/`, `examples/draw/` | two Alto apps from Alto's own repository (their builds and `workspace:` dependencies are that repository's: read them, don't copy them) |
 | `packages/sdk/` | the SDK's guide and types, for reading: install `@alto-os/sdk` from npm |

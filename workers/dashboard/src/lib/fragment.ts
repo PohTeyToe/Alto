@@ -1,8 +1,8 @@
-// The fragment appOS opens an app's boot page with (AUI-844): `#appos=<base64url(JSON)>`, one reserved key, versioned.
+// The fragment Alto opens an app's boot page with (AUI-844): `#appos=<base64url(JSON)>`, one reserved key, versioned.
 //
 //   { v: 1, k?: the app's key }
 //
-// `k` is the app's key from the page's salt (copyKey in swbn/identity.ts; appOS's is src/lib/origins.ts's): the boot page
+// `k` is the app's key from the page's salt (copyKey in swbn/identity.ts; Alto's is src/lib/origins.ts's): the boot page
 // checks its origin's label is labelInChain(the bundle's id, chainOf(the parent's origin, k)). Never the salt itself: the app, on
 // the same origin, can read a boot page's address before the boot page clears it (AUI-874), and the key tells it only
 // how to compute its own label. Later fields (a nonce, a message) fit in the same object.
@@ -30,7 +30,7 @@ export function writeFragment(fragment: Omit<Fragment, "v">): string {
   return `#${FRAGMENT_KEY}=${toBase64Url(new TextEncoder().encode(json))}`;
 }
 
-/** The fragment in `hash` (location.hash), or undefined when it isn't one of appOS's or doesn't parse. */
+/** The fragment in `hash` (location.hash), or undefined when it isn't one of Alto's or doesn't parse. */
 export function readFragment(hash: string): Fragment | undefined {
   const m = new RegExp(`^#${FRAGMENT_KEY}=([A-Za-z0-9_-]+)$`).exec(hash);
   if (!m || m[1].length > FRAGMENT_MAX) return undefined;

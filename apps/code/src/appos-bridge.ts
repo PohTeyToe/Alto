@@ -1,4 +1,4 @@
-// appOS's AI for a workbench this page starts in a frame (the runner's Extension Development Host, devhost.ts). That
+// Alto's AI for a workbench this page starts in a frame (the runner's Extension Development Host, devhost.ts). That
 // frame's @alto-os/sdk would post to this page rather than the shell, so this page makes its calls: the frame's
 // language model (language-model.ts) sends each over a MessagePort this page hands it, and the call's stream parts come
 // back on it. One port carries any number of calls, by id. The port goes from page to page and never into an extension
@@ -18,7 +18,7 @@ type BridgeReply = { id: number; part: LanguageModelV4StreamPart } | { id: numbe
 const bridgeError = (error: unknown): BridgeError =>
   error instanceof CloudError ? { code: error.code, message: error.message } : { code: "error", message: error instanceof Error ? error.message : String(error) };
 
-/** Answers the requests that come in on `port` with appOS AI calls (shellCall), until the port closes. */
+/** Answers the requests that come in on `port` with Alto AI calls (shellCall), until the port closes. */
 function serveAppOSBridge(port: MessagePort): () => void {
   const calls = new Map<number, AbortController>();
   const reply = (message: BridgeReply) => port.postMessage(message);
@@ -44,13 +44,13 @@ function serveAppOSBridge(port: MessagePort): () => void {
   };
 }
 
-/** A new port to appOS's AI, served by this page, for a workbench it starts in a frame, and how to stop serving it. */
+/** A new port to Alto's AI, served by this page, for a workbench it starts in a frame, and how to stop serving it. */
 export function createAppOSBridgePort(): { port: MessagePort; stop: () => void } {
   const { port1, port2 } = new MessageChannel();
   return { port: port2, stop: serveAppOSBridge(port1) };
 }
 
-/** appOS's AI over a port the page around this frame serves (serveAppOSBridge). */
+/** Alto's AI over a port the page around this frame serves (serveAppOSBridge). */
 export function bridgeCall(port: MessagePort): Call {
   const calls = new Map<number, (reply: BridgeReply) => void>();
   let lastId = 0;

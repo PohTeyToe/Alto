@@ -128,7 +128,7 @@ export function useDevAssistant(inChat: boolean) {
   const self = useRef<AssistantRuntime | undefined>(undefined);
   const [kept, setModel] = useKept("appos:dev-chat-model", DEFAULT_CHAT_MODEL);
   // A kept GPT pick asks the default Claude model, and says so, while no app holds the AI gateway role (or signed out):
-  // appOS would answer it with Claude anyway.
+  // Alto would answer it with Claude anyway.
   const [gateway, setGateway] = useState(false);
   useEffect(() => {
     const load = () => void loadRoles().then((r) => setGateway(!!r?.holders["ai-gateway"]), () => setGateway(false));

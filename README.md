@@ -4,7 +4,7 @@ Alto is an OS on top of web app bundles. It runs signed apps on sandboxed origin
 
 ```sh
 pnpm install
-pnpm dev        # appOS on http://localhost:10031
+pnpm dev        # Alto on http://localhost:10031
 pnpm sandbox    # app sandbox on :10032
 ```
 

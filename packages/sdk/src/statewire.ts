@@ -1,4 +1,4 @@
-// @alto-os/sdk/statewire: Statewire for appOS apps (statewire 0.38, an optional peer dependency).
+// @alto-os/sdk/statewire: Statewire for Alto apps (statewire 0.38, an optional peer dependency).
 //
 // The backend's half, statewireFile: a file's Statewire host, for its page and its agents, as the baseline app serves
 // it (apps/baseline/backend/src/index.ts):
@@ -10,11 +10,11 @@
 //
 // One host instance is the file. The page attaches to its state at /sw (cloudTransport, below),
 // and agents reach its MCP server (statewire/mcp's useMcpServer, declared by the manifest's alto.mcp) at /mcp.
-// What appOS adds to Statewire:
+// What Alto adds to Statewire:
 //   - every attach and MCP request is authorized as the user the platform verified (env.alto.passport), so
 //     command handlers read `this.caller.auth` (the user's id) and `this.caller.claims` (AppOSClaims: their roles on
 //     the file);
-//   - an attach from a page is let in only from appOS's pages (env.alto.origins: the shell's, and the app's own page
+//   - an attach from a page is let in only from Alto's pages (env.alto.origins: the shell's, and the app's own page
 //     on its direct call); a CLI or an agent sends no Origin.
 //
 // The file's data lives in the LiveWorker's own SQLite (ctx.storage.sql); the host's state is what the page shows,
@@ -23,7 +23,7 @@
 // through it, so one made while the host isn't built yet is kept too. A command passes its caller,
 // events.emit(name, payload, this.caller), and the MCP session whose request ran it doesn't hear it back.
 //
-// The page's half, cloudTransport: a Statewire transport to an appOS LiveWorker.
+// The page's half, cloudTransport: a Statewire transport to an Alto LiveWorker.
 //
 //   const board = await alto.liveWorkers.open(id);
 //   const { state, commands } = useStatewire({ transport: cloudTransport(board) });
@@ -40,7 +40,7 @@
 // REFUSAL_GRACE_MS of the first in a row, Statewire attaches again and sends the commands it still holds under their
 // own numbers, which the file's host remembers (fileClients), so none is lost and none runs twice. A 410 is the file's
 // host closing for a restart; a 403 is often a token that was being refreshed. Refused past that, the stream stops,
-// and the page reports why to appOS (stream-stopped: the reason and status only).
+// and the page reports why to Alto (stream-stopped: the reason and status only).
 import { type Statewire } from "statewire";
 import { credential, serveHost, type StatewireHost } from "statewire/host";
 import { StatewireHttp } from "statewire/http";
@@ -63,7 +63,7 @@ export const canWrite = (who: StatewireHost.Ctx | readonly string[]): boolean =>
 };
 
 /**
- * The part of env.alto this package reads. Every host's runtime has passport (appOS's platform module, which the cloud
+ * The part of env.alto this package reads. Every host's runtime has passport (Alto's platform module, which the cloud
  * and nomOS's host both load), and origins, the origins whose pages reach the file: the shell's (both hosts pass them),
  * and on the cloud the app's own page while its direct call is handled.
  */
@@ -80,7 +80,7 @@ interface AppOSEnv {
 const refused = () => new Response(null, { status: 403 });
 
 /**
- * Statewire's two checks for an appOS LiveWorker, read from env.alto at each attach:
+ * Statewire's two checks for an Alto LiveWorker, read from env.alto at each attach:
  *   - authorize: the user the platform verified (env.alto.passport): their id is the identity, their roles the claims
  *     (AppOSClaims); an attach with none (the
  *     open web) is refused with 403. Identity is read from httpHeaders only (statewire 0.28.3 split them: those are
@@ -89,7 +89,7 @@ const refused = () => new Response(null, { status: 403 });
  *   - allowedOrigins: an attach that carries an Origin must come from one of env.alto.origins; with no
  *     list, none is let in (a CLI or an agent sends no Origin, so it isn't asked).
  */
-function appOSStatewireOptions(env: unknown): Pick<StatewireHost.ServeOptions, "authorize" | "allowedOrigins"> {
+function altoStatewireOptions(env: unknown): Pick<StatewireHost.ServeOptions, "authorize" | "allowedOrigins"> {
   const platform = () => (env as AppOSEnv | undefined)?.alto ?? (env as AppOSEnv | undefined)?.appos;
   return {
     authorize: async ({ httpHeaders }) => {
@@ -112,14 +112,14 @@ function appOSStatewireOptions(env: unknown): Pick<StatewireHost.ServeOptions, "
 /**
  * The file's Statewire host as one fetch handler: its state for the page at /sw/stream and /sw/frames (Statewire over
  * HTTP, cloudTransport), and its MCP server (useMcpServer) at /mcp, which is onMcp's request; any other path is 404.
- * Who calls is the person the platform verified (appOSStatewireOptions: `this.caller.auth` is their id, `this.caller.claims` AppOSClaims), and a page's
+ * Who calls is the person the platform verified (altoStatewireOptions: `this.caller.auth` is their id, `this.caller.claims` AppOSClaims), and a page's
  * attach comes only from env.alto.origins. A command a page sends again after a restart never runs twice (fileClients,
  * in `sql`, the LiveWorker's SQLite). Build it once per LiveWorker, on its first request (env.alto is ready then).
  * The LiveWorker is the one instance, so the host is served alone (statewire's serveHost), with no router.
  */
 export function statewireFile(host: () => Parameters<typeof serveHost>[0], env: unknown, sql: Sql): (request: Request) => Promise<Response> {
   // waitForEvents: every app's MCP server with events lists statewire's wait_for_events.
-  const handler = serveHost(host(), { clients: fileClients(sql), clientIdleMs: CLIENT_IDLE_MS, mcp: { waitForEvents: true }, ...appOSStatewireOptions(env) });
+  const handler = serveHost(host(), { clients: fileClients(sql), clientIdleMs: CLIENT_IDLE_MS, mcp: { waitForEvents: true }, ...altoStatewireOptions(env) });
   return async (request) => {
     const url = new URL(request.url);
     const sub = url.pathname === "/mcp" ? "/mcp" : url.pathname.startsWith("/sw/") ? url.pathname.slice("/sw".length) : undefined;

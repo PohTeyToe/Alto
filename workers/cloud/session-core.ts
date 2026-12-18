@@ -165,7 +165,7 @@ interface UpEvent {
 
 /**
  * A file open in the session, or (kind "connection") one of the person's custom connections: its server's MCP, reached
- * through appOS's connection egress (connections-account.ts), which adds the key or sign-in.
+ * through Alto's connection egress (connections-account.ts), which adds the key or sign-in.
  */
 export interface OpenFile {
   kind?: "connection";
@@ -493,7 +493,7 @@ export class SessionCore {
   }
 
   /**
-   * appOS's own CLI on its person's device login (`alto session connect`): a grant for client appos-cli, redeemed at
+   * Alto's own CLI on its person's device login (`alto session connect`): a grant for client appos-cli, redeemed at
    * once, and its first refresh token. The device login is the person already, so no page asks.
    */
   async cliGrant(user: string, device: string | undefined): Promise<{ grant: string; refresh: string } | null> {
@@ -942,7 +942,7 @@ export class SessionCore {
       }
       // No server/discover (MCP 2026-07-28): that revision has no way for the server's notifications (tools/list_changed,
       // its events) to reach a client, so a client asking for it gets "method not found" and takes the 2025 handshake,
-      // as with appOS's other MCP servers (statewire's).
+      // as with Alto's other MCP servers (statewire's).
       case "ping":
         return {};
       case "tools/list":

@@ -4,7 +4,7 @@
 //   { app: "<DID>", hash: "<h>" }  a copy that belongs to another app, a fork of this one, on its build <h>
 //   { app?, fork: "<id>" }         goes on with a copy the call before started (answered 202 { fork })
 //
-// Only the file's owner, and only from appOS's own page (never an app, a CLI or an agent): a file's data can hold
+// Only the file's owner, and only from Alto's own page (never an app, a CLI or an agent): a file's data can hold
 // more than its app shows a viewer or an editor, and a page other than the host's must not hand a file to code it
 // picked. For a copy into another app, the host's page asks the owner first, naming that app.
 //
@@ -34,7 +34,7 @@ export function forkAsk(body: unknown): ForkAsk | undefined {
 
 type Refusal = { code: string; message: string; status: number };
 
-/** Who may fork a file at all: its owner, from appOS's own page. */
+/** Who may fork a file at all: its owner, from Alto's own page. */
 export function forkCaller(method: string, who: { isOwner: boolean; shell?: true; via?: string; agent?: unknown }): Refusal | undefined {
   if (method !== "POST") return { code: "method", message: "POST.", status: 405 };
   if (!who.isOwner) return { code: "forbidden", message: "Only the file's owner can fork it.", status: 403 };

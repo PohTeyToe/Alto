@@ -1,4 +1,4 @@
-/* Lightbox's look is appOS's (packages/ui): nomOS's and the Board's tokens, type and components. Below, only
+/* Lightbox's look is Alto's (packages/ui): nomOS's and the Board's tokens, type and components. Below, only
    the canvas, which main.tsx draws straight into the DOM. */
 @import "appos-ui/styles.css";
 

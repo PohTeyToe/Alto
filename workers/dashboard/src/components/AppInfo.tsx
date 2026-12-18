@@ -571,7 +571,7 @@ function networkDetail(network: "public" | string[]): string {
     : `Declared by the app. Its backend can reach ${network.join(", ")} over https.`;
 }
 
-/** alto.permissions as App info shows them: the app declares them, and the browser asks before the first use, after appOS's own prompt (ASKED_FRAME_PERMISSIONS: the clipboard and the local network). */
+/** alto.permissions as App info shows them: the app declares them, and the browser asks before the first use, after Alto's own prompt (ASKED_FRAME_PERMISSIONS: the clipboard and the local network). */
 const DECLARED: Record<FramePermission, { label: string; detail: string }> = {
   "local-network": { label: "Local network", detail: "Declared by the app. Alto asks you as it first opens, then your browser asks before it first reaches a device on your network." },
   "clipboard-read": { label: "Clipboard", detail: "Declared by the app. Alto asks you when the app first needs it, then your browser asks before it first reads what you copied." },

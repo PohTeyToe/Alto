@@ -1,4 +1,4 @@
-// appOS cloud: runs the backends signed app bundles carry.
+// Alto cloud: runs the backends signed app bundles carry.
 // No routes and no workers.dev: only the dashboard worker reaches it, over service bindings to AppEntry (CLOUD_APP)
 // and ShellEntry (CLOUD); routing.ts says which requests go where.
 // Deploy before the dashboard: pnpm cloud:deploy.
@@ -21,7 +21,7 @@
     { "tag": "v9", "new_sqlite_classes": ["Workspace"] },
     { "tag": "v10", "new_sqlite_classes": ["GithubAccount"] },
     { "tag": "v11", "new_sqlite_classes": ["MintStore"] },
-    // Shared canvas frames went with appOS Desktop: their rooms are deleted.
+    // Shared canvas frames went with Alto Desktop: their rooms are deleted.
     { "tag": "v12", "deleted_classes": ["ShareRoom"] },
     { "tag": "v13", "new_sqlite_classes": ["DbatStore"] },
     { "tag": "v14", "new_sqlite_classes": ["AgentSession"] },

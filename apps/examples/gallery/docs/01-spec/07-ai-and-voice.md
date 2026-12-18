@@ -44,9 +44,9 @@ import { alto } from "@alto-os/sdk";
 if ((await alto.LanguageModel.availability()) === "available") {
   const session = await alto.LanguageModel.create({
     initialPrompts: [{ role: "system", content: "Answer in one line." }],
-    model: "claude-haiku-5-5", // appOS's: a hint
+    model: "claude-haiku-5-5", // Alto's: a hint
   });
-  for await (const text of session.promptStreaming("What is appOS?")) show(text);
+  for await (const text of session.promptStreaming("What is Alto?")) show(text);
   const rating = JSON.parse(await session.prompt("Rate it 1 to 5.", { responseConstraint: { type: "object", properties: { rating: { type: "number" } } } }));
 }
 ```

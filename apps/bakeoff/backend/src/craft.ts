@@ -5,7 +5,7 @@
 // its questions and its checks here as the run's progress; the page answers a question, and the runner hands the
 // answer back to Craft Anything at its next report. On Ready the runner packs and signs the app Craft Anything built.
 
-/** Where a run runs: a runner on a machine of the owner's, or appOS's own in the cloud. */
+/** Where a run runs: a runner on a machine of the owner's, or Alto's own in the cloud. */
 export const PLACES = { local: "This computer", cloud: "Alto Cloud" } as const;
 export type Place = keyof typeof PLACES;
 export const isPlace = (place: unknown): place is Place => typeof place === "string" && Object.hasOwn(PLACES, place);
@@ -102,7 +102,7 @@ export const IMAGE_NAME = /^[\w.-]{1,96}\.(png|jpe?g|webp)$/;
 export const imageType = (name: string) => (name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/jpeg");
 
 /**
- * Why a craft job can't be queued, or undefined: a web address or none, and Deep only on this computer. appOS Cloud
+ * Why a craft job can't be queued, or undefined: a web address or none, and Deep only on this computer. Alto Cloud
  * runs only Clean room crafts of a web address: there, assistant-ui pays for the builder, so it rebuilds what anyone
  * can visit and nothing else.
  */

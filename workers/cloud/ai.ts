@@ -1,4 +1,4 @@
-// appOS's AI Gateway: the Vercel AI Gateway's wire protocol, served with
+// Alto's AI Gateway: the Vercel AI Gateway's wire protocol, served with
 // the calling user's own AI key (workers/cloud/ai-account.ts) and budgets. An app's server code keeps the AI
 // SDK's stock gateway provider (`streamText({ model: "openai/gpt-5" })`, as
 // on Vercel); its runtime sets AI_GATEWAY_API_KEY to APPOS_GATEWAY_KEY, and
@@ -26,7 +26,7 @@ function modelFor(id: string | null): string {
   return claudeModel(/^anthropic\/(.*)$/.exec(id ?? "")?.[1]);
 }
 
-/** A request for appOS's gateway: the Vercel gateway host with appOS's key. */
+/** A request for Alto's gateway: the Vercel gateway host with Alto's key. */
 export function isApposGatewayCall(request: Request): boolean {
   const url = new URL(request.url);
   return url.hostname === AI_GATEWAY_HOST && request.headers.get("authorization") === `Bearer ${APPOS_GATEWAY_KEY}`;
@@ -49,7 +49,7 @@ function plain(e: unknown): { message: string; status?: number } {
   };
 }
 
-/** Why a call is refused, as the gateway answers it. `code` is appOS's (the shell reads it). */
+/** Why a call is refused, as the gateway answers it. `code` is Alto's (the shell reads it). */
 export interface Refusal {
   status: number;
   type: ErrorType;

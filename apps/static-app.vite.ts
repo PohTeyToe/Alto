@@ -3,7 +3,7 @@
 // APPOS_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
 // the app's folder name. `server`: the app's alto.server module (`export default { fetch }`), built after the UI into
 // dist/_appos/server.js, as manifest.json's alto.server names it. `backend`: the app's LiveWorker, built after the UI into
-// dist/backend.js, one ES module with its dependencies inside, as an appOS
+// dist/backend.js, one ES module with its dependencies inside, as an Alto
 // LiveWorker module must be (only cloudflare:* and node:* imports stay out). `startup`: modules the page imports
 // lazily on every open (Riff's App.tsx), whose files go into the startup list with the entry's.
 // Every app builds with React and Tailwind v4, so one that imports appos-ui (its
@@ -54,7 +54,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
     return m as { version: string; alto: { did: string } };
   }
 
-  // manifest.json lists every appOS API the app calls (alto.apis): a build whose code calls one it doesn't list fails.
+  // manifest.json lists every Alto API the app calls (alto.apis): a build whose code calls one it doesn't list fails.
   function manifest(): Plugin {
     const text = () => `${JSON.stringify(readManifest(), null, 2)}\n`;
     let uses = new ApiUses(root);
@@ -90,7 +90,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
       name: `${name}-${fileName}`,
       apply: "build",
       async closeBundle() {
-        // The one way appOS builds a backend (backend-build.ts), as appos() builds an app's LiveWorkers.
+        // The one way Alto builds a backend (backend-build.ts), as appos() builds an app's LiveWorkers.
         const path = resolve(root, backend);
         await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer) });
       },

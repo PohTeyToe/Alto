@@ -1,5 +1,5 @@
 /**
- * The Alto CLI keeps itself current from the appOS site. The site serves
+ * The Alto CLI keeps itself current from the Alto site. The site serves
  * the package at `/appos-cli.tgz` and which release it is at `/appos-cli.json`: `{ name, version, stamp?, build,
  * sha256, signature }` (scripts/site.mjs writes both as the deploy builds the site). So a deploy is all
  * it takes to ship a CLI change:
@@ -37,12 +37,12 @@ import { RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
 import { refreshPlugin, refreshShim } from "./setup.ts";
 import { CLI_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampOnDisk, updateCommand } from "./update.ts";
 
-/** An appOS CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
+/** An Alto CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
 type Cli = { version: string; stamp?: number; contract?: number };
 
 /** The package name this installs, and nothing else. */
 const PACKAGE = "appos-cli";
-/** The appOS site this CLI updates from (APPOS_SITE: another, such as a site on this machine). */
+/** The Alto site this CLI updates from (APPOS_SITE: another, such as a site on this machine). */
 export const DEFAULT_SITE = "https://appos.assistant-ui.workers.dev";
 export const siteOf = () => (process.env.APPOS_SITE || DEFAULT_SITE).replace(/\/+$/, "");
 /** How often a command starts a check at most; one that `alto agent` or a refusal forces, at most once a minute. */
@@ -256,8 +256,8 @@ export function newsLine(): string | undefined {
   const news = readJson<{ updated?: Cli; failed?: Cli & { why?: string }; refused?: Cli & { why?: string } }>(mine, {});
   rmSync(mine, { force: true });
   if (news.updated?.version) return `alto updated to ${cliName(news.updated)}`;
-  if (news.refused?.version) return `alto: the newer appOS CLI ${cliName(news.refused)} isn't installed${news.refused.why ? `: ${news.refused.why}` : ""}. This CLI stays as it is.`;
-  if (news.failed?.version) return `alto: installing the newer appOS CLI ${cliName(news.failed)} failed${news.failed.why ? `: ${news.failed.why}` : ""}. Try it again: alto update`;
+  if (news.refused?.version) return `alto: the newer Alto CLI ${cliName(news.refused)} isn't installed${news.refused.why ? `: ${news.refused.why}` : ""}. This CLI stays as it is.`;
+  if (news.failed?.version) return `alto: installing the newer Alto CLI ${cliName(news.failed)} failed${news.failed.why ? `: ${news.failed.why}` : ""}. Try it again: alto update`;
   return undefined;
 }
 
@@ -302,8 +302,8 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
   const site = siteOf();
   const notes: string[] = [];
   const install = installOf(cliDir);
-  if (install.kind === "checkout") return { done: "skipped", why: `This appOS CLI runs from a checkout (${install.root}), which doesn't update itself. Update it: ${updateCommand(cliDir)}`, notes };
-  if (install.kind === "other") return { done: "skipped", why: `This appOS CLI isn't npm's global install (it runs from ${cliDir}), so it doesn't update itself. Update it: ${updateCommand(cliDir)}`, notes };
+  if (install.kind === "checkout") return { done: "skipped", why: `This Alto CLI runs from a checkout (${install.root}), which doesn't update itself. Update it: ${updateCommand(cliDir)}`, notes };
+  if (install.kind === "other") return { done: "skipped", why: `This Alto CLI isn't npm's global install (it runs from ${cliDir}), so it doesn't update itself. Update it: ${updateCommand(cliDir)}`, notes };
   const release = takeLock(now);
   if (!release) return { done: "skipped", why: "Another alto command is updating this CLI now. Try again in a minute.", notes };
   try {
@@ -312,7 +312,7 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
     const fetcher = timed(20_000);
     const answer = await offerOf(site, fetcher).catch((error: unknown) => `${site} couldn't be reached: ${error instanceof Error ? error.message : String(error)}`);
     if (typeof answer === "string") return { done: "skipped", why: answer, notes };
-    if (!answer) return { done: "skipped", why: `${site} serves no appOS CLI to update from.`, notes };
+    if (!answer) return { done: "skipped", why: `${site} serves no Alto CLI to update from.`, notes };
     const offer = answer;
     if (!newer(offer.cli, mine)) return { done: "current", cli: mine, notes };
     const state = readJson<CheckState>(checkFile(), {});

@@ -1,6 +1,6 @@
 /**
  * The window manager's core (wiki appos-navigation-model, "Decision"): which screens are open, in which window, and
- * what back and forward mean. nomOS and appOS each keep a copy of this file, the same in both (nomOS: apps/web/src/lib/wm.ts);
+ * what back and forward mean. nomOS and Alto each keep a copy of this file, the same in both (nomOS: apps/web/src/lib/wm.ts);
  * it imports nothing, and a change goes into both.
  *
  * - A screen is a URL: it names an app and a place in it. The host draws it and maps it to its own address bar.

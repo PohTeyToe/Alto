@@ -3,7 +3,7 @@
 //   "alto": { "did": "did:web:simonfarshid.com:apps:todo",
 //              "update": "https://simonfarshid.com/apps/todo/updates.json" }
 // A signed bundle names its app here: its signatures count only if this DID lists their keys.
-// "update" is where appOS looks for newer versions (src/lib/updates.ts).
+// "update" is where Alto looks for newer versions (src/lib/updates.ts).
 // It is signed with the rest of the bundle, so only the publisher can set
 // it; a newer signed version may change it.
 //
@@ -19,12 +19,12 @@
 // "appos.permissions" lists what the app's frame needs from the browser,
 // delegated when the frame is made (an iframe's allow is fixed then):
 // "local-network" lets it reach private addresses (Chrome's Local Network
-// Access), once the user allowed it in appOS as the app opened (the
+// Access), once the user allowed it in Alto as the app opened (the
 // "local-network" permission), "clipboard-read" lets it read what the user
 // copied (Paste in a menu), once the app asked and the user allowed it in
-// appOS (the "clipboard" permission); the browser still asks the user on the
+// Alto (the "clipboard" permission); the browser still asks the user on the
 // first such request.
-// "appos.apis" lists the appOS APIs the app may use (APIS): a ceiling, not a
+// "appos.apis" lists the Alto APIs the app may use (APIS): a ceiling, not a
 // grant. A manifest without it is from before it, and every API stays open
 // to the app.
 // "appos.roles" names the OS roles the app can fill, such as "ai-gateway" (src/lib/roles.ts): the person may pick
@@ -84,7 +84,7 @@ export interface ManifestInfo extends BootManifestInfo {
    */
   placement?: "server";
   /**
-   * alto.apis: the appOS APIs the app may use (APIS), in a manifest that declares them; undefined for one from before
+   * alto.apis: the Alto APIs the app may use (APIS), in a manifest that declares them; undefined for one from before
    * alto.apis, which every API stays open to.
    */
   apis?: Api[];
@@ -107,7 +107,7 @@ export interface ManifestInfo extends BootManifestInfo {
   /** alto.roles: the OS roles the app can fill (src/lib/roles.ts), which the person may give it in Settings. */
   roles?: RoleName[];
   /**
-   * alto.connections: the person's accounts at other services the app uses through appOS (apps/examples/gallery/docs/01-spec/10-connections.md),
+   * alto.connections: the person's accounts at other services the app uses through Alto (apps/examples/gallery/docs/01-spec/10-connections.md),
    * which holds each credential and makes the calls; the app never sees one. `github`: their GitHub, with these
    * scopes ("read", and "write" for an app that changes things). `atproto`: their Atmosphere account, to publish
    * records of the kinds it names. `custom`: servers the person chooses.
@@ -148,17 +148,17 @@ export interface ManifestInfo extends BootManifestInfo {
 }
 
 /**
- * What alto.apis may list: the appOS APIs an app uses that no other manifest field declares. The list is a ceiling,
+ * What alto.apis may list: the Alto APIs an app uses that no other manifest field declares. The list is a ceiling,
  * not a grant: a call to an API it doesn't list fails at once with code "not-declared" (notDeclared), and the shell
  * asks nothing. Each is one of two kinds, by whether there is anything for the person to judge:
  *   "declared"  a capability the app has once it lists it, with no prompt, as alto.network, alto.actors,
  *               alto.server and alto.storage are: "sign-in" (liveWorker.oauth's signIn: the tab to the file's host's sign-in start,
- *               after appOS's question naming the app and the file), "files" (the Open and New dialogs, the app's own list of its
- *               files, the Files app's every-file calls) and "install" (handing appOS an app to install, which asks
+ *               after Alto's question naming the app and the file), "files" (the Open and New dialogs, the app's own list of its
+ *               files, the Files app's every-file calls) and "install" (handing Alto an app to install, which asks
  *               the person itself).
  *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (alto.LanguageModel, and the app's
  *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (alto.voice) and
- *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: appOS asks as the app
+ *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: Alto asks as the app
  *               opens, signed in; src/lib/push.ts). "notifications" counts only where listed: a manifest from before
  *               alto.apis doesn't have it (declares).
  * What other fields declare stays theirs: alto.network, alto.actors (and sharing a file), alto.server,
@@ -169,7 +169,7 @@ export interface ManifestInfo extends BootManifestInfo {
 export const APIS = { ai: "asked", microphone: "asked", notifications: "asked", files: "declared", install: "declared", "sign-in": "declared" } as const;
 export type Api = keyof typeof APIS;
 
-/** alto.apis: the names it knows, once each; anything else is ignored (a newer appOS may know it). One that isn't a list declares none. */
+/** alto.apis: the names it knows, once each; anything else is ignored (a newer Alto may know it). One that isn't a list declares none. */
 export function parseApis(v: unknown): Api[] {
   return Array.isArray(v) ? [...new Set(v.filter((a): a is Api => typeof a === "string" && Object.hasOwn(APIS, a)))] : [];
 }
@@ -188,7 +188,7 @@ export const notDeclared = (api: Api): string =>
 const FRAME_PERMISSIONS = { "local-network": "local-network-access", "clipboard-read": "clipboard-read" } as const;
 export type FramePermission = keyof typeof FRAME_PERMISSIONS;
 
-/** alto.permissions: the known names, once each; anything else is ignored (a newer appOS may know it). */
+/** alto.permissions: the known names, once each; anything else is ignored (a newer Alto may know it). */
 function parsePermissions(v: unknown): FramePermission[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = [...new Set(v.filter((p): p is FramePermission => typeof p === "string" && Object.hasOwn(FRAME_PERMISSIONS, p)))];
@@ -204,7 +204,7 @@ export interface GithubInfo {
 
 /**
  * alto.connections.github: { "scopes": ["read"] } (or true, the same). "write" implies "read". Unknown scopes are ignored (a
- * newer appOS may know them); a declaration with none it knows, or of another shape, is no declaration.
+ * newer Alto may know them); a declaration with none it knows, or of another shape, is no declaration.
  */
 export function parseGithub(v: unknown): GithubInfo | undefined {
   if (v === true) return { scopes: ["read"] };
@@ -227,7 +227,7 @@ const MAX_ATPROTO_SCOPES = 32;
 
 /**
  * alto.connections.atproto: { "scopes": ["repo:app.bsky.feed.post"] }, in atproto's own spelling of "records of
- * this collection". Anything else (a wildcard, another kind of scope) is ignored: appOS only publishes for apps. A
+ * this collection". Anything else (a wildcard, another kind of scope) is ignored: Alto only publishes for apps. A
  * declaration with none it knows is no declaration.
  */
 export function parseAtproto(v: unknown): AtprotoInfo | undefined {
@@ -246,8 +246,8 @@ export interface ConnectionsInfo {
 
 /**
  * alto.connections: { "github": { "scopes": ["read"] }, "atproto": { "scopes": ["repo:app.bsky.feed.post"] },
- * "custom": true }. Each name is a provider appOS knows, or
- * "custom"; unknown names are ignored (a newer appOS may know them).
+ * "custom": true }. Each name is a provider Alto knows, or
+ * "custom"; unknown names are ignored (a newer Alto may know them).
  */
 export function parseConnections(v: unknown): ConnectionsInfo | undefined {
   const c = v && typeof v === "object" && !Array.isArray(v) ? (v as { github?: unknown; atproto?: unknown; custom?: unknown }) : {};
@@ -498,7 +498,7 @@ export function heritageLine(heritage: Heritage[] | undefined): string | undefin
   return `Forked from ${last.name ?? "another app"}${by ? ` by ${by}` : ""}`;
 }
 
-/** What appOS reads from an app's manifest (findManifest): the boot fields and the rest. */
+/** What Alto reads from an app's manifest (findManifest): the boot fields and the rest. */
 export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
   const out: ManifestInfo = bootManifestInfo(m);
   if (!m) return out;

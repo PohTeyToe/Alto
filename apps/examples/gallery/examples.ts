@@ -1,7 +1,7 @@
 // Every example and its files, from the examples/ folder at build time. An example is
 // examples/<nn>-<area>/<nn>-<slug>/ (README.md, "Layout"):
 //   README.md  its title (the first "# " line) and what it shows
-//   app/       the appOS app, a package of its own, packed into /apps/<slug>.wbn by its own build (scripts/build-apps.ts)
+//   app/       the Alto app, a package of its own, packed into /apps/<slug>.wbn by its own build (scripts/build-apps.ts)
 //   host/      optional: the page that embeds the app, a package of its own: src/host.tsx (a React component as default
 //              export, or host.ts exporting mount(el)), and api/, its backend's routes at /api/<route> (gallery/server.ts)
 //   prompt.md, trajectory.atif.json   optional: what the agent that built it was asked, and its run as ATIF
@@ -114,7 +114,7 @@ const bases = import.meta.glob<Base>("../examples/*/*/base.json", { import: "def
 const PREFIX = "../examples/";
 
 /**
- * A package.json as a copy of the example has it: in this repo it takes appOS's packages from the workspace
+ * A package.json as a copy of the example has it: in this repo it takes Alto's packages from the workspace
  * ("workspace:*"), so the gallery runs main's; a copy takes them from npm, at main's versions.
  */
 const published = (text: string) =>

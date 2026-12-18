@@ -1,4 +1,4 @@
-// DPoP proofs (RFC 9449) as appOS's spec has hosts take them (apps/examples/gallery/docs/01-spec/08-live-workers.md,
+// DPoP proofs (RFC 9449) as Alto's spec has hosts take them (apps/examples/gallery/docs/01-spec/08-live-workers.md,
 // "Requests"): ES256, for this method and URL, `iat` up to 5 minutes old and up to a minute ahead, each `jti` once, and
 // `ath` the hash of the token it goes with. aui-auth's dpopProofKey holds `iat` to a minute, and the shell signs a
 // closing page's error report ahead, up to 3 minutes before it's sent, so the window here is the spec's.

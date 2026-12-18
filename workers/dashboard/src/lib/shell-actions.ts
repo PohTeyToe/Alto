@@ -42,7 +42,7 @@ export const RATE_LIMITED = `Too many requests to Alto at once: at most ${SHELL_
 /**
  * alto.connections.add after the person cancelled the app's dialog: refused ("rate-limited", no dialog) for
  * ADD_PAUSE_MS, so an app can't ask again and again, each dialog cancelled slower than the limit above notices.
- * Kept in this tab's memory: reloading appOS ends it.
+ * Kept in this tab's memory: reloading Alto ends it.
  */
 const ADD_PAUSE_MS = 10 * 60_000;
 const addCancelledAt = new Map<string, number>();

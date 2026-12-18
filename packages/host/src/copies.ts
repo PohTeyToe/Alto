@@ -75,7 +75,7 @@ export function copyId(app: string | URL | { remote: string | URL }): string {
   }
   const raw = String(app);
   if (raw.startsWith("did:")) {
-    if (!parseDid(raw)) throw new EmbedError("bad-identity", `"${raw}" is not a DID appOS runs (did:key, did:web, did:plc).`);
+    if (!parseDid(raw)) throw new EmbedError("bad-identity", `"${raw}" is not a DID Alto runs (did:key, did:web, did:plc).`);
     return raw;
   }
   const id = bundleUrlId(new URL(raw, location.href).href);
@@ -234,7 +234,7 @@ export interface StageOptions {
 }
 
 /**
- * Checks an update for this page's copy of an app while it runs, as appOS checks its updates: `bundle`, a signed .wbn,
+ * Checks an update for this page's copy of an app while it runs, as Alto checks its updates: `bundle`, a signed .wbn,
  * must pass every install check (signatures, the DID's keys now, the origin) and be a higher build than the one the
  * copy holds. With `apply`, the copy stores it, and the app runs it from its next open. Rejects with the sandbox's
  * reason otherwise.

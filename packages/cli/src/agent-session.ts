@@ -1,11 +1,11 @@
 /**
- * `alto session …`: appOS agent sessions (Agents in appOS's menu; workers/cloud/agent-session.ts), on the CLI's own sign-in
+ * `alto session …`: Alto agent sessions (Agents in Alto's menu; workers/cloud/agent-session.ts), on the CLI's own sign-in
  * (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/agents`.
  *
  *   alto session ls [--json]                          your sessions
  *   alto session new [name] [--json]                  a new one, and its URL
  *   alto session open <id> <address> [--as <alias>] [--view]
- *                                                      opens one of your files in it (its address in appOS)
+ *                                                      opens one of your files in it (its address in Alto)
  *   alto session close <id> <alias>                   closes it
  *   alto session end <id>                             ends the session (every agent disconnected, every file closed)
  *   alto session connect <url|id>                     connects this machine's agent: a grant on the session for this
@@ -14,7 +14,7 @@
  *                                                      headersCommand reads: {"Authorization":"Bearer …"}
  *   alto session login|logout --host <host>           this machine's sign-in for sessions on a personal host
  *
- * All take `--host <host>` (the appOS site by default). Nothing here prints a refresh token; `headers` prints the
+ * All take `--host <host>` (the Alto site by default). Nothing here prints a refresh token; `headers` prints the
  * access token, which lasts an hour and reaches that session alone.
  *
  * A personal host that runs agent sessions (its sign-in metadata says `appos_agent_sessions`, like nomOS): the same
@@ -54,7 +54,7 @@ async function answerOf(host: string, res: Response): Promise<any> {
   return answer;
 }
 
-/** Where `alto session` talks: the appOS site (`personal` false), or a personal host that runs agent sessions. */
+/** Where `alto session` talks: the Alto site (`personal` false), or a personal host that runs agent sessions. */
 type Place = { host: string; personal: boolean };
 
 /** Whether `host` is a personal host that runs agent sessions: its sign-in metadata says so. */
@@ -130,7 +130,7 @@ const holderGone = (lock: string) => {
 
 /**
  * Runs `fn` holding `agent-sessions.json.lock` (a folder: making one is atomic, with its holder's pid in it), one
- * process at a time. A refresh token rotates on every use and appOS revokes the whole grant when a used one comes back,
+ * process at a time. A refresh token rotates on every use and Alto revokes the whole grant when a used one comes back,
  * so two processes must never refresh from the same token. A waiter takes over a lock whose holder is gone, or that is
  * older than LOCK_STALE_MS.
  */
@@ -206,13 +206,13 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
   const json = has(args, "json");
   const pos = args._;
   // `headers` reads the grant kept here: no lookup, so harness-launcher's headersCommand stays quick.
-  // Only a host named (--host, or a session's URL) may be a personal one; the appOS site is the cloud, as always.
+  // Only a host named (--host, or a session's URL) may be a personal one; the Alto site is the cloud, as always.
   const named = sub === "connect" && pos[0]?.startsWith("http") ? new URL(pos[0]).origin : flag(args, "host") ? host : undefined;
   const place = sub === "headers" || !named ? undefined : await placeOf(named);
   const at = place ?? { host: named ?? host, personal: false };
   switch (sub) {
     case "login": {
-      if (!at.personal) throw new Usage(`${host} runs no agent sessions of its own: on the appOS site, sign in with alto login.`);
+      if (!at.personal) throw new Usage(`${host} runs no agent sessions of its own: on the Alto site, sign in with alto login.`);
       await (await sessionsLogin(host, io.out)).login((authorization) => {
         const a = authorization as unknown as Record<string, string | undefined>;
         io.out(`Open ${a.verificationUriComplete ?? a.verification_uri_complete ?? a.verificationUri ?? a.verification_uri} and approve the code ${a.userCode ?? a.user_code} (use your agent sessions there). Waiting…`);
@@ -221,7 +221,7 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
       return 0;
     }
     case "logout": {
-      if (!at.personal) throw new Usage(`${host} runs no agent sessions of its own: on the appOS site, sign out with alto logout.`);
+      if (!at.personal) throw new Usage(`${host} runs no agent sessions of its own: on the Alto site, sign out with alto logout.`);
       await (await sessionsLogin(host)).logout();
       io.out(`Signed out of ${host}'s agent sessions.`);
       return 0;

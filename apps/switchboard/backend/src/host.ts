@@ -5,16 +5,16 @@
 //               description?, on, off?, readOnly?, destructive? }], addedAt }], log: [{ id, kind, connection, name,
 //               by, at, ok, ms, detail? }] }
 //               newest log first; `url` and `detail` go to the owner alone (an address can carry its server's key, a
-//               call's arguments and error anything the agent sent or the server said), and everyone gets its `host`; `connection` is the id of the appOS connection, never a key; `on` is whether
+//               call's arguments and error anything the agent sent or the server said), and everyone gets its `host`; `connection` is the id of the Alto connection, never a key; `on` is whether
 //               agents get the tool now, `off` that the owner turned it off, and readOnly and destructive are what
 //               its server says of it (MCP's annotations), which nothing checks
-//   Commands  add { name, url, connection? }      owner: a new connection; with its appOS connection, its tools are
+//   Commands  add { name, url, connection? }      owner: a new connection; with its Alto connection, its tools are
 //                                                 read at once, and without one it waits to be connected (or, with
 //                                                 the name and URL of one, answers that one)
-//             change { slug, url?, connection? }  owner: a new URL (which clears the appOS connection unless a new one
-//                                                 comes) or a new appOS connection; answers `replaced`, the appOS
-//                                                 connection it no longer uses, for the page to remove in appOS
-//             remove { slug }                     owner; answers the appOS connection it used, for the same reason
+//             change { slug, url?, connection? }  owner: a new URL (which clears the Alto connection unless a new one
+//                                                 comes) or a new Alto connection; answers `replaced`, the Alto
+//                                                 connection it no longer uses, for the page to remove in Alto
+//             remove { slug }                     owner; answers the Alto connection it used, for the same reason
 //             refresh { slug }                    owner, editor: read the connection's tools again
 //             call { connection, tool, arguments }   owner, editor: what `<connection>.<tool>` runs, for a tool that is on
 //             setTool { connection, tool, on }    owner: turns one tool off for agents, or back on
@@ -22,7 +22,7 @@
 //                                                 server marks read-only; null, every tool not turned off
 //                                                 (RFC-read-only-hints.md)
 //   Tools     <connection>.<tool>            every tool of every connection that answered, as it describes itself,
-//                                            that is on; owner and editors call them (through the file's appOS
+//                                            that is on; owner and editors call them (through the file's Alto
 //                                            connections), viewers don't
 //             switchboard.connect { name, url }   owner: adds a connection that waits for the owner to connect it on
 //                                            the page (keys and sign-ins never go through agents); the same name
@@ -35,9 +35,9 @@
 //                                            (every member's agents hear it)
 //
 // The catalog (each connection's tool list) lives in the file, so tools/list answers at once and a call reaches only
-// the connection it names. A call's result passes through exactly as the connection answered it. appOS keeps each
+// the connection it names. A call's result passes through exactly as the connection answered it. Alto keeps each
 // connection's key or sign-in and adds it to a request on the way to the connection's own server (upstream.ts): the
-// file holds only the appOS connection's id. A file made when Switchboard kept keys itself loses them when it opens
+// file holds only the Alto connection's id. A file made when Switchboard kept keys itself loses them when it opens
 // (store.ts): its connections wait to be connected again.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AppOSClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
@@ -74,7 +74,7 @@ export type Commands = {
 const RESERVED = "switchboard";
 /** The longest name Switchboard takes. */
 const MAX_NAME_CHARS = 60;
-/** The longest appOS connection id Switchboard takes. */
+/** The longest Alto connection id Switchboard takes. */
 const MAX_ID_CHARS = 200;
 /** MCP's tool names: 1 to 128 of these. */
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
@@ -101,7 +101,7 @@ const OWNER_ONLY = readFilter([
   { path: ["log", ANY], rule: () => ({ omit: ["detail"] }) },
 ]);
 
-/** Why a connection can't be reached yet, when it has no appOS connection. */
+/** Why a connection can't be reached yet, when it has no Alto connection. */
 const waiting = (c: Connection) => (c.connection ? undefined : NOT_CONNECTED);
 
 /** The tool's name through Switchboard, or undefined when MCP's 128 characters can't hold it. */
@@ -111,7 +111,7 @@ const toolName = (slug: string, name: string) => (TOOL_NAME.test(`${slug}.${name
 const usable = <T extends { name: string }>(slug: string, tools: T[]) =>
   tools.filter((t, i) => toolName(slug, t.name) && tools.findIndex((o) => o.name === t.name) === i);
 
-/** A connection without an appOS connection reads as an error, whatever was last read from it. `off`: the tools turned off. */
+/** A connection without an Alto connection reads as an error, whatever was last read from it. `off`: the tools turned off. */
 const shown = (c: Connection, off: ReadonlySet<string> | undefined): ShownConnection => ({
   ...c,
   host: new URL(c.url).host,
@@ -265,7 +265,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
       if (!url) throw new StatewireReject("The address is an https URL of an MCP server, such as https://mcp.example.com/mcp.", { code: "bad-url" });
       const id = idOf(input?.connection);
       const all = store.connections();
-      // A retry (an agent's, after a timeout) answers the connection it made. One with its own appOS connection is new.
+      // A retry (an agent's, after a timeout) answers the connection it made. One with its own Alto connection is new.
       const same = !id && all.find((c) => c.url === url && c.name === name);
       if (same) return held(same.slug);
       if (all.length >= MAX_CONNECTIONS) throw new StatewireReject(`A Switchboard holds at most ${MAX_CONNECTIONS} connections.`, { code: "full" });

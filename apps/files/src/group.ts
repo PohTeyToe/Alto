@@ -1,4 +1,4 @@
-// What the Files app shows, from alto.files.all(): the hosts (this device first, then the appOS cloud and each
+// What the Files app shows, from alto.files.all(): the hosts (this device first, then the Alto cloud and each
 // saved host, in the shell's order; empty ones too, so the user sees every place their data could be), and in a
 // host, one folder's folders and files. The files are the host's: their names and folders are what the host keeps.
 import type { FileIndex, IndexedFile, IndexedFolder } from "@alto-os/sdk";
@@ -46,7 +46,7 @@ export function itemsIn(index: FileIndex, host: string, folder: string, sort: So
 /**
  * Search: the files on every host whose name has `query` in it (appos-ui/find; the extension is for show, not the
  * name), best match first, then in the user's order; each with where it is, its host and folders
- * ("appOS cloud › Work › Plans"), so two of one name are told apart.
+ * ("Alto cloud › Work › Plans"), so two of one name are told apart.
  */
 export function findFiles(index: FileIndex, query: string, sort: SortBy = "name"): { file: IndexedFile; place: string }[] {
   return findByName([...index.files].sort(fileOrder(sort)), query, (f) => f.title).map((file) => ({

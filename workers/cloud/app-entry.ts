@@ -34,8 +34,8 @@ import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode,
 /**
  * A file's address, refused (AppEntry #atAddress): the one answer for an address that names nothing and for every
  * refusal of one that does, so nobody learns a file is there. Its challenge names the resource's metadata (RFC 9728),
- * from the path alone: appOS's OAuth server for an agent. At git's routes the resource is the
- * repository (…/<name>.git), and a Basic challenge follows, so git asks for a password: an appOS token, or one from
+ * from the path alone: Alto's OAuth server for an agent. At git's routes the resource is the
+ * repository (…/<name>.git), and a Basic challenge follows, so git asks for a password: an Alto token, or one from
  * the file's app for a file its owner opened to the web. `invalid` says a token came and wasn't good here.
  */
 function nothingAtAddress(origin: string, pathname: string, invalid = false): Response {
@@ -43,7 +43,7 @@ function nothingAtAddress(origin: string, pathname: string, invalid = false): Re
   const resource = git ? pathname.slice(0, -git.route.length) : pathname;
   const headers = new Headers({ "Content-Type": git ? "text/plain; charset=utf-8" : "application/json", ...NO_STORE });
   headers.append("WWW-Authenticate", `Bearer resource_metadata="${resourceMetadataUrl(`${origin}${resource}`)}"${invalid ? ', error="invalid_token"' : ""}`);
-  if (git) headers.append("WWW-Authenticate", 'Basic realm="appOS", charset="UTF-8"');
+  if (git) headers.append("WWW-Authenticate", 'Basic realm="Alto", charset="UTF-8"');
   const body = git
     ? "Nothing here, or not for you. Git asks for a password: give it an Alto token for this repository, or an access token from the file's app.\n"
     : JSON.stringify({ error: invalid ? "invalid_token" : "signed-out", message: "Nothing here, or not for you. Sign in through Alto (the resource metadata in WWW-Authenticate) for a token for this address." });
@@ -71,8 +71,8 @@ function clientBuild(raw: string): number | undefined {
 
 /**
  * What an Authorization header carries at a file's address. Only one well-formed credential counts as a sign-in: an
- * appOS file token as `Bearer <token>` or as git's Basic password or user (`appos git-credential`). Any other bearer is
- * "refused", and so is anything that carries one of appOS's tokens or an accounts one, however it is written
+ * Alto file token as `Bearer <token>` or as git's Basic password or user (`appos git-credential`). Any other bearer is
+ * "refused", and so is anything that carries one of Alto's tokens or an accounts one, however it is written
  * (another scheme, a tab, two headers joined, `Bearer <token>` as a Basic password, base64url: token.ts jwtsIn),
  * since the rest (undefined: an app's own Basic login, CodeStorage's git tokens) reaches an app its owner opened to
  * the web as it came. `issuers`: whose JWTs are the platform's (isPlatformJwt).
@@ -96,7 +96,7 @@ function credentialOf(auth: string | null, issuers: ReadonlySet<string>): { kind
     const colon = decoded?.indexOf(":") ?? -1;
     if (decoded !== undefined && colon >= 0) {
       const [user, password] = [decoded.slice(0, colon), decoded.slice(colon + 1)];
-      // The token is one of the two, whole; the other carries none of appOS's.
+      // The token is one of the two, whole; the other carries none of Alto's.
       for (const [token, rest] of [
         [password, user],
         [user, password],
@@ -113,7 +113,7 @@ function credentialOf(auth: string | null, issuers: ReadonlySet<string>): { kind
 
 /**
  * Whether anything else a request at an address carries, which app code would see (its query, its headers but
- * Authorization, which credentialOf reads), holds one of appOS's tokens or an accounts one.
+ * Authorization, which credentialOf reads), holds one of Alto's tokens or an accounts one.
  */
 function carriesPlatformElsewhere(request: Request, url: URL, issuers: ReadonlySet<string>): boolean {
   if (url.search && carriesPlatformToken(safeDecode(url.search), issuers)) return true;
@@ -145,7 +145,7 @@ const CLIENT_PARAMS = new Set(["appos_v", "appos_b", "appos_h", ROLE_CAP_PARAM])
 
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
-    // Every answer here is app code's or carries it: none sets a cookie at appOS's origin (cookies.ts).
+    // Every answer here is app code's or carries it: none sets a cookie at Alto's origin (cookies.ts).
     return withoutCookies(await leaving(request, () => this.#answer(request), () => streamedOn.has(request)));
   }
 
@@ -199,7 +199,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // The DID the app's data is kept under: its own, or for an app that moved here, the one it moved from (did-alias.ts).
     // Every store, LiveWorker, Drive entry and note below is named by it; the token's DID stays the app's to the person.
     const app = await storageDid(this.ctx.exports, claims.aud);
-    // What only appOS's shell does (Trash, deleting, sharing, opening to the web, agents, room): never an app's own call.
+    // What only Alto's shell does (Trash, deleting, sharing, opening to the web, agents, room): never an app's own call.
     if (direct && shellOnlyCall(url.pathname.slice(API_PREFIX.length - 1), request.method)) {
       return fail("shell-only", "Only Alto itself makes this call. An app can't delete, restore, fork, join or share a file, or change its web access, storage, agents or network.", 403);
     }
@@ -327,11 +327,11 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    * /<handle>/<folders>/<name>[/<path>] here as /v1/at/<that path>, for any request that isn't a page load. These
    * ways in, never from a page (an Origin, fetch metadata or a cookie is refused before anything is looked up):
    *   - a URL the file signed (#signed);
-   *   - an agent's appOS file token (Bearer, or the password of git's Basic): checked here (#asAgent), then the
+   *   - an agent's Alto file token (Bearer, or the password of git's Basic): checked here (#asAgent), then the
    *     file's runner checks its grant and stamps the request as it stamps the shell's;
-   *   - git's routes at a file its owner opened to the web, with no appOS token: anonymous, Authorization untouched
+   *   - git's routes at a file its owner opened to the web, with no Alto token: anonymous, Authorization untouched
    *     for the app to check (AppRunner #openWebRequest). Any other bearer never goes there;
-   *   - anything else: the 401 with appOS's OAuth challenge (nothingAtAddress), the same whether a file is there or
+   *   - anything else: the 401 with Alto's OAuth challenge (nothingAtAddress), the same whether a file is there or
    *     not, and whatever refused it.
    * Nothing a client sent as x-appos-* goes on.
    */
@@ -341,7 +341,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const pathname = url.pathname.slice(`${API_PREFIX}at`.length);
     const nothing = (invalid = false) => nothingAtAddress(origin, pathname, invalid);
     if (h.get("origin") !== null || h.get("sec-fetch-site") !== null || h.get("cookie") !== null) return nothing();
-    // None of appOS's tokens (nor an accounts one) reaches app code in what it sees: the query, or a header.
+    // None of Alto's tokens (nor an accounts one) reaches app code in what it sees: the query, or a header.
     const issuers = platformIssuers(this.env);
     if (carriesPlatformElsewhere(request, url, issuers)) return nothing(true);
     // A signed URL: GET or HEAD of the one path it names, nothing else with it.
@@ -376,7 +376,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   /**
    * An agent session's MCP server (agent-session.ts): the dashboard sends /agents/<id>/mcp here as /v1/agents/<id>/mcp.
    * Only with a token of that session's (issued by this deployment, for the session's URL as its resource and aud);
-   * anything else is the 401 that names appOS's OAuth server for it. Never from a page. The session checks the grant
+   * anything else is the 401 that names Alto's OAuth server for it. Never from a page. The session checks the grant
    * itself on every request, so a revoke or an end takes effect at once; the token goes no further than here.
    */
   async #atSession(request: Request, url: URL): Promise<Response> {
@@ -541,7 +541,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       return refused();
     }
     if (res.status === 101 && res.webSocket) return new Response(null, { status: 101, webSocket: res.webSocket, headers: res.headers });
-    // The app answers at appOS's own origin: no cookies for it, nothing of the platform's, and nothing a browser runs.
+    // The app answers at Alto's own origin: no cookies for it, nothing of the platform's, and nothing a browser runs.
     const out = withoutPlatformHeaders(res);
     return sealAnswer(out, true);
   }
@@ -550,7 +550,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    * The app's server Worker: its alto.server module, the build the client runs,
    * one stateless Worker per build, secrets revision, runtime version and user (the loader's key). It gets the app's
    * secrets as env, the verified user as x-appos-user, and the network its
-   * manifest lists plus appOS's AI gateway (Gateway, props.user). A call its person's shell didn't send (`fromShell`)
+   * manifest lists plus Alto's AI gateway (Gateway, props.user). A call its person's shell didn't send (`fromShell`)
    * runs only a build whose network adds no host to what they allowed (server-network.ts).
    */
   async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string, fromShell: boolean): Promise<Response> {

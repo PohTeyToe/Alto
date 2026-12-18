@@ -1,11 +1,11 @@
-// Mint (AUI-844): your own app store, a deployments cloud for appOS apps. workers/cloud/mint-core.ts has the rules; this is
+// Mint (AUI-844): your own app store, a deployments cloud for Alto apps. workers/cloud/mint-core.ts has the rules; this is
 // the Durable Object that keeps them, one per store, plus one, "dir", that knows whose store is whose.
 //
 // A store (v1: one per account, its owner's; teams later, as members of the store) holds its apps. Each app has:
 //   - its signing key: Ed25519, made here on the app's first deploy and kept in this object's SQLite, like the
 //     platform's own key (KeyStore). No route returns it and nothing logs it; the DID document lists its public half.
 //   - its deployments: every build Mint signed for it, each kept by the cloud's AppStore (verified like any upload)
-//     and public by hash, so each has a link that opens it in appOS. A full AppStore prunes old builds, never
+//     and public by hash, so each has a link that opens it in Alto. A full AppStore prunes old builds, never
 //     production's (mintBundlesInUse).
 //   - production: the deployment its feed lists, and every promotion before it (rollback is promoting an older one).
 //   - whether the store offers it: unlist and relist (mint-core.ts).
@@ -56,7 +56,7 @@ import { cleanHandle } from "../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "./secrets";
 
 interface MintEnv {
-  /** appOS's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
+  /** Alto's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
   APPOS_SHELL_ORIGINS: string;
   /** The bucket the cloud's builds are served from (workers/dashboard/src/lib/bundle-url.ts). */
   BUNDLES: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>; head(key: string): Promise<unknown | null> };
@@ -88,7 +88,7 @@ export interface MintApp {
 export interface Links {
   /** The signed build, public by hash. */
   bundle: string;
-  /** Opens this build in appOS. */
+  /** Opens this build in Alto. */
   open: string;
 }
 
@@ -292,7 +292,7 @@ export async function mintSign(exports: any, user: string, bytes: Uint8Array): P
 
 /**
  * A build over MAX_DEPLOY_BYTES, signed in parts and never held whole (AUI-854). The author's machine sends the size of
- * its unsigned appOS bundle ("begin", packed with its manifest naming the app), then the bundle in parts of partBytes
+ * its unsigned Alto bundle ("begin", packed with its manifest naming the app), then the bundle in parts of partBytes
  * ("part"), then the parts' etags ("end"). Mint puts the parts together in R2, reads their head, signs its build hash,
  * checks the signed build by range reads as the App Store checks a build sent in parts (verifyDeployRange: every file
  * against its hash, against the live DID document), deletes the staged build and answers the signature: the author's
@@ -696,7 +696,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
     const key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
     const bundle = await signBundle(wbn, did, [webCryptoSigner(key, fromBase64(h.publicRaw))]);
-    // The checks appOS and the App Store run, against the DID document as it is now: only a build that would run goes back.
+    // The checks Alto and the App Store run, against the DID document as it is now: only a build that would run goes back.
     let hash: string;
     try {
       hash = (await verifyBundle(bundle, { fetcher: this.#didFetcher() })).bundleHash;

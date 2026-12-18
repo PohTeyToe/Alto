@@ -440,7 +440,7 @@ async function serveRange(
     }
     return bundle.respond(entry, rangeHeader, read);
   } catch (error) {
-    // A page whose files went from the cache (localOnlySource): the server's "no app here" page, so appOS boots it the
+    // A page whose files went from the cache (localOnlySource): the server's "no app here" page, so Alto boots it the
     // long way and sends the bundle again.
     if (navigate && error instanceof BundleRangeError && error.code === "missing") return fetch(request);
     // A file this device hasn't read yet, with the bundle's host out of reach: offline, say that plainly.
@@ -840,7 +840,7 @@ async function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       if (record && record !== "tampered") return await serve(record, range, parent);
       // Nothing stored for this origin, or a page that was changed and is now
       // dropped with the rest: let the server's "no app here" page answer,
-      // which tells appOS to boot the app the long way (on a companion
+      // which tells Alto to boot the app the long way (on a companion
       // origin, companion.ts gets the bundle from the app again).
       if (navigate && (!APP_ORIGIN || record === "tampered")) return fetch(event.request);
       if (record === "tampered") return text(500, `Alto refused ${url.pathname}: it doesn't match the app's signed bundle. Open the app again to reinstall it.`);

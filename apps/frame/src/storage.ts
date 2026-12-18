@@ -1,4 +1,4 @@
-// One design = one appOS live file. A local file's document is one JSON record in this origin's IndexedDB, keyed by the
+// One design = one Alto live file. A local file's document is one JSON record in this origin's IndexedDB, keyed by the
 // live file's id; every file of the app shares the origin, so the id keeps them apart (as Markdown's store does). A
 // cloud file's document is its LiveWorker's (SharedFile.tsx), and only its viewport is kept here, beside it.
 import { alto, CloudError, type LiveFile } from "@alto-os/sdk";
@@ -77,7 +77,7 @@ export const forgetDesign = (id: string) => tx("readwrite", (s) => s.delete(id))
 /** Keeps a copy of a document the page couldn't read, beside the file's own record, so starting fresh loses nothing. */
 export const keepUnreadable = (id: string, json: string) => fileStorage(`${id}:unreadable:${Date.now()}`).save(json);
 
-/** Deletes the designs the person deleted in appOS, with the unreadable copies kept beside them. */
+/** Deletes the designs the person deleted in Alto, with the unreadable copies kept beside them. */
 alto.onLiveFileRemoved(async (ids) => {
   for (const id of ids) {
     await tx("readwrite", (s) => s.delete(id)).catch(() => {});
@@ -86,7 +86,7 @@ alto.onLiveFileRemoved(async (ids) => {
 });
 
 /**
- * This frame's file: its live file id in appOS ("dev" outside appOS, in vite dev), and for a cloud file its
+ * This frame's file: its live file id in Alto ("dev" outside Alto, in vite dev), and for a cloud file its
  * LiveWorker, which holds the design instead of this origin's IndexedDB.
  */
 export async function currentFile(): Promise<{ id: string; actor?: string; local?: true }> {
@@ -95,7 +95,7 @@ export async function currentFile(): Promise<{ id: string; actor?: string; local
     return of(await alto.liveFile());
   } catch (e) {
     if (e instanceof CloudError && e.code === "no-shell") return { id: "dev" };
-    // A lookup that failed inside appOS is asked again; another failure shows, never another file's design.
+    // A lookup that failed inside Alto is asked again; another failure shows, never another file's design.
     return of(await alto.liveFile());
   }
 }
