@@ -79,7 +79,7 @@ interface OAuthDeps {
   /** The signed-in person, from the request's accounts token. */
   person(): Promise<{ sub: string; name?: string; handle?: string } | undefined>;
   log(event: string, fields: Record<string, unknown>): void;
-  /** Asks accounts about a person (accounts-membership.ts); unset until the cloud's client key is in place. */
+  /** Asks accounts about a person (accounts-membership.ts); unset without the cloud's OIDC binding (wrangler dev). */
   accounts?: (user: string) => Promise<AccountsAnswer | undefined>;
 }
 

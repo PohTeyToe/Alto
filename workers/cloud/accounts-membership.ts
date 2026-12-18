@@ -1,7 +1,9 @@
 // Asks accounts again about someone the cloud admitted (assistant-internal: people.membership, a service-only admin
 // RPC operation behind people:membership.read), so an agent's refresh, which has no sign-in, sees a person who left.
-// The cloud authenticates as its own client (ACCOUNTS_CLIENT_ID) with AUI_CLIENT_KEY, the key Alto's worker-key job
-// registers with accounts and writes; without that key there is nothing to ask, and refreshes read the kept sign-in.
+// The cloud authenticates as its own client (ACCOUNTS_CLIENT_ID) with a fresh Cloudflare OIDC token from its
+// ACCOUNTS_OIDC binding (wrangler.jsonc's oidc_tokens), which names this Worker; accounts trusts that Worker for this
+// client (assistant-internal apps/accounts/lib/admin/seed.ts). Without the binding (wrangler dev) there is nothing to
+// ask, and refreshes read the kept sign-in.
 import { getServiceToken } from "aui-auth/service";
 import type { Membership } from "./auth";
 
@@ -20,16 +22,16 @@ const MEMBERSHIP_READ = "people:membership.read";
 const TIMEOUT_MS = 5000;
 
 /**
- * Asks accounts about one person: their answer, or undefined when accounts can't be asked or reached (no key yet,
+ * Asks accounts about one person: their answer, or undefined when accounts can't be asked or reached (no binding,
  * a refused or failed token, a failed call, an answer of the wrong shape), when the caller keeps what it has.
  */
 export function accountsMembership(
-  env: { AUI_ISSUER?: string; ACCOUNTS_CLIENT_ID?: string; AUI_CLIENT_KEY?: string },
+  env: { AUI_ISSUER?: string; ACCOUNTS_CLIENT_ID?: string; ACCOUNTS_OIDC?: { getToken(): Promise<string> } },
   log: (event: string, fields: Record<string, unknown>) => void,
   fetchImpl: typeof fetch = fetch,
 ): ((user: string) => Promise<AccountsAnswer | undefined>) | undefined {
-  const { AUI_ISSUER: issuer, ACCOUNTS_CLIENT_ID: clientId, AUI_CLIENT_KEY: key } = env;
-  if (!issuer || !clientId || !key) return undefined;
+  const { AUI_ISSUER: issuer, ACCOUNTS_CLIENT_ID: clientId, ACCOUNTS_OIDC: oidc } = env;
+  if (!issuer || !clientId || !oidc) return undefined;
   return async (user) => {
     try {
       const token = await getServiceToken({
@@ -37,8 +39,10 @@ export function accountsMembership(
         clientId,
         resource: ADMIN_API_RESOURCE,
         scopes: [MEMBERSHIP_READ],
-        credential: { kind: "private_key_jwt", key },
-        fetch: fetchImpl,
+        // A fresh token for every request, retries included: accounts spends each once.
+        credential: { kind: "workload", token: () => oidc.getToken() },
+        // The token never follows a redirect to another host.
+        fetch: (url, init) => fetchImpl(url, { ...init, redirect: "manual" }),
         timeoutMs: TIMEOUT_MS,
       });
       const res = await fetchImpl(new URL("/api/admin/v1/rpc/people.membership", issuer), {

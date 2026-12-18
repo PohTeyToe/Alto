@@ -80,8 +80,8 @@ export interface Env {
   AUI_AUDIENCE: string;
   /** The cloud's own client at accounts, which asks it about people again (accounts-membership.ts). */
   ACCOUNTS_CLIENT_ID?: string;
-  /** Secret: that client's Ed25519 key, which the worker-key job registers and writes. Unset: refreshes read kept sign-ins only. */
-  AUI_CLIENT_KEY?: string;
+  /** The oidc_tokens binding for accounts (wrangler.jsonc): each token proves this Worker as that client. None under wrangler dev. */
+  ACCOUNTS_OIDC?: { getToken(): Promise<string> };
   /** The shell origins (space-separated) whose page may use app backends. */
   ALTO_SHELL_ORIGINS: string;
   /**
