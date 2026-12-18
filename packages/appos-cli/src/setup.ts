@@ -18,7 +18,7 @@
  * Before any of it, the first appos command on a machine that ran the Board CLI copies its config folder (migrateConfig).
  */
 import { execFile, spawn } from "node:child_process";
-import { accessSync, constants, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { accessSync, constants, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { onPath } from "./proc.ts";
@@ -200,12 +200,38 @@ function otherAppos(): string | undefined {
   const found = alto ?? onPath("appos");
   if (!found || !argv1) return found ? undefined : "alto isn't on the PATH, so the plugin's hooks and monitor won't find it: put npm's global bin folder on it.";
   try {
-    const self = realpathSync(found) === realpathSync(argv1) || realpathSync(found).startsWith(CLI_DIR);
+    const self = realpathSync(found) === realpathSync(argv1) || realpathSync(found).startsWith(CLI_DIR) || wraps(found, argv1);
     if (!self) return `Another ${alto ? "alto" : "appos"} comes first on your PATH (${found}), so the plugin's hooks and monitor would run it, not this CLI (${argv1}). Remove it, or put ${dirname(argv1)} before it.`;
   } catch {
     return undefined;
   }
-  return alto ? undefined : `Only appos is on the PATH (${found}): the plugin's hooks run it for now, but appos goes away in a later release. Put ${dirname(argv1)} on the PATH, where npm installed alto beside it.`;
+  return alto ? undefined : onlyAppos(found, argv1);
+}
+
+/** Whether `file` is a small script that runs this CLI: it names its path (`argv1`'s, or the package's), $HOME spelled out. */
+function wraps(file: string, argv1: string): boolean {
+  try {
+    if (statSync(file).size > 4096) return false;
+    const text = readFileSync(file, "utf8").replaceAll("${HOME}", homedir()).replaceAll("$HOME", homedir());
+    return text.includes(argv1) || text.includes(CLI_DIR) || text.includes(dirname(argv1));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The note when the PATH has appos (`found`, which runs this CLI) and no alto: what is where, and the fix for that case.
+ * Started through npm's link, `argv1` is that link (its folder is npm's bin folder, where npm puts alto beside appos);
+ * anything else (a checkout's script) has no alto of its own.
+ */
+function onlyAppos(found: string, argv1: string): string {
+  const later = "The plugin's hooks run appos until alto is on the PATH, and appos goes away in a later release.";
+  const name = basename(argv1);
+  if (name !== "appos" && name !== "alto") return `alto isn't on your PATH; appos (${found}) runs this CLI from ${argv1}. ${later}`;
+  const bin = dirname(argv1);
+  const npmAlto = join(bin, "alto");
+  if (!existsSync(npmAlto)) return `This install has no alto yet: ${bin} has appos only. Run appos update. ${later}`;
+  return `appos on your PATH is ${found}, which runs npm's ${argv1}; npm put alto beside that, in ${bin}, which isn't on your PATH. ${later} Fix: an alto beside ${found} that runs ${npmAlto} the same way, or ${bin} on your PATH.`;
 }
 
 /** `appos setup`: the plugin and the shim; notes each. */
