@@ -285,20 +285,18 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
 /**
  * The person's OS roles (workers/cloud/roles.ts), for Settings alone: GET /roles (each role's holder), PUT /roles
  * { role, app } (app null: Alto's own). No app reaches these: an app's origin has no path to ShellEntry, so a role
- * changes only in Settings. PUT /roles/dev-mode, from a shell built before developer mode was removed, changes nothing
- * and answers the roles; remove it once those shells are gone.
+ * changes only in Settings.
  */
-async function rolesRoute(request: Request, path: string, user: string, exports: any): Promise<Response> {
+async function rolesRoute(request: Request, user: string, exports: any): Promise<Response> {
   const workspace = exports.Workspace.getByName(user);
-  if (path === "/roles" && request.method === "GET") return json(await workspace.roles());
-  if (request.method !== "PUT" || (path !== "/roles" && path !== "/roles/dev-mode")) return fail("not-found", "Not found", 404);
+  if (request.method === "GET") return json(await workspace.roles());
+  if (request.method !== "PUT") return fail("not-found", "Not found", 404);
   let body: Record<string, unknown>;
   try {
     body = await objectBody(request, 4096);
   } catch {
     return fail("bad-request", "Send a JSON object.", 400);
   }
-  if (path === "/roles/dev-mode") return json(await workspace.roles());
   const r = await pickHolder(exports, user, body.role, body.app ?? null);
   if (r instanceof Response) return r;
   log("role-set", { role: body.role, app: body.app ?? null });
@@ -1196,7 +1194,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return agentsRoute(request, path.startsWith("/cli/") ? path.slice(4) : path, user, path.startsWith("/cli/"), { origin: shellOrigins(this.env)[0] ?? "", exports: this.ctx.exports });
     }
     if (path === "/ai" || path.startsWith("/ai/")) return aiRoute(request, path, user, this.env, this.ctx.exports, (p) => this.ctx.waitUntil(p));
-    if (path === "/roles" || path.startsWith("/roles/")) return rolesRoute(request, path, user, this.ctx.exports);
+    if (path === "/roles") return rolesRoute(request, user, this.ctx.exports);
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/push" || path.startsWith("/push/")) return pushRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
