@@ -19,7 +19,7 @@ import {
 import { launch, launchLinks, openSettings, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
 import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame } from "../lib/frame-focus";
-import { APPS, db, LIVE_FILES, META } from "../lib/db";
+import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { loadAccount, ownCloudTree, useAccount, type Account } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
@@ -66,9 +66,8 @@ async function readPaneRecord(id: string): Promise<{
   installed?: InstalledApp;
   grants: Grants;
 }> {
-  const database = await db();
+  const tx = await transaction([LIVE_FILES, APPS, META], "readonly");
   return new Promise((resolve, reject) => {
-    const tx = database.transaction([LIVE_FILES, APPS, META], "readonly");
     let liveFile: LiveFile | undefined;
     let installed: InstalledApp | undefined;
     let allPerms: Record<string, Grants> | undefined;

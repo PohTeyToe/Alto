@@ -20,7 +20,7 @@
 // Not salted: apps from a URL, on labelIn(their URL, Alto's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
 import { updateApp, type InstalledApp } from "./apps";
-import { db, META, req } from "./db";
+import { META, req, transaction } from "./db";
 import { SALT_RE, writeFragment } from "./fragment";
 import { toBase64Url } from "./swbn/keys";
 import { copyKey, labelIn, labelInSalted, takesSalt } from "./swbn/identity";
@@ -119,14 +119,14 @@ export function getSalt(): Promise<string> {
   salt ??= (async () => {
     const stored = await storedSalt();
     if (stored) {
-      if (!(await req((await db()).transaction(META).objectStore(META).get(KEPT_KEY)))) void keepSalt(stored).then(() => markKept(), () => {});
+      if (!(await req((await transaction(META)).objectStore(META).get(KEPT_KEY)))) void keepSalt(stored).then(() => markKept(), () => {});
       return stored;
     }
     // Alto's storage was cleared, or this is a new install: the keep origin may still hold the salt its apps use.
     const fresh = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
     const kept = await keepSalt(fresh).catch(() => undefined);
     const chosen = kept && SALT_RE.test(kept) ? kept : fresh;
-    const tx = (await db()).transaction(META, "readwrite");
+    const tx = await transaction(META, "readwrite");
     tx.objectStore(META).put(chosen, SALT_KEY);
     if (kept === chosen) tx.objectStore(META).put(true, KEPT_KEY);
     await new Promise<void>((resolve, reject) => {
@@ -143,12 +143,12 @@ export function getSalt(): Promise<string> {
 
 /** The salt this Alto's IndexedDB holds, if any. */
 async function storedSalt(): Promise<string | undefined> {
-  const stored = (await req((await db()).transaction(META).objectStore(META).get(SALT_KEY))) as unknown;
+  const stored = (await req((await transaction(META)).objectStore(META).get(SALT_KEY))) as unknown;
   return typeof stored === "string" && SALT_RE.test(stored) ? stored : undefined;
 }
 
 async function markKept() {
-  const tx = (await db()).transaction(META, "readwrite");
+  const tx = await transaction(META, "readwrite");
   tx.objectStore(META).put(true, KEPT_KEY);
 }
 

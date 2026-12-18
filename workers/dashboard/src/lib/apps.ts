@@ -1,6 +1,6 @@
 import { sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
-import { APPS, committed, db, done, META, req, store } from "./db";
+import { APPS, committed, done, META, req, store, transaction } from "./db";
 import { listDevApps } from "./dev-store";
 import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
@@ -573,7 +573,7 @@ export async function appWithBundleId(bundleId: string): Promise<InstalledApp | 
 }
 
 const appsMemo = tabMemo("apps", async (): Promise<AppSummary[]> => {
-  const tx = (await db()).transaction([APPS, META], "readonly");
+  const tx = await transaction([APPS, META], "readonly");
   const [all, order] = await Promise.all([readApps(tx.objectStore(APPS)), req(tx.objectStore(META).get(ORDER_KEY))]);
   return sortApps(all.map(summarize), Array.isArray(order) ? (order as string[]) : []);
 });
@@ -623,7 +623,7 @@ export interface SavedHome {
 }
 
 export async function getHomeLayout(): Promise<SavedHome> {
-  const meta = (await db()).transaction(META, "readonly").objectStore(META);
+  const meta = (await transaction(META, "readonly")).objectStore(META);
   const [order, dock, noDraw] = await Promise.all([req(meta.get(ORDER_KEY)), req(meta.get(DOCK_KEY)), req(meta.get(NO_DRAW_KEY))]);
   return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}), ...(noDraw ? { noDraw: true } : {}) };
 }
@@ -636,7 +636,7 @@ export async function removeHomeDraw(): Promise<void> {
 
 /** Saves Home's layout after a drag there. */
 export async function setHomeLayout(layout: { order: string[]; dock: string[] }): Promise<void> {
-  const tx = (await db()).transaction(META, "readwrite");
+  const tx = await transaction(META, "readwrite");
   tx.objectStore(META).put([...layout.order], ORDER_KEY);
   tx.objectStore(META).put([...layout.dock], DOCK_KEY);
   await done(tx);

@@ -60,10 +60,15 @@ function open(): Promise<IDBDatabase> {
       };
       req.onsuccess = () => {
         // Let a newer tab upgrade the schema instead of blocking it.
+        const forget = () => {
+          if (opening === o) opening = undefined;
+        };
         req.result.onversionchange = () => {
           req.result.close();
-          opening = undefined;
+          forget();
         };
+        // The browser closed it (site data cleared, its storage failing): the next call opens a new one.
+        req.result.onclose = forget;
         resolve(req.result);
       };
       req.onerror = () => reject(req.error ?? new Error("IndexedDB failed."));
@@ -81,9 +86,17 @@ function open(): Promise<IDBDatabase> {
 
 /** One transaction on `store`; resolves with `fn`'s result once it's in. */
 async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => () => T, store = STORE): Promise<T> {
-  const db = await open();
+  const held = open();
+  let tx: IDBTransaction;
+  try {
+    tx = (await held).transaction(store, mode);
+  } catch (e) {
+    // Closing (closed by the browser or for a newer tab, its event not here yet): a new connection, once (ER-3806).
+    if (!(e instanceof DOMException && e.name === "InvalidStateError")) throw e;
+    if (opening === held) opening = undefined;
+    tx = (await open()).transaction(store, mode);
+  }
   return new Promise<T>((resolve, reject) => {
-    const tx = db.transaction(store, mode);
     const result = fn(tx.objectStore(store));
     tx.oncomplete = () => resolve(result());
     tx.onerror = () => reject(tx.error ?? new Error("IndexedDB failed."));

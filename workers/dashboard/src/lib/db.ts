@@ -57,17 +57,45 @@ export function db(): Promise<IDBDatabase> {
         if (e.oldVersion >= 4) migrateToV5(open.result, open.transaction!, files);
       }
     };
-    dbPromise = req(open).then((d) => {
+    const opening: Promise<IDBDatabase> = req(open).then((d) => {
+      const forget = () => {
+        if (dbPromise === opening) dbPromise = undefined;
+      };
       // Let a newer tab upgrade the schema instead of blocking it.
       d.onversionchange = () => {
         d.close();
-        dbPromise = undefined;
+        forget();
       };
+      // The browser closed it (site data cleared, its storage failing): the next call opens a new one.
+      d.onclose = forget;
       return d;
+    });
+    dbPromise = opening;
+    opening.catch(() => {
+      if (dbPromise === opening) dbPromise = undefined;
     });
   }
   return dbPromise;
 }
+
+/**
+ * A transaction on the shell's database. A connection that is closing (closed by the browser or for a newer tab, its
+ * close event not here yet) throws InvalidStateError: then it is forgotten and a new one opened, once (ER-3806).
+ */
+export async function transaction(names: string | string[], mode: IDBTransactionMode = "readonly"): Promise<IDBTransaction> {
+  const held = db();
+  const d = await held;
+  try {
+    return d.transaction(names, mode);
+  } catch (e) {
+    if (!closing(e)) throw e;
+    if (dbPromise === held) dbPromise = undefined;
+    return (await db()).transaction(names, mode);
+  }
+}
+
+/** A connection that is closing refuses a transaction with this. */
+export const closing = (e: unknown) => e instanceof DOMException && e.name === "InvalidStateError";
 
 /**
  * v4 → v5, inside the upgrade: the `grains` store's records into `liveFiles`, then the store goes; meta's old keys move.
@@ -98,5 +126,5 @@ function migrateToV5(d: IDBDatabase, tx: IDBTransaction, files: IDBObjectStore) 
 }
 
 export async function store(mode: IDBTransactionMode, name = APPS) {
-  return (await db()).transaction(name, mode).objectStore(name);
+  return (await transaction(name, mode)).objectStore(name);
 }
