@@ -144,6 +144,19 @@ function canonicalOf(name: string, input: Json, cwd: string | undefined): { cano
 }
 
 const STEP_TYPES = new Set(["user", "assistant", "system"]);
+/**
+ * A prompt that came while the agent was busy (typed, or a channel's notification) is taken in mid-turn: Claude Code
+ * writes it as an `attachment` line of type `queued_command`, not a user line. It is a user line for the fold.
+ */
+const queuedPrompt = (o: Json): string | undefined => (o.type === "attachment" && isObj(o.attachment) && o.attachment.type === "queued_command" ? str(o.attachment.prompt) : undefined);
+const isStepLine = (o: Json) => STEP_TYPES.has(o.type) || queuedPrompt(o) !== undefined;
+/** A queued prompt's line as the user line it stands for (a channel's comes as Claude Code's own: meta, from the system). */
+function asUser(o: Json): Json {
+  const prompt = queuedPrompt(o);
+  if (prompt === undefined) return o;
+  const channel = isObj(o.attachment) && isObj(o.attachment.origin) && o.attachment.origin.kind === "channel";
+  return { ...o, type: "user", message: { role: "user", content: prompt }, ...(channel && { isMeta: true, promptSource: "system" }) };
+}
 const later = (a: string | undefined, b: string | undefined) => (!a ? b : !b ? a : Date.parse(b) > Date.parse(a) ? b : a);
 
 /** What a fold reads besides the log's lines. */
@@ -409,7 +422,7 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
   /** The path's part of a line: its node, and the tip. Returns the node's index when the line is a step line to build. */
   const place = (o: Json, n: number): number | undefined => {
     const uuid = str(o.uuid);
-    const isStep = STEP_TYPES.has(o.type);
+    const isStep = isStepLine(o);
     if (!uuid) {
       // A step line without a uuid is on only as a side line, judged now.
       if (!isStep) return undefined;
@@ -454,7 +467,8 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
   };
 
   /** Builds a line's part of the steps (the line is on). `line` is its node, -1 for one without a uuid. */
-  const build = (o: Json, n: number, line: number) => {
+  const build = (raw: Json, n: number, line: number) => {
+    const o = asUser(raw);
     const type = o.type;
     if (typeof o.uuid === "string") {
       if (seen.has(o.uuid)) return;
@@ -678,7 +692,7 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
         note(o);
         const uuid = str(o.uuid);
         const index = uuid ? byUuid.get(uuid) : undefined;
-        if (STEP_TYPES.has(o.type)) {
+        if (isStepLine(o)) {
           if (index !== undefined && nodes[index]!.n === n && nodes[index]!.on) build(o, n, index);
           else if (index === undefined && !uuid) {
             const answers = answersOf(o);

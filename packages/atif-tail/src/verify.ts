@@ -3,7 +3,7 @@
 // the document a whole-log fold gives for the same bytes. Prints sizes and timings only, never the log's contents.
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, readdirSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import { claudeCodeFold, claudeCodeSessionDocument, foldText } from "atif";
+import { NAMESPACE, claudeCodeFold, claudeCodeSessionDocument, foldText } from "atif";
 import { PREFIX, prefixDigest } from "./ingest.ts";
 import { createTrace } from "./trace.ts";
 
@@ -92,7 +92,11 @@ export async function verify(options: VerifyOptions): Promise<boolean> {
   const wholeMs = performance.now() - t;
   process.stdout.write(`whole: ${(bytes.length / 1e6).toFixed(1)} MB, ${whole.steps.length} steps, ${wholeMs.toFixed(0)} ms\n`);
 
-  let ok = true;
+  // Every channel notification the log took in (a user line's <channel> blocks, a queued prompt's) is a step of its own.
+  const blocks = channelBlocks(bytes.toString("utf8"));
+  const channelSteps = whole.steps.filter((s) => (s.extensions?.[NAMESPACE] as { channel?: unknown } | undefined)?.channel !== undefined).length;
+  process.stdout.write(`channels: ${blocks} blocks in, ${channelSteps} steps out${blocks === channelSteps ? "" : " (DIFFERENT: a notification was lost or doubled; a rewind past one also drops it)"}\n`);
+  let ok = blocks === channelSteps;
   for (let run = 0; run < options.runs; run++) {
     const rand = random(options.seed + run);
     const trace = createTrace(session);
@@ -149,4 +153,26 @@ function firstDifference(a: unknown, b: unknown, path = "document"): string | un
     if (d) return d;
   }
   return undefined;
+}
+
+/** The <channel> blocks the main thread took in: in user lines and queued prompts, each line once (by uuid). */
+function channelBlocks(text: string): number {
+  const seen = new Set<string>();
+  let count = 0;
+  for (const line of text.split("\n")) {
+    if (!line.includes("<channel ")) continue;
+    let o: { type?: string; uuid?: string; isSidechain?: boolean; message?: { content?: unknown }; attachment?: { type?: string; prompt?: unknown } };
+    try {
+      o = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (o.isSidechain || !o.uuid || seen.has(o.uuid)) continue;
+    const content = o.type === "user" ? o.message?.content : o.type === "attachment" && o.attachment?.type === "queued_command" ? o.attachment.prompt : undefined;
+    const said = typeof content === "string" ? content : Array.isArray(content) ? content.map((c: { type?: string; text?: string }) => (c?.type === "text" ? (c.text ?? "") : "")).join("\n") : "";
+    if (!said.includes("<channel ")) continue;
+    seen.add(o.uuid);
+    count += said.match(/<channel source="/g)?.length ?? 0;
+  }
+  return count;
 }
