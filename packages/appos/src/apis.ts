@@ -37,9 +37,16 @@ const SERVER_AI = new RegExp(`${AI_GATEWAY_HOST.replace(/\./g, "\\.")}|\\bLangua
 
 /**
  * This package's own folder: its code names every API, and isn't the app's. Not `new URL("..", import.meta.url)`:
- * Vite's library build inlines that as a data: URL, which fileURLToPath rejects.
+ * Vite's library build inlines that as a data: URL, which fileURLToPath rejects. In Alto's repo, where apps import
+ * source, the host package and the shell's library both packages import from are Alto's own too (a site that embeds
+ * apps imports appos-host; its comments name the APIs). Installed, NOT_APP's node_modules paths say the same.
  */
 const OWN = join(dirname(fileURLToPath(import.meta.url)), "../");
+const OWN_IN_REPO = [OWN, join(OWN, "../appos-host/"), join(OWN, "../../workers/dashboard/src/")];
+const NOT_APP = /[\\/]node_modules[\\/](?:@assistant-ui[\\/]appos(?:-host)?|@alto-os[\\/](?:sdk|host))[\\/]/;
+
+/** A module that runs: JavaScript or TypeScript, or a framework's single-file component. */
+const SCRIPT = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
 
 /** The APIs an app's code uses, each with where it was first seen. */
 export class ApiUses {
@@ -51,10 +58,14 @@ export class ApiUses {
     this.root = root;
   }
 
-  /** Reads one module of the app (`file`, absolute). Skips this package's own, anything not a file, and a file taken as text (Vite's `?raw`), which isn't run. */
+  /**
+   * Reads one module of the app (`file`, absolute). Skips this package's own, anything not a file, a file taken as
+   * text (Vite's `?raw`), and any module that isn't script (JSON, Markdown, CSS: a transcript or doc that names an API
+   * doesn't call it). An inline <script>'s module (index.html?html-proxy&index=0.js) is script.
+   */
   scan(code: string, file: string): void {
-    if (/\?(?:.*&)?raw\b/.test(file)) return;
-    if (file.startsWith("\0") || !isAbsolute(file) || file.startsWith(OWN) || /[\\/]node_modules[\\/](?:@assistant-ui[\\/]appos|@alto-os[\\/]sdk)[\\/]/.test(file)) return;
+    if (/\?(?:.*&)?raw\b/.test(file) || !(SCRIPT.test(file) || SCRIPT.test(file.split("?")[0]))) return;
+    if (file.startsWith("\0") || !isAbsolute(file) || OWN_IN_REPO.some((dir) => file.startsWith(dir)) || NOT_APP.test(file)) return;
     for (const [api, re, call] of USES) {
       if (!this.found.has(api) && re.test(code)) this.found.set(api, { call, file: relative(this.root, file.split("?")[0]) });
     }

@@ -39,7 +39,8 @@ server (`gallery/app-server.ts`, `appos({ server })`), which Alto runs in its cl
 page; Error reports works as on the site. And inside an app, an
 embedded app's AI calls and permission asks go up to Alto, which asks you and counts the spend: the host page's own
 `services`, `permissions`, `onPermissionRequest` and `spendLimit` answer none of them, so the AI, Permissions and spend
-examples show Alto's AI and prompts rather than their own host's.
+examples show Alto's AI and prompts rather than their own host's. Alto checks those AI calls against the gallery's own manifest, so
+`public/manifest.webmanifest` lists `"ai"` in `alto.apis` itself.
 
 The AI-through-your-backend example answers with a real model when the server has `ANTHROPIC_API_KEY`; without it,
 it shows the "unavailable" error a keyless site gives.

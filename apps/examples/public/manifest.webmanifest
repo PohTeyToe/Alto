@@ -1,0 +1,5 @@
+{
+  "name": "Alto Documentation",
+  "start_url": "/",
+  "alto": { "apis": ["ai"] }
+}

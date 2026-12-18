@@ -1,5 +1,11 @@
 # @assistant-ui/appos
 
+## 0.0.47
+
+- `appos()` lists in `alto.apis` only what the app's script modules call: a JSON, Markdown or CSS module the app
+  imports (a transcript, a doc) that names an API no longer declares it, and neither does `@assistant-ui/appos-host`'s
+  code in a site that embeds apps.
+
 ## 0.0.46
 
 - `alto.mcpListing` is what App info shows only for an app with no file on a host (or one that can't answer): with a
