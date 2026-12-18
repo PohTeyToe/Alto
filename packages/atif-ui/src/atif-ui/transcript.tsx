@@ -81,8 +81,6 @@ import {
   type Piece,
 } from "./heredoc";
 import {
-  NOT_A_COMMAND,
-  statementRole,
   statementsOf,
   statementState,
   type Role,
@@ -701,15 +699,15 @@ function segmentsOf(text: string): (TaskNotice | string)[] {
   return segments;
 }
 
-/** A notification's `<usage>` (`total_tokens: 1200`, `tool_uses: 3`, `duration_ms: 4000`) in a few words. */
+/** A notification's `<usage>` (its tokens, tool uses and duration, as tags or `name: value` lines) in a few words. */
 function usageLine(usage: string): string {
-  const facts = new Map(
-    usage.split("\n").flatMap((line) => {
-      const m = /^\s*([\w-]+)\s*:\s*(\d+)\s*$/.exec(line);
-      return m ? [[m[1]!, Number(m[2])] as const] : [];
-    }),
-  );
-  const tokens = facts.get("total_tokens");
+  // Claude Code writes each figure as a tag (`<tool_uses>6</tool_uses>`); some writers as `name: value` lines.
+  const facts = new Map<string, number>();
+  for (const m of usage.matchAll(/<([\w-]+)>\s*(\d+)\s*<\/\1>/g))
+    facts.set(m[1]!, Number(m[2]));
+  for (const m of usage.matchAll(/^\s*([\w-]+)\s*:\s*(\d+)\s*$/gm))
+    facts.set(m[1]!, Number(m[2]));
+  const tokens = facts.get("total_tokens") ?? facts.get("subagent_tokens");
   const tools = facts.get("tool_uses");
   const ms = facts.get("duration_ms");
   const line = [
@@ -2376,15 +2374,17 @@ function ShellCommand({
     useMemo(() => {
       const lines = fold(command).split("\n");
       const rawPieces = piecesOf(lines.join("\n"));
-      const statements = recorded
+      // An empty record (`commands: []`) says nothing of what ran: read it as no record.
+      const statements = recorded?.length
         ? statementsOf(lines, rawPieces, recorded)
         : undefined;
       const pieces = attachBefore(rawPieces, statements);
-      const roles: Role[] = statements?.length
-        ? statements.map((s) => s.role)
-        : lines
-            .filter((l) => l.trim() && !NOT_A_COMMAND.test(l.trim()))
-            .map((l) => statementRole(l));
+      // No record of what ran (a Claude Code trace): the statements as the command reads, a quoted multi-line
+      // argument or heredoc kept in its command.
+      const shapes = statements?.length
+        ? statements
+        : statementsOf(lines, rawPieces, []);
+      const roles: Role[] = shapes.map((s) => s.role);
       const rowRole: Role = roles.includes("edit")
         ? "edit"
         : roles.length > 0 && roles.every((r) => r === "read")
@@ -2396,6 +2396,14 @@ function ShellCommand({
           for (let g = s.line; g <= s.endLine; g++) readLines.set(g, idx);
         }
       });
+      // Without a record, each read statement dims, unless every one is a read and the whole row dims.
+      if (!statements && rowRole !== "read") {
+        shapes.forEach((s, idx) => {
+          if (s.role === "read") {
+            for (let g = s.line; g <= s.endLine; g++) readLines.set(g, idx);
+          }
+        });
+      }
       return {
         lines,
         pieces,
@@ -2417,6 +2425,7 @@ function ShellCommand({
   const [hover, setHover] = useState<number>();
   const [markHover, setMarkHover] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [rowHover, setRowHover] = useState(false);
   const description = argOf(action, "description", "toolSummary");
 
   const under = (event: MouseEvent) => {
@@ -2493,9 +2502,11 @@ function ShellCommand({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onMouseMove={(event) => statements && setHover(under(event))}
+        onMouseEnter={() => setRowHover(true)}
         onMouseLeave={() => {
           setHover(undefined);
           setMarkHover(false);
+          setRowHover(false);
         }}
         className={cn(
           ROW,
@@ -2534,7 +2545,7 @@ function ShellCommand({
           ref={box}
           className="relative flex min-w-0 flex-col"
           style={
-            (markHover || focused
+            (markHover || focused || (!statements && rowHover)
               ? { "--st-all": 1 }
               : hover !== undefined
                 ? { [`--st-${hover}`]: 1 }
@@ -3033,7 +3044,9 @@ function ResponseBody({ response }: { response: Response }) {
     <div className="flex flex-col gap-4 p-4">
       <Input action={action} kind={kind} />
       <Section label="Output">
-        {output ? (
+        {output && kind === "task" ? (
+          <TaskOutput text={output} failed={atifActionFailed(action)} />
+        ) : output ? (
           <pre
             className={cn(
               "font-mono text-xs leading-relaxed break-words whitespace-pre-wrap",
@@ -3059,8 +3072,54 @@ function ResponseBody({ response }: { response: Response }) {
 
 const SMALL_TEXT = "text-foreground/90 text-xs leading-relaxed";
 
-/** Markdown at the popover's small size, folded to its first lines when long. */
-function Folded({ text, lines = 8 }: { text: string; lines?: number }) {
+/**
+ * A subagent call's output, mostly its harness's boilerplate ("Async agent
+ * launched…", its id, its output file): the first line, the rest on a click.
+ */
+function TaskOutput({ text, failed }: { text: string; failed: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [first = "", ...rest] = text.split("\n");
+  const more = rest.join("\n").trim();
+  // The text stays passive, so it can be selected and copied; a small control beside it folds and unfolds it.
+  return (
+    <div className="flex flex-col items-start gap-0.5">
+      <pre
+        className={cn(
+          "font-mono text-xs leading-relaxed break-words whitespace-pre-wrap",
+          failed ? STATE_COLOR.failed : "text-foreground/90",
+        )}
+      >
+        {open ? text : first}
+      </pre>
+      {more ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={open ? "Fold the output" : "Show the rest of the output"}
+          onClick={() => setOpen((value) => !value)}
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm px-0.5 font-mono text-xs leading-4 outline-none focus-visible:ring-2"
+        >
+          {open ? "less" : "…"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Markdown at the popover's small size, folded to its first `lines` when long.
+ * `toggle` false: it only fades out at its clamp, with no "Show all" (a
+ * subagent's prompt).
+ */
+function Folded({
+  text,
+  lines = 8,
+  toggle = true,
+}: {
+  text: string;
+  lines?: number;
+  toggle?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const long = countLines(text) > lines || text.length > lines * 75;
   return (
@@ -3077,7 +3136,7 @@ function Folded({ text, lines = 8 }: { text: string; lines?: number }) {
       >
         <Markdown text={text} />
       </div>
-      {long ? (
+      {long && toggle ? (
         <button
           type="button"
           aria-expanded={open}
@@ -3204,7 +3263,7 @@ function Input({ action, kind }: { action: Action; kind: ToolKind }) {
           <p className="text-sm font-medium">{description}</p>
         ) : null}
         <Section label="Prompt">
-          <Folded text={prompt} />
+          <Folded text={prompt} toggle={false} />
         </Section>
       </>
     );
