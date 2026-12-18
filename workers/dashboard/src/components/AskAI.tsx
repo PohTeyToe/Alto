@@ -10,12 +10,14 @@ export interface AskItem {
 }
 
 /**
- * The design system's AskAI, with a Critter for its face: a critter in the corner that opens an assistant in a floating
- * panel. It draws the conversation it is given; asking and answering are the page's (onSubmit).
+ * The design system's AskAI, with a Critter for its face, or the `face` it is given: a critter in the corner that opens
+ * an assistant in a floating panel. It draws the conversation it is given; asking and answering are the page's (onSubmit).
  */
-export function AskAI({ title, greeting, suggestions = [], items, busy, onSubmit, onStop, onNew, placeholder }: {
+export function AskAI({ title, face = (size) => <Critter shape="orb" size={size} />, greeting, suggestions = [], items, busy, onSubmit, onStop, onNew, placeholder }: {
   /** What the assistant is called, for people who can't see the critter: the button's name and the panel's. */
   title: string;
+  /** Its face at a size: in the corner, in the panel's head and over its greeting. The orb critter unless given. */
+  face?: (size: number) => ReactNode;
   greeting: ReactNode;
   /** Questions offered under the greeting; picking one sends it. */
   suggestions?: string[];
@@ -61,7 +63,7 @@ export function AskAI({ title, greeting, suggestions = [], items, busy, onSubmit
     <div ref={root} className="ask-ai" data-open={open ? "" : undefined}>
       <div className="ask-ai-panel" id={id} role="dialog" aria-label={title} inert={!open}>
         <div className="ask-ai-head">
-          <Critter shape="orb" size={24} />
+          <span className="ask-ai-face">{face(24)}</span>
           <IconButton
             icon="add-01"
             label="New thread"
@@ -77,7 +79,7 @@ export function AskAI({ title, greeting, suggestions = [], items, busy, onSubmit
         <div ref={body} className="ask-ai-body" aria-live="polite">
           {items.length === 0 ? (
             <div className="ask-ai-empty">
-              <Critter shape="orb" size={56} />
+              {face(56)}
               <p className="ask-ai-greeting">{greeting}</p>
               <div className="ask-ai-suggestions">
                 {suggestions.map((s) => (
@@ -125,7 +127,7 @@ export function AskAI({ title, greeting, suggestions = [], items, busy, onSubmit
         </form>
       </div>
       <button type="button" className="ask-ai-trigger" aria-label={title} aria-expanded={open} aria-controls={id} onClick={() => (open ? shut() : setOpen(true))}>
-        <Critter shape="orb" size={48} />
+        {face(48)}
       </button>
     </div>
   );

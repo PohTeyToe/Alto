@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import {
   CompositeAttachmentAdapter,
@@ -286,8 +286,11 @@ function lines(message: ThreadMessage): AskItem[] {
   return items;
 }
 
-/** The Developer page's assistant as a critter in its bottom right corner: the current thread (useDevAssistant), small, beside an app. */
-export function DevAsk({ app, onNew }: { app?: { id: string; name: string }; onNew: () => void }) {
+/**
+ * The Developer page's assistant as a critter in its bottom right corner: the current thread (useDevAssistant), small,
+ * beside an app. On Home it is Alto (components/AltoChat.tsx), by that name and with that face.
+ */
+export function DevAsk({ app, onNew, title = "Assistant", face }: { app?: { id: string; name: string }; onNew: () => void; title?: string; face?: (size: number) => ReactNode }) {
   const aui = useAui();
   const messages = useAuiState((s) => s.thread.messages);
   const busy = useAuiState((s) => s.thread.isRunning);
@@ -297,7 +300,8 @@ export function DevAsk({ app, onNew }: { app?: { id: string; name: string }; onN
 
   return (
     <AskAI
-      title="Assistant"
+      title={title}
+      face={face}
       greeting={app ? `What should ${app.name} do next?` : "What do you want to make?"}
       suggestions={app ? ["Explain how this app works", "Add a dark mode", "Fix the errors in the logs"] : ideas.map((i) => i.label)}
       placeholder={app ? "Ask for a change" : "Describe an app"}

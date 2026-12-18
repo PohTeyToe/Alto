@@ -12,9 +12,11 @@ export interface GooeyAction {
   onClick: (plus: HTMLButtonElement) => void;
 }
 
-export function GooeyPlus({ actions, label, onOpen, className = "" }: {
+export function GooeyPlus({ actions, label, onOpen, toward = "left", className = "" }: {
   /** Nearest the plus first. */
   actions: GooeyAction[];
+  /** Which way the actions run from the plus: left for one at the page's right, right for one at its left. */
+  toward?: "left" | "right";
   /** The plus's accessible name. */
   label: string;
   /** The actions are on their way out: a menu one of them opened from the plus closes. */
@@ -45,7 +47,7 @@ export function GooeyPlus({ actions, label, onOpen, className = "" }: {
 
   const nth = (i: number) => ({ "--i": i + 1 }) as CSSProperties;
   return (
-    <div ref={root} className={`goo ${className}`.trim()} data-open={open ? "" : undefined} style={{ "--n": actions.length } as CSSProperties}>
+    <div ref={root} className={`goo ${className}`.trim()} data-open={open ? "" : undefined} data-toward={toward} style={{ "--n": actions.length } as CSSProperties}>
       <svg className="goo-defs" width={0} height={0} aria-hidden focusable="false">
         <defs>
           {/* Blurred, then cut off where it is mostly there: two droplets near each other run together. */}
@@ -63,7 +65,8 @@ export function GooeyPlus({ actions, label, onOpen, className = "" }: {
         <span className="goo-blob goo-blob-main" />
       </div>
       <Tooltip
-        side="left"
+        // On the actions' side: the page's edge is on the other.
+        side={toward}
         trigger={
           <button ref={plus} type="button" className="goo-toggle" aria-expanded={open} aria-label={label} onClick={() => (open || onOpen?.(), setOpen(!open))}>
             <Icon name="add-01" size={18} />

@@ -85,7 +85,8 @@ function onPointer(e: PointerEvent) {
   });
 }
 
-function watchPointer(fn: (point: Point) => void): () => void {
+/** Tells `fn` where the pointer is, as it moves, and that it left the page (null). Returns a stop function. */
+export function watchPointer(fn: (point: Point) => void): () => void {
   if (!watchers.length) {
     window.addEventListener("pointermove", onPointer, { passive: true });
     window.addEventListener("pointerdown", onPointer, { passive: true });

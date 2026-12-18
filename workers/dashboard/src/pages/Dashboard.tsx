@@ -63,6 +63,7 @@ let sheetCount = 0;
 const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
+const AltoChat = lazy(() => import("../components/AltoChat"));
 
 /** The most the dock holds: its own icons and two more. On a phone its icons shrink to fit (styles.css .dock). */
 const DOCK_MAX = 8;
@@ -393,7 +394,7 @@ export function Dashboard() {
   const menuApp = menu?.kind === "app" ? apps?.get(menu.appId) : undefined;
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
   const ground = useLongPress();
-  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-tabs, .goo, .home-invited, .select-bar");
+  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-tabs, .goo, .ask-ai, .home-invited, .select-bar");
   const held = ground.handlers((x, y) => setMenu({ kind: "add", x, y }));
   // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but on an icon with a
   // menu of its own (an app's, which takes the key's contextmenu first): under the focused element, or above the dock
@@ -503,10 +504,13 @@ export function Dashboard() {
         </SelectBar>
       )}
       <div className="dock-area">
-        {/* Over the dock on a phone: Home's pages, and New app at their end. On a desktop New app is in the corner. */}
+        {/* Over the dock on a phone: New app, Home's pages, and Alto. On a desktop New app and Alto are in the corners. */}
         <div className="home-bar">
+          <GooeyPlus className="home-goo" label="New app" toward="right" actions={add.actions} />
           {phone && <HomeTabs pages={pages} />}
-          <GooeyPlus className="home-goo" label="New app" actions={add.actions} />
+          <Suspense fallback={<span className="home-alto-wait" />}>
+            <AltoChat />
+          </Suspense>
         </div>
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
