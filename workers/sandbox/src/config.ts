@@ -15,6 +15,12 @@ export const RESERVED_PREFIX = "/__alto/";
 /** The service worker's script (sw.ts). */
 export const SW_PATH = `${RESERVED_PREFIX}sw.js`;
 
+/**
+ * The service worker's script before the Alto rename (Dec 18): browsers that opened an app before it keep the worker
+ * registered here, which serves the new boot and open paths as app pages. worker.ts answers it with RETIRE_SW.
+ */
+export const OLD_SW_PATH = "/__appos/sw.js";
+
 /** The boot page (boot.ts). */
 export const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
 

@@ -5,7 +5,7 @@
 // Once the service worker is installed it answers app paths itself.
 import { handleApi } from "./api";
 import { cachedResponse, type CachedAsset } from "../dashboard/src/lib/cached-asset";
-import { ASSETS_PREFIX, AUTH_LABEL, AUTH_PATH, BOOT_HASH_PATH, BOOT_PATH, CARRY_PATH, CLOUD_PREFIX, ERASE_PATH, EMBEDDER_SOURCES, FONTS_PREFIX, SW_PATH, appOriginsSource, companionApp, companionOrigin, movedFrom, originLabel } from "./src/config";
+import { ASSETS_PREFIX, AUTH_LABEL, AUTH_PATH, BOOT_HASH_PATH, BOOT_PATH, CARRY_PATH, CLOUD_PREFIX, ERASE_PATH, EMBEDDER_SOURCES, FONTS_PREFIX, OLD_SW_PATH, SW_PATH, appOriginsSource, companionApp, companionOrigin, movedFrom, originLabel } from "./src/config";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -95,6 +95,24 @@ const AUTH_CSP = [
   `frame-ancestors ${[...EMBEDDER_SOURCES, "http://*.localhost:*"].join(" ")}`,
 ].join("; ");
 
+/**
+ * What an old worker updates to (OLD_SW_PATH). The browser checks a registered worker's script on each navigation it
+ * serves; while that path answered the "no app here" page, the check failed and the old worker stayed, serving the
+ * app's page in place of the boot page, so the app never booted again (the Board's frame in nomOS timed out). This one
+ * takes over, unregisters, and loads its pages again from the network: the boot page then installs SW_PATH. The
+ * origin's stored data stays; the new worker reads the same store.
+ */
+const RETIRE_SW = `self.addEventListener("install", () => void self.skipWaiting());
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    await self.clients.claim().catch(() => {});
+    await self.registration.unregister().catch(() => {});
+    const pages = await self.clients.matchAll({ type: "window" }).catch(() => []);
+    await Promise.allSettled(pages.map((page) => page.navigate(page.url)));
+  })());
+});
+`;
+
 const notFound = () => new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 
 /** The auth proxy's origin answers its page and the sandbox's assets, nothing else; no other origin answers its page. */
@@ -133,6 +151,11 @@ export default {
     // A companion origin (src/config.ts) has no boot page: nothing is installed, updated or erased there by a parent.
     if (pathname === BOOT_PATH && companionApp(new URL(request.url).origin)) {
       return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+    }
+    if (pathname === OLD_SW_PATH) {
+      return new Response(RETIRE_SW, {
+        headers: { "Content-Type": "text/javascript; charset=utf-8", "Service-Worker-Allowed": "/", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" },
+      });
     }
     const api = handleApi(request);
     if (api) return api;
