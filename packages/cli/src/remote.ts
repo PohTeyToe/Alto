@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/remote.ts at 1087be151f28b3e1751f34db4fbfa54d3e391a9d: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/remote.ts at 471cba792e868d54ec65bbab7c5d96262107b6f1: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A command this CLI doesn't have, run by the board it is for (AUI-437): the board's own commands
  * (apps/board/src/actor/cli.ts) through `POST <board url>/cli { command, args, cwd }`, with this CLI's sign-in for that
@@ -201,7 +201,9 @@ export async function runAcross(boards: AcrossBoard[], command: string, args: st
   if (answers.every((a) => "missing" in a)) return undefined;
   const replay = (said: Said[]) => said.forEach((l) => ("out" in l ? io.out(l.out) : io.err(l.err)));
   const ran = answers.flatMap((a) => ("said" in a ? [a] : []));
-  if (ran.length === answers.length && ran.every((a) => a.exit === 2)) {
+  // Every board refused it alike (a usage error, which each says the same): said once. A refusal is the caller's too (2).
+  const refused = ran.length === answers.length && ran.every((a) => a.exit === 2);
+  if (refused && ran.every((a) => JSON.stringify(a.said) === JSON.stringify(ran[0]!.said))) {
     replay(ran[0]!.said);
     return 2;
   }
@@ -219,7 +221,7 @@ export async function runAcross(boards: AcrossBoard[], command: string, args: st
       else if (options.json) io.out(JSON.stringify({ board: a.board.prefix, error: why(a) }));
       else io.out(`${a.board.name} (${a.board.prefix}): not read. ${why(a)}`);
     }
-    return ok ? 0 : 1;
+    return ok ? 0 : refused ? 2 : 1;
   }
   if (options.json) {
     const merged: Record<string, unknown> = {};
@@ -239,7 +241,7 @@ export async function runAcross(boards: AcrossBoard[], command: string, args: st
       }
     }
     io.out(JSON.stringify({ ...merged, ...(unread.length && { unread }) }));
-    return ok ? 0 : 1;
+    return ok ? 0 : refused ? 2 : 1;
   }
   let printed = false;
   const out = (text: string, first: boolean) => {
@@ -261,5 +263,5 @@ export async function runAcross(boards: AcrossBoard[], command: string, args: st
       }
     }
   }
-  return ok ? 0 : 1;
+  return ok ? 0 : refused ? 2 : 1;
 }

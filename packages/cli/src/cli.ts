@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 1087be151f28b3e1751f34db4fbfa54d3e391a9d: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 471cba792e868d54ec65bbab7c5d96262107b6f1: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -1413,7 +1413,7 @@ const notOpen = (): never => {
 function stale(io: Out, args: Args, message: string, doc: SessionDoc | undefined): number {
   if (has(args, "json")) io.out(JSON.stringify({ ok: false, code: "stale", message, data: { ...(doc && { doc }) } }));
   else io.err(`refused (stale): ${message}\n${doc?.text ? `The notes now (revision ${doc.rev}, by ${doc.by ?? "the owner"}):\n${doc.text}` : `The notes are empty now (revision ${doc?.rev ?? 0}).`}`);
-  return 1;
+  return 2;
 }
 
 const notAttached = (): never => {
@@ -3073,7 +3073,8 @@ export async function main(given: string[], io: Out = std): Promise<number> {
       if (has(args, "json")) io.out(JSON.stringify({ ok: false, code: error.code, message, ...(error.data && { data: error.data }), ...(next && { next }) }));
       else io.err(`refused (${error.code}): ${message}${next ? `\n${next}` : ""}`);
       nudge();
-      return 1;
+      // A refusal is the caller's to act on (exit 2, not logged: bin/failure-log.js); a board answering 5xx failed.
+      return error.status >= 500 ? 1 : 2;
     }
     if (error instanceof Usage || error instanceof SignedOut) {
       io.err(error.message);

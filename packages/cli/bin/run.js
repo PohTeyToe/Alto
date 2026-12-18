@@ -11,8 +11,8 @@ export function runCli(alto, root) {
     throw error;
   });
 
-  // A failed command (exit 1) or a crash goes in the machine's failure log too (failure-log.js); a usage error (2)
-  // doesn't. On exit, so a developer command that exits the process itself (dev/commands.mjs) is logged as well.
+  // A failed command (exit 1) or a crash goes in the machine's failure log too (failure-log.js); a usage error or a
+  // refusal (2) doesn't. On exit, so a developer command that exits the process itself (dev/commands.mjs) is logged as well.
   const argv = process.argv.slice(2);
   let crashed = false;
   process.once("exit", (code) => {
