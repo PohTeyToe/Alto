@@ -315,7 +315,7 @@ export function keysFromDidDocument(doc: unknown, did: string): string[] {
 
 /**
  * The update feeds (updates.json URLs) a DID document names in a service
- * entry `{ "type": "AltoUpdates", "serviceEndpoint": "https://…" }` (or "AltoUpdates": platform-key.ts isUpdatesEntry). Only
+ * entry `{ "type": "AltoUpdates", "serviceEndpoint": "https://…" }` (or "AppOSUpdates", a document from before the rename: platform-key.ts isUpdatesEntry). Only
  * string https endpoints count; at most four.
  */
 export function updateFeedsFromDidDocument(doc: unknown, did: string): string[] {
