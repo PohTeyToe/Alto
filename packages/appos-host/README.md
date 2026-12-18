@@ -65,8 +65,8 @@ it, never from the page, and refuses a page whose broker is elsewhere.
 
 `src` takes either:
 
-- **A signed bundle** (`appos sign`: a `.wbn` signed in its own sections, or a
-  `.swbn` for one with a file of 4 MiB or more), from any URL or as bytes. The
+- **A signed bundle** (`appos sign`: a `.wbn` signed in its own sections), from
+  any URL or as bytes. A file of any size is hashed whole and read whole. The
   app's identity is its DID; its keys decide what runs on its origin, wherever
   the bundle is served from.
 - **An unsigned `.wbn`** (`appos pack`, or `pack()` below) at a URL on your
@@ -85,7 +85,7 @@ Your page reads the signatures and the signed hash of each file as the bytes arr
 then continues on the same stream for the files that follow. Small apps
 usually fit in that response. For a gap, the reader stops the stream and
 uses HTTP Range to skip ahead. The sandbox checks the bytes against the
-signed list and reads any missing files from the same URL as needed.
+signed head and reads any missing files from the same URL as needed.
 
 The sandbox caches verified files on the app's origin. A version check
 usually reads just the first 64 KiB by Range. New bundles can mark the end
@@ -116,9 +116,6 @@ unsigned `.wbn`, a URL on `localhost` or another non-public host, and a
 host whose CORS lets only your page read it. Your page downloads it and the
 sandbox stores it. That is fine for small apps; browsers may refuse to
 store a very big one.
-
-A bundle signed without a file list doesn't load, by URL or as bytes:
-sign it again with `appos resign`, which adds one.
 
 ### Serving an app from a URL: CORS
 
@@ -212,7 +209,7 @@ the loader alone, `@assistant-ui/appos-host/loader`. `embedApp` is `loadApp` plu
 import { loadApp } from "@assistant-ui/appos-host/loader";
 
 const app = loadApp(iframe, {
-  bundle: { url: "https://example.com/bundles/board.swbn", did: "did:web:example.com:apps:board" },
+  bundle: { url: "https://example.com/bundles/board.wbn", did: "did:web:example.com:apps:board" },
   path: "/board",
   onMessage(type, data, event, post) {
     if (type === "appos:hello") post({ type: "appos:hello:reply", id: data.id, did: app.app?.id, version: "0" });
@@ -332,7 +329,7 @@ Inside appOS, the shell sends an app's errors to the host of the file it has ope
 Embedded, they go to your site when you say where:
 
 ```tsx
-<AppOSApp src="/app.swbn" forwardErrors="/api/app-errors" />;
+<AppOSApp src="/app.wbn" forwardErrors="/api/app-errors" />;
 ```
 
 The app sends a report for each uncaught error, rejection and resource that

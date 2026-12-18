@@ -23,8 +23,7 @@ import {
 } from "./store";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
-import { CHUNK_SIZE } from "../../dashboard/src/lib/swbn/chunks";
-import { BundleRangeError, HttpRangeSource, KeptSource, NULL_BODY, parseHead, parseRangeHeader, RangeBundle, rangeHash, rangeManifest, seedParts, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
+import { BundleRangeError, HttpRangeSource, NULL_BODY, parseHead, RangeBundle, rangeHash, rangeManifest, seedParts, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { platformFields } from "../../dashboard/src/lib/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
@@ -161,7 +160,7 @@ async function verifiedBundle(database: IDBDatabase, meta: OriginMeta): Promise<
           const range = meta.range;
           if (!range || (await rangeHash(range.block)) !== hash) throw new Error("The stored bundle head isn't the one the app sent.");
           const head = parseHead(range.block);
-          await migrateRangeCache(head).catch(() => {});
+          await migrateRangeCache().catch(() => {});
           const url = checkedBundleUrl(range.url);
           const bundle = new RangeBundle(sourceFor(url, range.hash), head, cacheStorageBytes(), bundleBatch(url));
           void keepOnly(head).catch(() => {});
@@ -285,10 +284,10 @@ async function remoteApp(meta: OriginMeta): Promise<RemoteMeta | undefined> {
   return remote.app;
 }
 
-// --- Range-loaded bundles (workers/dashboard/src/lib/swbn/range.ts): a signed .swbn at a URL,
+// --- Range-loaded bundles (workers/dashboard/src/lib/swbn/range.ts): a signed bundle at a URL,
 // read a file at a time. The host is never trusted: the head was verified
 // like an install (boot.ts), its signatures are checked again here, and every
-// byte is checked against the signed list before the page gets it.
+// byte is checked against the signed head before the page gets it.
 
 /**
  * One reader per bundle URL and head, so a host without Range support is read whole once. The reader must not
@@ -318,7 +317,7 @@ function tellingGone(source: RangeSource): RangeSource {
 }
 
 /**
- * RangeSource for signed bundles installed whole (url === "") with a signed list: every file is in ByteCache. A miss
+ * RangeSource for signed bundles installed whole (url === ""): every file is in ByteCache. A miss
  * (the app cleared its caches) makes the next open ask the parent for the bundle again (forgetRangeHash).
  */
 const localOnlySource = (hash: string): RangeSource => ({
@@ -392,22 +391,15 @@ async function rangeApp(
   // The deadline gates opens. A page already running can still read its verified files after this worker restarts.
   if (navigate && !canOpenCached(meta.identity.id, meta.identity)) return undefined;
   // The same build opened from another address (or installed whole since) reads from where it is now.
-  if (ranged?.hash === meta.hash && ranged.url === meta.url && ranged.bundle.head.signed.webBundleId === meta.identity.id) {
+  if (ranged?.hash === meta.hash && ranged.url === meta.url && ranged.bundle.head.signed.did === meta.identity.id) {
     if (navigate && waitUntil) maybeRecheck(meta, waitUntil);
     return ranged.bundle;
   }
   try {
-    // A bundle signed without a file list is kept whole: its list and its files come from that.
-    const swbn = meta.url ? undefined : await readBundleBytes(database, meta.bundleHash);
     if (!(await labelFor(meta.identity.id, origin))) throw new Error(`${meta.identity.id} does not run on this origin.`);
-    const head = await verifyStoredHead(meta.block, meta.identity, swbn);
-    const source = meta.url
-      ? tellingGone(sourceFor(checkedBundleUrl(meta.url), meta.hash))
-      : swbn
-        ? new KeptSource(undefined, [{ start: 0, bytes: swbn }])
-        : localOnlySource(meta.hash);
-    // Before it is served: a build installed whole has its files only in the cache (localOnlySource).
-    await migrateRangeCache(head).catch(() => {});
+    const head = await verifyStoredHead(meta.block, meta.identity);
+    const source = meta.url ? tellingGone(sourceFor(checkedBundleUrl(meta.url), meta.hash)) : localOnlySource(meta.hash);
+    await migrateRangeCache().catch(() => {});
     const bundle = new RangeBundle(source, head, cacheStorageBytes(), meta.url ? bundleBatch(checkedBundleUrl(meta.url)) : undefined);
     ranged = { hash: meta.hash, url: meta.url, bundle };
     void keepOnly(head).catch(() => {});
@@ -431,33 +423,22 @@ async function serveRange(
   const entry: FileEntry | undefined = bundle.find(url.pathname, navigate);
   if (!entry) return text(404, "Not found in bundle");
   try {
-    // An appOS bundle's file says its status and headers once read: it is read whole first.
-    const read = entry.response ? await bundle.file(entry, waitUntil) : undefined;
+    // A file says its status and headers once read: it is read whole first, a big one too (once: range.ts #big), so
+    // a file that can't be read now fails here, with a status and a reason, not as a broken stream.
+    const read = await bundle.file(entry, waitUntil);
     const type = Object.entries(entry.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
     if (isDocument(type)) {
       if (waitUntil) waitUntil(bundle.warmCachedStartup().catch(() => {}));
-      return await serve({ path: entry.path, status: entry.status, headers: entry.headers, body: read ?? (await bundle.file(entry, waitUntil)) }, null, parent);
+      return await serve({ path: entry.path, status: entry.status, headers: entry.headers, body: read }, null, parent);
     }
-    // The first bytes it needs, read (or found in the cache) before the answer starts: a file that can't be read now
-    // fails here, with a status and a reason, not as a broken stream.
     const rangeHeader = request.headers.get("range");
-    const range = entry.status === 200 ? parseRangeHeader(rangeHeader, entry.length) : undefined;
-    const start = range && range !== "unsatisfiable" ? range.start : 0;
-    if (entry.table) {
-      if (entry.length === 0) return bundle.respond(entry, rangeHeader);
-      // The table and the first chunk go into the answer as checked here: each is read and hashed once.
-      const table = await bundle.table(entry, waitUntil);
-      const index = Math.floor(start / CHUNK_SIZE);
-      return bundle.respond(entry, rangeHeader, undefined, { table, index, bytes: await bundle.chunk(entry, table, index, waitUntil) }, waitUntil);
-    }
     // A script the boot page put in as this origin's own response (range.ts primeScripts): that entry, its bytes checked,
     // so the browser's compiled code for it is used again.
     if (!rangeHeader && isScript(entry)) {
       const hit = await cachedScript(request.url, entry, read).catch(() => undefined);
       if (hit) return hit;
     }
-    const bytes = read ?? (entry.length > 0 ? await bundle.file(entry, waitUntil) : new Uint8Array(0));
-    return bundle.respond(entry, rangeHeader, bytes, undefined, waitUntil);
+    return bundle.respond(entry, rangeHeader, read);
   } catch (error) {
     // A page whose files went from the cache (localOnlySource): the server's "no app here" page, so appOS boots it the
     // long way and sends the bundle again.
@@ -768,7 +749,7 @@ self.addEventListener("fetch", (event) => {
 /**
  * A parent's quick open (workers/dashboard/src/lib/sandbox.ts), with no boot page: OPEN_PATH?bundle=<the build the
  * boot page last told it this origin serves>&path=<a page>. The page opens only if this origin serves that build, as
- * its signed list says (or an unsigned bundle's bytes, or an app from a URL's address), never as a stored record says:
+ * its signed head says (or an unsigned bundle's bytes, or an app from a URL's address), never as a stored record says:
  * the app writes those, and could keep the build it is running when the parent has moved on, or another app's. Else
  * answer appos:empty here, even offline, so the parent boots the app with its own records (boot.ts).
  */
@@ -805,7 +786,7 @@ async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
         served = meta;
         const waitUntil: WaitUntil = (p) => event.waitUntil(p);
         const entry = ranged?.bundle.find(target.pathname, true);
-        if (entry && !entry.table) waitUntil(ranged!.bundle.file(entry, waitUntil).catch(() => {}));
+        if (entry) waitUntil(ranged!.bundle.file(entry, waitUntil).catch(() => {}));
         if (ranged) waitUntil(ranged.bundle.warmCachedStartup().catch(() => {}));
         waitUntil(routesOf(database).catch(() => {}));
         return Response.redirect(target.href, 302);
@@ -843,8 +824,8 @@ async function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       // A companion origin's storage is open to the code it runs: it serves only the bundle the app sent (verifiedBundle).
       const app = APP_ORIGIN ? undefined : await remoteApp(meta);
       if (app) return await serveRemote(app, url, parent);
-      // Keeping the worker alive must never fail a read: past the event's end waitUntil throws (a stream's body takes its
-      // own while the event is live, RangeBundle.stream), and the work runs on regardless.
+      // Keeping the worker alive must never fail a read: past the event's end waitUntil throws, and the work runs on
+      // regardless.
       const waitUntil: WaitUntil = (p) => {
         try {
           event.waitUntil(p);
@@ -881,7 +862,7 @@ async function companionBundle(url: URL): Promise<Response> {
   try {
     const database = await getDb();
     const none = () => text(404, "Alto: this app opens no page on its companion origin (alto.companion).");
-    // A range-loaded app hands over its checked head (the integrity block) as the bytes, and the companion reads the
+    // A range-loaded app hands over its checked head as the bytes, and the companion reads the
     // files from the bundle's URL as this origin does.
     const meta = await servedMeta(database, false);
     const range = meta.range;

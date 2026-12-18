@@ -450,7 +450,7 @@ const conversionOf = (run: Run, runs: Run[]) => runs.find((r) => r.from === run.
 
 /** Fetches a convert run's app from the file and hands it to appOS to install and open. */
 async function install(worker: LiveWorker, run: Run): Promise<void> {
-  const res = await worker.fetch(`/runs/${run.id}/app.swbn`);
+  const res = await worker.fetch(`/runs/${run.id}/app.wbn`);
   if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? `The app didn't load (${res.status}).`);
   await alto.install(await res.arrayBuffer());
 }

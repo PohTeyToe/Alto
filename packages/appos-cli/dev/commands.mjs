@@ -7,8 +7,7 @@
 //
 // A folder is built first if it has a package.json "build" script (or a
 // vite.config.* when run from the appOS repo), then dist/ (or build/, out/,
-// or the folder itself) is packed into a .wbn and signed (a .wbn signed in its own sections, or a .swbn for a build
-// with a big file: swbn/integrity.ts signBundle).
+// or the folder itself) is packed into a .wbn and signed in its own sections (swbn/integrity.ts signBundle).
 // An app's identity is a DID: the key's own did:key by default, or a
 // did:web / did:plc whose DID document lists the key. `push` signs with a
 // key kept per folder in ~/.config/appos/keys/, so the app keeps its
@@ -34,7 +33,7 @@ import { isBuildOutput, packPath, packWalk } from "../../appos/src/pack-walk.ts"
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../../workers/dashboard/src/lib/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
-import { bytesHash, isSigned, isSwbn, isWebBundle, parseSignedBundle, signBundle as signApp, signSwbn } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { toMultikey } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
@@ -64,15 +63,13 @@ const CLI_VERSION = "0.0.1";
 
 const USAGE =
   "usage:\n" +
-  "  appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
+  "  appos push <dir|file.wbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
   "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
   "  appos dev <dir> [--name <slot>] [--url <appos-url>] [--token <token>] [--no-build] [--no-open]\n" +
   "             push, open it in appOS, then rebuild and push again on every change; a manifest's did:web or\n" +
   "             did:plc runs there as the dev key's did:key\n" +
   "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]\n" +
   "             --build: the build, for a manifest with no alto.build and no update feed\n" +
-  "  appos resign <file.swbn> --key <keyfile> [--out <file.swbn>]\n" +
-  "             sign a published bundle again with the key that signed it, adding its signed file list\n" +
   "  appos pack <dir> [--out <file.wbn>] [--no-build]\n" +
   "             an unsigned .wbn, for a site that embeds it (@assistant-ui/appos)\n" +
   "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
@@ -264,7 +261,7 @@ function lastWrite(dir) {
   let at = 0;
   for (const e of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     // A bundle packed beside the app (dist/app.wbn) is no write of the app's build.
-    if (e.isFile() && !/\.s?wbn$/i.test(e.name)) at = Math.max(at, statSync(join(e.parentPath, e.name)).ctimeMs);
+    if (e.isFile() && !/\.wbn$/i.test(e.name)) at = Math.max(at, statSync(join(e.parentPath, e.name)).ctimeMs);
   }
   return at;
 }
@@ -296,7 +293,7 @@ function declaredDid(manifest) {
   return did;
 }
 
-// --- Signed Web Bundles: workers/dashboard/src/lib/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
+// --- Signed bundles: workers/dashboard/src/lib/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
 // (imported above)
 
 /** Ed25519 Multikey ("z6Mk…") of a raw public key. */
@@ -322,14 +319,13 @@ function writeKey(file) {
 
 /**
  * Signs a .wbn as `id` with the app's signBundle (workers/dashboard/src/lib/swbn/integrity.ts): every file hashed in
- * the bundle, so it loads by range from any static host that answers Range requests. `swbn`: as a .swbn with its
- * signed file list (resign).
+ * the bundle, so it loads by range from any static host that answers Range requests.
  */
-async function signBundle(wbn, privateKey, id, swbn = false) {
+async function signBundle(wbn, privateKey, id) {
   if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");
   const signer = { key: { type: "ed25519", raw: rawPublicKey(privateKey) }, sign: async (data) => crypto.sign(null, data, privateKey) };
   try {
-    return Buffer.from(await (swbn ? signSwbn : signApp)(wbn, id, [signer]));
+    return Buffer.from(await signApp(wbn, id, [signer]));
   } catch (error) {
     die(error instanceof Error ? error.message : String(error));
   }
@@ -360,7 +356,7 @@ function keysDir() {
 function devKeyFile(path, variant = "") {
   const dir = keysDir();
   const tag = crypto.createHash("sha256").update(resolve(path)).digest("hex").slice(0, 12);
-  const name = basename(path).replace(/\.s?wbn$/i, "").replace(/[^\w.-]+/g, "_").slice(0, 40) || "app";
+  const name = basename(path).replace(/\.wbn$/i, "").replace(/[^\w.-]+/g, "_").slice(0, 40) || "app";
   return join(dir, `${name}${variant}-${tag}.pem`);
 }
 
@@ -496,16 +492,16 @@ function appUrl(opts) {
   return (opts.url ?? process.env.APPOS_URL ?? "http://localhost:10031").replace(/\/+$/, "");
 }
 
-/** Reads a target into a .wbn (building and packing folders) or a .swbn. */
+/** Reads a target into a .wbn: a file as it is (signed or not), a folder built and packed. */
 async function load(target, opts) {
   const path = pathArg(target);
   if (!existsSync(path)) die(`Not found: ${path}`);
   if (statSync(path).isFile()) {
-    if (!/\.s?wbn$/i.test(path)) misuse(`${target} is not a folder, a .wbn or a .swbn.`);
+    if (!/\.wbn$/i.test(path)) misuse(`${target} is not a folder or a .wbn.`);
     const bytes = readFileSync(path);
-    // A .swbn is sent as it is signed; a .wbn is read like a packed folder.
+    // A signed .wbn is sent as it is signed; an unsigned one is read like a packed folder.
     const manifest = isSigned(bytes) ? undefined : wbnManifest(bytes);
-    return { path, bytes, slot: basename(path).replace(/\.s?wbn$/i, ""), declared: declaredDid(manifest), manifest };
+    return { path, bytes, slot: basename(path).replace(/\.wbn$/i, ""), declared: declaredDid(manifest), manifest };
   }
   const root = (opts.build && build(path)) || appRoot(path);
   const bytes = pack(root, isBuildOutput(root, path));
@@ -532,7 +528,7 @@ async function sign(target, opts) {
     console.error(`Build ${build}`);
   }
   const signed = await signBundle(bytes, key, did);
-  const out = opts.out ? pathArg(opts.out) : `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.${ext(signed)}`;
+  const out = opts.out ? pathArg(opts.out) : `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.wbn`;
   writeFileSync(out, signed);
   console.log(`Signed as ${did} → ${relative(typedIn, out) || out}`);
   if (did.startsWith("did:plc:")) {
@@ -540,36 +536,6 @@ async function sign(target, opts) {
   } else if (!did.startsWith("did:key:")) {
     console.log(`The DID document must list ${multikey(rawPublicKey(key))} (Ed25519 Multikey) in its assertionMethod.`);
   }
-}
-
-/**
- * Signs a published .swbn again with the key that signed it, adding the signed file list (range.ts), so its host can
- * serve it by range. Only the integrity block changes: the .wbn inside, its hash (what feeds and the cloud name a build
- * by), version and build stay. Written in place unless --out. A bundle that has the list already is left alone.
- */
-async function resign(target, opts) {
-  if (!opts.key) die("appos resign needs --key <keyfile>: the key that signed it.");
-  const path = pathArg(target);
-  const bytes = readFileSync(path);
-  if (!isSigned(bytes)) die(`${target} is not a signed bundle.`);
-  const { webBundleId: id, blockAttributes, signatures, bundle: wbn, app } = parseSignedBundle(bytes);
-  if (!parseDid(id)) die(`${target} names no supported DID.`);
-  const out = opts.out ? pathArg(opts.out) : path;
-  if (app || blockAttributes.has("apposFiles")) {
-    if (out !== path) writeFileSync(out, bytes);
-    console.log(`${relative(typedIn, path) || path} has its file list already.`);
-    return;
-  }
-  const key = readKey(pathArg(opts.key));
-  const raw = rawPublicKey(key);
-  if (!signatures.some((sig) => sig.key.type === "ed25519" && Buffer.from(sig.key.raw).equals(raw))) {
-    die(`${target} wasn't signed with this key; resign uses the key that signed it, so ${id}'s keys stay the same.`);
-  }
-  const signed = await signBundle(wbn, key, id, true);
-  if ((await innerHash(signed)) !== (await innerHash(bytes))) die("The signed .wbn changed; nothing written.");
-  writeFileSync(`${out}.part`, signed);
-  renameSync(`${out}.part`, out);
-  console.log(`Signed ${relative(typedIn, out) || out} again as ${id}, with its file list (hash ${(await innerHash(signed)).slice(0, 16)}…, unchanged).`);
 }
 
 /** Builds and packs a folder into an unsigned .wbn. */
@@ -614,7 +580,7 @@ function feedsIn(dir) {
 }
 
 /**
- * Signs a folder as `<name>-<version>-<build>.wbn` (.swbn for a build with a big file) in --out and adds it to
+ * Signs a folder as `<name>-<version>-<build>.wbn` in --out and adds it to
  * the channel's feed there (made if missing): updates.json for stable (the
  * manifest's alto.update), updates-<channel>.json for --channel <name>
  * (or the file name of alto.channels[<name>]). Upload the folder's
@@ -688,7 +654,7 @@ async function publish(target, opts) {
   }
   const safe = String(version).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "v";
   const signed = await signBundle(bytes, key, did);
-  const file = `${name}-${safe}-${build}.${ext(signed)}`;
+  const file = `${name}-${safe}-${build}.wbn`;
   const out = join(outDir, file);
   if (existsSync(out)) die(`${out} exists. Raise alto.build (installed copies only take higher builds).`);
   writeFileSync(out, signed);
@@ -845,14 +811,11 @@ function writeFeed(file, list) {
   writeFileSync(file, `${JSON.stringify(list, null, 2)}\n`);
 }
 
-/** A signed bundle's hash (what feeds list as `hash`): an appOS bundle's build hash, a .swbn's SHA-512 of its .wbn. */
+/** A signed bundle's hash (what feeds list as `hash`): its build hash. */
 function innerHash(signed) {
   if (!isSigned(signed)) die("Not a signed bundle.");
   return bytesHash(signed);
 }
-
-/** The file extension a signed bundle is written with: .swbn only for Chrome's integrity block. */
-const ext = (signed) => (isSwbn(signed) ? "swbn" : "wbn");
 
 function keygen(target, opts) {
   const file = pathArg(target ?? "appos-signing.key");
@@ -1882,7 +1845,6 @@ export async function devCommand(argv) {
   if (cmd === "push" && opts._.length === 1) await push(opts._[0], opts);
   else if (cmd === "dev" && opts._.length === 1) await dev(opts._[0], opts);
   else if (cmd === "sign" && opts._.length === 1) await sign(opts._[0], opts);
-  else if (cmd === "resign" && opts._.length === 1) await resign(opts._[0], opts);
   else if (cmd === "pack" && opts._.length === 1) await packCmd(opts._[0], opts);
   else if (cmd === "publish" && opts._.length === 1) await publish(opts._[0], opts);
   else if (cmd === "promote" && opts._.length === 1) await promote(opts._[0], opts);

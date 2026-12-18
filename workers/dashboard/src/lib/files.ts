@@ -213,8 +213,8 @@ export async function listAllLiveWorkers(): Promise<{
 /** The cloud Trash as last listed here: opening an app never goes to a file in it. */
 let inTrash = new Set<string>();
 
-/** A URL that names a signed bundle, not a feed: a .swbn, or a host's bundle by hash. */
-const bundlePath = (url: string) => /(\.s?wbn|\/bundles\/[^/]+\/(?:[0-9a-f]{64}){1,2})$/i.test(new URL(url).pathname);
+/** A URL that names a signed bundle, not a feed: a .wbn, or a host's bundle by hash. */
+const bundlePath = (url: string) => /(\.wbn|\/bundles\/[^/]+\/[0-9a-f]{64})$/i.test(new URL(url).pathname);
 
 /**
  * Gets the app a host named for one of its files: the build the host keeps, its bundle, or the newest build its update

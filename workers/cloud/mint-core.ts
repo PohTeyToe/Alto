@@ -5,7 +5,7 @@
 // the app's Ed25519 signing key (made inside its Durable Object, never sent anywhere) and serves its DID document, so
 // the author never handles a key. Every deploy is the same app at another build:
 //
-//   deploy    the author's .wbn (or a .swbn they signed themselves: only its contents count) with its manifest
+//   deploy    the author's .wbn (signed or not: only its contents count) with its manifest
 //             restamped: alto.did the app's, alto.build the store's next, alto.update the app's production feed.
 //             Mint signs it, the cloud's AppStore verifies and keeps it, and it has its own link that opens it in appOS
 //             (an install link to the build by hash: the hash is the secret).
@@ -17,7 +17,6 @@
 //   relist    the catalog and the feed offer it again, at production as it is then.
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
-import { chunkTable, CHUNKS_PREFIX } from "../dashboard/src/lib/swbn/chunks";
 import { toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
@@ -25,7 +24,7 @@ import { platformFields, withPlatformFields } from "../dashboard/src/lib/swbn/pl
 
 /** A deployment's id: d_ and 20 base32 characters (100 random bits). */
 export const DEPLOYMENT_ID = /^d_[a-z2-7]{20}$/;
-/** The biggest build Mint takes: the cloud's bundle cap, less room for the integrity block. */
+/** The biggest build Mint takes: the cloud's bundle cap, less room for the signature. */
 export const MAX_DEPLOY_BYTES = 30 * 1024 * 1024;
 /** The note on a deployment (a commit message, "first try"). */
 export const MAX_NOTE = 200;
@@ -144,7 +143,7 @@ export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; fe
   try {
     bundle = new Bundle(wbn);
   } catch {
-    throw new MintError("not-a-bundle", "That isn't a Web Bundle (.wbn) or a signed one (.swbn).");
+    throw new MintError("not-a-bundle", "That isn't a Web Bundle (.wbn).");
   }
   const urls = bundle.urls;
   const byPath = new Map(urls.map((u) => [pathOfUrl(u), u]));
@@ -183,11 +182,9 @@ export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; fe
 
   const builder = new BundleBuilder(bundle.version);
   const manifestUrl = byPath.get(manifestAt)!;
-  const chunksUrl = byPath.get(CHUNKS_PREFIX + manifestAt);
   for (const url of urls) {
     const res = bundle.getResponse(url);
     if (url === manifestUrl) builder.addExchange(url, res.status, res.headers, body);
-    else if (url === chunksUrl) builder.addExchange(url, res.status, res.headers, chunkTable(body));
     else builder.addExchange(url, res.status, res.headers, res.body);
   }
   if (bundle.primaryURL) builder.setPrimaryURL(bundle.primaryURL);

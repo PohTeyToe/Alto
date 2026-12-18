@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## 0.0.51
+
+- Breaking: a `.swbn` (Chrome's integrity block in front of a `.wbn`) no longer loads, by URL or as bytes. A signed
+  bundle is a `.wbn` signed in its own sections, whatever the size of its files: a big file is read whole, once,
+  then answered by range from there. Sign it again with `appos sign`.
+
 ## 0.0.50
 
 - Reads appOS bundles: a `.wbn` signed in its own `integrity` and `signature` sections, named by its 64-digit build

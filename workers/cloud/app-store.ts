@@ -20,8 +20,8 @@ import {
 } from "./deploy";
 import { bundleObject } from "../dashboard/src/lib/bundle-url";
 import { partsProofs, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
-import { FILES_ATTRIBUTE, MAX_HEAD, wholeHead } from "../dashboard/src/lib/swbn/range";
-import { BUNDLE_HASH, parseSignedBundle } from "../dashboard/src/lib/swbn/integrity";
+import { MAX_HEAD, parseHead } from "../dashboard/src/lib/swbn/range";
+import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { compareReleases, releaseLabel } from "../dashboard/src/lib/swbn/release";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, PublisherUnavailableError, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
@@ -629,29 +629,23 @@ export class AppStore extends DurableObject<Env> {
    */
   async put(bytes: Uint8Array, did: string, { frontendOnly = false, list = false }: { frontendOnly?: boolean; list?: boolean } = {}): Promise<Deployed> {
     const result = await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
-    // An App Store build must carry its signed file list: the shell opens no other (sandbox boot.ts). One sent in parts
-    // is refused without it as it starts (verifyDeployRange).
-    const signed = list ? parseSignedBundle(bytes) : undefined;
-    if (signed && !signed.app && !signed.blockAttributes.has(FILES_ATTRIBUTE)) {
-      throw new DeployError("This build was signed without a file list, so Alto won't open it. Sign it again with a current appos (appos resign).", "no-list");
-    }
     return this.#keep(result, did, bytes, list);
   }
 
   /**
    * Stores a verified bundle: into BUNDLES, where it is served, before it is recorded, so a recorded bundle is always
-   * there. Kept here: its record and its backend's code. `swbn` is its bytes, or, for one sent in parts, the size of
+   * there. Kept here: its record and its backend's code. `bundle` is its bytes, or, for one sent in parts, the size of
    * its object staged in BLOBS. With `list` (an App Store upload), one the feed would refuse is refused before anything
    * is kept.
    */
-  async #keep(result: Omit<DeployResult, "swbn">, did: string, swbn: Uint8Array | number, list = false): Promise<Deployed> {
+  async #keep(result: Omit<DeployResult, "bundle">, did: string, bundle: Uint8Array | number, list = false): Promise<Deployed> {
     if (result.record.did !== did) throw new DeployError(`This bundle is ${result.record.did}, not ${did}.`, "wrong-app");
     if (list) this.#listable({ build: result.record.build, hash: result.record.bundleHash });
     const existing = this.get(result.record.bundleHash);
     if (existing) return existing;
     if (this.#full()) await this.#makeRoom(did);
     // Another put of the same build may write it too: either copy is this build, signed for this DID.
-    if (!this.get(result.record.bundleHash) && !this.#full()) await this.#publish(did, result.record.bundleHash, swbn);
+    if (!this.get(result.record.bundleHash) && !this.#full()) await this.#publish(did, result.record.bundleHash, bundle);
     // The same bundle sent several times at once (LiveWorkers reading one feed): another put may have stored it, or
     // made the room, while this one awaited the verify or the prune. Nothing awaits from here on, so these checks and
     // the insert can't race.
@@ -673,10 +667,10 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /** Puts a verified bundle in BUNDLES: its bytes, or, for one sent in parts, its object in BLOBS as a stream. */
-  async #publish(did: string, hash: string, swbn: Uint8Array | number) {
+  async #publish(did: string, hash: string, bundle: Uint8Array | number) {
     const bundles = this.env.BUNDLES;
-    if (typeof swbn !== "number") {
-      await bundles.put(bundleObject(did, hash), swbn, { httpMetadata: BUNDLE_HTTP });
+    if (typeof bundle !== "number") {
+      await bundles.put(bundleObject(did, hash), bundle, { httpMetadata: BUNDLE_HTTP });
       return;
     }
     const staged = await this.env.BLOBS.get(bundleKey(did, hash));
@@ -685,7 +679,7 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * A bundle over 32 MB comes in parts, an R2 multipart upload, and is never held whole. This starts one, from the bundle's first bytes: its integrity block, which must be signed by a key the
+   * A bundle over 32 MB comes in parts, an R2 multipart upload, and is never held whole. This starts one, from the bundle's first bytes: its head, which must be signed by a key the
    * DID lists now. So only the publisher's signature starts an upload, as it is the only credential of a whole one.
    * No `upload` in the answer: the store holds this bundle already.
    *
@@ -763,8 +757,8 @@ export class AppStore extends DurableObject<Env> {
 
   /**
    * Ends an upload in parts: R2 puts the parts together, and the object is checked where it lies, by ranges
-   * (verifyDeployRange): the head's signatures and the DID's keys, then every byte after the head hashed once as a
-   * stream (crypto.DigestStream) against the SHA-512 the signatures cover. Only then is it recorded, and only a
+   * (verifyDeployRange): the head's signatures and the DID's keys, then every file read and checked against the hash
+   * the head lists (a big one hashed as a stream). Only then is it recorded, and only a
    * recorded bundle is served; one that fails is deleted. An object is written only here, under #checking and with no
    * record, so a stored bundle is never replaced.
    */
@@ -801,15 +795,7 @@ export class AppStore extends DurableObject<Env> {
           const o = await bucket.get(key, { range: { offset: start, length: Math.min(end, size) - start } });
           return new Uint8Array(await o!.arrayBuffer());
         };
-        const result = await verifyDeployRange(
-          { read },
-          async (from) => {
-            const digest = new (crypto as any).DigestStream("SHA-512");
-            await (await bucket.get(key, { range: { offset: from } }))!.body.pipeTo(digest);
-            return new Uint8Array(await digest.digest);
-          },
-          { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly },
-        );
+        const result = await verifyDeployRange({ read }, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
         if (result.record.bundleHash !== hash) throw new DeployError("This is not the bundle the upload was started for.", "verify");
         return await this.#keep(result, did, size, list);
       } finally {
@@ -992,7 +978,7 @@ export class AppStore extends DurableObject<Env> {
       const hash = url.searchParams.get("hash");
       const parts = url.pathname === "/parts";
       const body = parts && hash ? undefined : await readRequestCapped(request, parts ? MAX_HEAD : BUNDLE_MAX_BYTES);
-      if (body === undefined && !(parts && hash)) return fail("too-big", parts ? "Send only the bundle's first bytes: its integrity block." : "The bundle is over 32 MB: send it in parts.", 413);
+      if (body === undefined && !(parts && hash)) return fail("too-big", parts ? "Send only the bundle's first bytes: its head." : "The bundle is over 32 MB: send it in parts.", 413);
       const q = url.searchParams;
       let signature: Uint8Array | undefined;
       try {
@@ -1009,10 +995,10 @@ export class AppStore extends DurableObject<Env> {
         }
         return false;
       };
-      // A bundle sent whole: its hash as its signed list names it (no list: put refuses it).
+      // A bundle sent whole: its build hash (an unsigned one: put refuses it).
       const wholeHash = async (bytes: Uint8Array) => {
         try {
-          return hex((await wholeHead(bytes)).list.hash);
+          return hex(parseHead(bytes).list.hash);
         } catch {
           return "";
         }

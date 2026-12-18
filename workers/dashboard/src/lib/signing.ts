@@ -40,7 +40,7 @@ export async function hasKey(did: string): Promise<boolean> {
   return (await req((await store("readonly", KEYS)).count(did))) > 0;
 }
 
-/** Signs a .wbn (or re-signs a .swbn's contents) as the key's did:key. */
+/** Signs a .wbn (or re-signs a signed one's contents) as the key's did:key. */
 async function signWithKey(bytes: Uint8Array, did: string): Promise<Uint8Array> {
   const signer = await getSigner(did);
   if (!signer) throw new Error("The signing key for this app is not on this device.");

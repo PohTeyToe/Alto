@@ -1,12 +1,11 @@
 // Apps their host serves (AUI-745): the App Store, the appOS cloud and personal hosts keep signed bundles and answer
 // GET and Range for them, so the shell opens an app there without keeping it whole. Its record keeps the bundle's URL,
 // hash and signed manifest. A queued update also keeps its startup ranges until activation. The sandbox reads the
-// gaps by range, and checks each file against the bundle's signed file list (src/lib/swbn/range.ts), caching what it
+// gaps by range, and checks each file against the bundle's signed head (src/lib/swbn/range.ts), caching what it
 // checked, so the app opens offline once it has run.
 //
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
-// the same URL and checked like an install (appBytes). A bundle signed without a file list is refused: it is signed
-// again (appos resign).
+// the same URL and checked like an install (appBytes).
 import { addApp, appWithBundleId, fetchBundle, installBundle, listApps, manifestFields, sandboxTrust, notifyAppsChanged, updateApp, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash, bytesHash, verifyRangeHead } from "./swbn/verify";
 import { req, store } from "./db";
@@ -72,7 +71,7 @@ export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bun
       if (!res.ok) throw new Error(`Couldn't get the app from ${new URL(app.bundleUrl!).host} (${res.status}).`);
       const bytes = await res.arrayBuffer();
       const signed = isSigned(new Uint8Array(bytes)) ? parseSignedBundle(new Uint8Array(bytes)) : undefined;
-      if (!signed || signed.webBundleId !== app.bundleId) throw new Error(`${app.bundleUrl} doesn't hold the expected app.`);
+      if (!signed || signed.did !== app.bundleId) throw new Error(`${app.bundleUrl} doesn't hold the expected app.`);
       await verifySignatures(signed);
       if (app.bundleHash && (await bytesHash(new Uint8Array(bytes))) !== app.bundleHash) throw new Error(`${app.bundleUrl} isn't the build this app runs.`);
       return bytes;
@@ -116,8 +115,7 @@ type HostedRead = BundleAt & { startup?: Promise<BundleAt> };
  * Reads the signed bundle at `url` without keeping it whole (readBundleAt: one streamed GET when cold, by range for
  * the gaps), then checks the head as its sandbox checks
  * it (verifyRangeHead): every signature, alto.did, and a signer among the keys its DID lists. The sandbox checks it
- * all again (the DID's keys, rollback) before anything runs. A bundle signed without the file list is refused
- * (readHead's "no-list").
+ * all again (the DID's keys, rollback) before anything runs.
  */
 export async function readHosted(
   url: string,
@@ -347,7 +345,7 @@ function mustBe(url: string, want: { did?: string; hash?: string }, got: { did: 
 /**
  * Adds the app whose signed bundle is at `url` as an app its host serves, without downloading it, or moves the one
  * here to that build: an app installed here from its bundle too, whose stored copy then goes (its data stays, on the
- * same origin). A build below the one here is refused, and so is a bundle signed without a file list.
+ * same origin). A build below the one here is refused.
  */
 export async function installHosted(
   url: string,
@@ -387,7 +385,7 @@ export async function installFrom(
   const bytes = await download();
   if (did || hash) {
     const signed = isSigned(new Uint8Array(bytes));
-    mustBe(url, { did, hash }, { did: signed ? parseSignedBundle(new Uint8Array(bytes)).webBundleId : "", hash: signed && hash ? await bundleHash(bytes) : undefined });
+    mustBe(url, { did, hash }, { did: signed ? parseSignedBundle(new Uint8Array(bytes)).did : "", hash: signed && hash ? await bundleHash(bytes) : undefined });
   }
   return installBundle(bytes, source);
 }

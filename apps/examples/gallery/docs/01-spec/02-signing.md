@@ -9,14 +9,7 @@ An app file is a Web Bundle (`.wbn`, version b2) with two more sections, which o
 - `integrity`: `[ { "index" => SHA-256, "primary" => SHA-256 }, responses ]`, where `responses` is one 32-byte SHA-256 per index entry, in index order, each over the bytes the index points at (the response, `[headers, body]`). The SHA-256 of this section is the build hash: the build's name, the same whether it is signed or not.
 - `signature`: `[ [ key, sig ], … ]`. `key` is a multikey (`z6Mk…`, Ed25519); `sig` signs the line `appos-bundle-integrity` and a newline, then the build hash. A key type Alto doesn't know is skipped and doesn't count as a signer.
 
-The app's DID is its manifest's `alto.did`. Each file checks on its own, so a bundle on any static host that answers Range requests opens file by file.
-
-A build with a file of 4 MiB or more is still a Signed Web Bundle (`.swbn`), until Alto bundles hash big files in pieces: an integrity block in front of a `.wbn`, as in the [integrity signature explainer](https://github.com/WICG/webpackage/blob/main/explainers/integrity-signature.md), in the form Chrome and wbn-sign write.
-
-- Magic `F0 9F 96 8B F0 9F 93 A6`, version `32 62 00 00` (`2b\0\0`). Other versions are refused.
-- Attributes: `{"webBundleId": "<the app's DID>"}`.
-- Each signature has exactly one attribute: `ed25519PublicKey` (32 bytes). Anything else is refused, `ecdsaP256SHA256PublicKey` too, and every signature must be valid.
-- Each signature covers the SHA-512 of the `.wbn`, the integrity block with an empty signature list, and its own attributes, each prefixed with a 64-bit big-endian length.
+The app's DID is its manifest's `alto.did`. Each file checks on its own, so a bundle on any static host that answers Range requests opens file by file; a big file is hashed whole, and read whole once. [File format](#/file-format) has the bytes.
 
 A signature only counts if its key is one the DID lists. A key that merely sits in the bundle proves nothing.
 
@@ -85,7 +78,7 @@ The sandbox checks the label against the page's origin either way, so every page
 }
 ```
 
-- `alto.did` is optional. When it is there, it must equal the bundle's `webBundleId`. `appos sign` signs as this DID unless `--did` says otherwise, and refuses if they differ. Leave the standard `id` alone; it must stay a same-origin URL.
+- `alto.did` names the app: a signed bundle is the app its manifest names. Signing one that names none writes it in. `appos sign` signs as this DID unless `--did` says otherwise, and refuses if they differ. Leave the standard `id` alone; it must stay a same-origin URL.
 - `alto.build` (a whole number that goes up with every build) stops rollbacks. Each origin keeps a floor that only rises: every build it runs raises it to that build, or to the build's `alto.minimumBuild` when the publisher set one to allow a rollback. It refuses any build below the floor. `version` is only shown to people. See [Updates](03-updates.md#version-and-build).
 - Apps without a build are ordered by `version`, which must then be one to four dot-separated numbers. No version counts as 0, so such an app can always be replaced and gets no rollback protection.
 
@@ -93,14 +86,14 @@ The sandbox checks the label against the page's origin either way, so every page
 
 The app's own origin checks every bundle before it runs it: one Alto hands over, or one it reads by range from where it is published. Alto can't skip any of this.
 
-1. The file is signed: a signature section, or a version 2b integrity block. Unsigned bundles are refused.
+1. The file is signed: it has a signature section. Unsigned bundles are refused.
 2. Every signature matches the contents, and each file its hash before it is used.
-3. The manifest's `alto.did` names the app (a `.swbn`: if it has one, it equals the `webBundleId`).
+3. The manifest's `alto.did` names the app.
 4. The DID is resolved again, and its keys include a key that signed the bundle.
 5. The label of the DID equals this origin's label.
 6. The build is not below this origin's floor.
 
-A bundle handed over is kept under its hash: the build hash, or a `.swbn`'s SHA-512 of its `.wbn`. For one read by range, the origin keeps its signed head and the files it read, each checked against the signed file list. Either is checked again, from storage, every time the app opens. The DID's keys are cached on its origin, so apps open offline: a `did:key` app always, a `did:web` or `did:plc` app for 7 days after its last successful check. They are checked again on every update, and every 10 minutes when online. If the document stops listing the key, the app is removed from its origin; the person can still [fork](#forks) the build they have.
+A bundle handed over is kept under its build hash. For one read by range, the origin keeps its signed head and the files it read, each checked against the head's hashes. Either is checked again, from storage, every time the app opens. The DID's keys are cached on its origin, so apps open offline: a `did:key` app always, a `did:web` or `did:plc` app for 7 days after its last successful check. They are checked again on every update, and every 10 minutes when online. If the document stops listing the key, the app is removed from its origin; the person can still [fork](#forks) the build they have.
 
 ## Changing keys
 
@@ -204,4 +197,4 @@ A file belongs to its app, so a fork starts with none. The original's files stay
 
 ## Save an app file
 
-"Download", in an app's menu on the home screen or in App info, saves the exact bundle its origin verified, as `<name>-<version>.wbn` (`.swbn` for one signed so). Installed somewhere else, it keeps its DID, and runs on that Alto's origin for it. A `did:key` app shows there as "Unverified publisher", because only this device holds its key: updates can only come from here.
+"Download", in an app's menu on the home screen or in App info, saves the exact bundle its origin verified, as `<name>-<version>.wbn`. Installed somewhere else, it keeps its DID, and runs on that Alto's origin for it. A `did:key` app shows there as "Unverified publisher", because only this device holds its key: updates can only come from here.

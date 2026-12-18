@@ -289,7 +289,7 @@ function AiSection() {
 }
 
 /** Where Settings offers AI Gateway, appOS's own AI gateway app, when no installed app can hold the role. */
-const AI_GATEWAY_INSTALL = "/?install=/apps/aigateway/aigateway.swbn";
+const AI_GATEWAY_INSTALL = "/?install=/apps/aigateway/aigateway.wbn";
 
 /**
  * Roles (src/lib/roles.ts): for each OS role, the app that holds it for this person, changed here and nowhere else.

@@ -7,7 +7,6 @@ import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify
 import { labelForId, labelForUrl, parseDid } from "../dashboard/src/lib/swbn/identity";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, type Deployed } from "./deploy";
-import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
 import { normalizeAppUrl } from "../dashboard/src/lib/remote";
 import { bundleUrl } from "../dashboard/src/lib/bundle-url";
 import { API_PREFIX, cliUrlApp, isPlatformHost, parseTarget } from "./routing";
@@ -621,8 +620,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (request.method !== "POST" && !(parts && request.method === "PUT")) return fail("method", "POST it.", 405);
     try {
       if (parts) {
-        // A build over the cap, signed in parts (mint.ts mintSignParts): POST ?did=&size= with its file list starts it,
-        // PUT ?did=&id=&part= sends each part, POST ?did=&id= { etags } ends it and answers the integrity block.
+        // A build over the cap, signed in parts (mint.ts mintSignParts): POST ?did=&size= starts it, PUT ?did=&id=&part=
+        // sends each part, POST ?did=&id= { etags } ends it and answers the signature.
         const q = new URL(request.url).searchParams;
         const id = q.get("id");
         if (request.method === "PUT") {
@@ -636,9 +635,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           if (!Array.isArray(etags) || etags.some((e) => typeof e !== "string")) return fail("bad-request", "Send the parts' etags, in order.", 400);
           return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "end", id, etags: etags as string[] }));
         }
-        const list = await readRequestCapped(request, MAX_HEAD);
-        if (!list) return fail("too-big", "The file list is too big.", 413);
-        return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "begin", size: Number(q.get("size")), list }));
+        return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "begin", size: Number(q.get("size")) }));
       }
       if (path === "/cli/mint/sign-secrets") {
         // A server secrets upload's payload (secrets.ts), signed with the key Mint holds for its app: { did, sig }.
@@ -654,11 +651,11 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const q = new URL(request.url).searchParams;
       const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);
       if (!bytes) return fail("too-big", `A build is capped at ${MAX_DEPLOY_BYTES >> 20} MB.`, 413);
-      if (!bytes.length) return fail("bad-request", "Send the app's .wbn (or .swbn) as the body.", 400);
+      if (!bytes.length) return fail("bad-request", "Send the app's .wbn as the body.", 400);
       if (path === "/cli/mint/sign") {
         // Only the signed bundle comes back; publishing it is the App Store upload, which takes the proof.
         const s = await mintSign(this.ctx.exports, user, bytes);
-        return new Response(s.swbn as Uint8Array<ArrayBuffer>, {
+        return new Response(s.bundle as Uint8Array<ArrayBuffer>, {
           headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-appos-did": s.did, "x-appos-bundle-hash": s.hash, "x-appos-upload-proof": s.proof },
         });
       }

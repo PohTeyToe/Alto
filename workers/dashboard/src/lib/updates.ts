@@ -324,7 +324,7 @@ async function checkBundle(bytes: Uint8Array, app: InstalledApp, via: Pick<Held,
   const signed = parseSignedBundle(bytes);
   const manifest = readManifest(signed.bundle);
   // Its signatures and who made them are checked in stage(), before the sandbox sees it.
-  checkUpdate({ did: signed.webBundleId, hash: await bytesHash(bytes), release: releaseOf(manifest), network: manifest.network, signed }, app, via, entry);
+  checkUpdate({ did: signed.did, hash: await bytesHash(bytes), release: releaseOf(manifest), network: manifest.network, signed }, app, via, entry);
 }
 
 /** Downloads `entry` and runs the checks that need no sandbox. */

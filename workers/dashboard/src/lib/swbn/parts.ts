@@ -8,7 +8,7 @@ type PartsSend = (method: "POST" | "PUT", query: string, body: Uint8Array | stri
 
 /**
  * What the publisher signs to upload into the App Store, where no sign-in stands behind it: the app, the bundle's size,
- * its hash (the .wbn hash its signed list names, hex: what the store answers as `hash`) and the time (ms), with a key
+ * its build hash (hex: what the store answers as `hash`) and the time (ms), with a key
  * the DID lists. Sent as `at` and `sig` (base64url) with a bundle sent whole, and with the first bytes and the end of
  * one sent in parts; the store takes one made within PROOF_MS, for that bundle only.
  */
@@ -40,7 +40,7 @@ const AT_ONCE = 4;
  * `proof`: the query that proves the sender holds the app's key (`at=&sig=`, partsProof), for the App Store.
  */
 export async function uploadParts<T>(send: PartsSend, read: (start: number, end: number) => Promise<Uint8Array>, size: number, proof = ""): Promise<T> {
-  // The integrity block, whole: more of the bundle's start until the store can read it.
+  // The head, whole: more of the bundle's start until the store can read it.
   let begun: { hash: string; upload?: string; partBytes: number };
   for (let want = Math.min(HEAD_READ, size); ; want = Math.min(want * 4, size, MAX_HEAD)) {
     try {

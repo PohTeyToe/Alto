@@ -265,7 +265,7 @@ function storeOnlyLatest(pathname: string): boolean {
   }
 }
 /**
- * Immutable build-number → hash map for /apps/<app>/<app>-<build>.swbn (capped at 256 entries). Feeds list builds by
+ * Immutable build-number → hash map for /apps/<app>/<app>-<build>.wbn (or .swbn, from before; capped at 256 entries). Feeds list builds by
  * hash now; only a copy installed from an old feed asks by build number. Remove the route on Jan 12, 2027.
  */
 const buildHashes = new Map<string, string>();

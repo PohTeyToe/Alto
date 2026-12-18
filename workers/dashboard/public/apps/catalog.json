@@ -9,7 +9,7 @@
       "icon": "draw/icon.svg",
       "publisher": "simonfarshid.com",
       "feed": "draw/updates.json",
-      "bundle": "draw/draw.swbn"
+      "bundle": "draw/draw.wbn"
     },
     {
       "id": "did:key:z6MkvtRyWNF8kyho8pikh4n4vaAnPxyFMHjymGKNYgdYjXFx",
@@ -20,7 +20,7 @@
       "icon": "riff/icon.svg",
       "publisher": "assistant-ui",
       "feed": "riff/updates.json",
-      "bundle": "riff/riff.swbn"
+      "bundle": "riff/riff.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:markdown",
@@ -30,7 +30,7 @@
       "icon": "markdown/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "markdown/updates.json",
-      "bundle": "markdown/markdown.swbn"
+      "bundle": "markdown/markdown.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:files",
@@ -40,7 +40,7 @@
       "icon": "files/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "files/updates.json",
-      "bundle": "files/files.swbn"
+      "bundle": "files/files.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:lightbox",
@@ -50,7 +50,7 @@
       "icon": "lightbox/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "lightbox/updates.json",
-      "bundle": "lightbox/lightbox.swbn"
+      "bundle": "lightbox/lightbox.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:codestorage",
@@ -60,7 +60,7 @@
       "icon": "codestorage/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "codestorage/updates.json",
-      "bundle": "codestorage/codestorage.swbn"
+      "bundle": "codestorage/codestorage.wbn"
     },
     {
       "id": "did:key:z6Mkpf32SCiwGcm3jps55iAJf6Ta7yrNLcPX8ZUvDe39gYmG",
@@ -70,7 +70,7 @@
       "icon": "indexical/icon.svg",
       "publisher": "assistant-ui",
       "feed": "indexical/updates.json",
-      "bundle": "indexical/indexical.swbn"
+      "bundle": "indexical/indexical.wbn"
     },
     {
       "id": "did:web:assistant-ui.com:apps:board",
@@ -80,7 +80,7 @@
       "icon": "board/did-web/icon.svg",
       "publisher": "assistant-ui",
       "feed": "board/did-web/updates.json",
-      "bundle": "board/did-web/board.swbn"
+      "bundle": "board/did-web/board.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:harvest",
@@ -90,7 +90,7 @@
       "icon": "harvest/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "harvest/updates.json",
-      "bundle": "harvest/harvest.swbn"
+      "bundle": "harvest/harvest.wbn"
     },
     {
       "id": "did:key:z6MkphCSiNbuFPvgykkCGAQa2tnw7MqWx3P9y7Y2h7dWER6E",
@@ -101,7 +101,7 @@
       "icon": "prsummary/icon.svg",
       "publisher": "assistant-ui",
       "feed": "prsummary/updates.json",
-      "bundle": "prsummary/prsummary.swbn"
+      "bundle": "prsummary/prsummary.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:bakeoff",
@@ -111,7 +111,7 @@
       "icon": "bakeoff/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "bakeoff/updates.json",
-      "bundle": "bakeoff/bakeoff.swbn"
+      "bundle": "bakeoff/bakeoff.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:switchboard",
@@ -121,7 +121,7 @@
       "icon": "switchboard/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "switchboard/updates.json",
-      "bundle": "switchboard/switchboard.swbn"
+      "bundle": "switchboard/switchboard.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:tracehub",
@@ -131,7 +131,7 @@
       "icon": "tracehub/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "tracehub/updates.json",
-      "bundle": "tracehub/tracehub.swbn"
+      "bundle": "tracehub/tracehub.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:tracelake",
@@ -141,7 +141,7 @@
       "icon": "tracelake/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "tracelake/updates.json",
-      "bundle": "tracelake/tracelake.swbn"
+      "bundle": "tracelake/tracelake.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:mint",
@@ -151,7 +151,7 @@
       "icon": "mint/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "mint/updates.json",
-      "bundle": "mint/mint.swbn"
+      "bundle": "mint/mint.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:code",
@@ -161,7 +161,7 @@
       "icon": "code/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "code/updates.json",
-      "bundle": "code/code.swbn"
+      "bundle": "code/code.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:aigateway",
@@ -171,7 +171,7 @@
       "icon": "aigateway/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "aigateway/updates.json",
-      "bundle": "aigateway/aigateway.swbn"
+      "bundle": "aigateway/aigateway.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:blueprints",
@@ -181,7 +181,7 @@
       "icon": "blueprints/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "blueprints/updates.json",
-      "bundle": "blueprints/blueprints.swbn"
+      "bundle": "blueprints/blueprints.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:calendar",
@@ -191,7 +191,7 @@
       "icon": "calendar/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "calendar/updates.json",
-      "bundle": "calendar/calendar.swbn"
+      "bundle": "calendar/calendar.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:braindump",
@@ -201,7 +201,7 @@
       "icon": "braindump/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "braindump/updates.json",
-      "bundle": "braindump/braindump.swbn"
+      "bundle": "braindump/braindump.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples",
@@ -211,7 +211,7 @@
       "icon": "examples/icon.svg",
       "publisher": "assistant-ui",
       "feed": "https://appos.assistant-ui.workers.dev/mint/assistant-ui/examples/updates.json",
-      "bundle": "https://bundles.cdn.auiusercontent.com/did%3Aweb%3Aappos.assistant-ui.workers.dev%3Amint%3Aassistant-ui%3Aexamples/6efd613b537c30987ccecd84d54313ef5c89d35d6b5df2bf1f138560a472aa0646da816c058059268bc488c6acc623276e6daaf12a773e4c07e25b8b616c078a"
+      "bundle": "https://bundles.cdn.auiusercontent.com/did%3Aweb%3Aappos.assistant-ui.workers.dev%3Amint%3Aassistant-ui%3Aexamples/fe658a5cd2336dacd4dc9880959ab58f2c4e521efaaf9e7ee825bf2e3bb52b47"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:shiplog",
@@ -222,7 +222,7 @@
       "icon": "shiplog/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "shiplog/updates.json",
-      "bundle": "shiplog/shiplog.swbn"
+      "bundle": "shiplog/shiplog.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:docs",
@@ -232,7 +232,7 @@
       "icon": "docs/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "docs/updates.json",
-      "bundle": "docs/docs.swbn"
+      "bundle": "docs/docs.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:frame",
@@ -242,7 +242,7 @@
       "icon": "frame/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "frame/updates.json",
-      "bundle": "frame/frame.swbn"
+      "bundle": "frame/frame.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:slides",
@@ -252,7 +252,7 @@
       "icon": "slides/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "slides/updates.json",
-      "bundle": "slides/slides.swbn"
+      "bundle": "slides/slides.wbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:mail",
@@ -262,7 +262,7 @@
       "icon": "mail/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "mail/updates.json",
-      "bundle": "mail/mail.swbn"
+      "bundle": "mail/mail.wbn"
     }
   ]
 }

@@ -4,7 +4,7 @@
 // shell does:
 //
 // - the bundle: read by range from its https URL when it can be (one streamed GET of its head and startup files, each
-//   checked against its signed file list), else whole; the sandbox reads the rest from the same URL
+//   checked against its signed head), else whole; the sandbox reads the rest from the same URL
 // - a direct open of the app's page (no boot page) when this page saw its sandbox store this build before
 // - the boot page started beside the bundle read when the DID is known, and its DID read (`appos:prepare`)
 // - the build pin (`hash`, `bundleHash`): the sandbox opens no other build
@@ -53,7 +53,7 @@ export { EmbedError, type TrustStore } from "./copies.ts";
 export interface EmbeddedApp {
   /** The app's identity: the signed bundle's DID, or an unsigned bundle's URL. */
   id: string;
-  /** Signed (.swbn): its keys decide what runs. Unsigned (.wbn): its URL does. */
+  /** Signed: its keys decide what runs. Unsigned: its URL does. */
   signed: boolean;
   name: string;
   /** data: URL, if the bundle has an icon. */
@@ -179,7 +179,7 @@ export interface LoadedBundle {
 
 /**
  * Fetches a bundle and checks it as far as the host can. Signed: a valid
- * integrity block, every signature valid, a DID the sandbox runs; the
+ * head, every signature valid, a DID the sandbox runs; the
  * sandbox checks it again, fully (keys for did:web/did:plc, the label,
  * downgrades), before it runs. Unsigned: a .wbn from this page's own
  * origin, whose URL becomes its identity; the sandbox checks that too.
@@ -198,7 +198,7 @@ export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, s
   const view = new Uint8Array(bytes);
   const hash = await sha256Hex(bytes);
   if (!isSigned(view)) {
-    if (!isWebBundle(view)) throw new EmbedError("not-a-bundle", "Not an app bundle (.wbn or .swbn).");
+    if (!isWebBundle(view)) throw new EmbedError("not-a-bundle", "Not an app bundle (.wbn).");
     if (!url) throw new EmbedError("unsigned", "An unsigned bundle (.wbn) needs an https URL (or http on localhost, *.localhost or 127.0.0.1).");
     const id = copyId(url);
     if (new URL(id).origin !== location.origin) {
@@ -213,10 +213,10 @@ export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, s
   } catch (e) {
     throw new EmbedError("bad-signature", `The bundle's signature does not check out: ${(e as Error).message}`);
   }
-  if (!parseDid(signed.webBundleId)) {
-    throw new EmbedError("bad-identity", `"${signed.webBundleId}" is not a DID appOS runs (did:key, did:web, did:plc).`);
+  if (!parseDid(signed.did)) {
+    throw new EmbedError("bad-identity", `"${signed.did}" is not a DID appOS runs (did:key, did:web, did:plc).`);
   }
-  return { bytes, hash, build: await bytesHash(view), id: signed.webBundleId, signed: true, ...nameOf(signed.bundle) };
+  return { bytes, hash, build: await bytesHash(view), id: signed.did, signed: true, ...nameOf(signed.bundle) };
 }
 
 const isRemote = (src: AppSource): src is RemoteSrc => "remote" in src;
@@ -323,7 +323,7 @@ function markUnread(origin: string, unread: boolean) {
 }
 
 /**
- * The bundle at `src`, read by range when it can be (a signed bundle at a public https URL, with a file list), else
+ * The bundle at `src`, read by range when it can be (a signed bundle at a public https URL), else
  * whole (loadBundle), which also says what is wrong with a bad one. A host without Range support answers each range
  * with the whole file: it is still never stored whole, and the sandbox reads it once per service worker run.
  */
@@ -372,7 +372,7 @@ async function openBundle(
       fetcher: (input, init) => fetcher(input, { ...init, signal }),
       cached,
       onHead(head) {
-        if (!cached && onHead) void verifyHead(head).then(() => onHead(head.signed.webBundleId)).catch(() => {});
+        if (!cached && onHead) void verifyHead(head).then(() => onHead(head.signed.did)).catch(() => {});
       },
     }).catch(() => undefined);
     if (read) {

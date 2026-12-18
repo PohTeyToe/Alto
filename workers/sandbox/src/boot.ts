@@ -30,7 +30,7 @@ import {
 import { asRelease, ranAfter, ranRefuses, withFloor, type RanBuilds, type Release } from "../../dashboard/src/lib/swbn/release";
 import { keepFloor } from "./floor";
 import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
-import { FILES_ATTRIBUTE, HEAD_READ, HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, seedParts, wholeHead, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { HEAD_READ, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, seedParts, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScripts } from "./range";
@@ -45,7 +45,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //   (labelFor).
 //   parent -> boot    appos:prepare { did }       optional work during the parent's download, no reply or launch
 //   parent -> boot    appos:open { hash, bundleHash?, path? }  (or appos:load { bundle })
-//                     `bundleHash` pins the build (SHA-512 of its .wbn, as its signed list says): the stored head
+//                     `bundleHash` pins the build (its build hash, as its signed head says): the stored head
 //                     must be that build, whatever label the origin keeps it under (the app's code writes those).
 //   boot   -> parent  appos:need-bundle           if the stored hash or build differs
 //   parent -> boot    appos:load { bundle, path? }
@@ -71,14 +71,14 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     origin's label labelIn(url, parent). Whoever controls that
 //                     URL controls the app. appos:open finds it again by hash.
 //   parent -> boot    appos:load-range { url, hash?, path? }
-//                     a signed .swbn at `url`, on any host that answers Range
+//                     a signed bundle at `url`, on any host that answers Range
 //                     requests (workers/dashboard/src/lib/swbn/range.ts): its head is read fresh and
-//                     checked like appos:load (signatures over its signed file
-//                     list, alto.did, label, no older release than ran here,
+//                     checked like appos:load (signatures over its build hash,
+//                     alto.did, label, no older release than ran here,
 //                     the DID's keys), then the service worker serves each file
-//                     by a range read checked against that list. An unchanged
+//                     by a range read checked against the head's hashes. An unchanged
 //                     head, or a host that can't be reached, opens the stored one.
-//                     `hash` pins the build (SHA-512 of its .wbn): another is
+//                     `hash` pins the build (its build hash): another is
 //                     refused, and the one stored from the same URL opens with
 //                     no read at all. `seed` ([{ start, bytes }]) is what the
 //                     shell read of it as it added the app: reads it holds are
@@ -102,7 +102,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 // `trust.highest` is the build that runs there: appos-host's stageApp sends it back as appos:stage's `current`, so it
 // still gates which update stages (copies.ts).
 //
-// `bundle` is a Signed Web Bundle (.swbn). It is stored only after its
+// `bundle` is a signed bundle (.wbn). It is stored only after its
 // signatures and identity check out for this origin (verify.ts), and
 // checked again from storage on every open.
 
@@ -162,7 +162,7 @@ interface Loaded {
   /** A range-loaded bundle's release: the parent's record follows its URL's newest. */
   version?: string;
   build?: number;
-  /** The build this origin now serves (its signed list's SHA-512 of the .wbn; an unsigned one's; "remote:" and its URL). */
+  /** The build this origin now serves (its build hash; an unsigned one's SHA-512; "remote:" and its URL). */
   bundleHash?: string;
   /** What the parent keeps (Trust), when it sent its own. */
   trust?: Trust;
@@ -313,7 +313,7 @@ async function recheck(
   force: boolean,
   release: Release,
 ): Promise<VerifiedIdentity> {
-  const id = head.signed.webBundleId;
+  const id = head.signed.did;
   const signers = head.signed.signatures.map((sig) => formatKey(sig.key));
   const fresh = (identity: VerifiedIdentity) =>
     canOpenCached(id, identity) && identity.signers.length === signers.length && signers.every((key, i) => key === identity.signers[i]);
@@ -427,10 +427,8 @@ let boundId: string | undefined;
 let boundChain: string | undefined;
 
 /**
- * Verifies a whole signed bundle in memory by the range path (its head, then ByteCache): an appOS bundle, or a .swbn
- * with its apposFiles list.
- * Throws VerifyError for unsigned/non-bundle bytes, and for one signed without a file list: every signer writes the
- * list, so a bundle without one is signed again (appos resign). One installed before that is still read (store.ts).
+ * Verifies a whole signed bundle in memory by the range path (its head, then ByteCache).
+ * Throws VerifyError for unsigned/non-bundle bytes.
  */
 async function verifyWholeSigned(
   bytes: Uint8Array,
@@ -441,11 +439,8 @@ async function verifyWholeSigned(
       isWebBundle(bytes) ? "This app is not signed. Alto runs only signed bundles." : "This is not an app bundle.",
     );
   }
-  const head = await wholeHead(bytes);
-  if (!head.signed.app && !head.signed.blockAttributes.has(FILES_ATTRIBUTE)) {
-    throw new VerifyError("This app was signed without a file list. Sign it again with a current appos (appos resign).");
-  }
-  await labelFor(head.signed.webBundleId);
+  const head = parseHead(bytes);
+  await labelFor(head.signed.did);
   const source = new KeptSource(undefined, [{ start: 0, bytes }]);
   // The manifest is already in memory. The cache is opened only when installing.
   const bundle = new RangeBundle(source, head);
@@ -546,9 +541,9 @@ async function loadRange(
       const done = await reopened();
       if (done) return done;
     }
-    await labelFor(head.signed.webBundleId);
+    await labelFor(head.signed.did);
     // On a missing or wrong hint, resolve the actual publisher alongside the file reads.
-    const fetcher = head.signed.webBundleId === hint ? hinted : prefetchDid(head.signed.webBundleId);
+    const fetcher = head.signed.did === hint ? hinted : prefetchDid(head.signed.did);
     const bundle = new RangeBundle(source, head, cacheStorageBytes(), batch);
     // Verify the app's startup files in memory; the active service worker warms its own memo and writes Cache Storage in
     // the background, from the parts read here. Files a batch read are kept here, as no part holds them.

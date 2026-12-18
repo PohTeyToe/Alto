@@ -50,7 +50,7 @@ if (process.argv[2] === "--kind" && process.argv[3] === "cloud") {
     process.exit(2);
   }
   const appOf = async (id: number) => {
-    const res = await fetch(`${from}/runs/${id}/app.swbn`, { headers: { authorization: `Bearer ${await bearer({ url: from, name: "bakeoff" })}` } });
+    const res = await fetch(`${from}/runs/${id}/app.wbn`, { headers: { authorization: `Bearer ${await bearer({ url: from, name: "bakeoff" })}` } });
     if (!res.ok) throw new Error(`Run ${id}'s app didn't come (${res.status}).`);
     return new Uint8Array(await res.arrayBuffer());
   };

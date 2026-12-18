@@ -147,10 +147,10 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "install_app_from_url",
     title: "Install app from URL",
     description:
-      "Downloads an app bundle (.swbn or .wbn) and installs it, once the person says yes in Alto. The URL must be https (or http on localhost) and allow cross-origin requests; any other address is refused without asking.",
+      "Downloads an app bundle (.wbn) and installs it, once the person says yes in Alto. The URL must be https (or http on localhost) and allow cross-origin requests; any other address is refused without asking.",
     inputSchema: {
       type: "object",
-      properties: { url: { type: "string", description: "URL of a .swbn or .wbn file." } },
+      properties: { url: { type: "string", description: "URL of a .wbn file." } },
       required: ["url"],
       additionalProperties: false,
     },

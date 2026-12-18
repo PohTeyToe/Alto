@@ -12,7 +12,7 @@
 // responses; index offsets count from the responses section's start. Whatever changes when a signature is added (the
 // section table, the signature section, the total length) is signed by nothing and only says where things are: a
 // wrong one makes a hash fail, never wrong bytes pass. A later section joins the build by being listed in
-// integrity.sections (the door for big files' range hashes, not built yet).
+// integrity.sections.
 //
 // Shared by the writer (pack.ts, Mint) and every reader (integrity.ts, range.ts). Synchronous SHA-256 (sha256.ts),
 // so the head parses where WebCrypto can't wait.

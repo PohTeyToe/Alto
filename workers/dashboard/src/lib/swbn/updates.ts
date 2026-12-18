@@ -5,7 +5,7 @@
 // A signed app names its update manifest in its own web app manifest:
 //   "alto": { "did": "did:web:…", "update": "https://…/updates.json" }
 // The update manifest (as in Chrome's Isolated Web Apps, plus builds):
-//   { "versions": [ { "version": "2.3.1", "build": 42, "src": "https://…/app-2.3.1-42.swbn" } ] }
+//   { "versions": [ { "version": "2.3.1", "build": 42, "src": "https://…/app-2.3.1-42.wbn" } ] }
 // `src` may be relative to the updates.json URL. appOS picks the highest
 // build above the installed one (release.ts; an entry without a build is
 // build 0). Where a file was fetched
@@ -25,7 +25,7 @@ export interface UpdateEntry {
   version: string;
   /** alto.build of the bundle; what orders entries. */
   build?: number;
-  /** Absolute https URL of the .swbn. */
+  /** Absolute https URL of the signed bundle. */
   src: string;
   /**
    * Optional: SHA-512 of the inner .wbn, hex (what `appos publish` writes).

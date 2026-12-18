@@ -236,7 +236,7 @@ export async function getPublicWith(env: Env, raw: string, max: number, timeoutM
   const store = internal && storeOrigins(env).includes(url.origin) && isStorePath(url.pathname);
   const res = store ? await env.STORE_FILES.fetch(new Request(url.href, init)) : await fetch(url.href, init);
   if (res.status >= 300 && res.status < 400) {
-    // A store app's bundle (/apps/<app>/<app>.swbn) is its newest build's address.
+    // A store app's bundle (/apps/<app>/<app>.wbn) is its newest build's address.
     const to = store ? keptBundle(env, new URL(res.headers.get("location") ?? "", url)) : undefined;
     await res.body?.cancel();
     if (to) return readKept(env, to, url, max);

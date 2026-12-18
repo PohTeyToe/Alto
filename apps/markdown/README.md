@@ -11,7 +11,7 @@ its text goes into it. New makes a file; Import
 or a dropped .md fills an empty one, else opens as a new file; Share opens
 Alto's Share sheet for a file on a host. For one on this device, Copy link moves it
 to the cloud, shared by link, and copies its short link.
-Install: `https://appos.assistant-ui.workers.dev/?install=/apps/markdown/markdown.swbn`.
+Install: `https://appos.assistant-ui.workers.dev/?install=/apps/markdown/markdown.wbn`.
 Release: `pnpm app publish markdown` signs the next build with
 `~/.config/appos/keys/appos-markdown.pem` (nomOS secret `APPOS_MARKDOWN_KEY`)
 and uploads it to the App Store.

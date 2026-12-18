@@ -63,7 +63,7 @@
 //                                 (GET /actors marks it home: true)
 //   GET  /files                   (no x-appos-app) the user's LiveWorkers of every
 //                                 app → { files: [{ ...entry, app: { did,
-//                                 name?, src } }] }: src is the app's .swbn or
+//                                 name?, src } }] }: src is the app's .wbn or
 //                                 update feed, so a shell without the app can
 //                                 show the file and get the app
 //
@@ -76,7 +76,7 @@
 //                                 this host by device login, each with what it
 //                                 may do and what it did → { logins }
 //   DELETE /logins/<id>           ends one at once
-//   PUT  /bundles/<hash>          the signed bundle (.swbn); the host checks it
+//   PUT  /bundles/<hash>          the signed bundle (.wbn); the host checks it
 //   POST /actor/<id>/_delete      the shell's Delete: gone with its data, or 403
 //                                 for a user who doesn't own it
 //   *    /actor/<id>/<rest>       one LiveWorker: _rpc, _info, or its fetch handler

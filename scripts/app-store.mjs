@@ -68,8 +68,8 @@ export async function changedSinceNewest(did, app, title, buildAs) {
 
 /**
  * The hash of the build `appos publish <app> --no-build` would sign from the app's dist/ (`appos pack` packs it the same
- * way): what the cloud knows a build by, so an app built as its newest build is found there by it. An appOS bundle's
- * build hash, which signing doesn't change; a build with a big file (signed as a .swbn) its .wbn's SHA-512.
+ * way): what the cloud knows a build by, so an app built as its newest build is found there by it: its build hash,
+ * which signing doesn't change.
  */
 function packedHash(app) {
   const dir = mkdtempSync(join(tmpdir(), "app-pack-"));
@@ -77,15 +77,14 @@ function packedHash(app) {
     const out = join(dir, "app.wbn");
     execFileSync(process.execPath, [join(import.meta.dirname, "appos.mjs"), "pack", app, "--no-build", "--out", out], { stdio: ["ignore", "ignore", "inherit"] });
     const bytes = readFileSync(out);
-    const head = parseAppBundle(bytes);
-    return head ? hex(head.buildHash) : crypto.createHash("sha512").update(bytes).digest("hex");
+    return hex(parseAppBundle(bytes).buildHash);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
 /**
- * Uploads a signed build (.wbn, or .swbn): live once it answers. Uploading the same file again answers the same. One over
+ * Uploads a signed build (.wbn): live once it answers. Uploading the same file again answers the same. One over
  * 32 MB goes up in parts, read from the file a part at a time (workers/dashboard/src/lib/swbn/parts.ts). `key`, the file of the
  * key that signed it, signs the upload: the store takes one only from a holder of the app's key. Or `{ proof }`: the
  * proof Mint made with the key it holds when it signed the build (apps/mint/cli/sign-client.ts), good for 5 minutes.
@@ -104,7 +103,7 @@ export async function upload(did, file, key) {
       const { bytesRead, buffer } = await fd.read(Buffer.alloc(end - start), 0, end - start, start);
       return buffer.subarray(0, bytesRead);
     };
-    // The proof names this bundle: its hash, as its signed list names it.
+    // The proof names this bundle: its build hash.
     const hash = hex((await readHead({ read })).list.hash);
     const at = Date.now();
     const proof =

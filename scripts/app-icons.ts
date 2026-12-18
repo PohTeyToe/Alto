@@ -38,7 +38,7 @@ export function checkCatalog(publicDir: string) {
       continue;
     }
     const name = app.id.slice(OWN_DID.length);
-    if (app.feed !== `${name}/updates.json` || app.bundle !== `${name}/${name}.swbn`) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${name}/.`);
+    if (app.feed !== `${name}/updates.json` || app.bundle !== `${name}/${name}.wbn`) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${name}/.`);
     const did = join(publicDir, "apps", name, "did.json");
     if (!existsSync(did)) wrong.push(`${app.name} (${app.id}) has no DID document at public/apps/${name}/did.json.`);
     else if ((JSON.parse(readFileSync(did, "utf8")) as { id?: string }).id !== app.id) wrong.push(`public/apps/${name}/did.json isn't ${app.id}'s.`);
@@ -69,7 +69,7 @@ function unpublished(publicDir: string) {
     if (!existsSync(manifest)) return [];
     const { name, description, alto: appos } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; description?: string; alto?: { did?: string } };
     if (appos?.did !== OWN_DID + dir || listed.has(appos.did)) return [];
-    return [{ id: appos.did, name, description, icon: `${dir}/icon.svg`, publisher: "appos.assistant-ui.workers.dev", feed: `${dir}/updates.json`, bundle: `${dir}/${dir}.swbn` }];
+    return [{ id: appos.did, name, description, icon: `${dir}/icon.svg`, publisher: "appos.assistant-ui.workers.dev", feed: `${dir}/updates.json`, bundle: `${dir}/${dir}.wbn` }];
   });
 }
 const UNPUBLISHED = "/apps/unpublished.json";

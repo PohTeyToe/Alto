@@ -38,7 +38,7 @@ function leftWindow(e: DragEvent) {
 }
 
 /**
- * Installs a .swbn or .wbn dropped anywhere on the page, or picked with an
+ * Installs a .wbn dropped anywhere on the page, or picked with an
  * Upload button (useAppFilePicker), or opened with installed appOS (the
  * manifest's file_handlers, Chromium). Shows a full-page overlay
  * while a file is dragged over, then returns to the home screen. A drag that
@@ -117,7 +117,7 @@ export function DropToInstall() {
       void install([...(e.dataTransfer?.files ?? [])]);
     };
     const onInstall = (e: Event) => void install((e as CustomEvent<File[]>).detail);
-    // A .swbn/.wbn opened with installed appOS (manifest file_handlers).
+    // A .wbn opened with installed appOS (manifest file_handlers).
     consumeLaunchQueue((files) => void open(files));
     window.addEventListener(INSTALL_FILES, onInstall);
     window.addEventListener("dragstart", onStart);

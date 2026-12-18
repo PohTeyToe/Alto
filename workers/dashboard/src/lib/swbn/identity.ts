@@ -1,5 +1,5 @@
-// App identity. Every app is its own DID, carried as the signed bundle's
-// webBundleId. This file says which DIDs are valid, which origin label each
+// App identity. Every app is its own DID, named in the signed bundle's
+// manifest (alto.did). This file says which DIDs are valid, which origin label each
 // one runs on, and which keys may sign for it.
 //
 // DIDs (canonical forms only; anything else is refused before hashing)

@@ -4,7 +4,7 @@ import { APPS, committed, db, done, META, req, store } from "./db";
 import { listDevApps } from "./dev-store";
 import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
-import { isSigned, isSwbn, isWebBundle, parseSignedBundle } from "./swbn/integrity";
+import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
 import { releaseLabel } from "./swbn/release";
 import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
@@ -24,7 +24,7 @@ export interface InstalledApp {
    * fallback for an app not placed yet.
    */
   key: string;
-  /** The app's DID, the signed bundle's webBundleId. */
+  /** The app's DID: the signed bundle's manifest's alto.did. */
   bundleId: string;
   /** The did:key of the key in this device's key store that signs it. */
   signedHere?: string;
@@ -40,7 +40,7 @@ export interface InstalledApp {
   source?: AppSource;
   size: number;
   addedAt: number;
-  /** The signed bundle (.swbn). */
+  /** The signed bundle (.wbn). */
   bundle: ArrayBuffer;
   /** SHA-256 of the bundle, hex. */
   hash?: string;
@@ -96,15 +96,15 @@ export interface InstalledApp {
   remote?: { url: string; start: string };
   /**
    * An app its host serves (src/lib/hosted.ts): a signed bundle read from this URL (one streamed GET when cold, by range
-   * for the gaps) and checked against its signed file list (src/lib/swbn/range.ts). `bundle` is empty: the code stays
+   * for the gaps) and checked against its signed head (src/lib/swbn/range.ts). `bundle` is empty: the code stays
    * on its host, and the sandbox caches each file it checks, so the app opens offline once it has run. Its identity is
    * the DID that signed it, as for any bundle, and its backend, LiveWorkers and updates work as for an installed app.
    */
   bundleUrl?: string;
-  /** An app its host serves: SHA-512 of its inner .wbn (its signed file list's), what hosts and share links call its hash. */
+  /** An app its host serves: its build hash, what hosts and share links call its hash. */
   bundleHash?: string;
   /**
-   * An app its host serves, from an "Open by URL" of a .swbn: a new version is whatever the URL serves next, so each
+   * An app its host serves, from an "Open by URL" of a .wbn: a new version is whatever the URL serves next, so each
    * launch reads its head again. Otherwise the URL is pinned to `bundleHash` and updates come from the app's feed.
    */
   followsUrl?: true;
@@ -241,10 +241,10 @@ function provenanceFor(source: AppSource | undefined): Provenance {
   return madeHere(source) ? "created" : "imported";
 }
 
-/** A file name for an app's bundle: "<name>-<version>.wbn", or .swbn for one signed so (`bytes`, when known). */
-export function appFileName(app: Pick<AppSummary, "name" | "version">, bytes?: ArrayBuffer): string {
+/** A file name for an app's bundle: "<name>-<version>.wbn". */
+export function appFileName(app: Pick<AppSummary, "name" | "version">): string {
   const slug = app.name.trim().replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^-+|-+$/g, "") || "app";
-  return `${slug}-${app.version ?? "0"}.${bytes && isSwbn(new Uint8Array(bytes)) ? "swbn" : "wbn"}`;
+  return `${slug}-${app.version ?? "0"}.wbn`;
 }
 
 /**
@@ -259,7 +259,7 @@ export async function downloadApp(id: string): Promise<void> {
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = appFileName(app, bytes);
+  a.download = appFileName(app);
   document.body.append(a);
   a.click();
   a.remove();
@@ -284,7 +284,7 @@ function readMetaOrThrow(bundle: Uint8Array) {
  * the keys its DID lists then, before it runs anything.
  */
 export async function verifySigned(bytes: Uint8Array): Promise<VerifiedBundle> {
-  const did = parseSignedBundle(bytes).webBundleId;
+  const did = parseSignedBundle(bytes).did;
   if (!parseDid(did)) throw new Error(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
   return verifyBundle(bytes);
 }
@@ -302,13 +302,13 @@ async function prepare(bytes: Uint8Array, reuseKey?: string, verified?: Verified
   let bundle = bytes;
   let signedHere: string | undefined;
   if (!isSigned(bytes)) {
-    if (!isWebBundle(bytes)) throw new Error("Not an app bundle (.swbn or .wbn).");
+    if (!isWebBundle(bytes)) throw new Error("Not an app bundle (.wbn).");
     // An unsigned bundle names a key this device holds only as the update of that key's app (reuseKey): anyone can
     // write any alto.did, and signed here it would run as that app, with its data and grants (AUI-888).
     const declared = manifestDid(bytes);
     if (declared && declared !== reuseKey) {
       throw new Error(
-        `This app's manifest says it is ${declared} (alto.did). Install the .swbn its publisher signed, or remove alto.did to install it as your own app.`,
+        `This app's manifest says it is ${declared} (alto.did). Install the bundle its publisher signed, or remove alto.did to install it as your own app.`,
       );
     }
     // Each bundle signed here is the next build of its key (signBuild), as `appos dev` does.
@@ -352,7 +352,7 @@ function summarize(app: InstalledApp): AppSummary {
 export async function installBundle(bytes: ArrayBuffer, source: AppSource): Promise<AppSummary> {
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
-    const id = parseSignedBundle(input).webBundleId;
+    const id = parseSignedBundle(input).did;
     const existing = await appWithBundleId(id);
     if (existing) {
       return replaceBundle(existing.id, bytes, source);
@@ -511,7 +511,7 @@ export async function installOrUpdate(
 ): Promise<{ app: AppSummary; updated: boolean }> {
   const apps = await readApps();
   const bytes = new Uint8Array(bundle);
-  const id = isSigned(bytes) ? parseSignedBundle(bytes).webBundleId : undefined;
+  const id = isSigned(bytes) ? parseSignedBundle(bytes).did : undefined;
   const match =
     (id && apps.find((a) => a.bundleId === id)) ||
     apps.find(
@@ -532,21 +532,21 @@ export async function installFromUrl(url: string): Promise<AppSummary> {
   return installFrom(new URL(url, location.href).href);
 }
 
-/** Installs a dropped or picked .swbn or .wbn file. */
+/** Installs a dropped or picked .wbn file. */
 export async function installFromFile(file: File): Promise<AppSummary> {
-  if (!/\.s?wbn$/i.test(file.name)) {
-    throw new Error("Only app bundles (.swbn or .wbn) can be installed.");
+  if (!/\.wbn$/i.test(file.name)) {
+    throw new Error("Only app bundles (.wbn) can be installed.");
   }
   return installBundle(await file.arrayBuffer(), { kind: "file", value: file.name });
 }
 
 /**
- * Opens an app file (a .swbn or .wbn opened with appOS): no install step.
+ * Opens an app file (a .wbn opened with appOS): no install step.
  * Its code is cached, and the app's most recent live file opens, or a new one
  * in Recent. Returns the live file's id.
  */
 export async function openFile(file: File): Promise<string> {
-  if (!/\.s?wbn$/i.test(file.name)) throw new Error("Only app bundles (.swbn or .wbn) can be opened.");
+  if (!/\.wbn$/i.test(file.name)) throw new Error("Only app bundles (.wbn) can be opened.");
   const app = await installBundle(await file.arrayBuffer(), { kind: "file", value: file.name });
   const liveFile = (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "file" }));
   return liveFile.id;

@@ -46,7 +46,7 @@ export interface AppRef {
   did: string;
   /** Its name, when the host knows it. */
   name?: string;
-  /** Where to get it: its signed bundle (.swbn) or its update feed (JSON). Relative to the host. */
+  /** Where to get it: its signed bundle (.wbn) or its update feed (JSON). Relative to the host. */
   src: string;
   /** The build the file runs, as the host keeps it: a signed bundle by hash that it serves by range (src/lib/hosted.ts). */
   bundle?: string;
@@ -72,7 +72,7 @@ export interface HostedApp {
   did: string;
   /** Its name: what a new file of it is called until someone renames it. */
   name?: string;
-  /** Its signed bundle (.swbn), for hosts that run its LiveWorker code from it. */
+  /** Its signed bundle (.wbn), for hosts that run its LiveWorker code from it. */
   bundle?: ArrayBuffer;
   /** An app its host serves (src/lib/hosted.ts): no bundle here, its hash, and its bytes once a host asks for them. */
   hosted?: LazyBundle;

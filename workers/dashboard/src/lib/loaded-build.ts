@@ -13,7 +13,7 @@ export interface ReadHead {
   did: string;
   /** SHA-512 of its .wbn. */
   hash: string;
-  /** "range:" and the SHA-256 of its integrity block. */
+  /** "range:" and the SHA-256 of its signed head. */
   rangeHash: string;
 }
 

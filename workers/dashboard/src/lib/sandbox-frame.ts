@@ -2,7 +2,7 @@
 // (embed.ts, copies.ts): boot-page document gating (AUI-874), direct-open + appos:empty fallback, hidden boot
 // frames, color-scheme + pinch forwarding, external links, and offline-first background head checks.
 //
-// Shared by dashboard and @assistant-ui/appos-host, so it imports only from lightweight local/swbn helpers.
+// Shared by dashboard and @assistant-ui/appos-host, so it imports only from lightweight local/swbn/ helpers.
 import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts";
 import { openExternal } from "./external-link.ts";
 import { OPEN_PATH, WARM_PATH } from "../../../sandbox/src/config.ts";
@@ -414,7 +414,7 @@ export async function checkHostedHead(
     const fetcher: typeof fetch = (input, init) => fetch(input, { ...init, signal: options?.signal ?? init?.signal });
     const http = new HttpRangeSource(url, fetcher);
     const head = await readHead(new KeptSource(http)).finally(() => http.stop());
-    const did = head.signed.webBundleId;
+    const did = head.signed.did;
     const hash = hex(head.list.hash);
     const rangeHash = await rangeHashOf(head.block);
     const sameDid = did === expected.did;

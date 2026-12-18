@@ -16,7 +16,7 @@ So web apps became services. The developer runs the app, holds the data, and dec
 
 ## An app is a file
 
-In Alto, a web app is one file: a signed web bundle (`.swbn`). It holds the app's pages and, if the app has one, its backend.
+In Alto, a web app is one file: a signed web bundle (`.wbn`). It holds the app's pages and, if the app has one, its backend.
 
 You can put the file on any website, send it to a friend, or keep a copy. Wherever it comes from, it is checked the same way: by its signature, not by where it was downloaded. The developer's key decides what the app is. The app itself needs no server: only your files need a host, and you pick it.
 

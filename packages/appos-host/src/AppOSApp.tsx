@@ -11,7 +11,7 @@ import {
 import { shownName } from "../../../workers/dashboard/src/lib/shown-name.ts";
 
 export interface AppOSAppProps extends Omit<EmbedOptions, "src"> {
-  /** The bundle: a signed .swbn (URL or bytes) or an unsigned .wbn URL on this site. A new value reloads the app. */
+  /** The bundle: a signed .wbn (URL or bytes) or an unsigned .wbn URL on this site. A new value reloads the app. */
   src: EmbedOptions["src"];
   className?: string;
   style?: CSSProperties;

@@ -73,6 +73,7 @@ interface App {
   did: string;
   size: number;
 }
+/** The blob's name keeps the extension signed bundles had before appOS bundles (AUI-846): the runs kept since have it. */
 export const appKey = (id: number) => `run-${id}.swbn`;
 
 /** A run as the list shows it. */

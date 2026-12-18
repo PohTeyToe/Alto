@@ -35,8 +35,8 @@
   <text class="s" x="170" y="368" text-anchor="middle">Each vendor runs its app and keeps your data.</text>
 
   <text class="t" x="550" y="22" text-anchor="middle">appOS</text>
-  <rect class="item" x="390" y="40" width="150" height="50" rx="7" /><text class="l" x="465" y="62" text-anchor="middle">App A</text><text class="s" x="465" y="79" text-anchor="middle">signed .swbn file</text>
-  <rect class="item" x="560" y="40" width="150" height="50" rx="7" /><text class="l" x="635" y="62" text-anchor="middle">App B</text><text class="s" x="635" y="79" text-anchor="middle">signed .swbn file</text>
+  <rect class="item" x="390" y="40" width="150" height="50" rx="7" /><text class="l" x="465" y="62" text-anchor="middle">App A</text><text class="s" x="465" y="79" text-anchor="middle">signed .wbn file</text>
+  <rect class="item" x="560" y="40" width="150" height="50" rx="7" /><text class="l" x="635" y="62" text-anchor="middle">App B</text><text class="s" x="635" y="79" text-anchor="middle">signed .wbn file</text>
   <path class="arrow" d="M465 92 V126" />
   <path class="arrow" d="M635 92 V126" />
   <rect class="box" x="390" y="130" width="320" height="86" rx="10" />

@@ -2,7 +2,7 @@
 // member (the standard "id" must stay a same-origin URL):
 //   "alto": { "did": "did:web:simonfarshid.com:apps:todo",
 //              "update": "https://simonfarshid.com/apps/todo/updates.json" }
-// When present, the signed bundle's webBundleId must equal the did.
+// A signed bundle names its app here: its signatures count only if this DID lists their keys.
 // "update" is where appOS looks for newer versions (src/lib/updates.ts).
 // It is signed with the rest of the bundle, so only the publisher can set
 // it; a newer signed version may change it.

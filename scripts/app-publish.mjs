@@ -3,7 +3,7 @@
 // the App Store: it builds the app, has Mint sign it (apps/mint/cli/sign-client.ts: the key Mint holds for the app, which
 // its DID document lists beside this machine's) and uploads it with Mint's upload proof (scripts/app-store.mjs). It is live once the upload answers: the
 // dashboard Worker lists it in https://appos.assistant-ui.workers.dev/apps/<app>/updates.json, the feed every
-// installed copy checks, and serves it at /apps/<app>/<app>.wbn (and .swbn, its address before). Nothing to commit.
+// installed copy checks, and serves it at /apps/<app>/<app>.wbn. Nothing to commit.
 // The DID document in workers/dashboard/public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app> and
 // lists that feed, so /a/<DID>/… links find the app on devices that don't have it. Riff keeps the did:key in its manifest.json.
 //
@@ -31,7 +31,6 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { changedSinceNewest, releasedBuild, upload } from "./app-store.mjs";
 import { MintRefused, MintUnreachable, signWithMint } from "../apps/mint/cli/sign-client.ts";
-import { isSwbn } from "../workers/dashboard/src/lib/swbn/integrity.ts";
 import { SignedOut } from "../packages/appos-cli/src/auth.ts";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -143,8 +142,8 @@ try {
       // Nothing to upload.
     } else if (signed) {
       if (signed.did !== did) throw new Error(`app publish ${name}: Mint signed it as ${signed.did}, not ${did}.`);
-      const file = join(out, `${name}.${isSwbn(signed.swbn) ? "swbn" : "wbn"}`);
-      writeFileSync(file, signed.swbn);
+      const file = join(out, `${name}.wbn`);
+      writeFileSync(file, signed.bundle);
       await upload(did, file, { proof: signed.proof });
     } else await local();
   }

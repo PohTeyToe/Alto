@@ -2,6 +2,12 @@
 // Shared by the sandbox (boot page, service worker), dashboard, appos-host, and Node.
 import { decodeCbor, readCbor, type CborItem } from "./cbor.ts";
 
+/**
+ * An empty file packFiles puts after the files an app needs to start (a Vite build's), so a reader prefetches only
+ * those (range.ts). Under /__appos/, which no app's file may be.
+ */
+export const STARTUP_MARKER = "/__appos/startup";
+
 /** A bundle URL's path: what a file is listed and served under. */
 export function pathOfUrl(url: string, base = "/"): string {
   return new URL(url, new URL(base, "https://bundle.invalid/")).pathname;

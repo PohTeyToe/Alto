@@ -2167,7 +2167,7 @@ export const alto = {
     connect: (path: string, protocols: string | string[] = []): Promise<WebSocket> => backend.connect(path, protocols),
   },
   /**
-   * Hands appOS a signed app bundle (.swbn bytes) to install: appOS asks the person in its own prompt, then installs
+   * Hands appOS a signed app bundle (.wbn bytes) to install: appOS asks the person in its own prompt, then installs
    * the app and opens it in a tab. Rejects with code "declined" when they say no. The app it installs is like any
    * other: its own sandbox, its own data, and its manifest's alto.network. A bundle of an installed app updates it, and
    * only with a newer release; the very bundle installed only opens it. For one that isn't newer, appOS tells the

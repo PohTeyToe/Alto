@@ -4,7 +4,7 @@
 //   mint login                         sign in to appOS (a device login: a link and a code to approve)
 //   mint store [<name>]                your store; with a name, make it (one each; the name can't change later)
 //   mint deploy [<dir|file>] [--app <name>] [--note "<text>"] [--store <name>]
-//                                      deploy a build: a .wbn or .swbn, a folder's dist/app.wbn, or a built folder
+//                                      deploy a build: a .wbn, a folder's dist/app.wbn, or a built folder
 //                                      (its dist/, else itself), packed here. Prints its link, which opens it in appOS.
 //                                      --app defaults to the folder's package.json name; --store makes your store
 //                                      on your first deploy.
@@ -16,9 +16,9 @@
 //   mint unlist <app>                  take it off your store's catalog and empty its feed: nobody new gets it, and
 //                                      installed copies keep the build they run (its DID document stays)
 //   mint relist <app>                  offer it again, at production
-//   mint sign <file.wbn|dir> [--out <file.swbn>]
+//   mint sign <file.wbn|dir> [--out <file.wbn>]
 //                                      sign an app you hold a key for here, as it is: the app its manifest's alto.did
-//                                      names. Writes the .swbn and prints the App Store upload's proof for it (5 minutes);
+//                                      names. Writes the signed .wbn (<name>.signed.wbn) and prints the App Store upload's proof for it (5 minutes);
 //                                      Mint doesn't publish it. A build over 30 MB goes in parts (sign-client.ts).
 //   mint key add <did> --key <file.pem>
 //                                      Mint holds the app's key (its DID document must list it); you're its owner
@@ -58,14 +58,14 @@ const USAGE = `usage:
   mint login                         sign in to Alto
   mint store [<name>]                your store; with a name, make it
   mint deploy [<dir|file>] [--app <name>] [--note "<text>"] [--store <name>]
-                                     deploy a build (.wbn/.swbn, dist/app.wbn, or a built folder)
+                                     deploy a build (a .wbn, dist/app.wbn, or a built folder)
   mint apps                          your apps and their production builds
   mint deploys <app>                 an app's deploys, newest first
   mint promote <app> <deploy id>     put a deploy in production (an older one is a rollback)
   mint rollback <app>                production goes back to the build before
   mint unlist <app>                  off your catalog, its feed empty; installed copies keep their build
   mint relist <app>                  offer it again
-  mint sign <file.wbn|dir> [--out <file.swbn>]
+  mint sign <file.wbn|dir> [--out <file.wbn>]
                                      sign an app whose key Mint holds, as it is (its manifest's alto.did)
   mint key add <did> --key <file.pem>    Mint holds the app's key; you own it
   mint key create <did> --key <file.pem> Mint makes the app a key (--key, one the DID lists, proves control
@@ -269,10 +269,8 @@ async function main() {
         if (e instanceof MintRefused || e instanceof MintUnreachable) die(e.message);
         throw e;
       }
-      const swbn = signed.swbn;
-      const plain = /\.s?wbn$/.test(from) ? from.replace(/\.s?wbn$/, ".swbn") : join(folder, "app.swbn");
-      const file = resolve(typeof flags.out === "string" ? flags.out : plain === from ? from.replace(/\.swbn$/, ".mint.swbn") : plain);
-      writeFileSync(file, swbn);
+      const file = resolve(typeof flags.out === "string" ? flags.out : /\.wbn$/.test(from) ? from.replace(/\.wbn$/, ".signed.wbn") : join(folder, "app.signed.wbn"));
+      writeFileSync(file, signed.bundle);
       const answer = { did: signed.did, file, hash: signed.hash, proof: signed.proof };
       return out(answer, () => {
         say(`Signed as ${answer.did}: ${relative(process.cwd(), file) || file}`);

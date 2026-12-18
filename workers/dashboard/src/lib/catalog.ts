@@ -46,7 +46,7 @@ export interface CatalogApp {
   feed?: string;
   /** A recent, immutable build in the members-only catalog. Always checked by hash and DID before installing. */
   latest?: StoreCheck;
-  /** The newest signed bundle (.swbn), absolute. */
+  /** The newest signed bundle (.wbn), absolute. */
   bundle: string;
 }
 
@@ -130,7 +130,7 @@ export async function loadCatalog(path = CATALOG_URL): Promise<CatalogApp[]> {
   return parseCatalog(await res.json(), abs);
 }
 
-/** The newest build the app's feed lists: a file that never changes (a build's own .swbn, or the cloud's by hash). */
+/** The newest build the app's feed lists: a file that never changes (a build's own .wbn, or the cloud's by hash). */
 async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
   if (!c.feed) return undefined;
   try {

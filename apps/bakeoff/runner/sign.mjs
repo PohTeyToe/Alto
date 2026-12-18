@@ -67,7 +67,7 @@ let did;
 try {
   did = /did:key:z[1-9A-HJ-NP-Za-km-z]+/.exec(cli(["keygen", key]))?.[0];
   if (!did) fail("appos keygen made no did:key.");
-  cli(["sign", app, "--key", key, "--out", join(tmp, "app.swbn"), "--no-build", "--build", "1"]);
+  cli(["sign", app, "--key", key, "--out", join(tmp, "app.wbn"), "--no-build", "--build", "1"]);
 } catch (e) {
   fail(`appos couldn't sign the app: ${(e.stderr || e.message || String(e)).toString().trim().split("\n").slice(-5).join(" ")}`);
 } finally {
@@ -75,8 +75,8 @@ try {
 }
 const name = String(manifest.name || manifest.short_name || "App").slice(0, 100);
 // Before it's base64, past what the runner reads: uploadApp's own sentence.
-const size = statSync(join(tmp, "app.swbn")).size;
+const size = statSync(join(tmp, "app.wbn")).size;
 if (size > max) fail(`The app is ${Math.round(size / 1e6)} MB; Bakeoff keeps apps up to ${max / 1024 / 1024} MB.`);
-const bundle = readFileSync(join(tmp, "app.swbn")).toString("base64");
+const bundle = readFileSync(join(tmp, "app.wbn")).toString("base64");
 rmSync(tmp, { recursive: true, force: true });
 process.stdout.write(`${JSON.stringify({ name, did, bundle })}\n`);

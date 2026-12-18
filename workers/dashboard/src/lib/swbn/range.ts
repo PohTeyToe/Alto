@@ -1,67 +1,30 @@
-// Range-loaded bundles: a signed .swbn on any static host that answers GET
-// and HTTP Range requests, served file by file without keeping it whole,
-// and without trusting that host (AUI-745). A cold read streams one GET from
-// the start and reads only the gaps it skips by range; a warm one reads by
-// range.
+// Range-loaded bundles: a signed bundle (sections.ts) on any static host that answers GET and HTTP Range requests,
+// served file by file without keeping it whole, and without trusting that host (AUI-745). A cold read streams one GET
+// from the start and reads only the gaps it skips by range; a warm one reads by range.
 //
-// The signer adds one attribute to the bundle's integrity block, next to
-// webBundleId:
-//
-//   "apposFiles": {
-//     "v": 1,
-//     "wbn": bstr,            ; SHA-512 of the .wbn: what the signatures cover
-//     "version": tstr,        ; the manifest's version ("0" if none)
-//     ? "build": uint,        ; alto.build
-//     "primary": tstr,        ; the path the app opens on
-//     ? "startupEnd": uint,   ; prefetch only files before this offset in the .wbn
-//     "files": { path: [status, headers, offset, length, sha256, ? table] }
-//   }
-//   table = [offset, length, sha256]   ; files of CHUNK_CUTOFF bytes or more
-//
-// Offsets are from the start of the .wbn (the bytes after the integrity
-// block). A file's sha256 covers its payload; its headers (content type
-// included) come from this list, never from the host. A big file's chunk
-// table is a resource of its own in the bundle (CHUNKS_PREFIX + path,
-// written by pack.ts): one SHA-256 per CHUNK_SIZE bytes, so a file streams
-// and seeks one checked chunk at a time.
-//
-// The signatures already cover the integrity block with an empty signature
-// list (integrity.ts), so this attribute is signed by the same signature:
-// no second file, no second key. They also cover the .wbn's SHA-512, which a
-// reader that never downloads the .wbn takes from this list. So one small
-// read (the integrity block) proves who signed which files, and every later
-// read is checked against its hash before a byte of it is used. Readers that
-// don't know the attribute ignore it: the install path is unchanged.
-//
-// An appOS bundle (sections.ts, AUI-846) needs no list: its head hashes every response, in index order. Its head is
-// read into the same RangeHead and FileList, each file a response ([headers, body]) checked whole, then decoded
-// (FileEntry.response). The list and the apposFiles attribute go once every published app is signed so.
+// The bundle's head hashes every response, in index order, and its signatures sign that (integrity.ts). So one small
+// read (the head) proves who signed which files, and every later read is checked against its hash before a byte of it
+// is used. Each file is a response ([headers, body]) checked whole, then decoded (RangeBundle.file): a big one too,
+// downloaded whole once and answered by range from there.
 //
 // WebCrypto only: the sandbox's boot page and service worker, the dashboard
 // and Node share this file.
-import { equal, hex, sha256, sha256Hex, sha512 } from "./digest.ts";
-import { type CborValue } from "./cbor.ts";
-import { FormatError, isSwbn, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
+import { equal, hex, sha256, sha256Hex } from "./digest.ts";
+import { FormatError, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { decodeResponse } from "./sections.ts";
-import { bootManifestInfo, findManifestAsync, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
+import { bootManifestInfo, findManifestAsync, type ManifestJson } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
-import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./chunks.ts";
-import { pathOfUrl, primaryPath, readWbn } from "./wbn.ts";
+import { pathOfUrl, STARTUP_MARKER } from "./wbn.ts";
 
-
-export const FILES_ATTRIBUTE = "apposFiles";
-/** The first read of a bundle: enough for the integrity block of most apps. */
+/** The first read of a bundle: enough for the head of most apps. */
 export const HEAD_READ = 64 * 1024;
-/** The biggest integrity block accepted. */
+/** The biggest head accepted. */
 export const MAX_HEAD = 16 * 1024 * 1024;
-const MAX_FILES = 100_000;
 
-interface FileTable {
-  offset: number;
-  length: number;
-  sha256: Uint8Array;
-}
-
+/**
+ * A file of the bundle: offset, length and sha256 are its response's ([headers, body]), and status and headers are
+ * known once it is read (RangeBundle.file fills them in; until then those the head read, or 200 and none).
+ */
 export interface FileEntry {
   path: string;
   status: number;
@@ -69,16 +32,10 @@ export interface FileEntry {
   offset: number;
   length: number;
   sha256: Uint8Array;
-  table?: FileTable;
-  /**
-   * An appOS bundle's file: offset, length and sha256 are its response's ([headers, body]), and status and headers are
-   * known once it is read (RangeBundle.file fills them in; until then 200 and none).
-   */
-  response?: true;
 }
 
 interface FileList {
-  /** The build's hash: a .swbn's SHA-512 of its .wbn, an appOS bundle's build hash (sections.ts). */
+  /** The build's hash (sections.ts): what its signatures sign. */
   hash: Uint8Array;
   version: string;
   build?: number;
@@ -95,113 +52,8 @@ export class BundleRangeError extends Error {
   }
 }
 
-/** A range-loaded build's name, the shell's and the sandbox's alike: "range:" and the SHA-256 of its integrity block, hex. */
+/** A range-loaded build's name, the shell's and the sandbox's alike: "range:" and the SHA-256 of its head (RangeHead.block), hex. */
 export const rangeHash = async (block: Uint8Array): Promise<string> => `range:${await sha256Hex(block)}`;
-
-// --- Building the list (sign time)
-
-/**
- * The apposFiles attribute for a .wbn: every file but the sandbox's own
- * (CHUNKS_PREFIX), with its hash and headers, and a big file's chunk table
- * when the bundle has one (checked against the file here, so a stale table
- * fails at sign time, not in someone's browser). `wbnHash`: the .wbn's SHA-512, when the caller has it.
- */
-export async function buildFileList(wbn: Uint8Array, wbnHash?: Uint8Array): Promise<Map<string, CborValue>> {
-  let read: ReturnType<typeof readWbn>;
-  try {
-    read = readWbn(wbn);
-  } catch (e) {
-    throw new BundleRangeError(e instanceof Error ? e.message : String(e));
-  }
-  const { responses, byPath } = read;
-  const manifest = bootManifestInfo(findWbnManifest(wbn, read));
-  const version = manifest.version ?? "0";
-  const startupEnd = byPath.get(STARTUP_MARKER)?.offset;
-  const files = new Map<CborValue, CborValue>();
-  for (const r of responses) {
-    if (r.path.startsWith("/__appos/")) continue;
-    const body = wbn.subarray(r.offset, r.offset + r.length);
-    const entry: CborValue[] = [r.status, new Map(Object.entries(r.headers)), r.offset, r.length, await sha256(body)];
-    const t = byPath.get(CHUNKS_PREFIX + r.path);
-    if (t && r.length >= CHUNK_CUTOFF) {
-      const table = wbn.subarray(t.offset, t.offset + t.length);
-      if (!equal(table, chunkTable(body))) throw new BundleRangeError(`The chunk table for ${r.path} does not match the file.`);
-      entry.push([t.offset, t.length, await sha256(table)]);
-    }
-    files.set(r.path, entry);
-  }
-  return new Map<string, CborValue>([
-    ["v", 1],
-    ["wbn", wbnHash ?? (await sha512(wbn))],
-    ["version", version],
-    ...(manifest.build !== undefined ? ([["build", manifest.build]] as [string, CborValue][]) : []),
-    ["primary", primaryPath(read)],
-    ...(startupEnd !== undefined ? ([["startupEnd", startupEnd]] as [string, CborValue][]) : []),
-    ["files", files],
-  ]);
-}
-
-// --- Reading the list back (strict: it decides what is served)
-
-const uint = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
-
-/** The list from an integrity block's attributes, checked for shape. Undefined if it has none. */
-function decodeFileList(attributes: Map<CborValue, CborValue>): FileList | undefined {
-  const raw = attributes.get(FILES_ATTRIBUTE);
-  if (raw === undefined) return undefined;
-  const bad = (why: string): never => {
-    throw new BundleRangeError(`The bundle's file list is malformed: ${why}.`);
-  };
-  if (!(raw instanceof Map)) bad("not a map");
-  const m = raw as Map<CborValue, CborValue>;
-  if (m.get("v") !== 1) bad("unknown list version");
-  const wbn = m.get("wbn");
-  const version = m.get("version");
-  const build = m.get("build");
-  const primary = m.get("primary");
-  const startupEnd = m.get("startupEnd");
-  const files = m.get("files");
-  if (!(wbn instanceof Uint8Array) || wbn.length !== 64) bad("wbn");
-  if (typeof version !== "string") bad("version");
-  if (build !== undefined && !uint(build)) bad("build");
-  if (typeof primary !== "string" || !primary.startsWith("/")) bad("primary");
-  if (startupEnd !== undefined && !uint(startupEnd)) bad("startupEnd");
-  if (!(files instanceof Map) || files.size > MAX_FILES) bad("files");
-  const out = new Map<string, FileEntry>();
-  for (const [path, e] of files as Map<CborValue, CborValue>) {
-    if (typeof path !== "string" || !path.startsWith("/") || !Array.isArray(e) || (e.length !== 5 && e.length !== 6)) bad("an entry");
-    const [status, headers, offset, length, hash, table] = e as CborValue[];
-    if (!uint(status) || status < 100 || status > 599 || !(headers instanceof Map) || !uint(offset) || !uint(length)) bad(String(path));
-    if (!(hash instanceof Uint8Array) || hash.length !== 32) bad(String(path));
-    const h: Record<string, string> = {};
-    for (const [k, v] of headers as Map<CborValue, CborValue>) {
-      if (typeof k !== "string" || typeof v !== "string") bad(`${String(path)} headers`);
-      h[k as string] = v as string;
-    }
-    let t: FileTable | undefined;
-    if (table !== undefined) {
-      const [to, tl, th] = Array.isArray(table) ? table : [];
-      if (!uint(to) || !uint(tl) || !(th instanceof Uint8Array) || th.length !== 32) bad(`${String(path)} table`);
-      if (tl !== Math.ceil((length as number) / CHUNK_SIZE) * 32) bad(`${String(path)} table size`);
-      t = { offset: to as number, length: tl as number, sha256: th as Uint8Array };
-    }
-    out.set(path as string, {
-      path: path as string,
-      status: status as number,
-      headers: h,
-      offset: offset as number,
-      length: length as number,
-      sha256: hash as Uint8Array,
-      ...(t ? { table: t } : {}),
-    });
-  }
-  const list: FileList = { hash: wbn as Uint8Array, version: version as string, primary: primary as string, files: out };
-  if (build !== undefined) list.build = build as number;
-  if (startupEnd !== undefined) list.startupEnd = startupEnd as number;
-  const problem = releaseError({ version: list.version, build: list.build });
-  if (problem) bad(problem);
-  return list;
-}
 
 // --- Where the bytes come from
 
@@ -359,7 +211,7 @@ export class HttpRangeSource implements RangeSource {
     const res = await this.fetcher(this.url, {
       headers: range ? { range } : undefined,
       credentials: "omit",
-      // A cached encoded GET can give a later Range the wrong bytes. Cache only verified files and chunks (ByteCache).
+      // A cached encoded GET can give a later Range the wrong bytes. Cache only verified files (ByteCache).
       cache: "no-store",
       referrerPolicy: "no-referrer",
     });
@@ -434,17 +286,14 @@ export class HttpRangeSource implements RangeSource {
   }
 }
 
-// --- The head: integrity block and list, from one small read
+// --- The head, from one small read
 
 export interface RangeHead {
   signed: SignedBundle;
   list: FileList;
-  /**
-   * What is kept to check the build again: a .swbn's integrity block, or an appOS bundle's head with its primary page
-   * and manifest (parseHead reads it back alone).
-   */
+  /** What is kept to check the build again: the head with its primary page and manifest (parseHead reads it back alone). */
   block: Uint8Array;
-  /** Where the list's offsets count from: after a .swbn's block, an appOS bundle's responses section. */
+  /** Where the list's offsets count from: the responses section's start. */
   base: number;
 }
 
@@ -453,7 +302,7 @@ export function truncated(error: unknown) {
   return error instanceof FormatError && error.truncated;
 }
 
-/** The list of an appOS bundle, from its head: every response but the sandbox's own (/__appos/), and the release. */
+/** The list of a bundle, from its head: every response but the sandbox's own (/__appos/), and the release. */
 function appFileList(signed: SignedBundle): FileList {
   const app = signed.app!;
   const manifest = bootManifestInfo(app.manifest);
@@ -465,7 +314,7 @@ function appFileList(signed: SignedBundle): FileList {
     if (path === STARTUP_MARKER) startupEnd = e.offset;
     if (path.startsWith("/__appos/") || files.has(path)) return;
     const read = app.read.get(i);
-    files.set(path, { path, status: read?.status ?? 200, headers: read?.headers ?? {}, offset: e.offset, length: e.length, sha256: e.sha256, response: true });
+    files.set(path, { path, status: read?.status ?? 200, headers: read?.headers ?? {}, offset: e.offset, length: e.length, sha256: e.sha256 });
   });
   const list: FileList = { hash: app.buildHash, version: manifest.version ?? "0", primary: app.primaryPath, files };
   if (manifest.build !== undefined) list.build = manifest.build;
@@ -475,30 +324,13 @@ function appFileList(signed: SignedBundle): FileList {
   return list;
 }
 
-/** Parses an integrity block that carries a file list, or an appOS bundle's head. Signatures are not checked here. */
+/** Parses a signed bundle's head. Signatures are not checked here. */
 export function parseHead(bytes: Uint8Array): RangeHead {
   const signed = parseSignedBundle(bytes);
-  if (signed.app) return { signed, list: appFileList(signed), block: bytes.slice(0, signed.app.end), base: signed.app.base };
-  const list = decodeFileList(signed.blockAttributes);
-  if (!list) throw new BundleRangeError("This bundle has no signed file list, so it can't be loaded from its URL. Sign it again with a current appos.", "no-list");
-  return { signed, list, block: bytes.slice(0, signed.blockLength), base: signed.blockLength };
+  return { signed, list: appFileList(signed), block: bytes.slice(0, signed.app.end), base: signed.app.base };
 }
 
-/**
- * The head of a whole .swbn in memory. One signed without a file list (before AUI-745) gets the list its .wbn would
- * have been signed with: it carries the .wbn's SHA-512, which the signatures cover, so verifyHead proves it the same
- * way. Only from the whole bundle: kept, it must be kept whole (the sandbox's stored .swbn).
- */
-export async function wholeHead(swbn: Uint8Array): Promise<RangeHead> {
-  if (!isSwbn(swbn)) return parseHead(swbn);
-  const signed = parseSignedBundle(swbn);
-  const list =
-    decodeFileList(signed.blockAttributes) ??
-    decodeFileList(new Map([[FILES_ATTRIBUTE, await buildFileList(swbn.subarray(signed.blockLength))]]))!;
-  return { signed, list, block: swbn.slice(0, signed.blockLength), base: signed.blockLength };
-}
-
-/** Reads the head with as few reads as it takes: HEAD_READ bytes, then more if the block is bigger. */
+/** Reads the head with as few reads as it takes: HEAD_READ bytes, then more if the head is bigger. */
 export async function readHead(source: RangeSource, first = HEAD_READ): Promise<RangeHead> {
   let want = first;
   // A complete small bundle handed over by the parent can be shorter than HEAD_READ. Do not seek past EOF.
@@ -519,26 +351,25 @@ export async function readHead(source: RangeSource, first = HEAD_READ): Promise<
 
 /** Checks every signature on the head against the build's hash the list carries. Returns the signing keys. */
 export function verifyHead(head: RangeHead): Promise<string[]> {
-  return verifySignatures(head.signed, head.list.hash);
+  return verifySignatures(head.signed);
 }
 
 /** The most of a bundle checkAllFiles reads at once. */
 const CHECK_READ = 16 * 1024 * 1024;
 
 /**
- * Reads every file of an appOS bundle's head from `source` and checks each against its hash, and that nothing follows
+ * Reads every file of a bundle's head from `source` and checks each against its hash, and that nothing follows
  * but the bundle's length (as verifyBundle checks a whole one): what a store that never holds the bundle whole checks
  * before it keeps it (deploy.ts verifyDeployRange). Files close together are read in one
  * range; one bigger than CHECK_READ is hashed as a stream (DigestStream, in Workers).
  */
 export async function checkAllFiles(source: RangeSource, head: RangeHead): Promise<void> {
-  const index = head.signed.app?.index;
-  if (!index) throw new BundleRangeError("Not an Alto bundle.");
+  const index = head.signed.app.index;
   const entries = [...index].sort((a, b) => a.offset - b.offset);
   const mismatch = (url: string) => new BundleRangeError(`${url} does not match the bundle's signed hashes.`, "mismatch");
   // parseAppBundle checked the responses fill their section after their count. The file ends with its length, right
   // after them: no byte the build hash doesn't name is kept.
-  const end = head.signed.app!.sections.get("responses")!.end;
+  const end = head.signed.app.sections.get("responses")!.end;
   const tail = await source.read(end, end + 10);
   if (tail.length !== 9 || tail[0] !== 0x48 || new DataView(tail.buffer, tail.byteOffset, 9).getBigUint64(1) !== BigInt(end + 9)) {
     throw new BundleRangeError("The bundle's length doesn't match its sections.", "mismatch");
@@ -622,10 +453,10 @@ export function batchRead(url: string, fetcher: typeof fetch = (input, init) => 
 /**
  * The host's side of BatchRead: the files at `at` (offsets, as asked) of the bundle `source` holds, each checked
  * against its signed list, read in as few ranges as their places allow. Undefined when `at` names no file of it, more
- * than BATCH_FILES, more than BATCH_BYTES or a chunked one.
+ * than BATCH_FILES or more than BATCH_BYTES.
  */
 export async function batchFiles(source: RangeSource, head: RangeHead, at: string): Promise<Uint8Array | undefined> {
-  const byOffset = new Map([...head.list.files.values()].filter((e) => !e.table).map((e) => [e.offset, e]));
+  const byOffset = new Map([...head.list.files.values()].map((e) => [e.offset, e]));
   const parts = at.split(",");
   if (!at || parts.length > BATCH_FILES) return undefined;
   const entries: FileEntry[] = [];
@@ -664,13 +495,6 @@ export interface ByteCache {
   put(key: string, bytes: Uint8Array): Promise<void>;
 }
 
-/** A chunked file's checked table, and its chunk `index`, checked against it. */
-interface CheckedChunk {
-  table: Uint8Array;
-  index: number;
-  bytes: Uint8Array;
-}
-
 interface ByteRange {
   start: number;
   /** Exclusive. */
@@ -704,29 +528,16 @@ export function parseRangeHeader(value: string | null, size: number): ByteRange 
  * list again before it is used, as any read is.
  */
 export const fileKey = (e: FileEntry) => `f/${hex(e.sha256)}`;
-const tableKey = (e: FileEntry) => `t/${hex(e.table!.sha256)}`;
-/** Chunk `i` of a big file: the file's hash fixes every chunk's bytes. */
-const chunkKey = (e: FileEntry, i: number) => `c/${hex(e.sha256)}/${i}`;
 
-/** The cache keys a build's files are kept under (fileKey, tableKey, chunkKey): what keeping only it keeps. */
-export function cacheKeys(head: RangeHead): { exact: Set<string>; prefixes: Set<string> } {
-  const exact = new Set<string>();
-  const prefixes = new Set<string>();
-  for (const e of head.list.files.values()) {
-    exact.add(fileKey(e));
-    if (e.table) {
-      exact.add(tableKey(e));
-      prefixes.add(`c/${hex(e.sha256)}/`);
-    }
-  }
-  return { exact, prefixes };
+/** The cache keys a build's files are kept under (fileKey): what keeping only it keeps. */
+export function cacheKeys(head: RangeHead): Set<string> {
+  return new Set([...head.list.files.values()].map(fileKey));
 }
-
-/** How many chunks a stream reads beyond the one it is sending. */
-const READ_AHEAD = 4;
 
 /** What a first open reads in one go (prefetch): the app's small files, up to this many bytes. */
 const PREFETCH_BYTES = 4 * 1024 * 1024;
+/** How many big files (over PREFETCH_BYTES) a RangeBundle keeps checked in memory. */
+const BIG_KEPT = 2;
 /** Files closer than this in the bundle are read in one range, gap and all. */
 const PREFETCH_GAP = 64 * 1024;
 /** Untrusted seed parts handed over a postMessage boundary (appos:load-range, appos:warm-range): capped at 16 MiB. */
@@ -755,33 +566,17 @@ export function seedParts(raw: unknown): KeptPart[] {
 
 export type WaitUntil = (promise: Promise<unknown>) => void;
 
-/**
- * A response body outlives its fetch event: once respondWith settles, a waitUntil from a later read throws (and failed
- * that read, AUI-900). So a stream takes one waitUntil as it is made, while the event is live, and hands its reads a
- * `keep` that adds to it and never throws; it lets go when the body ends or is cancelled, after the writes it kept.
- */
-function bodyLifetime(waitUntil: WaitUntil): { keep: WaitUntil; release: () => void } {
-  const kept: Promise<unknown>[] = [];
-  let release!: () => void;
-  const ended = new Promise<void>((resolve) => (release = resolve));
-  waitUntil(
-    ended.then(async () => {
-      for (let n = 0; n < kept.length; ) {
-        const batch = kept.slice(n);
-        n = kept.length;
-        await Promise.allSettled(batch);
-      }
-    }),
-  );
-  return { keep: (p) => void kept.push(p), release };
-}
-
 /** A verified bundle at a URL: each file read on demand and checked before use. */
 export class RangeBundle {
   /** Checked bytes of prefetched and recently served small files, by offset (bounded by PREFETCH_BYTES). */
   #memo = new Map<number, Uint8Array>();
   #memoBytes = 0;
-  /** Concurrent reads of the same file, table, or chunk share one check and source read. */
+  /**
+   * Checked big files (over PREFETCH_BYTES), by offset: read whole once, then answered by range from here, so a file
+   * read a piece at a time (the Code app's disk image) is read and hashed once per service worker, not once a read.
+   */
+  #big = new Map<number, Uint8Array>();
+  /** Concurrent reads of the same file share one check and source read. */
   #inflight = new Map<string, Promise<Uint8Array>>();
   /** In-flight Cache Storage checks started by `warmCachedStartup()`, shared with `#checked()`. */
   #cacheWarm = new Map<string, Promise<Uint8Array | undefined>>();
@@ -829,7 +624,7 @@ export class RangeBundle {
     fromCache?: boolean;
   } = {}): Promise<void> {
     const { startupEnd } = this.head.list;
-    want ??= (e) => !e.table && (startupEnd === undefined || e.offset + e.length <= startupEnd);
+    want ??= (e) => startupEnd === undefined || e.offset + e.length <= startupEnd;
     const picked: FileEntry[] = [];
     let total = 0;
     const seen = new Set<number>();
@@ -936,100 +731,27 @@ export class RangeBundle {
     return run;
   }
 
-  /**
-   * A whole file, checked against its hash. A chunked one (an HTML page of CHUNK_CUTOFF or more) from its checked chunks.
-   * An appOS bundle's response is checked whole, then its status and headers go on `entry` and its body is answered.
-   */
+  /** A file's body, checked whole against its hash; its status and headers go on `entry`. */
   async file(entry: FileEntry, waitUntil?: WaitUntil): Promise<Uint8Array> {
-    if (entry.response) {
-      const res = decodeResponse(await this.#raw(entry, waitUntil));
-      entry.status = res.status;
-      entry.headers = res.headers;
-      return res.body;
-    }
-    return this.#raw(entry, waitUntil);
+    const res = decodeResponse(await this.#raw(entry, waitUntil));
+    entry.status = res.status;
+    entry.headers = res.headers;
+    return res.body;
   }
 
   /** A file's bytes as its hash covers them. */
   async #raw(entry: FileEntry, waitUntil?: WaitUntil): Promise<Uint8Array> {
-    const memo = this.#memo.get(entry.offset);
+    const memo = this.#memo.get(entry.offset) ?? this.#big.get(entry.offset);
     if (memo) return memo;
-    // Stored as its table and chunks (storeAll), never whole: read the same way.
-    if (entry.table && entry.length > 0) {
-      const table = await this.table(entry, waitUntil);
-      const chunks = await Promise.all(Array.from({ length: Math.ceil(entry.length / CHUNK_SIZE) }, (_, i) => this.chunk(entry, table, i, waitUntil)));
-      const bytes = new Uint8Array(entry.length);
-      chunks.forEach((c, i) => bytes.set(c, i * CHUNK_SIZE));
-      return bytes;
-    }
     const bytes = await this.#checked(fileKey(entry), entry.offset, entry.offset + entry.length, entry.sha256, entry.path, waitUntil, entry);
-    this.#remember(entry.offset, bytes);
+    if (bytes.byteLength <= PREFETCH_BYTES) this.#remember(entry.offset, bytes);
+    else {
+      // The last BIG_KEPT big files.
+      this.#big.delete(entry.offset);
+      this.#big.set(entry.offset, bytes);
+      while (this.#big.size > BIG_KEPT) this.#big.delete(this.#big.keys().next().value!);
+    }
     return bytes;
-  }
-
-  /** A big file's chunk hashes, from its checked table. */
-  async table(entry: FileEntry, waitUntil?: WaitUntil): Promise<Uint8Array> {
-    const t = entry.table!;
-    return this.#checked(tableKey(entry), t.offset, t.offset + t.length, t.sha256, `The chunk table of ${entry.path}`, waitUntil);
-  }
-
-  /** Chunk `i` of a big file, checked against its table. */
-  chunk(entry: FileEntry, table: Uint8Array, i: number, waitUntil?: WaitUntil): Promise<Uint8Array> {
-    const start = entry.offset + i * CHUNK_SIZE;
-    const end = Math.min(entry.offset + entry.length, start + CHUNK_SIZE);
-    return this.#checked(chunkKey(entry, i), start, end, table.subarray(i * 32, i * 32 + 32), `${entry.path} (chunk ${i})`, waitUntil);
-  }
-
-  /**
-   * Bytes [start, end) of a chunked file as a stream that never carries an
-   * unchecked byte: read chunk by chunk (a few ahead), each checked, then
-   * trimmed. A mismatch errors the stream. Any other file comes to respond
-   * whole (`preloaded`).
-   */
-  stream(entry: FileEntry, { start, end }: ByteRange = { start: 0, end: entry.length }, checked?: CheckedChunk, waitUntil?: WaitUntil): ReadableStream<Uint8Array> {
-    const life = waitUntil && bodyLifetime(waitUntil);
-    const keep = life?.keep;
-    const until = async (c: ReadableStreamDefaultController<Uint8Array>, pull: () => Promise<boolean>) => {
-      try {
-        if (await pull()) {
-          c.close();
-          life?.release();
-        }
-      } catch (error) {
-        life?.release();
-        throw error;
-      }
-    };
-    let table = checked?.table;
-    let i = Math.floor(start / CHUNK_SIZE);
-    const last = Math.floor((end - 1) / CHUNK_SIZE);
-    // The chunks after the one being sent are read meanwhile (READ_AHEAD of them): a cold read of a big file is then
-    // a few round trips, not one per chunk. Each is still checked before it is sent.
-    const ahead = new Map<number, Promise<Uint8Array>>();
-    if (checked) ahead.set(checked.index, Promise.resolve(checked.bytes));
-    const read = (t: Uint8Array) => {
-      for (let j = i; j <= Math.min(last, i + READ_AHEAD); j++) {
-        if (ahead.has(j)) continue;
-        const bytes = this.chunk(entry, t, j, keep);
-        bytes.catch(() => {});
-        ahead.set(j, bytes);
-      }
-      const next = ahead.get(i)!;
-      ahead.delete(i);
-      return next;
-    };
-    return new ReadableStream({
-      pull: (c) =>
-        until(c, async () => {
-          if (end <= start || i > last) return true;
-          table ??= await this.table(entry, keep);
-          const bytes = await read(table);
-          const from = i * CHUNK_SIZE;
-          c.enqueue(bytes.slice(Math.max(0, start - from), Math.min(bytes.length, end - from)));
-          return ++i > last;
-        }),
-      cancel: () => life?.release(),
-    });
   }
 
   /**
@@ -1045,7 +767,7 @@ export class RangeBundle {
     const seen = new Set<number>();
     const toWrite: [FileEntry, Uint8Array][] = [];
     const entries = [...this.head.list.files.values()].filter((e) => {
-      if (e.table || (startupEnd !== undefined && e.offset + e.length > startupEnd) || seen.has(e.offset) || this.#memo.has(e.offset)) return false;
+      if ((startupEnd !== undefined && e.offset + e.length > startupEnd) || seen.has(e.offset) || this.#memo.has(e.offset)) return false;
       seen.add(e.offset);
       return true;
     });
@@ -1083,7 +805,7 @@ export class RangeBundle {
     let total = 0;
     const tasks: Promise<unknown>[] = [];
     for (const e of this.head.list.files.values()) {
-      if (e.table || e.length === 0 || seen.has(e.offset)) continue;
+      if (e.length === 0 || seen.has(e.offset)) continue;
       if (startupEnd !== undefined && e.offset + e.length > startupEnd) continue;
       const type = Object.entries(e.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
       if (
@@ -1127,10 +849,10 @@ export class RangeBundle {
   }
 
   /**
-   * Checks and caches every file (and chunked file's table and chunks) from a complete .swbn buffer in memory.
+   * Checks and caches every file from a complete signed bundle in memory.
    * Used when a signed bundle is installed whole (appos:load / appos:stage) so the service worker serves it from ByteCache.
    */
-  async storeAll(swbn: Uint8Array, cache: ByteCache): Promise<void> {
+  async storeAll(bundle: Uint8Array, cache: ByteCache): Promise<void> {
     const base = this.#base();
     const seen = new Set<number>();
     const entries = [...this.head.list.files.values()].filter((e) => {
@@ -1140,47 +862,23 @@ export class RangeBundle {
     });
     await Promise.all(
       entries.map(async (e) => {
-        if (e.table) {
-          const t = e.table;
-          const tableBytes = swbn.subarray(base + t.offset, base + t.offset + t.length);
-          if (tableBytes.length !== t.length || !equal(await sha256(tableBytes), t.sha256)) {
-            throw new BundleRangeError(`The chunk table of ${e.path} does not match the bundle's signed file list.`, "mismatch");
-          }
-          await cache.put(tableKey(e), tableBytes);
-          const count = Math.ceil(e.length / CHUNK_SIZE);
-          for (let i = 0; i < count; i++) {
-            const start = e.offset + i * CHUNK_SIZE;
-            const end = Math.min(e.offset + e.length, start + CHUNK_SIZE);
-            const chunk = swbn.subarray(base + start, base + end);
-            if (chunk.length !== end - start || !equal(await sha256(chunk), tableBytes.subarray(i * 32, i * 32 + 32))) {
-              throw new BundleRangeError(`${e.path} (chunk ${i}) does not match the bundle's signed file list.`, "mismatch");
-            }
-            await cache.put(chunkKey(e, i), chunk);
-          }
-          return;
-        }
-        const body = swbn.subarray(base + e.offset, base + e.offset + e.length);
+        const body = bundle.subarray(base + e.offset, base + e.offset + e.length);
         if (body.length !== e.length || !equal(await sha256(body), e.sha256)) {
           throw new BundleRangeError(`${e.path} does not match the bundle's signed file list.`, "mismatch");
         }
-        this.#memo.set(e.offset, body);
+        this.#remember(e.offset, body);
         await cache.put(fileKey(e), body);
       }),
     );
   }
 
-  /**
-   * The response for a request of `entry`, honoring a single Range. Headers come from the signed list. Pass `preloaded`
-   * (the whole file, already checked) or, for a chunked file, `checked` (its table and the chunk the answer starts in)
-   * to skip reading them again.
-   */
-  respond(entry: FileEntry, rangeHeader: string | null, preloaded?: Uint8Array, checked?: CheckedChunk, waitUntil?: WaitUntil): Response {
+  /** The response for a request of `entry`, its body (checked, from `file`), honoring a single Range. */
+  respond(entry: FileEntry, rangeHeader: string | null, body: Uint8Array): Response {
     const headers = new Headers(entry.headers);
-    const answer = rangeAnswer(rangeHeader, entry.status, preloaded?.length ?? entry.length, headers);
+    const answer = rangeAnswer(rangeHeader, entry.status, body.length, headers);
     if (!answer.body) return new Response(null, { status: answer.status, headers });
     const { range } = answer;
-    const body = preloaded ? (range ? preloaded.subarray(range.start, range.end) : preloaded) : this.stream(entry, range, checked, waitUntil);
-    return new Response(body as BodyInit, { status: answer.status, headers });
+    return new Response((range ? body.subarray(range.start, range.end) : body) as BodyInit, { status: answer.status, headers });
   }
 }
 

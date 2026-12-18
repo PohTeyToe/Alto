@@ -1,5 +1,10 @@
 # @assistant-ui/appos
 
+## 0.0.48
+
+- `pack()` hashes a file of any size whole, as one: a build with a file of 4 MiB or more is an appOS bundle like any
+  other (no `/__appos/chunks/` tables), and appOS reads such a file whole. appOS no longer opens a `.swbn`.
+
 ## 0.0.47
 
 - `appos()` lists in `alto.apis` only what the app's script modules call: a JSON, Markdown or CSS module the app

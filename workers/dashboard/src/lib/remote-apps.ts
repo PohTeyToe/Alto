@@ -3,7 +3,7 @@
 // (readRemoteManifest), which must send CORS; the app record has no bundle:
 // its sandbox origin's service worker serves the URL's server.
 //
-// A URL that ends in .swbn is a signed bundle on a static host instead
+// A URL that ends in .wbn is a signed bundle on a static host instead
 // (src/lib/swbn/range.ts): streamed by one GET when cold, then read by
 // range for the gaps, never kept whole, and trusted for its signature, not
 // its host.
@@ -17,10 +17,10 @@ import { readHosted, saveHosted } from "./hosted";
 import { MAX_ICON_BYTES, iconDataUrl } from "./bundle-meta";
 import { readCapped } from "./swbn/did-fetch";
 
-/** A URL whose path ends in .swbn: a signed bundle to read by ranges, not a server. */
+/** A URL whose path ends in .wbn: a signed bundle to read by ranges, not a server. */
 function isBundleUrl(raw: string): boolean {
   try {
-    return /\.swbn$/i.test(new URL(raw.trim().includes("://") ? raw.trim() : `https://${raw.trim()}`).pathname);
+    return /\.wbn$/i.test(new URL(raw.trim().includes("://") ? raw.trim() : `https://${raw.trim()}`).pathname);
   } catch {
     return false;
   }

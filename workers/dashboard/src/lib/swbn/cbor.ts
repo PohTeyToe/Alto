@@ -1,5 +1,5 @@
-// A small, strict CBOR reader and writer: just what Signed Web Bundle
-// integrity blocks need. Runs in the browser, the sandbox, workers and Node.
+// A small, strict CBOR reader and writer: just what Web Bundles and their
+// integrity sections need. Runs in the browser, the sandbox, workers and Node.
 //
 // The reader only takes deterministic-looking input: definite lengths,
 // shortest-form integers and lengths, no tags, no floats, no duplicate map

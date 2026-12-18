@@ -100,7 +100,7 @@ export declare function verifyDeploy(
     /** Keep a build without a backend too (the cloud's Mint builds). */
     frontendOnly?: boolean;
   },
-): Promise<{ record: Deployed; code: string; serverCode?: string; swbn: Uint8Array }>;
+): Promise<{ record: Deployed; code: string; serverCode?: string; bundle: Uint8Array }>;
 export declare function releaseOf(d: { version: string; build?: number }): Release;
 export declare function releaseLess(a: Release | undefined, b: Release | undefined): boolean;
 
@@ -400,11 +400,11 @@ export interface Signer {
   sign(data: Uint8Array): Promise<Uint8Array>;
 }
 export declare function webCryptoSigner(privateKey: CryptoKey, publicRaw: Uint8Array): Signer;
-export declare function signBundle(bytes: Uint8Array, webBundleId: string, signers: Signer[]): Promise<Uint8Array>;
+export declare function signBundle(bytes: Uint8Array, did: string, signers: Signer[]): Promise<Uint8Array>;
 export declare function innerBundle(bytes: Uint8Array): Uint8Array;
-/** A signed bundle's hash, hex, as verifyDeploy's record names it: an appOS bundle's build hash, a .swbn's SHA-512 of its .wbn. */
+/** A signed bundle's hash, hex, as verifyDeploy's record names it: its build hash (an unsigned one's: its SHA-512). */
 export declare function bytesHash(bytes: Uint8Array): Promise<string>;
-/** A bundle's hash as bytesHash writes it: 64 hex digits (an appOS bundle) or 128 (a .swbn). */
+/** A signed bundle's hash as bytesHash writes it: 64 hex digits. */
 export declare const BUNDLE_HASH: RegExp;
 export declare function sha512Hex(bytes: Uint8Array): Promise<string>;
 export declare function packFiles(files: { path: string; body: Uint8Array | string }[]): Uint8Array;

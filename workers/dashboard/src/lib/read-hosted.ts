@@ -69,7 +69,7 @@ type ReadOptions = {
 
 /**
  * Streams the start of the signed bundle at `url`. Throws a BundleRangeError with code "unsigned" for a
- * bundle that isn't signed, and "no-list" for one signed without the file list (neither installs).
+ * bundle that isn't signed (it doesn't install).
  * When `cached` matches the signed head's DID and build hash, skips prefetching small files (the sandbox already holds them).
  */
 export async function readBundleAt(url: string, options: ReadOptions = {}): Promise<BundleAt> {
@@ -83,13 +83,12 @@ async function readFrom(url: string, http: HttpRangeSource | undefined, options:
   const { parts, cached, onHead, onPicker, supply, startup = "prefetch" } = options;
   const source = new KeptSource(http, parts);
   const head = await readHead(source).catch(async (e: Error) => {
-    if (e instanceof BundleRangeError && e.code === "no-list") throw e;
     // The first read is kept, so this costs nothing.
     const first = await source.read(0, 4096).catch(() => undefined);
     if (first && first.length > 10 && !isSigned(first)) throw new BundleRangeError(`${url} isn't a signed bundle.`, "unsigned");
     throw new Error(`Could not read ${url}: ${e.message}`);
   });
-  const did = head.signed.webBundleId;
+  const did = head.signed.did;
   const hash = hex(head.list.hash);
   if (cached && cached.did === did && cached.hash === hash) {
     return { url, head, did, hash, manifest: cached.manifest, name: cached.name, icon: cached.icon, parts: [] };

@@ -274,8 +274,8 @@ export function forgetUploaded(did: string, hash: string): void {
 }
 
 /** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. A lazy bundle is fetched only then. */
-export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle): Promise<string> {
-  const hash = swbn instanceof ArrayBuffer ? await bundleHash(swbn) : swbn.hash;
+export async function ensureUploaded(did: string, bundle: ArrayBuffer | LazyBundle): Promise<string> {
+  const hash = bundle instanceof ArrayBuffer ? await bundleHash(bundle) : bundle.hash;
   const key = `${did} ${hash}`;
   if (uploaded.has(key)) return hash;
   let pending = uploading.get(key);
@@ -288,8 +288,8 @@ export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle
         await cloudJson(`${base}/${hash}/info`);
       } catch (e) {
         if (!(e instanceof CloudError) || e.code !== "not-found") throw e;
-        if (swbn instanceof ArrayBuffer || !swbn.url || !(await uploadBig(base, swbn.url, hash))) {
-          const body = swbn instanceof ArrayBuffer ? swbn : await swbn.load();
+        if (bundle instanceof ArrayBuffer || !bundle.url || !(await uploadBig(base, bundle.url, hash))) {
+          const body = bundle instanceof ArrayBuffer ? bundle : await bundle.load();
           await cloudJson(base, { method: "POST", body, headers: { "content-type": "application/octet-stream" } });
         }
       }

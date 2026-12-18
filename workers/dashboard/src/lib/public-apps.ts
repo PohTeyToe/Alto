@@ -11,5 +11,5 @@ export const DRAW_ENTRY = {
   icon: "draw/icon.svg",
   publisher: "simonfarshid.com",
   feed: "draw/updates.json",
-  bundle: "draw/draw.swbn",
+  bundle: "draw/draw.wbn",
 };

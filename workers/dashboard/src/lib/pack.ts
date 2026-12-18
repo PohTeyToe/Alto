@@ -1,8 +1,6 @@
-import { BundleBuilder } from "wbn";
-import { CHUNK_CUTOFF, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./swbn/chunks.ts";
 import { findManifestAt, manifestPaths, readBootManifest } from "./swbn/boot-manifest.ts";
 import { equal } from "./swbn/digest.ts";
-import { pathOfUrl, readWbn, wbnText } from "./swbn/wbn.ts";
+import { pathOfUrl, readWbn, STARTUP_MARKER, wbnText } from "./swbn/wbn.ts";
 import { writeAppBundle, type Exchange } from "./swbn/sections.ts";
 import { platformFields, withPlatformFields } from "./swbn/platform-key.ts";
 
@@ -110,33 +108,17 @@ function startupOrder(index: PackFile, hint?: PackFile) {
  * is also served at `/`, the primary URL, and `/a/index.html` at `/a`. Declaration files (.d.ts, .d.ts.map) stay out,
  * but for TypeScript's standard library. The entry page and manifest come first, so the first read of the bundle holds
  * them with its head. A Vite build also tells the packer which chunks it needs to start (STARTUP_MARKER after them).
- * A build with a big file is packed as before (packLegacy), and signed as a .swbn (swbn/integrity.ts signBundle).
+ * A big file is hashed whole like any other: a reader downloads it whole.
  */
 export function packFiles(files: PackFile[]): Uint8Array {
-  // A file of CHUNK_CUTOFF or more streams from a static host by its chunk table, which only a .swbn's list signs
-  // until appOS bundles have a ranges section: such a build is packed as before, chunk tables and all.
-  const size = (body: Uint8Array | string) => (typeof body === "string" ? new TextEncoder().encode(body).length : body.length);
-  if (files.some((f) => size(f.body) >= CHUNK_CUTOFF)) return packLegacy(files);
   const exchanges: Exchange[] = [];
   const encode = (body: Uint8Array | string) => (typeof body === "string" ? new TextEncoder().encode(body) : body);
-  layout(files, (url, headers, body) => exchanges.push({ url, status: 200, headers, body: encode(body) }), false);
+  layout(files, (url, headers, body) => exchanges.push({ url, status: 200, headers, body: encode(body) }));
   return writeAppBundle(exchanges, "/");
 }
 
-/**
- * The .wbn packFiles wrote before appOS bundles (AUI-846), chunk tables and all (a file of CHUNK_CUTOFF bytes or more
- * gets its table beside it, under /__appos/chunks/, so it streams from a static host): still what a build with such a
- * file is packed as, and what manifestRewriter recognizes. Goes once appOS bundles have a ranges section.
- */
-function packLegacy(files: PackFile[]): Uint8Array {
-  const builder = new BundleBuilder("b2");
-  layout(files, (url, headers, body) => builder.addExchange(url, 200, headers, body), true);
-  builder.setPrimaryURL("/");
-  return builder.createBundle();
-}
-
-/** Adds the files in packing order, with the startup marker, directory aliases, and (`tables`) big files' chunk tables. */
-function layout(files: PackFile[], add: (url: string, headers: Record<string, string>, body: Uint8Array | string) => void, tables: boolean) {
+/** Adds the files in packing order, with the startup marker and directory aliases. */
+function layout(files: PackFile[], add: (url: string, headers: Record<string, string>, body: Uint8Array | string) => void) {
   const sorted = files
     .map((f) => ({ ...f, path: normalizePath(f.path) }))
     .filter((f) => !DECLARATION.test(f.path) || TS_LIB.test(f.path))
@@ -157,10 +139,6 @@ function layout(files: PackFile[], add: (url: string, headers: Record<string, st
     }
     const headers = { "content-type": mimeFor(file.path) };
     add(file.path, headers, file.body);
-    const body = typeof file.body === "string" ? new TextEncoder().encode(file.body) : file.body;
-    if (tables && body.length >= CHUNK_CUTOFF) {
-      add(CHUNKS_PREFIX + file.path, { "content-type": "application/octet-stream" }, chunkTable(body));
-    }
     if (file.path.endsWith("/index.html")) {
       const dir = file.path.slice(0, -"index.html".length);
       const alias = dir === "/" ? "/" : dir.slice(0, -1);
@@ -172,7 +150,7 @@ function layout(files: PackFile[], add: (url: string, headers: Record<string, st
 /**
  * The .wbn `wbn` with its manifest's alto.build set to `build`, for a signer that gives each bundle it signs a build
  * (packages/appos-cli/dev/commands.mjs, the Dev page, an unsigned bundle signed here; swbn/release.ts). Only a bundle packFiles wrote
- * (every file, its chunk table, its directory alias) is rewritten, so nothing else in it changes. undefined for any
+ * (every file, its directory alias) is rewritten, so nothing else in it changes. undefined for any
  * other, or one without a manifest.
  */
 export function withBuild(wbn: Uint8Array, build: number): Uint8Array | undefined {
@@ -188,8 +166,7 @@ export function buildRewriter(wbn: Uint8Array): ((build: number) => Uint8Array) 
 /**
  * A function that packs `wbn` again with its manifest as `edit` makes it (withBuild's build, a fork's identity:
  * src/lib/fork.ts), every other file as it was. Only for a bundle packFiles wrote, checked by packing it again to the
- * same bytes (or as packFiles did before appOS bundles), packed again as an appOS bundle; undefined for any other, or
- * one without a manifest.
+ * same bytes; undefined for any other, or one without a manifest.
  */
 export function manifestRewriter(wbn: Uint8Array): ((edit: (manifest: Record<string, unknown>) => Record<string, unknown>) => Uint8Array) | undefined {
   const wbnRead = readWbn(wbn);
@@ -203,18 +180,18 @@ export function manifestRewriter(wbn: Uint8Array): ((edit: (manifest: Record<str
     const startup = files.filter((f) => byPath.get(f.path)!.offset < marker.offset).map((f) => f.path.slice(1));
     files.push({ path: STARTUP_INPUT, body: JSON.stringify(startup) });
   }
-  if (!equal(packFiles(files), wbn) && !equal(packLegacy(files), wbn)) return undefined;
+  if (!equal(packFiles(files), wbn)) return undefined;
   return (edit) => {
     const body = `${JSON.stringify(edit(found.manifest as Record<string, unknown>), null, 2)}\n`;
     return packFiles(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)));
   };
 }
 
-/** The files packFiles was given for a .wbn it wrote: its responses but the startup marker, chunk tables and directory aliases. */
+/** The files packFiles was given for a .wbn it wrote: its responses but the startup marker and directory aliases. */
 export function packedFiles({ responses, byPath }: Pick<ReturnType<typeof readWbn>, "responses" | "byPath">): PackFile[] {
   const alias = (path: string) => path === "/" || byPath.has(`${path}/index.html`);
   return responses
-    .filter((r) => r.status === 200 && r.path !== STARTUP_MARKER && !r.path.startsWith(`${CHUNKS_PREFIX}/`) && !alias(r.path))
+    .filter((r) => r.status === 200 && r.path !== STARTUP_MARKER && !alias(r.path))
     .map((r) => ({ path: r.path, body: r.body }));
 }
 

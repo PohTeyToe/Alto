@@ -6,7 +6,7 @@
 //   Through appOS, signed in, for agents and runners: the file's address + /mcp, the host's MCP server, which the
 //     manifest declares (alto.mcp) and the platform hands to onMcp(). A runner reaches it with the appOS CLI's
 //     sign-in (runner/runner.ts).
-//   Through appOS, signed in, anyone on the file: GET /runs/<id>/app.swbn, a convert or craft run's signed app (its
+//   Through appOS, signed in, anyone on the file: GET /runs/<id>/app.wbn, a convert or craft run's signed app (its
 //     blob), which the page hands appOS to install (alto.install) when someone presses Play or Open; and
 //     GET /runs/<id>/images/<name>, a picture a craft run's check took.
 import { DurableObject } from "cloudflare:workers";
@@ -32,7 +32,7 @@ export class Bakeoff extends DurableObject<Env> {
   }
 
   async fetch(request: Request): Promise<Response> {
-    const app = /^\/runs\/(\d+)\/app\.swbn$/.exec(new URL(request.url).pathname);
+    const app = /^\/runs\/(\d+)\/app\.wbn$/.exec(new URL(request.url).pathname);
     if (app && request.method === "GET") return this.#app(Number(app[1]));
     const image = /^\/runs\/(\d+)\/images\/([\w.-]+)$/.exec(new URL(request.url).pathname);
     if (image && request.method === "GET") return this.#image(Number(image[1]), image[2]!);

@@ -36,13 +36,13 @@ const URL_BUNDLE_KEY = "url-bundle";
 const RANGE_KEY = "range";
 
 export interface RangeMeta {
-  /** The .swbn's URL. Any host: every byte read from it is checked against the signed list. */
+  /** The bundle's URL. Any host: every byte read from it is checked against the signed head. */
   url: string;
-  /** The integrity block: signatures and the signed file list. */
+  /** The bundle's head (range.ts RangeHead.block): its hashes, signatures, primary page and manifest. */
   block: Uint8Array;
   /** "range:" + SHA-256 of the block, hex: the parent's cache key. */
   hash: string;
-  /** SHA-512 of the .wbn, hex, from the signed list. */
+  /** The build hash, hex. */
   bundleHash: string;
   primaryPath: string;
   identity: VerifiedIdentity;
@@ -67,8 +67,8 @@ function putBinding(metaStore: IDBObjectStore, binding?: OriginBinding) {
 }
 
 /**
- * Makes this origin a range-loaded bundle: whatever it held goes, a whole bundle kept for one signed without a file
- * list included (installed before those were refused; the read of one still stored stays). `ran`: the builds the copy ran, this one included (release.ts ranAfter), kept in the same write.
+ * Makes this origin a range-loaded bundle: whatever it held goes. `ran`: the builds the copy ran, this one included
+ * (release.ts ranAfter), kept in the same write.
  */
 export async function writeRange(
   db: IDBDatabase,
@@ -131,12 +131,12 @@ export async function writeUrlBundle(
  */
 export type CompanionBundle =
   | { kind: "url"; meta: UrlBundleMeta }
-  // A signed bundle (RangeMeta): its integrity block travels as the message's bytes, not in the record.
+  // A signed bundle (RangeMeta): its head travels as the message's bytes, not in the record.
   | { kind: "range"; meta: Omit<RangeMeta, "block"> };
 
 /**
  * What the app vouches for when it hands its companion origin a bundle: an unsigned bundle's SHA-512, or for a signed
- * one its RangeMeta hash ("range:" + SHA-256 of the integrity block). The block is the head the files are checked
+ * one its RangeMeta hash ("range:" + SHA-256 of the head). The block is the head the files are checked
  * against, so pinning it pins every byte the companion serves.
  */
 export const companionPin = ({ kind, meta }: CompanionBundle): string => (kind === "range" ? meta.hash : meta.bundleHash);
@@ -221,7 +221,7 @@ function done(tx: IDBTransaction): Promise<void> {
 }
 
 /**
- * This origin's store: RESPONSES (an unsigned bundle's files), BUNDLES (an unsigned .wbn, or a signed .swbn kept whole)
+ * This origin's store: RESPONSES (an unsigned bundle's files), BUNDLES (an unsigned .wbn)
  * and META (the bundle, URL bundle or app from a URL it holds, the parent, the bound app, the builds it ran and, on the
  * keep origin, kept salts). Version 2: no origin in use holds a version 1 one (AUI-856 made every label new).
  */
@@ -305,7 +305,7 @@ async function restoreMeta(db: IDBDatabase): Promise<void> {
   await done(tx);
 }
 
-/** The stored unsigned .wbn for the current URL bundle, or the .swbn of a signed one kept whole (writeRange). */
+/** The stored unsigned .wbn for the current URL bundle. */
 export async function readBundleBytes(db: IDBDatabase, bundleHash: string): Promise<Uint8Array | undefined> {
   const value = await req(db.transaction(BUNDLES).objectStore(BUNDLES).get(bundleHash));
   return value instanceof Uint8Array ? value : undefined;

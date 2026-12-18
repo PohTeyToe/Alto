@@ -62,7 +62,7 @@ App info has "Pin to this key" for a `did:web` or `did:plc` app, once its origin
 - **What it is for.** A domain that changes hands, or is taken over, can add a key and sign a build with it. A pinned app doesn't take that build. The worst that happens is that it stops opening.
 - **To keep an app past its domain's say**, [fork](02-signing.md#forks) it. A fork is a new `did:key` app with your key, and gets nothing of the publisher's.
 - **Where it is kept.** In Alto's record of the app on this device. The app's origin is never told: it trusts nothing on the word of the page around it, so every check it makes is the same for a pinned app.
-- An app opened by URL from a `.swbn` follows that URL, so it can't be pinned. Opening a `.swbn` by URL over a pinned app is an install like any other: another key's build is refused, the key's own goes in, and the app stays pinned and doesn't start following the URL.
+- An app opened by URL from a `.wbn` follows that URL, so it can't be pinned. Opening a `.wbn` by URL over a pinned app is an install like any other: another key's build is refused, the key's own goes in, and the app stays pinned and doesn't start following the URL.
 
 ## A minimum build
 
@@ -110,8 +110,8 @@ The feed lists builds, as in Chrome's Isolated Web Apps:
 ```json
 {
   "versions": [
-    { "version": "2.3.1", "build": 42, "src": "todo-2.3.1-42.swbn" },
-    { "version": "2.3.0", "build": 41, "src": "https://cdn.example.com/todo-2.3.0-41.swbn" }
+    { "version": "2.3.1", "build": 42, "src": "todo-2.3.1-42.wbn" },
+    { "version": "2.3.0", "build": 41, "src": "https://cdn.example.com/todo-2.3.0-41.wbn" }
   ]
 }
 ```
@@ -141,7 +141,7 @@ A channel is another feed. List them in `alto.channels`:
 
 ```sh
 pnpm appos publish ./my-app --key todo.key --out site/apps/todo
-# → site/apps/todo/todo-2.3.1-42.swbn, listed in site/apps/todo/updates.json
+# → site/apps/todo/todo-2.3.1-42.wbn, listed in site/apps/todo/updates.json
 pnpm appos publish ./my-app --key todo.key --out site/apps/todo --channel beta
 # → listed in site/apps/todo/updates-beta.json
 ```
@@ -157,7 +157,7 @@ pnpm appos promote site/apps/todo --from beta --to stable
 # the newest beta build; --build 42 picks one
 ```
 
-`--from` and `--to` take channel names or paths to feed files. If the target feed is in another folder, the `.swbn` is copied next to it.
+`--from` and `--to` take channel names or paths to feed files. If the target feed is in another folder, the `.wbn` is copied next to it.
 
 ## Trust
 
@@ -207,7 +207,7 @@ Each app has a setting in App info:
 - **Ask first**: App info shows "Update available" with a button, and the icon gets a dot.
 - **Off**: Alto never checks. "Check for updates" still works and only offers what it finds.
 
-The setting covers Alto's own checks. The app's `alto.checkForUpdate()` applies its newest build whatever the setting, and so does an app read from its URL whose build is gone from there: it moves to its feed's newest. An app opened by URL from a `.swbn` follows that URL instead, so it doesn't move.
+The setting covers Alto's own checks. The app's `alto.checkForUpdate()` applies its newest build whatever the setting, and so does an app read from its URL whose build is gone from there: it moves to its feed's newest. An app opened by URL from a `.wbn` follows that URL instead, so it doesn't move.
 
 If a check or an update fails, the installed build keeps running and its data stays. App info shows "Last check: failed" and why.
 

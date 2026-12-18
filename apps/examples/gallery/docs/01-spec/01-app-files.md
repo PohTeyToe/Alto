@@ -1,6 +1,6 @@
 # App files
 
-An Alto app is a signed Web Bundle (`.swbn`): a static web app packed into one file and signed by its DID. See [Signing and identity](02-signing.md).
+An Alto app is a signed Web Bundle (`.wbn`): a static web app packed into one file and signed by its DID. See [Signing and identity](02-signing.md).
 
 ## Apps and files
 
@@ -10,7 +10,7 @@ There is no install step. An app is code; its data is in files. Home shows your 
 - A file-based app opens on a start page where you pick or make a file.
 - **A file is a LiveWorker** on one of your hosts ([LiveWorkers](08-live-workers.md)), or a file on this device. The **Files app** (in Home's dock) lists them from every host the shell is signed in to.
 - **Open a file** and its app opens on it, in a tab.
-- **Files from other devices**: a host lists every file with its app (`GET /files` on a host, `/api/cloud/actors` in the cloud: `{ did, name?, src }`, `src` the app's `.swbn` or update feed). The Files app shows them even when the app isn't on this device yet; opening one gets the app from `src` (only if it is that DID), then opens the file. Until then, its menu has only **Remove from Files**, and **Close to the web** for a file open to it.
+- **Files from other devices**: a host lists every file with its app (`GET /files` on a host, `/api/cloud/actors` in the cloud: `{ did, name?, src }`, `src` the app's `.wbn` or update feed). The Files app shows them even when the app isn't on this device yet; opening one gets the app from `src` (only if it is that DID), then opens the file. Until then, its menu has only **Remove from Files**, and **Close to the web** for a file open to it.
 - **Open an app** (from Home, Apps, the canvas launcher, the App Store or an install link):
   - A **file-based app** (one with `alto.extension`) goes to its tab when one of its files is open. Otherwise it opens its **start page** in a new tab. The shell draws the page, so apps need no code for it.
   - The start page shows the app's icon, name and description (the manifest's `description`). At the right end of that header (below it where the page is narrow) are **Open…** and **New file**, the shell's dialogs ([Open and New](#open-and-new)).
@@ -22,15 +22,15 @@ There is no install step. An app is code; its data is in files. Home shows your 
   - **Any other app** opens on its home file, if it has one. Otherwise it opens the file or workspace you used last (opening or switching to its tab counts), or a new one.
   - A file opened from the Files app, App info, a link or a reload opens directly, with no start page.
 - **App info** (an app's menu) lists the app's files: name, where each is stored (this device, the Alto cloud or a host, shared with you or by link), its size when the host reports it (the Alto cloud does), and when you last opened it. Open one, or New.
-- **Open** a share link, or a `.swbn` opened with Alto, and it just runs, in a tab. Its file is in the Files app from then on.
+- **Open** a share link, or a `.wbn` opened with Alto, and it just runs, in a tab. Its file is in the Files app from then on.
 - **Apps load from where they are published.** That's an app from a URL: the App Store, an install link, Open by URL, a share link, a file from another device.
   - It's read by HTTP Range, file by file, each checked against the bundle's signed list. Nothing is downloaded or stored whole.
   - "Installed" means it's in your apps, remembered with its URL and its own origin.
   - Updates are what its URL or feed serves, checked the same way, never older than a build that ran.
   - Offline, it opens once it has run on this device, with the files it read then. A file it never read says you're offline.
-  - Only a bundle with no URL (dragged, `appos push`, `alto.install`) or one signed without a file list is stored whole. Such an app moves to its URL, giving up the stored copy and keeping its data, as soon as it's installed or updated from one.
+  - Only a bundle with no URL (dragged, `appos push`, `alto.install`) is stored whole. Such an app moves to its URL, giving up the stored copy and keeping its data, as soon as it's installed or updated from one.
   - Saving apps whole for offline use is for desktop shells, later.
-- **Drag** a `.swbn` onto Alto to get the app. An unsigned `.wbn` works too: it is signed on this device and becomes an app of your own. From a URL: `/?install=<url-of-bundle>` (the URL must allow cross-origin requests).
+- **Drag** a `.wbn` onto Alto to get the app. An unsigned one works too: it is signed on this device and becomes an app of your own. From a URL: `/?install=<url-of-bundle>` (the URL must allow cross-origin requests).
 - **From another app**: `await alto.install(bundle)` hands Alto a signed bundle's bytes, an `ArrayBuffer` of up to 32 MB that the call takes over. Alto asks in its own prompt, "Install <name> from <app>?". Install and open installs it and opens it in a tab, and the call answers `{ name, did }`; Cancel rejects with CloudError `declined`. Unsigned bundles are refused (`unsigned`). The new app is like any other: its own sandbox, its own data. Bakeoff's Play installs an app an agent built this way.
 - **Delete** a file: right-click it, long-press it on a phone, or press Delete on it. One confirm, Cancel first.
   - A file you own on a host is deleted there, for everyone who has access. In the Alto cloud it goes to **Trash** for 30 days (Home's dock → Trash, or Files → the host → Trash: Restore, Delete forever, Empty Trash), then for good. On other hosts it goes now.

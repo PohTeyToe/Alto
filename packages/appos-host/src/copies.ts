@@ -234,7 +234,7 @@ export interface StageOptions {
 }
 
 /**
- * Checks an update for this page's copy of an app while it runs, as appOS checks its updates: `bundle`, a signed .swbn,
+ * Checks an update for this page's copy of an app while it runs, as appOS checks its updates: `bundle`, a signed .wbn,
  * must pass every install check (signatures, the DID's keys now, the origin) and be a higher build than the one the
  * copy holds. With `apply`, the copy stores it, and the app runs it from its next open. Rejects with the sandbox's
  * reason otherwise.

@@ -81,8 +81,8 @@ export interface DeployResult {
   code: string;
   /** alto.server's module, if any. */
   serverCode?: string;
-  /** The .swbn as uploaded, for serving by hash. */
-  swbn: Uint8Array;
+  /** The signed bundle as uploaded, for serving by hash. */
+  bundle: Uint8Array;
 }
 
 export class DeployError extends Error {
@@ -97,8 +97,8 @@ export class DeployError extends Error {
 
 
 /**
- * Verifies a signed bundle for deployment: integrity block and every
- * signature, alto.did === webBundleId, label(DID) and the DID's current
+ * Verifies a signed bundle for deployment: its head, every file and
+ * signature, alto.did, label(DID) and the DID's current
  * keys. The bundle must declare well-formed alto.actors or alto.server
  * whose main module exists (unless `frontendOnly`).
  *
@@ -125,7 +125,7 @@ export async function verifyDeploy(
   if (bytes.length > BUNDLE_MAX_BYTES) throw new DeployError("The bundle is over 32 MB: send it in parts.", "too-big", 413);
   let did: string;
   try {
-    did = parseSignedBundle(bytes).webBundleId;
+    did = parseSignedBundle(bytes).did;
   } catch (e) {
     throw new DeployError(e instanceof Error ? e.message : String(e), "unsigned");
   }
@@ -152,25 +152,18 @@ export async function verifyDeploy(
     const res = byPath.get(pathOfUrl(`/${main}`));
     return res?.status === 200 ? res.body : undefined;
   };
-  return { ...(await deployed(did, label, verified, async (main) => file(main)?.length, async (main) => file(main)!, now, frontendOnly)), swbn: bytes };
+  return { ...(await deployed(did, label, verified, async (main) => file(main)?.length, async (main) => file(main)!, now, frontendOnly)), bundle: bytes };
 }
 
-/** A big file's SHA-512 from byte `from` on, read as a stream: how a store hashes a bundle it never holds whole. */
-type HashFrom = (from: number) => Promise<Uint8Array>;
-
 /**
- * verifyDeploy for a bundle a store holds but never reads whole (one sent in parts): the same checks, by ranges. An
- * appOS bundle's files are each read and checked against its head's hashes (checkAllFiles). A .swbn's integrity block
- * must carry the signed file list (workers/dashboard/src/lib/swbn/range.ts), whose signatures cover the .wbn's SHA-512:
- * `hash` reads the stored bytes after the block once, as a stream, and they must hash to it, so what is stored is
- * byte for byte what was signed. The manifest and the backend's modules are then read by range, each checked against
- * the list.
+ * verifyDeploy for a bundle a store holds but never reads whole (one sent in parts): the same checks, by ranges. Its
+ * files are each read and checked against its head's hashes (checkAllFiles), so what is stored is byte for byte what
+ * was signed. The manifest and the backend's modules are then read by range, each checked against the head.
  */
 export async function verifyDeployRange(
   source: RangeSource,
-  hash: HashFrom,
   { fetcher, frontendOnly = false }: { fetcher?: (url: string) => Promise<Response>; frontendOnly?: boolean } = {},
-): Promise<Omit<DeployResult, "swbn">> {
+): Promise<Omit<DeployResult, "bundle">> {
   const now = Date.now();
   const { head, did, label } = await deployHead(source);
   const bundle = new RangeBundle(source, head);
@@ -181,13 +174,10 @@ export async function verifyDeployRange(
     const code = e instanceof VerifyError || e instanceof BundleRangeError ? e.code : ((e as { code?: string }).code ?? "verify");
     throw new DeployError(e instanceof Error ? e.message : String(e), code);
   }
-  // What is stored must be byte for byte what was signed: a .swbn's .wbn hashes to the SHA-512 its signatures cover, and
-  // each of an appOS bundle's files to the hash its head lists.
-  if (head.signed.app) {
-    await checkAllFiles(source, head).catch((e) => {
-      throw new DeployError(e instanceof Error ? e.message : String(e), "verify");
-    });
-  } else if (hex(await hash(head.base)) !== verified.bundleHash) throw new DeployError("These bytes are not the bundle its signature covers.", "verify");
+  // What is stored must be byte for byte what was signed: each file hashes to the hash its head lists.
+  await checkAllFiles(source, head).catch((e) => {
+    throw new DeployError(e instanceof Error ? e.message : String(e), "verify");
+  });
   const entry = (main: string) => {
     const e = head.list.files.get(`/${main}`);
     return e?.status === 200 ? e : undefined;
@@ -201,11 +191,11 @@ async function deployHead(source: RangeSource): Promise<{ head: RangeHead; did: 
   try {
     head = await readHead(source);
   } catch (e) {
-    // "short-head": the bytes end inside the integrity block (a sender of first bytes sends more).
-    const code = e instanceof BundleRangeError && e.code === "no-list" ? "no-list" : truncated(e) ? "short-head" : "unsigned";
+    // "short-head": the bytes end inside the head (a sender of first bytes sends more).
+    const code = truncated(e) ? "short-head" : "unsigned";
     throw new DeployError(e instanceof Error ? e.message : String(e), code);
   }
-  const did = head.signed.webBundleId;
+  const did = head.signed.did;
   try {
     return { head, did, label: await labelForId(did) };
   } catch {
@@ -215,8 +205,8 @@ async function deployHead(source: RangeSource): Promise<{ head: RangeHead; did: 
 
 /**
  * What a store checks before it takes a bundle's parts, from its first bytes: the head is signed by a key its DID
- * lists now. That is the upload's credential: without it nobody starts one. Answers the DID, the .wbn's hash and
- * the build the signed list names.
+ * lists now. That is the upload's credential: without it nobody starts one. Answers the DID, the build hash and
+ * the build the manifest names.
  *
  * A signed head is public once its build is, so where no sign-in stands behind the upload the sender also proves it
  * holds a key now: `proof`, a signature made for this upload (partsProof's text) by a key the DID lists. Anyone can
@@ -273,7 +263,7 @@ async function deployed(
   read: (main: string) => Promise<Uint8Array>,
   now: number,
   frontendOnly: boolean,
-): Promise<Omit<DeployResult, "swbn">> {
+): Promise<Omit<DeployResult, "bundle">> {
   const { manifest } = verified;
   if (manifest.backendError) throw new DeployError(manifest.backendError, "backend");
   if (!manifest.backend && !manifest.server && !frontendOnly) throw new DeployError("This app declares no alto.actors or alto.server.", "no-backend");

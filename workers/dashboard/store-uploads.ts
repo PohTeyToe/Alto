@@ -18,13 +18,13 @@ export interface Upload {
  * The Board before its did:web DID, which the catalog no longer lists: its last build, 0.0.14, still runs installed.
  * Remove on Jan 12, 2027, with boot-manifest.ts's fallback paths.
  */
-const UNLISTED = [{ id: "did:key:z6MktEmoxXEPsrSB5N5F9UiskX3i1iA623mS3u6818AcyUag", feed: "board/updates.json", bundle: "board/board.swbn" }];
+const UNLISTED = [{ id: "did:key:z6MktEmoxXEPsrSB5N5F9UiskX3i1iA623mS3u6818AcyUag", feed: "board/updates.json", bundle: "board/board.wbn" }];
 const LISTED = [...catalog.apps, ...UNLISTED].filter((a) => !/^[a-z]+:/i.test(a.feed));
 
 /**
  * An app this dashboard is the DID host of, by its folder: did:web:appos.assistant-ui.workers.dev:apps:<name>, whose
  * DID document is public/apps/<name>/did.json (`pnpm app:new` writes it). Its feed is <name>/updates.json and its
- * bundle <name>/<name>.swbn, listed in the catalog or not.
+ * bundle <name>/<name>.wbn, listed in the catalog or not.
  */
 const OWN_APP = /^did:web:appos\.assistant-ui\.workers\.dev:apps:([a-z0-9][a-z0-9-]{0,62})$/;
 
@@ -45,8 +45,9 @@ for (const app of LISTED) {
 /** The published app whose file is at this path, if any. */
 export function appFileAt(pathname: string): AppFile | undefined {
   const p = normalize(pathname);
-  // A listed app's bundle at .wbn too: the catalog names its .swbn, the address before appOS bundles (AUI-846).
-  const listed = files.get(p) ?? (p.endsWith(".wbn") ? files.get(`${p.slice(0, -".wbn".length)}.swbn`) : undefined);
+  // A listed app's bundle at .swbn too: the address before appOS bundles (AUI-846), in links and installs from before.
+  // Remove on Jan 12, 2027, with the build-number route (worker.ts buildHashes).
+  const listed = files.get(p) ?? (p.endsWith(".swbn") ? files.get(`${p.slice(0, -".swbn".length)}.wbn`) : undefined);
   if (listed) return listed;
   const m = /^(.*)\/([^/]+)$/.exec(p);
   if (!m) return undefined;
@@ -59,7 +60,7 @@ export function appFileAt(pathname: string): AppFile | undefined {
     did = `did:web:appos.assistant-ui.workers.dev:apps:${own}`;
   }
   if (name === "updates.json") return { did, kind: "feed", own };
-  // .wbn since appOS bundles (AUI-846); .swbn, the address before, stays for links and installs that name it.
+  // .swbn: the address before appOS bundles (AUI-846), as above.
   if (own && (name === `${own}.wbn` || name === `${own}.swbn`)) return { did, kind: "bundle", own };
   const build = /-(\d{1,9})\.s?wbn$/.exec(name);
   if (build) return { did, kind: "build", build: Number(build[1]), own };

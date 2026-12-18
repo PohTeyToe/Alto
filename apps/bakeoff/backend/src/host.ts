@@ -844,7 +844,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
         execute: ({ id, name, part, data }, { caller }) => commands.as(caller).addImage(id, name, part, data),
       }),
       add_app: tool({
-        description: `For a runner: a running convert or craft run's signed app bundle (.swbn), base64, in parts of at most ${LIMITS.appPart} characters, in order from part 0 (which replaces any before it). With the last part, app { name, did }.`,
+        description: `For a runner: a running convert or craft run's signed app bundle (.wbn), base64, in parts of at most ${LIMITS.appPart} characters, in order from part 0 (which replaces any before it). With the last part, app { name, did }.`,
         parameters: {
           type: "object",
           properties: {

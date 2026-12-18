@@ -116,8 +116,9 @@ with git, Node.js and npm, built by `node apps/code/linux/image.ts apps/code/lin
 (`apps/code/linux/image.ts`, Docker on an arm64 host) into `public/linux/`
 (gitignored) the way unkernel builds its own Alpine image. The kernel's worker
 reads it a 1 MiB Range request at a time, through the app's service worker,
-from either kind of bundle: a range-loaded one checks each read against its
-chunk table, and a whole one answers Range from the stored file. The build
+from either kind of bundle: a range-loaded one reads the image whole once,
+checks it against its hash and answers each read from it, and a whole one
+answers Range from the stored file. The build
 also writes `linux-packages.txt`, each package with its license and the
 aports commit it was built from, and `SOURCE.md` and `node apps/code/linux/source.ts apps/code/linux.json`
 take the GPL ones' source from it. What the guest changes outside `/workspace`
@@ -129,7 +130,7 @@ In the App Store, as "Code". Release: `pnpm app publish code`, signed with
 `~/.config/appos/keys/appos-code.pem` (nomOS secret `APPOS_CODE_KEY`).
 At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 `workers/dashboard/src/lib/swbn/parts.ts`) and opens read by Range: the image is
-never downloaded whole, only the 1 MiB chunks the guest reads. Build the
+downloaded whole the first time the guest reads it, then kept on the device. Build the
 workbench (`node apps/code/workbench/build.ts`) and the image (`node apps/code/linux/image.ts apps/code/linux.json`)
 first; both are gitignored, and the publish packs what is there. A site's
 embed (`@assistant-ui/appos-host`) and the local dev relay (`appos push`,
@@ -267,7 +268,7 @@ APPOS_CODE_LOCAL=1 APPOS_CODE_DID=<that did:key> pnpm exec vite build -c apps/co
 node scripts/appos.mjs sign apps/code --key ~/.config/appos/keys/code-local.pem --no-build
 ```
 
-and drop `apps/code.swbn` on a dev dashboard (`pnpm dev`, `pnpm sandbox`). A bundle installed whole like this
+and drop `apps/code.wbn` on a dev dashboard (`pnpm dev`, `pnpm sandbox`). A bundle installed whole like this
 has no companion origin (`workers/sandbox/src/frame-policy.md`), so its extension host doesn't start: extensions
 run only when the bundle is served from a URL.
 

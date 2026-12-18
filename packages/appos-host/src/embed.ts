@@ -10,10 +10,9 @@
 // A signed bundle at an https URL loads as appOS loads the apps their host
 // serves (workers/dashboard/src/lib/read-hosted.ts): this page reads its head and small files
 // from one stream, seeking by Range when needed. The sandbox reads the rest
-// from the same URL, file by file, each checked against its signed file list.
+// from the same URL, file by file, each checked against its signed head.
 // A bundle given as bytes, an unsigned one, or one whose host doesn't let
-// the sandbox read it (CORS) goes whole, as before; one signed without a
-// file list is refused (appos resign adds one). A host without Range
+// the sandbox read it (CORS) goes whole, as before. A host without Range
 // answers the whole file to each read: it works, slowly, and nothing is
 // stored whole.
 //
@@ -66,7 +65,7 @@ export interface PermissionRequest {
 
 export interface EmbedOptions {
   /**
-   * The bundle: a signed .swbn (a URL or its bytes), or an unsigned .wbn at
+   * The bundle: a signed .wbn (a URL or its bytes), or an unsigned .wbn at
    * a URL on this page's own origin, https or http on localhost, *.localhost or 127.0.0.1.
    */
   src: string | URL | ArrayBuffer | Uint8Array | RemoteSrc;
@@ -158,14 +157,14 @@ export interface Embed {
 }
 
 /**
- * Checks an update for this page's copy of the app at `src` (a signed .swbn, its URL or bytes) while the app runs, as
+ * Checks an update for this page's copy of the app at `src` (a signed .wbn, its URL or bytes) while the app runs, as
  * appOS checks its updates: every install check (signatures, the DID's keys now, the origin), and a higher build than
  * the copy holds. With `apply`, the copy stores it, and the app runs it from its next open. Rejects with the
  * sandbox's reason otherwise.
  */
 export async function stageApp(src: string | URL | ArrayBuffer | Uint8Array, options: StageOptions = {}): Promise<{ version: string; build?: number; applied: boolean }> {
   const bundle = await loadBundle(src);
-  if (!bundle.signed) throw new EmbedError("unsigned", "Only a signed bundle (.swbn) is an update.");
+  if (!bundle.signed) throw new EmbedError("unsigned", "Only a signed bundle is an update.");
   return stageBundle(bundle.id, bundle.bytes, options);
 }
 

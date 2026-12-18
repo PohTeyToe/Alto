@@ -47,11 +47,11 @@ export { BUNDLE_HASH, bytesHash, innerBundle, signBundle, webCryptoSigner, type 
 import { parseSignedBundle } from "../../workers/dashboard/src/lib/swbn/integrity";
 
 /**
- * The DID a signed bundle says it is (its webBundleId), not yet verified: what a host looks up the app's newest kept build
+ * The DID a signed bundle says it is (its manifest's alto.did), not yet verified: what a host looks up the app's newest kept build
  * by before verifyDeploy checks the bundle over it (a bundle an agent sends).
  * Throws for bytes that aren't a signed bundle.
  */
-export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).webBundleId;
+export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).did;
 export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/digest";
 export { packFiles } from "../../workers/dashboard/src/lib/pack";
 

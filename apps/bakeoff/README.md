@@ -116,4 +116,4 @@ host (its memory, its tables, its locks) past the limits above. Before Alto Clou
 runner in a microVM (Firecracker or Kata Containers, say), with a kernel of its own.
 
 In the App Store. Release: `pnpm app publish bakeoff` (key `~/.config/appos/keys/appos-bakeoff.pem`) uploads it.
-Install: `https://appos.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`.
+Install: `https://appos.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.wbn`.

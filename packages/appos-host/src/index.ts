@@ -2,7 +2,7 @@
 // it provides services (AI today) and sets default permissions; the app runs
 // unchanged, in appOS's sandbox, on its own origin.
 //
-//   embedApp(iframe, { src: "/apps/assistant.swbn", services: { ai: aiGateway({ url: "/api/ai" }) }, permissions: { ai: "granted" } });
+//   embedApp(iframe, { src: "/apps/assistant.wbn", services: { ai: aiGateway({ url: "/api/ai" }) }, permissions: { ai: "granted" } });
 //
 // No React here: <AppOSApp> is appos-host/react. The backend end of aiGateway
 // is appos-host/server. README.md has the design and the security model.

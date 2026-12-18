@@ -8,7 +8,7 @@
  *   appos host apps <host>      the apps the host keeps a build of (apps:list)
  *   appos host new <host> <app> [--class <Class>]
  *                               a new file of the app (files:create): an app the host keeps, by its DID or name, or an
- *                               app's signed bundle (a .swbn URL, an install link, or a file), which goes to the host
+ *                               app's signed bundle (a .wbn URL, an install link, or a file), which goes to the host
  *                               first, so a file can be made of an app the host has never run
  *   appos host push <host> <bundle>
  *                               a newer build of an app (files:create, the same POST bundles `new` sends first): a signed
@@ -102,13 +102,13 @@ async function hostApps(host: string): Promise<HostApp[]> {
 export function bundleSource(app: string): { url: string } | { file: string } | undefined {
   if (/^https?:\/\//i.test(app)) {
     const url = new URL(app);
-    // appOS's install link (…/?install=/apps/x/x.swbn) names the bundle on its own origin.
+    // appOS's install link (…/?install=/apps/x/x.wbn) names the bundle on its own origin.
     const named = url.searchParams.get("install");
     return { url: named ? new URL(named, url.origin).href : url.href };
   }
-  // A bundle file: a .swbn, or a regular file named as a path (./bakeoff); a bare word (bakeoff) is an app's name, even
+  // A bundle file: a .wbn, or a regular file named as a path (./bakeoff); a bare word (bakeoff) is an app's name, even
   // where a folder or file of that name is here.
-  if (app.endsWith(".swbn") || (/[\\/]/.test(app) && existsSync(app) && statSync(app).isFile())) return { file: app };
+  if (app.endsWith(".wbn") || (/[\\/]/.test(app) && existsSync(app) && statSync(app).isFile())) return { file: app };
   return undefined;
 }
 
@@ -141,7 +141,7 @@ async function newFile(host: string, app: string, options: { className?: string 
       throw new Usage(
         matches.length
           ? `Several apps on ${host} are called ${app}: name it by its DID (appos host apps ${host}).`
-          : `${host} keeps no app called ${app}. Give its bundle instead (a .swbn URL, an install link or a file), and the host gets it first.`,
+          : `${host} keeps no app called ${app}. Give its bundle instead (a .wbn URL, an install link or a file), and the host gets it first.`,
       );
     did = matches[0]!.did;
   }
@@ -149,7 +149,7 @@ async function newFile(host: string, app: string, options: { className?: string 
   try {
     made = (await call(host, "POST", "/files", JSON.stringify({ app: did, ...(options.className && { className: options.className }), ...(hash && { hash }) }), { "content-type": "application/json" })) as Omit<Made, "link">;
   } catch (error) {
-    if (error instanceof Refused && error.code === "bundle-unknown") throw new Usage(`${host} has no build of ${did}. Give its bundle instead (a .swbn URL, an install link or a file).`);
+    if (error instanceof Refused && error.code === "bundle-unknown") throw new Usage(`${host} has no build of ${did}. Give its bundle instead (a .wbn URL, an install link or a file).`);
     throw error;
   }
   return { ...made, link: `${siteOf().replace(/\/+$/, "")}/apps/${made.id}` };
@@ -160,10 +160,10 @@ export const HOST_HELP = `  appos host login <host>         Sign this machine's 
   appos host apps <host> [--json] The apps the host keeps a build of.
   appos host new <host> <app> [--class <Class>] [--json]
                                   A new file of the app on the host, and its link in appOS. <app> is one the host keeps
-                                  (its DID or name), or the app's signed bundle (a .swbn URL, an install link or a
+                                  (its DID or name), or the app's signed bundle (a .wbn URL, an install link or a
                                   file), which goes to the host first.
   appos host push <host> <bundle> [--json]
-                                  Send a newer build of an app to the host (a .swbn URL, an install link or a file),
+                                  Send a newer build of an app to the host (a .wbn URL, an install link or a file),
                                   making no file: its files there move to it when appOS opens them.
   appos host logout <host>        End the host sign-in there and forget it here.
   appos hosts                     The hosts this machine has a host sign-in for.`;
@@ -205,7 +205,7 @@ export async function hostCommand(command: "host" | "hosts", argv: string[], io:
     }
     case "new": {
       const host = hostOrigin(args[0]);
-      if (!args[1]) throw new Usage("Usage: appos host new <host> <app> [--class <Class>]: the app by its DID or name, or its bundle (a .swbn URL, an install link or a file).");
+      if (!args[1]) throw new Usage("Usage: appos host new <host> <app> [--class <Class>]: the app by its DID or name, or its bundle (a .wbn URL, an install link or a file).");
       if (has(parsed, "class") && !flag(parsed, "class")) throw new Usage("--class takes a value.");
       const className = flag(parsed, "class");
       const made = await newFile(host, args[1], { ...(className && { className }) });
@@ -215,7 +215,7 @@ export async function hostCommand(command: "host" | "hosts", argv: string[], io:
     case "push": {
       const host = hostOrigin(args[0]);
       const source = args[1] ? bundleSource(args[1]) : undefined;
-      if (!source) throw new Usage("Usage: appos host push <host> <bundle>: the app's signed bundle (a .swbn URL, an install link or a file).");
+      if (!source) throw new Usage("Usage: appos host push <host> <bundle>: the app's signed bundle (a .wbn URL, an install link or a file).");
       const kept = (await call(host, "POST", "/bundles", (await readBundle(source)) as BodyInit, { "content-type": "application/webbundle" })) as { did: string; hash: string };
       io.out(json ? JSON.stringify(kept) : `${host} keeps ${kept.did}'s build ${kept.hash.slice(0, 12)}.`);
       return 0;

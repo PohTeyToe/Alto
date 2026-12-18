@@ -180,7 +180,7 @@ export async function createApposd(options: ApposdOptions) {
     ...(f.home ? { home: true as const } : {}),
     updated: fileMinute(f.updated),
   });
-  const bundleUrl = (hash: string) => `${origin}/apps/${hash}.swbn`;
+  const bundleUrl = (hash: string) => `${origin}/apps/${hash}.wbn`;
   const hostName = new URL(origin).host;
 
   /**
@@ -433,7 +433,7 @@ export async function createApposd(options: ApposdOptions) {
     if (head === "bundles" && segments.length === 2 && method === "PUT") {
       const hash = segments[1]!;
       if (!BUNDLE_HASH.test(hash))
-        return fail(400, "bad-hash", "A bundle's hash is its build hash (64 hex digits), or a .swbn's SHA-512 (128).");
+        return fail(400, "bad-hash", "A bundle's hash is its build hash (64 hex digits).");
       const bytes = await readBytes(request, MAX_BUNDLE_BYTES);
       if (!bytes) return fail(413, "too-big", `A bundle is at most ${MAX_BUNDLE_BYTES / 1024 / 1024} MB.`);
       try {
@@ -483,11 +483,10 @@ export async function createApposd(options: ApposdOptions) {
   for (const path of ["/.well-known/openid-configuration", "/.well-known/jwks.json", "/dbat/*"])
     http.all(path, async (c) => (await appTokens.route(c.req.raw)) ?? fail(404, "not-found", "Not a route of this host."));
   http.all(`${APP_API}/*`, (c) => door(c.req.raw));
-  // A kept build, by its hash: the `bundle` (and, for an app with no update feed, the `src`) GET /files names. Either
-  // format is served as .swbn, the path the shell takes as a signed bundle (files.ts bundlePath); it reads the bytes. A
-  // .wbn at the same hash is the same build (the format since AUI-846).
+  // A kept build, by its hash: the `bundle` (and, for an app with no update feed, the `src`) GET /files names, at the
+  // path the shell takes as a signed bundle (files.ts bundlePath).
   http.get("/apps/:file", async (c) => {
-    const m = /^(.+)\.s?wbn$/.exec(c.req.param("file"));
+    const m = /^(.+)\.wbn$/.exec(c.req.param("file"));
     if (!m || !BUNDLE_HASH.test(m[1]!) || !keptBuild({ store, dataDir }, m[1]!)) return fail(404, "no-bundle", "No such build here.");
     const bundle = await openAsBlob(bundlePath(dataDir, m[1]!));
     const headers = new Headers({ ...cors(), "content-type": "application/webbundle" });

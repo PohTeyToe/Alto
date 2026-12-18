@@ -1408,9 +1408,6 @@ importers:
       vite:
         specifier: ^8.0.0
         version: 8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
-      wbn:
-        specifier: 0.0.10
-        version: 0.0.10
     devDependencies:
       statewire:
         specifier: 0.38.0

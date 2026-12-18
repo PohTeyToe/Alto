@@ -1,19 +1,16 @@
 // Signing a build through Mint from the machine that has it (workers/cloud/mint.ts mintSign, mintSignParts): `mint sign`
 // (cli/mint.ts) and `pnpm app publish` (scripts/app-publish.mjs). And a server secrets upload's payload (mintSignSecrets):
 // `appos secrets` without --key (packages/appos-cli/dev/commands.mjs). A build up to WHOLE_MAX goes in one request and comes
-// back signed. A bigger one goes in parts: its signed file list (built here, range.ts buildFileList), then the .wbn
-// 16 MB at a time; Mint hashes it as a stream, signs the integrity block alone and answers it, and the .swbn is put
-// together here. Either way the answer carries the App Store upload's proof for it (5 minutes).
+// back signed. A bigger one goes in parts, unsigned, 16 MB at a time; Mint checks every file against its hash, signs
+// the build hash and answers the signature, which goes in the bundle here (sections.ts withSignatures). Either way the answer carries the App Store upload's proof for it (5 minutes).
 //
 // The sign-in is the appOS CLI's device login (packages/appos-cli/src/auth.ts), or MINT_TOKEN, an accounts access
 // token (a CI job's).
 import { deviceHeaders } from "../../../packages/appos-cli/src/auth.ts";
-import { encodeCbor } from "../../../workers/dashboard/src/lib/swbn/cbor.ts";
-import { sha512 } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
-import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { innerBundle, toAppBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { withSignatures } from "../../../workers/dashboard/src/lib/swbn/sections.ts";
 import { fromBase64 } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { readManifest } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
-import { buildFileList } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 
 export const MINT_HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
 /** The biggest build signed in one request: the cloud's MAX_DEPLOY_BYTES (workers/cloud/mint-core.ts). */
@@ -36,9 +33,9 @@ export class MintRefused extends Error {
 }
 
 export interface MintSigned {
-  swbn: Uint8Array;
+  bundle: Uint8Array;
   did: string;
-  /** The .wbn's SHA-512, hex. */
+  /** The build hash, hex. */
   hash: string;
   /** at=&sig=: what the App Store upload takes (scripts/app-store.mjs upload). */
   proof: string;
@@ -71,26 +68,26 @@ async function send(host: string, path: string, init: RequestInit): Promise<Resp
   return res;
 }
 
-/** Signs `bytes` (a .wbn, or a .swbn's contents) as the app its manifest names, with the key Mint holds for it. */
+/** Signs `bytes` (a .wbn, signed or not) as the app its manifest names, with the key Mint holds for it. */
 export async function signWithMint(bytes: Uint8Array, host = MINT_HOST): Promise<MintSigned> {
-  const wbn = innerBundle(bytes);
-  if (wbn.length <= WHOLE_MAX) {
-    const res = await send(host, "sign", { method: "POST", headers: { "content-type": "application/octet-stream" }, body: wbn as BodyInit });
+  if (bytes.length <= WHOLE_MAX) {
+    const res = await send(host, "sign", { method: "POST", headers: { "content-type": "application/octet-stream" }, body: innerBundle(bytes) as BodyInit });
     const h = res.headers;
-    return { swbn: new Uint8Array(await res.arrayBuffer()), did: h.get("x-appos-did")!, hash: h.get("x-appos-bundle-hash")!, proof: h.get("x-appos-upload-proof")! };
+    return { bundle: new Uint8Array(await res.arrayBuffer()), did: h.get("x-appos-did")!, hash: h.get("x-appos-bundle-hash")!, proof: h.get("x-appos-upload-proof")! };
   }
-  const did = readManifest(wbn).did;
+  // In parts: the unsigned appOS bundle Mint signs, named in its manifest (Mint can't write it in parts).
+  const unsigned = toAppBundle(bytes);
+  const did = readManifest(unsigned).did;
   if (!did) throw new MintRefused("The bundle's manifest names no app (alto.did): Mint signs as the app its manifest names.", 400);
-  const list = await buildFileList(wbn, await sha512(wbn));
   const q = `did=${encodeURIComponent(did)}`;
-  const begun = (await (await send(host, `sign-parts?${q}&size=${wbn.length}`, { method: "POST", body: encodeCbor(list) as BodyInit })).json()) as { id: string; partBytes: number; parts: number };
+  const begun = (await (await send(host, `sign-parts?${q}&size=${unsigned.length}`, { method: "POST" })).json()) as { id: string; partBytes: number; parts: number };
   const etags: string[] = [];
   for (let i = 0; i < begun.parts; i += AT_ONCE) {
     const batch = Array.from({ length: Math.min(AT_ONCE, begun.parts - i) }, (_, j) => i + j);
     etags.push(
       ...(await Promise.all(
         batch.map(async (n) => {
-          const part = wbn.subarray(n * begun.partBytes, Math.min(wbn.length, (n + 1) * begun.partBytes));
+          const part = unsigned.subarray(n * begun.partBytes, Math.min(unsigned.length, (n + 1) * begun.partBytes));
           const res = await send(host, `sign-parts?${q}&id=${begun.id}&part=${n + 1}`, { method: "PUT", body: part as BodyInit });
           return ((await res.json()) as { etag: string }).etag;
         }),
@@ -99,15 +96,12 @@ export async function signWithMint(bytes: Uint8Array, host = MINT_HOST): Promise
   }
   const end = (await (await send(host, `sign-parts?${q}&id=${begun.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ etags }) })).json()) as {
     did: string;
-    block: string;
+    signature: [string, string];
     hash: string;
     proof: string;
   };
-  const block = fromBase64(end.block);
-  const swbn = new Uint8Array(block.length + wbn.length);
-  swbn.set(block);
-  swbn.set(wbn, block.length);
-  return { swbn, did: end.did, hash: end.hash, proof: end.proof };
+  const bundle = withSignatures(unsigned, [[end.signature[0], fromBase64(end.signature[1])]]);
+  return { bundle, did: end.did, hash: end.hash, proof: end.proof };
 }
 
 /**
