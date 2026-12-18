@@ -1,7 +1,8 @@
-// A copy of assistant-ui/board packages/cli/src/config.ts at a0879156d4fa836e728116f343de559577b61f97: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/config.ts at 5d2e40507a61a6cdcefe5306563f204625228029: change it there, then pnpm -C packages/cli sync:board.
 /**
  * What the client keeps on this machine, under `~/.config/board` (`BOARD_CONFIG_DIR` moves it); the Alto CLI's under
- * `~/.config/appos` (`ALTO_CONFIG_DIR`, edition.ts), which its first command copies from `~/.config/board`:
+ * `~/.config/alto` (`ALTO_CONFIG_DIR`, edition.ts; `~/.config/appos` before the Alto rename), which its first command
+ * copies from `~/.config/board`:
  * - `boards.json`: the boards attached here, prefix → actor URL (its CLI URL, by its id: a rename or a move of its file
  *   doesn't change it; never its address, address.ts). The client's own list; no board stores another's address.
  * - `positions/`: how far each agent has read each board's events lane, a file each. The client owns its position.
@@ -29,8 +30,15 @@ import { alto } from "./edition.ts";
 import type { HookFields } from "./hooks.ts";
 import type { Harness } from "./protocol.ts";
 
-export const configDir = () =>
-  (alto() ? process.env.ALTO_CONFIG_DIR : process.env.BOARD_CONFIG_DIR) ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), alto() ? "appos" : "board");
+export const configDir = () => {
+  const given = alto() ? process.env.ALTO_CONFIG_DIR : process.env.BOARD_CONFIG_DIR;
+  if (given) return given;
+  const home = process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
+  if (!alto()) return join(home, "board");
+  // The Alto CLI's folder was ~/.config/appos before the Alto rename: kept while it is there and ~/.config/alto isn't
+  // (the Alto CLI's first command moves it, leaving a link at the old path).
+  return existsSync(join(home, "alto")) || !existsSync(join(home, "appos")) ? join(home, "alto") : join(home, "appos");
+};
 
 export function readJson<T>(file: string, fallback: T): T {
   try {

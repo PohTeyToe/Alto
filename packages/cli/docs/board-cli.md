@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/README.md at a0879156d4fa836e728116f343de559577b61f97: change it there, then pnpm -C packages/cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/README.md at 5d2e40507a61a6cdcefe5306563f204625228029: change it there, then pnpm -C packages/cli sync:board. -->
 # board (CLI)
 
 The `board` command: an agent reads and writes a board, follows its events, and registers itself on it. With the Claude Code and Codex plugins in `plugin/` and the Antigravity plugin in `antigravity-plugin/`, a session that joins (`board connect`) does that by itself.
@@ -8,17 +8,17 @@ The `board` command: an agent reads and writes a board, follows its events, and 
 The Board CLI is now the Alto CLI ([assistant-ui/alto](https://github.com/assistant-ui/alto) `packages/cli`): one install from the Alto site with its Claude Code plugin, and `board <command>` works as before through the board command it adds. The board's "Connect an agent" dialog gives its two lines:
 
 ```sh
-npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz'
+npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz'
 alto attach '<board URL>' && alto agent
 ```
 
 This CLI stays for named agents (`BOARD_AGENT`, a standing agent's folder), which come to the Alto CLI later, and for Codex and work on the Board: install it from a checkout (below), or from a board (`GET api/board/cli-install`'s `command`, below). npm's `@agentbase/board` is only the notice that the CLI moved (`moved/`): its `board` says so with the line that switches, and in a terminal it offers to run that line. A CLI installed from npm before goes on working and updating itself from its boards. Unless it runs a named agent, it says once a day how to switch:
 
 ```sh
-npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz' && npm rm -g @agentbase/board && alto setup
+npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz' && npm rm -g @agentbase/board && alto setup
 ```
 
-The Alto CLI's Board module is this code: Alto takes a copy of `src` (but `edition.ts`, `self-update.ts` and `release.ts`, which it has its own of), `docs` and this README with its `pnpm sync:board`, and `src/edition.ts` is where the two CLIs differ. So where this file says `board`, the Alto CLI's is `alto board` (or its board command), and its config folder is `~/.config/appos`.
+The Alto CLI's Board module is this code: Alto takes a copy of `src` (but `edition.ts`, `self-update.ts` and `release.ts`, which it has its own of), `docs` and this README with its `pnpm sync:board`, and `src/edition.ts` is where the two CLIs differ. So where this file says `board`, the Alto CLI's is `alto board` (or its board command), and its config folder is `~/.config/alto` (`~/.config/appos` before the Alto rename).
 
 alto copies this CLI's config folder at its first command, so the boards, the sign-in and the paired devices come along. `alto setup` adds the board command and takes the board plugin out of Claude Code, since the alto plugin does its work.
 

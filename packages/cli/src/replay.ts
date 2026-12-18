@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/replay.ts at a0879156d4fa836e728116f343de559577b61f97: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/replay.ts at 5d2e40507a61a6cdcefe5306563f204625228029: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Restarts and catch-up (assistant-ui/alto packages/cli, "Restarts and catch-up"; the Alto CLI only, edition.ts). A restart is a session's stream starting again
  * after it stopped (a resumed session, the CLI or Claude Code crashing, the machine sleeping), and every restart
@@ -101,8 +101,8 @@ const pruneIn = (dir: string, keptMs: number, now: number) => {
 };
 const pruneLogs = (now: number) => pruneIn(logDir(), LOGS_KEPT_MS, now);
 
-/** Where recaps go: `~/.cache/appos/recaps` (XDG_CACHE_HOME moves it). */
-const recapDir = (env: NodeJS.ProcessEnv = process.env) => join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "appos", "recaps");
+/** Where recaps go: `~/.cache/alto/recaps` (XDG_CACHE_HOME moves it; `~/.cache/appos` before the Alto rename). */
+const recapDir = (env: NodeJS.ProcessEnv = process.env) => join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "alto", "recaps");
 
 /** A recap's one line, in place of the events it holds. */
 export const recapLine = (downMs: number, count: number, path: string) =>
