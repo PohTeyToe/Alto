@@ -762,7 +762,8 @@ function makeAppos(state) {
     /**
      * Blob storage: this LiveWorker's files (what doesn't belong in its SQLite). Keys are the LiveWorker's own names
      * (letters, digits, . _ -, up to 128). A put is at most 1 MB; larger files are appended part by part, up to
-     * 1 GB a blob. get() answers { key, size, type, body } with body a ReadableStream, or null. list({ after?, limit? })
+     * 1 GB a blob. get() answers { key, size, type, body } or null. Its stream stops at the parts present at open
+     * and errors if a replacement or deletion takes a part it still needs. list({ after?, limit? })
      * answers a page of up to 1,000, oldest first; pass its last blob as after for the next. Undefined on a host without
      * blob storage.
      */
@@ -781,15 +782,18 @@ function makeAppos(state) {
           if (!buf) throw new Error("blobs.put(key, bytes): bytes is an ArrayBuffer or a Uint8Array.");
           return p.blobPut(key, buf, options ?? {});
         },
-        head: (key) => p.blobHead(key),
+        head: async (key) => (typeof key === "string" ? p.blobHead(key) : null),
         async get(key) {
-          const info = await p.blobHead(key);
-          if (!info) return null;
+          if (typeof key !== "string") return null;
+          const opened = await p.blobHead({ read: key });
+          if (!opened) return null;
+          const { version, ...info } = opened;
+          const read = { read: key, version };
           let n = 0;
           const body = new ReadableStream({
             async pull(controller) {
               if (n >= info.parts) return controller.close();
-              const part = await p.blobPart(key, n++);
+              const part = await p.blobPart(read, n++);
               if (!part) return controller.close();
               controller.enqueue(new Uint8Array(part));
             },

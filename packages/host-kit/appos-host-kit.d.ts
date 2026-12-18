@@ -623,6 +623,7 @@ export declare class Blobs {
   /** The owner's answer, from the host's `_storage` route: throws BlobError "host-limit" past `most`; nothing is deleted. */
   setRoom(bytes: number): BlobRoom;
   put(key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }): Promise<BlobInfo>;
+  /** Kit 36: forward the key from blobHead and blobPart unchanged. For a stream it carries the version Blobs checks. */
   head(key: unknown): BlobInfo | null;
   part(key: unknown, n: unknown): Promise<Uint8Array | null>;
   delete(key: unknown): Promise<boolean>;

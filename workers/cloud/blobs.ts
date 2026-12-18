@@ -99,6 +99,12 @@ export class BlobError extends Error {
 /** Where a replace puts a first part when the blob's is at <key>/0. */
 const BESIDE = "0b";
 
+// Hosts forward only blobHead(key) and blobPart(key, n). A stream carries its version in the key argument
+// so it survives both hops. Ordinary keys are always strings.
+function isBlobRead(key: unknown): key is { read: string; version?: unknown } {
+  return typeof key === "object" && key !== null && "read" in key && typeof key.read === "string";
+}
+
 export class Blobs {
   readonly #exec: BlobExec;
   readonly #objects: BlobObjects;
@@ -152,6 +158,10 @@ export class Blobs {
    * each LiveWorker one Blobs, as #serial needs too.
    */
   #held = { bytes: 0, count: 0 };
+
+  // One version per opened key, shared by all its readers. Part names are reused and two replacements can have
+  // the same millisecond. Forget the version only after a replacement or deletion commits. An append keeps it.
+  #versions = new Map<string, string>();
 
   /** The room this LiveWorker has now: its owner's grant, within what the host gives today, or the base. */
   room(): BlobRoom {
@@ -327,6 +337,7 @@ export class Blobs {
         this.#exec(`INSERT INTO blobs (key, size, type, parts, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET size = excluded.size, type = excluded.type, parts = excluded.parts, at = excluded.at`, key, size, type, part + 1, at);
         this.#exec(`DELETE FROM blob_trash WHERE name = ?`, name);
       });
+      if (!base) this.#versions.delete(key);
       return { key, size, type, parts: part + 1, at };
     } finally {
       this.#held.bytes -= hold.bytes;
@@ -334,12 +345,37 @@ export class Blobs {
     }
   }
 
-  head(key: unknown): BlobInfo | null {
-    return typeof key === "string" ? this.#row(key) : null;
+  head(key: unknown): (BlobInfo & { version?: string }) | null {
+    if (typeof key === "string") return this.#row(key);
+    if (!isBlobRead(key)) return null;
+    const info = this.#row(key.read);
+    if (!info) return null;
+    let version = this.#versions.get(info.key);
+    if (!version) {
+      version = crypto.randomUUID();
+      this.#versions.set(info.key, version);
+    }
+    return { ...info, version };
+  }
+
+  #checkVersion(key: string, version: unknown) {
+    if (typeof version !== "string" || this.#versions.get(key) !== version) {
+      throw new Error("The attachment changed during the read. Open it again.");
+    }
   }
 
   /** One part's bytes (0 is the first); null past the last, or for no such blob. */
   async part(key: unknown, n: unknown): Promise<Uint8Array | null> {
+    if (!isBlobRead(key)) return this.#part(key, n);
+    const { read, version } = key;
+    this.#checkVersion(read, version);
+    const bytes = await this.#part(read, n);
+    // A replacement can reuse the name while the object store is reading it.
+    this.#checkVersion(read, version);
+    return bytes;
+  }
+
+  async #part(key: unknown, n: unknown): Promise<Uint8Array | null> {
     if (typeof key !== "string" || typeof n !== "number" || !Number.isInteger(n) || n < 0) return null;
     if (!this.#row(key)) return null;
     await this.#ready();
@@ -365,6 +401,7 @@ export class Blobs {
       this.#exec(`DELETE FROM blobs WHERE key = ?`, key);
       this.#addToTotals(-info.size, -1);
     });
+    this.#versions.delete(key);
     return true;
   }
 
@@ -420,6 +457,7 @@ export class Blobs {
       this.#exec(`UPDATE blob_totals SET bytes = 0, count = 0`);
       this.#exec(`DELETE FROM blob_room`);
     });
+    this.#versions.clear();
     await this.#drop(names);
   }
 }

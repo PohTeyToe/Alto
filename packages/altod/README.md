@@ -120,6 +120,10 @@ committed the index that names the new one. If the write fails, the old attachme
 Parts no index row names (left by a failed write or delete) are listed in `blob_trash` and deleted on the next write
 to that key or when the file reopens; they take disk space but don't count against quota.
 
+An attachment stream reads only the parts present when `blobs.get(key)` opened it. Later appends appear on the
+next read. If you replace or delete the attachment while the stream still needs parts, the read fails. Call
+`blobs.get(key)` again to read the current attachment.
+
 **Back up and restore each file's `host.sqlite` and `blobs/` together with apposd stopped.**
 
 When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
