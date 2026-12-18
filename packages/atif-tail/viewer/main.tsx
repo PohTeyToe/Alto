@@ -146,13 +146,11 @@ function App() {
     if (live.current.hidden > 0 && live.current.loaded && !before.current) showEarlier();
   };
   const nearTop = (el: HTMLDivElement) => el.scrollTop < LOAD_EARLIER_AT && !atEnd.current;
-  const [atTop, setAtTop] = useState(false);
   useEffect(() => {
     const el = scroller();
     if (!el) return;
     const onScroll = () => {
       atEnd.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 80;
-      setAtTop(el.scrollTop < LOAD_EARLIER_AT);
       if (nearTop(el)) loadEarlier();
     };
     el.addEventListener("scroll", onScroll, { passive: true });
@@ -173,6 +171,9 @@ function App() {
       el.scrollTop = el.scrollHeight;
       // Too short to scroll up through: the earlier chunks load until it isn't, or until the start.
       if (el.scrollHeight - el.clientHeight < LOAD_EARLIER_AT) loadEarlier();
+    } else if (nearTop(el)) {
+      // Reached the top while chunks were still on their way (a reconnect): no scroll comes to ask again.
+      loadEarlier();
     }
   }, [view]);
 
@@ -195,14 +196,6 @@ function App() {
           <p role="status" className="bg-background/90 text-muted-foreground pointer-events-none absolute inset-x-0 top-0 z-10 py-1.5 text-center text-xs">
             Loading earlier steps…
           </p>
-        )}
-        {/* At the top with earlier steps left: a way to ask for them by hand too. */}
-        {view && loaded && hidden > 0 && atTop && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center py-1.5">
-            <button type="button" onClick={showEarlier} className="bg-background/90 text-muted-foreground hover:text-foreground border-border pointer-events-auto rounded-full border px-2.5 py-0.5 text-xs">
-              Show earlier
-            </button>
-          </div>
         )}
         {view ? <AtifTranscript document={view} className="flex-1" onFallback={reportFallback} /> : <p className="text-muted-foreground p-4 text-sm">{connected ? "Reading the session…" : "Connecting…"}</p>}
       </div>
