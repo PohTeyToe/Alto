@@ -14,9 +14,9 @@ memory. Claude runs through Alto's AI capability, on the person's own
 Anthropic key and within the app's spend limit. `vendor/` is pr-summary's core and review block
 views: copied at c9f59e2, with its sanitizer from 6972a26 (pr-summary #6), and changed here since pr-summary was archived. Store-only, so its DID is a did:key and its feed is
 on Alto (`https://appos.assistant-ui.workers.dev/apps/prsummary/updates.json`),
-which members fetch signed in. Release: `pnpm app publish prsummary` (key
-`~/.config/appos/keys/appos-prsummary.pem`, nomOS secret
-`APPOS_PRSUMMARY_KEY`) uploads it to the App Store.
+which members fetch signed in. Release: `pnpm app publish prsummary` has Mint sign it with the did:key
+it holds for the app (`--local-key`: the Mac's `~/.config/appos/keys/appos-prsummary.pem`, nomOS secret
+`APPOS_PRSUMMARY_KEY`) and uploads it to the App Store.
 
 Each summary is kept as a `Saved` (`src/saved.ts`):
 

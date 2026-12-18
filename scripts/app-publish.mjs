@@ -126,8 +126,8 @@ try {
       signed = await signWithMint(readFileSync(join(out, "app.wbn")));
     } catch (e) {
       if (e instanceof SignedOut) throw new Error(`app publish ${name}: not signed in to appOS for Mint. Run: node apps/mint/cli/mint.ts login (or publish with --local-key).`);
-      // The automatic release (--changed runs --if-changed) leaves an app whose key Mint doesn't hold (Draw: its key is
-      // Simon's; Riff and PR Summaries: did:keys kept on one Mac): it is published by hand, --local-key.
+      // The automatic release (--changed runs --if-changed) leaves an app whose key Mint doesn't hold (every app here has
+      // one in Mint since Dec 17): it is published by hand, --local-key.
       if (e instanceof MintRefused && e.code === "not-held" && args.includes("--if-changed")) {
         skipped = `app publish ${name}: skipped: ${e.message} Publish it by hand (pnpm app publish ${name} --local-key, with its key).`;
       } else if (!(e instanceof MintUnreachable)) {

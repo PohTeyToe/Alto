@@ -11,7 +11,7 @@ again. Riff's engine runs in the page; AI and voice come from the shell. Signed 
 recording lives on this device in the page's IndexedDB, only a cache (Safari
 wipes it at every quit), and moves to the person's host the next time it opens
 signed in. It builds with `apps/static-app.vite.ts` and `pnpm app publish riff`
-signs a release (its did:key, `~/.config/appos/keys/appos-riff.pem`) and
+has Mint sign a release with the did:key it holds for Riff (the Mac's copy, `~/.config/appos/keys/appos-riff.pem`, signs with `--local-key`) and
 uploads it to the App Store, like the other store apps. Store installs update
 from `https://appos.assistant-ui.workers.dev/apps/riff/updates.json` (members
 only; the dashboard fetches its own origin's feeds with the sign-in). Riff
