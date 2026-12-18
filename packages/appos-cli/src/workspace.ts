@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace.ts at 5dc31ede0451305bd56274968f6eac097ba206b3: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -24,10 +24,17 @@ export type ProjectRef = { board: string; project: string };
 export type WorkspaceInfo = { kind: string; protocol: string; boards: LinkedBoard[]; projectLinks?: ProjectRef[][]; head: number; unplaced: number; writeFirst?: boolean };
 
 /** The workspace over HTTP: its own routes under `/api/workspace/` (its Inbox's, under `/api/inbox/`, are InboxClient's). */
+/** Its owner's own settings (apps/board/src/actor/workspace.ts WorkspaceMe). */
+export type WorkspaceMe = { github?: string | null; agentName?: string };
+
 export class WorkspaceClient extends BoardClient {
   protected override readonly area: string = "workspace";
 
   workspaceInfo = () => this.request<WorkspaceInfo>("GET", "info");
+  /** Its owner's own settings: their GitHub login, and what they call their own agent (AUI-1065). */
+  me = () => this.request<WorkspaceMe>("GET", "me");
+  /** Each field given replaces its own (null clears it); one not given stays. A workspace from before agentName refuses it (400). */
+  setMe = (patch: { github?: string | null; agentName?: string | null }) => this.request<WorkspaceMe>("PUT", "me", patch);
   workspaceCommand = (command: "workspace.link" | "workspace.unlink", args: Record<string, unknown>) => this.request<{ board?: LinkedBoard; changed: boolean }>("POST", "commands", { command, args });
   /** Projects linked into one, or each on its own again: every link as it is now comes back. */
   projectLinks = (command: "workspace.link_projects" | "workspace.unlink_projects", projects: ProjectRef[]) => this.request<{ changed: boolean; projectLinks: ProjectRef[][] }>("POST", "commands", { command, args: { projects } });

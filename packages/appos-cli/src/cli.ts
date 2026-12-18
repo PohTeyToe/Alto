@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 5dc31ede0451305bd56274968f6eac097ba206b3: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -14,7 +14,7 @@ import { movedEndingRefusal } from "./moved-ending.ts";
 import { serveMcp } from "./mcp.ts";
 import { serveChannel } from "./channel.ts";
 import { channelWatch } from "./channel-check.ts";
-import { launches, runAgent, type Setup } from "./agent.ts";
+import { AGENT_SUBCOMMANDS, launches, runAgent, type Setup } from "./agent.ts";
 import { leave, rename } from "./presence.ts";
 import { addressOf, keepByCliUrl, pageCliUrl, resolveAddress } from "./address.ts";
 import { AntigravityError, antigravityHearing, installAntigravity } from "./antigravity.ts";
@@ -355,6 +355,8 @@ ${JOIN_HELP}
                                    until it joins again (board connect).
   board agent list | beat | idle | gone
   board agent adopt <agent id>     Take the In progress tasks of an agent of yours that went away.
+  board agent name [<name>] [--clear]   What you call your own agent, on every page of yours (your workspace's: New
+                                   thread's mark, its threads). No name: says it; --clear: pages say "agent".
   board agent assign <KEY> [<agent>] [--none]   Put one of the claimant's agents on a task (this session's agent by
                                    default; --none takes it off). The claimant or the board's owner in person may.
 
@@ -469,6 +471,7 @@ const FLAGS: Record<string, readonly string[]> = {
   "agent gone": ["agent", "board"],
   "agent adopt": ["agent", "board"],
   "agent assign": ["agent", "none", "board"],
+  "agent name": ["clear"],
   rename: [],
   leave: [],
   // --quiet: what the plugin's monitor passed before the agent's stream had no start line; taken and ignored.
@@ -2023,7 +2026,21 @@ async function connecting(io: Out, args: Args, human: boolean, fromSkill: boolea
 }
 
 async function agentCommand(io: Out, args: Args): Promise<void> {
-  const sub = need(args._[0], "an agent command (register, list, beat, idle, gone, adopt, assign)");
+  const sub = need(args._[0], `an agent command (${AGENT_SUBCOMMANDS.join(", ")})`);
+  if (sub === "name") {
+    // What the person calls their own agent (AUI-1065): their workspace's, on every page of theirs. None: "agent".
+    const client = sessionClient();
+    const given = args._.slice(1).join(" ").trim();
+    if (!given && !has(args, "clear")) {
+      const me = await client.me();
+      print(io, args, { ok: true, agentName: me.agentName ?? null }, () => (me.agentName ? `Your agent is ${me.agentName}.` : 'Your agent has no name of yours: pages say "agent". board agent name <name> names it.'));
+      return;
+    }
+    if (given.length > 40) throw new Usage("A name is at most 40 characters.");
+    const me = await client.setMe({ agentName: has(args, "clear") ? null : given });
+    print(io, args, { ok: true, agentName: me.agentName ?? null }, () => (me.agentName ? `Your agent is ${me.agentName} now, on every page of yours.` : 'Your agent\'s name is cleared: pages say "agent".'));
+    return;
+  }
   if (sub === "assign") {
     const board = boardFor({ key: args._[1], board: flag(args, "board") });
     const key = fullKey(need(args._[1], "a task key"), board);

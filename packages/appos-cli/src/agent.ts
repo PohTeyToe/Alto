@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at 5dc31ede0451305bd56274968f6eac097ba206b3: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -25,7 +25,7 @@
  * form: the board's URL, then `board attach <url>`; or a sign-in, `board login`. Outside a terminal, or with
  * --print-command, it asks nothing and says what to run.
  *
- * `board agent register|list|beat|idle|gone|adopt|assign` stay the CLI's own; `board agent -- list` sends "list" to the agent.
+ * `board agent <subcommand>` (AGENT_SUBCOMMANDS) stays the CLI's own; `board agent -- list` sends "list" to the agent.
  */
 import { spawn as nodeSpawn, type SpawnOptions } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -48,7 +48,7 @@ import { stoppedBy } from "./wake.ts";
 import { appos } from "./edition.ts";
 
 /** The `board agent` subcommands that are the CLI's own; any other first argument launches a coding agent. */
-const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign"];
+export const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign", "name"];
 
 /** The Claude Code plugin beside this file's folder: packages/cli/plugin in a checkout, the package's plugin/ once installed. */
 export const PLUGIN_DIR = fileURLToPath(new URL("../plugin", import.meta.url));

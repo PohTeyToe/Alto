@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at 5dc31ede0451305bd56274968f6eac097ba206b3: change it there, then pnpm -C packages/appos-cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board. -->
 # What the `board` CLI needs from a board actor
 
 It is the one contract for both CLIs that run this code: the Board CLI, and the appOS CLI's Board module (`appos board …`), a copy of `src/` that assistant-ui/appOS takes with its `pnpm sync:board` (`src/edition.ts` says where the two differ). The board app (`apps/board`, its routes listed in `src/actor/handler.ts`) serves this; `board dev-server` runs that same engine on this machine, and the CLI's tests run against it. The shapes are the `board` protocol's (`packages/board-engine/src/nomos/packages/domain/src/protocol/board.ts`, the one copy; the Docs app's build writes its page, `apps/docs/scripts/protocol-page.mjs`): `DocumentResponse`, `BoardDocument`, `Task`, `LogEntry`, `Command`, `CommandResult`, `Refusal`, `Event`, `Presence`, `Conversation`.
@@ -75,6 +75,8 @@ One actor of class `Workspace` per person (an older one of class `Inbox` is the 
 | `GET info` | `{ kind: "workspace", protocol, boards, head, unplaced, writeFirst }` |
 | `GET boards` | `{ boards }`: `{ prefix, name, url, actor?, linkedAt }` each, in the order linked |
 | `POST commands` with `{ command, args }` | `{ board?, changed }`: `workspace.link { prefix, name, url, actor? }` (a taken prefix: 409), `workspace.unlink { prefix }`; each idempotent |
+| `GET me` | its owner's own settings: `{ github?, agentName? }` (`github` absent until given, null once cleared; `agentName`, what they call their own agent, absent until named) |
+| `PUT me` with `{ github?, agentName? }` | the settings as they are now: each field given replaces its own (null or empty clears it), one not given stays; neither given: 400. `agentName` at most 40 characters. A workspace from before `agentName` refuses it (400): `board agent name` says so |
 
 Its Inbox's routes are under `<url>/api/inbox/`:
 
