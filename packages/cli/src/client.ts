@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 21e45041713b7652695b1e9a7cc8b7c9ddd7a17b: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 4bc5b4279a6d865d725bb816ec5151a0768097c5: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -6,6 +6,7 @@
 import { join } from "node:path";
 import { bearer, forgetToken, hostOf, SignedOut } from "./auth.ts";
 import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
+import { callersMistake } from "./exit.ts";
 import { hearLatest } from "./update.ts";
 import type { HookTexts, Part, Served } from "./prompts.ts";
 import { BOARD_PROTOCOL, CLI_CONTRACT, type BoardDevice, type BoardEvent, type Conversation, type Topic, type DocumentResponse, type CommandResult, type LogEntry, type Refusal, type Task } from "./protocol.ts";
@@ -16,7 +17,7 @@ export class Refused extends Error {
   data?: Record<string, unknown>;
   /**
    * Not a refusal the board coded: an answer with no `code` (a platform's `{ error }`, a proxy's page, a bare status).
-   * Such an answer may be no mistake of the caller's, so it exits 1 (cli.ts callersMistake).
+   * Such an answer may be no mistake of the caller's, so it exits 1 (exit.ts callersMistake).
    */
   uncoded?: true;
   constructor(refusal: Refusal, uncoded?: boolean) {
@@ -28,8 +29,8 @@ export class Refused extends Error {
   }
 }
 
-/** Whether a refusal is the caller's to act on (exit 2, not logged): the board coded it, a 4xx but too many requests. */
-export const callersMistake = (error: Refused) => !error.uncoded && error.status < 500 && error.status !== 429;
+/** Whether a refusal is the caller's to act on (exit 2, not logged): exit.ts's rule. */
+export const refusedByCaller = (error: Refused) => callersMistake(error.status, !error.uncoded);
 
 /** How long a write whose outcome is unknown is tried again: a board's or its host's restart, with room. */
 export const WRITE_RETRY_MS = 120_000;

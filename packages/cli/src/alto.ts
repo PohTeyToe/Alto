@@ -15,7 +15,7 @@ import { attached } from "./boards.ts";
 import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
 import { migrateConfig, setup, setupDone } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
-import { HOST_HELP, Refused, hostCommand, type Out } from "./host.ts";
+import { HOST_HELP, Refused, hostCommand, refusedByCaller, type Out } from "./host.ts";
 import { DRIVE_HELP, driveCommand } from "./drive.ts";
 import { sessionCommand } from "./agent-session.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
@@ -184,7 +184,7 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   } catch (error) {
     if (error instanceof Usage || error instanceof SignedOut || error instanceof Refused) {
       io.err(error.message);
-      return 2;
+      return error instanceof Refused && !refusedByCaller(error) ? 1 : 2;
     }
     io.err(`alto: ${error instanceof Error ? error.message : String(error)}`);
     return 1;

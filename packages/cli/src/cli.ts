@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 21e45041713b7652695b1e9a7cc8b7c9ddd7a17b: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 4bc5b4279a6d865d725bb816ec5151a0768097c5: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -6,7 +6,7 @@ import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, typ
 import { textFromStdin } from "./stdin-text.ts";
 import { SignedOut, auth, bearer, hostOf, isLoopback, saveToken, signIn, signIns, signInAt, userName } from "./auth.ts";
 import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, sameBoardUrl, severalAttached, type Attached } from "./boards.ts";
-import { BoardClient, Refused, agentAt, callersMistake } from "./client.ts";
+import { BoardClient, Refused, agentAt, refusedByCaller } from "./client.ts";
 import { boards, configDir, dropSessionState, forgetPositions, position, readJson, saveBoards, sessionState, updateSessionState, type BoardEntry } from "./config.ts";
 import { agentIn, register, registerAt, runHook, stepForRun } from "./hooks.ts";
 import { envHarness, envSession, identityOf } from "./identity.ts";
@@ -3075,7 +3075,7 @@ export async function main(given: string[], io: Out = std): Promise<number> {
       nudge();
       // A refusal the board coded is the caller's to act on (exit 2, not logged: bin/failure-log.js); a 5xx, a 429 or
       // an answer the board didn't code (a proxy's, a platform's) failed.
-      return callersMistake(error) ? 2 : 1;
+      return refusedByCaller(error) ? 2 : 1;
     }
     if (error instanceof Usage || error instanceof SignedOut) {
       io.err(error.message);

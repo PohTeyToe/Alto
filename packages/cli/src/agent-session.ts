@@ -49,7 +49,7 @@ async function answerOf(host: string, res: Response): Promise<any> {
   if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: alto login ${host}`);
   if (!res.ok) {
     const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
-    throw new Refused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`);
+    throw new Refused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`, res.status);
   }
   return answer;
 }
@@ -190,9 +190,9 @@ async function refresh(key: string, id: string): Promise<string> {
     if (out?.error === "invalid_grant") {
       delete all[key];
       writeJson(grantsFile(), all);
-      throw new Refused("disconnected", `${id} let this machine go (disconnected, ended, or signed out). Run: ${connectHint(key, id)}`);
+      throw new Refused("disconnected", `${id} let this machine go (disconnected, ended, or signed out). Run: ${connectHint(key, id)}`, res.status);
     }
-    throw new Refused(out?.error ?? `http-${res.status}`, out?.error_description ?? `${origin} answered ${res.status}.`);
+    throw new Refused(out?.error ?? `http-${res.status}`, out?.error_description ?? `${origin} answered ${res.status}.`, res.status);
   }
   all[key] = { url: g.url, refresh: out.refresh_token, ...(g.tokenEndpoint && { tokenEndpoint: g.tokenEndpoint }), access: out.access_token, expiresAt: Date.now() + (out.expires_in ?? 3600) * 1000 };
   writeJson(grantsFile(), all);

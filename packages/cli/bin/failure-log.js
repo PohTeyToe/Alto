@@ -3,7 +3,7 @@
 // happened: the exit code, or a crash's error class and the file it came from. Never throws.
 //
 // Alto's CLIs share one exit-code rule: 0 done, 1 failed (logged), 2 the caller's mistake (a usage error, signed out,
-// a refusal of what was asked: not logged). pnpm land (packages/land) writes its failed lands to land-failures.log the same way.
+// a refusal of what was asked: not logged). A 5xx or 429 answer is a failure (1), never the caller's mistake. pnpm land (packages/land) writes its failed lands to land-failures.log the same way.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";

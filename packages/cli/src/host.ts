@@ -24,6 +24,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { cli, defaultCredentialsFile } from "aui-auth/cli";
 import { Usage, flag, has, parseArgs } from "./args.ts";
+import { callersMistake } from "./exit.ts";
 import { SignedOut, discoverIssuer, hostIssuer, isLoopback, signInFetch } from "./auth.ts";
 import { configDir, readJson } from "./config.ts";
 import { siteOf } from "./self-update.ts";
@@ -78,18 +79,26 @@ async function call(host: string, method: string, path: string, body: BodyInit |
   const res = await fetch(to, { method, headers: { ...auth, ...headers }, ...(body !== undefined && { body }) });
   const answer = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
   if (res.status === 401) throw new SignedOut(host, `${host} no longer takes this sign-in (${answer?.message ?? "signed out"}). Run: alto host login ${host}`);
-  if (!res.ok) throw new Refused(answer?.error ?? `http-${res.status}`, answer?.message ?? `${host} answered ${res.status}.`);
+  if (!res.ok) throw new Refused(answer?.error ?? `http-${res.status}`, answer?.message ?? `${host} answered ${res.status}.`, res.status);
   return answer;
 }
 
-/** A host or the cloud refused a call: its error code and what it said. */
+/** A host or the cloud refused a call: its error code, what it said and, when it answered, its HTTP status. */
 export class Refused extends Error {
   readonly code: string;
-  constructor(code: string, message: string) {
+  readonly status?: number;
+  constructor(code: string, message: string, status?: number) {
     super(message);
     this.code = code;
+    if (status !== undefined) this.status = status;
   }
 }
+
+/**
+ * Whether a refusal is the caller's to act on (exit 2) or a failure (exit 1): the Board module's rule (exit.ts), the
+ * host's answer coded when it named an `error`. One with no status (an answer that made no sense) is a failure.
+ */
+export const refusedByCaller = (e: Refused) => e.status !== undefined && callersMistake(e.status, !e.code.startsWith("http-"));
 
 type HostApp = { did: string; version?: string; build?: number; classes: string[]; home?: true };
 
