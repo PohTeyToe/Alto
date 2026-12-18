@@ -1,6 +1,6 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
-import { existsSync, lstatSync, statSync } from "node:fs";
+import { existsSync, lstatSync, renameSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { DBAT_TABLES, type DbatSql, type Deployed } from "./kit.ts";
@@ -58,10 +58,36 @@ export type Store = ReturnType<typeof openStore>;
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 
 /** Only init may create a database. Other callers pass their error for a missing host. */
-/** The host's database in its data folder: altod.sqlite, or apposd.sqlite in a folder made before the rename (Dec 2026). */
+/**
+ * The host's database in its data folder: altod.sqlite. A folder made before the rename (Dec 2026) has apposd.sqlite,
+ * renamed once no altod has it open (idle); until then, and in a folder that somehow has both, that one is used.
+ */
 export function storePath(dataDir: string): string {
   const old = join(dataDir, "apposd.sqlite");
-  return existsSync(old) ? old : join(dataDir, "altod.sqlite");
+  const path = join(dataDir, "altod.sqlite");
+  if (existsSync(old) && !existsSync(path) && idle(old)) {
+    try {
+      renameSync(old, path);
+    } catch {}
+  }
+  return existsSync(old) ? old : path;
+}
+
+/**
+ * Whether no other connection has the database at `path` open, which every running altod does: SQLite leaves WAL mode
+ * only for its one connection. It is left in rollback mode, its -wal and -shm files gone with the close, so its one
+ * file can move; the next open (openStore) turns WAL on again. False for anything that isn't a database it can open.
+ */
+export function idle(path: string): boolean {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(path, { timeout: 0 });
+    return (db.prepare("PRAGMA journal_mode = DELETE").get() as { journal_mode?: string } | undefined)?.journal_mode === "delete";
+  } catch {
+    return false;
+  } finally {
+    db?.close();
+  }
 }
 
 export function openStore(path: string, ifMissing?: Error) {

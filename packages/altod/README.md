@@ -319,12 +319,12 @@ Run `altod help`, `altod --help`, or `altod -h` to list the commands and their o
   won't serve if the sandbox refuses them or the box can't load and answer within them, saying why.
 - `--max-boxes` (32): how many files run at once.
 - `--data` is where altod keeps everything. The default is `~/Library/Application Support/altod` on macOS, and
-  `$XDG_DATA_HOME/altod` (`~/.local/share/altod`) on Linux; a host set up before the rename keeps its `apposd` folder there while no `altod`
-  folder is beside it. `init` creates the folder with mode `0700`.
+  `$XDG_DATA_HOME/altod` (`~/.local/share/altod`) on Linux; a host set up before the rename has its `apposd` folder renamed to `altod` by the first command
+  that finds no altod running on it (none while an `altod` folder is beside it). `init` creates the folder with mode `0700`.
   If it already exists, the account running altod must own it and its permissions must be `0700`. altod refuses
   to open the host otherwise and leaves permissions alone. For a folder dedicated to altod that you own, run
   `chmod 700 "/path/to/altod"` and retry. For a shared folder, give `--data` a private subfolder of its own.
-  Keep `altod.sqlite` (`apposd.sqlite` in a folder made before the rename) in that folder as a regular file without symbolic or hard links.
+  Keep `altod.sqlite` (`apposd.sqlite` in a folder made before the rename, renamed the same way) in that folder as a regular file without symbolic or hard links.
   If you pass `--data`, the suggested `init`, `start`, `passwd`, `devices`, and `revoke` commands quote the path for a POSIX shell, as in
   `altod passwd --data 'host data'`.
 

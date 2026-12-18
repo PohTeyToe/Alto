@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -12,7 +12,7 @@ import { altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
 import { createAltod, DEFAULT_LIMITS } from "./server.ts";
-import { openStore, storePath } from "./store.ts";
+import { idle, openStore, storePath } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
 
@@ -52,14 +52,23 @@ const DEVICE_ID = 12;
 
 /**
  * The platform's own folder for an app's data: XDG's on Linux, which ignores a relative XDG_DATA_HOME. A host set up
- * before the rename keeps its folder under the old name (OLD_DATA_NAME) while there is no altod folder beside it.
+ * before the rename has its folder under the old name (OLD_DATA_NAME): renamed to altod once no altod runs on it (its
+ * database idle), and used where it is until then, or while an altod folder is beside it.
  */
 const defaultData = () => {
   const xdg = process.env.XDG_DATA_HOME;
   const base = process.platform === "darwin" ? join(homedir(), "Library", "Application Support") : xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".local", "share");
   const dir = join(base, "altod");
   const old = join(base, OLD_DATA_NAME);
-  return !existsSync(dir) && existsSync(old) ? old : dir;
+  if (existsSync(dir) || !lstatSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
+  const dbs = ["apposd.sqlite", "altod.sqlite"].map((name) => join(old, name)).filter((db) => existsSync(db));
+  if (dbs.every(idle)) {
+    try {
+      renameSync(old, dir);
+      return dir;
+    } catch {}
+  }
+  return old;
 };
 /** The data folder's name before the rename to altod (Dec 2026). */
 const OLD_DATA_NAME = "apposd";
