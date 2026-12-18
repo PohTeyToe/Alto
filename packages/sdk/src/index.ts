@@ -507,7 +507,7 @@ async function readBootHello(): Promise<Hello | undefined> {
 const getHello = () =>
   (hello ??= (async () => (await readBootHello()) ?? (await ask<Hello>("alto:hello", removedListeners.length ? { acks: true } : {})))().then(
     (h) => {
-      if (h.name && !named) appName = h.name;
+      if (h.name) appName = h.name;
       if (h.removed?.length) void deliverRemoved(removedListeners, h.removed);
       removedSeen = h.removed ?? [];
       if (h.embedded) shownBy(h.selection ?? null);
@@ -759,8 +759,6 @@ function showSheet(opts: {
 // Read as the module loads, so guarded: a Next.js client component that imports it is evaluated on the server too.
 /** The app's name in the SDK's sheets: Alto's (its manifest's) once a hello answered; until then the page's title. */
 let appName = (typeof document !== "undefined" && document.title) || "this app";
-/** setName() was called: its name stays. */
-let named = false;
 
 /** The LiveWorker a backend path belongs to ("/actor/<id>"), if any. */
 const liveWorkerPathOf = (path: string) => /^\/actor\/[^/?#]+/.exec(path)?.[0];
@@ -1065,9 +1063,6 @@ async function portCall(path: string, method: string, headers: Headers, body: Ar
     pt.postMessage({ op: "fetch", id, method, path, headers: [...headers], body }, body ? [body] : []);
   });
 }
-
-/** @deprecated backend.connect answers a WebSocket, straight to the host; the shell's relay is gone. */
-export type BackendSocket = WebSocket;
 
 type Init = RequestInit & { json?: unknown };
 
@@ -1770,11 +1765,6 @@ export const alto = {
   liveWorkers,
   /** Shares a LiveWorker: opens Alto's Share sheet for it, its people and links. */
   share,
-  /**
-   * Alto's Share sheet for a LiveWorker.
-   * @deprecated The same call as alto.share(id), which stays; openShare goes in a later release.
-   */
-  openShare: share,
   /** Hears when the person's role in a LiveWorker changed, null once they lost access: onAccess(({ actor, role }) => …). */
   onAccess,
   /** { version, previousVersion }: previousVersion only on the first launch after an update. */
@@ -2045,14 +2035,6 @@ export const alto = {
     if (removedSeen?.length) void deliverRemoved([fn], removedSeen);
     else void getHello().catch(() => {});
   },
-  /**
-   * Names the app in the SDK's sheets.
-   * @deprecated The sheets use the app's name from its manifest (else its page's <title>); drop the call.
-   */
-  setName(name: string) {
-    appName = name;
-    named = true;
-  },
   /** Names the file this frame runs, as Home and the tab show it. */
   async setTitle(title: string): Promise<void> {
     await ask("alto:set-title", { title });
@@ -2145,28 +2127,6 @@ export const alto = {
       return;
     }
     await ask("alto:open-external", { url });
-  },
-  /**
-   * @deprecated backend.fetch, backend.connect and backend.token() do this now: backend.fetch's data goes straight to the
-   * file's host with the app's own token. These stay one more release.
-   *
-   * Experimental. DBAT (DID-Bound App Tokens): a short token from the person's host for this app alone, which the app
-   * presents to its own backend (one outside Alto too). The host's broker, a frame the shell shows beside the app,
-   * hands it straight to this app's origin after checking it against the app's DID, so the shell never holds it.
-   *   - `token()`: `{ token, expires_in }`, a JWT whose `aud` is this app's DID, `iss` the host's origin, `sub` the
-   *     person there and `origin` this app's origin, signed with a key at the host's
-   *     `/.well-known/openid-configuration` jwks_uri. Kept until a minute before it runs out. When the broker needs a
-   *     tap (Safari, a new shell), it shows its own button and this waits for it. Rejects with a CloudError: "no-broker"
-   *     (this Alto has no host to ask, or it's signed out), "login_required", "consent_required", "wrong_origin",
-   *     "timeout".
-   */
-  dbat: {
-    /** @deprecated backend.token(). */
-    token: (): Promise<{ token: string; expires_in: number }> => backend.token(),
-    /** @deprecated backend.fetch: the same call. */
-    fetch: (path: string, init: RequestInit = {}): Promise<Response> => backend.fetch(path, init),
-    /** @deprecated backend.connect: the same socket. */
-    connect: (path: string, protocols: string | string[] = []): Promise<WebSocket> => backend.connect(path, protocols),
   },
   /**
    * Hands Alto a signed app bundle (.wbn bytes) to install: Alto asks the person in its own prompt, then installs

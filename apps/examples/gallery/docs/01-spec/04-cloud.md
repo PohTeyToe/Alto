@@ -60,7 +60,7 @@ await notes.call("add", "milk");
 await alto.share(id); // Alto's Share sheet: invite people, make and copy links
 ```
 
-- When a call needs the person to do something, the SDK shows its own sheet in the app's frame: sign in to the Alto cloud, "Update to join" a LiveWorker that runs a newer build, or a newer build waiting for the owner's Approve or Deny. When the host refuses the owner's decision, a sheet says why in the host's words, with Try again when the app's identity couldn't be checked just then. The sheets name the app as Alto does: its manifest's `short_name` or `name`, else its page's `<title>`, or "this app". (`alto.setName(name)` is deprecated.)
+- When a call needs the person to do something, the SDK shows its own sheet in the app's frame: sign in to the Alto cloud, "Update to join" a LiveWorker that runs a newer build, or a newer build waiting for the owner's Approve or Deny. When the host refuses the owner's decision, a sheet says why in the host's words, with Try again when the app's identity couldn't be checked just then. The sheets name the app as Alto does: its manifest's `short_name` or `name`, else its page's `<title>`, or "this app".
 
 ## The backend has no URL
 

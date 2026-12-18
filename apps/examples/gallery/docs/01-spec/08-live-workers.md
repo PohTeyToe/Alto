@@ -262,7 +262,7 @@ const board = await alto.liveWorkers.launched(); // opened from a link: joined, 
 const stop = alto.onAccess(({ actor, role }) => (role === null ? closeFile(actor) : setReadOnly(actor, role === "viewer")));
 ```
 
-- `alto.share(id)` opens Alto's Share sheet for the file (`alto.openShare(id)` is its deprecated name): who is on it and their roles; for the owner, inviting people, changing roles and the file's links; for anyone else, Leave. Each link gives a role, `editor` or `viewer`. It resolves once the sheet shows. Only files in the Alto cloud; any other id is CloudError `bad-request`.
+- `alto.share(id)` opens Alto's Share sheet for the file: who is on it and their roles; for the owner, inviting people, changing roles and the file's links; for anyone else, Leave. Each link gives a role, `editor` or `viewer`. It resolves once the sheet shows. Only files in the Alto cloud; any other id is CloudError `bad-request`.
 - Only the owner gives roles (in the Share sheet) and revokes them.
 - Anyone else can leave a file: **Leave** in its Share sheet, after a confirm. Their role goes, and the file goes from that device's lists. They come back only as anyone else would: the owner adds them again, or they open a link.
 - A share link doesn't undo the owner. Someone the owner removed can't join again by a link until the owner gives them a role again in the Share sheet. Someone the owner lowered to viewer joins again by any link as a viewer, until the owner makes them an editor.

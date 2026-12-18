@@ -3,7 +3,6 @@
     ".": [
       "AccessChange",
       "AppFile",
-      "BackendSocket",
       "Capability",
       "CloudError",
       "Connection",

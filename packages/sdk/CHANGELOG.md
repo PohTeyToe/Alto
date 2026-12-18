@@ -6,6 +6,15 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.3 (unreleased)
+
+- Breaking: `alto.openShare(id)` is gone; use `alto.share(id)`, the same call.
+- Breaking: `alto.setName(name)` is gone, with no replacement: the SDK's sheets name the app from its manifest (else
+  its page's `<title>`). Drop the call.
+- Breaking: `alto.dbat` is gone: `alto.dbat.token()` is `alto.backend.token()`, `alto.dbat.fetch(path, init)` is
+  `alto.backend.fetch(path, init)` and `alto.dbat.connect(path, protocols)` is `alto.backend.connect(path, protocols)`.
+- Breaking: the `BackendSocket` type is gone; use `WebSocket`, which `backend.connect` answers.
+
 ## 0.0.2
 
 - Breaking: `appos()` (`./vite`) is `alto()` and `withAppOS` (`./next`) is `withAlto`, their options types

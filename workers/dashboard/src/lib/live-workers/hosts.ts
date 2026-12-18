@@ -142,7 +142,7 @@ export function isServerHost(host: string): boolean {
 /**
  * Whether an app opened on a file of `host` gets the local network delegated to its frame (AppView): only a host the
  * person connected in this shell (a saved host, registered here) whose sign-in metadata says it is on their own network
- * (alto_local_network), so the app's own calls reach it (alto.dbat). Never from the file's id alone: anyone can name
+ * (alto_local_network), so the app's own calls reach it (backend.fetch). Never from the file's id alone: anyone can name
  * any host in a link (`localhost-Board-x`). Chrome keys the grant on the shell's origin, not the host: such an app can
  * reach anything on the person's network that the shell may, so no other app gets it this way.
  */
