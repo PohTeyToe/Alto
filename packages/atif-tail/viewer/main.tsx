@@ -13,6 +13,8 @@ import { StatewireHttp } from "statewire/http";
 import type { ChunkRef, Commands, State } from "../src/host.ts";
 
 const CHUNKS_SHOWN = 2;
+/** Sealed chunks kept beyond those shown (a chunk of 64 steps is a few hundred KB). */
+const CACHED = 8;
 /** A trajectory "running" with nothing new for this long was stopped (atif's convert says "interrupted"). */
 const INTERRUPTED_MS = 6 * 3600_000;
 
@@ -61,15 +63,19 @@ function App() {
   const wanted = refs.slice(Math.max(0, refs.length - shown));
   const hidden = refs.length - wanted.length;
 
-  // The chunk documents this connection includes: what is shown, asked for again after a reconnect.
+  // Sealed chunks' steps by digest, kept across reconnects: a reconnect (every deploy of the server passing this on)
+  // asks again only for the chunks whose digest it doesn't hold, not for all it shows.
+  const cache = useRef(new Map<string, Step[]>());
+  // The chunk documents this connection includes: what is shown and not cached, asked for again after a reconnect.
   const included = useRef(new Set<string>());
   useEffect(() => {
     if (!connected) included.current = new Set();
   }, [connected]);
   const wantedKeys = wanted.map((r) => r.key.join("\0")).join("\n");
+  const missingKeys = wanted.filter((r) => !cache.current.has(r.digest) || included.current.has(r.key.join("\0"))).map((r) => r.key.join("\0")).join("\n");
   useEffect(() => {
-    if (!connected || !wantedKeys) return;
-    const want = new Set(wantedKeys.split("\n"));
+    if (!connected) return;
+    const want = new Set(missingKeys ? missingKeys.split("\n") : []);
     const add = [...want].filter((k) => !included.current.has(k));
     const drop = [...included.current].filter((k) => !want.has(k));
     for (const k of add) included.current.add(k);
@@ -77,12 +83,21 @@ function App() {
     const keys = (list: string[]) => list.map((k) => k.split("\0") as [string, string]);
     if (add.length) void client.commands.include(keys(add)).catch(() => add.forEach((k) => included.current.delete(k)));
     if (drop.length) void client.commands.exclude(keys(drop));
-  }, [connected, wantedKeys, client.commands]);
+  }, [connected, missingKeys, client.commands]);
 
   const [version, setVersion] = useState(0);
   useEffect(() => documents?.subscribe(() => setVersion((v) => v + 1)), [documents]);
-  const chunks = wanted.map((r) => (documents?.get("default", r.key) as { steps: Step[] } | undefined)?.steps);
+  const chunks = wanted.map((r) => {
+    const steps = (documents?.get("default", r.key) as { steps: Step[] } | undefined)?.steps;
+    if (steps) cache.current.set(r.digest, steps);
+    return steps ?? cache.current.get(r.digest);
+  });
   const loaded = chunks.every(Boolean);
+  // Kept: the chunks shown, and the newest others up to CACHED.
+  if (cache.current.size > CACHED + wanted.length) {
+    const keep = new Set(wanted.map((r) => r.digest));
+    for (const digest of cache.current.keys()) if (cache.current.size > CACHED + wanted.length && !keep.has(digest)) cache.current.delete(digest);
+  }
 
   const document = useMemo<AtifTrajectoriesDocument | undefined>(() => {
     if (!state?.meta || !trajectory?.header) return undefined;
@@ -90,6 +105,15 @@ function App() {
     return { meta: state.meta, sessions: state.sessions, trajectories: [{ ...trajectory.header, steps }] };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.meta, state?.sessions, trajectory?.header, trajectory?.tail, version, wantedKeys]);
+
+  // What's on the page: the document once all of it is here, else the last one shown, so a reconnect never blanks it.
+  const last = useRef<AtifTrajectoriesDocument | undefined>(undefined);
+  // How many of the chunks shown the cache held when the connection went: what a reconnect didn't fetch again.
+  const cachedAtLoss = useRef(0);
+  if (!connected) cachedAtLoss.current = wanted.filter((r) => cache.current.has(r.digest)).length;
+  if (document && loaded) last.current = document;
+  const view = document && loaded ? document : last.current;
+  useTelemetry(client.connection.status, !!(document && loaded), wanted.length, cachedAtLoss.current);
 
   // Follow the end while the page is at it; keep the place when earlier steps come in above.
   const frame = useRef<HTMLDivElement>(null);
@@ -102,7 +126,7 @@ function App() {
     const onScroll = () => (atEnd.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 80);
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
-  }, [document !== undefined]);
+  }, [view !== undefined]);
   useLayoutEffect(() => {
     const el = scroller();
     if (!el) return;
@@ -110,17 +134,17 @@ function App() {
       el.scrollTop = before.current.top + (el.scrollHeight - before.current.height);
       before.current = undefined;
     } else if (atEnd.current) el.scrollTop = el.scrollHeight;
-  }, [document]);
+  }, [view]);
   const showEarlier = () => {
     const el = scroller();
     if (el) before.current = { height: el.scrollHeight, top: el.scrollTop };
     setShown((n) => n + CHUNKS_SHOWN);
   };
 
-  const header = trajectory?.header?.trajectory;
+  const header = view?.trajectories[0]?.trajectory;
   const fm = header?.final_metrics;
-  const last = header?.end_time ? Date.parse(header.end_time) : NaN;
-  const status = header?.status === "running" && Date.now() - last > INTERRUPTED_MS ? "interrupted" : header?.status;
+  const lastAt = header?.end_time ? Date.parse(header.end_time) : NaN;
+  const status = header?.status === "running" && Date.now() - lastAt > INTERRUPTED_MS ? "interrupted" : header?.status;
 
   return (
     <div className="flex h-full flex-col">
@@ -128,7 +152,7 @@ function App() {
         <span className="min-w-0 max-w-full truncate font-medium">{header?.title ?? tid ?? "atif-tail"}</span>
         <span className={cn("text-muted-foreground", status === "running" && "text-emerald-600 dark:text-emerald-400")}>{status ?? "…"}</span>
         <span className="text-muted-foreground">{`${fm?.total_steps ?? 0} steps · ${tokens(fm?.total_input_tokens)} in · ${tokens(fm?.total_output_tokens)} out${fm?.total_cost_usd !== undefined ? ` · $${fm.total_cost_usd.toFixed(2)}` : ""}`}</span>
-        <span className="text-muted-foreground ms-auto">{connected ? `live · ${((state?.ingest.bytes ?? 0) / 1e6).toFixed(1)} MB read` : client.connection.status}</span>
+        <span className="text-muted-foreground ms-auto">{connected && document && loaded ? `live · ${((state?.ingest.bytes ?? 0) / 1e6).toFixed(1)} MB read` : view ? "reconnecting…" : client.connection.status}</span>
       </header>
       {hidden > 0 && (
         <div className="flex justify-center py-2">
@@ -136,10 +160,34 @@ function App() {
         </div>
       )}
       <div ref={frame} className="flex min-h-0 flex-1 flex-col">
-        {document && loaded ? <AtifTranscript document={document} className="flex-1" /> : <p className="text-muted-foreground p-4 text-sm">{connected ? "Reading the session…" : "Connecting…"}</p>}
+        {view ? <AtifTranscript document={view} className="flex-1" /> : <p className="text-muted-foreground p-4 text-sm">{connected ? "Reading the session…" : "Connecting…"}</p>}
       </div>
     </div>
   );
+}
+
+/**
+ * What the page tells the page framing it (`window.parent.postMessage`, `{ type: "atif-tail:telemetry", … }`), for
+ * that page to count: `reconnect` once a reconnect has the whole document again (`ms` since it went, and how many of
+ * the chunks shown came from the cache rather than the stream). The page shows the last document meanwhile, never a
+ * blank. Nothing of the trace goes along.
+ */
+function useTelemetry(status: string, complete: boolean, chunks: number, cached: number) {
+  const lostAt = useRef<number | undefined>(undefined);
+  const wasConnected = useRef(false);
+  useEffect(() => {
+    if (status === "connected") wasConnected.current = true;
+    else if (wasConnected.current && lostAt.current === undefined) lostAt.current = Date.now();
+  }, [status]);
+  useEffect(() => {
+    if (!complete || lostAt.current === undefined || status !== "connected") return;
+    tell({ event: "reconnect", ms: Date.now() - lostAt.current, chunks, cached });
+    lostAt.current = undefined;
+  }, [complete, status, chunks, cached]);
+}
+
+function tell(data: Record<string, unknown>) {
+  if (window.parent !== window) window.parent.postMessage({ type: "atif-tail:telemetry", ...data }, location.origin);
 }
 
 createRoot(window.document.getElementById("root")!).render(<App />);
