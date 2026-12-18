@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/trust.ts at 8ef724395f80aed7feeb716843693aed57b74c00: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/trust.ts at ea38054e427572d1af89f21947081d68c7a2ff08: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The keys of the owner's devices this machine trusts, and the check of their signatures (AUI-465; the owner: "even if
  * the backend gets hacked, I don't want someone to be able to send messages as me"). The list is harness-launcher's
@@ -33,7 +33,7 @@ import type { By, Message, Step } from "./protocol.ts";
 import { printable } from "./remote.ts";
 import type { SessionMessage } from "./session.ts";
 import { WORDS_EVENT, askedOf, isLegacy, placeOf, samePlace, signedText, signedWordsOf, wordsAudience, type Signature } from "./signing.ts";
-import type { Check } from "./text.ts";
+import { QUESTION_CHANGED, type Check } from "./text.ts";
 
 /** harness-launcher's list of the keys paired on this machine: root's alone. */
 export const PAIRED_KEYS = "/etc/harness-launcher/paired-keys.json";
@@ -251,7 +251,7 @@ const WHY: Record<Why, string> = {
   changed: "changed since it was signed",
   redacted: "a secret was taken out of it after it was signed",
   elsewhere: "signed for another place",
-  asked: "signed for another question",
+  asked: QUESTION_CHANGED,
   stale: "signed at another time than it says",
   old: "signed more than a day ago",
   replayed: "a signature already seen on another message",

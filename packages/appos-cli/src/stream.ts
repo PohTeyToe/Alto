@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at 8ef724395f80aed7feeb716843693aed57b74c00: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at ea38054e427572d1af89f21947081d68c7a2ff08: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -71,15 +71,17 @@ export type Lanes = { boards: Attached[]; inbox?: InboxClient };
 const laneKey = (lane: Attached) => JSON.stringify([lane.prefix, lane.entry.url, lane.entry.dev ?? null, lane.client.identity.agent ?? null]);
 
 /**
- * Arrays of events as lines, each under the limit; a single oversized event is clipped, but a message: it keeps its
- * whole text (up to text.ts MESSAGE_TEXT) on a line of its own.
+ * Arrays of events as lines, each under the limit; a single oversized event is clipped, but a message or an unverified
+ * answer: it keeps its whole text (a message's up to text.ts MESSAGE_TEXT) on a line of its own.
  */
 export function lines(events: Brief[]): string[] {
   const out: string[] = [];
   let batch: Brief[] = [];
   const fits = (candidate: Brief[]) => JSON.stringify(candidate).length <= MAX_LINE;
   for (let event of events) {
-    if (!fits([event]) && (event.type === "message" || event.type === "inbox.entry" || event.type.startsWith("session."))) {
+    // An unverified answer keeps its whole text too: clipped, its mark and the rule after it would go, and the answer
+    // would read as any other (AUI-1071: an approval's long title cut its "unverified" off).
+    if (!fits([event]) && (event.type === "message" || event.type === "inbox.entry" || event.type.startsWith("session.") || event.unverified)) {
       if (batch.length) out.push(JSON.stringify(batch));
       batch = [];
       out.push(JSON.stringify([event]));

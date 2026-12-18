@@ -1,12 +1,12 @@
-// A copy of assistant-ui/board packages/cli/src/channel.ts at 8ef724395f80aed7feeb716843693aed57b74c00: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel.ts at ea38054e427572d1af89f21947081d68c7a2ff08: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board channel` (AUI-455, a trial): the board's events pushed into a Claude Code session through Claude Code's
  * channels (a research preview: https://code.claude.com/docs/en/channels-reference). A stdio MCP server that declares
  * the experimental `claude/channel` capability, follows what is attached here as the agent's own `board stream` does
  * (stream.ts: its position in positions/, reconnects, beats, marks, the workspace's lane) and sends each event as a
  * `notifications/claude/channel`: its text as the content, and as meta its board, seq, type, task, session, message,
- * step, from and next. Claude Code puts each one in front of the model as `<channel source="…" board="…" …>text</channel>`
- * and starts a turn when the session is idle.
+ * step, from, next and, for an unverified answer, why (`unverified`). Claude Code puts each one in front of the model as
+ * `<channel source="…" board="…" …>text</channel>` and starts a turn when the session is idle.
  *
  * Two ways back: the `reply` tool posts on a task's conversation (`board reply`) or in the owner's session
  * (`board session say`); and permission relay (`claude/channel/permission`): a tool approval Claude Code asks for
@@ -82,6 +82,7 @@ export function channelMessage(brief: Brief & { session?: string; followsUp?: { 
   if (brief.teammate) meta.teammate = "true";
   if (brief.mode) meta.mode = brief.mode;
   if (brief.next) meta.next = brief.next;
+  if (brief.unverified) meta.unverified = brief.unverified;
   return { content: brief.text, meta };
 }
 
