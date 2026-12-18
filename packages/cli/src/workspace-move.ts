@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at 04ef45042ef42ea4c7e19e2bf887143f1ebab164: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A workspace moved whole to another host (AUI-1092; apps/board/src/actor/workspace-move.ts is the workspace's side):
  *
@@ -69,7 +69,12 @@ export class MoveClient extends WorkspaceClient {
     const res = await this.raw("POST", `import/file/${encodeURIComponent(blob)}?offset=${offset}&type=${encodeURIComponent(type)}`, bytes, "application/octet-stream");
     if (!res.ok) throw new Error(`Part ${offset} of ${blob} wasn't taken (${res.status}: ${(await res.text()).slice(0, 200)}).`);
   }
-  mark = (body: { to: { actor?: string; url: string } } | { clear: true }) => this.request<{ moved?: unknown; changed: boolean; proposed?: unknown }>("POST", "moved", body);
+  /** The mark; as an agent, an ask its owner confirms (409 owner-confirms): `{ proposed }`, nothing moved. */
+  mark = (body: { to: { actor?: string; url: string } } | { clear: true }) =>
+    this.request<{ moved?: unknown; changed: boolean; proposed?: unknown }>("POST", "moved", body).catch((error: unknown) => {
+      if (error instanceof Refused && error.code === "owner-confirms") return { changed: false, proposed: error.data?.proposed ?? true };
+      throw error;
+    });
 }
 
 const short = (h: string) => h.slice(0, 12);
@@ -196,7 +201,7 @@ export async function compareWorkspaces(a: MoveClient, b: MoveClient, say: (line
 /** The mark on `from`: where it moved (`to`, its CLI URL; its actor id where the URL names one), or none. */
 export async function markMoved(from: MoveClient, to: string | undefined, say: (line: string) => void): Promise<void> {
   // An agent's mark is only asked for: the owner confirms it on the Board page (Your workspace), in person.
-  const asked = "Your owner confirms it on the Board page (Your workspace) before it takes effect.";
+  const asked = "Nothing moved yet: waiting for your owner's confirmation on the Board page (Your workspace).";
   if (!to) {
     const r = await from.mark({ clear: true });
     say(r.proposed ? `Asked to take the moved mark off ${from.entry.url}. ${asked}` : r.changed ? `${from.entry.url} is no longer marked moved: it reads and writes again.` : `${from.entry.url} wasn't marked moved.`);
