@@ -44,58 +44,68 @@ function notSaved(error: DOMException | null): Error {
   return new Error(error?.message ? `Not saved: ${error.message}` : "Not saved");
 }
 
-let dbPromise: Promise<IDBDatabase> | undefined;
-export function db(): Promise<IDBDatabase> {
-  if (!dbPromise) {
-    const open = indexedDB.open(DB_NAME, 5);
-    open.onupgradeneeded = (e) => {
-      if (e.oldVersion < 1) open.result.createObjectStore(APPS, { keyPath: "id" });
-      if (e.oldVersion < 2) open.result.createObjectStore(META);
-      if (e.oldVersion < 3) open.result.createObjectStore(KEYS, { keyPath: "did" });
-      if (e.oldVersion < 5) {
-        const files = open.result.createObjectStore(LIVE_FILES, { keyPath: "id" });
-        if (e.oldVersion >= 4) migrateToV5(open.result, open.transaction!, files);
-      }
-    };
-    const opening: Promise<IDBDatabase> = req(open).then((d) => {
-      const forget = () => {
-        if (dbPromise === opening) dbPromise = undefined;
-      };
-      // Let a newer tab upgrade the schema instead of blocking it.
-      d.onversionchange = () => {
-        d.close();
-        forget();
-      };
-      // The browser closed it (site data cleared, its storage failing): the next call opens a new one.
-      d.onclose = forget;
-      return d;
-    });
-    dbPromise = opening;
-    opening.catch(() => {
-      if (dbPromise === opening) dbPromise = undefined;
-    });
-  }
-  return dbPromise;
-}
-
 /**
- * A transaction on the shell's database. A connection that is closing (closed by the browser or for a newer tab, its
- * close event not here yet) throws InvalidStateError: then it is forgotten and a new one opened, once (ER-3806).
+ * A database's one connection in this tab, opened by `open` on first use and again once it is gone: closed for a newer
+ * tab's upgrade (versionchange, which it lets go of instead of blocking), or by the browser (site data cleared, its
+ * storage failing). `transaction` refuses nothing a closing connection would: a connection that is closing, its close
+ * event not here yet, throws InvalidStateError, and then it is forgotten and a new one opened, once (ER-3806).
+ * `failBlocked`: an open that another tab blocks fails instead of waiting.
  */
-export async function transaction(names: string | string[], mode: IDBTransactionMode = "readonly"): Promise<IDBTransaction> {
-  const held = db();
-  const d = await held;
-  try {
-    return d.transaction(names, mode);
-  } catch (e) {
-    if (!closing(e)) throw e;
-    if (dbPromise === held) dbPromise = undefined;
-    return (await db()).transaction(names, mode);
-  }
+export function connection(open: () => IDBOpenDBRequest, { failBlocked = false } = {}) {
+  let held: Promise<IDBDatabase> | undefined;
+  const forget = (p: Promise<IDBDatabase>) => {
+    if (held === p) held = undefined;
+  };
+  const db = (): Promise<IDBDatabase> => {
+    if (held) return held;
+    const opening: Promise<IDBDatabase> = new Promise((resolve, reject) => {
+      const r = open();
+      r.onsuccess = () => {
+        const d = r.result;
+        d.onversionchange = () => {
+          d.close();
+          forget(opening);
+        };
+        d.onclose = () => forget(opening);
+        resolve(d);
+      };
+      r.onerror = () => reject(r.error ?? new Error("IndexedDB failed."));
+      if (failBlocked) r.onblocked = () => reject(new Error("IndexedDB is blocked."));
+    });
+    held = opening;
+    opening.catch(() => forget(opening));
+    return opening;
+  };
+  const transaction = async (names: string | string[], mode: IDBTransactionMode = "readonly"): Promise<IDBTransaction> => {
+    const p = db();
+    try {
+      return (await p).transaction(names, mode);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "InvalidStateError")) throw e;
+      forget(p);
+      return (await db()).transaction(names, mode);
+    }
+  };
+  return { db, transaction };
 }
 
-/** A connection that is closing refuses a transaction with this. */
-export const closing = (e: unknown) => e instanceof DOMException && e.name === "InvalidStateError";
+/** The shell's database. */
+const shell = connection(() => {
+  const open = indexedDB.open(DB_NAME, 5);
+  open.onupgradeneeded = (e) => {
+    if (e.oldVersion < 1) open.result.createObjectStore(APPS, { keyPath: "id" });
+    if (e.oldVersion < 2) open.result.createObjectStore(META);
+    if (e.oldVersion < 3) open.result.createObjectStore(KEYS, { keyPath: "did" });
+    if (e.oldVersion < 5) {
+      const files = open.result.createObjectStore(LIVE_FILES, { keyPath: "id" });
+      if (e.oldVersion >= 4) migrateToV5(open.result, open.transaction!, files);
+    }
+  };
+  return open;
+});
+export const db = shell.db;
+/** A transaction on the shell's database (connection's: a closing connection is opened again). */
+export const transaction = shell.transaction;
 
 /**
  * v4 → v5, inside the upgrade: the `grains` store's records into `liveFiles`, then the store goes; meta's old keys move.

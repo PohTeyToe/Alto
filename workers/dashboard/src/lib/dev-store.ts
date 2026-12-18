@@ -1,5 +1,5 @@
 // Home lists drafts without loading the bundle packer or the Developer workspace.
-import { closing, req } from "./db.ts";
+import { connection, req } from "./db.ts";
 
 /**
  * A dev app: source files kept in the dashboard's IndexedDB, bundled fresh
@@ -71,43 +71,14 @@ export function promotedApp(dev: Pick<DevApp, "promotedAppId">, installed: { has
 
 const DB_NAME = "appos-dev"; // stored under its name from before the Alto rename, so it stays
 const STORE = "apps";
-let dbPromise: Promise<IDBDatabase> | undefined;
-function db(): Promise<IDBDatabase> {
-  if (!dbPromise) {
-    const open = indexedDB.open(DB_NAME, 1);
-    open.onupgradeneeded = () =>
-      open.result.createObjectStore(STORE, { keyPath: "id" });
-    const opening: Promise<IDBDatabase> = req(open).then((d) => {
-      const forget = () => {
-        if (dbPromise === opening) dbPromise = undefined;
-      };
-      // Let a newer tab upgrade the schema instead of blocking it; the browser closing it: open a new one next time.
-      d.onversionchange = () => {
-        d.close();
-        forget();
-      };
-      d.onclose = forget;
-      return d;
-    });
-    dbPromise = opening;
-    opening.catch(() => {
-      if (dbPromise === opening) dbPromise = undefined;
-    });
-  }
-  return dbPromise;
-}
+const dev = connection(() => {
+  const open = indexedDB.open(DB_NAME, 1);
+  open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: "id" });
+  return open;
+});
 
-/** A connection that is closing refuses the transaction: then a new one, once (ER-3806, as db.ts's transaction). */
 export async function store(mode: IDBTransactionMode) {
-  const held = db();
-  const d = await held;
-  try {
-    return d.transaction(STORE, mode).objectStore(STORE);
-  } catch (e) {
-    if (!closing(e)) throw e;
-    if (dbPromise === held) dbPromise = undefined;
-    return (await db()).transaction(STORE, mode).objectStore(STORE);
-  }
+  return (await dev.transaction(STORE, mode)).objectStore(STORE);
 }
 
 // Change notifications reach this tab directly and other tabs over a

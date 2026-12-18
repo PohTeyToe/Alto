@@ -28,6 +28,8 @@
 // Kept this way, a shell that later signs for every app with a device key of its own can take
 // this one as it: the same key, so the device needs no new pairing.
 
+import { connection } from "./db.ts";
+
 const MAX_KEY = 256;
 /** The longest string kept (characters). */
 const MAX_CHARS = 1024 * 1024;
@@ -50,52 +52,20 @@ const KEYS = "keys";
 /** An app's keys: its id, then a character no page key has. */
 const SEP = "\u0000";
 
-let opening: Promise<IDBDatabase> | undefined;
-function open(): Promise<IDBDatabase> {
-  opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    try {
-      const req = indexedDB.open(DB, 2);
-      req.onupgradeneeded = () => {
-        for (const name of [STORE, KEYS]) if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
-      };
-      req.onsuccess = () => {
-        // Let a newer tab upgrade the schema instead of blocking it.
-        const forget = () => {
-          if (opening === o) opening = undefined;
-        };
-        req.result.onversionchange = () => {
-          req.result.close();
-          forget();
-        };
-        // The browser closed it (site data cleared, its storage failing): the next call opens a new one.
-        req.result.onclose = forget;
-        resolve(req.result);
-      };
-      req.onerror = () => reject(req.error ?? new Error("IndexedDB failed."));
-      req.onblocked = () => reject(new Error("IndexedDB is blocked."));
-    } catch (e) {
-      reject(e);
-    }
-  });
-  const o = opening;
-  o.catch(() => {
-    if (opening === o) opening = undefined;
-  });
-  return o;
-}
+const keptDb = connection(
+  () => {
+    const req = indexedDB.open(DB, 2);
+    req.onupgradeneeded = () => {
+      for (const name of [STORE, KEYS]) if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
+    };
+    return req;
+  },
+  { failBlocked: true },
+);
 
 /** One transaction on `store`; resolves with `fn`'s result once it's in. */
 async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => () => T, store = STORE): Promise<T> {
-  const held = open();
-  let tx: IDBTransaction;
-  try {
-    tx = (await held).transaction(store, mode);
-  } catch (e) {
-    // Closing (closed by the browser or for a newer tab, its event not here yet): a new connection, once (ER-3806).
-    if (!(e instanceof DOMException && e.name === "InvalidStateError")) throw e;
-    if (opening === held) opening = undefined;
-    tx = (await open()).transaction(store, mode);
-  }
+  const tx = await keptDb.transaction(store, mode);
   return new Promise<T>((resolve, reject) => {
     const result = fn(tx.objectStore(store));
     tx.oncomplete = () => resolve(result());
