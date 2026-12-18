@@ -82,7 +82,7 @@ export function splitTool(name: string): { alias: string; tool: string } | undef
 
 /** The session's own events (events/list), beside one <alias>.<event> per open file's event. */
 export const SESSION_EVENTS: Record<string, string> = {
-  "file.event": "Every open file's events, now and opened later: { file: <alias>, event, data }. _meta is the file event's own (a signature stays as signed) plus _meta[\"appos/source\"] = { file, event, aud }.",
+  "file.event": "Every open file's events, now and opened later: { file: <alias>, event, data }. _meta is the file event's own (a signature stays as signed) plus _meta[\"alto/source\"] = { file, event, aud }.",
   "session.file.opened": "A file was opened in the session: { file: <alias>, name, app, role, aud }. aud is the file's stable MCP URL, which its signed events name.",
   "session.file.closed": "A file was closed: { file: <alias> }. Its tools are gone and none of its events follow.",
   "session.ended": "The session ended: every grant on it is revoked and every file closed.",
