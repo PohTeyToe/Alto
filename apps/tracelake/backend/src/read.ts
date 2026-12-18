@@ -9,6 +9,9 @@ const decoder = new TextDecoder();
 /** One raw file's text: its blob's frames, decompressed. */
 export const rawText = (bytes: Uint8Array): string => decoder.decode(decompress(bytes));
 
+/** An agent's SQLite store (Antigravity's conversations/<id>.db and its -wal): binary, and no converter reads it. */
+export const isDatabase = (path: string): boolean => /\.db(-wal)?$/.test(path);
+
 /**
  * The agent's converter and the session's files it reads: `first` its own log and every part that isn't another log,
  * `later` its sub-agents' logs, which can be most of a long session's bytes. Databases (an agent's SQLite store) are
@@ -17,7 +20,7 @@ export const rawText = (bytes: Uint8Array): string => decoder.decode(decompress(
 export function sessionFiles(agent: string, parts: Part[]): { converter: Converter; first: Part[]; later: Part[] } | undefined {
   const converter = converters[agent];
   if (!converter) return undefined;
-  const wanted = parts.filter((p) => converter.roleOf(p.path) && !/\.db(-wal)?$/.test(p.path));
+  const wanted = parts.filter((p) => converter.roleOf(p.path) && !isDatabase(p.path));
   const isLater = (p: Part) => converter.roleOf(p.path)!.role === "part" && converter.roleOf(p.path)!.log;
   return { converter, first: wanted.filter((p) => !isLater(p)), later: wanted.filter(isLater) };
 }

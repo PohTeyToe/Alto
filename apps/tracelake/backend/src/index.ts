@@ -18,7 +18,8 @@
 //     GET  /api/raw/<key>                         one file, which the page converts to ATIF (packages/atif): for
 //                                                 the owner and editors its blob as it is stored (zstd frames,
 //                                                 which the page decompresses); for a viewer its text with secrets
-//                                                 and personal details taken out (redact.ts), text/plain
+//                                                 and personal details taken out (redact.ts), text/plain; 403
+//                                                 for an agent's database, which can't be redacted
 //   Agents: the file's address + /mcp, the host's MCP server (alto.mcp), which the platform hands to onMcp(): the
 //           sessions, and one session as ATIF (host.ts).
 //
@@ -29,6 +30,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { canWrite } from "@assistant-ui/appos/statewire";
 import { tracelakeHost } from "./host";
+import { isDatabase } from "./read";
 import { redactedFile } from "./redact";
 import { Refusal, Store, type Blobs } from "./store";
 
@@ -76,6 +78,8 @@ export class Tracelake extends DurableObject<Env> {
         const key = url.pathname.slice("/api/raw/".length);
         const file = KEY.test(key) ? this.#store.fileOf(key) : undefined;
         if (!file) return json({ error: "not-found", message: "No such file." }, 404);
+        // Binary, so the text rules can't find what it holds; the page never reads one.
+        if (!canWrite(roles) && isDatabase(file.path)) return json({ error: "forbidden", message: "Viewers can't read an agent's database files." }, 403);
         const blob = await this.#blobs.get(key);
         if (!blob) return json({ error: "not-found", message: "No such file." }, 404);
         if (!canWrite(roles)) return new Response(redactedFile(file.path, file.size, blob.body), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
