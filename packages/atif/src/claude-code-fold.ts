@@ -21,7 +21,7 @@
 import { lineCounts } from "appos-ui/diff-counts";
 import type { Action, CanonicalAction, ContentPart, FinalMetrics, OutputContentPart, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
 import { NAMESPACE, finish, type LogFold, type Usage } from "./atif.ts";
-import { channelSteps } from "./claude-code-channels.ts";
+import { MESSAGE_NAMESPACE, channelSteps, type ChannelMemo } from "./claude-code-channels.ts";
 
 export type Json = Record<string, any>;
 export const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -292,6 +292,8 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
     const x = ((s.extensions ??= {})[NAMESPACE] ??= {}) as { lines?: [number, number] };
     x.lines = x.lines ? [Math.min(x.lines[0], n), Math.max(x.lines[1], n)] : [n, n];
   };
+  /** What channel blocks taught about later ones (claude-code-channels.ts): the board owner's name. */
+  const channelMemo: ChannelMemo = {};
   const push = (s: Step, n: number, line: number) => {
     lines(s, n);
     s.step_id = steps.length + 1;
@@ -581,10 +583,10 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
         return;
       }
       // A channel's notifications (claude-code-channels.ts): a person's message as theirs, any other as a system row.
-      const channels = channelSteps(text);
+      const channels = channelSteps(text, channelMemo);
       if (channels) {
         for (const c of channels)
-          push({ step_id: 0, source: c.source, ...(at && { start_time: at, end_time: at }), content: [{ type: "text", text: c.text }], extensions: { [NAMESPACE]: { channel: c.channel } } }, n, line);
+          push({ step_id: 0, source: c.source, ...(at && { start_time: at, end_time: at }), content: [{ type: "text", text: c.text }], extensions: { [NAMESPACE]: { channel: c.channel }, ...(c.via && { [MESSAGE_NAMESPACE]: { via: c.via } }) } }, n, line);
         return;
       }
       push({ step_id: 0, source: o.isMeta === true || o.promptSource === "system" ? "system" : "user", ...(at && { start_time: at, end_time: at }), content: rest as ContentPart[] }, n, line);
