@@ -10,7 +10,13 @@ import { listenFetch } from "@assistant-ui/pinboard/node";
 import { apposdCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
-import { createApposd, DEFAULT_LIMITS } from "./server.ts";
+import {
+  BoxLimitsError,
+  createApposd,
+  DEFAULT_LIMITS,
+  MAX_CALL_MS,
+  MIN_MEMORY_MB,
+} from "./server.ts";
 import { openStore } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
@@ -21,8 +27,9 @@ const USAGE = `apposd: an appOS host on this machine; each live file runs walled
       Makes this host's owner, and asks for the password that approves appOS on it.
       For scripts, pass --name and read the password from stdin with --password-stdin.
   apposd start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
-               [--always-on] [--local-network] [--box-memory-mb 256] [--call-ms 10000] [--max-boxes 32]
+               [--always-on] [--local-network] [--box-memory-mb ${DEFAULT_LIMITS.memoryMb}] [--call-ms ${DEFAULT_LIMITS.callMs}] [--max-boxes 32]
       Serves the host. ${PORT_USAGE}
+      Use whole numbers for --box-memory-mb (at least ${MIN_MEMORY_MB}) and --call-ms (1 to ${MAX_CALL_MS}).
       --origin is the address appOS reaches it at, https on port 443 with no port in it
       (https://home-server.example.ts.net). The default is http://localhost:<port>, or http://localhost
       on port 80, which appOS on this machine can use.
@@ -164,13 +171,14 @@ async function main(argv: string[]): Promise<number> {
 
   if (command === "start") {
     const origin = values.origin ?? (port === 80 ? "http://localhost" : `http://localhost:${port}`);
-    const callMs = int(values["call-ms"], "--call-ms", DEFAULT_LIMITS.callMs);
+    const callMs = Number(values["call-ms"] ?? DEFAULT_LIMITS.callMs);
+    const memoryMb = Number(values["box-memory-mb"] ?? DEFAULT_LIMITS.memoryMb);
     const host = await createApposd({
       dataDir,
       origin,
       alwaysOn: values["always-on"] === true,
       localNetwork: values["local-network"] === true,
-      limits: { memoryMb: int(values["box-memory-mb"], "--box-memory-mb", DEFAULT_LIMITS.memoryMb), callMs },
+      limits: { memoryMb, callMs },
       maxBoxes: int(values["max-boxes"], "--max-boxes", 32),
     });
     try {
@@ -190,7 +198,7 @@ async function main(argv: string[]): Promise<number> {
       closing = true;
       console.error("[apposd] stopping: every box ends, every file stays.");
       // Responses get one call window to finish, then open streams are cut; it resolves once every handler settled.
-      await server.close(Math.min(callMs, 2_147_483_647));
+      await server.close(callMs);
       await host.close();
       process.exit(0);
     };
@@ -249,8 +257,12 @@ function ask(question: string, hidden = false): Promise<string> {
 main(process.argv.slice(2)).then(
   (code) => process.exit(code),
   (e: unknown) => {
-    if (e instanceof Usage || (e instanceof TypeError && "code" in e && String(e.code).startsWith("ERR_PARSE_ARGS"))) {
-      console.error(`apposd: ${(e as Error).message}`);
+    if (
+      e instanceof Usage ||
+      e instanceof BoxLimitsError ||
+      (e instanceof TypeError && "code" in e && String(e.code).startsWith("ERR_PARSE_ARGS"))
+    ) {
+      console.error(`apposd: ${e.message}`);
       process.exit(2);
     }
     console.error(`apposd: ${e instanceof Error ? e.message : String(e)}`);
