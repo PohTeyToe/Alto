@@ -125,8 +125,3 @@ export async function forAccount<T>(exports: any, patch: Record<string, T>): Pro
     answer: (stands) => Object.fromEntries(names.filter(([, kept]) => Object.hasOwn(stands, kept)).map(([did, kept]) => [did, stands[kept]!])),
   };
 }
-
-/** For tests: forget what this isolate read. */
-export function forgetMoves(): void {
-  known = undefined;
-}

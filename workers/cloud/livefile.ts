@@ -37,7 +37,7 @@ import {
   parseClientMessage,
   type FileMessage,
 } from "../dashboard/src/livefile/protocol";
-import { hashKey, keyFromProtocols, randomToken } from "../dashboard/src/lib/room-keys";
+import { hashKey, keyFromProtocols, randomToken } from "./room-keys";
 import { timingSafeEqual } from "./b64";
 import { fail, json } from "./answers";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";

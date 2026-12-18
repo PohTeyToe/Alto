@@ -152,7 +152,6 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   async #answer(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith(API_PREFIX)) return fail("not-found", "Not found", 404);
-    if (url.pathname === `${API_PREFIX}health`) return json({ ok: true });
     if (url.pathname.startsWith(`${API_PREFIX}at/`)) return this.#atAddress(request, url);
     if (url.pathname.startsWith(`${API_PREFIX}agents/`)) return this.#atSession(request, url);
     const token = bearerOf(request);

@@ -878,12 +878,6 @@ function makeAlto(state) {
       return later((p) => p.webhookUrl());
     },
     /**
-     * Experimental. This app's own sealing key on this host: 32 bytes, base64url, for sealing what the backend keeps
-     * that must not be readable at rest (a person's own OAuth client secret, tokens) when its publisher set no key of
-     * its own. The host derives it from its own master secret and the app's DID (and, on a host with many people, the
-     * file's owner): the same on every start, never another app's. Undefined on a host that gives none.
-     */
-    /**
      * Experimental. Host-owned sign-in for the provider the client definition describes (OAuthClient in
      * @alto-os/sdk, the same object the page passes to liveWorker.oauth()): token() is a fresh access token for
      * the file's sign-in, refreshed as needed, or undefined while it isn't signed in. The runtime made the sign-in and
@@ -892,6 +886,12 @@ function makeAlto(state) {
     oauth(client) {
       return state.oauth.client(client);
     },
+    /**
+     * Experimental. This app's own sealing key on this host: 32 bytes, base64url, for sealing what the backend keeps
+     * that must not be readable at rest (a person's own OAuth client secret, tokens) when its publisher set no key of
+     * its own. The host derives it from its own master secret and the app's DID (and, on a host with many people, the
+     * file's owner): the same on every start, never another app's. Undefined on a host that gives none.
+     */
     sealKey() {
       return later(async (p) => (typeof p.sealKey === "function" ? (await p.sealKey()) ?? undefined : undefined));
     },

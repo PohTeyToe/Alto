@@ -99,7 +99,7 @@ export class AppStore extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const sql = ctx.storage.sql;
-    sql.exec(`CREATE TABLE IF NOT EXISTS bundles (hash TEXT PRIMARY KEY, version TEXT, record TEXT, created INTEGER)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS bundles (hash TEXT PRIMARY KEY, record TEXT)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS chunks (hash TEXT, kind TEXT, idx INTEGER, data BLOB, PRIMARY KEY (hash, kind, idx))`);
     // Each LiveWorker's owner. The table keeps its old name: it holds stored data.
     sql.exec(`CREATE TABLE IF NOT EXISTS rooms (class TEXT, name TEXT, owner TEXT, PRIMARY KEY (class, name))`);
@@ -812,7 +812,6 @@ export class AppStore extends DurableObject<Env> {
     return (this.ctx.storage.sql.exec(`SELECT count(*) AS n FROM bundles`).one().n as number) >= LIMITS.bundlesPerApp;
   }
 
-  /** The App Store's uploaded builds of this app, newest first (workers/dashboard/store-uploads.ts). */
   /**
    * The App Store's feed of this store's builds, newest first. With `did`, only the builds signed as it: after a move
    * (did-alias.ts) one store holds builds of both DIDs, and each DID's feed lists its own.

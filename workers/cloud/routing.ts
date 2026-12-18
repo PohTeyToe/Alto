@@ -15,7 +15,7 @@
 //   /v1/trash                          GET: the caller's deleted LiveWorkers, kept 30 days
 //   /v1/actor/cloud-<Class>-<key>/<rest>  one LiveWorker
 //   /v1/server/<rest>                  the app's alto.server module (its server Worker), as /<rest>
-// <rest> is one of the platform's own calls (_members, _profiles, _people, _links, _invite, _join, _rpc,
+// <rest> is one of the platform's own calls (_members, _profiles, _people, _links, _join, _rpc,
 // _info, _upgrade, _oauth (the app's own sign-in, oauth-signin.ts); the shell's _delete, _restore, _purge, _openweb, _agents, _storage,
 // _fork (a copy of the file, fork.ts); a CLI's _delete and _restore) or anything else, which goes to the app's fetch() as /<rest>.
 //   /v1/at/<handle>/<folders>/<name>.git/<git's route>  git at a file's address, from the open web: no token, only if
@@ -26,7 +26,7 @@ import { CLASS_RE, KEY_RE, parseLiveWorkerId } from "../dashboard/src/lib/live-w
 export { isPlatformHost } from "../dashboard/src/lib/swbn/identity";
 
 export const API_PREFIX = "/v1/";
-const PLATFORM_CALLS = new Set(["_members", "_profiles", "_people", "_links", "_invite", "_join", "_rpc", "_info", "_upgrade", "_delete", "_restore", "_purge", "_openweb", "_agents", "_storage", "_oauth", "_fork"]);
+const PLATFORM_CALLS = new Set(["_members", "_profiles", "_people", "_links", "_join", "_rpc", "_info", "_upgrade", "_delete", "_restore", "_purge", "_openweb", "_agents", "_storage", "_oauth", "_fork"]);
 /** The WebSocket subprotocol prefix that carries the token (browsers can't set headers on WebSockets). */
 export const BEARER_PROTOCOL = "alto.bearer.";
 /** The same for the DPoP proof that goes with a token bound to a key. */

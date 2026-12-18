@@ -472,9 +472,6 @@ export class AppRunner extends DurableObject<Env> {
       case "_profiles":
         if (request.method !== "GET") return fail("method", "GET.", 405);
         return json({ profiles: await this.#profiles() });
-      case "_invite":
-        if (!call.shell) return fail("shell-only", SHELL_SHARES, 403);
-        return this.#invite(request, roles, user);
       case "_info":
         return json(await this.#info(meta, user, call.cap));
       case "_openweb":
@@ -1284,19 +1281,7 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #keysHold(running: Deployed) {
     if (this.#keysHeld?.hash === running.bundleHash && Date.now() < this.#keysHeld.until) return;
-    let held: { until: number } | KeysRefusal;
-    try {
-      held = await this.#store(this.#meta()!.app).keysHold(running.bundleHash);
-    } catch (e) {
-      // A deploy moves each Durable Object to the new code at its own time (runner-reset.ts): for a while this runner
-      // may call a store still on code without keysHold. That decides nothing, as a DID that can't be read doesn't; the
-      // next call asks again. Anything else is the store's error.
-      if (e instanceof Error && e.message.includes('does not implement the method "keysHold"')) {
-        log("keys-hold-missing", { app: running.did });
-        return;
-      }
-      throw e;
-    }
+    const held: { until: number } | KeysRefusal = await this.#store(this.#meta()!.app).keysHold(running.bundleHash);
     if ("until" in held) {
       this.#keysHeld = { hash: running.bundleHash, until: held.until };
       return;
@@ -1593,7 +1578,7 @@ export class AppRunner extends DurableObject<Env> {
    * A file filling up is told before it refuses writes (workers/cloud/storage-warning.ts): at STORAGE_WARN of
    * LIMITS.storageBytes its owner gets one notice in their Alto Inbox, naming the file and opening it when tapped, and
    * the log has a `storage-warning` line; the notice goes once the file is back under STORAGE_WARN_CLEAR, and only then
-   * can it come again. (kv "usage-warned" marked the notices before they named the file: those are no longer listed.)
+   * can it come again.
    */
   async #storageWarning(meta: Meta, size: number) {
     const next = storageWarning(size, LIMITS.storageBytes, this.#kv.get<boolean>("storage-warned") === true);
@@ -1604,7 +1589,6 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (next !== "warn") return;
     this.#kv.put("storage-warned", true);
-    this.#kv.delete("usage-warned");
     log("storage-warning", { app: meta.app, className: meta.className, name: meta.name, size, limit: LIMITS.storageBytes });
     const [named, path] = await Promise.all([this.#named(meta), this.#addressPath(meta)]);
     await inbox.add(storageNotice({ app: meta.app, id: this.#id(meta), name: named?.name, path }, size, LIMITS.storageBytes, Date.now()));
@@ -1653,14 +1637,9 @@ export class AppRunner extends DurableObject<Env> {
     if (!old || old.revokedAt !== undefined) return undefined;
     const wasLive = linkState(old, Date.now()) === "live";
     links[id] = { ...old, revokedAt: Date.now() };
-    const slot = `invite-link:${old.role}`;
-    const wasInvite = this.#kv.get<string>(slot) === id;
-    if (wasInvite) this.#kv.delete(slot);
     if (!remake || !wasLive) return undefined;
     const made = await makeLink(this.#linkSecret(), old.role, by, Date.now(), old);
     links[made.link.id] = made.link;
-    // The app's own share sheet (_invite) hands out the new one in its place.
-    if (wasInvite) this.#kv.put(slot, made.link.id);
     return { id: made.link.id, key: made.key, role: old.role };
   }
 
@@ -1881,10 +1860,6 @@ export class AppRunner extends DurableObject<Env> {
       const via = this.#vias()[who]?.via;
       const known = new Set<string>();
       if (via && via !== "direct" && (!lowered || links[via]?.role === "editor")) known.add(via);
-      for (const r of lowered ? ["editor"] : g.grants[who] === "viewer" ? ["viewer"] : ["viewer", "editor"]) {
-        const standing = this.#kv.get<string>(`invite-link:${r}`);
-        if (standing) known.add(standing);
-      }
       for (const id of known) rotated = (await this.#revokeLink(links, id, true, user)) ?? rotated;
       if (known.size) this.#kv.put("links", links);
     }
@@ -1935,13 +1910,6 @@ export class AppRunner extends DurableObject<Env> {
       return json({ revoked: id });
     }
     if (request.method !== "POST") return fail("method", "GET, POST or DELETE.", 405);
-    if (typeof body?.rotate === "string") {
-      if (!links[body.rotate]) return fail("no-link", "No such link.", 404);
-      const made = await this.#revokeLink(links, body.rotate, true, user);
-      if (!made) return fail("link-dead", "That link is revoked or expired already; make a new one.", 409);
-      this.#kv.put("links", links);
-      return json(made, 201);
-    }
     const role = body?.role ?? "editor";
     if (!isGrantRole(role)) return fail("bad-role", 'role is "editor" or "viewer".', 400);
     if (liveLinks(links, now).length >= LIMITS_ACL.liveLinks) return fail("quota", `A file has at most ${LIMITS_ACL.liveLinks} live links; revoke one first.`, 429);
@@ -1951,34 +1919,6 @@ export class AppRunner extends DurableObject<Env> {
     links[made.link.id] = made.link;
     this.#kv.put("links", links);
     return json({ id: made.link.id, key: made.key, role, expiresAt: made.link.expiresAt }, 201);
-  }
-
-  /**
-   * The app's own share sheet (alto.share(id, role) before the shell's Share sheet): the role's standing link.
-   * With none live, the owner gets a new one (7 days) and anyone else a refusal, since only the owner makes links. Viewers get only the viewer link.
-   */
-  // Only SDKs before 0.0.24 call it (their alto.share made the link; 0.0.24's opens the Share sheet). It goes, with the
-  // invite-link slots (#revokeLink's wasInvite, #membersCall's standing links), once no live app build is on one:
-  // Draw's re-signed release is the last.
-  async #invite(request: Request, roles: Role[], user: string): Promise<Response> {
-    if (request.method !== "GET") return fail("method", "GET.", 405);
-    const role = new URL(request.url).searchParams.get("role") ?? "editor";
-    if (!isGrantRole(role)) return fail("bad-role", 'role is "editor" or "viewer".', 400);
-    if (role === "editor" && roles.includes("viewer")) return fail("forbidden", "Viewers can share only as viewers.", 403);
-    const links = await this.#links();
-    const slot = `invite-link:${role}`;
-    const current = links[this.#kv.get<string>(slot) ?? ""];
-    if (current && linkState(current, Date.now()) === "live") {
-      const key = await this.#linkKeyOf(current);
-      if (key) return json({ key, role });
-    }
-    if (!roles.includes("owner")) return fail("forbidden", "Only the file's owner makes share links.", 403);
-    if (liveLinks(links, Date.now()).length >= LIMITS_ACL.liveLinks) return fail("quota", `A file has at most ${LIMITS_ACL.liveLinks} live links; revoke one first.`, 429);
-    const made = await makeLink(this.#linkSecret(), role, user, Date.now());
-    links[made.link.id] = made.link;
-    this.#kv.put("links", links);
-    this.#kv.put(slot, made.link.id);
-    return json({ key: made.key, role });
   }
 
   async #join(request: Request, user: string, isMember: boolean): Promise<Response> {

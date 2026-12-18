@@ -811,14 +811,8 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   notify(message: unknown) {
     return this.#runner().platformNotify(message);
   }
-  async removeNotification(message: unknown) {
-    try {
-      return await this.#runner().platformRemoveNotification(message);
-    } catch (e) {
-      // The file's runner still on the code before it, for a moment after a deploy.
-      if (e instanceof Error && e.message.includes('does not implement the method "platformRemoveNotification"')) throw new Error("removeNotification(): not available here yet; try again in a minute.");
-      throw e;
-    }
+  removeNotification(message: unknown) {
+    return this.#runner().platformRemoveNotification(message);
   }
   members() {
     return this.#runner().platformMembers();

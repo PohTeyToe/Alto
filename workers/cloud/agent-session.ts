@@ -142,8 +142,6 @@ function upstream(exports: any, f: OpenFile, message: unknown, session: { id: st
     target,
     client: {},
     session: { id: session.id, role: f.role, ...(session.by ?? {}) },
-    // A runner still on the code before sessions caps a viewer's call by this alone.
-    ...(f.role === "viewer" ? { cap: "viewer" as const } : {}),
   };
   const body = JSON.stringify(message);
   return toRunner(

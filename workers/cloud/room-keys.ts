@@ -1,8 +1,6 @@
-// The capability keys of live files
-// (livefile/protocol.ts): random base64url tokens whose SHA-256 the cloud keeps,
-// offered on a WebSocket in a subprotocol. Pure, so the cloud's rooms and the
-// shell use one copy.
-import { toBase64Url } from "./swbn/keys.ts";
+// The capability keys of live files (workers/dashboard/src/livefile/protocol.ts): random base64url tokens whose
+// SHA-256 the cloud keeps, offered on a WebSocket in a subprotocol.
+import { toBase64Url } from "../dashboard/src/lib/swbn/keys.ts";
 
 export const randomToken = (n: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(n)));
 
