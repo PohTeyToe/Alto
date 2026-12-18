@@ -190,19 +190,22 @@ async function installPlugin(): Promise<{ ok: boolean; note: string }> {
 }
 
 /**
- * Another `appos` first on the PATH (appOS's developer script, scripts/appos.mjs, linked by hand; an older install):
- * the plugin's hooks and monitor would run that one. A note that says so, or undefined.
+ * The command the plugin's hooks and monitor run, as the PATH finds it: `alto`, else `appos` (its name before AUI-1052,
+ * which they fall back to). A note when it isn't this CLI (another one first on the PATH: appOS's developer script,
+ * scripts/appos.mjs, linked by hand, or an older install), or when only appos is there, else undefined.
  */
 function otherAppos(): string | undefined {
   const argv1 = process.argv[1];
-  const found = onPath("appos");
-  if (!found || !argv1) return found ? undefined : "appos isn't on the PATH, so the plugin's hooks and monitor won't find it: put npm's global bin folder on it.";
+  const alto = onPath("alto");
+  const found = alto ?? onPath("appos");
+  if (!found || !argv1) return found ? undefined : "alto isn't on the PATH, so the plugin's hooks and monitor won't find it: put npm's global bin folder on it.";
   try {
-    if (realpathSync(found) === realpathSync(argv1) || realpathSync(found).startsWith(CLI_DIR)) return undefined;
+    const self = realpathSync(found) === realpathSync(argv1) || realpathSync(found).startsWith(CLI_DIR);
+    if (!self) return `Another ${alto ? "alto" : "appos"} comes first on your PATH (${found}), so the plugin's hooks and monitor would run it, not this CLI (${argv1}). Remove it, or put ${dirname(argv1)} before it.`;
   } catch {
     return undefined;
   }
-  return `Another appos comes first on your PATH (${found}), so the plugin's hooks and monitor would run it, not this CLI (${argv1}). Remove it, or put ${dirname(argv1)} before it.`;
+  return alto ? undefined : `Only appos is on the PATH (${found}): the plugin's hooks run it for now, but appos goes away in a later release. Put ${dirname(argv1)} on the PATH, where npm installed alto beside it.`;
 }
 
 /** `appos setup`: the plugin and the shim; notes each. */
