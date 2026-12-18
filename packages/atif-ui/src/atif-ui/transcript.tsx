@@ -15,10 +15,11 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { fold } from "cmdfold";
 import {
+  BellIcon,
   BotIcon,
   BrainIcon,
   CheckIcon,
@@ -120,7 +121,10 @@ type Part =
   | { kind: "thought"; text: string }
   | { kind: "calls"; calls: Action[] };
 
-type Turn = { who: "user"; text: string } | { who: "agent"; parts: Part[] };
+type Turn =
+  | { who: "user"; text: string }
+  | { who: "system"; text: string; id: string }
+  | { who: "agent"; parts: Part[] };
 
 const said = (step: Step) =>
   (step.content ?? [])
@@ -141,12 +145,17 @@ function addCall(turn: { parts: Part[] }, action: Action) {
   }
 }
 
-function turnsOf(steps: Step[]): Turn[] {
+function turnsOf(steps: Step[], nested: boolean): Turn[] {
   const turns: Turn[] = [];
-  for (const step of steps) {
+  for (const [i, step] of steps.entries()) {
     if (step.source === "user") {
       const text = said(step);
       if (text) turns.push({ who: "user", text });
+      continue;
+    }
+    if (step.source === "system") {
+      const text = nested ? "" : said(step);
+      if (text) turns.push({ who: "system", text, id: `${step.step_id ?? i}` });
       continue;
     }
     if (step.source !== "agent") continue;
@@ -353,12 +362,14 @@ function Turns({
 }) {
   const { lineage } = useTranscript();
   const steps = lineage.ownSteps.get(entry.trajectory_id) ?? entry.steps;
-  const turns = useMemo(() => turnsOf(steps), [steps]);
+  const turns = useMemo(() => turnsOf(steps, nested), [steps, nested]);
   const cwd = atifCwd(entry);
   const firstAgent = turns.findIndex((turn) => turn.who === "agent");
 
   return turns.map((turn, i) =>
-    turn.who === "user" ? (
+    turn.who === "system" ? (
+      <SystemRow key={`system-${turn.id}`} text={turn.text} />
+    ) : turn.who === "user" ? (
       nested ? null : (
         <li
           key={i}
@@ -398,6 +409,40 @@ function Turns({
 }
 
 const ICON = "size-3.5 shrink-0";
+
+function SystemRow({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const [first = "", ...more] = text.split("\n");
+  return (
+    <li aria-label="System" className="min-w-0">
+      <Block quiet icon={<BellIcon className={ICON} strokeWidth={1.5} />}>
+        {more.length === 0 ? (
+          <p className="text-[12.5px] break-words">{first}</p>
+        ) : (
+          <>
+            <button
+              type="button"
+              aria-expanded={open}
+              {...(open && { "data-open": "" })}
+              onClick={() => setOpen((was) => !was)}
+              className={cn(
+                "block w-full min-w-0 text-start text-[12.5px]",
+                open ? "break-words" : "truncate",
+              )}
+            >
+              {first}
+            </button>
+            {open ? (
+              <p className="text-muted-foreground mt-1 text-[12.5px] break-words whitespace-pre-wrap">
+                {more.join("\n")}
+              </p>
+            ) : null}
+          </>
+        )}
+      </Block>
+    </li>
+  );
+}
 
 function ModelHeader({
   claude,
@@ -635,11 +680,16 @@ const markdownComponents: Components = {
 const BOXED_CODE =
   "[&_pre]:rounded-md! [&_pre]:border-t! [&_pre]:px-3! [&_pre]:py-2.5! [&_pre]:text-[12.5px]!";
 
+/** GFM, but only `~~text~~` strikes through: a run's text is full of `~/path` and `~5 min`. */
+const REMARK_PLUGINS: Options["remarkPlugins"] = [
+  [remarkGfm, { singleTilde: false }],
+];
+
 function Markdown({ text }: { text: string }) {
   return (
     <div className={MARKDOWN}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={REMARK_PLUGINS}
         components={markdownComponents}
         urlTransform={safeUrl}
         skipHtml
@@ -1484,11 +1534,17 @@ function Todos({ todos }: { todos: Todo[] }) {
   );
 }
 
-/** One line's indent guide at `column`, and whether a run starts or ends there. */
+/**
+ * One line's indent guide at `column`, and whether a run starts or ends
+ * there. `wraps`: the guide of the run nested under this line, drawn beside
+ * its soft-wrapped rows only, so a pipeline's line runs unbroken from its
+ * first command's wrapped rows through its last command.
+ */
 interface Guide {
   column: number;
   first: boolean;
   last: boolean;
+  wraps?: true;
 }
 
 /**
@@ -1512,6 +1568,11 @@ function guidesOf(pieces: Piece[], total: number): Guide[][] {
     const flush = () => {
       for (let i = start; start >= 0 && i <= end; i++) {
         guides[i]!.push({ column, first: i === start, last: i === end });
+      }
+      let head = start - 1;
+      while (head >= 0 && indents[head] === undefined) head--;
+      if (start >= 0 && head >= 0 && indents[head] === column) {
+        guides[head]!.push({ column, first: false, last: false, wraps: true });
       }
       start = end = -1;
     };
@@ -2051,7 +2112,7 @@ function CommandPiece({
   const transformers = useMemo<Transformer[]>(() => {
     if (diff) {
       const outerGuides = (guides[piece.from] ?? [])
-        .filter((guide) => guide.column < outerCol)
+        .filter((guide) => guide.column < outerCol && !guide.wraps)
         .map((guide) => guide.column - outerCol);
       return [createDiffTransformer(diff, piece.shift - outerCol, outerGuides)];
     }
@@ -2088,7 +2149,7 @@ function CommandPiece({
             ...(guides[index] ?? []).map((guide) =>
               element(
                 "pointer-events-none absolute w-px bg-muted-foreground/20",
-                `left:${guide.column - outerCol}ch;top:0;bottom:0`,
+                `left:${guide.column - outerCol}ch;top:${guide.wraps ? "1lh" : "0"};bottom:0`,
               ),
             ),
           );
@@ -2441,7 +2502,9 @@ function Input({ action, kind }: { action: Action; kind: ToolKind }) {
   if (kind === "task" && typeof args["prompt"] === "string") {
     return (
       <Section label="Prompt">
-        <Markdown text={args["prompt"]} />
+        <div className="text-foreground/90 text-xs leading-relaxed">
+          <Markdown text={args["prompt"]} />
+        </div>
       </Section>
     );
   }
