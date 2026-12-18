@@ -11,7 +11,7 @@ There are two kinds:
 
 ```json
 {
-  "name": "Switchboard",
+  "name": "Deal Notes",
   "alto": {
     "did": "did:key:z6Mk…",
     "connections": {
@@ -41,7 +41,7 @@ A custom connection is added by the person, when the app asks:
 const { id } = await alto.connections.add({ url: "https://mcp.example.com/mcp", label: "CRM" });
 ```
 
-- Alto shows its own dialog, "Connect Switchboard to mcp.example.com?". When the server signs people in itself (MCP's OAuth), the person signs in there in a window Alto opens. Otherwise they type a key into the dialog, or connect with none.
+- Alto shows its own dialog, "Connect Deal Notes to mcp.example.com?". When the server signs people in itself (MCP's OAuth), the person signs in there in a window Alto opens. Otherwise they type a key into the dialog, or connect with none.
 - The key or sign-in goes from Alto's dialog to the Alto cloud. The app's page gets the connection's `id`. If the person cancels, `add` throws `denied`.
 - Each `add` counts toward the app's limit on what it asks Alto to show (dialogs, pickers, tabs, Settings): at most 5 every 10 seconds. Past it, `add` throws `rate-limited`, and no dialog opens.
 - After the person cancels an app's dialog, that app's `add` throws `rate-limited`, with no dialog, for 10 minutes. Its adds already waiting behind that dialog throw `rate-limited` too, unseen. The pause is kept on that device's open Alto only: reloading Alto ends it.
@@ -73,7 +73,7 @@ const res = await alto.connections.fetch(id, "https://mcp.example.com/mcp", {
 ## From a LiveWorker
 
 ```js
-export class Switchboard extends DurableObject {
+export class DealNotes extends DurableObject {
   async fetch(request) {
     const res = await this.env.alto.connections.fetch(id, "https://mcp.example.com/mcp", { method: "POST", body });
     // …

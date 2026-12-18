@@ -94,7 +94,7 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
 }
 
 /**
- * "Connect Switchboard to mcp.example.com?": an app asked for a connection to a server (alto.connections.add). The
+ * "Connect Deal Notes to mcp.example.com?": an app asked for a connection to a server (alto.connections.add). The
  * person signs in at the server (when it offers that), or types a key here, or connects with none. The key goes from
  * this dialog to the Alto cloud; the app's page never gets it. Escape or Cancel: nothing is added.
  */

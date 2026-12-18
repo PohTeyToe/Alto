@@ -90,7 +90,7 @@ export const SESSION_EVENTS: Record<string, string> = {
   "session.called": "A call the session relayed, to a file or a connection: { id, at, file: <alias>, tool, by: { name, grant }, ok, ms }. Its arguments are in the owner's log only.",
 };
 
-/** A call log row's detail: the arguments as JSON cut to LOG_DETAIL_CHARS (as Switchboard's), then the error, if one. */
+/** A call log row's detail: the arguments as JSON cut to LOG_DETAIL_CHARS, then the error, if one. */
 export const LOG_DETAIL_CHARS = 1000;
 export function logDetail(args: unknown, error?: string): string {
   let json: string;
