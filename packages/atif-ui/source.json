@@ -1,6 +1,6 @@
 {
-  "registry": "https://r.assistant-ui.com",
-  "commit": "0d24bdb7b",
+  "registry": "a local registry build",
+  "commit": "19004def9",
   "synced": "2026-12-18",
   "items": [
     "atif-ui-core",
