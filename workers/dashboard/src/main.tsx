@@ -1,6 +1,6 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Layout } from "./Layout";
 import { AppRoute } from "./pages/AppView";
 import { Dashboard } from "./pages/Dashboard";
@@ -33,12 +33,6 @@ function DbcrCallback() {
   const search = window.location.search;
   if (!dbcrTargets.has(search)) dbcrTargets.set(search, dbcrReturn(search));
   return <Navigate to={dbcrTargets.get(search)!} replace />;
-}
-
-/** Home, with the query and #fragment of a link from when Home was at /home (/home?install=…, ?side=…, ?tab=…). */
-function ToHome() {
-  const { search, hash } = useLocation();
-  return <Navigate to={{ pathname: "/", search, hash }} replace />;
 }
 
 const PathOpen = lazy(() => import("./pages/PathOpen").then((m) => ({ default: m.PathOpen })));
@@ -106,9 +100,8 @@ function start() {
               {/* Where a host's DBCR sends the tab back after an app's sign-in (src/lib/dbcr.ts). */}
               <Route path="dbcr/callback" element={<DbcrCallback />} />
               <Route element={<Layout />}>
-                {/* Home. The worker sends /home here (worker.ts shellFile); the shell at /home (offline, or vite dev) goes to Home too. */}
+                {/* Home. */}
                 <Route index element={<Dashboard />} />
-                <Route path="home" element={<ToHome />} />
                 {/* An open file, then the page its app is on (src/lib/app-url.ts). */}
                 <Route path="apps/:id/*" element={<AppRoute />} />
                 <Route path="a/:did/:id" element={<ShareOpen />} />

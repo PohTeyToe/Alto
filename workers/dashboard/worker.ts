@@ -482,10 +482,8 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
 async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const { pathname, search } = new URL(request.url);
   const read = request.method === "GET" || request.method === "HEAD";
-  // / is Home, the shell. /home was Home (Dec 14-15, 2026: /home?install=…, an installed app's start), then the landing
-  // page until Dec 15, 2026: it goes to Home with its query, and from there to the landing page for someone signed out.
+  // / is Home, the shell, and from there the landing page for someone signed out.
   const atHome = pathname === "/" && read && isPageLoad(request);
-  if (pathname === "/home" && read && isPageLoad(request)) return new Response(null, { status: 302, headers: { Location: `/${search}`, "Cache-Control": "no-store" } });
   // /explore is the landing page, for everyone (Open Alto for someone Home lets in); /explore/ is where its files are.
   const atLanding = (pathname === "/explore" || pathname === EXPLORE) && read && isPageLoad(request);
   if (!env.ALTO_MEMBERS_ONLY && !atLanding) return appFile(request, env);
