@@ -10,8 +10,7 @@
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, bearer } from "./auth.ts";
 import { agentAt } from "./client.ts";
-import { boards, type BoardEntry } from "./config.ts";
-import { personalInbox } from "./inbox.ts";
+import type { BoardEntry } from "./config.ts";
 import { main as board } from "./cli.ts";
 import { boardCommand } from "./board-app.ts";
 import { runMcp } from "./mcp-app.ts";
@@ -275,24 +274,19 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
 
 /**
  * `alto headers <name>`: what signs another program here in to a file's MCP server (its app token, and this agent under
- * the host's sign-in agent where it has one), as one JSON object. `board`: the workspace, or `--board <PREFIX>`'s board.
+ * the host's sign-in agent where it has one), as one JSON object. `board`: the Board module's mcp-headers (the
+ * workspace, or `--board <PREFIX>`'s board).
  */
 async function headersCommand(argv: string[], io: Out): Promise<number> {
   const parsed = parseArgs(argv);
   const name = parsed._[0];
   if (!name) throw new Usage("Usage: alto headers <name> [--board <PREFIX>] (alto files lists the names; board: your boards).");
-  let entry: BoardEntry | undefined;
-  if (APPS.has(name)) {
-    const named = flag(parsed, "board");
-    entry = named ? boards()[named.toUpperCase()] : personalInbox();
-    if (!entry) throw new Usage(named ? `No board ${named} is attached here (alto board boards lists them).` : "No workspace of yours is attached here: alto board workspace attach attaches it, or --board names a board.");
-  } else {
-    const file = files()[name];
-    if (!file) throw new Usage(`Nothing is attached here as ${name} (alto files lists them).`);
-    entry = { url: file.url, name };
-  }
+  if (APPS.has(name)) return board(["mcp-headers", ...argv.slice(argv.indexOf(name) + 1)], io);
+  const file = files()[name];
+  if (!file) throw new Usage(`Nothing is attached here as ${name} (alto files lists them).`);
+  const entry: BoardEntry = { url: file.url, name };
   // A harness names its agent (BOARD_AGENT) on its own connection; on a host whose sign-in is an agent's, under it.
-  const agent = process.env.ALTO_AGENT ?? process.env.BOARD_AGENT;
+  const agent = process.env.BOARD_AGENT;
   const there = agent ? agentAt(entry, agent) : undefined;
   io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}`, ...(there && there !== agent && { "x-board-agent": there }) }));
   return 0;

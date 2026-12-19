@@ -57,16 +57,21 @@ async function connectOnce(file: McpFile, caller: McpCaller, headers: Record<str
   return client;
 }
 
+/** Whether a failed connect was the server refusing the token (401, 403), not the server or the network failing. */
+const tokenRefused = (error: unknown) => /\b(401|403)\b|unauthori[sz]ed|forbidden/i.test(error instanceof Error ? `${error.message} ${String((error as { code?: unknown }).code ?? "")}` : String(error));
+
 /**
  * A connected client of the file's MCP server, signed in as this CLI is; the harvest CLI's too (Alto apps/harvest/cli).
- * A token the server refused (expired, revoked): once more with a new one. Signed out: SignedOut, as auth.ts says it.
- * `headers`: who calls, beside the sign-in (an agent and its session).
+ * A token the server refused (expired, revoked): once more with a new one. Any other failure (offline, the server
+ * down) keeps the token and fails at once. Signed out: SignedOut, as auth.ts says it. `headers`: who calls, beside the
+ * sign-in (an agent and its session).
  */
 export async function connect(file: McpFile, caller: McpCaller, headers: Record<string, string> = {}): Promise<Client> {
   try {
     return await connectOnce(file, caller, headers);
   } catch (error) {
     if (error instanceof SignedOut) throw error;
+    if (!tokenRefused(error)) throw new Error(`${file.command}'s MCP server didn't answer (${error instanceof Error ? error.message : String(error)}).`);
     forgetToken(entryOf(file));
     try {
       return await connectOnce(file, caller, headers);
@@ -92,6 +97,8 @@ export type SpanOptions = {
 
 /** How long a server's tools/list (and a root's list of files) is kept here before it is read again. */
 const TOOLS_KEPT_MS = 10 * 60_000;
+/** How long a span whose tools couldn't be listed is taken to have none (its commands run in their app's fallback). */
+const FAILED_KEPT_MS = 60_000;
 const cacheFile = (endpoint: string) => join(configDir(), "mcp-tools", `${createHash("sha256").update(endpoint).digest("hex").slice(0, 32)}.json`);
 
 /** A file's tools, as last listed within TOOLS_KEPT_MS, else listed now (and kept). */
@@ -293,9 +300,16 @@ async function spanTools(span: Span, o: SpanOptions, fresh = false): Promise<{ t
 
 /** The names of a span's tools (to tell its commands from the rest of a command's), or undefined when it can't list them. */
 export async function spanToolNames(span: Span, o: SpanOptions): Promise<Set<string> | undefined> {
+  // A listing that failed (offline, a server down, no MCP there yet) is kept a minute: no command tries again before.
+  const failed = cacheFile(`${span.root?.endpoint ?? span.parts.map((p) => p.endpoint).join(" ")}#failed`);
+  const at = readJson<{ at?: number }>(failed, {}).at;
+  if (typeof at === "number" && Date.now() - at < FAILED_KEPT_MS) return undefined;
   try {
     return new Set((await spanTools(span, o)).tools.map((t) => t.name));
   } catch {
+    try {
+      writeJson(failed, { at: Date.now() });
+    } catch {}
     return undefined;
   }
 }

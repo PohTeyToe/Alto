@@ -5,8 +5,9 @@
  * (`tasks`) runs on each. No workspace here: the boards attached here (boards.json).
  *
  * What isn't a tool yet runs in the Board module as before (cli.ts): the commands it has itself (its LOCAL: stream,
- * hook, session, thread, reply, inbox, agent, routing, …), `add --message`, and every command while the Board's files
- * serve no MCP (a build from before alto.mcp, or one that can't be reached). `alto board` alone lists the tools.
+ * hook, session, thread, reply, inbox, agent, routing, …) and `add --message`, told from their words alone, so they
+ * never touch the network to be routed; and every command while the Board's files serve no MCP (a build from before
+ * alto.mcp, or one that can't be reached: kept a minute, mcp-app.ts spanToolNames). `alto board` alone lists the tools.
  *
  * Until those are tools, three things the module did around a board's command are done here too: a named date given to
  * `--until` (the workspace's, dates.ts), an agent's ending that names another board's task (moved-ending.ts), and a
@@ -91,16 +92,26 @@ async function checkFile(meta: Record<string, unknown> | undefined, sha256: stri
 
 const OPTIONS: SpanOptions = { caller: { name: "alto-cli", version: CLI_VERSION }, headers: headersOf, after: intoSession, checkFile };
 
-/** The tool a command line names (`step done …`: step.done), when the Board's files serve it and the module has no command of that name. */
+/**
+ * Whether a command line is the module's whatever the Board's files serve: one of its own commands (LOCAL: hook,
+ * stream, session, thread, reply, …; but `attachment get`, a tool now), `add --message` (cli.ts addFromSession), help.
+ * Told from the words alone, so those commands never touch the network to be routed.
+ */
+function moduleOnly(argv: readonly string[]): boolean {
+  const [first, second] = argv;
+  if (first === "help") return true;
+  if (!first || first.startsWith("-")) return false;
+  if (LOCAL.has(first)) return !(first === "attachment" && second === "get");
+  return first === "add" && argv.some((a) => a === "--message" || a.startsWith("--message="));
+}
+
+/** The tool a command line names (`step done …`: step.done), of a command that isn't the module's (moduleOnly). */
 function toolNamed(argv: readonly string[], tools: Set<string>): string | undefined {
   const [first, second] = argv;
   if (!first || first.startsWith("-")) return undefined;
   const two = second && !second.startsWith("-") ? `${first}.${second}` : undefined;
-  if (two && tools.has(two) && (!LOCAL.has(first) || two === "attachment.get")) return two;
-  if (LOCAL.has(first) || !tools.has(first)) return undefined;
-  // add --message cites one of the owner's session messages: the module's (cli.ts addFromSession).
-  if (first === "add" && argv.some((a) => a === "--message" || a.startsWith("--message="))) return undefined;
-  return first;
+  if (two && tools.has(two)) return two;
+  return tools.has(first) ? first : undefined;
 }
 
 const FOOTER = "\nOn this machine too: alto board help lists every command, the ones that aren't tools yet (stream, hook, session, thread, reply, inbox, agent, routing, …) with them.";
@@ -108,7 +119,7 @@ const FOOTER = "\nOn this machine too: alto board help lists every command, the 
 /** `alto board …`: a tool over MCP, or the Board module's command. */
 export async function boardCommand(argv: string[], io: Out): Promise<number> {
   const listing = !argv.length || (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h"));
-  if (argv[0] === "help") return boardModule(argv, io);
+  if (moduleOnly(argv)) return boardModule(argv, io);
   const span = boardSpan();
   if (!span.root && !span.parts.length) return boardModule(argv, io);
   const tools = await spanToolNames(span, OPTIONS);
