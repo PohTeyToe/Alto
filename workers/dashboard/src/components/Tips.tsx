@@ -1,4 +1,4 @@
-// Home's tips, while the header's light bulb is lit (HeaderMenus.tsx, lib/home-view.ts): a tour of how to get around
+// Home's tips, while the light bulb in Home's bar is lit (HomeNav.tsx, lib/home-view.ts): a tour of how to get around
 // Alto. Each tip is a card, and the cards are a pile laid as the kit's CardStack lays three
 // (packages/ui/src/kit/motion.css .card-stack): the top one straight, one leaning out behind it at each side, the rest
 // under them. The pile sits beside what its top tip is about, which has a ring around it, and the card has a small

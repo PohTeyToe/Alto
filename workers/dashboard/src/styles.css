@@ -320,8 +320,8 @@ body {
 .float-end {
   margin-left: auto;
 }
-/* Home's sets (HeaderMenus.tsx ViewSets): a button each in a bar, a picture and a word, the kit's blue while its set is
-   on, as the light bulb is (.icon-button[aria-pressed]). */
+/* Home's set (HeaderMenus.tsx ViewSets): the store's button, a picture and a word, the kit's blue while it is on, as
+   the light bulb is (.icon-button[aria-pressed]). */
 @media (min-width: 761px) {
   .view-sets .bar-button {
     padding: 0 10px 0 8px;
@@ -1164,7 +1164,7 @@ select:disabled {
   pointer-events: none;
 }
 
-/* The dock, and on a phone Home's pages over it: at the bottom of the pane while Home scrolls behind them. */
+/* The dock, with Home's bar and Alto beside it: at the bottom of the pane while Home scrolls behind them. */
 .dock-area {
   position: sticky;
   bottom: 8px;
@@ -1177,8 +1177,8 @@ select:disabled {
   gap: 12px;
   pointer-events: none;
 }
-/* What is over the dock on a phone (pages/Dashboard.tsx): Home's pages, and Alto. On a desktop it holds Alto, which
-   is in the pane's bottom right corner. */
+/* What is beside the dock (pages/Dashboard.tsx): Home's bar (Library, Tips) and Alto. On a desktop they are in the
+   pane's bottom corners, the bar left and Alto right. */
 .home-bar {
   display: contents;
 }
@@ -1187,24 +1187,17 @@ select:disabled {
     bottom: 12px;
     padding-top: 32px;
   }
-  /* Home's pages in the middle, Alto at the right end. */
+  /* Under the dock: the bar at the left end, Alto at the right. */
   .home-bar {
     align-self: stretch;
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
-  }
-  .home-bar > .home-tabs {
-    grid-column: 2;
-  }
-  .home-bar > .ask-ai {
-    grid-column: 3;
-    justify-self: end;
   }
 }
 
-/* Home's tips (components/Tips.tsx), while the header's light bulb is lit: a tour, a card a tip, in a pile beside what
+/* Home's tips (components/Tips.tsx), while the light bulb in Home's bar is lit: a tour, a card a tip, in a pile beside what
    its top tip is about, which has a ring around it (Tips.tsx places both, over the header too: they are the page's own,
    not Home's). The pile is the kit's CardStack of three (packages/ui/src/kit/motion.css .card-stack): the top card
    straight, one leaning out behind it at each side, the rest under them. The whole pile is one button: a press puts the
@@ -1656,7 +1649,7 @@ select:disabled {
     animation: none !important;
   }
 }
-/* The header's light bulb (components/HeaderMenus.tsx), lit, and Home's sets that are on (Library, Store): the kit's blue
+/* A bar's button that is on (the header's, and Home's own: Library, Tips), and the store's button while its set is (components/HeaderMenus.tsx): the kit's blue
    of a control that is on (kit.css .ib[aria-pressed]). */
 .float-bar button.icon-button[aria-pressed="true"]:not(:disabled),
 .view-sets .bar-button[aria-pressed="true"] {
@@ -1798,50 +1791,36 @@ select:disabled {
   }
 }
 
-/* Home's pages over the dock on a phone (components/HomeNav.tsx HomeTabs): Home, Chat, Files, Apps, Cloud and Bots, a
-   bar like the header's with the shown one filled. Its buttons give way where the screen is narrow. */
+/* Home's own bar (components/HomeNav.tsx HomeTabs): Library and Tips, a bar like the header's in the pane's bottom
+   left corner, across from Alto and level with its middle. On a phone it is the left end of the row under the dock
+   (.home-bar, above). */
 .float-bar.home-tabs {
-  flex: 0 1 auto;
-  min-width: 0;
-  height: 40px;
-  gap: 4px;
-  padding: 0 3px;
+  /* From the dock area's own edges, which are inside the pane's by Home's padding: as far in as Alto is. */
+  position: absolute;
+  left: 4px;
+  bottom: calc(16px + var(--safe-bottom));
   pointer-events: auto;
 }
-.float-bar.home-tabs button.icon-button {
-  flex: 0 1 44px;
-  min-width: 28px;
-  width: 44px;
-  height: 32px;
-  border-radius: var(--radius-full);
+@media (max-width: 760px) {
+  .float-bar.home-tabs {
+    position: static;
+  }
 }
-.float-bar.home-tabs button.icon-button svg {
-  width: 18px;
-  height: 18px;
+/* Home's icons as the library or the store takes Home's place, or gives it back (pages/Dashboard.tsx): they come up into place. */
+.home-swap {
+  animation: home-swap 250ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-/* The Files tab: the Files app's own icon, at the glyphs' size, bare: no tile, no edge. Without one, its monogram
-   keeps its tile. */
-.float-bar.home-tabs button.home-tab-app {
-  --icon: 18px;
+@keyframes home-swap {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
-.float-bar.home-tabs button.home-tab-app .icon-tile:not(.monogram) {
-  border-radius: 0;
+@media (prefers-reduced-motion: reduce) {
+  .home-swap {
+    animation: none;
+  }
 }
-.float-bar.home-tabs button.home-tab-app .icon-tile img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.float-bar.home-tabs button.icon-button[aria-current] {
-  background: var(--selected);
-  color: var(--ink);
-}
-/* A tab whose page isn't there yet: shown, faint, and nothing happens on a press. */
-.float-bar.home-tabs button.icon-button[aria-disabled="true"] {
-  opacity: 0.4;
-  cursor: default;
-}
-
 /* The agent's mark (components/AgentDots.tsx), as the design system has it: two 6px dots that pulse in turn, the second
    half a beat behind. Under a hovered or focused button they wake up in full ink and blink once, the second a hair
    behind. Reduced motion: they hold still. */

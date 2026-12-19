@@ -1,41 +1,27 @@
-// Home's pages (Home, Chat, Files, Apps, Cloud and Bots) on a phone: a bar of glyphs over the dock, where a phone's
-// home screen has Search.
+// Home's own bar, in the pane's bottom left corner: the library and Home's tips, in a bar like the header's.
 import type { ReactNode } from "react";
 import { IconButton } from "./Button";
 import type { IconName } from "./Icon";
 
 export interface HomePage {
   name: string;
-  /** The page shown. */
-  current?: boolean;
-  /** Its glyph: an icon, or `glyph`, what to draw in its place (with `className` on its button). */
+  /** Its glyph: an icon, or `glyph`, what to draw in its place. */
   icon?: IconName;
   glyph?: ReactNode;
-  className?: string;
-  /** Opens it. Without one it shows faint and a press does nothing. */
-  open?: () => void;
-  /** Its page isn't there yet: it says so. */
-  soon?: boolean;
+  /** Whether it is on, and what a press does: turns it on, or off. */
+  on: boolean;
+  turn: () => void;
 }
 
-/** Home's pages over the dock: a bar like the header's, a glyph each, with the shown one filled. */
+/** The bar: a button each, the kit's blue while it is on, as the header's are (styles.css .float-bar). */
 export function HomeTabs({ pages }: { pages: HomePage[] }) {
   return (
-    <nav className="float-bar home-tabs" aria-label="Home">
+    <div className="float-bar home-tabs" role="group" aria-label="Home">
       {pages.map((p) => (
-        <IconButton
-          key={p.name}
-          label={p.soon ? `${p.name}, coming soon` : p.name}
-          tip={p.soon ? `${p.name}: coming soon` : p.name}
-          icon={p.icon}
-          className={p.className}
-          aria-current={p.current ? "page" : undefined}
-          aria-disabled={(!p.open && !p.current) || undefined}
-          onClick={p.open}
-        >
+        <IconButton key={p.name} label={p.name} tip={p.name} icon={p.icon} aria-pressed={p.on} onClick={p.turn}>
           {p.glyph}
         </IconButton>
       ))}
-    </nav>
+    </div>
   );
 }

@@ -1,5 +1,4 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AgentDots } from "../components/AgentDots";
 import { useNewApp } from "../components/NewApp";
 import { Invited } from "../components/Invited";
 import { useNavigate, useSearchParams } from "react-router";
@@ -18,10 +17,8 @@ import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { SelectBar } from "../components/SelectBar";
 import { choosesAll, useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
-import { Icon } from "../components/Icon";
+import { Icon, IconSwap } from "../components/Icon";
 import { HomeTabs, type HomePage } from "../components/HomeNav";
-import { useIsMobile } from "../components/Panels";
-import { AppIcon } from "../components/AppIcon";
 import { openApp } from "../lib/files";
 import { getTabInfo, openTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { STARTER, downloadApp, getApp, getHomeLayout, listApps, onAppsChanged, setHomeHidden, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
@@ -81,7 +78,7 @@ const DOCK_MAX = 7;
 const DOCKED = [STORE_ID, "browse", "examples"];
 /**
  * What Home leaves to the library (the View menu's Library), whoever is signed in and wherever it runs: the Files
- * app. A place an older layout saved for it is not used. It is also among a phone's pages.
+ * app. A place an older layout saved for it is not used.
  */
 const TUCKED = new Set(["files"]);
 /**
@@ -140,8 +137,8 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
 /**
  * Home: the person's apps, an icon and a name each, and a dock at the bottom. On a desktop the icons are a grid in
  * rows from the top left, over a dock at the bottom edge whose icons grow under the pointer, with a dot under
- * each one that is open. On a phone it is a phone's home screen: the icons four to a row, Home's pages (Chat, Files,
- * Bots and those to come) in a bar where a phone has Search, and the dock under it (styles.css,
+ * each one that is open. On a phone it is a phone's home screen: the icons four to a row, over the dock. In the bottom
+ * left corner at any width, Library and Tips in a bar like the header's (styles.css,
  * components/HomeNav.tsx). The dock starts with DOCKED: the App Store for its members (src/store), and the store's
  * Browse and Alto examples; and it ends with Trash, past a line, which no drag moves (it is not in the layout).
  * Agents (agent sessions, signed in) starts among Home's; the Files app is the library's (TUCKED); Developer and
@@ -215,8 +212,6 @@ export function Dashboard() {
     if (wantsStore) navigate(`/apps/${STORE_ID}`, { replace: true });
   }, [wantsStore]);
   const account = useAccount().status;
-  /** A phone, or a window as narrow: Home is a phone's. Wider, a Mac's. */
-  const phone = useIsMobile();
   const homeRef = useRef<HTMLDivElement>(null);
   // The apps with a tab open, by their keys: each has a dot under it in the dock.
   const tabs = useTabs();
@@ -403,7 +398,7 @@ export function Dashboard() {
   const filesApp = [...(apps?.values() ?? [])].find((a) => isFilesApp(a.bundleId));
   // The store's catalog, for the icons Home has of the store's while there is no copy here (Files, and the dock's Browse
   // and Alto examples), and for the header's Store button.
-  // The set Home shows (the header's buttons: Library, Store), which takes it over while there is one: the store's only
+  // The set Home shows (Library in Home's bar, the header's Store), which takes it over while there is one: the store's only
   // for its members.
   const sets = view.sets.filter((set) => set !== "store" || store);
   const showAs = sets.length ? "sets" : view.show;
@@ -433,7 +428,6 @@ export function Dashboard() {
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
   else if (store && storeFiles) icons.set("files", { key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) });
-  const filesIcon = icons.get("files");
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
   // Agent sessions (src/pages/Agents.tsx) are the cloud's: only signed in.
   if (account === "signed-in") icons.set("agents", { key: "agents", name: "Agents", icon: "/icons/agents.svg", appKey: "agents", open: () => navigate("/agents") });
@@ -593,15 +587,11 @@ export function Dashboard() {
   }, [sheet]);
 
   const infoApp = sheet?.kind === "info" ? apps?.get(sheet.appId) : undefined;
-  // Home's pages, on a phone. Apps and Cloud are to come: shown, but nothing to press yet. Files is the Files app, as the dock's
-  // Files icon opens it, with the app's own icon for its glyph.
+  // Home's bar, in the bottom left corner: the library, which shows in Home's place until another press
+  // (lib/home-view.ts), and Home's tips (components/Tips.tsx), a light bulb, lit while they show.
   const pages: HomePage[] = [
-    { name: "Home", icon: "home-01", current: true },
-    { name: "Chat", glyph: <AgentDots />, open: () => navigate("/dev/chat") },
-    { name: "Files", glyph: <AppIcon name="Files" icon={filesIcon?.icon} appKey={filesIcon?.appKey ?? "files"} />, className: "home-tab-app", open: filesIcon?.open },
-    { name: "Apps", icon: "grid-view", soon: true },
-    { name: "Cloud", icon: "cloud", soon: true },
-    { name: "Bots", icon: "robot-01", open: () => navigate("/agents") },
+    { name: "Library", icon: "library", on: showLibrary, turn: () => setHomeView({ sets: showLibrary ? [] : ["library"] }) },
+    { name: "Tips", glyph: <IconSwap name={view.tips ? "idea-01" : "bulb"} />, on: view.tips, turn: () => setHomeView({ tips: !view.tips }) },
   ];
 
   return (
@@ -634,13 +624,13 @@ export function Dashboard() {
           </div>
         ) : showAs === "grid" ? (
           // Home's apps.
-          <AppGrid items={iconsAt(layout.grid)} className="home-grid" drag={drag} listRef={drag.grid} />
+          <AppGrid items={iconsAt(layout.grid)} className="home-grid home-swap" drag={drag} listRef={drag.grid} />
         ) : (
-          // With a set on (the header's buttons: Library, Store): the library is Home as it is, a drag and all, and
+          // With a set on (Library in Home's bar, the header's Store): the library is Home as it is, a drag and all, and
           // after its apps, in the same grid with nothing between them, the dock's apps (which are in the dock too),
           // then what isn't on Home: what Home leaves to the library or the person took off Home. The store's are
           // the store's apps. Only Home's own are the drag's.
-          <div className="app-grid home-grid">
+          <div key={sets[0]} className="app-grid home-grid home-swap">
             {showLibrary && <AppGrid items={iconsAt(layout.grid)} className="home-grid" drag={drag} listRef={drag.grid} />}
             {showLibrary && <AppGrid items={iconsAt(layout.dock)} className="home-grid" label="In the Dock" />}
             <AppGrid items={notOnHome} className="home-grid" label="Not on Home" />
@@ -690,20 +680,20 @@ export function Dashboard() {
           <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked([])} />
         </SelectBar>
       )}
-      {/* A tour of how to get around, while the header's light bulb is lit: a card a tip, beside what it is about. */}
+      {/* A tour of how to get around, while the light bulb in Home's bar is lit: a card a tip, beside what it is about. */}
       <Tips on={view.tips} onShows={setTipShows} />
       <div className="dock-area">
-        {/* Over the dock on a phone: Home's pages, and Alto. On a desktop Alto is in the corner. Its face opens the chat, in the shell's sidebar. */}
+        {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
+        <AppGrid items={apps ? iconsAt(layout.dock) : []} end={apps ? iconsAt(["trash"]) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
+        {/* Home's bar (Library, Tips) in the bottom left corner and Alto in the right; on a phone, the two ends of a row under the dock. Its face opens the chat, in the shell's sidebar. */}
         <div className="home-bar">
-          {phone && <HomeTabs pages={pages} />}
+          <HomeTabs pages={pages} />
           <div className="ask-ai">
             <button type="button" className="ask-ai-trigger" aria-label="Chat with Alto" onClick={toggleChat}>
               <AltoFace size={48} />
             </button>
           </div>
         </div>
-        {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
-        <AppGrid items={apps ? iconsAt(layout.dock) : []} end={apps ? iconsAt(["trash"]) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
       </div>
       {add.dialogs}
 

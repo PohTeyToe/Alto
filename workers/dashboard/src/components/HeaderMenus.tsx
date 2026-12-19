@@ -18,7 +18,7 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
-import { Icon, IconSwap } from "./Icon";
+import { Icon } from "./Icon";
 
 /**
  * Search, on Home the tips' light bulb and the View menu, then the person (the first signed-in account's face or letters and its name, or
@@ -37,14 +37,12 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   // Signed in nowhere, the person is a guest.
   const who = first?.label ?? "Guest";
   const shown = useSyncExternalStore(onThemeChanged, theme);
-
   return (
     <>
       <div className="float-bar">
         <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
           Search
         </Tooltip>
-        {onHome && <TipsButton />}
       </div>
       {onHome && <ViewMenu />}
       <div className="float-bar">
@@ -139,45 +137,24 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   );
 }
 
-/** Home's tips (components/Tips.tsx), on Home only: a light bulb, lit while they show. A press turns them on, or off. */
-function TipsButton() {
-  const { tips } = useHomeView();
-  return (
-    <Tooltip
-      side="bottom"
-      trigger={
-        <IconButton label="Tips" aria-pressed={tips} onClick={() => setHomeView({ tips: !tips })}>
-          <IconSwap name={tips ? "idea-01" : "bulb"} />
-        </IconButton>
-      }
-    >
-      Tips
-    </Tooltip>
-  );
-}
-
-const SETS = [
-  { value: "library", label: "Library", icon: "library" },
-  { value: "store", label: "Store", icon: "store-01" },
-] as const;
 /**
- * Home's sets (lib/home-view.ts), on Home only: a button each in a bar in the header, after Home's own (Layout.tsx), the kit's blue while its set is
- * on, as the light bulb is. A press shows the set in Home's place, and another press puts Home back: the library
- * (every app of the person's: Home's, the dock's, and what they took off Home), and for its members the App Store's
- * apps, one at a time. In words; a phone's are the pictures alone, as its other bars' are.
+ * The App Store's apps in Home's place (lib/home-view.ts), on Home only and for the store's members: a button in a bar
+ * in the header, after Home's own (Layout.tsx), the kit's blue while it is on. Another press puts Home back. In words; a
+ * phone's is the picture alone, as its other bars' are. The library and the tips are in Home's bar
+ * (components/HomeNav.tsx).
  */
 export function ViewSets() {
   const { sets } = useHomeView();
   // The store is for its members: for anyone else it isn't offered, nor shown (pages/Dashboard.tsx).
   const store = useStoreAccess();
+  const on = sets[0] === "store";
+  if (!store) return null;
   return (
     <div className="float-bar view-sets" role="group" aria-label="View">
-      {SETS.filter((s) => store || s.value !== "store").map((s) => (
-        <button key={s.value} type="button" className="bar-button" aria-label={s.label} aria-pressed={sets[0] === s.value} onClick={() => setHomeView({ sets: sets[0] === s.value ? [] : [s.value] })}>
-          <Icon name={s.icon} size={16} />
-          <span className="bar-words">{s.label}</span>
-        </button>
-      ))}
+      <button type="button" className="bar-button" aria-label="Store" aria-pressed={on} onClick={() => setHomeView({ sets: on ? [] : ["store"] })}>
+        <Icon name="store-01" size={16} />
+        <span className="bar-words">Store</span>
+      </button>
     </div>
   );
 }
