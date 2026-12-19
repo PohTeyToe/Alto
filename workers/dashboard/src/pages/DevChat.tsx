@@ -24,7 +24,8 @@ import { someIdeas } from "../lib/dev-ideas";
 import type { DevAppSummary } from "../lib/dev-store";
 import { hostLabel, loadFileTree, type HomeFile } from "../lib/files";
 import type { StoreItem } from "../lib/use-open-app";
-import { toolWords } from "./DevAsk";
+import { SettingsCard } from "../components/SettingsCard";
+import { stopped, toolWords } from "./DevAsk";
 
 /**
  * /dev/chat: a conversation with Developer's assistant (DevAsk.tsx's useDevAssistant) as a page, drawn with
@@ -268,13 +269,18 @@ function Answer() {
           </div>
         )}
         <MessagePrimitive.Error>
-          <ErrorPrimitive.Root className="chat-error">
-            <ErrorPrimitive.Message />
-          </ErrorPrimitive.Root>
+          <Why />
         </MessagePrimitive.Error>
       </div>
     </MessagePrimitive.Root>
   );
+}
+
+/** Why the turn failed, or where Settings mends it, Settings as an item in its place. */
+function Why() {
+  const error = useAuiState(({ message }) => (message.status?.type === "incomplete" && message.status.reason === "error" ? message.status.error : undefined));
+  const { message, pane } = stopped(error);
+  return pane ? <SettingsCard pane={pane} /> : <ErrorPrimitive.Root className="chat-error">{message}</ErrorPrimitive.Root>;
 }
 
 const Plain = ({ text }: TextMessagePartProps) => <>{text}</>;

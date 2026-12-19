@@ -16,6 +16,8 @@ import {
   type ThreadMessage,
 } from "@assistant-ui/react";
 import { AskAI, type AskItem } from "../components/AskAI";
+import { SettingsCard } from "../components/SettingsCard";
+import type { SettingsPane } from "../lib/sandbox";
 import type { WireMessage } from "../lib/dev-assistant";
 import { deleteChat, getChat, keepMessage, listChats, updateChat, type ChatMessage } from "../lib/chats";
 import { someIdeas } from "../lib/dev-ideas";
@@ -266,7 +268,9 @@ export function useDevAssistant(inChat: boolean) {
           (error as { code?: unknown }).code === "denied"
             ? "The assistant can't use AI until you allow it. If you closed the question, reload the page to see it again. If you answered Don't allow, turn it on in Settings, under App permissions."
             : error instanceof Error ? error.message : String(error);
-        yield { content: [...parts], status: { type: "incomplete", reason: "error", error: why } };
+        // Where Settings mends it, the error says which pane: the chat offers the way there.
+        const pane = SETTINGS_FOR[String((error as { code?: unknown }).code)];
+        yield { content: [...parts], status: { type: "incomplete", reason: "error", error: pane ? { message: why, pane } : why } };
       },
     }),
     [],
@@ -331,6 +335,14 @@ export function useChatAddress(runtime: AssistantRuntime, inChat: boolean, slug:
   }, [threads]);
 }
 
+/** The Settings pane that mends an AI error, by its code: no key (or a refused one), or the assistant not allowed. */
+const SETTINGS_FOR: Record<string, SettingsPane | undefined> = { "not-configured": "ai", denied: "permissions" };
+
+/** Why an answer stopped, as a turn's status keeps it: the words, and the Settings pane that mends it when one does. */
+export function stopped(error: unknown): { message: string; pane?: SettingsPane } {
+  return typeof error === "object" && error !== null && "message" in error ? (error as { message: string; pane?: SettingsPane }) : { message: String(error) };
+}
+
 /** A message as the lines the critter's panel draws: what was said, each tool call once it ran, and why an answer stopped. */
 function lines(message: ThreadMessage): AskItem[] {
   if (message.role !== "assistant") return [{ kind: "user", text: [said(message), ...(message.attachments ?? []).map((a) => a.name)].filter(Boolean).join("\n") }];
@@ -341,7 +353,10 @@ function lines(message: ThreadMessage): AskItem[] {
     return [p.isError ? { kind: "error", text: `${words.failed} ${words.what}: ${String(p.result)}` } : { kind: "did", text: `${words.done} ${words.what}` }];
   });
   const { status } = message;
-  if (status.type === "incomplete" && status.reason === "error") items.push({ kind: "error", text: String(status.error) });
+  if (status.type === "incomplete" && status.reason === "error") {
+    const { message: text, pane } = stopped(status.error);
+    items.push({ kind: "error", text, ...(pane && { item: <SettingsCard pane={pane} /> }) });
+  }
   return items;
 }
 

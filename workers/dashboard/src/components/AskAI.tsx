@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "./Button";
 import { ChatHello } from "./ChatHello";
 import { Critter } from "./Critter";
@@ -9,6 +9,8 @@ import { Menu, MenuItem, MenuLabel } from "./Menu";
 export interface AskItem {
   kind: "user" | "assistant" | "did" | "error";
   text: string;
+  /** In the line's place: an error as the item that mends it (SettingsCard.tsx). */
+  item?: ReactNode;
 }
 
 /**
@@ -123,12 +125,16 @@ export function AskAI({ title, face = (size) => <Critter shape="orb" size={size}
         </div>
         <div ref={body} className="ask-ai-body" aria-live="polite">
           {items.length > 0 ? (
-            items.map((item, i) => (
-              <p key={i} className={`ask-ai-${item.kind}`}>
-                {item.kind === "did" && <Icon name="tick-02" size={14} />}
-                {item.text}
-              </p>
-            ))
+            items.map((item, i) =>
+              item.item ? (
+                <Fragment key={i}>{item.item}</Fragment>
+              ) : (
+                <p key={i} className={`ask-ai-${item.kind}`}>
+                  {item.kind === "did" && <Icon name="tick-02" size={14} />}
+                  {item.text}
+                </p>
+              ),
+            )
           ) : docked ? (
             <ChatHello face={face(56)} greeting={greeting} pills={suggestions.map((s) => ({ label: s, onPick: () => send(s) }))} />
           ) : (

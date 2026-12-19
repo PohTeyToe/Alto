@@ -3268,6 +3268,54 @@ button.ghost.danger:hover {
 .ask-ai-body > .ask-ai-error {
   color: var(--danger);
 }
+/* A chat error that Settings mends, as one item (SettingsCard.tsx): its icon, two lines, and Open. */
+.settings-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  flex: none;
+  padding: 10px 12px 10px 10px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+* + .settings-card {
+  margin-top: 10px;
+}
+.settings-card > img {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.settings-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+}
+.settings-card-text > :first-child {
+  font-weight: var(--weight-bold);
+}
+.settings-card-text > :last-child {
+  opacity: 0.8;
+}
+.settings-card > .button {
+  background: var(--danger-soft);
+  color: inherit;
+}
+.settings-card:hover > .button {
+  background: color-mix(in srgb, var(--danger-solid) 16%, transparent);
+  box-shadow: none;
+}
 .ask-ai-foot {
   flex: none;
   display: flex;
