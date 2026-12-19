@@ -195,7 +195,7 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 
 The gallery ships as an Alto app: "Alto examples" in the App Store (Mint store `assistant-ui`, app `examples`), at
 https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples (a page at
-`#/<slug>`, such as `#/agents`). Deploy it by hand whenever what the page runs changes, such as
+`#/<slug>`, such as `#/what-is-alto`). Deploy it by hand whenever what the page runs changes, such as
 `@alto-os/host`. From the repo's root:
 
 ```sh

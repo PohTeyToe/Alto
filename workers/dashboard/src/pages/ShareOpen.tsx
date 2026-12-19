@@ -38,7 +38,7 @@ import { BUNDLE_HASH } from "../lib/swbn/integrity";
 // the sandbox never runs a version older than one its origin ran.
 //
 // An app link, /a/<app DID>, opens the app on this device's file for it (made on first open); with #/<page>, on that
-// page of the app (its own hash route: /a/<gallery's DID>#/agents opens the examples gallery's Agents page).
+// page of the app (its own hash route: /a/<gallery's DID>#/what-is-alto opens the examples gallery's What is Alto page).
 
 /**
  * The app by its DID (app-source.ts fromDidFeeds): the highest build its document's AltoUpdates feeds list, the next

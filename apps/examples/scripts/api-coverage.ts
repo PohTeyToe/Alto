@@ -14,6 +14,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { packageExports, parse, walk, type Node } from "./coverage.ts";
 import { NUMBERED } from "./examples.ts";
+import { PAGE_FILE, headingId } from "../gallery/doc-names.ts";
+import { Marked } from "marked";
 
 const APP_ROOT = resolve(import.meta.dirname, "..");
 const REPO_ROOT = resolve(APP_ROOT, "../..");
@@ -156,25 +158,18 @@ function checkSourceCitations(docs: { file: string; text: string }[]): string[] 
   return broken;
 }
 
-/** A Docs page's file, relative to gallery/docs or gallery/api: its slug is its route (gallery/Docs.tsx PAGE_FILE). */
-const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
-/** A heading's id, as gallery/Docs.tsx gives it (its text without Markdown's marks). */
-const headingId = (text: string) =>
-  text
-    .replace(/[`*_]|\[([^\]]*)\]\([^)]*\)/g, (m, label: string | undefined) => label ?? "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 
 /** Every route of the examples app (#/<slug>): a Docs page's, with its headings' ids, or an example's (no ids checked). */
 function galleryRoutes(): Map<string, Set<string> | undefined> {
+  const inline = new Marked();
   const routes = new Map<string, Set<string> | undefined>();
   for (const dir of ["gallery/docs", "gallery/api"]) {
     const root = join(APP_ROOT, dir);
     for (const file of walkFiles(root, /\.md$/)) {
       const m = PAGE_FILE.exec(relative(root, file));
       if (!m) continue;
-      const ids = new Set([...readFileSync(file, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((h) => headingId(h[1])));
+      // Each heading as the page renders it (gallery/Docs.tsx: its inline Markdown through marked), then its id.
+      const ids = new Set([...readFileSync(file, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((h) => headingId(inline.parseInline(h[1]) as string)));
       routes.set(m[2], ids);
     }
   }
@@ -192,16 +187,22 @@ function galleryRoutes(): Map<string, Set<string> | undefined> {
 function checkGalleryLinks(): string[] {
   const routes = galleryRoutes();
   const broken: string[] = [];
-  const files = ["workers", "packages", "apps"].flatMap((d) => walkFiles(d, /\.(tsx?|mjs|md)$/)).filter((f) => !f.startsWith(APP_ROOT + "/"));
+  // Its own README too: it names the app's routes in backticks (`#/hello`).
+  const readme = join(APP_ROOT, "README.md");
+  const files = [...["workers", "packages", "apps"].flatMap((d) => walkFiles(d, /\.(tsx?|mjs|md)$/)).filter((f) => !f.startsWith(APP_ROOT + "/")), readme];
   for (const file of files) {
     const rel = relative(REPO_ROOT, file);
     const text = readFileSync(file, "utf8");
-    if (!text.includes("examples")) continue;
-    for (const m of text.matchAll(/(?:\$\{EXAMPLES_APP\}|mint:assistant-ui:examples)#\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/g)) {
+    if (!/examples|gallery/.test(text)) continue;
+    // The gallery named in any form before the route: EXAMPLES_APP, its DID (…:mint:assistant-ui:examples) or the
+    // words "<gallery's DID>"; in its README, a route alone in backticks.
+    const at = file === readme ? /`#\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/g : /(?:\$\{EXAMPLES_APP\}|mint:assistant-ui:examples|<gallery(?:'s)? DID>)#\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/g;
+    for (const m of text.matchAll(at)) {
       if (!routes.has(m[1])) broken.push(`${rel}: links to #/${m[1]}, which is no page of the examples app`);
       else if (m[2] && routes.get(m[1]) && !routes.get(m[1])!.has(m[2])) broken.push(`${rel}: links to #/${m[1]}/${m[2]}, which is no heading of that page`);
     }
-    for (const m of text.matchAll(/\bapps\/examples\/[\w./-]*[\w-]/g)) if (!existsSync(resolve(REPO_ROOT, m[0]))) broken.push(`${rel}: cites ${m[0]}, which isn't there`);
+    // A build's output (dist*/) is there only once it is built.
+    for (const m of text.matchAll(/\bapps\/examples\/(?!dist)[\w./-]*[\w-]/g)) if (!existsSync(resolve(REPO_ROOT, m[0]))) broken.push(`${rel}: cites ${m[0]}, which isn't there`);
   }
   return broken;
 }

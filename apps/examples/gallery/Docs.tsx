@@ -5,6 +5,7 @@
 // gallery/docs/<name>.svg there. A ```dock block is a row of app icons from gallery/icons/apps/.
 import { Marked } from "marked";
 import { useEffect, type ComponentType } from "react";
+import { PAGE_FILE, headingId } from "./doc-names.ts";
 import { examples } from "./examples.ts";
 import FileFormat, { FILE_FORMAT } from "./FileFormat.tsx";
 
@@ -31,20 +32,10 @@ const apiSources = import.meta.glob<string>("./api/**/*.md", { query: "?raw", im
 const diagrams = import.meta.glob<string>("./docs/*.svg", { query: "?raw", import: "default", eager: true });
 const icons = import.meta.glob<string>("./icons/apps/*", { query: "?url", import: "default", eager: true });
 
-const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
 const LINK = /^((?:\.\.\/)?(?:[\w-]+\/)?\d+-[\w-]+\.md)(?:#([\w-]+))?$/;
 const ACRONYMS: Record<string, string> = { api: "API", sdk: "SDK", cli: "CLI" };
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-/** A heading's id: its text, lowercased, with runs of anything else as one hyphen. */
-const headingId = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/<[^>]+>/g, "")
-    .replace(/&[a-z#0-9]+;/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 
 /** An app's icon: `VS Code` is icons/apps/vs-code.svg (or .png, .webp). */
 function appIcon(name: string): string | undefined {

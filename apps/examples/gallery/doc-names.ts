@@ -1,0 +1,14 @@
+// How a Docs page (gallery/Docs.tsx) is named: its route from its file, and a heading's id. Plain, so a Node script
+// (scripts/api-coverage.ts, which checks links to the pages) reads them as the page does.
+
+/** A page's file, relative to gallery/docs or gallery/api: [<nn>-<folder>/]<nn>-<slug>.md, its slug its route (#/<slug>). */
+export const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
+
+/** A heading's id, from its rendered HTML: its text, lowercased, with runs of anything else as one hyphen. */
+export const headingId = (html: string) =>
+  html
+    .toLowerCase()
+    .replace(/<[^>]+>/g, "")
+    .replace(/&[a-z#0-9]+;/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
