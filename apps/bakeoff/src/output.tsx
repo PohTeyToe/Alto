@@ -3,13 +3,13 @@
 // from before build 10) its log (store.ts's entries) made into ATIF here. While the run runs, the page follows the
 // newest step, unless you scrolled up.
 import { converters, traceFiles } from "atif";
-import type { Action, AtifTrajectoriesDocument, Step } from "atif-ui/atif";
-import { AtifTranscript } from "atif-ui/transcript";
+import type { Action, TrajectoryDocument, Step } from "atif-ui/atif";
+import { TrajectoryTranscript } from "atif-ui/transcript";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AGENTS, TRACE_CONVERTER, type Entry, type Run, type TraceChunk } from "../backend/src/store";
 
 /** The trace as ATIF, or why it can't be read. */
-function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: AtifTrajectoriesDocument; problem?: undefined } | { document?: undefined; problem: string } {
+function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: TrajectoryDocument; problem?: undefined } | { document?: undefined; problem: string } {
   try {
     const converter = converters[TRACE_CONVERTER[agent]];
     if (!converter) throw new Error(`Bakeoff can't read ${agent}'s trace.`);
@@ -40,7 +40,7 @@ function argumentsOf(name: string, text: string, title: string | undefined): Rec
 const iso = (at: number) => new Date(at).toISOString();
 
 /** A run's log as ATIF: the prompt, then the agent's words and calls with what came back, the runner's notes between. */
-function logDocument(run: Run, log: Entry[]): AtifTrajectoriesDocument {
+function logDocument(run: Run, log: Entry[]): TrajectoryDocument {
   const steps: Step[] = [{ step_id: 0, source: "user", start_time: iso(run.started ?? run.created), content: [{ type: "text", text: run.prompt }] }];
   let agent: Step | undefined;
   const calls = new Map<string, Action>();
@@ -122,7 +122,7 @@ export function Output({ run, log, trace }: { run: Run; log: Entry[]; trace: Tra
   return (
     <article aria-label="Output" className="flex min-w-0 flex-col pb-5">
       {parsed?.problem && <p className="pt-5 text-center text-meta text-destructive">{`The trace couldn't be read: ${parsed.problem}`}</p>}
-      {document ? <AtifTranscript document={document} /> : <p className="py-10 text-center text-muted-foreground">{live ? "The agent is starting." : run.status === "queued" ? "The run waits for a runner." : "No output."}</p>}
+      {document ? <TrajectoryTranscript document={document} /> : <p className="py-10 text-center text-muted-foreground">{live ? "The agent is starting." : run.status === "queued" ? "The run waits for a runner." : "No output."}</p>}
       <div ref={end} />
     </article>
   );

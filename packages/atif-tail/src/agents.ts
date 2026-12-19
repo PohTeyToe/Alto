@@ -15,7 +15,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { antigravity, antigravityFold, antigravitySessionDocument, claudeCode, claudeCodeFold, claudeCodeSessionDocument, codex, codexFold, codexSessionDocument, type FileRole, type LogFold } from "atif";
-import type { AtifTrajectoriesDocument, TrajectoryWithSteps } from "atif-ui/atif";
+import type { TrajectoryDocument, TrajectoryWithSteps } from "atif-ui/atif";
 
 export const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -29,7 +29,7 @@ export interface Kind {
   /** A log's fold. `sub`: a Claude Code sub-agent's log. */
   fold(o: { path: string; session: string; persisted: (name: string) => string | undefined; sub?: { id: string; meta?: Record<string, unknown>; parent: string } }): LogFold;
   /** The session's document over its logs' trajectories (its own log's first, its fold `main`). */
-  document(trajectories: TrajectoryWithSteps[], session: string, main: LogFold | undefined): AtifTrajectoriesDocument;
+  document(trajectories: TrajectoryWithSteps[], session: string, main: LogFold | undefined): TrajectoryDocument;
   /** The folders of the files beside `log` (absolute) the tailer sends. */
   parts(log: string, subagents: boolean): Part[];
 }

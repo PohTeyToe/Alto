@@ -1,6 +1,6 @@
 // An example's Source tab: the agent run that built it, converted from the agent's own session files to ATIF v2.0 by
 // Alto's converters (packages/atif, as Bakeoff and Tracelake read traces), and written beside the example's README
-// as trajectory.atif.json, the draft's in-memory document (AtifTrajectoriesDocument), which the gallery draws as a chat
+// as trajectory.atif.json, the draft's in-memory document (TrajectoryDocument), which the gallery draws as a chat
 // (gallery/Transcript.tsx). The run is a Bakeoff run as `alto bakeoff get` gives it with its trace
 // (`alto bakeoff get --id <n> --include '["trace"]' --json > run.json`): its agent (Claude Code, Antigravity) and its
 // session files by their paths in the agent's store.

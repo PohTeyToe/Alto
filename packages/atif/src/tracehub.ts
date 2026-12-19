@@ -4,7 +4,7 @@
 // its edits added and removed per file, and the sub-agents it started, each with its own turns. So a step here is one
 // message, a turn's file changes are file_write actions on its last reply, and each sub-agent is a trajectory of its
 // own, started by a subagent action on that reply. There are no tool calls, token counts or costs to show.
-import type { Action, AtifTrajectoriesDocument, ContentPart, Step, TrajectoryWithSteps } from "atif-ui/atif";
+import type { Action, TrajectoryDocument, ContentPart, Step, TrajectoryWithSteps } from "atif-ui/atif";
 import { documentMeta, finish, interrupted, link, NAMESPACE, sessionOf } from "./atif.ts";
 
 /** TraceHub's shapes, as much of them as this reads (its protocol/trace.ts). */
@@ -43,7 +43,7 @@ function content(m: TracehubMessage): ContentPart[] {
 }
 
 /** The session's ATIF document: one finished trajectory for the session and one for each sub-agent under it, all in one ATIF session. */
-export function fromTracehub(session: TracehubSession): AtifTrajectoriesDocument {
+export function fromTracehub(session: TracehubSession): TrajectoryDocument {
   const trajectories: TrajectoryWithSteps[] = [];
 
   /** One trajectory from its turns; `path` is its place in the session ("" for the session, "3.0" for a sub-agent). */
@@ -95,6 +95,6 @@ export function fromTracehub(session: TracehubSession): AtifTrajectoriesDocument
   };
 
   walk(session.id, session.turns, "", session.agent);
-  const doc: AtifTrajectoriesDocument = { meta: documentMeta("tracehub"), sessions: [sessionOf(session.id, session.title, trajectories)], trajectories };
+  const doc: TrajectoryDocument = { meta: documentMeta("tracehub"), sessions: [sessionOf(session.id, session.title, trajectories)], trajectories };
   return link(doc);
 }

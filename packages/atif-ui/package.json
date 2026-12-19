@@ -2,13 +2,13 @@
   "name": "atif-ui",
   "private": true,
   "version": "0.0.1",
-  "description": "assistant-ui's atif-ui transcript (an ATIF run as a chat) and its reader, copied in the shadcn way by sync.mjs, with the commit in source.json. Any app may draw an ATIF document (packages/atif) with it; TraceHub and Tracelake do, and Bakeoff and the examples gallery read traces with atif-ui/atif.",
+  "description": "assistant-ui's trajectory-ui transcript (an ATIF run as a chat) and its reader, copied in the shadcn way by sync.mjs, with the commit in source.json. Any app may draw an ATIF document (packages/atif) with it; TraceHub and Tracelake do, and Bakeoff and the examples gallery read traces with atif-ui/atif.",
   "type": "module",
   "exports": {
-    "./atif": "./src/atif-ui/atif.ts",
-    "./heredoc": "./src/atif-ui/heredoc.ts",
-    "./statements": "./src/atif-ui/statements.ts",
-    "./transcript": "./src/atif-ui/transcript.tsx",
+    "./atif": "./src/trajectory-ui/trajectory.ts",
+    "./heredoc": "./src/trajectory-ui/heredoc.ts",
+    "./statements": "./src/trajectory-ui/statements.ts",
+    "./transcript": "./src/trajectory-ui/transcript.tsx",
     "./styles.css": "./styles.css"
   },
   "peerDependencies": {

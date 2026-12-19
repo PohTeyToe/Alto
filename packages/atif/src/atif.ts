@@ -3,7 +3,7 @@
 // (Apache-2.0), drafted as RFC 0004 (https://github.com/harbor-framework/harbor/pull/4134). Its types are atif-ui's
 // (packages/atif-ui, copied from assistant-ui), at the revision below: the one copy of them in Alto, so a document a
 // converter writes is the document atif-ui draws.
-import type { AtifTrajectoriesDocument, DocumentMeta, FinalMetrics, Session, SessionRecord, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
+import type { TrajectoryDocument, DocumentMeta, FinalMetrics, Session, SessionRecord, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
 
 /** The draft this package follows: RFC 0004 at this commit of its pull request (Dec 5, 2026), the one atif-ui's types
  * follow. packages/atif-ui/sync.mjs doesn't touch this file: when a sync moves atif-ui to another revision, a person
@@ -71,10 +71,10 @@ export function interrupted(t: TrajectoryWithSteps): TrajectoryWithSteps {
 
 /**
  * The step of a trajectory's parent that started it (the step holding parent_action_id): the one piece of the draft's
- * lineage a reader can't work out from parent_trajectory_id alone (atif-ui's atifLineage derives ancestors, depth and
+ * lineage a reader can't work out from parent_trajectory_id alone (atif-ui's trajectoryLineage derives ancestors, depth and
  * children itself).
  */
-export function link(doc: AtifTrajectoriesDocument): AtifTrajectoriesDocument {
+export function link(doc: TrajectoryDocument): TrajectoryDocument {
   const byId = new Map(doc.trajectories.map((t) => [t.trajectory_id, t]));
   for (const t of doc.trajectories) {
     const parent = t.trajectory.parent_trajectory_id ? byId.get(t.trajectory.parent_trajectory_id) : undefined;
@@ -194,7 +194,7 @@ export interface AgentFiles {
 /** An agent's converter: its files (AgentFiles), and a session's ATIF document. */
 export interface Converter extends AgentFiles {
   /** A session's files (path in the store, their bytes as text), in any number: the document of what's there. */
-  convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDocument;
+  convert(files: ReadonlyMap<string, string>): TrajectoryDocument;
 }
 
 
@@ -246,8 +246,8 @@ export function foldText<F extends LogFold>(fold: F, text: string): F {
 }
 
 /** A session's document over its trajectories, for an agent whose sessions are one log each (Antigravity, Codex). */
-export function oneLogDocument(converter: string, trajectories: TrajectoryWithSteps[], session: string | undefined, title?: string): AtifTrajectoriesDocument {
-  const doc: AtifTrajectoriesDocument = { meta: documentMeta(converter), trajectories };
+export function oneLogDocument(converter: string, trajectories: TrajectoryWithSteps[], session: string | undefined, title?: string): TrajectoryDocument {
+  const doc: TrajectoryDocument = { meta: documentMeta(converter), trajectories };
   link(doc);
   if (session) doc.sessions = [sessionOf(session, title, trajectories)];
   return doc;

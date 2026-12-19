@@ -1,17 +1,17 @@
 {
   "registry": "a registry build sync.mjs made at the commit",
-  "commit": "69cd9fb53b977fbc790ccb09bca8a39bad0d3e4c",
+  "commit": "8e372170b0b1dd8cbab9c824139bfd5305eb2daf",
   "sources": [
     "cmdfold"
   ],
   "synced": "2026-12-19",
   "items": [
-    "atif-ui-core",
-    "atif-ui-transcript",
     "elements-duration",
     "elements-range",
     "elements-shiki-highlighter",
-    "elements-tokens"
+    "elements-tokens",
+    "trajectory-ui-core",
+    "trajectory-ui-transcript"
   ],
   "dependencies": [
     "lucide-react",
@@ -22,18 +22,18 @@
     "shiki"
   ],
   "files": [
-    "atif-ui/atif.ts",
-    "atif-ui/command-text.ts",
-    "atif-ui/heredoc.ts",
-    "atif-ui/response-popover.tsx",
-    "atif-ui/statements.ts",
-    "atif-ui/transcript.tsx",
     "cmdfold/fold.ts",
     "cmdfold/index.ts",
     "cmdfold/layout.ts",
     "cmdfold/parts.ts",
     "cmdfold/roles.ts",
     "elements/shiki-highlighter.tsx",
+    "trajectory-ui/command-text.ts",
+    "trajectory-ui/heredoc.ts",
+    "trajectory-ui/response-popover.tsx",
+    "trajectory-ui/statements.ts",
+    "trajectory-ui/trajectory.ts",
+    "trajectory-ui/transcript.tsx",
     "utils/duration.ts",
     "utils/range.shared.ts",
     "utils/range.ts",

@@ -1,10 +1,10 @@
-// The viewer: the host's session, live, in atif-ui's AtifTranscript. It shows the session's own trajectory from the
+// The viewer: the host's session, live, in atif-ui's TrajectoryTranscript. It shows the session's own trajectory from the
 // last few sealed chunks on (CHUNKS_SHOWN, more as the page scrolls near its top), plus the live tail, so a session of tens of
 // thousands of steps draws only what is on the page. A step the host didn't change is the same object from one update
 // to the next (Statewire keeps untouched values), and so is its copy here (marked, a WeakMap).
 import "./styles.css";
-import type { AtifTrajectoriesDocument, Step } from "atif-ui/atif";
-import { AtifTranscript, type AtifFallback } from "atif-ui/transcript";
+import type { TrajectoryDocument, Step } from "atif-ui/atif";
+import { TrajectoryTranscript, type TrajectoryFallback } from "atif-ui/transcript";
 import { cn } from "alto-ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -101,7 +101,7 @@ function App() {
     for (const digest of cache.current.keys()) if (cache.current.size > CACHED + wanted.length && !keep.has(digest)) cache.current.delete(digest);
   }
 
-  const document = useMemo<AtifTrajectoriesDocument | undefined>(() => {
+  const document = useMemo<TrajectoryDocument | undefined>(() => {
     if (!state?.meta || !trajectory?.header) return undefined;
     const steps = [...chunks.flatMap((c) => c ?? []), ...trajectory.tail].map(mark);
     return { meta: state.meta, sessions: state.sessions, trajectories: [{ ...trajectory.header, steps }] };
@@ -109,7 +109,7 @@ function App() {
   }, [state?.meta, state?.sessions, trajectory?.header, trajectory?.tail, version, wantedKeys]);
 
   // What's on the page: the document once all of it is here, else the last one shown, so a reconnect never blanks it.
-  const last = useRef<AtifTrajectoriesDocument | undefined>(undefined);
+  const last = useRef<TrajectoryDocument | undefined>(undefined);
   // How many of the chunks shown the cache held when the connection went: what a reconnect didn't fetch again.
   const cachedAtLoss = useRef(0);
   if (!connected) cachedAtLoss.current = wanted.filter((r) => cache.current.has(r.digest)).length;
@@ -118,7 +118,7 @@ function App() {
   // The agent that wrote the trace (atif-ui's name for it: claude-code, antigravity, codex), for the fallback reports.
   // atif-ui keeps onFallback current itself, so this closure is passed straight through.
   const harness = view?.trajectories[0]?.trajectory.agent?.name ?? "unknown";
-  const reportFallback = (fallback: AtifFallback) => tell({ event: "fallback", harness, ...fallback });
+  const reportFallback = (fallback: TrajectoryFallback) => tell({ event: "fallback", harness, ...fallback });
   useTelemetry(client.connection.status, !!(document && loaded), wanted.length, cachedAtLoss.current);
 
   // Follow the end while the page is at it; keep the place when earlier steps come in above.
@@ -126,14 +126,14 @@ function App() {
   const atEnd = useRef(true);
   /** Where the page was when earlier steps were asked for: its first row on screen and that row's place. */
   const before = useRef<{ height: number; top: number; row?: Element; rowTop?: number } | undefined>(undefined);
-  const scroller = () => frame.current?.querySelector<HTMLDivElement>('[data-slot="atif-transcript"]') ?? null;
+  const scroller = () => frame.current?.querySelector<HTMLDivElement>('[data-slot="trajectory-transcript"]') ?? null;
   const showEarlier = () => {
     const el = scroller();
     if (el) {
       // The first call row on screen, else the first turn: a turn's own top can move as the model's header leaves it.
       const edge = el.getBoundingClientRect().top;
       const onScreen = (selector: string) => [...el.querySelectorAll(selector)].find((r) => r.getBoundingClientRect().top >= edge);
-      const row = onScreen('[data-slot="atif-transcript-call"]') ?? onScreen("ol > li");
+      const row = onScreen('[data-slot="trajectory-transcript-call"]') ?? onScreen("ol > li");
       before.current = { height: el.scrollHeight, top: el.scrollTop, ...(row && { row, rowTop: row.getBoundingClientRect().top }) };
     }
     setShown((n) => n + CHUNKS_SHOWN);
@@ -197,7 +197,7 @@ function App() {
             Loading earlier steps…
           </p>
         )}
-        {view ? <AtifTranscript document={view} className="flex-1" onFallback={reportFallback} /> : <p className="text-muted-foreground p-4 text-sm">{connected ? "Reading the session…" : "Connecting…"}</p>}
+        {view ? <TrajectoryTranscript document={view} className="flex-1" onFallback={reportFallback} /> : <p className="text-muted-foreground p-4 text-sm">{connected ? "Reading the session…" : "Connecting…"}</p>}
       </div>
     </div>
   );

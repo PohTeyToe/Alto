@@ -41,7 +41,7 @@
 //
 // The steps are built by claudeCodeFold (claude-code-fold.ts), a line at a time, so a live reader that folds a log as
 // it grows gets the document convert gives for the same lines.
-import type { AtifTrajectoriesDocument, FinalMetrics, TrajectoryWithSteps } from "atif-ui/atif";
+import type { TrajectoryDocument, FinalMetrics, TrajectoryWithSteps } from "atif-ui/atif";
 import { addBakeoffCommands } from "./bakeoff.ts";
 import { documentMeta, foldText, interrupted, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary, type Usage, stretchTimes } from "./atif.ts";
 import { claudeCodeFold, isObj, str, usageFrom, type Json } from "./claude-code-fold.ts";
@@ -119,14 +119,14 @@ export function subagentOf(path: string, metaText: string | undefined): { id: st
  * sub-agent a sub-agent started (a workflow's) hangs under the trajectory whose action started it, each sub-agent
  * names its parent's step, and the session rolls them up.
  */
-export function sessionDocument(trajectories: TrajectoryWithSteps[], session: string | undefined, title: string | undefined, cost: number | undefined): AtifTrajectoriesDocument {
+export function sessionDocument(trajectories: TrajectoryWithSteps[], session: string | undefined, title: string | undefined, cost: number | undefined): TrajectoryDocument {
   const owner = new Map<string, string>();
   for (const t of trajectories) for (const s of t.steps) for (const a of s.actions ?? []) owner.set(a.action_id, t.trajectory_id);
   for (const t of trajectories) {
     const by = t.trajectory.parent_action_id ? owner.get(t.trajectory.parent_action_id) : undefined;
     if (by && by !== t.trajectory_id) t.trajectory.parent_trajectory_id = by;
   }
-  const doc: AtifTrajectoriesDocument = { meta: documentMeta(CONVERTER), trajectories };
+  const doc: TrajectoryDocument = { meta: documentMeta(CONVERTER), trajectories };
   link(doc);
   const reported: FinalMetrics | undefined = cost !== undefined ? { total_cost_usd: cost, cost_source: "reported" } : undefined;
   if (session) doc.sessions = [sessionOf(session, title, trajectories, reported)];
@@ -138,7 +138,7 @@ export function sessionDocument(trajectories: TrajectoryWithSteps[], session: st
  * and one per sub-agent log given. A sub-agent whose log isn't given still shows as its parent's action, naming it. A
  * trajectory that reads as running with nothing new for hours reads "interrupted".
  */
-export function convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDocument {
+export function convert(files: ReadonlyMap<string, string>): TrajectoryDocument {
   const trajectories: TrajectoryWithSteps[] = [];
   let title: string | undefined;
   let cost: number | undefined;

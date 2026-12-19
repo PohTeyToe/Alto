@@ -12,7 +12,7 @@
 // A log is held as its fold (ingest.ts): no bytes of it stay. A tool output and a meta file are held whole, as text,
 // once the tailer says it sent all of it (`complete`).
 import { claudeCodeSubagentOf, type LogFold } from "atif";
-import type { AtifTrajectoriesDocument } from "atif-ui/atif";
+import type { TrajectoryDocument } from "atif-ui/atif";
 import { kinds, type Kind } from "./agents.ts";
 import { logIngest, type Answer, type LogIngest } from "./ingest.ts";
 
@@ -33,7 +33,7 @@ export interface Trace {
   /** What the host holds of a file: where the tailer sends from. */
   acked(path: string): number;
   /** The whole document over the folds as they are (the converter's convert's for the same bytes, without "interrupted"). */
-  document(): AtifTrajectoriesDocument;
+  document(): TrajectoryDocument;
   /** Hears every accepted chunk that changed a log, and a log that started over. */
   listen(listener: (log: TraceLog | undefined) => void): () => void;
   readonly bytes: number;

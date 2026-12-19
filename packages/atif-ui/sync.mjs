@@ -1,7 +1,7 @@
 // node packages/atif-ui/sync.mjs <registry> [--commit <sha>]
 // node packages/atif-ui/sync.mjs --source <assistant-ui checkout> --commit <sha>
 //
-// Copies atif-ui (assistant-ui's ATIF transcript, atif-ui-transcript, and every assistant-ui registry item it depends
+// Copies trajectory-ui (assistant-ui's ATIF transcript, trajectory-ui-transcript, and every assistant-ui registry item it depends
 // on) into src/, the way `shadcn add` does: each file as the registry ships it in
 // its radix style, at its path under components/assistant-ui/, with only `@/lib/utils` pointed at src/lib/utils.ts
 // (alto-ui's cn). The items' CSS goes to styles.css, where it came from to source.json, and their npm dependencies to
@@ -25,7 +25,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-const ITEMS = ["atif-ui-transcript"];
+const ITEMS = ["trajectory-ui-transcript"];
 const ASSISTANT_UI = /^https:\/\/r\.assistant-ui\.com\/(.+)\.json$/;
 const root = import.meta.dirname;
 const src = join(root, "src");

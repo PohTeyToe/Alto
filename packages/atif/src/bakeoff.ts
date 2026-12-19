@@ -19,7 +19,7 @@
 // byte that isn't UTF-8). `stdout` and `stderr` are that output told apart (io.c gives stderr an offset of its own).
 // `discarded` is what the command sent to /dev/null, which io.c keeps (bakeoff/null/). A call is matched by its
 // command's text, which the record keeps.
-import type { Action, AtifTrajectoriesDocument } from "atif-ui/atif";
+import type { Action, TrajectoryDocument } from "atif-ui/atif";
 
 export const BAKEOFF_NAMESPACE = "com.assistant-ui.bakeoff";
 const LOG = "bakeoff/commands.jsonl";
@@ -296,7 +296,7 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[], files
  * Puts each Bash call's commands (the extension above) on the document's actions, from a Bakeoff run's files when
  * they hold the record; a document without one is left as it was.
  */
-export function addBakeoffCommands(doc: AtifTrajectoriesDocument, files: ReadonlyMap<string, string>): void {
+export function addBakeoffCommands(doc: TrajectoryDocument, files: ReadonlyMap<string, string>): void {
   const log = files.get(LOG);
   if (!log) return;
   const calls = new Map<string, Rec[]>();

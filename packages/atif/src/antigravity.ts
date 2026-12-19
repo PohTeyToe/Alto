@@ -30,7 +30,7 @@
 //
 // agy only appends to the transcript, so it is read a line at a time (antigravityFold, atif.ts's LogFold): convert runs
 // the fold over the whole file, and a live reader (packages/atif-tail) runs it as the file grows, for the same document.
-import type { Action, AtifTrajectoriesDocument, Step, TrajectoryWithSteps } from "atif-ui/atif";
+import type { Action, TrajectoryDocument, Step, TrajectoryWithSteps } from "atif-ui/atif";
 import { channelSteps } from "./claude-code-channels.ts";
 import { NAMESPACE, finish, foldText, interrupted, oneLogDocument, type AgentFiles, type Converter, type FileRole, type FileSummary, type LogFold, stretchTimes } from "./atif.ts";
 
@@ -254,7 +254,7 @@ export function antigravityFold({ path, session, persisted }: AntigravityFoldOpt
 /** A session's document from its transcript's trajectory, as the fold made it. */
 export const antigravitySessionDocument = (trajectories: TrajectoryWithSteps[], session: string | undefined) => oneLogDocument(CONVERTER, trajectories, session);
 
-export function convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDocument {
+export function convert(files: ReadonlyMap<string, string>): TrajectoryDocument {
   const trajectories: TrajectoryWithSteps[] = [];
   for (const [path, text] of files) {
     const role = roleOf(path);

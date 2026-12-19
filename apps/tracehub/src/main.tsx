@@ -5,7 +5,7 @@
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { fromTracehub } from "atif";
-import { AtifTranscript } from "atif-ui/transcript";
+import { TrajectoryTranscript } from "atif-ui/transcript";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -228,7 +228,7 @@ function SessionView({ session, people }: { session: TraceSession; people: Perso
           {person?.name ?? session.uploader.name} · uploaded {when(session.uploadedAt)}
         </span>
       </p>
-      <AtifTranscript document={document} />
+      <TrajectoryTranscript document={document} />
     </section>
   );
 }

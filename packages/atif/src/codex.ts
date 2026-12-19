@@ -26,7 +26,7 @@
 // agent step, as Harbor's Codex converter groups it (harbor-framework/harbor, Apache-2.0,
 // src/harbor/agents/installed/codex.py at 209364f1), whose reading of a tool output (a JSON { output, metadata } or
 // content items) this follows. A sub-agent's thread is a rollout of its own; this reads one thread.
-import type { Action, AtifTrajectoriesDocument, CanonicalAction, OutputContentPart, Step, TrajectoryWithSteps } from "atif-ui/atif";
+import type { Action, TrajectoryDocument, CanonicalAction, OutputContentPart, Step, TrajectoryWithSteps } from "atif-ui/atif";
 import { NAMESPACE, finish, foldText, interrupted, oneLogDocument, type FileRole, type LogFold } from "./atif.ts";
 
 const CONVERTER = "codex@1";
@@ -310,7 +310,7 @@ export function codexFold({ path, session }: CodexFoldOptions): LogFold {
 export const codexSessionDocument = (trajectories: TrajectoryWithSteps[], session: string | undefined) => oneLogDocument(CONVERTER, trajectories, session);
 
 /** A thread's document from its rollout (path in the Codex home → text). */
-export function convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDocument {
+export function convert(files: ReadonlyMap<string, string>): TrajectoryDocument {
   const trajectories: TrajectoryWithSteps[] = [];
   for (const [path, text] of files) {
     const role = roleOf(path);

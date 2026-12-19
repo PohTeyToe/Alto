@@ -6,8 +6,8 @@
 // are aborted and nothing more is converted. Nothing here reads the raw files. A viewer gets the files with secrets and
 // personal details taken out by the file (backend/src/redact.ts), as text, and the page says so. Its machine's
 // importer or the owner can delete it, after a confirm.
-import type { AtifTrajectoriesDocument } from "atif-ui/atif";
-import { AtifTranscript } from "atif-ui/transcript";
+import type { TrajectoryDocument } from "atif-ui/atif";
+import { TrajectoryTranscript } from "atif-ui/transcript";
 import { CloudError, type LiveWorker } from "@alto-os/sdk";
 import { Button, confirm } from "alto-ui";
 import { useEffect, useState } from "react";
@@ -48,7 +48,7 @@ async function fetchAll(worker: LiveWorker, parts: Part[], texts: Map<string, st
  * or shown: it rejects with the signal's reason. `says` hears, with the files, whether this person may delete it and
  * whether they read it redacted.
  */
-async function load(worker: LiveWorker, session: Session, signal: AbortSignal, show: (document: AtifTrajectoriesDocument, pending: number) => void, says: (may: { deletable: boolean; redacted: boolean }) => void) {
+async function load(worker: LiveWorker, session: Session, signal: AbortSignal, show: (document: TrajectoryDocument, pending: number) => void, says: (may: { deletable: boolean; redacted: boolean }) => void) {
   const q = new URLSearchParams({ machine: session.machine, agent: session.agent, session: session.session });
   const { files: parts, deletable, redacted = false } = await fetchJson<{ files: Part[]; deletable: boolean; redacted?: boolean }>(worker, `/api/session?${q}`, signal);
   says({ deletable, redacted });
@@ -67,7 +67,7 @@ async function load(worker: LiveWorker, session: Session, signal: AbortSignal, s
 
 /** `onDeleted`: where the page goes once the session is gone. */
 export function SessionPage({ worker, session, onDeleted }: { worker: LiveWorker; session: Session; onDeleted: () => void }) {
-  const [shown, setShown] = useState<{ document: AtifTrajectoriesDocument; pending: number }>();
+  const [shown, setShown] = useState<{ document: TrajectoryDocument; pending: number }>();
   const [problem, setProblem] = useState<string>();
   /** Whether this person may delete it: its machine's importer, or the owner (the file says, with its files). */
   const [canDelete, setCanDelete] = useState(false);
@@ -121,7 +121,7 @@ export function SessionPage({ worker, session, onDeleted }: { worker: LiveWorker
       ) : (
         <article aria-label="Trace" className="flex min-w-0 flex-col gap-6 pb-5">
           {shown.pending > 0 && !problem && <p className="text-meta text-muted-foreground">{`Reading ${shown.pending === 1 ? "a sub-agent's log" : `${shown.pending} sub-agents' logs`}…`}</p>}
-          <AtifTranscript document={shown.document} />
+          <TrajectoryTranscript document={shown.document} />
         </article>
       )}
     </div>
