@@ -5,7 +5,7 @@
 // Shared by dashboard and @alto-os/host, so it imports only from lightweight local/swbn/ helpers.
 import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts";
 import { openExternal } from "./external-link.ts";
-import { BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../sandbox/src/config.ts";
+import { BOOT_PATH, BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../sandbox/src/config.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
 import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "./swbn/range.ts";
 import { hex } from "./swbn/digest.ts";
@@ -339,12 +339,12 @@ const DEFAULT_HIDDEN_TIMEOUT_MS = 15_000;
  * the first message whose type is in `until` (an alto:error rejects). Shared by dashboard (origins.ts, sandbox.ts)
  * and @alto-os/host (copies.ts).
  *
- * A boot page older than this one (its alto:ready's `boot`, a number below BOOT_VERSION: the origin's service worker
- * served it from its cache) may refuse what it can't read, such as a salted copy's key sent the way a newer page reads
- * it. That worker fetches the current page as it serves the old one, so on its refusal the frame opens once more, a
- * second later, and `start` sends again to the fresh page (to the stale one its transfers were copies, so they still
- * hold). A page whose alto:ready has no `boot` (the erase page, which isn't the boot page) is never opened again: its
- * refusal is the answer.
+ * The boot page (BOOT_PATH) older than this one may refuse what it can't read, such as a salted copy's key sent the
+ * way a newer page reads it: one whose alto:ready says a `boot` below BOOT_VERSION, or none (a page from before Dec 16,
+ * 2026). The origin's service worker served it from its cache and fetches the current page as it serves the old one,
+ * so on its refusal the frame opens once more, a second later, and `start` sends again to the fresh page (to the stale
+ * one its transfers were copies, so they still hold). Any other page (the erase page, which says no `boot`) is never
+ * opened again: its refusal is the answer.
  */
 export function hiddenBootFrame(
   url: string,
@@ -367,12 +367,13 @@ export function hiddenBootFrame(
     let loaded = false;
     let readyWaits = false;
     /**
-     * The boot page's BOOT_VERSION, as its alto:ready says; none from a page that isn't the boot page (the erase page)
-     * or a boot page from before it said, which are never opened again. Whether a stale one's refusal reopened it already.
+     * Which page this is (only the boot page is opened again), its BOOT_VERSION as its alto:ready says (none: a boot page
+     * from before it said), and whether a stale one's refusal reopened it already.
      */
+    const bootPage = new URL(url).pathname === BOOT_PATH;
     let boot: number | undefined;
     let staleRetried = false;
-    const stale = () => typeof boot === "number" && boot < BOOT_VERSION && !staleRetried;
+    const stale = () => bootPage && !staleRetried && (boot === undefined || boot < BOOT_VERSION);
     // To a stale page, what `start` would transfer is copied instead: kept here, so the send to the fresh page has it.
     const post: FramePost = (msg, transfer = []) => iframe.contentWindow?.postMessage(msg, origin, stale() ? [] : transfer);
     const finish = (error?: Error, value?: Record<string, unknown>) => {
