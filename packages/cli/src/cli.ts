@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at ce0ebbd29803bb14cdd8287504aa8d125ae60147: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at b470ffcc39d6e45d7a603e032ce568f0255d0500: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -843,8 +843,9 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
       if (!here || !sameBoardUrl(here.url, b.url)) return b;
       const name = (await new BoardClient(here, identityOf()).document().catch(() => undefined))?.board?.name;
       if (!name) return b;
-      // The link keeps it, for what can't read the board (Alto's Open sheet, the workspace's title()).
-      if (name !== b.name) await client.workspaceCommand("workspace.link", { prefix: b.prefix, url: b.url, ...(b.actor && { actor: b.actor }), name }).catch(() => {});
+      // The link keeps it, for what can't read the board (Alto's Open sheet, the workspace's title()): trimmed, as the
+      // workspace keeps it, so one with spaces at its ends isn't sent again each time.
+      if (name.trim() && name.trim() !== b.name) await client.workspaceCommand("workspace.link", { prefix: b.prefix, url: b.url, ...(b.actor && { actor: b.actor }), name: name.trim() }).catch(() => {});
       return { ...b, name };
     }),
   );
