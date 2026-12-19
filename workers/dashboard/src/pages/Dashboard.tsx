@@ -25,7 +25,7 @@ import { getTabInfo, openTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { STARTER, downloadApp, getApp, getHomeLayout, listApps, onAppsChanged, setHomeHidden, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { useForkFlow } from "../components/ForkFlow";
-import { catalogEntry, loadCatalog, openStoreApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { STARTERS } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { BROWSE_APP_DID, isFilesApp } from "../lib/files-app";
@@ -359,6 +359,17 @@ export function Dashboard() {
     if (last) open(last);
     else icons.get(ids[0]!)?.open();
   }
+  /**
+   * The app an icon stands for, on this device: one that isn't here yet (notHere) is added first, as its first open
+   * adds it, and nothing opens. For what its menu does with the app itself: its info, a download, a fork.
+   */
+  async function appHere(key: string): Promise<AppSummary> {
+    const here = apps?.get(key);
+    if (here) return here;
+    const entry = notHere.get(key);
+    if (!entry) throw new Error("That app isn't here.");
+    return storeApp(entry);
+  }
   /** Takes icons off Home, by their keys, or puts them back on it: the library (the View menu's Library) has them meanwhile. */
   function setOff(ids: string[], hidden: boolean) {
     setSaved((was) => ({ ...was, hidden: [...(was.hidden ?? []).filter((k) => !ids.includes(k)), ...(hidden ? ids : [])] }));
@@ -546,6 +557,8 @@ export function Dashboard() {
   const menuKey = menu?.kind === "icon" && icons.has(menu.key) ? menu.key : undefined;
   const menuIcon = menuKey ? icons.get(menuKey) : undefined;
   const menuApp = menuKey ? apps?.get(menuKey) : undefined;
+  /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the App Store, Agents, Trash) are not. */
+  const menuIsApp = !!menuApp || (!!menuKey && notHere.has(menuKey));
   const menuSeveral = !!menuKey && selected.length > 1 && selected.includes(menuKey);
   const menuOff = !!menuKey && off.includes(menuKey);
   const menuInDock = !!menuKey && layout.dock.includes(menuKey);
@@ -740,9 +753,10 @@ export function Dashboard() {
           )}
         </Menu>
       )}
-      {/* On one icon, whatever it is: open it; where it stands (the dock, Home, among the picked); what an app here
-          can do besides; and last, apart, Remove. One that isn't here until its first open (one Home starts with,
-          one of the store's in the dock) has all but what takes the app itself. Trash only opens. */}
+      {/* On one icon, whatever it is: open it; where it stands (the dock, Home, among the picked); what an app can do
+          besides (its info, a download, a fork); and last, apart, Remove. One that isn't here until its first open
+          (one Home starts with, one of the store's in the dock) has the same: what takes the app itself adds it
+          first (appHere). Trash only opens. */}
       {menuKey && menuIcon && !menuSeveral && (
         <Menu label={menuIcon.name} x={menu!.x} y={menu!.y} onClose={closeMenu}>
           <MenuItem icon="arrow-up-right-01" onClick={menuIcon.open}>Open</MenuItem>
@@ -750,7 +764,7 @@ export function Dashboard() {
           {menuKey !== "trash" && (
             <>
               <MenuSeparator />
-              {menuApp && <MenuItem icon="information-circle" onClick={() => setSheet({ kind: "info", appId: menuApp.id })}>App info</MenuItem>}
+              {menuIsApp && <MenuItem icon="information-circle" onClick={() => void appHere(menuKey).then((a) => setSheet({ kind: "info", appId: a.id }), fail)}>App info</MenuItem>}
               {menuPlaced && menuDockRoom && (
                 <MenuItem icon="pin" onClick={() => dockIcons([menuKey], !menuInDock)}>{menuInDock ? "Remove from Dock" : "Add to Dock"}</MenuItem>
               )}
@@ -763,19 +777,20 @@ export function Dashboard() {
                   {selected.includes(menuKey) ? "Deselect" : "Select"}
                 </MenuItem>
               )}
-              {menuApp && (!menuApp.remote || !forkRefusal(menuApp)) && <MenuSeparator />}
-              {menuApp && !menuApp.remote && (
-                <MenuItem
-                  icon="download-01"
-                  onClick={() => void downloadApp(menuApp.id).catch((e: Error) => setError({ title: `Could not save ${menuApp.name}`, detail: e.message }))}
-                >
-                  Download
-                </MenuItem>
-              )}
-              {menuApp && !forkRefusal(menuApp) && (
-                <MenuItem icon="git-fork" onClick={() => void fork.start(menuApp).catch(fail)}>
-                  Fork…
-                </MenuItem>
+              {/* An app from a website has no file to save or fork; one that isn't here yet is the store's, which has. */}
+              {menuIsApp && !menuApp?.remote && (
+                <>
+                  <MenuSeparator />
+                  <MenuItem
+                    icon="download-01"
+                    onClick={() => void appHere(menuKey).then((a) => downloadApp(a.id)).catch((e: Error) => setError({ title: `Could not save ${menuIcon.name}`, detail: e.message }))}
+                  >
+                    Download
+                  </MenuItem>
+                  <MenuItem icon="git-fork" onClick={() => void appHere(menuKey).then((a) => fork.start(a)).catch(fail)}>
+                    Fork…
+                  </MenuItem>
+                </>
               )}
               {(menuApp || (menuKey.startsWith(STARTER) && !menuOff)) && (
                 <>
