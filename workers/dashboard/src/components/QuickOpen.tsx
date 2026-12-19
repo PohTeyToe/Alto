@@ -7,43 +7,40 @@ import { useNavigate } from "react-router";
 import { findByName } from "alto-ui/find";
 import { AppIcon } from "./AppIcon";
 import { Dialog } from "./Dialog";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, loadFileTree, openApp, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { openWhenReady } from "../lib/opening";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
+import { SETTINGS_PANES } from "../lib/settings-panes";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
-import { PRODUCT_NAME } from "../name";
 
 /** The most it lists: enough to pick from; more of the name finds the rest. */
 const SHOWN = 50;
 
-const SHELL_ICON = { name: PRODUCT_NAME, icon: "/icons/icon.svg", appKey: "appos" }; // appKey as HomeTab's: "appos" from before the Alto rename, kept as the shell icon's hue comes from it
-
-/** Alto's own places, as its menus reach them: Settings at each of its panes (components/Settings.tsx), and Dev. */
-const IN_SETTINGS = "A part of Settings.";
-const PLACES: ({ name: string; meta: string } & Where)[] = [
-  { name: "Settings", settings: "ai", meta: `${PRODUCT_NAME}'s settings.` },
-  { name: "AI & voice", settings: "ai", meta: IN_SETTINGS },
-  { name: "Appearance", settings: "appearance", meta: IN_SETTINGS },
-  { name: "Theme", settings: "appearance", meta: IN_SETTINGS },
-  { name: "Background", settings: "appearance", meta: IN_SETTINGS },
-  { name: "Roles", settings: "roles", meta: IN_SETTINGS },
-  { name: "Connections", settings: "connections", meta: IN_SETTINGS },
-  { name: "GitHub", settings: "connections", meta: IN_SETTINGS },
-  { name: "Atmosphere", settings: "connections", meta: IN_SETTINGS },
-  { name: "App permissions", settings: "permissions", meta: IN_SETTINGS },
-  { name: "Manage accounts", settings: "accounts", meta: `The accounts ${PRODUCT_NAME} is signed in to.` },
-  { name: "Dev", path: "/dev", meta: "Where apps are made." },
+/** Alto's own places: Settings' panes, as its dialog names them (lib/settings-panes.ts), and Dev. */
+const PLACES: ({ name: string; meta: string; glyph: IconName } & Where)[] = [
+  ...SETTINGS_PANES.map((p) => ({ name: p.title, settings: p.id, meta: "A part of Settings.", glyph: p.icon })),
+  { name: "Dev", path: "/dev", meta: "Where apps are made.", glyph: "source-code" },
 ];
 
 /** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings. */
 type Where = { tab: string } | { path: string } | { settings: SettingsPane };
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
-type Hit = { key: string; group: string; name: string; ext?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string }; open: () => Promise<Where> };
+type Hit = { key: string; group: string; name: string; ext?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where> };
+
+/** An app's picture, or for one of Alto's places its icon, in the room the picture would take. */
+function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
+  if (typeof icon !== "string") return <AppIcon {...icon} />;
+  return (
+    <span className="find-glyph">
+      <Icon name={icon} size={large ? 28 : 16} />
+    </span>
+  );
+}
 
 export function QuickOpen({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -97,7 +94,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     ],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "Drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
-    PLACES.map(({ name, meta, ...to }) => ({ key: `place:${name}`, group: "Settings", name, meta, does: "Open", icon: SHELL_ICON, open: async () => to })),
+    PLACES.map(({ name, meta, glyph, ...to }) => ({ key: `place:${name}`, group: "Settings", name, meta, does: "Open", icon: glyph, open: async () => to })),
     files,
   ];
   const typed = query.trim();
@@ -204,7 +201,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
                   onPointerMove={() => i !== pick && setPicked(h.key)}
                   onClick={() => !opening && open(h)}
                 >
-                  <AppIcon {...h.icon} />
+                  <HitIcon icon={h.icon} />
                   <span>
                     {h.name}
                     {h.ext && <span className="find-ext">.{h.ext}</span>}
@@ -216,7 +213,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
           </ul>
           <div className="find-shown" aria-live="polite">
             <div>
-              <AppIcon key={on.key} {...on.icon} />
+              <HitIcon key={on.key} icon={on.icon} large />
               <b>
                 {on.name}
                 {on.ext && <span className="find-ext">.{on.ext}</span>}

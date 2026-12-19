@@ -7340,6 +7340,18 @@ button.app-row-open {
 .find-ext {
   color: var(--find-ink-3);
 }
+/* One of Alto's places (QuickOpen.tsx HitIcon): its icon, where an app has its picture; on the card, on a tile. */
+.find-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--icon);
+  height: var(--icon);
+}
+.find-shown .find-glyph {
+  border-radius: 14px;
+  background: var(--find-tile-2);
+}
 /* The one that is looked at: larger, in the middle, and under it what Enter does. */
 .find-shown,
 .settings-pane {

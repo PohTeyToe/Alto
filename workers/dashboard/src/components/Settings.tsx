@@ -41,28 +41,29 @@ import { stopVoice } from "../lib/capabilities/voice";
 import { ROLES, mayHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import type { SettingsPane } from "../lib/sandbox";
+import { SETTINGS_PANES } from "../lib/settings-panes";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { BACKGROUNDS, THEMES, background, backgroundMotion, onThemeChanged, setBackground, setBackgroundMotion, setTheme, shellScheme, theme } from "../lib/theme";
 import { Icon, type IconName } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
 
-/** A pane, and what is in it by the names it shows them under: Search finds those too. */
-const PANES: { id: SettingsPane; title: string; icon: IconName; has: string[] }[] = [
-  { id: "ai", title: "AI & voice", icon: "ai-magic", has: ["Anthropic API key", "Transcription", "ElevenLabs API key"] },
-  { id: "appearance", title: "Appearance", icon: "paint-board", has: ["Theme", "Background", "Motion"] },
-  { id: "roles", title: "Roles", icon: "briefcase-01", has: Object.values(ROLES).map((r) => r.title) },
-  { id: "connections", title: "Connections", icon: "link-01", has: ["GitHub", "Atmosphere", "Servers"] },
-  ...(PUSH_READY ? [{ id: "notifications" as const, title: "Notifications", icon: "notification-03" as const, has: ["This device", "Your devices"] }] : []),
-  { id: "permissions", title: "App permissions", icon: "square-lock-02", has: [] },
-  { id: "accounts", title: "Accounts", icon: "user", has: ["Add account"] },
-];
+/** What is in each pane (lib/settings-panes.ts), by the names it shows them under: the dialog's field finds those too. */
+const HAS: Record<SettingsPane, string[]> = {
+  ai: ["Anthropic API key", "Transcription", "ElevenLabs API key"],
+  appearance: ["Theme", "Background", "Motion"],
+  roles: Object.values(ROLES).map((r) => r.title),
+  connections: ["GitHub", "Atmosphere", "Servers"],
+  notifications: ["This device", "Your devices"],
+  permissions: [],
+  accounts: ["Add account"],
+};
 
 /** A row of the list: a pane, or something in one (`within`, the pane's name). */
 type Found = { key: string; pane: SettingsPane; name: string; icon: IconName; within?: string };
-const FINDS: Found[] = PANES.flatMap((p) => [
+const FINDS: Found[] = SETTINGS_PANES.flatMap((p) => [
   { key: p.id, pane: p.id, name: p.title, icon: p.icon },
-  ...p.has.map((name) => ({ key: `${p.id}:${name}`, pane: p.id, name, icon: p.icon, within: p.title })),
+  ...HAS[p.id].map((name) => ({ key: `${p.id}:${name}`, pane: p.id, name, icon: p.icon, within: p.title })),
 ]);
 const byName = (typed: string) => (typed ? findByName(FINDS, typed, (f) => f.name) : FINDS.filter((f) => !f.within));
 
