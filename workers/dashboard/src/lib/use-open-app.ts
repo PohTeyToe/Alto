@@ -51,12 +51,13 @@ export function useOpenApp(fail: (e: unknown) => void) {
   }
   /**
    * The store's apps whose name has `query`, as the App Store and Developer's Chat list them, and what to say when there
-   * are none. Files is left out: the dock (and Developer's sidebar) has it. One with a copy here (by bundleId; the first
+   * are none. Files is left out, unless `files` asks for it (the App Store's System shelf): the dock (and Developer's
+   * sidebar) has it. One with a copy here (by bundleId; the first
    * one) opens that copy as All does; any other is added by its first open.
    */
-  function storeList(catalog: readonly CatalogApp[], installed: Iterable<{ id: string; bundleId?: string }>, query: string): { items: StoreItem[]; empty: string } {
+  function storeList(catalog: readonly CatalogApp[], installed: Iterable<{ id: string; bundleId?: string }>, query: string, files = false): { items: StoreItem[]; empty: string } {
     const here = [...installed];
-    const listed = catalog.filter((c) => !isFilesApp(c.id));
+    const listed = catalog.filter((c) => files || !isFilesApp(c.id));
     const needle = query.trim().toLowerCase();
     const items = listed.filter((c) => c.name.toLowerCase().includes(needle)).map((c): StoreItem => {
       const copy = here.find((a) => a.bundleId === c.id);

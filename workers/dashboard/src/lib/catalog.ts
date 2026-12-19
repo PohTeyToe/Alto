@@ -16,11 +16,12 @@ import { useEffect, useState } from "react";
 import type { AppSummary } from "./apps";
 import { useAccount } from "./cloud";
 import { openApp } from "./files";
-import { appBytes, installFrom, installHosted, servedFrom } from "./hosted";
+import { appBytes, appFileText, installFrom, installHosted, servedFrom } from "./hosted";
 import { getSalt } from "./origins";
 import { prioritizeApp } from "./pwa";
 import { DEV_ORIGINS } from "./remote-apps";
 import { parseDid } from "./swbn/identity";
+import { parseMcpListing, type McpTool } from "./swbn/mcp-listing";
 import { bundleUrl } from "./bundle-url";
 import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/updates";
 import { startStoreBoot } from "./store-boot";
@@ -141,6 +142,18 @@ async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The tools a store app's files serve agents, before it is added: the listing its newest build carries
+ * (alto.mcpListing, under the name Alto's builds give it, mcp.json), read alone by range from where the build is, and
+ * checked against the build's signed file list. Null when the build has none, or it can't be read. Nothing is installed.
+ */
+export async function storeTools(c: CatalogApp): Promise<McpTool[] | null> {
+  const build = c.latest ?? (await newestBuild(c));
+  const text = await appFileText({ bundle: new ArrayBuffer(0), bundleUrl: build?.entry.src ?? c.bundle, bundleHash: build?.entry.hash }, "/mcp.json");
+  const listing = text === undefined ? null : parseMcpListing(text, "mcp.json");
+  return listing && !("error" in listing) ? listing.tools : null;
 }
 
 /**

@@ -2822,11 +2822,184 @@ p.info-row {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* The Store's bar (store/StorePane.tsx), as the kit's .bar: pills 7px from the top and 8px from the sides, what acts on
+   the list at the right. The column scrolls under it and fades out before the pills. */
+.store-pane {
+  overflow: hidden;
+}
+.store-bar {
+  position: absolute;
+  inset: 7px max(8px, var(--safe-right)) auto max(8px, var(--safe-left));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.store-bar > * {
+  pointer-events: auto;
+}
 .store h1 {
   margin: 0 0 8px;
   font-size: var(--text-title-lg);
   font-weight: var(--weight-medium);
   letter-spacing: -0.02em;
+}
+/* The Store's panels (components/Panels.tsx): its main area has no header of its own, the bar floats there; the
+   details panel has none either: a card opens it, and its toggle is in the bar (a phone's sheet keeps its header, to
+   close it). */
+.store-pane .panels .panel-header {
+  display: none;
+}
+/* One app's details (StorePane.tsx Details), as the explore page's: its icon, name and button, what it is for, a
+   picture of it, then one fact a row. */
+.store-details {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 20px calc(24px + var(--safe-bottom));
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+.panel-sheet .store-details {
+  padding-top: 8px;
+}
+.store-details > header {
+  --icon: 56px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.store-details h2 {
+  margin: 0;
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  font-weight: var(--weight-extra-bold);
+  overflow-wrap: anywhere;
+}
+.store-details > header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  overflow-wrap: anywhere;
+}
+.store-details > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  user-select: text;
+}
+/* Its box is the picture's shape before the picture loads, so nothing below it moves. */
+.store-details > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  object-fit: cover;
+  object-position: top;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.store-details dl {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.store-details dl > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.store-details dt {
+  color: var(--muted);
+}
+.store-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+/* Its tools for agents (StorePane.tsx Tools): each one's name in code, then what it does. */
+.store-tools h3 {
+  margin: 0 0 8px;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: var(--weight-extra-bold);
+}
+.store-tools ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.store-tools li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  user-select: text;
+}
+.store-tools code {
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  overflow-wrap: anywhere;
+}
+.store-tools li > span,
+.store-tools p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  overflow-wrap: anywhere;
+}
+/* A category's apps (StorePane.tsx SHELVES), under its name. */
+.store-shelf {
+  margin-top: 28px;
+}
+.store-shelf h2 {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: var(--weight-medium);
+}
+.store-shelf .app-list {
+  margin-top: 10px;
+}
+/* Search opens in its pill, after its button, and closes the same way. */
+.store-search {
+  width: 0;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  opacity: 0;
+  transition: width 220ms cubic-bezier(0.215, 0.61, 0.355, 1), padding 220ms cubic-bezier(0.215, 0.61, 0.355, 1), opacity 150ms ease-out;
+}
+.store-search.open {
+  width: 150px;
+  padding: 0 8px 0 4px;
+  opacity: 1;
+}
+.store-search::placeholder {
+  color: var(--muted);
+}
+.store-search::-webkit-search-cancel-button {
+  display: none;
+}
+@media (pointer: coarse) {
+  .store-search {
+    font-size: 16px;
+  }
 }
 .store-empty {
   margin: 16px 0 0;
@@ -2838,6 +3011,15 @@ p.info-row {
   max-width: 640px;
   margin: 0 auto;
   padding: 32px 16px calc(32px + var(--safe-bottom));
+}
+.store {
+  flex: 1;
+  max-width: none;
+  min-height: 0;
+  padding: 72px max(16px, calc(50% - 304px)) calc(32px + var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(transparent 16px, #000 60px);
 }
 
 .app-host.active .app-pane.active {
@@ -6331,15 +6513,45 @@ button.file-row-open {
   }
 }
 
-/* The App Store's apps as list rows (HomeSheets.tsx AppList), after the design system's ListRow: a 36px outlined
-   tile, the name and one muted line, then whether it is added. */
+/* The App Store's apps as cards (HomeSheets.tsx AppList), each as the chat's Settings item (.settings-card) with a
+   border for its ground: a 36px icon, the name and one muted line, then Open or Add. */
 .app-list {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  gap: 0 32px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 8px;
+}
+.app-list > .app-row {
+  min-height: 0;
+  border: 1px solid color-mix(in srgb, var(--fg) 7%, transparent);
+  border-radius: var(--radius-lg);
+}
+/* The card's inside: the button that shows its details, then Open or Add; or the row's own while it is a placeholder. */
+.app-list > .app-row {
+  gap: 12px;
+  padding-right: 12px;
+  transition: background-color 80ms ease-out;
+}
+.app-list > .app-row:not(:has(> .app-row-open)) {
+  padding: 10px 12px 10px 10px;
+}
+.app-list .app-row-open {
+  gap: 12px;
+  padding: 10px 0 10px 10px;
+  border-radius: inherit;
+}
+.app-list .app-row-open:focus-visible {
+  outline-offset: 0;
+  border-radius: inherit;
+}
+.app-list > .app-row:has(> .app-row-open:hover) {
+  background: var(--fill);
+}
+/* The one whose details are open. */
+.app-list > .app-row.is-selected {
+  background: var(--selected);
 }
 .app-row {
   display: flex;

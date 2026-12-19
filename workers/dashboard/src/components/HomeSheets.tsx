@@ -29,6 +29,8 @@ export interface AppsItem {
   /** One line under the name, in the App Store's list (AppList). */
   description?: string;
   open: () => void;
+  /** In the App Store's list: a press on the card shows the app's details, and its button opens it. */
+  details?: () => void;
   /** A press that may become a click: starts what opening takes (src/lib/opening.ts). */
   press?: () => void;
   /** The press ended without a click. */
@@ -144,16 +146,17 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
 }
 
 /**
- * Apps as list rows (the design system's ListRow), in the App Store: the icon in a 36px outlined tile, the name, one
- * line under it, and whether it is added. Two columns where there is room.
+ * Apps as cards, in the App Store, each drawn as a chat's Settings item is (SettingsCard.tsx) with a border for its
+ * ground: the 36px icon, the name, one line under it, and a button: Open once it is added, Add until then. The card
+ * itself shows the app's details where an item has them. Two columns where there is room.
  */
 export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: string }) {
   const longPress = useLongPress();
   return (
     <ul className="app-list" aria-label={label}>
       {items.map((a) => (
-        <li key={a.key} className="app-row">
-          <button type="button" className="app-row-open" aria-description={note(a)} {...openHandlers(a, longPress)}>
+        <li key={a.key} className={a.selected ? "app-row is-selected" : "app-row"}>
+          <button type="button" className="app-row-open" aria-description={note(a)} aria-pressed={a.details ? Boolean(a.selected) : undefined} {...openHandlers(a.details ? { ...a, open: a.details } : a, longPress)}>
             <span className="app-row-media">
               <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
             </span>
@@ -165,8 +168,12 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
                 </span>
               )}
             </span>
-            <AddedMark added={a.added} size={18} />
           </button>
+          {a.added !== undefined && (
+            <button type="button" className="button secondary" aria-label={`${a.added ? "Open" : "Add"} ${a.name}`} onClick={a.open}>
+              {a.added ? "Open" : "Add"}
+            </button>
+          )}
         </li>
       ))}
     </ul>
