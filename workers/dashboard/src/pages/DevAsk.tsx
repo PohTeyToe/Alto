@@ -16,7 +16,7 @@ import {
   type ThreadMessage,
 } from "@assistant-ui/react";
 import { AskAI, type AskItem } from "../components/AskAI";
-import { SettingsCard } from "../components/SettingsCard";
+import { AllowAiCard, SettingsCard } from "../components/SettingsCard";
 import type { SettingsPane } from "../lib/sandbox";
 import type { WireMessage } from "../lib/dev-assistant";
 import { deleteChat, getChat, keepMessage, listChats, updateChat, type ChatMessage } from "../lib/chats";
@@ -263,14 +263,18 @@ export function useDevAssistant(inChat: boolean) {
         }
         const { error } = ended as { error?: unknown };
         if (error === undefined || abortSignal.aborted) return yield { content: [...parts] };
+        const code = String((error as { code?: unknown }).code);
+        // Not allowed: an answered Don't allow is kept, and Settings' App permissions turns it on; a question closed
+        // keeps nothing (App permissions doesn't list the assistant), so the chat asks it again in place.
+        if (code === "denied" && !(await (await import("../lib/dev-assistant")).aiRefused())) {
+          const stop: Stopped = { message: "The assistant can't use AI until you allow it.", allow: true };
+          return yield { content: [...parts], status: { type: "incomplete", reason: "error", error: stop } };
+        }
         // The shell's refusal is worded for an app: the assistant's own says where its switch is.
-        const why =
-          (error as { code?: unknown }).code === "denied"
-            ? "The assistant can't use AI until you allow it. If you closed the question, reload the page to see it again. If you answered Don't allow, turn it on in Settings, under App permissions."
-            : error instanceof Error ? error.message : String(error);
+        const why = code === "denied" ? "The assistant can't use AI: you answered Don't allow. Turn it on in Settings, under App permissions." : error instanceof Error ? error.message : String(error);
         // Where Settings mends it, the error says which pane: the chat offers the way there.
-        const pane = SETTINGS_FOR[String((error as { code?: unknown }).code)];
-        yield { content: [...parts], status: { type: "incomplete", reason: "error", error: pane ? { message: why, pane } : why } };
+        const pane = SETTINGS_FOR[code];
+        yield { content: [...parts], status: { type: "incomplete", reason: "error", error: pane ? ({ message: why, pane } satisfies Stopped) : why } };
       },
     }),
     [],
@@ -335,12 +339,16 @@ export function useChatAddress(runtime: AssistantRuntime, inChat: boolean, slug:
   }, [threads]);
 }
 
-/** The Settings pane that mends an AI error, by its code: no key (or a refused one), or the assistant not allowed. */
+/** The Settings pane that mends an AI error, by its code: no key (or a refused one), or the assistant refused AI. */
 const SETTINGS_FOR: Record<string, SettingsPane | undefined> = { "not-configured": "ai", denied: "permissions" };
 
-/** Why an answer stopped, as a turn's status keeps it: the words, and the Settings pane that mends it when one does. */
-export function stopped(error: unknown): { message: string; pane?: SettingsPane } {
-  return typeof error === "object" && error !== null && "message" in error ? (error as { message: string; pane?: SettingsPane }) : { message: String(error) };
+/**
+ * Why an answer stopped, as a turn's status keeps it: the words, and the Settings pane that mends it when one does, or
+ * `allow`: the person closed the AI question, which the chat asks again (AllowAiCard).
+ */
+export type Stopped = { message: string; pane?: SettingsPane; allow?: true };
+export function stopped(error: unknown): Stopped {
+  return typeof error === "object" && error !== null && "message" in error ? (error as Stopped) : { message: String(error) };
 }
 
 /** A message as the lines the critter's panel draws: what was said, each tool call once it ran, and why an answer stopped. */
@@ -354,8 +362,8 @@ function lines(message: ThreadMessage): AskItem[] {
   });
   const { status } = message;
   if (status.type === "incomplete" && status.reason === "error") {
-    const { message: text, pane } = stopped(status.error);
-    items.push({ kind: "error", text, ...(pane && { item: <SettingsCard pane={pane} /> }) });
+    const { message: text, pane, allow } = stopped(status.error);
+    items.push({ kind: "error", text, ...(pane ? { item: <SettingsCard pane={pane} /> } : allow && { item: <AllowAiCard /> }) });
   }
   return items;
 }

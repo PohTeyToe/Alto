@@ -357,6 +357,15 @@ const changed = prompts.changed;
 const dismissed = new Set<string>();
 
 /**
+ * The person pressed something of the shell's own to be asked again (the chat's Allow AI): a question they closed no
+ * longer holds it back, as an app's own retries never bring it back. A stored no still stands (Settings changes it).
+ */
+export function askAgain(app: Parameters<typeof requestPermission>[0], cap: Capability): Promise<boolean> {
+  dismissed.delete(`${app.bundleId} ${cap}`);
+  return requestPermission(app, cap);
+}
+
+/**
  * Whether the app may use `cap`, asking the user if it never has. One
  * question per app and capability at a time; a dismissed prompt is a no, and
  * isn't asked again in this page until the user decides (setGrant: Settings,

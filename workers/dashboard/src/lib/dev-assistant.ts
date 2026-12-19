@@ -4,7 +4,7 @@
 //
 // Its model calls go the way an app's do (capabilities/ai.ts serveAi, over a port of its own): the person is asked
 // once whether it may use their AI, with a daily spend limit, and what it spends is metered against that limit.
-import { askToRaiseLimit, askToSetUpAi, requestPermission } from "./permissions";
+import { askAgain, askToRaiseLimit, askToSetUpAi, grantsOf, requestPermission } from "./permissions";
 import { serveAi } from "./capabilities/ai";
 import { runningApps } from "./logs";
 import { SKILLS } from "./dev-skills";
@@ -33,6 +33,11 @@ const MAX_STEPS = 24;
  */
 const ID = "did:web:appos.assistant-ui.workers.dev:shell:developer";
 export const DEV_ASSISTANT = { id: ID, bundleId: ID, verifiedId: ID, name: "Developer's assistant", key: "developer-assistant" };
+
+/** Whether the person answered Don't allow to the assistant's AI (kept: Settings, App permissions, turns it on). */
+export const aiRefused = async () => (await grantsOf(ID)).ai === "denied";
+/** Asks the person again whether the assistant may use AI, after they closed the question (the chat's Allow AI). */
+export const askToAllowAi = () => askAgain(DEV_ASSISTANT, "ai");
 
 /** What it may do: everything about a dev app but putting it on the home screen, which stays the person's button. */
 const TOOLS = ["list_apps", "create_dev_app", "write_file", "read_file", "list_files", "delete_file", "open_app", "get_app_logs"];
