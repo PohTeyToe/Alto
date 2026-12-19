@@ -25,10 +25,10 @@ import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys.ts";
 import { parseDid } from "../dashboard/src/lib/swbn/identity.ts";
 import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "./token.ts";
 
-export const DBAT_TOKEN_TYPE = "appos-dbat+jwt"; // its "appos" (and sidTag's) from before the Alto rename: tokens and cookies carry it
-/** Each with its Alto name, which readers take too while the signer moves to it. */
-export const DBAT_TOKEN_TYPES: readonly string[] = [DBAT_TOKEN_TYPE, "alto-dbat+jwt"];
-const SID_LABELS = ["appos:dbat-sid", "alto:dbat-sid"] as const;
+export const DBAT_TOKEN_TYPE = "alto-dbat+jwt";
+/** Each with its name from before the Alto rename, which readers take until the last token and cookie made under it are gone. */
+export const DBAT_TOKEN_TYPES: readonly string[] = [DBAT_TOKEN_TYPE, "appos-dbat+jwt"];
+const SID_LABELS = ["alto:dbat-sid", "appos:dbat-sid"] as const;
 /** A token's lifetime: at most 10 minutes (the spec's cap). */
 export const DBAT_TOKEN_S = 600;
 /** A broker cookie's lifetime, as the sign-in's own refresh cookie's (workers/dashboard/renewal.ts). */
@@ -71,7 +71,7 @@ export async function sidTag(sid: string, label: string = SID_LABELS[0]): Promis
   return (await hashOf(`${label}\n${sid}`)).slice(0, 16);
 }
 
-/** Whether a broker cookie's tag is sign-in `sid`'s, under either label (SID_LABELS) while the writer moves. */
+/** Whether a broker cookie's tag is sign-in `sid`'s, under either label (SID_LABELS). */
 export async function isSidTag(tag: string, sid: string): Promise<boolean> {
   for (const label of SID_LABELS) if (tag === (await sidTag(sid, label))) return true;
   return false;

@@ -658,7 +658,7 @@ export declare function fileBlobObjects(dir: string): BlobObjects;
 export declare function signedBundleId(bytes: Uint8Array): string;
 
 // --- DBAT (workers/cloud/dbat-record.ts, workers/dashboard/dbat.ts, app-direct.ts): a host's broker and app tokens. Kit 21; sessions checked at each mint, kit 22.
-export declare const DBAT_TOKEN_TYPE: "appos-dbat+jwt";
+export declare const DBAT_TOKEN_TYPE: "alto-dbat+jwt";
 /** A token's lifetime (s): at most 10 minutes. */
 export declare const DBAT_TOKEN_S: number;
 /** The record's tables, as SQL a host runs once (its migrations). */

@@ -7,8 +7,8 @@
 // nor the assistant-ui token or any key. A CLI signed in by device login gets
 // its own (via: "cli").
 //
-//   header  { alg: "EdDSA", typ: "appos-app+jwt", kid }
-//   payload { iss: "appos-cloud", sub: <user id>, aud: <app DID>,
+//   header  { alg: "EdDSA", typ: "alto-app+jwt", kid }
+//   payload { iss: "alto-cloud", sub: <user id>, aud: <app DID>,
 //             lbl: <origin label of the app DID>, iat, exp (iat + 1 h),
 //             name?, img? (the person's profile, for env.alto.profiles()),
 //             via? ("cli": minted for a CLI's device login, workers/cloud/worker.ts),
@@ -25,15 +25,11 @@ import { cleanText } from "../dashboard/src/lib/shown-name.ts";
 import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys.ts";
 import { OAUTH } from "./oauth.ts";
 
-// The issuer and the JWT type keep "appos" from before the Alto rename: tokens already out there carry them.
-export const TOKEN_ISSUER = "appos-cloud";
-const TOKEN_TYPE = "appos-app+jwt";
-/**
- * Each with its Alto name, which verifiers take too while the signer moves to it (a Worker on the previous version may
- * verify for minutes after a deploy).
- */
-export const TOKEN_ISSUERS: readonly string[] = [TOKEN_ISSUER, "alto-cloud"];
-const TOKEN_TYPES: readonly string[] = [TOKEN_TYPE, "alto-app+jwt"];
+export const TOKEN_ISSUER = "alto-cloud";
+const TOKEN_TYPE = "alto-app+jwt";
+/** Each with its name from before the Alto rename, which verifiers take until the last token signed under it has expired. */
+export const TOKEN_ISSUERS: readonly string[] = [TOKEN_ISSUER, "appos-cloud"];
+const TOKEN_TYPES: readonly string[] = [TOKEN_TYPE, "appos-app+jwt"];
 export const TOKEN_LIFETIME_S = 60 * 60;
 /** Clock skew allowed on iat/exp. */
 const SKEW_S = 60;
