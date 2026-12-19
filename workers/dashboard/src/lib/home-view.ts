@@ -1,7 +1,7 @@
 // How Home shows its apps, picked in the header (components/HeaderMenus.tsx): in its View menu, as aiellie.apps' Apps
 // has it (apps/apps/src/apps.tsx View), as icons on the desktop or as a list, their order, and their icons' size; and
 // by its first rows, one set as icons in Home's place: the library (all of the person's, the dock's too, and what they
-// took off Home), or the App Store's, for its members. And whether Home's tips are on (Help's Tips in the header, components/Help.tsx; components/Tips.tsx).
+// took off Home), or the App Store's, for its members. And whether Home's tips are on (Help's Tips, from the account's menu: components/Help.tsx; components/Tips.tsx).
 // Kept per browser, as the theme is (theme.ts).
 import { useMemo, useSyncExternalStore } from "react";
 import { useStoreAccess } from "./catalog";

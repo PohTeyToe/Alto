@@ -1170,7 +1170,7 @@ select:disabled {
 .home-bar {
   display: contents;
 }
-/* Home's tips while they are on (components/Help.tsx): the lit bulb in a bar of its own beside the header's Help, which
+/* Home's tips while they are on (components/Help.tsx TipsBar): the lit bulb in a bar of its own beside the account's, which
    comes in as its badge does. On it: how many tips are left, in the badge's blue with the bar's surface for its edge (as .float-bar[data-badge]'s
    dot has it). A new number drops in from over the old, as the kit's NumberPop has a number that shrinks
    (packages/ui/src/kit/motion.css number-down). */
@@ -1224,7 +1224,7 @@ select:disabled {
     animation: none;
   }
 }
-/* Alto's video (components/AltoVideo.tsx, from the header's Help): the video alone, to the dialog's edges, as wide as the window and its
+/* Alto's video (components/AltoVideo.tsx, from Help's Video): the video alone, to the dialog's edges, as wide as the window and its
    height let 16:9 be. */
 .dialog.video-dialog {
   width: min(960px, 100vw - 32px, (var(--vv-height, 100dvh) - 32px - var(--safe-top) - var(--safe-bottom)) * 16 / 9);
@@ -1682,6 +1682,54 @@ select:disabled {
   line-height: 18px;
 }
 /* Ask Alto: its face, and what it asks. */
+/* Keep files on Home: a file's icon, and the widget it opens out into beside it. */
+.tip-pin {
+  gap: 10px;
+}
+.tip-widget {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 76px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+  transform-origin: 0 50%;
+}
+.tip-widget > i {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--kit-press);
+}
+.tip-widget > i:first-child {
+  width: 55%;
+}
+.tip-widget > i:last-child {
+  width: 80%;
+}
+/* Help is in your menu: the account's face, and Help's actions out beside it. */
+.tip-help {
+  gap: 6px;
+}
+.tip-face {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.tip-drop {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+  color: var(--kit-ink-2);
+}
 .tip-alto {
   gap: 8px;
 }
@@ -1768,6 +1816,26 @@ select:disabled {
 .home-tips[data-on] .home-tip:not([aria-hidden]) .tip-drop-zone {
   --from-o: 0;
   animation: tip-in 200ms var(--kit-ease) 800ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-pin > .tip-tile {
+  animation: tip-press 250ms ease-in-out 600ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-widget {
+  --from-o: 0;
+  --from-s: 0.9;
+  animation: tip-in 200ms var(--kit-ease) 800ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-drop {
+  --from-o: 0;
+  --from-t: -12px 0;
+  --from-s: 0.5;
+  animation: tip-in 300ms var(--kit-ease) 600ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-drop:nth-child(3) {
+  animation-delay: 700ms;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-drop:nth-child(4) {
+  animation-delay: 800ms;
 }
 .home-tips[data-on] .home-tip:not([aria-hidden]) .tip-field > span {
   animation: tip-type 600ms steps(4) 600ms both;
@@ -5126,9 +5194,19 @@ button.icon-button.panel-toggle[data-filled] {
 .goo[data-toward="down"][data-open] :is(.goo-blob:not(.goo-blob-main), .goo-action) {
   transform: translateY(calc(var(--i) * var(--step)));
 }
-/* The header's Help (components/Help.tsx): a bar's size, surface and ink, so it is one of the header's bars, and its
-   actions as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast after the goo runs
-   them together. */
+/* The account menu's Help (components/Help.tsx HelpGoo): a bar's size, surface and ink, so its actions are of the
+   header's bars, as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast after the goo
+   runs them together. It has no plus: it lies under the account's bar, at the end its face is at, until the menu's
+   Help lets the actions out from under it. */
+.account-bar {
+  position: relative;
+}
+.goo.account-goo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+}
 .header-goo {
   --size: 32px;
   --goo-ink: var(--bar-surface);

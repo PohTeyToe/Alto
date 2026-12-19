@@ -1,7 +1,8 @@
 // The design system's GooeyPlus, as the shell draws it: a plus that splits into its actions like droplets, joined by a
 // liquid neck while they are close: two to four of them, in a row, each with its name in a tooltip. A pick, a press
-// elsewhere or Escape puts them away. Its look and motion are the design system's, in styles.css (.goo). The header's
-// Help (components/Help.tsx) is one with its own glyph, whose actions drop down under it.
+// elsewhere or Escape puts them away. Its look and motion are the design system's, in styles.css (.goo). The account
+// menu's Help (components/Help.tsx) is one with no plus of its own: the menu's item opens it, and its actions drop down
+// from under the account's bar.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon, IconSwap, type IconName } from "./Icon";
 import { Tooltip } from "./Tooltip";
@@ -13,7 +14,7 @@ export interface GooeyAction {
   onClick: (plus: HTMLButtonElement) => void;
 }
 
-export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", className = "" }: {
+export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", className = "", open: held, onClose }: {
   /** Nearest the plus first. */
   actions: GooeyAction[];
   /** A glyph in the plus's place. Open, it gives way to a cross, where the plus turns into one. */
@@ -25,8 +26,13 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
   /** The actions are on their way out: a menu one of them opened from the plus closes. */
   onOpen?: () => void;
   className?: string;
+  /** Opened from elsewhere (a menu's item): there is no plus, and `onClose` is told when the actions are put away. */
+  open?: boolean;
+  onClose?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = held ?? own;
+  const setOpen = (next: boolean) => (held === undefined ? setOwn(next) : next || onClose?.());
   const root = useRef<HTMLDivElement>(null);
   const plus = useRef<HTMLButtonElement>(null);
 
@@ -48,11 +54,25 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
     };
   }, [open]);
 
+  // Opened from elsewhere, the keyboard starts on the first action.
+  useEffect(() => {
+    if (held) root.current?.querySelector<HTMLElement>(".goo-action")?.focus({ preventScroll: true });
+  }, [held]);
+
   const nth = (i: number) => ({ "--i": i + 1 }) as CSSProperties;
   // Names on the actions' side, where the page's edge is on the other; beside a column of them, toward the page.
   const side = toward === "down" ? "left" : toward;
   return (
-    <div ref={root} className={`goo ${className}`.trim()} data-open={open ? "" : undefined} data-toward={toward} style={{ "--n": actions.length } as CSSProperties}>
+    <div
+      ref={root}
+      className={`goo ${className}`.trim()}
+      // With no plus to name them, the actions are a group by that name.
+      role={held === undefined ? undefined : "group"}
+      aria-label={held === undefined ? undefined : label}
+      data-open={open ? "" : undefined}
+      data-toward={toward}
+      style={{ "--n": actions.length } as CSSProperties}
+    >
       <svg className="goo-defs" width={0} height={0} aria-hidden focusable="false">
         <defs>
           {/* Blurred, then cut off where it is mostly there: two droplets near each other run together. */}
@@ -69,16 +89,18 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
         ))}
         <span className="goo-blob goo-blob-main" />
       </div>
-      <Tooltip
-        side={side}
-        trigger={
-          <button ref={plus} type="button" className="goo-toggle" aria-expanded={open} aria-label={label} onClick={() => (open || onOpen?.(), setOpen(!open))}>
-            {icon ? <IconSwap name={open ? "cancel-01" : icon} size={18} /> : <Icon name="add-01" size={18} />}
-          </button>
-        }
-      >
-        {label}
-      </Tooltip>
+      {held === undefined && (
+        <Tooltip
+          side={side}
+          trigger={
+            <button ref={plus} type="button" className="goo-toggle" aria-expanded={open} aria-label={label} onClick={() => (open || onOpen?.(), setOpen(!open))}>
+              {icon ? <IconSwap name={open ? "cancel-01" : icon} size={18} /> : <Icon name="add-01" size={18} />}
+            </button>
+          }
+        >
+          {label}
+        </Tooltip>
+      )}
       {actions.map((a, i) => (
         <Tooltip
           key={a.label}

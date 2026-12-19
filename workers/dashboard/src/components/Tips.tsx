@@ -1,4 +1,4 @@
-// Home's tips, while they are on (Help's Tips in the header, components/Help.tsx; lib/home-view.ts): a tour of how to get around
+// Home's tips, while they are on (Help's Tips, from the account's menu: components/Help.tsx; lib/home-view.ts): a tour of how to get around
 // Alto. Each tip is a card, and the cards are a pile laid as the kit's CardStack lays three
 // (packages/ui/src/kit/motion.css .card-stack): the top one straight, one leaning out behind it at each side, the rest
 // under them. The pile sits beside what its top tip is about, which has a ring around it, and the card has a small
@@ -83,7 +83,7 @@ function tips(touch: boolean): Tip[] {
           <span className="tip-menu">
             <span>
               <Icon name="add-01" size={12} />
-              New
+              New file
             </span>
             <span>
               <Icon name="information-circle" size={12} />
@@ -116,6 +116,26 @@ function tips(touch: boolean): Tip[] {
             at: icons,
           },
         ]),
+    {
+      title: "Keep files on Home",
+      text: `In Browse, a file's menu has Add to Home. ${touch ? "Touch and hold" : "Right-click"} it here for a widget.`,
+      // A file's icon is pressed, and its widget opens out beside it.
+      art: (
+        <span className="tip-art tip-pin">
+          <Tile hue={205} />
+          <span className="tip-widget">
+            <i />
+            <i />
+            <i />
+          </span>
+        </span>
+      ),
+      // A file or a folder that is on Home (lib/apps.ts PIN); with none, the dock, where Browse is.
+      at: () => {
+        const pins = all('.home-grid > li[data-id^="pin:"]');
+        return pins.length ? pins.slice(0, 1) : all(".dock");
+      },
+    },
     {
       title: "Drop an app file",
       text: "Drag an app file onto Alto from your computer to add the app.",
@@ -161,6 +181,27 @@ function tips(touch: boolean): Tip[] {
         </span>
       ),
       at: () => all(".home .ask-ai-trigger"),
+      round: true,
+    },
+    {
+      title: "Help is in your menu",
+      text: "Your menu has Help: these tips, Alto's docs and a video.",
+      // Help's actions come out from the account, one after another (components/Help.tsx).
+      art: (
+        <span className="tip-art tip-help">
+          <span className="tip-face" />
+          <span className="tip-drop">
+            <Icon name="bulb" size={12} />
+          </span>
+          <span className="tip-drop">
+            <Icon name="book-open-01" size={12} />
+          </span>
+          <span className="tip-drop">
+            <Icon name="play-circle" size={12} />
+          </span>
+        </span>
+      ),
+      at: () => all(".header .account-bar"),
       round: true,
     },
   ];

@@ -18,12 +18,12 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
-import { Help } from "./Help";
+import { HelpGoo, TipsBar } from "./Help";
 import { Icon } from "./Icon";
 
 /**
- * Search, on Home the View menu and Help (components/Help.tsx), then the person (the first signed-in account's face or letters and its name, or
- * Guest; a phone's has the face alone) and Alto's menu, laid out as aiellie.apps' is (apps/apps/src/me.tsx): Settings and Install Alto (Chromium's install dialog, or the iOS hint); the
+ * Search, on Home the View menu and, while Home's tips are on, their lit bulb (components/Help.tsx TipsBar), then the person (the first signed-in account's face or letters and its name, or
+ * Guest; a phone's has the face alone) and Alto's menu, laid out as aiellie.apps' is (apps/apps/src/me.tsx): Settings, on Home Help (which lets its actions out from under the account's bar, components/Help.tsx HelpGoo) and Install Alto (Chromium's install dialog, or the iOS hint); the
  * accounts the shell is signed in to, the default one checked; Manage accounts (in Settings) and Sign in or Sign out of
  * the Alto Cloud (where it has a sign-in); the notifications apps sent; and, beside the version, the theme.
  */
@@ -32,6 +32,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   const navigate = useNavigate();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [help, setHelp] = useState(false);
   const { canInstall } = usePwa();
   const installable = canInstall || (isIosSafari() && !isStandalone());
   const first = accounts[0];
@@ -46,8 +47,9 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
         </Tooltip>
       </div>
       {onHome && <ViewMenu />}
-      {onHome && <Help />}
-      <div className="float-bar">
+      {onHome && <TipsBar />}
+      <div className="float-bar account-bar">
+        {onHome && <HelpGoo open={help} onClose={() => setHelp(false)} />}
         <Tooltip
           side="bottom"
           trigger={
@@ -72,6 +74,11 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
           <MenuItem icon="settings-01" onClick={() => openSettings()}>
             Settings
           </MenuItem>
+          {onHome && (
+            <MenuItem icon="help-circle" onClick={() => setHelp(true)}>
+              Help
+            </MenuItem>
+          )}
           {installable && (
             <MenuItem icon="download-01" onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
               Install {PRODUCT_NAME}

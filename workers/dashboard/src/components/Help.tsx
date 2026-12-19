@@ -9,18 +9,15 @@ import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { useTipsLeft } from "./Tips";
 
 /**
- * Home's Help, in the header: a question mark that splits, as the gooey plus does, into what tells how Alto works. Tips
- * turns Home's tour on (components/Tips.tsx); Docs opens Alto's docs (the examples gallery) in a tab of its own; Video
- * plays Alto's video in a dialog; and, where this browser can install Alto as an app of its own, Install does:
- * Chromium's install dialog, or on an iPhone the hint that says how.
- *
- * While the tips are on, Tips is out of Help and beside it, a bar of its own: the bulb lit, with a badge that counts the
- * tips left, one fewer with each card pressed. A press turns them off, and it goes back into Help.
+ * Home's Help: an item in the account's menu (components/HeaderMenus.tsx) that lets out, from under the account's bar,
+ * what tells how Alto works, as the gooey plus lets out its actions. Tips turns Home's tour on (components/Tips.tsx);
+ * Docs opens Alto's docs (the examples gallery) in a tab of its own; Video plays Alto's video in a dialog; and, where
+ * this browser can install Alto as an app of its own, Install does: Chromium's install dialog, or on an iPhone the hint
+ * that says how. While the tips are on, Tips is not among them: it is out in the header (TipsBar).
  */
-export function Help() {
+export function HelpGoo({ open, onClose }: { open: boolean; onClose: () => void }) {
   const view = useHomeView();
   const { canInstall } = usePwa();
-  const left = useTipsLeft();
   const [video, setVideo] = useState(false);
   const actions: GooeyAction[] = [
     ...(view.tips ? [] : [{ icon: "bulb", label: "Tips", onClick: () => setHomeView({ tips: true }) } satisfies GooeyAction]),
@@ -32,18 +29,28 @@ export function Help() {
   }
   return (
     <>
-      {view.tips && (
-        <div className="float-bar tips-bar">
-          <IconButton label={`Tips: ${left} left`} tip="Tips" icon="idea-01" aria-pressed onClick={() => setHomeView({ tips: false })} />
-          {left > 0 && (
-            <span className="tips-count" aria-hidden>
-              <span key={left}>{left}</span>
-            </span>
-          )}
-        </div>
-      )}
-      <GooeyPlus className="header-goo" icon="help-circle" label="Help" toward="down" actions={actions} />
+      <GooeyPlus className="header-goo account-goo" label="Help" toward="down" actions={actions} open={open} onClose={onClose} />
       {video && <VideoDialog onClose={() => setVideo(false)} />}
     </>
+  );
+}
+
+/**
+ * Home's tips while they are on: a bar of its own in the header, beside the account's, with the bulb lit and a badge
+ * that counts the tips left, one fewer with each card pressed. A press turns them off, and Tips is back under Help.
+ */
+export function TipsBar() {
+  const view = useHomeView();
+  const left = useTipsLeft();
+  if (!view.tips) return null;
+  return (
+    <div className="float-bar tips-bar">
+      <IconButton label={`Tips: ${left} left`} tip="Tips" icon="idea-01" aria-pressed onClick={() => setHomeView({ tips: false })} />
+      {left > 0 && (
+        <span className="tips-count" aria-hidden>
+          <span key={left}>{left}</span>
+        </span>
+      )}
+    </div>
   );
 }
