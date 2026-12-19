@@ -165,10 +165,12 @@ alto dev ./my-app
 ```
 
 The link is the only way a dev build opens in Alto, and only while `alto dev`
-runs. Press Connect to alto dev on the page: Alto opens a small window to
-`alto dev` on this computer, which brings each new build to the page, and the
-app reloads. Keep that window open while you work. The link's key stays on this
-computer, so a link from someone else opens nothing. `--url` names another Alto
+runs. The page reaches `alto dev` on this computer itself (Chrome asks once to
+let Alto reach this computer: allow it), and the app reloads with each new
+build. Safari doesn't let it: there, Connect to alto dev opens a small window
+to `alto dev` that brings the builds to the page. Keep that window open while
+you work. The link's key stays on this computer, so a link from someone else
+opens nothing. `--url` names another Alto
 for the link (`$ALTO_URL`), `--no-open` only prints it.
 
 ## The APIs an app uses

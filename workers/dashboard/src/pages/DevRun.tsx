@@ -1,5 +1,5 @@
 // /dev/run#<port>.<key>: an app `alto dev` serves on this computer, in dev mode (src/lib/dev-run.ts). The link it
-// prints is the only way in. A click connects, since the bridge to alto dev is a window a browser opens only for one.
+// prints is the only way in. It connects as it opens; where the browser blocks that, its fallback asks for a click.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/Icon";
 import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunState } from "../lib/dev-run";
@@ -11,7 +11,7 @@ export function DevRun() {
   useLayoutEffect(() => {
     const given = parseDevLink(window.location.hash);
     if (window.location.hash) history.replaceState(history.state, "", window.location.pathname);
-    if (given) openLink(given);
+    openLink(given);
   }, []);
   const state = useSyncExternalStore(onDevRun, devRunState);
   if (!state.link) {
@@ -35,27 +35,27 @@ export function DevRun() {
   );
 }
 
-/** Before a build runs: the button that opens the bridge, and what stands in the way. */
+/** Before a build runs: what stands in the way, and the click that connects again (or the fallback's click). */
 function Connect({ state }: { state: DevRunState }) {
   const port = state.link!.port;
   const [heading, text] =
-    state.status === "connecting"
-      ? ["Connecting to alto dev…", "Alto opened a small window to alto dev on this computer. Keep it open while you work: it brings each build here."]
-      : state.status === "blocked"
-        ? ["The browser blocked Alto's window", "Alto reaches alto dev through a small window of its own. Allow pop-ups for this site, then connect again."]
-        : state.status === "unreachable"
-          ? ["alto dev isn't running for this link", `Nothing answered on port ${port}. Run alto dev <folder> again and open the link it prints.`]
-          : state.status === "refused"
-            ? ["This isn't alto dev's link", `alto dev on port ${port} runs with another link. Open the link it printed.`]
-            : ["Open this app in dev mode", "alto dev serves it from this computer. Alto opens a small window to alto dev, which brings each build here. Keep it open while you work."];
+    state.status === "click" && state.ask
+      ? [state.ask.heading, state.ask.text]
+      : state.status === "unreachable"
+        ? ["alto dev isn't running for this link", `Nothing answered on port ${port}. Run alto dev <folder> again and open the link it prints. If the browser asked to let Alto reach this computer, allow it.`]
+        : state.status === "refused"
+          ? ["This isn't alto dev's link", `alto dev on port ${port} runs with another link. Open the link it printed.`]
+          : state.status === "stopped"
+            ? ["alto dev stopped", state.said ?? "This picks up again when it runs."]
+            : ["Connecting to alto dev…", "alto dev serves this app from this computer."];
   return (
     <div className="app-message">
       <h2>{heading}</h2>
       <p>{text}</p>
       {state.problem && <p role="alert">{state.problem}</p>}
-      {state.status !== "connecting" && (
+      {(state.status === "click" || state.again) && (
         <button type="button" onClick={connect}>
-          {state.status === "idle" ? "Connect to alto dev" : "Connect again"}
+          {state.status === "click" && state.ask ? state.ask.button : "Try again"}
         </button>
       )}
     </div>
@@ -67,12 +67,12 @@ function DevBar({ state }: { state: DevRunState }) {
   const port = state.link!.port;
   const said =
     state.status === "stopped"
-      ? "alto dev stopped. This picks up again when it runs."
-      : state.status === "closed"
-        ? "The alto dev window closed, so new builds don't come here."
-        : state.status === "connecting"
-          ? "Connecting to alto dev…"
-          : `alto dev on this computer, port ${port}`;
+      ? (state.said ?? "alto dev stopped. This picks up again when it runs.")
+      : state.status === "connecting"
+        ? "Connecting to alto dev…"
+        : state.status === "connected"
+          ? `alto dev on this computer, port ${port}`
+          : "alto dev doesn't answer, so new builds don't come here.";
   return (
     <div className="dev-run-bar" role="status">
       <Icon name="computer" size={14} />
@@ -81,9 +81,9 @@ function DevBar({ state }: { state: DevRunState }) {
       <span className={`dev-run-said${state.problem ? " problem" : ""}`} title={state.problem ?? said}>
         {state.problem ? `${state.problem} The last good build runs.` : said}
       </span>
-      {(state.status === "closed" || state.status === "unreachable" || state.status === "blocked") && (
+      {(state.status === "click" || state.again) && (
         <button type="button" className="ghost" onClick={connect}>
-          Connect again
+          {state.status === "click" && state.ask ? state.ask.button : "Connect again"}
         </button>
       )}
     </div>

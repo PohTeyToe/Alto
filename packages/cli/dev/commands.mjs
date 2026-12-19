@@ -37,6 +37,7 @@ import { toMultikey } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
 import { MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
+import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";
 import { SignedOut } from "../src/auth.ts";
 import { configDir } from "../src/config.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
@@ -1024,92 +1025,6 @@ function openInBrowser(link) {
 const DEV_SHELL = "https://alto-os.com";
 
 /**
- * The bridge: the page `alto dev` serves at its root, which the shell's dev page (/dev/run) opens as a small window of
- * its own after a click. Safari won't let an https page fetch http://127.0.0.1 (mixed content), but a window it opens
- * there is a page of its own: it reads the builds from its own origin and posts them to its opener. Its key comes in
- * its #fragment, which never reaches a server; it tells only an allowed shell origin, and only its opener, and takes
- * the shell's connect only with the same key. Nothing here is secret but the key.
- */
-const BRIDGE_SCRIPT = `
-const ORIGINS = __ORIGINS__;
-const key = location.hash.slice(1);
-history.replaceState(null, "", location.pathname);
-const opener = window.opener;
-const status = document.getElementById("status");
-const say = (text) => (status.textContent = text);
-let shell;
-const post = (msg, transfer) => shell && opener && !opener.closed && opener.postMessage({ ...msg, key }, shell, transfer ?? []);
-if (!opener || !key) say("Open the link alto dev printed. This window opens from it.");
-else for (const origin of ORIGINS) opener.postMessage({ type: "alto-dev:hello", key }, origin);
-addEventListener("message", (e) => {
-  if (shell || e.source !== opener || !ORIGINS.includes(e.origin) || e.data?.key !== key || e.data.type !== "alto-dev:connect") return;
-  shell = e.origin;
-  void run();
-});
-addEventListener("pagehide", () => post({ type: "alto-dev:closed" }));
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function run() {
-  let last;
-  for (;;) {
-    let res;
-    try {
-      res = await fetch("/events", { headers: { authorization: "Bearer " + key }, cache: "no-store" });
-    } catch {
-      res = undefined;
-    }
-    if (res?.status === 401) {
-      say("This alto dev runs with another link.");
-      return post({ type: "alto-dev:refused" });
-    }
-    if (res?.ok && res.body) {
-      say("Connected. Keep this window open: it brings alto dev's builds to Alto.");
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      let text = "";
-      try {
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          text += value;
-          let at;
-          while ((at = text.indexOf("\\n\\n")) >= 0) {
-            const event = text.slice(0, at);
-            text = text.slice(at + 2);
-            const data = event.split("\\n").find((l) => l.startsWith("data: "));
-            if (!data) continue;
-            const said = JSON.parse(data.slice(6));
-            if (said.error) post({ type: "alto-dev:error", message: said.error });
-            if (!said.hash) continue;
-            post({ type: "alto-dev:running" });
-            if (said.hash === last) continue;
-            const got = await fetch("/bundle.wbn", { headers: { authorization: "Bearer " + key }, cache: "no-store" });
-            if (!got.ok) continue;
-            const bytes = await got.arrayBuffer();
-            last = said.hash;
-            post({ type: "alto-dev:build", hash: said.hash, bytes }, [bytes]);
-          }
-        }
-      } catch {
-        // The stream broke: alto dev stopped.
-      }
-    }
-    say("alto dev stopped. This window picks up again when it runs.");
-    post({ type: "alto-dev:stopped" });
-    await wait(2000);
-  }
-}
-`;
-
-function bridgePage(origins) {
-  const script = BRIDGE_SCRIPT.replace("__ORIGINS__", JSON.stringify(origins));
-  const hash = crypto.createHash("sha256").update(script).digest("base64");
-  const html =
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>alto dev</title>` +
-    `<style>body{font:14px/1.4 system-ui,sans-serif;margin:16px;color:#222;background:#fff}@media(prefers-color-scheme:dark){body{color:#eee;background:#1c1c1e}}</style>` +
-    `<p><b>alto dev</b></p><p id="status">Connecting…</p><script>${script}</script>`;
-  return { html, csp: `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` };
-}
-
-/**
  * The port and key of a folder's dev link, kept beside its dev key (0600): the same folder gets the same link every
  * run, so a dev page left open picks up again when alto dev runs again. A new folder gets a free port and 32 random
  * bytes.
@@ -1132,40 +1047,50 @@ async function devLink(dir) {
 }
 
 /**
- * Serves the newest good build on 127.0.0.1:`port` for the bridge (bridgePage): GET / is the bridge itself, GET
- * /bundle.wbn the build and GET /events a stream that names each new build (and each failed one). Those two need the
- * key as a bearer token; a wrong or missing one gets 401. A Host other than this computer's name for the port is
- * refused (DNS rebinding). Nothing answers any other origin: the bridge reads it from its own.
+ * Serves the newest good build on 127.0.0.1:`port` to the shell's dev page (/dev/run): GET /bundle.wbn is the build,
+ * GET /events a stream that names each new build (and each failed one). Both need the key as a bearer token; a wrong or
+ * missing one gets 401. The page fetches them straight from its own origin, so they answer CORS for the shell origins
+ * in `origins` only (with Chrome's private network preflight). A Host other than this computer's name for the port is
+ * refused (DNS rebinding). Safari can't fetch them from an https page: it gets safari-bridge.mjs's window instead.
  */
 function devServer(port, key, origins) {
   const clients = new Set();
   let current;
   let failure;
-  const bridge = bridgePage(origins);
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const send = (res, data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
   const server = createServer((req, res) => {
-    const base = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" };
-    if (!hosts.has(req.headers.host ?? "") || req.method !== "GET") {
+    const base = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", vary: "origin" };
+    // Its own origin's requests (the Safari bridge's) may carry an Origin too; a cross-origin one answers only a shell's.
+    const origin = req.headers.origin === `http://${req.headers.host}` ? undefined : req.headers.origin;
+    if (!hosts.has(req.headers.host ?? "") || (origin !== undefined && !origins.includes(origin))) {
       res.writeHead(403, base);
       return res.end();
     }
-    const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
-    if (path === "/") {
-      res.writeHead(200, { ...base, "content-type": "text/html; charset=utf-8", "content-security-policy": bridge.csp });
-      return res.end(bridge.html);
+    const cors = origin
+      ? { ...base, "access-control-allow-origin": origin, "access-control-allow-headers": "authorization", "access-control-allow-methods": "GET", "access-control-allow-private-network": "true", "access-control-max-age": "600" }
+      : base;
+    if (req.method === "OPTIONS" && origin) {
+      res.writeHead(204, cors);
+      return res.end();
     }
+    if (req.method !== "GET") {
+      res.writeHead(405, base);
+      return res.end();
+    }
+    const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+    if (path === SAFARI_BRIDGE_PATH) return serveSafariBridge(res, origins);
     const auth = req.headers.authorization ?? "";
     if (!sameSecret(auth.startsWith("Bearer ") ? auth.slice(7) : undefined, key)) {
-      res.writeHead(401, base);
+      res.writeHead(401, cors);
       return res.end();
     }
     if (path === "/bundle.wbn" && current) {
-      res.writeHead(200, { ...base, "content-type": "application/webbundle" });
+      res.writeHead(200, { ...cors, "content-type": "application/webbundle" });
       return res.end(current.bytes);
     }
     if (path === "/events") {
-      res.writeHead(200, { ...base, "content-type": "text/event-stream" });
+      res.writeHead(200, { ...cors, "content-type": "text/event-stream" });
       if (current) send(res, { hash: current.hash });
       if (failure) send(res, { error: failure });
       clients.add(res);
@@ -1176,7 +1101,7 @@ function devServer(port, key, origins) {
       });
       return;
     }
-    res.writeHead(404, base);
+    res.writeHead(404, cors);
     res.end();
   });
   return {

@@ -1,35 +1,36 @@
 // Dev mode: an app `alto dev` serves on this computer, opened only from the link it prints,
 // /dev/run#<port>.<key> (pages/DevRun.tsx), and only while it runs.
 //
-// The shell can't fetch http://127.0.0.1 from an https page (Safari refuses it as mixed content), so after a click it
-// opens alto dev's bridge, a small window of its own at http://127.0.0.1:<port>/#<key> (packages/cli/dev/commands.mjs
-// bridgePage). Being a window of its own, it reads the builds from its own origin, and posts each to this window. A
-// message counts only from that window, from exactly http://127.0.0.1:<port>, with the link's key. Each build must be
-// signed, by a did:key, and no app installed here may have its identity; it runs in the ordinary sandbox under that
-// did:key, and is never stored, so it isn't on Home and doesn't open without alto dev.
+// The page connects to alto dev itself (dev-server.ts). Where the browser blocks that (Safari), it offers the one
+// fallback, dev-safari-bridge.ts, loaded only then, which needs a click. Either way each build must be signed, by a
+// did:key, and no app installed here may have its identity; it runs in the ordinary sandbox under that did:key, and is
+// never stored, so it isn't on Home and doesn't open without alto dev.
 import { appWithBundleId, isDevBuild, manifestFields, verifySigned, type InstalledApp } from "./apps";
 import { readBundleMeta } from "./bundle-meta";
+import { connectDevServer, type DevEvent, type DevLink, type DevTransport } from "./dev-server";
 import { newPlacement } from "./origins";
 import { sha256Hex } from "./swbn/digest";
 import { labelForId } from "./swbn/identity";
 import { isSigned } from "./swbn/integrity";
 
-/** A dev link's port on this computer and alto dev's key for it (32 bytes, base64url). */
-export interface DevLink {
-  port: number;
-  key: string;
-}
+export type { DevLink } from "./dev-server";
 
 /**
- * Where the bridge is, as the dev page sees it. idle: not connected yet (the bridge needs a click to open); blocked:
- * the browser didn't open its window; unreachable: alto dev didn't answer; refused: an alto dev answered with another
- * key; connected; stopped: alto dev stopped while its window stayed open; closed: its window closed.
+ * Where the connection is. connecting; click: the browser blocked the page's own connection, and the fallback needs a
+ * click (`ask` says what for); unreachable: alto dev didn't answer; refused: an alto dev answered with another key;
+ * connected; stopped: alto dev stopped answering.
  */
-export type DevStatus = "idle" | "connecting" | "blocked" | "unreachable" | "refused" | "connected" | "stopped" | "closed";
+export type DevStatus = "connecting" | "click" | "unreachable" | "refused" | "connected" | "stopped";
 
 export interface DevRunState {
   link?: DevLink;
   status: DevStatus;
+  /** The fallback's words, while it waits for the click: heading, text and its button. */
+  ask?: { heading: string; text: string; button: string };
+  /** What the connection said about stopping, in place of the page's own words. */
+  said?: string;
+  /** A click connects again (stopped for good, or unreachable). */
+  again?: boolean;
   /** The build that runs, as the frame launches it. */
   app?: InstalledApp;
   /** Why the newest build doesn't run: alto dev's failed build, or one the shell refused. The last good one runs on. */
@@ -43,14 +44,15 @@ export function parseDevLink(hash: string): DevLink | undefined {
   return m && port >= 1024 && port <= 65535 ? { port, key: m[2] } : undefined;
 }
 
-/** How long alto dev's bridge has to say hello once its window opens. */
-const HELLO_MS = 10_000;
 /** The tab's link, kept for a reload: the address bar doesn't keep the key. */
 const KEPT = "alto:dev-run";
 
-let state: DevRunState = { status: "idle", link: keptLink() };
+let state: DevRunState = { status: "connecting", link: keptLink() };
 const listeners = new Set<() => void>();
-let bridge: { win: Window; origin: string; stop: () => void } | undefined;
+let transport: DevTransport | undefined;
+/** The connection the fallback makes, once the browser blocked the page's own: it needs a click. */
+let fallback: ((link: DevLink, emit: (e: DevEvent) => void) => DevTransport) | undefined;
+let started = false;
 
 function set(next: Partial<DevRunState>) {
   state = { ...state, ...next };
@@ -72,90 +74,73 @@ function keptLink(): DevLink | undefined {
   }
 }
 
-/** The page opened with `link`: kept for this tab, and the bridge to another link goes. */
-export function openLink(link: DevLink) {
-  try {
-    sessionStorage.setItem(KEPT, `${link.port}.${link.key}`);
-  } catch {
-    // Not kept: a reload asks for the link again.
+/** The page opened, with `link` from its address, if any: it connects, unless it is connected to that link already. */
+export function openLink(link: DevLink | undefined) {
+  if (link) {
+    try {
+      sessionStorage.setItem(KEPT, `${link.port}.${link.key}`);
+    } catch {
+      // Not kept: a reload asks for the link again.
+    }
   }
-  if (state.link?.port === link.port && state.link.key === link.key) return;
-  bridge?.stop();
-  bridge?.win.close();
-  bridge = undefined;
-  set({ link, status: "idle", app: undefined, problem: undefined });
+  const same = link && state.link?.port === link.port && state.link.key === link.key;
+  if (link && !same) {
+    transport?.stop();
+    transport = undefined;
+    fallback = undefined;
+    started = false;
+    set({ link, status: "connecting", app: undefined, problem: undefined, ask: undefined, said: undefined, again: undefined });
+  }
+  if (!started && state.link) {
+    started = true;
+    connect();
+  }
 }
 
-/**
- * Opens the bridge to alto dev. Call it from the click itself: a browser opens a window only for one. The window is
- * named for the port, so connecting again reuses it.
- */
+/** Connects: the page's own way, or after the browser blocked it, the fallback (from a click: it opens a window). */
 export function connect() {
   const link = state.link;
   if (!link) return;
-  bridge?.stop();
-  const origin = `http://127.0.0.1:${link.port}`;
-  const win = window.open(`${origin}/#${link.key}`, `alto-dev-${link.port}`, "popup,width=380,height=200");
-  if (!win) return set({ status: "blocked" });
-  set({ status: "connecting", problem: undefined });
-  let hello = false;
-  let builds = Promise.resolve();
-  const onMessage = (e: MessageEvent) => {
-    const data = e.data as { type?: unknown; key?: unknown; hash?: unknown; bytes?: unknown; message?: unknown } | null;
-    if (e.origin !== origin || e.source !== win || !data || data.key !== link.key) return;
-    switch (data.type) {
-      case "alto-dev:hello":
-        hello = true;
-        win.postMessage({ type: "alto-dev:connect", key: link.key }, origin);
-        return;
-      case "alto-dev:running":
-        if (state.status !== "connected") set({ status: "connected" });
-        return;
-      case "alto-dev:build":
-        if (data.bytes instanceof ArrayBuffer) {
-          const bytes = data.bytes;
-          builds = builds.then(() => take(bytes));
-        }
-        return;
-      case "alto-dev:error":
-        return set({ problem: `alto dev couldn't build it: ${String(data.message)}` });
-      case "alto-dev:stopped":
-        return set({ status: "stopped" });
-      case "alto-dev:refused":
-        return set({ status: "refused" });
-      case "alto-dev:closed":
-        return set({ status: "closed" });
-    }
-  };
-  addEventListener("message", onMessage);
-  const timer = setTimeout(() => {
-    if (hello) return;
-    stop();
-    win.close();
-    set({ status: "unreachable" });
-  }, HELLO_MS);
-  const watch = setInterval(() => {
-    if (!win.closed) return;
-    stop();
-    set({ status: hello ? "closed" : "unreachable" });
-  }, 1000);
-  const stop = () => {
-    removeEventListener("message", onMessage);
-    clearTimeout(timer);
-    clearInterval(watch);
-    if (bridge?.win === win) bridge = undefined;
-  };
-  bridge = { win, origin, stop };
+  transport?.stop();
+  set({ status: "connecting", said: undefined, again: undefined });
+  transport = (fallback ?? connectDevServer)(link, (e) => void on(e));
 }
 
-/** A build from the bridge: checked, then it runs in place of the one before. */
-async function take(bytes: ArrayBuffer) {
-  try {
-    const app = await devApp(bytes);
-    set({ app, problem: undefined, status: "connected" });
-  } catch (e) {
-    set({ problem: e instanceof Error ? e.message : String(e) });
+async function on(e: DevEvent) {
+  switch (e.type) {
+    case "running":
+      return state.status !== "connected" && set({ status: "connected", said: undefined, again: undefined });
+    case "build":
+      return take(e.bytes);
+    case "failed":
+      return set({ problem: `alto dev couldn't build it: ${e.message}` });
+    case "stopped":
+      return set({ status: "stopped", said: e.message, again: e.again });
+    case "unreachable":
+      return set({ status: "unreachable", again: true });
+    case "refused":
+      return set({ status: "refused", again: true });
+    case "blocked": {
+      // The one switch to the fallback: Safari's, loaded only here.
+      const bridge = await import("./dev-safari-bridge");
+      fallback = bridge.connectSafariBridge;
+      return set({ status: "click", ask: bridge.SAFARI_ASK });
+    }
   }
+}
+
+/** Builds are taken one at a time, in order. */
+let taking = Promise.resolve();
+
+/** A build from alto dev: checked, then it runs in place of the one before. */
+function take(bytes: ArrayBuffer) {
+  taking = taking.then(async () => {
+    try {
+      set({ app: await devApp(bytes), problem: undefined, status: "connected" });
+    } catch (e) {
+      set({ problem: e instanceof Error ? e.message : String(e) });
+    }
+  });
 }
 
 async function devApp(buffer: ArrayBuffer): Promise<InstalledApp> {
