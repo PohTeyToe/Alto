@@ -47,11 +47,13 @@ class LaneError extends Error {}
 /** A subscription the server refused (an MCP error, or an HTTP one but 5xx and 429): not a failure of the network. */
 class SubscriptionRefused extends LaneError {}
 
+/** The most files and bytes a tool takes in its `attach`, as its listing says (`_meta["board/attach"]`). */
+type Caps = { files: number; bytes: number };
 /**
- * Per server (its MCP URL and who calls): its tools' names, its lane's event types where it streams the lane (none: it
- * doesn't), and until when that holds. No tools: it serves no MCP.
+ * Per server (its MCP URL and who calls): its tools by name, each with its `attach` caps where it lists them, its lane's
+ * event types where it streams the lane (none: it doesn't), and until when that holds. No tools: it serves no MCP.
  */
-const known = new Map<string, { tools?: Set<string>; types?: string[]; until: number }>();
+const known = new Map<string, { tools?: Map<string, Caps | undefined>; types?: string[]; until: number }>();
 const keyOf = (client: BoardClient) => JSON.stringify([client.entry.url, client.constructor.name, client.identity.agent ?? null]);
 
 let nextId = 1;
@@ -125,7 +127,7 @@ async function call(client: BoardClient, method: string, params: Record<string, 
 }
 
 /** What a server serves: its tools and lane event types (served), kept a while; undefined when it serves no MCP. */
-async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ tools: Set<string>; types?: string[] } | undefined> {
+async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ tools: Map<string, Caps | undefined>; types?: string[] } | undefined> {
   const key = keyOf(client);
   const kept = known.get(key);
   if (kept && kept.until > Date.now()) return kept.tools && { tools: kept.tools, ...(kept.types && { types: kept.types }) };
@@ -135,7 +137,11 @@ async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ too
     known.set(key, { until: Date.now() + UNSERVED_MS });
     return undefined;
   }
-  const tools = new Set(listedTools.flatMap((t) => (typeof t.name === "string" ? [t.name] : [])));
+  const capsOf = (t: Record<string, unknown>): Caps | undefined => {
+    const c = (t._meta as Record<string, unknown> | undefined)?.["board/attach"] as Partial<Caps> | undefined;
+    return typeof c?.files === "number" && typeof c.bytes === "number" ? { files: c.files, bytes: c.bytes } : undefined;
+  };
+  const tools = new Map(listedTools.flatMap((t) => (typeof t.name === "string" ? [[t.name, capsOf(t)] as const] : [])));
   // The lane over MCP needs the `events` tool's `open` (what waits, as GET events gives it) beside the events.
   const open = !!(listedTools.find((t) => t.name === "events")?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties?.open;
   const names = (events ?? []).filter((e) => typeof e.name === "string" && e.name !== OWNER_WORDS && Array.isArray(e.delivery) && e.delivery.includes("push")).map((e) => e.name as string);
@@ -152,6 +158,11 @@ const typesOf = async (client: BoardClient, signal: AbortSignal) => (await serve
  * as JSON), any answer refusing it thrown as the board's Refused (the server did nothing), or "unserved" where the
  * server has no such tool or won't take the call this large.
  */
+/** A tool's `attach` caps as its server lists them (client.ts callToolsWith), or none: then no file goes as its argument. */
+export async function toolCaps(client: BoardClient, name: string): Promise<Caps | undefined> {
+  return (await servedBy(client, new AbortController().signal))?.tools.get(name);
+}
+
 export async function callTool(client: BoardClient, name: string, args: Record<string, unknown>): Promise<unknown> {
   const signal = new AbortController().signal;
   if (!(await servedBy(client, signal))?.tools.has(name)) return "unserved";

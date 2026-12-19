@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 078b2b6b3ba838cfd1f28ae1e2213d273d7795ac: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at f1e069492c4c4e2aaee7a4c85118f35320df07ab: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -137,12 +137,18 @@ export const followLanesWith = (follower: LaneFollower | undefined): void => {
 
 /**
  * Another way to send some writes: the Alto CLI's sends them as the actor's MCP tools (assistant-ui/alto packages/cli
- * lane-mcp.ts callTool), registered as it starts; this CLI registers none. It answers the tool's result (its structured
+ * lane-mcp.ts), registered as it starts; this CLI registers none. `call` answers the tool's result (its structured
  * content), throws its refusal as Refused (the server answered it and did nothing), or answers "unserved" where the
- * server has no such tool or won't take the request (too large): the write goes as before. The writes: a reply with files (`reply`), a secret taken out (`redact`, `session.redact`), a routing rule
+ * server has no such tool or won't take the request: the write goes as before. `caps`: the most files and bytes a tool
+ * takes in its `attach`, as its listing says (`_meta["board/attach"]`), or none. A tool's call is one JSON string, which
+ * Node caps at about 400 MB: a file goes as a tool's argument only within these caps, never a big one.
+ * The writes: a reply with files (`reply`), a secret taken out (`redact`, `session.redact`), a routing rule
  * (`routing.set`).
  */
-export type ToolCaller = (client: BoardClient, name: string, args: Record<string, unknown>) => Promise<unknown>;
+export type ToolCaller = {
+  call: (client: BoardClient, name: string, args: Record<string, unknown>) => Promise<unknown>;
+  caps: (client: BoardClient, name: string) => Promise<{ files: number; bytes: number } | undefined>;
+};
 let toolCaller: ToolCaller | undefined;
 export const callToolsWith = (caller: ToolCaller | undefined): void => {
   toolCaller = caller;
@@ -524,19 +530,19 @@ export class BoardClient {
   protected async viaTool<R>(command: string, args: Record<string, unknown>, otherwise: () => Promise<R>, answer: (value: unknown) => R): Promise<R> {
     const tool = toolCaller && toolOf(command, args);
     if (!tool) return otherwise();
-    const value = await toolCaller!(this, tool[0], tool[1]);
+    const value = await toolCaller!.call(this, tool[0], tool[1]);
     return value === "unserved" ? otherwise() : answer(value);
   }
 
   /**
    * A message posted on a task (`board reply`), with its files: as the `reply` tool with their bytes where one sends it
-   * (callToolsWith), else uploaded first (withUploads). The board's own caps on the tool (how many files, how many bytes)
-   * are the board's alone: one the tool refuses (it posted nothing) goes as uploads, which answer for themselves. Its
-   * message, and its files' ids.
+   * (callToolsWith) and they are within the tool's caps as the board lists them, else uploaded first (withUploads). One
+   * the tool refuses (it posted nothing) goes as uploads too, which answer for themselves. Its message, and its files' ids.
    */
   async postWithFiles(args: { task: string; text: string; replyTo?: string }, files: readonly { name: string; bytes: Uint8Array }[]): Promise<{ value: Message; attachments: string[] }> {
-    if (toolCaller && files.length) {
-      const sent = await toolCaller(this, "reply", { key: args.task, text: args.text, ...(args.replyTo && { replyTo: args.replyTo }), attach: files.map((f) => ({ name: f.name, data: Buffer.from(f.bytes).toString("base64") })) }).catch((error: unknown) => {
+    const caps = toolCaller && files.length ? await toolCaller.caps(this, "reply").catch(() => undefined) : undefined;
+    if (caps && files.length <= caps.files && files.reduce((n, f) => n + f.bytes.byteLength, 0) <= caps.bytes) {
+      const sent = await toolCaller!.call(this, "reply", { key: args.task, text: args.text, ...(args.replyTo && { replyTo: args.replyTo }), attach: files.map((f) => ({ name: f.name, data: Buffer.from(f.bytes).toString("base64") })) }).catch((error: unknown) => {
         if (error instanceof Refused) return "unserved";
         throw error;
       });
