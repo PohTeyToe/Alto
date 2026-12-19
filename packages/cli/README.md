@@ -92,8 +92,14 @@ The stream (the plugin's monitor, `alto stream`) and the channel (`alto channel`
 through their MCP servers' events (`src/lane-mcp.ts`), and print the same lines as when they read the Board's events
 lane (`GET events`): the lane's rows, from the position kept in `positions/`, with what already waits first. Each
 subscription open is the agent hearing that board. A board whose build has no events tool with `open`, or that refuses a
-subscription, is read the old way, and asked again ten minutes later. A copy (`BOARD_HEARS=off`)
-and the one read of what a restarted stream missed still read `GET events`.
+subscription, is read the old way, and asked again ten minutes later. A copy (`BOARD_HEARS=off`) still reads
+`GET events`; the one read of what a restarted stream missed, and where a first registration starts, is the `events`
+tool.
+
+The hooks decide what to do on this machine, from the session's state in `sessions/` (its pending sub-agent launches,
+runs, beats and Stop holds) and the harness's transcripts, then make each board call as that board's MCP tool: the
+agent's own (`agent.register`, `.beat`, `.idle`, `.gone`), the agent inbox, and the hook tools (`hook.register`,
+`hook.run`, `hook.outcomes`, …, which `alto board` doesn't list). A board from before them gets the REST call.
 
 ## Restarts
 

@@ -17,8 +17,15 @@
  *      comes later than that still goes out, after the later rows. None is dropped, and none goes out twice.
  * Any subscription ending ends the connection (the server restarted, a redaction): the stream reads on from its last seq
  * on a new one, as when GET events ends. A server without them answers "unserved" first, and the connection reads GET
- * events (client.ts); it is asked again after UNSERVED_MS.
+ * events (client.ts); it is asked again after UNSERVED_MS. `lane` is asked for with `every: true` (the server sends a
+ * subscription without it no rows, so a stream of every event gets each row once).
+ *
+ * Besides the stream, client.ts callToolsWith takes from here the writes the servers' tools send (callTool, after their
+ * listing), the calls made at once with no listing first (callDirect: a hook's board calls, the agent's own, the agent
+ * inbox), and the one read of the lane with nothing to wait for (readLane: what a restarted stream missed, where a first
+ * registration starts), each going the REST way where the server doesn't serve it.
  */
+import { SignedOut } from "./auth.ts";
 import { Refused, type BoardClient, type LaneHandlers, type LaneStart } from "./client.ts";
 import type { BoardEvent, Refusal } from "./protocol.ts";
 import { CLI_VERSION } from "./update.ts";
@@ -186,6 +193,80 @@ export async function callTool(client: BoardClient, name: string, args: Record<s
   return result.structuredContent ?? json ?? text;
 }
 
+/**
+ * One call of a tool, without listing the server's tools first (client.ts callToolsWith `direct`: a hook's process makes
+ * one or two calls and lists nothing). "unserved" where the server has no such tool (a build from before) or doesn't
+ * serve MCP, and where the outcome is unknown (no answer, the board restarting: 5xx, 429): the call then goes the REST
+ * way, which tries a write again until the board answers. A refusal is thrown as the board's Refused.
+ */
+export async function callDirect(client: BoardClient, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const body = request("tools/call", { name, arguments: args });
+  let result: Record<string, unknown> | undefined;
+  try {
+    const response = await client.mcp(body, headersFor("tools/call", name));
+    if (missing(response.status, "tools/call") || response.status >= 500 || response.status === 429) {
+      await response.body?.cancel().catch(() => {});
+      return "unserved";
+    }
+    for await (const m of messages(response)) {
+      if (m.id !== body.id) continue;
+      // No such tool (statewire: invalid params, "Unknown tool"), or no such method: not served.
+      if (m.error) {
+        if (m.error.code === -32601 || (m.error.code === -32602 && /^Unknown tool/i.test(m.error.message ?? ""))) return "unserved";
+        throw new Refused({ code: "invalid_args", status: 400, message: m.error.message ?? `${name}: refused` });
+      }
+      result = m.result ?? {};
+      break;
+    }
+  } catch (error) {
+    if (error instanceof Refused || error instanceof SignedOut) throw error;
+    return "unserved";
+  }
+  if (!result) return "unserved";
+  const text = (result.content as { type?: string; text?: string }[] | undefined)?.find((c) => c.type === "text")?.text ?? "";
+  const json = (() => {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return undefined;
+    }
+  })();
+  if (result.isError) {
+    const r = json as Partial<Refusal> | undefined;
+    if (r && typeof r.code === "string" && typeof r.message === "string") throw new Refused({ code: r.code, status: typeof r.status === "number" ? r.status : 400, message: r.message, ...(r.data && { data: r.data }) });
+    throw new Refused({ code: "refused", status: 400, message: text || `${name}: refused` });
+  }
+  return result.structuredContent ?? json ?? text;
+}
+
+/**
+ * One read of the lane from `from` with nothing to wait for (client.ts callToolsWith `read`: what a restarted stream
+ * missed, where a first registration starts): the `events` tool, page after page, as many rows as GET events' start
+ * replays (REPLAY_MAX). "unserved" where the server has no `events` tool or no MCP: the read goes to GET events.
+ */
+export async function readLane(client: BoardClient, from: number | "now", signal?: AbortSignal): Promise<{ events: BoardEvent[]; seq: number; head: number } | "unserved"> {
+  const ended = signal ?? new AbortController().signal;
+  let first: LaneRead;
+  try {
+    const answer = await callDirect(client, "events", { from });
+    if (answer === "unserved") return "unserved";
+    first = answer as LaneRead;
+  } catch (error) {
+    if (error instanceof SignedOut) throw error;
+    return "unserved";
+  }
+  if (typeof first?.seq !== "number" || !Array.isArray(first.events)) return "unserved";
+  const events: BoardEvent[] = [];
+  let page = first;
+  for (;;) {
+    events.push(...page.events.slice(0, REPLAY_MAX - events.length));
+    if (page.events.length < PAGE || events.length >= REPLAY_MAX || ended.aborted) break;
+    page = await read(client, page.events.at(-1)!.seq, false, ended);
+  }
+  const last = events.at(-1)?.seq ?? 0;
+  return { events, seq: Math.max(typeof from === "number" ? from : 0, first.seq, last), head: Math.max(first.head, last) };
+}
+
 /** Every page of a list (`tools/list`, `events/list`): its items, or undefined when the server doesn't serve it. */
 async function listed(client: BoardClient, method: string, key: string, signal: AbortSignal): Promise<Record<string, unknown>[] | undefined> {
   const items: Record<string, unknown>[] = [];
@@ -265,7 +346,8 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
     let allActive!: () => void;
     const active = new Promise<void>((resolve) => (allActive = resolve));
     const subscribe = async (name: string) => {
-      const body = request("events/stream", { name, arguments: {}, cursor: null });
+      // `lane` sends its rows to a subscription that asks for every one (a stream of every event gets each once).
+      const body = request("events/stream", { name, arguments: name === LANE ? { every: true } : {}, cursor: null });
       let live = false;
       try {
         const response = await client.mcp(body, headersFor("events/stream", name), connection.signal);

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at 9f98c86f2cabee187f373466519407eef8d8966f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at fbc8436e554e44e9da829f966e90d5e43c8a2d10: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -33,7 +33,7 @@
  *   first of the sub-agent's own hooks that can read it binds it (bindOwn: its first tool call). Nothing is matched by
  *   order or type. Claude Code fires SubagentStart again each time it resumes a sub-agent, and that one gets back the
  *   runs its last stop ended (on a task still In progress). A launch for a finished task (in Final review or
- *   Completed) never reopens it: it leaves a note there in place of a step and a run (bindRun, AUI-714).
+ *   Completed) never reopens it: it leaves a note there in place of a step and a run (runs.ts bindRun, AUI-714).
  *   A sub-agent launched by an agent that has a run on the same task (a builder's Explore) is that run's work, not a
  *   run of its own (AUI-719): it opens none, its tool calls beat its launcher's run, and a launch of its own that names
  *   no task takes that run's. So one agent's work on a task is one run, and `board run beat KEY` needs no --run for it.
@@ -52,13 +52,18 @@
  *   No hook tells an agent to start or restart a stream: a harness that doesn't run plugin monitors (T3 Code) gets no
  *   events while idle (README, "How events reach a session").
  * - Notification, PermissionRequest: presence "waiting on you".
+ *
+ * What a hook decides, it decides here, from the session's state on this machine (config.ts, HookFields: its pending
+ * launches, runs, beats and Stop holds) and its harness's files (a sub-agent's transcript, background.ts). Each call it
+ * then makes on a board is one of the board's MCP tools where the Alto CLI calls them (client.ts `hook`: hook.register,
+ * hook.run, hook.outcomes, …, which run the board's own routes) and the REST call otherwise, this CLI's way.
  */
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { HOLDS, holdText, inboxOf, stoppedWith } from "./agent-inbox.ts";
 import { flag, type Args } from "./args.ts";
 import { attached, type Attached } from "./boards.ts";
-import { BoardClient, Refused, retryWritesUntil } from "./client.ts";
+import { BoardClient, Refused, retryWritesUntil, servedOf } from "./client.ts";
 import { antigravityHearing, antigravityOutput, boardHookOf, type AgyHookInput } from "./antigravity.ts";
 import { agentMeta, agentTranscript, waitingOn } from "./background.ts";
 import { configDir, dropSessionState, position, saveCwdSession, sessionState, updateSessionState, type SessionState } from "./config.ts";
@@ -67,10 +72,11 @@ import { autoJoin, dropPlugin, joinedOf, markJoined, namedByEnv, namedFor, plugi
 import { alto } from "./edition.ts";
 import { envHarness, envSession } from "./identity.ts";
 import { INBOX_LANE, inboxClient } from "./inbox.ts";
-import { TASK_KEYS_IN_TEXT, type Agent, type DocumentResponse, type Harness, type Task } from "./protocol.ts";
+import { TASK_KEYS_IN_TEXT, type Agent, type DocumentResponse, type Harness, type Message, type Step } from "./protocol.ts";
 import { HOOKS, NO_BOARD, OUTCOME, OWNER_WORDS_LINE, fill, hookTexts, startOf, unhandled, type HookTexts, type Served, type Wake } from "./prompts.ts";
 import { pluginKey, streamAlive } from "./listening.ts";
 import { pickLook, type Look } from "./names.ts";
+import { bindRun } from "./runs.ts";
 import { goodbye, lapse } from "./presence.ts";
 import { lines, newEvents } from "./stream.ts";
 import { answerAdvice, clip, stepText, word } from "./text.ts";
@@ -193,8 +199,9 @@ async function accountedOf(launch: { key?: string; inherited?: true }, boards: A
   const board = boards.find((b) => b.prefix === launch.key!.split("-")[0]);
   if (!board) return undefined;
   try {
-    const { task } = await board.client.task(launch.key);
-    if (task.phase === "completed") return fill((await texts()).launch.closed, { key: launch.key, prefixes });
+    const key = launch.key;
+    const { phase } = await board.client.hook("hook.task", { key }, () => board.client.task(key).then(({ task }) => ({ phase: task.phase })));
+    if (phase === "completed") return fill((await texts()).launch.closed, { key: launch.key, prefixes });
   } catch (error) {
     if (error instanceof Refused && error.status === 404) return fill((await texts()).launch.unknown, { key: launch.key, prefix: board.prefix, prefixes });
   }
@@ -243,21 +250,6 @@ export function stepsNamed(brief: string | undefined): number[] {
     for (const m of sentence.matchAll(/\bsteps?\s+#?\d+(?:\s*(?:,|and|&|or|to|-|–)\s*#?\d+)*/gi))
       if (!/\b(?:not|never|except|without|leave|skip|avoid)\b|n't\b/i.test(sentence.slice(0, m.index))) named.push(...(m[0].match(/\d+/g) ?? []).map(Number));
   return named;
-}
-
-/**
- * The open `agent.run` step agent `agent`'s run goes on, never a guess (AUI-710): the one its run is on already (or was
- * last, for a run that starts again); else the first one its brief names (`named`, stepsNamed); else the only one open.
- * None of those (no open step, or several with none named): undefined, and a step is added for it.
- */
-export function stepForRun(task: Task, agent: string, named: number[] = []): number | undefined {
-  const open = task.steps.map((s, i) => ({ s, i })).filter(({ s }) => s.type === "agent.run" && s.state !== "closed" && s.state !== "outcome");
-  const runsOf = (s: Task["steps"][number]) => ((s.data as { runs?: { agent: string; endedAt?: string }[] }).runs ?? []).filter((r) => r.agent === agent);
-  const own = open.find(({ s }) => runsOf(s).some((r) => !r.endedAt)) ?? open.findLast(({ s }) => runsOf(s).length);
-  if (own) return own.i;
-  const said = named.find((n) => open.some(({ i }) => i === n - 1));
-  if (said !== undefined) return said - 1;
-  return open.length === 1 ? open[0]!.i : undefined;
 }
 
 export type { Wake };
@@ -457,14 +449,15 @@ export async function hook(event: string, input: HookInput, options: HookOptions
       const open: string[] = [];
       for (const board of boards) {
         try {
-          for (const { t, s, i } of unhandled(await board.client.document(), agent)) {
+          const found = await outcomesOn(board, agent);
+          for (const { t, s, i } of found.outcomes) {
             // A person's answer, checked against the devices paired here: an unverified one says so. Whoever the board
             // says gave it: a person's step is an answer, always checked, but an ask its host keeps (a secret, a sign-in).
             // Any outcome the board says a person gave in person is checked too, whatever it calls the step.
             const hostKept = s.type === "user.ask" && typeof (s.data as { ref?: unknown }).ref === "string";
             const checks = checking();
             const person = (s.type.startsWith("user.") && !hostKept) || inPerson(s.outcome?.by);
-            const checked = checks && person ? await checkAnswer(s, t.key, board.prefix, () => board.client.conversation(t.key).then((c) => c.messages, () => undefined)) : undefined;
+            const checked = checks && person ? await checkAnswer(s, t.key, board.prefix, () => found.conversation(t.key)) : undefined;
             // Checked and good: the words as signed (an approval's yes or no and its words), never the board's note.
             const signedSaid = checked?.verdict.ok && checked.words !== undefined ? (s.type === "user.approve" ? `${isYes(checked.words) ? "Approved" : "Rejected"}${approvalReason(checked.words) ? `: ${approvalReason(checked.words)}` : ""}` : checked.words) : undefined;
             const said = clip(signedSaid ?? s.outcome?.note ?? (s.data as { answer?: { text?: string } }).answer?.text ?? s.outcome?.kind ?? "", 200);
@@ -506,6 +499,18 @@ export async function hook(event: string, input: HookInput, options: HookOptions
 }
 
 /**
+ * The outcomes on `agent`'s tasks on a board it hasn't handled (prompts.ts unhandled), as the board's `hook.outcomes`
+ * tool answers them where it is called: each step whole, with the message that carried an answer, for this machine to
+ * check its signature (`conversation`: those messages; else the task's conversation, read when a check needs it).
+ */
+async function outcomesOn(board: Attached, agent: string): Promise<{ outcomes: { t: { key: string }; s: Step; i: number }[]; conversation: (key: string) => Promise<Message[] | undefined> }> {
+  const read = (key: string) => board.client.conversation(key).then((c) => c.messages, () => undefined);
+  const otherwise = async () => ({ outcomes: unhandled(await board.client.document(), agent).map(({ t, s, i }) => ({ key: t.key, index: i, step: s })) });
+  const answer = await board.client.hook<{ outcomes: { key: string; index: number; step: Step }[]; messages?: Record<string, Message[]> }>("hook.outcomes", { agent }, otherwise);
+  return { outcomes: answer.outcomes.map((o) => ({ t: { key: o.key }, s: o.step, i: o.index })), conversation: (key) => (answer.messages ? Promise.resolve(answer.messages[key] ?? []) : read(key)) };
+}
+
+/**
  * The attached boards a session hasn't registered on yet (AUI-436): every one when no board took it (its start found
  * none attached, as when its owner runs `board attach` after starting it), else those attached after it registered.
  * Each is tried at its next prompt or tool use; a state from before `boards` counts as having tried them all.
@@ -537,6 +542,27 @@ export const agentIn = (doc: DocumentResponse, id: string, args: Record<string, 
   doc.agents.find((a) => a.id === id && a.owner === doc.viewer.member) ?? ({ ...args, owner: doc.viewer.member, connectedAt: "", lastSeenAt: "" } as Agent);
 
 /**
+ * Registers an agent on one board as `session`'s (registerAt), and answers it as the board holds it and, asked
+ * (`prompts`), what its session reads there (GET prompts): the board's `hook.register` tool where it is called, one call.
+ */
+export async function registerWith(board: Attached, id: string, session: string | undefined, args: Parameters<typeof registerOn>[1], prompts?: { wake?: string; cwd?: string }): Promise<{ board: Attached; agent: Agent; served?: Served }> {
+  const client = new BoardClient(board.entry, { agent: id, session });
+  const mine = { ...board, client };
+  let placed = false;
+  const otherwise = async () => {
+    await registerAt(board, id, session, args);
+    placed = true;
+    const [doc, served] = await Promise.all([client.document(), prompts ? client.prompts(prompts) : undefined]);
+    return { agent: agentIn(doc, id, args), ...(served && { served }) };
+  };
+  const answer = await client.hook<{ agent: Agent; served?: unknown }>("hook.register", { ...args, ...(prompts && { prompts }) }, otherwise);
+  // A first registration reads the lane from here on (registerAt did, on the way the tool didn't take).
+  if (!placed && position(board.prefix, id) === undefined) await newEvents([mine], { waitMs: 0 });
+  const served = answer.served === undefined ? undefined : servedOf(answer.served);
+  return { board: mine, agent: answer.agent, ...(served && { served }) };
+}
+
+/**
  * Registers the session as an agent on `boards` (its SessionStart, a late registration, `board connect`) and keeps
  * what it is in its state; answers its start's context (the guide, its tasks), or nothing when no board took it. A
  * first registration reads each lane from here on (its owner's workspace too), so what they write before its first
@@ -553,14 +579,12 @@ export async function register(session: string, state: SessionState | undefined,
   // state so every board has the same. A named agent keeps its name, and each board gives it the look its id gives.
   const look = named ? undefined : state?.name && state.icon && state.color ? { name: state.name, icon: state.icon, color: state.color } : await newLook(boards);
   const wake = options.wake ?? (late ? state?.wake : undefined) ?? (harness === "claude-code" ? "monitor" : "mcp");
-  const registered: { board: Attached; doc: DocumentResponse; agent: Agent; served?: Served }[] = [];
+  const registered: { board: Attached; agent: Agent; served?: Served }[] = [];
   for (const board of boards) {
     try {
       const args = { id, name: named?.name ?? look?.name ?? (basename(cwd) || "agent"), harness, kind: named ? ("named" as const) : ("session" as const), cwd, session, ...(named?.bosun && { bosun: true as const }), ...(look && { icon: look.icon, color: look.color }) };
-      const mineNow = await registerAt(board, id, session, args);
       // What the session reads on this board, as the board serves it (AUI-443): its start, and the hooks' words.
-      const [doc, served] = await Promise.all([mineNow.client.document(), mineNow.client.prompts({ wake, cwd })]);
-      registered.push({ board: mineNow, doc, agent: agentIn(doc, id, args), ...(served && { served }) });
+      registered.push(await registerWith(board, id, session, args, { wake, cwd }));
     } catch {}
   }
   const first = registered[0]?.agent;
@@ -594,8 +618,16 @@ export async function register(session: string, state: SessionState | undefined,
  */
 async function newLook(boards: Attached[]): Promise<Look> {
   const first = boards[0];
-  const doc = first ? await new BoardClient(first.entry, {}).document().catch(() => undefined) : undefined;
-  return pickLook(doc ? doc.agents.filter((a) => a.owner === doc.viewer.member && !a.goneAt) : []);
+  const client = first && new BoardClient(first.entry, {});
+  const looks = client
+    ? await client
+        .hook<{ agents: Pick<Agent, "name" | "icon" | "color">[] }>("hook.looks", {}, async () => {
+          const doc = await client.document();
+          return { agents: doc.agents.filter((a) => a.owner === doc.viewer.member && !a.goneAt) };
+        })
+        .catch(() => undefined)
+    : undefined;
+  return pickLook(looks?.agents ?? []);
 }
 
 const isAgentTool = (name: string | undefined) => name === "Agent" || name === "Task";
@@ -622,7 +654,8 @@ const firstLine = (prompt: string, key: string) => prompt.split("\n").map((l) =>
 async function endRun(boards: Attached[], run: RunRef, id: string, result: string | undefined): Promise<boolean> {
   const board = boards.find((b) => b.prefix === run.board);
   if (!board || run.noted) return false;
-  return board.client.op(run.key, [{ op: "run.end", agent: id, ...(result && { result: clip(result, 1500) }) }]).then(
+  const ended = result && clip(result, 1500);
+  return board.client.hook("hook.run.end", { key: run.key, agent: id, ...(ended && { result: ended }) }, () => board.client.op(run.key, [{ op: "run.end", agent: id, ...(ended && { result: ended }) }])).then(
     () => true,
     () => false,
   );
@@ -644,7 +677,12 @@ async function beatRuns(session: string, agent: string, boards: Attached[]): Pro
   if (!runs.length) return;
   updateSessionState(session, (now) => ({ ...(now ?? state), runBeats: { ...(now ?? state).runBeats, [id]: Date.now() } }));
   const at = new Date().toISOString();
-  await Promise.allSettled(runs.map((run) => boards.find((b) => b.prefix === run.board)?.client.op(run.key, [{ op: "run.beat", agent: id, at }])));
+  await Promise.allSettled(
+    runs.map((run) => {
+      const client = boards.find((b) => b.prefix === run.board)?.client;
+      return client?.hook("hook.run.beat", { key: run.key, agent: id, at }, () => client.op(run.key, [{ op: "run.beat", agent: id, at }]));
+    }),
+  );
 }
 
 /**
@@ -660,9 +698,14 @@ async function handRuns(session: string, state: SessionState, boards: Attached[]
   if (!ids.size) return runs;
   await Promise.allSettled(
     boards.map(async (b) => {
-      for (const t of (await b.client.document()).tasks)
-        for (const s of t.steps)
-          if (s.type === "agent.run") for (const r of s.data.runs ?? []) if (!r.endedAt && ids.has(r.agent)) (runs[r.agent] ??= []).push({ board: b.prefix, key: t.key });
+      const found = await b.client.hook<{ runs: Record<string, string[]> }>("hook.runs", { agents: [...ids] }, async () => {
+        const keys: Record<string, string[]> = {};
+        for (const t of (await b.client.document()).tasks)
+          for (const s of t.steps)
+            if (s.type === "agent.run") for (const r of s.data.runs ?? []) if (!r.endedAt && ids.has(r.agent)) (keys[r.agent] ??= []).push(t.key);
+        return { runs: keys };
+      });
+      for (const [agent, keys] of Object.entries(found.runs)) if (ids.has(agent)) for (const key of keys) (runs[agent] ??= []).push({ board: b.prefix, key });
     }),
   );
   updateSessionState(session, (now) => ({ ...(now ?? state), handRuns: { at: Date.now(), runs } }));
@@ -683,9 +726,6 @@ async function bindOwn(session: string, state: SessionState, boards: Attached[],
   return sessionState(session) ?? state;
 }
 
-/** The step an agent's run gets when the task has none for it: one id per agent, so a second add of it is refused. */
-const runStepId = (agent: string) => `s_run_${agent.replace(/[^A-Za-z0-9_-]/g, "_")}`;
-
 /** The steps a brief names, as a launch keeps them (none named: nothing kept). */
 const stepsOf = (brief: string | undefined): { steps?: number[] } => {
   const steps = stepsNamed(brief);
@@ -693,45 +733,15 @@ const stepsOf = (brief: string | undefined): { steps?: number[] } => {
 };
 
 /**
- * Starts the agent's run on the task, exactly once however many hooks bind it at the same time (SubagentStart and
- * PostToolUse of one launch run side by side, and a host may bind the same launch too). On the step stepForRun gives
- * (`steps`: the ones its brief names); with none, a step of its own added with the run in one write, under the agent's
- * step id (runStepId; one closed since: the next under it), so a second writer's add is refused and that writer finds
- * the run there instead of adding another.
- *
- * A finished task (its ending suggested, in Final review, or made, Completed) is never reopened by it (AUI-714): a
- * step added or a run started there would put the task back In progress, and a run that starts after the finish is
- * mostly about the work, not more of it (a review of what landed). It leaves one note on the task instead, saying what
- * ran, and answers "noted": no step, no run. More work on a finished task starts with moving it back.
+ * Binds agent `id`'s run on a task of `board` (runs.ts bindRun), as the board's `hook.run` tool where it is called.
+ * `resume`: only on a task In progress ("skipped" otherwise), as a resumed sub-agent's runs come back.
  */
-export async function bindRun(client: BoardClient, key: string, { steps, ...run }: { agent: string; summary: string; parent?: string; steps?: number[] }): Promise<"run" | "noted"> {
-  // Its first beat with it: the run's activity clock starts at its start.
-  const start = (step: string) => [{ op: "run.start", step, ...run }, { op: "run.beat", agent: run.agent, at: new Date().toISOString() }];
-  const { task } = await client.task(key);
-  if (task.phase === "final_review" || task.phase === "completed") {
-    const where = task.phase === "final_review" ? "Final review" : "Completed";
-    // One note however many hooks bind the launch at the same time: the write's own key.
-    await client.op(key, [{ op: "note", body: `Started after this task was finished: “${clip(run.summary, 200)}” (${run.agent}). The task stays in ${where}; if this is more work on it, move it back: board move ${key} in_progress --why '…'` }], `run-noted:${key}:${run.agent}`);
-    return "noted";
-  }
-  const index = stepForRun(task, run.agent, steps);
-  if (index !== undefined) {
-    await client.op(key, start(task.steps[index]!.id));
-    return "run";
-  }
-  const had = task.steps.filter((s) => s.id.startsWith(runStepId(run.agent))).length;
-  const step = had ? `${runStepId(run.agent)}_${had + 1}` : runStepId(run.agent);
-  try {
-    await client.op(key, [{ op: "step.add", steps: [{ id: step, type: "agent.run", data: { brief: clip(run.summary, 290) } }], start: true }, ...start(step)]);
-  } catch (error) {
-    // Another writer got there first: the run is on its step, or goes on the one it added.
-    const { task: now } = await client.task(key);
-    if (now.steps.some((s) => s.type === "agent.run" && (s.data as { runs?: { agent: string; endedAt?: string }[] }).runs?.some((r) => r.agent === run.agent && !r.endedAt))) return "run";
-    const again = stepForRun(now, run.agent, steps);
-    if (again === undefined) throw error;
-    await client.op(key, start(now.steps[again]!.id));
-  }
-  return "run";
+async function boundOn(board: Attached, key: string, run: { agent: string; summary: string; parent?: string; steps?: number[] }, resume = false): Promise<"run" | "noted" | "skipped"> {
+  const answer = await board.client.hook<{ bound: "run" | "noted" | "skipped" }>("hook.run", { key, ...run, ...(resume && { resume: true }) }, async () => {
+    if (resume && (await board.client.task(key)).task.phase !== "in_progress") return { bound: "skipped" };
+    return { bound: await bindRun(board.client, key, run) };
+  });
+  return answer.bound;
 }
 
 async function startRun(session: string, boards: Attached[], launch: Launch, id: string, agent: string): Promise<void> {
@@ -755,7 +765,7 @@ async function startRun(session: string, boards: Attached[], launch: Launch, id:
   let noted = false;
   if (board) {
     try {
-      noted = (await bindRun(board.client, launch.key, { agent: id, summary: launch.summary, ...(parent && { parent }), ...(launch.steps && { steps: launch.steps }) })) === "noted";
+      noted = (await boundOn(board, launch.key, { agent: id, summary: launch.summary, ...(parent && { parent }), ...(launch.steps && { steps: launch.steps }) })) === "noted";
       bound = true;
     } catch {}
   }
@@ -782,10 +792,9 @@ async function resumeRuns(session: string, state: SessionState, boards: Attached
     const board = boards.find((b) => b.prefix === run.board);
     if (!board) continue;
     try {
-      const { task } = await board.client.task(run.key);
-      if (task.phase !== "in_progress") continue;
       const parent = run.parent ?? (id !== agent ? agent : undefined);
-      await bindRun(board.client, run.key, { agent: id, summary: run.summary ?? "Sub-agent resumed", ...(parent && { parent }) });
+      const bound = await boundOn(board, run.key, { agent: id, summary: run.summary ?? "Sub-agent resumed", ...(parent && { parent }) }, true);
+      if (bound === "skipped") continue;
       back.push(run);
     } catch {}
   }

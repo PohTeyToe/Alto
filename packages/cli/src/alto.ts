@@ -24,12 +24,13 @@ import { DRIVE_HELP, driveCommand } from "./drive.ts";
 import { sessionCommand } from "./agent-session.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
 import { callToolsWith, followLanesWith } from "./client.ts";
-import { callTool, followOverMcp, toolCaps } from "./lane-mcp.ts";
+import { callDirect, callTool, followOverMcp, readLane, toolCaps } from "./lane-mcp.ts";
 
 // The boards' and the workspace's events lanes over their MCP servers (lane-mcp.ts), and the writes their tools send
-// (a reply's files, a secret taken out, a routing rule), where they serve them; as before elsewhere.
+// (a reply's files, a secret taken out, a routing rule, the agent's own and the hooks' board calls, the read of what a
+// restarted stream missed), where they serve them; as before elsewhere.
 followLanesWith(followOverMcp);
-callToolsWith({ call: callTool, caps: toolCaps });
+callToolsWith({ call: callTool, caps: toolCaps, direct: callDirect, read: readLane });
 
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
 

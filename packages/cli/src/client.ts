@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 9f98c86f2cabee187f373466519407eef8d8966f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at fbc8436e554e44e9da829f966e90d5e43c8a2d10: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -143,11 +143,22 @@ export const followLanesWith = (follower: LaneFollower | undefined): void => {
  * takes in its `attach`, as its listing says (`_meta["board/attach"]`), or none. A tool's call is one JSON string, which
  * Node caps at about 400 MB: a file goes as a tool's argument only within these caps, never a big one.
  * The writes: a reply with files (`reply`), a secret taken out (`redact`, `session.redact`), a routing rule
- * (`routing.set`).
+ * (`routing.set`), the agent's own (agent.register, .update, .beat, .idle, .gone), and the hooks' (`hook`).
  */
 export type ToolCaller = {
   call: (client: BoardClient, name: string, args: Record<string, unknown>) => Promise<unknown>;
   caps: (client: BoardClient, name: string) => Promise<{ files: number; bytes: number } | undefined>;
+  /**
+   * A tool called at once, without listing the server's tools first (a hook's process lists none: one call, not
+   * three): its result, its refusal thrown, or "unserved" where the server has no such tool. The hooks' board calls
+   * (`hook`), the agent's own (agent.*: toolOf) and the agent inbox go this way.
+   */
+  direct?: (client: BoardClient, name: string, args: Record<string, unknown>) => Promise<unknown>;
+  /**
+   * One read of the lane from a position with nothing to wait for (`events(from, 0)`: what a restarted stream missed,
+   * where a first registration starts): as GET events' start and rows would give it, or "unserved".
+   */
+  read?: (client: BoardClient, from: number | "now", signal?: AbortSignal) => Promise<{ events: BoardEvent[]; seq: number; head: number } | "unserved">;
 };
 let toolCaller: ToolCaller | undefined;
 export const callToolsWith = (caller: ToolCaller | undefined): void => {
@@ -159,8 +170,12 @@ function toolOf(command: string, args: Record<string, unknown>): [string, Record
   if (command === "message.redact" && args.check === undefined) return ["redact", { message: args.message, text: args.text }];
   if (command === "board.update" && keys.length === 1 && typeof args.routing === "string") return ["routing.set", { text: args.routing }];
   if (command === "session.redact" && args.check === undefined) return ["session.redact", { id: args.id, text: args.text }];
+  // The agent's own: its registration, look, beats, turn's end and goodbye, each the board's tool of the same name.
+  if (AGENT_TOOLS.has(command)) return [command, args];
   return undefined;
 }
+/** The protocol commands of an agent's own that are the board's tools as they are (its MCP server's agentTools). */
+const AGENT_TOOLS = new Set(["agent.register", "agent.update", "agent.beat", "agent.idle", "agent.gone"]);
 
 /** The most of a file one upload request carries (the board refuses a larger part). */
 const UPLOAD_PART_BYTES = 1024 * 1024;
@@ -174,7 +189,7 @@ const isParts = (v: unknown): v is Part[] => Array.isArray(v) && v.every((p) => 
 const textsOf = <T extends Record<string, unknown>>(v: unknown): Partial<T> =>
   v && typeof v === "object" ? (Object.fromEntries(Object.entries(v).filter(([, t]) => typeof t === "string")) as Partial<T>) : {};
 /** A board's answer to GET prompts, when it is one: its texts strings, its parts `{ id, text }`. */
-function servedOf(v: unknown): Served | undefined {
+export function servedOf(v: unknown): Served | undefined {
   const s = v as Partial<Record<keyof Served, unknown>> | undefined;
   if (!s || !isParts(s.start)) return undefined;
   const hooks = (s.hooks ?? {}) as { launch?: unknown };
@@ -510,10 +525,10 @@ export class BoardClient {
 
   /** `signal` ends the read's fetch; a token renewal it waits on runs to its end (request). */
   document = (signal?: AbortSignal) => this.request<DocumentResponse>("GET", "document", undefined, false, undefined, signal);
-  /** What waits on this agent (`GET agent-inbox`, the board's /agent/inbox). */
-  agentInbox = () => this.request<{ items: InboxItem[]; more?: number }>("GET", "agent-inbox");
+  /** What waits on this agent (`GET agent-inbox`, the board's /agent/inbox; its `agent.inbox` tool where one is called: callToolsWith). */
+  agentInbox = () => this.hook("agent.inbox", {}, () => this.request<{ items: InboxItem[]; more?: number }>("GET", "agent-inbox"));
   /** An item that needs nothing, with why; or the items this agent stopped with (the Stop hook let go). */
-  inboxWrite = (body: { dismiss: { id: string; why: string } } | { stopped: string[] }) => this.request<{ dismissed?: string; stopped?: string[] }>("POST", "agent-inbox", body);
+  inboxWrite = (body: { dismiss: { id: string; why: string } } | { stopped: string[] }) => this.hook("agent.inbox.handle", body, () => this.request<{ dismissed?: string; stopped?: string[] }>("POST", "agent-inbox", body));
   /** The board's info: `maxAttachmentBytes`, the most one file may be (the board protocol's 1 GB, or its host's own cap). */
   info = () => this.request<{ maxAttachmentBytes?: number }>("GET", "info");
   /** The board CLI this board serves (self-update.ts): a signed URL of its package, good for an hour, and which CLI it is. */
@@ -530,8 +545,18 @@ export class BoardClient {
   protected async viaTool<R>(command: string, args: Record<string, unknown>, otherwise: () => Promise<R>, answer: (value: unknown) => R): Promise<R> {
     const tool = toolCaller && toolOf(command, args);
     if (!tool) return otherwise();
-    const value = await toolCaller!.call(this, tool[0], tool[1]);
+    const value = AGENT_TOOLS.has(tool[0]) && toolCaller!.direct ? await toolCaller!.direct(this, tool[0], tool[1]) : await toolCaller!.call(this, tool[0], tool[1]);
     return value === "unserved" ? otherwise() : answer(value);
+  }
+
+  /**
+   * One call a hook makes on the board (hooks.ts) as the board's tool `name` (its MCP server's hookTools), called at
+   * once where the Alto CLI calls them (callToolsWith `direct`); else, or where the board has no such tool (a build
+   * from before), as `otherwise` makes it. The tool runs the routes `otherwise` calls, so both answer the same.
+   */
+  async hook<T>(name: string, args: Record<string, unknown>, otherwise: () => Promise<T>): Promise<T> {
+    const value = toolCaller?.direct ? await toolCaller.direct(this, name, args) : "unserved";
+    return value === "unserved" ? otherwise() : (value as T);
   }
 
   /**
@@ -654,6 +679,11 @@ export class BoardClient {
    * One connection to the lane, closed once something came (after a short settle) or the wait ran out.
    */
   async events(from: number | "now", waitMs: number, stop?: AbortSignal): Promise<{ events: BoardEvent[]; seq: number; head: number; started: boolean }> {
+    // Nothing to wait for: one read, over the lane's `events` tool where the Alto CLI reads it so (callToolsWith `read`).
+    if (waitMs <= 0 && !stop?.aborted && toolCaller?.read) {
+      const read = await toolCaller.read(this, from, stop);
+      if (read !== "unserved") return { ...read, started: true };
+    }
     const controller = new AbortController();
     if (stop?.aborted) waitMs = 0;
     stop?.addEventListener("abort", () => controller.abort(), { once: true });

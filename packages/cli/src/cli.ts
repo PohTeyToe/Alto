@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 9f98c86f2cabee187f373466519407eef8d8966f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at fbc8436e554e44e9da829f966e90d5e43c8a2d10: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -8,7 +8,8 @@ import { SignedOut, auth, bearer, hostOf, isLoopback, saveToken, signIn, signIns
 import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, sameBoardUrl, severalAttached, type Attached } from "./boards.ts";
 import { BoardClient, Refused, agentAt, refusedByCaller } from "./client.ts";
 import { boards, configDir, dropSessionState, forgetPositions, position, readJson, saveBoards, sessionState, updateSessionState, type BoardEntry } from "./config.ts";
-import { agentIn, register, registerAt, runHook, stepForRun } from "./hooks.ts";
+import { register, registerWith, runHook } from "./hooks.ts";
+import { stepForRun } from "./runs.ts";
 import { envHarness, envSession, identityOf } from "./identity.ts";
 import { movedEndingRefusal } from "./moved-ending.ts";
 import { serveMcp } from "./mcp.ts";
@@ -1587,8 +1588,7 @@ async function registerAgent(board: Attached, options: { session?: string; name?
     ...(options.session && { session: options.session }),
     ...(options.bosun && { bosun: true }),
   };
-  const mine = await registerAt(board, id, options.session, args);
-  return agentIn(await mine.client.document(), id, args);
+  return (await registerWith(board, id, options.session, args)).agent;
 }
 
 /**
