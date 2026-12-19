@@ -339,10 +339,12 @@ const DEFAULT_HIDDEN_TIMEOUT_MS = 15_000;
  * the first message whose type is in `until` (an alto:error rejects). Shared by dashboard (origins.ts, sandbox.ts)
  * and @alto-os/host (copies.ts).
  *
- * A boot page older than this one (its alto:ready's `boot` below BOOT_VERSION: the origin's service worker served it
- * from its cache) may refuse what it can't read, such as a salted copy's key sent the way a newer page reads it. That
- * worker fetches the current page as it serves the old one, so on its refusal the frame opens once more, a second
- * later, and `start` sends again to the fresh page (to the stale one its transfers were copies, so they still hold).
+ * A boot page older than this one (its alto:ready's `boot`, a number below BOOT_VERSION: the origin's service worker
+ * served it from its cache) may refuse what it can't read, such as a salted copy's key sent the way a newer page reads
+ * it. That worker fetches the current page as it serves the old one, so on its refusal the frame opens once more, a
+ * second later, and `start` sends again to the fresh page (to the stale one its transfers were copies, so they still
+ * hold). A page whose alto:ready has no `boot` (the erase page, which isn't the boot page) is never opened again: its
+ * refusal is the answer.
  */
 export function hiddenBootFrame(
   url: string,
@@ -364,11 +366,15 @@ export function hiddenBootFrame(
     iframe.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
     let loaded = false;
     let readyWaits = false;
-    /** The page's BOOT_VERSION (0: a page from before it said), and whether a stale one's refusal reopened it already. */
-    let boot = BOOT_VERSION;
+    /**
+     * The boot page's BOOT_VERSION, as its alto:ready says; none from a page that isn't the boot page (the erase page)
+     * or a boot page from before it said, which are never opened again. Whether a stale one's refusal reopened it already.
+     */
+    let boot: number | undefined;
     let staleRetried = false;
+    const stale = () => typeof boot === "number" && boot < BOOT_VERSION && !staleRetried;
     // To a stale page, what `start` would transfer is copied instead: kept here, so the send to the fresh page has it.
-    const post: FramePost = (msg, transfer = []) => iframe.contentWindow?.postMessage(msg, origin, boot < BOOT_VERSION && !staleRetried ? [] : transfer);
+    const post: FramePost = (msg, transfer = []) => iframe.contentWindow?.postMessage(msg, origin, stale() ? [] : transfer);
     const finish = (error?: Error, value?: Record<string, unknown>) => {
       clearTimeout(timer);
       window.removeEventListener("message", onMessage);
@@ -391,12 +397,12 @@ export function hiddenBootFrame(
       const data = event.data as Record<string, unknown> | null;
       const type = typeof data?.type === "string" ? data.type : "";
       if (type === "alto:ready") {
-        boot = typeof data!.boot === "number" ? data!.boot : 0;
+        boot = typeof data!.boot === "number" ? data!.boot : undefined;
         if (loaded) start(post);
         else readyWaits = true;
       } else if (loaded && until.includes(type)) finish(undefined, data!);
       else if (type === "alto:error") {
-        if (boot < BOOT_VERSION && !staleRetried) {
+        if (stale()) {
           staleRetried = true;
           loaded = false;
           readyWaits = false;
