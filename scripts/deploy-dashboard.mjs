@@ -87,13 +87,21 @@ if (mode === "promote") {
       }
     }
   }
-  if (mode === "deploy") await wranglerEach(["deploy", ...message, ...tag]);
+  // The assets binding gives no Content-Length, and the Worker answers a video's byte ranges by its size (worker.ts ranged).
+  const staticDir = "workers/dashboard/dist/static";
+  const sizes = Object.fromEntries(
+    (existsSync(staticDir) ? readdirSync(staticDir, { recursive: true }) : [])
+      .filter((f) => statSync(join(staticDir, f)).isFile())
+      .map((f) => [`/static/${f.split("\\").join("/")}`, statSync(join(staticDir, f)).size]),
+  );
+  const define = ["--define", `STATIC_SIZES:${JSON.stringify(sizes)}`];
+  if (mode === "deploy") await wranglerEach(["deploy", ...define, ...message, ...tag]);
   else {
     mkdirSync(resolve(dirArg), { recursive: true });
     keepAssets(join(resolve(dirArg), "..", "kept-assets"));
     // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
     for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
-    await wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }));
+    await wranglerEach(["versions", "upload", ...define, ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }));
   }
 }
 

@@ -475,21 +475,26 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
   }
 }
 
+/** Each file's size in public/static/ by its path ("/static/alto.mp4"), from the deploy (scripts/deploy-dashboard.mjs). */
+declare const STATIC_SIZES: Record<string, number> | undefined;
+
 /**
  * A video's bytes by the range asked for (public/static/, Home's Video: src/components/AltoVideo.tsx). The assets binding
- * answers a Range request with the whole file, and Safari plays no video it can't have in parts, so the part is cut
- * from the file's stream here: never the whole file in memory, which a few requests at once would use up. Its length
- * is the answer's Content-Length; without one, the whole file goes back as for a request with no Range. "static" is a
- * reserved handle (src/lib/handles.ts), so no file's address is under it: at another first segment the path would be a
- * person's file.
+ * answers a Range request with the whole file, and gives no Content-Length (in production as under wrangler dev), and
+ * Safari plays no video it can't have in parts. So the file's size comes from the deploy (STATIC_SIZES), and the part
+ * is cut from the file's stream here: never the whole file in memory, which a few requests at once would use up.
+ * Without a size (wrangler dev, which isn't given one) the file goes back as it came. "static" is a reserved handle
+ * (src/lib/handles.ts), so no file's address is under it: at another first segment the path would be a person's file.
  */
 async function ranged(request: Request, res: Response): Promise<Response> {
-  if (res.status !== 200 || !res.body) return res;
+  const size = typeof STATIC_SIZES === "undefined" ? undefined : STATIC_SIZES[new URL(request.url).pathname];
+  if (res.status !== 200 || size === undefined) return res;
   const headers = new Headers(res.headers);
   headers.set("Accept-Ranges", "bytes");
+  if (!res.body) return new Response(null, { headers });
   const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") ?? "");
-  const size = Number(res.headers.get("Content-Length") ?? NaN);
-  if (!m || (!m[1] && !m[2]) || !Number.isSafeInteger(size)) return new Response(res.body, { headers });
+  headers.delete("Content-Length");
+  if (!m || (!m[1] && !m[2])) return new Response(slice(res.body, 0, size), { headers });
   const body = res.body;
   // "-n" is the last n bytes; "n-" runs to the end.
   const start = m[1] ? Number(m[1]) : Math.max(size - Number(m[2]), 0);
@@ -499,7 +504,6 @@ async function ranged(request: Request, res: Response): Promise<Response> {
     return new Response(null, { status: 416, headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes */${size}` } });
   }
   headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
-  headers.delete("Content-Length");
   return new Response(slice(body, start, end + 1), { status: 206, headers });
 }
 
