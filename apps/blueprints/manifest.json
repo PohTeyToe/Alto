@@ -12,6 +12,7 @@
     "update": "https://appos.assistant-ui.workers.dev/apps/blueprints/updates.json",
     "home": true,
     "actors": { "Blueprints": { "main": "backend.js" } },
-    "mcp": true
+    "mcp": true,
+    "mcpListing": "mcp.json"
   }
 }

@@ -23,6 +23,7 @@
       }
     },
     "mcp": true,
+    "mcpListing": "mcp.json",
     "storage": true,
     "cli": ["tracelake"]
   }

@@ -22,6 +22,7 @@
         "main": "backend.js"
       }
     },
-    "mcp": true
+    "mcp": true,
+    "mcpListing": "mcp.json"
   }
 }

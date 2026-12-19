@@ -13,6 +13,7 @@
     "actors": { "Gateway": { "main": "backend.js" } },
     "roles": ["ai-gateway"],
     "mcp": true,
+    "mcpListing": "mcp.json",
     "network": ["api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com"]
   }
 }

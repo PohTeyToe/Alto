@@ -13,6 +13,7 @@
     "update": "https://appos.assistant-ui.workers.dev/apps/markdown/updates.json",
     "embeddableFiles": true,
     "actors": { "Doc": { "main": "backend.js" } },
-    "mcp": true
+    "mcp": true,
+    "mcpListing": "mcp.json"
   }
 }
