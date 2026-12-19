@@ -25,6 +25,8 @@ export function SettingsCard({ pane }: { pane: SettingsPane }) {
  */
 export function AllowAiCard() {
   const [state, setState] = useState<"idle" | "asking" | "allowed" | "refused">("idle");
+  /** Why the last press asked nothing, in words (the account out of reach, say). */
+  const [note, setNote] = useState<string>();
   // Answered Don't allow this time: that is kept, and Settings turns it on.
   if (state === "refused") return <SettingsCard pane="permissions" />;
   if (state === "allowed")
@@ -38,6 +40,7 @@ export function AllowAiCard() {
       </p>
     );
   return (
+    <>
     <button
       type="button"
       className="settings-card"
@@ -45,9 +48,21 @@ export function AllowAiCard() {
       aria-busy={state === "asking" || undefined}
       onClick={() => {
         setState("asking");
+        setNote(undefined);
         void import("../lib/dev-assistant")
-          .then(async (m) => ((await m.askToAllowAi()) ? "allowed" : (await m.aiRefused()) ? "refused" : "idle"))
-          .then(setState, () => setState("idle"));
+          .then(async (m) => {
+            const { allowed, why } = await m.askToAllowAi();
+            if (allowed) return setState("allowed");
+            if (why === "denied") return setState("refused");
+            setState("idle");
+            // Closed again: the card waits. Any no without a question says why, never nothing.
+            if (why === "account-unreadable") setNote(m.ACCOUNT_UNREADABLE);
+            else if (why !== "closed") setNote("Alto couldn't ask now. Try again in a moment.");
+          })
+          .catch(() => {
+            setState("idle");
+            setNote("Alto couldn't ask now. Try again in a moment.");
+          });
       }}
     >
       <img src="/icons/settings.svg" alt="" />
@@ -57,5 +72,11 @@ export function AllowAiCard() {
       </span>
       <span className="button">Allow</span>
     </button>
+    {note && (
+      <p className="chat-error" role="alert">
+        {note}
+      </p>
+    )}
+    </>
   );
 }

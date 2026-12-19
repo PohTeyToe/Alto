@@ -265,10 +265,16 @@ export function useDevAssistant(inChat: boolean) {
         if (error === undefined || abortSignal.aborted) return yield { content: [...parts] };
         const code = String((error as { code?: unknown }).code);
         // Not allowed: an answered Don't allow is kept, and Settings' App permissions turns it on; a question closed
-        // keeps nothing (App permissions doesn't list the assistant), so the chat asks it again in place.
-        if (code === "denied" && !(await (await import("../lib/dev-assistant")).aiRefused())) {
-          const stop: Stopped = { message: "The assistant can't use AI until you allow it.", allow: true };
-          return yield { content: [...parts], status: { type: "incomplete", reason: "error", error: stop } };
+        // keeps nothing (App permissions doesn't list the assistant), so the chat asks it again in place; the account
+        // out of reach, its answer can't be read: plain words, and nothing to press.
+        if (code === "denied") {
+          const { aiBlocked, ACCOUNT_UNREADABLE } = await import("../lib/dev-assistant");
+          const blocked = await aiBlocked();
+          if (blocked === "unreadable") return yield { content: [...parts], status: { type: "incomplete", reason: "error", error: ACCOUNT_UNREADABLE } };
+          if (!blocked) {
+            const stop: Stopped = { message: "The assistant can't use AI until you allow it.", allow: true };
+            return yield { content: [...parts], status: { type: "incomplete", reason: "error", error: stop } };
+          }
         }
         // The shell's refusal is worded for an app: the assistant's own says where its switch is.
         const why = code === "denied" ? "The assistant can't use AI: you answered Don't allow. Turn it on in Settings, under App permissions." : error instanceof Error ? error.message : String(error);

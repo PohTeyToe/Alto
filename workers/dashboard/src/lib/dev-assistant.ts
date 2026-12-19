@@ -4,7 +4,7 @@
 //
 // Its model calls go the way an app's do (capabilities/ai.ts serveAi, over a port of its own): the person is asked
 // once whether it may use their AI, with a daily spend limit, and what it spends is metered against that limit.
-import { askAgain, askToRaiseLimit, askToSetUpAi, grantsOf, requestPermission } from "./permissions";
+import { accountUnreadable, askAgain, askToRaiseLimit, askToSetUpAi, grantsOf, requestPermission } from "./permissions";
 import { serveAi } from "./capabilities/ai";
 import { runningApps } from "./logs";
 import { SKILLS } from "./dev-skills";
@@ -34,10 +34,19 @@ const MAX_STEPS = 24;
 const ID = "did:web:appos.assistant-ui.workers.dev:shell:developer";
 export const DEV_ASSISTANT = { id: ID, bundleId: ID, verifiedId: ID, name: "Developer's assistant", key: "developer-assistant" };
 
-/** Whether the person answered Don't allow to the assistant's AI (kept: Settings, App permissions, turns it on). */
-export const aiRefused = async () => (await grantsOf(ID)).ai === "denied";
+/**
+ * Why the assistant's AI is a no without a question to answer: the account holding its answer is out of reach
+ * ("unreadable"), or the person answered Don't allow ("refused": kept, and Settings' App permissions turns it on).
+ * Undefined: the question was closed, and may be asked again (askToAllowAi).
+ */
+export async function aiBlocked(): Promise<"unreadable" | "refused" | undefined> {
+  if (await accountUnreadable("ai")) return "unreadable";
+  return (await grantsOf(ID)).ai === "denied" ? "refused" : undefined;
+}
 /** Asks the person again whether the assistant may use AI, after they closed the question (the chat's Allow AI). */
 export const askToAllowAi = () => askAgain(DEV_ASSISTANT, "ai");
+/** The words for the account out of reach. */
+export const ACCOUNT_UNREADABLE = "Can't reach your Alto account right now, so the assistant's AI permission can't be read. Try again in a moment.";
 
 /** What it may do: everything about a dev app but putting it on the home screen, which stays the person's button. */
 const TOOLS = ["list_apps", "create_dev_app", "write_file", "read_file", "list_files", "delete_file", "open_app", "get_app_logs"];
