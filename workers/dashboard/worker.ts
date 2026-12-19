@@ -477,24 +477,62 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
 
 /**
  * A video's bytes by the range asked for (public/static/, Home's Video: src/components/AltoVideo.tsx). The assets binding
- * answers a Range request with the whole file, and Safari plays no video it can't have in parts. It doesn't say how
- * long the file is either, so a part is cut from the whole of it, read here. "static" is a reserved handle
- * (src/lib/handles.ts), so no file's address is under it: at another first segment the path would be a person's file.
+ * answers a Range request with the whole file, and Safari plays no video it can't have in parts, so the part is cut
+ * from the file's stream here: never the whole file in memory, which a few requests at once would use up. Its length
+ * is the answer's Content-Length, or, without one, counted by reading the file through once first. "static" is a
+ * reserved handle (src/lib/handles.ts), so no file's address is under it: at another first segment the path would be a
+ * person's file.
  */
-async function ranged(request: Request, res: Response): Promise<Response> {
+async function ranged(request: Request, res: Response, env: Env): Promise<Response> {
   if (res.status !== 200 || !res.body) return res;
   const headers = new Headers(res.headers);
   headers.set("Accept-Ranges", "bytes");
   const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") ?? "");
   if (!m || (!m[1] && !m[2])) return new Response(res.body, { headers });
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  const size = bytes.length;
+  let body: ReadableStream<Uint8Array> = res.body;
+  let size = Number(res.headers.get("Content-Length") ?? NaN);
+  if (!Number.isSafeInteger(size)) {
+    size = 0;
+    for await (const chunk of body) size += chunk.length;
+    const again = await env.ASSETS.fetch(new Request(request.url));
+    if (!again.ok || !again.body) return again;
+    body = again.body;
+  }
   // "-n" is the last n bytes; "n-" runs to the end.
   const start = m[1] ? Number(m[1]) : Math.max(size - Number(m[2]), 0);
   const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
-  if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  if (start > end) {
+    await body.cancel();
+    return new Response(null, { status: 416, headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes */${size}` } });
+  }
   headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
-  return new Response(bytes.subarray(start, end + 1), { status: 206, headers });
+  headers.delete("Content-Length");
+  return new Response(slice(body, start, end + 1), { status: 206, headers });
+}
+
+/** Bytes [start, end) of a stream, let go as they pass, with their length known (FixedLengthStream); the rest is cancelled. */
+function slice(body: ReadableStream<Uint8Array>, start: number, end: number): ReadableStream<Uint8Array> {
+  const { readable, writable } = new (globalThis as any).FixedLengthStream(end - start) as TransformStream<Uint8Array, Uint8Array>;
+  const reader = body.getReader();
+  const writer = writable.getWriter();
+  void (async () => {
+    try {
+      for (let at = 0; at < end; ) {
+        const { done, value } = await reader.read();
+        if (done) throw new Error("short");
+        const from = Math.max(start - at, 0);
+        const to = Math.min(end - at, value.length);
+        if (from < to) await writer.write(value.subarray(from, to));
+        at += value.length;
+      }
+      await writer.close();
+      await reader.cancel();
+    } catch (e) {
+      await writer.abort(e).catch(() => {});
+      await reader.cancel().catch(() => {});
+    }
+  })();
+  return readable;
 }
 
 /**
@@ -1117,7 +1155,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (pathname.startsWith("/assets/") && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
       res = new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     }
-    if (pathname.startsWith("/static/")) res = await ranged(request, res);
+    if (pathname.startsWith("/static/")) res = await ranged(request, res, env);
   }
   const out = new Response(res.body, res);
   const h = out.headers;
