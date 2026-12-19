@@ -108,7 +108,7 @@ export function Layout() {
     // The shell's own ways in (its menu, the "Set up AI" prompt), or an app's alto.openSettings().
     const settings = (e: Event) => setSettings((e as CustomEvent<SettingsPane | null>).detail ?? "ai");
     window.addEventListener(OPEN_SETTINGS, settings);
-    // Home's or the Files app's "Share…" (with the file's title), or an app's alto.share(id).
+    // Home's or the Files app's "Share…" (with the file's title), or an app's alto.share(id); with no liveWorker, a file still on this device.
     const share = (e: Event) => setShare((e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail);
     window.addEventListener(OPEN_SHARE, share);
     return () => {

@@ -707,7 +707,7 @@ function closeSheet() {
   sheetHost = undefined;
 }
 
-/** A small modal sheet inside the app's frame. */
+/** A small question over the app's page, inside its frame, drawn as the kit's Confirm is. */
 function showSheet(opts: {
   title: string;
   text: string;
@@ -718,18 +718,30 @@ function showSheet(opts: {
   const host = document.createElement("div");
   host.setAttribute("data-alto-sheet", "");
   const root = host.attachShadow({ mode: "open" });
+  // The kit's Confirm (packages/ui/src/kit/kit.css .confirm, its buttons .outline-btn and .solid-btn), by its values:
+  // the sheet shows in any app's page, with the kit's styles or without, so it brings its own.
   root.innerHTML = `<style>
     :host { all: initial; }
-    .scrim { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: end center;
-      background: rgb(0 0 0 / .35); font: 14px/1.4 ui-sans-serif, system-ui, sans-serif; }
-    .sheet { box-sizing: border-box; width: min(420px, calc(100vw - 24px)); margin: 12px; padding: 18px;
-      border-radius: 14px; background: #fff; color: #111; box-shadow: 0 10px 40px rgb(0 0 0 / .25); }
-    h2 { margin: 0 0 6px; font-size: 16px; } p { margin: 0 0 14px; color: #555; }
-    .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-    button { font: inherit; padding: 8px 14px; border-radius: 9px; border: 1px solid #ccc; background: transparent; color: inherit; cursor: pointer; }
-    button.primary { background: #111; color: #fff; border-color: #111; }
-    @media (prefers-color-scheme: dark) { .sheet { background: #1b1b1b; color: #eee; } p { color: #aaa; }
-      button { border-color: #444; } button.primary { background: #eee; color: #111; border-color: #eee; } }
+    .scrim { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; padding: 16px;
+      background: #0000004d; font: 400 13px/18px "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      animation: fade 150ms ease-out; }
+    .sheet { box-sizing: border-box; width: min(360px, 100%); padding: 20px; border-radius: 20px; background: #ffffff; color: #171717;
+      box-shadow: 0 14px 26px -5px #0000002e, 0 3px 6px -1px #00000017, 0 0 0 0.5px #00000012; overflow-wrap: anywhere;
+      animation: rise 150ms cubic-bezier(0.22, 1, 0.36, 1); }
+    h2 { margin: 0; font-weight: 500; font-size: 15px; line-height: 20px; } p { margin: 8px 0 0; color: #666666; }
+    .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 20px; }
+    button { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; outline: 0; background: none; color: inherit; font: inherit;
+      box-shadow: inset 0 0 0 1px #00000012; white-space: nowrap; cursor: pointer; }
+    button:is(:hover, :focus-visible) { background: #f3f3f3; }
+    button.primary { background: #171717; color: #ffffff; box-shadow: none; }
+    button.primary:is(:hover, :focus-visible) { background: #171717; opacity: 0.88; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    @keyframes fade { from { opacity: 0; } } @keyframes rise { from { opacity: 0; scale: 0.97; } }
+    @media (prefers-color-scheme: dark) { .sheet { background: #262626; color: #f3f3f3;
+        box-shadow: 0 14px 30px -5px #00000080, 0 3px 8px -1px #0000004d, 0 0 0 0.5px #ffffff2b; } p { color: #b0b0b0; }
+      button { box-shadow: inset 0 0 0 1px #ffffff21; } button:is(:hover, :focus-visible) { background: #ffffff14; }
+      button.primary, button.primary:is(:hover, :focus-visible) { background: #f3f3f3; color: #171717; } }
+    @media (prefers-reduced-motion: reduce) { .scrim, .sheet { animation: none; } }
   </style><div class="scrim" role="dialog" aria-modal="true"><div class="sheet"><h2></h2><p></p><div class="row"></div></div></div>`;
   root.querySelector("h2")!.textContent = opts.title;
   root.querySelector("p")!.textContent = opts.text;
@@ -1302,11 +1314,13 @@ const liveWorkers = {
 /**
  * Shares LiveWorker `id`: opens Alto's Share sheet for it, the people on it with their role and the link each joined
  * by, and, for its owner, inviting people and the share links (new, copy, revoke). The same sheet for every app;
- * resolves once it is shown. `id` is one of this app's files. Call it from the person's click or key press in the app,
- * within a few seconds of it: without one it rejects with code "needs-user-gesture" and nothing opens.
+ * resolves once it is shown. `id` is one of this app's files; with none, it is the file this frame runs, and for one
+ * still on this device (nobody signed in, or no host yet) the sheet says it can't be shared yet and offers to sign in.
+ * Call it from the person's click or key press in the app, within a few seconds of it: without one it rejects with code
+ * "needs-user-gesture" and nothing opens.
  */
-async function share(id: string): Promise<void> {
-  await ask("alto:share-sheet", { actor: id });
+async function share(id?: string): Promise<void> {
+  await ask("alto:share-sheet", id ? { actor: id } : {});
 }
 
 /**

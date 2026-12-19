@@ -16,7 +16,7 @@ import { signIn } from "./sign-in";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
-import { ackRemoved, getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
+import { ackRemoved, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, moveToHost, newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, ownFolderId, recentOwn } from "./app-files";
 import { createFile, pickFiles } from "./picker";
@@ -344,7 +344,14 @@ async function cloudRequest(
     }
     case "alto:share-sheet": {
       // alto.share(id): the shell's one Share sheet for the file, the same for every app.
-      const liveWorker = typeof msg.actor === "string" ? msg.actor : "";
+      const named = typeof msg.actor === "string" ? msg.actor : "";
+      // With no file named, the one this frame runs. One still on this device has nobody to share it with yet: the
+      // sheet opens all the same, says so, and offers to sign in (components/ShareSheet.tsx).
+      const liveWorker = named || (liveFile?.actor ?? "");
+      if (!liveWorker) {
+        window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker: "", title: liveFile ? liveFileTitle(liveFile, app) : app.name } }));
+        return {};
+      }
       if (parseLiveWorkerId(liveWorker)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the Alto cloud are shared here.");
       // Only a file of this app's: the one it runs, or another of its files the person has.
       const own = liveFile?.actor === liveWorker || !!liveFile?.actors?.includes(liveWorker) || (await liveFilesOf(app.id)).some((g) => g.actor === liveWorker);

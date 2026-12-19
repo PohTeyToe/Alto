@@ -84,7 +84,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   pictures: Pictures;
   /** Keeps a picture's data on the board, under a new name; `pictures` answers it from then on. */
   keepPicture: (id: string, data: string) => Promise<unknown>;
-  /** What Share does: the file's Share sheet, or on a board kept in this browser the way to an account. */
+  /** Opens Alto's Share sheet for the board. */
   onShare: () => Promise<unknown>;
 }) {
   const { items, settings } = state;

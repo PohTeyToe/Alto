@@ -6,16 +6,19 @@
 // CLIs, git) people let act as them in this file, each with Revoke:
 // the owner sees and revokes all of them, anyone else their own. The cloud
 // enforces all of it (workers/cloud/acl.ts, workers/cloud/agents.ts); this only shows it. Menus are the sheet's own, inside the
-// dialog, so they sit above it and the keyboard reaches them.
+// dialog, so they sit above it and the keyboard reaches them. A file still on this device (nobody signed in, or no
+// host has it yet) has nobody to share it with: its sheet is the same one, with the person alone on it, nothing in it
+// to press, and what to do first, which signed out is Sign in.
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Skeleton, SkeletonWait } from "./SkeletonReveal";
 import { getApp } from "../lib/apps";
 import { backendApp, shareCall, type BackendApp } from "../lib/backend";
-import { personByHandle, shareLink } from "../lib/cloud";
+import { personByHandle, shareLink, useAccount } from "../lib/cloud";
 import { appHash } from "../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../lib/live-files";
 import { parseLiveWorkerId, type GrantRole, type Role } from "../lib/live-workers/model";
 import { eraseAppData } from "../lib/sandbox";
+import { signIn } from "../lib/sign-in";
 import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type ShareLinkRow } from "../lib/share-access";
 import { AGENT_VIA, type AgentVia } from "../lib/agent-scopes";
 import { Avatar } from "./Avatar";
@@ -72,7 +75,13 @@ function accessHint(access: LinkAccess, link: ShareLinkRow | undefined): string 
   return `People who open the link join as ${access === "editor" ? "editors" : "viewers"}.${until}`;
 }
 
+/** A file still on this device, as the sheet shows it: the person, alone, its owner. */
+const HERE_ONLY: State = { isOwner: true, me: "", agents: [], owner: "you", roles: {}, invited: {}, people: [{ id: "you", role: "owner", name: "You" }], links: [], url: () => "" };
+
+/** `liveWorker` empty: the file is still on this device, and the sheet says what sharing it takes. */
 export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId: string; liveWorker: string; title?: string; onClose: () => void }) {
+  const here = !liveWorker;
+  const signedOut = useAccount().status === "signed-out";
   const [state, setState] = useState<State | null>(null);
   const [title, setTitle] = useState(given ?? "");
   const [error, setError] = useState("");
@@ -88,6 +97,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   const whoField = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
+    if (!liveWorker) return setState(HERE_ONLY);
     const app = await getApp(appId);
     if (!app) throw new Error("That app is gone.");
     const b = backendApp(app);
@@ -281,6 +291,16 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
           ))}
         </SkeletonWait>
       )}
+      {here && (
+        <div className="sharing-leave">
+          <p className="sharing-quiet">{signedOut ? "Sign in to share it. A shared file is kept in your account, so the people you add can open it." : "This file is on this device for now. It can be shared once it is in your account."}</p>
+          {signedOut && (
+            <button type="button" className="sharing-secondary" onClick={() => signIn()}>
+              Sign in
+            </button>
+          )}
+        </div>
+      )}
       {state?.isOwner && (
         <div className="sharing-invite-block">
           <form className="sharing-invite" onSubmit={(e) => void invite(e)} noValidate>
@@ -293,6 +313,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
                 aria-invalid={inviteError ? true : undefined}
                 aria-describedby={inviteError ? "sharing-invite-error" : undefined}
                 placeholder="@handle or Alto ID"
+                disabled={here}
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
@@ -303,6 +324,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
                 setOpen={setMenu}
                 name="Role"
                 label={`Invite as ${ROLE[inviteRole]}`}
+                disabled={here}
                 value={inviteRole}
                 choices={[
                   { value: "editor", label: "Editor", check: true },
@@ -437,13 +459,14 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
                 className="sharing-access"
                 name="Link access"
                 label={`Link access: ${ACCESS[access]}`}
+                disabled={here}
                 value={access}
                 choices={(["none", "viewer", "editor"] as const).map((v) => ({ value: v, label: ACCESS[v], check: true }))}
                 onPick={setAccess}
               >
                 {ACCESS[access]}
               </MenuButton>
-              <small>{accessHint(access, link)}</small>
+              <small>{here ? "A link can be made once the file is in your account." : accessHint(access, link)}</small>
             </span>
             {link?.key && (
               <button type="button" className="sharing-secondary sharing-copy" onClick={() => void copy()}>
@@ -506,6 +529,7 @@ function MenuButton<T extends string>({
   onPick,
   align = "end",
   className = "",
+  disabled,
   children,
 }: {
   id: string;
@@ -520,6 +544,8 @@ function MenuButton<T extends string>({
   onPick: (value: T) => void;
   align?: "start" | "end";
   className?: string;
+  /** It shows what it is set to, and opens nothing. */
+  disabled?: boolean;
   children: ReactNode;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -533,6 +559,7 @@ function MenuButton<T extends string>({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label={label}
+        disabled={disabled}
         onClick={() => setOpen(isOpen ? null : id)}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;

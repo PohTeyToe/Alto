@@ -8,6 +8,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.3 (unreleased)
 
+- `alto.share()` with no id is the file the frame runs. For one still on the device (nobody signed in, or no host has
+  it yet) Alto's Share sheet opens all the same, says it can't be shared yet, and signed out offers to sign in.
+- The SDK's own sheets (Sign in to continue, an update to approve, an update that failed) are drawn as the kit's
+  Confirm is: in the middle of the page, 20px corners, Geist at 500 for the question, pill buttons.
 - Breaking: `alto.openShare(id)` is gone; use `alto.share(id)`, the same call.
 - Breaking: `alto.setName(name)` is gone, with no replacement: the SDK's sheets name the app from its manifest (else
   its page's `<title>`). Drop the call.

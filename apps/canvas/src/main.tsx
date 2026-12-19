@@ -6,7 +6,7 @@
 // ground, and the bar, the tools and the settings float over it.
 import "./styles.css";
 import { CanvasIcon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, explain, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
@@ -142,16 +142,9 @@ async function moveKept(keys: string[], send: Send) {
 }
 
 /**
- * Share, on a board kept in this browser: there is nobody to share it with until it is a file in the person's account,
- * so it asks for that with the sheet every app has for it (the SDK's). Signed in, the board moves into the file
- * (moveKept), and Share is the file's. Offline, signing in can't happen either, and it says so.
+ * A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Its Share is
+ * Alto's sheet all the same, which says what sharing it takes: an account, where the board then moves (moveKept).
  */
-async function shareLocal() {
-  if (!navigator.onLine) throw new Error("Offline. This board can be shared once you're back online.");
-  explain(new CloudError("signed-out", "Sign in to Alto to share this board.", 401));
-}
-
-/** A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. */
 function LocalBoard({ storage }: { storage: string }) {
   const [state, setState] = useState<State>(() => kept(storage) ?? { items: [], settings: DEFAULTS });
   const memory = useRef(new Map<string, string>());
@@ -186,7 +179,7 @@ function LocalBoard({ storage }: { storage: string }) {
     };
   });
   const pictures = useCallback(async (id: string) => memory.current.get(id) ?? localStorage.getItem(pictureKey(storage, id)), [storage]);
-  return <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} onShare={shareLocal} />;
+  return <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} onShare={() => alto.share()} />;
 }
 
 type Shown = { worker?: LiveWorker; local?: string; problem?: string; moveIn?: string[] };
