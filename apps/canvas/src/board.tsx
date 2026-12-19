@@ -1,0 +1,919 @@
+// The board: a ground without edges that pans and zooms, the items on it, and everything a person does to them. What
+// is drawn is the board's state with this person's gesture in hand laid over it (a drag, a stroke half drawn); a
+// gesture becomes commands only when it is let go, as one step of undo (ops.ts). The bar, the tools, what is over the
+// selection and the settings are their own files, and get what they need from here.
+import { Add01Icon, CanvasIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
+import { Confirm, Icon, IconButton, Item as Row, Line, Menu, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { MAX_ITEMS, MAX_POINTS, type Item, type Kind, type LineItem, type Patch, type PenItem, type Settings, type Shape, type State } from "../backend/src/board";
+import type { Commands } from "../backend/src/host";
+import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
+import { ItemView, type Pictures } from "./items";
+import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
+import { Overlay } from "./overlay";
+import { pictureOf } from "./pictures";
+import { SettingsPanel } from "./settings";
+import { StyleBar } from "./style-bar";
+import { Toolbar } from "./tools";
+
+/** The board's commands, as the page sends them: the file's, or this browser's own. */
+export type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<unknown> };
+export type Tool = "select" | "hand" | "pen" | "marker" | "eraser" | "shape" | "line" | "arrow" | "text" | "note";
+/** Where the board is in the window: a board point p is on screen at p * k + (x, y). */
+export type View = { x: number; y: number; k: number };
+
+/** What the selection's controls do, each one step of undo. */
+export type Actions = {
+  /** Sets fields on the picked items of `kinds` (all of them with none). */
+  set(fields: Record<string, unknown>, kinds?: Kind[]): void;
+  order(to: "front" | "forward" | "backward" | "back"): void;
+  align(edge: Edge): void;
+  distribute(way: "across" | "down"): void;
+  group(on: boolean): void;
+  lock(on: boolean): void;
+  duplicate(): void;
+  remove(): void;
+};
+
+const K_MIN = 0.05;
+const K_MAX = 8;
+const R = (n: number) => Math.round(n * 100) / 100;
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** A turn kept between -180 and 180. */
+const upright = (deg: number) => R(((((deg + 180) % 360) + 360) % 360) - 180);
+/** Whether the keyboard is somewhere of its own: a field, words being written, a menu, a panel. */
+const elsewhere = (target: EventTarget | null) => target instanceof Element && !!target.closest("input, textarea, [contenteditable], [role='menu'], [role='dialog'], [popover], .panel");
+const hasWords = (item: Item) => item.kind === "shape" || item.kind === "note" || item.kind === "text";
+/** Whether a mouse's wheel zooms, on this device: a view setting, so this browser's storage is enough for it. */
+const WHEEL = "canvas:wheel-zooms";
+
+type Gesture =
+  | { kind: "pan"; from: Pt; view: View }
+  | { kind: "pinch"; dist: number; mid: Pt; view: View }
+  | { kind: "move"; start: Pt; origin: Item[]; box: Box; others: Box[]; moved: boolean; only?: string[] }
+  | { kind: "resize"; handle: string; item: Exclude<Item, LineItem> }
+  | { kind: "scale"; handle: string; origin: Item[]; box: Box }
+  | { kind: "rotate"; origin: Item[]; center: Pt; angle: number }
+  | { kind: "end"; line: LineItem; which: "a" | "b"; fixed: Pt }
+  | { kind: "band"; start: Pt; kept: string[] }
+  | { kind: "draw"; id: string; points: Pt[]; z: number }
+  | { kind: "make"; id: string; start: Pt; from?: string; z: number }
+  | { kind: "erase"; ids: Set<string> };
+
+/** The items of the board, each where it is. Its own component, so that panning and zooming, which change none of them, draw none again. */
+const World = memo(function World({ items, byId, editing, faint, ready, pictures, onText, onFit }: { items: readonly Item[]; byId: ById; editing?: string; faint?: ReadonlySet<string>; ready: boolean; pictures: Pictures; onText: (id: string, text: string, need: number) => void; onFit: (item: Item, need: number) => void }) {
+  return items.map((item) => {
+    const ends = item.kind === "line" ? endsOf(item, byId) : undefined;
+    return <ItemView key={item.id} item={item} ax={ends?.a.x} ay={ends?.a.y} bx={ends?.b.x} by={ends?.b.y} flat={ends?.flat} editing={item.id === editing} faint={!!faint?.has(item.id)} ready={ready} pictures={pictures} onText={onText} onFit={onFit} />;
+  });
+});
+
+/** A function that stays the same one, and calls the newest `fn`: for a listener put on once, and for what a memo is given. */
+function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) => T {
+  const latest = useRef(fn);
+  latest.current = fn;
+  return useCallback((...args: A) => latest.current(...args), []);
+}
+
+export function Board({ state, send, canEdit, connection, pictures, keepPicture, onShare }: {
+  state: State;
+  send: Send;
+  canEdit: boolean;
+  connection: Connection;
+  pictures: Pictures;
+  /** Keeps a picture's data on the board, under a new name; `pictures` answers it from then on. */
+  keepPicture: (id: string, data: string) => Promise<unknown>;
+  onShare?: () => Promise<unknown>;
+}) {
+  const { items, settings } = state;
+  const narrow = useNarrow();
+  const root = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
+  const [tool, setTool] = useState<Tool>("select");
+  const [shape, setShape] = useState<Shape>("round");
+  /** What this person's tools draw with, where it isn't the board's own (its settings). */
+  const [own, setOwn] = useState<Partial<Settings>>({});
+  const look = useMemo(() => ({ ...settings, ...own }), [settings, own]);
+  const [sel, setSel] = useState<string[]>([]);
+  const [editing, setEditing] = useState<string>();
+  /** The gesture in hand, over the board's state: changes to items, an item being drawn, strokes under the eraser. */
+  const [preview, setPreview] = useState<ReadonlyMap<string, Patch>>();
+  const [draft, setDraft] = useState<Item>();
+  const [faint, setFaint] = useState<ReadonlySet<string>>();
+  const [band, setBand] = useState<Box>();
+  const [guides, setGuides] = useState<Guide[]>([]);
+  /** The item a line's end would be joined to, if let go now. */
+  const [joining, setJoining] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [space, setSpace] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [wheelZooms, setWheelZooms] = useState(() => localStorage.getItem(WHEEL) === "1");
+  /** Whether the page's fonts are here: words are measured only then (onFit). */
+  const [fonts, setFonts] = useState(document.fonts.status === "loaded");
+  useEffect(() => void document.fonts.ready.then(() => setFonts(true)), []);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const flash = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
+
+  // What is drawn: the state, with the gesture in hand over it.
+  const shown = useMemo(() => {
+    const all = preview ? items.map((item) => (preview.has(item.id) ? ({ ...item, ...preview.get(item.id) } as Item) : item)) : items;
+    return draft && !items.some((i) => i.id === draft.id) ? [...all, draft] : all;
+  }, [items, preview, draft]);
+  const byId = useMemo(() => new Map(shown.map((item) => [item.id, item])), [shown]);
+  const real = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const picked = useMemo(() => sel.flatMap((id) => byId.get(id) ?? []), [sel, byId]);
+  // Once the board has what a gesture made, the gesture's own copy goes: until then it stays, so nothing jumps back.
+  const gesture = useRef<Gesture>(undefined);
+  useEffect(() => {
+    if (gesture.current) return;
+    setPreview(undefined);
+    setDraft(undefined);
+    setFaint(undefined);
+  }, [items]);
+
+  // Undo and redo: each step is what was done and what takes it back, as commands.
+  const steps = useRef<{ undo: Op; redo: Op }[]>([]);
+  const undone = useRef<{ undo: Op; redo: Op }[]>([]);
+  const [, setTick] = useState(0);
+  /** The items this page changed last: their words are fitted here (fit). */
+  const touched = useRef(new Set<string>());
+  const sendOp = async (op: Op) => {
+    for (const batch of batches(op.add ?? [])) await send.add(batch);
+    if (op.change?.length) await send.change(op.change);
+    if (op.remove?.length) await send.remove(op.remove);
+  };
+  /** Does `op`, as one step of undo unless `record` is off. */
+  function run(op: Op, record = true) {
+    if (!op.add?.length && !op.change?.length && !op.remove?.length) return;
+    if (record) {
+      steps.current.push({ undo: inverse(op, real), redo: op });
+      if (steps.current.length > 200) steps.current.shift();
+      undone.current = [];
+      setTick((n) => n + 1);
+    }
+    for (const id of [...(op.add ?? []), ...(op.change ?? [])].map((i) => i.id)) touched.current.add(id);
+    sendOp(op).catch((e: unknown) => flash(errorText(e)));
+  }
+  function undo(back: boolean) {
+    const step = (back ? steps : undone).current.pop();
+    if (!step) return;
+    (back ? undone : steps).current.push(step);
+    setTick((n) => n + 1);
+    const op = back ? step.undo : step.redo;
+    run(op, false);
+    // What it brought back or changed is picked, each once: a line that moved with what it is joined to is in the step twice.
+    setSel([...new Set([...(op.add ?? []), ...(op.change ?? [])].map((i) => i.id))]);
+  }
+  const top = () => items.at(-1)?.z ?? 0;
+  const full = (adding = 1) => {
+    if (items.length + adding <= MAX_ITEMS) return false;
+    flash(`A board keeps at most ${MAX_ITEMS} items. Remove some first.`);
+    return true;
+  };
+
+  // The view
+
+  const rect = () => root.current!.getBoundingClientRect();
+  const toBoard = (clientX: number, clientY: number, v = view): Pt => {
+    const r = rect();
+    return { x: (clientX - r.left - v.x) / v.k, y: (clientY - r.top - v.y) / v.k };
+  };
+  /** Zooms to `k`, the board point under `at` (in the window, from the board's corner) staying under it. */
+  const zoomAt = (k: number, at?: Pt) =>
+    setView((v) => {
+      const r = rect();
+      const p = at ?? { x: r.width / 2, y: r.height / 2 };
+      const next = clamp(k, K_MIN, K_MAX);
+      return { k: next, x: p.x - ((p.x - v.x) / v.k) * next, y: p.y - ((p.y - v.y) / v.k) * next };
+    });
+  /** Shows all of `boxes`, clear of the bars, no closer than `closest`; with none, the board's middle. */
+  function fit(boxes: Box[], closest = 2) {
+    const r = rect();
+    if (!boxes.length) return setView({ x: r.width / 2, y: r.height / 2, k: 1 });
+    const box = union(boxes);
+    const k = clamp(Math.min((r.width - 64) / Math.max(box.w, 1), (r.height - 152) / Math.max(box.h, 1)), K_MIN, closest);
+    setView({ k, x: r.width / 2 - (box.x + box.w / 2) * k, y: r.height / 2 - (box.y + box.h / 2) * k });
+  }
+  const boxes = (of: readonly Item[]) => of.map((item) => boundsOf(item, byId));
+  // A board opens on what is on it.
+  useLayoutEffect(() => fit(boxes(items), 1), []);
+
+  const onWheel = useEvent((e: WheelEvent) => {
+    e.preventDefault();
+    const r = rect();
+    // A pinch on a trackpad comes as a wheel with Ctrl held.
+    if (e.ctrlKey || e.metaKey || (wheelZooms && !e.shiftKey && Math.abs(e.deltaY) >= 4 && !e.deltaX)) zoomAt(view.k * Math.exp(-clamp(e.deltaY, -30, 30) * (e.ctrlKey ? 0.012 : 0.006)), { x: e.clientX - r.left, y: e.clientY - r.top });
+    else setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
+  });
+  // Safari's pinch on a trackpad is a gesture of its own.
+  const pinchFrom = useRef(1);
+  const onGesture = useEvent((e: Event) => {
+    e.preventDefault();
+    const g = e as Event & { scale: number; clientX: number; clientY: number };
+    if (e.type === "gesturestart") return void (pinchFrom.current = view.k);
+    const r = rect();
+    zoomAt(pinchFrom.current * g.scale, { x: g.clientX - r.left, y: g.clientY - r.top });
+  });
+  useEffect(() => {
+    const el = root.current!;
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("gesturestart", onGesture);
+    el.addEventListener("gesturechange", onGesture);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("gesturestart", onGesture);
+      el.removeEventListener("gesturechange", onGesture);
+    };
+  }, []);
+
+  // Picking
+
+  /** An item and those grouped with it. */
+  const unit = (item: Item) => (item.group ? items.filter((i) => i.group === item.group).map((i) => i.id) : [item.id]);
+  /** The item under a point of the window that a line can be joined to. */
+  const joinable = (clientX: number, clientY: number, but?: string) => {
+    for (const el of document.elementsFromPoint(clientX, clientY)) {
+      const id = el.closest<HTMLElement>("[data-id]")?.dataset.id;
+      const item = id && id !== but ? real.get(id) : undefined;
+      if (item && item.kind !== "line" && item.kind !== "pen") return item.id;
+    }
+    return undefined;
+  };
+  const snapped = (p: Pt, free: boolean): Pt => (settings.snap && !free ? { x: Math.round(p.x / settings.grid) * settings.grid, y: Math.round(p.y / settings.grid) * settings.grid } : p);
+
+  // Gestures
+
+  const pointers = useRef(new Map<number, Pt>());
+  const lastDown = useRef({ at: 0, x: 0, y: 0 });
+  /** Lets go of the gesture in hand without keeping what it did. */
+  function drop() {
+    gesture.current = undefined;
+    setPreview(undefined);
+    setDraft(undefined);
+    setFaint(undefined);
+    setBand(undefined);
+    setGuides([]);
+    setJoining(undefined);
+    setBusy(false);
+  }
+  const begin = (g: Gesture) => {
+    gesture.current = g;
+    // A press on an item is a move only once it moves: until then what is over the selection stays.
+    setBusy(g.kind !== "pan" && g.kind !== "band" && g.kind !== "move");
+  };
+
+  function onPointerDown(e: ReactPointerEvent) {
+    if (e.button > 1) return;
+    const target = e.target as Element;
+    if (editing) {
+      // A press in the words being written is the caret's; one anywhere else leaves them.
+      if (target.closest("[data-editing]")) return;
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+    e.preventDefault();
+    root.current!.focus({ preventScroll: true });
+    root.current!.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) {
+      // A second finger: whatever the first was doing, the two now pan and zoom.
+      drop();
+      const [a, b] = [...pointers.current.values()] as [Pt, Pt];
+      const r = rect();
+      return begin({ kind: "pinch", dist: Math.hypot(b.x - a.x, b.y - a.y) || 1, mid: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }, view });
+    }
+    if (pointers.current.size > 2) return;
+    const double = e.timeStamp - lastDown.current.at < 350 && Math.hypot(e.clientX - lastDown.current.x, e.clientY - lastDown.current.y) < 6;
+    lastDown.current = { at: double ? 0 : e.timeStamp, x: e.clientX, y: e.clientY };
+    const p = toBoard(e.clientX, e.clientY);
+    const pan = () => begin({ kind: "pan", from: { x: e.clientX, y: e.clientY }, view });
+    if (e.button === 1 || tool === "hand" || space || !canEdit) return pan();
+    const free = e.metaKey || e.ctrlKey;
+
+    if (tool === "select") {
+      const handle = target.closest<HTMLElement>("[data-handle]")?.dataset.handle;
+      const [one] = picked;
+      if (handle && one) {
+        if (handle === "rotate") {
+          const center = middle(union(boxes(picked)));
+          return begin({ kind: "rotate", origin: picked, center, angle: (Math.atan2(p.y - center.y, p.x - center.x) * 180) / Math.PI });
+        }
+        if (one.kind === "line" && picked.length === 1) {
+          const { a, b } = endsOf(one, byId);
+          return begin({ kind: "end", line: one, which: handle as "a" | "b", fixed: handle === "a" ? b : a });
+        }
+        if (picked.length === 1 && one.kind !== "line") return begin({ kind: "resize", handle, item: one });
+        return begin({ kind: "scale", handle, origin: picked, box: union(boxes(picked)) });
+      }
+      const id = target.closest<HTMLElement>("[data-id]")?.dataset.id;
+      const item = id ? real.get(id) : undefined;
+      if (!item) {
+        if (double) return addWords(p);
+        // A finger on the ground moves the board; a mouse draws a band around what to pick.
+        if (e.pointerType === "touch") return pan();
+        if (!e.shiftKey) setSel([]);
+        return begin({ kind: "band", start: p, kept: e.shiftKey ? sel : [] });
+      }
+      const ids = unit(item);
+      if (double && hasWords(item) && !item.lock) {
+        setSel([item.id]);
+        return setEditing(item.id);
+      }
+      if (e.shiftKey) return setSel(sel.includes(item.id) ? sel.filter((s) => !ids.includes(s)) : [...new Set([...sel, ...ids])]);
+      const already = sel.includes(item.id);
+      const moving = (already ? sel : ids).flatMap((s) => real.get(s) ?? []).filter((i) => !i.lock);
+      if (!already) setSel(ids);
+      if (!moving.length) return;
+      const still = new Set(moving.map((i) => i.id));
+      const r = rect();
+      const seen = { x: -view.x / view.k, y: -view.y / view.k, w: r.width / view.k, h: r.height / view.k };
+      return begin({
+        kind: "move",
+        start: p,
+        origin: moving,
+        box: union(boxes(moving)),
+        others: items.filter((i) => !still.has(i.id) && i.kind !== "line" && i.kind !== "pen").map((i) => boundsOf(i, byId)).filter((b) => touches(b, seen)),
+        moved: false,
+        only: already && sel.length > ids.length ? ids : undefined,
+      });
+    }
+    setSel([]);
+    if (tool === "eraser") return begin({ kind: "erase", ids: new Set() });
+    if (full()) return;
+    if (tool === "pen" || tool === "marker") {
+      const g: Gesture = { kind: "draw", id: newId(), points: [p], z: top() + 1 };
+      setDraft(strokeOf(g));
+      return begin(g);
+    }
+    begin({ kind: "make", id: newId(), start: snapped(p, free), from: tool === "line" || tool === "arrow" ? joinable(e.clientX, e.clientY) : undefined, z: top() + 1 });
+  }
+
+  /** The stroke a draw gesture has made so far: its points as parts of the box around them. */
+  function strokeOf(g: Extract<Gesture, { kind: "draw" }>): PenItem {
+    const box = around(g.points);
+    const w = Math.max(box.w, 1);
+    const h = Math.max(box.h, 1);
+    const marker = tool === "marker";
+    return {
+      id: g.id,
+      kind: "pen",
+      x: R(box.x),
+      y: R(box.y),
+      w: R(w),
+      h: R(h),
+      rot: 0,
+      z: g.z,
+      points: g.points.flatMap((p) => [Math.round(((p.x - box.x) / w) * 1e4) / 1e4, Math.round(((p.y - box.y) / h) * 1e4) / 1e4]),
+      color: marker ? look.markerColor : look.penColor,
+      sw: marker ? look.markerSize : look.penSize,
+      hl: marker,
+    };
+  }
+
+  /** What the tool in hand makes from `start` to `p`: with `tap`, its usual size where it was pressed. */
+  function made(g: Extract<Gesture, { kind: "make" }>, p: Pt, e: { shiftKey: boolean; clientX: number; clientY: number }, tap: boolean): Item | undefined {
+    const base = { id: g.id, rot: 0, z: g.z };
+    const words = { text: "", font: look.font, bold: false, italic: false, color: "auto" as const };
+    if (tool === "line" || tool === "arrow") {
+      if (tap) return undefined;
+      let { x, y } = p;
+      if (e.shiftKey) {
+        // Shift keeps it to eighths of a turn.
+        const a = Math.round(Math.atan2(y - g.start.y, x - g.start.x) / (Math.PI / 4)) * (Math.PI / 4);
+        const len = Math.hypot(x - g.start.x, y - g.start.y);
+        x = g.start.x + Math.cos(a) * len;
+        y = g.start.y + Math.sin(a) * len;
+      }
+      const to = joinable(e.clientX, e.clientY, g.from);
+      return { ...base, kind: "line", x: R(g.start.x), y: R(g.start.y), w: R(x - g.start.x), h: R(y - g.start.y), ...(g.from ? { from: g.from } : {}), ...(to ? { to } : {}), route: look.lineRoute, start: "none", end: tool === "arrow" ? (look.lineEnd === "none" ? "arrow" : look.lineEnd) : "none", color: look.lineColor, sw: look.strokeSize, dash: "solid" };
+    }
+    const usual = tool === "note" ? { w: 200, h: 200 } : tool === "text" ? { w: 240, h: Math.round(look.textSize * 1.4) + 8 } : { w: 160, h: 120 };
+    let box: Box;
+    if (tap) box = tool === "text" ? { x: g.start.x, y: g.start.y - usual.h / 2, ...usual } : { x: g.start.x - usual.w / 2, y: g.start.y - usual.h / 2, ...usual };
+    else {
+      let w = p.x - g.start.x;
+      let h = p.y - g.start.y;
+      // Shift keeps it as wide as it is tall.
+      if (e.shiftKey) {
+        const side = Math.max(Math.abs(w), Math.abs(h));
+        w = side * (Math.sign(w) || 1);
+        h = side * (Math.sign(h) || 1);
+      }
+      box = { x: Math.min(g.start.x, g.start.x + w), y: Math.min(g.start.y, g.start.y + h), w: Math.max(Math.abs(w), 8), h: tool === "text" ? usual.h : Math.max(Math.abs(h), 8) };
+    }
+    const at = { x: R(box.x), y: R(box.y), w: R(box.w), h: R(box.h) };
+    if (tool === "note") return { ...base, ...at, ...words, kind: "note", size: 16, align: "left", fill: look.noteFill };
+    if (tool === "text") return { ...base, ...at, ...words, kind: "text", size: look.textSize, align: "left" };
+    return { ...base, ...at, ...words, kind: "shape", size: 16, align: "center", shape, fill: look.fill, stroke: look.stroke, sw: look.strokeSize, dash: "solid" };
+  }
+
+  function onPointerMove(e: ReactPointerEvent) {
+    const g = gesture.current;
+    if (!g || !pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = toBoard(e.clientX, e.clientY);
+    const free = e.metaKey || e.ctrlKey;
+    if (g.kind === "pan") return setView({ ...g.view, x: g.view.x + e.clientX - g.from.x, y: g.view.y + e.clientY - g.from.y });
+    if (g.kind === "pinch") {
+      const [a, b] = [...pointers.current.values()] as [Pt, Pt];
+      if (!b) return;
+      const r = rect();
+      const k = clamp((g.view.k * Math.hypot(b.x - a.x, b.y - a.y)) / g.dist, K_MIN, K_MAX);
+      const mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+      return setView({ k, x: mid.x - ((g.mid.x - g.view.x) / g.view.k) * k, y: mid.y - ((g.mid.y - g.view.y) / g.view.k) * k });
+    }
+    if (g.kind === "band") {
+      const box = around([g.start, p]);
+      setBand(box);
+      const found = items.filter((item) => !item.lock && touches(boundsOf(item, byId), box)).flatMap(unit);
+      return setSel([...new Set([...g.kept, ...found])]);
+    }
+    if (g.kind === "draw") {
+      const last = g.points.at(-1)!;
+      if (Math.hypot(p.x - last.x, p.y - last.y) * view.k < 1.5) return;
+      g.points.push(p);
+      // A stroke at its most points loses every other one, so a long stroke keeps its whole path.
+      if (g.points.length * 2 > MAX_POINTS) g.points = g.points.filter((_, i) => i % 2 === 0 || i === g.points.length - 1);
+      return setDraft(strokeOf(g));
+    }
+    if (g.kind === "erase") {
+      for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+        const id = el.closest<HTMLElement>("[data-kind='pen']")?.dataset.id;
+        if (id && !real.get(id)?.lock) g.ids.add(id);
+      }
+      return setFaint(new Set(g.ids));
+    }
+    if (g.kind === "make") {
+      if (Math.hypot(p.x - g.start.x, p.y - g.start.y) * view.k < 4) return setDraft(undefined);
+      const item = made(g, tool === "line" || tool === "arrow" ? p : snapped(p, free), e, false);
+      setJoining(item?.kind === "line" ? item.to : undefined);
+      return setDraft(item);
+    }
+    if (g.kind === "move") {
+      let dx = p.x - g.start.x;
+      let dy = p.y - g.start.y;
+      if (!g.moved && Math.hypot(dx, dy) * view.k < 3) return;
+      g.moved = true;
+      setBusy(true);
+      // Shift keeps it level or upright.
+      const level = e.shiftKey && Math.abs(dx) >= Math.abs(dy);
+      const plumb = e.shiftKey && !level;
+      if (level) dy = 0;
+      if (plumb) dx = 0;
+      let lines: Guide[] = [];
+      if (!free) {
+        const near = snap({ ...g.box, x: g.box.x + dx, y: g.box.y + dy }, g.others, { near: 6 / view.k, grid: settings.snap ? settings.grid : undefined, guides: settings.guides });
+        if (!plumb) dx += near.dx;
+        if (!level) dy += near.dy;
+        lines = near.lines.filter((l) => (l.x !== undefined ? !plumb : !level));
+      }
+      setGuides(lines);
+      return setPreview(new Map(g.origin.map((o) => [o.id, { id: o.id, x: R(o.x + dx), y: R(o.y + dy) }])));
+    }
+    if (g.kind === "resize") {
+      const it = g.item;
+      const c = middle(it);
+      // In the item's own frame, where it is upright.
+      const q = it.rot ? turn(p, c, -it.rot) : snapped(p, free);
+      const least = it.kind === "text" ? 24 : 8;
+      let { x, y } = it;
+      let x2 = it.x + it.w;
+      let y2 = it.y + it.h;
+      if (g.handle.includes("w")) x = Math.min(q.x, x2 - least);
+      if (g.handle.includes("e")) x2 = Math.max(q.x, x + least);
+      if (g.handle.includes("n")) y = Math.min(q.y, y2 - least);
+      if (g.handle.includes("s")) y2 = Math.max(q.y, y + least);
+      let w = x2 - x;
+      let h = y2 - y;
+      // A picture keeps its proportions unless Shift is held; anything else takes them on with it.
+      if (g.handle.length === 2 && (it.kind === "image") !== e.shiftKey) {
+        const ratio = it.w / it.h;
+        if (w / h > ratio) h = w / ratio;
+        else w = h * ratio;
+        if (g.handle.includes("w")) x = x2 - w;
+        if (g.handle.includes("n")) y = y2 - h;
+      }
+      const at = turn({ x: x + w / 2, y: y + h / 2 }, c, it.rot);
+      return setPreview(new Map([[it.id, { id: it.id, x: R(at.x - w / 2), y: R(at.y - h / 2), w: R(w), h: R(h) }]]));
+    }
+    if (g.kind === "scale") {
+      // From the corner across from the one in hand, all by the same measure.
+      const ax = g.handle.includes("w") ? g.box.x + g.box.w : g.box.x;
+      const ay = g.handle.includes("n") ? g.box.y + g.box.h : g.box.y;
+      const s = Math.max(0.05, Math.abs(p.x - ax) / Math.max(g.box.w, 1), Math.abs(p.y - ay) / Math.max(g.box.h, 1));
+      return setPreview(
+        new Map(
+          g.origin.map((o): [string, Patch] => {
+            if (o.kind === "line") return [o.id, { id: o.id, x: R(ax + (o.x - ax) * s), y: R(ay + (o.y - ay) * s), w: R(o.w * s), h: R(o.h * s) }];
+            const c = middle(o);
+            const w = Math.max(o.w * s, 1);
+            const h = Math.max(o.h * s, 1);
+            return [o.id, { id: o.id, x: R(ax + (c.x - ax) * s - w / 2), y: R(ay + (c.y - ay) * s - h / 2), w: R(w), h: R(h), ...(hasWords(o) ? { size: clamp(Math.round((o as { size: number }).size * s), 6, 400) } : {}) }];
+          }),
+        ),
+      );
+    }
+    if (g.kind === "rotate") {
+      let by = (Math.atan2(p.y - g.center.y, p.x - g.center.x) * 180) / Math.PI - g.angle;
+      const [one] = g.origin;
+      // Shift turns by steps of 15 degrees: one item to them, several by them.
+      if (e.shiftKey) by = g.origin.length === 1 && one!.kind !== "line" ? Math.round((one!.rot + by) / 15) * 15 - one!.rot : Math.round(by / 15) * 15;
+      return setPreview(
+        new Map(
+          g.origin.map((o): [string, Patch] => {
+            if (o.kind === "line") {
+              const a = turn({ x: o.x, y: o.y }, g.center, by);
+              const b = turn({ x: o.x + o.w, y: o.y + o.h }, g.center, by);
+              return [o.id, { id: o.id, x: R(a.x), y: R(a.y), w: R(b.x - a.x), h: R(b.y - a.y) }];
+            }
+            const c = turn(middle(o), g.center, by);
+            return [o.id, { id: o.id, x: R(c.x - o.w / 2), y: R(c.y - o.h / 2), rot: upright(o.rot + by) }];
+          }),
+        ),
+      );
+    }
+    // A line's end: free where it is put, or joined to the item under it.
+    const to = joinable(e.clientX, e.clientY, g.line.id);
+    setJoining(to);
+    let q = to ? p : snapped(p, free);
+    if (e.shiftKey && !to) {
+      const a = Math.round(Math.atan2(q.y - g.fixed.y, q.x - g.fixed.x) / (Math.PI / 4)) * (Math.PI / 4);
+      const len = Math.hypot(q.x - g.fixed.x, q.y - g.fixed.y);
+      q = { x: g.fixed.x + Math.cos(a) * len, y: g.fixed.y + Math.sin(a) * len };
+    }
+    const patch = g.which === "a" ? { x: R(q.x), y: R(q.y), w: R(g.fixed.x - q.x), h: R(g.fixed.y - q.y), from: to ?? null } : { x: R(g.fixed.x), y: R(g.fixed.y), w: R(q.x - g.fixed.x), h: R(q.y - g.fixed.y), to: to ?? null };
+    setPreview(new Map([[g.line.id, { id: g.line.id, ...patch }]]));
+  }
+
+  function onPointerUp(e: ReactPointerEvent) {
+    if (!pointers.current.delete(e.pointerId)) return;
+    const g = gesture.current;
+    if (!g) return;
+    gesture.current = undefined;
+    setBand(undefined);
+    setGuides([]);
+    setJoining(undefined);
+    setBusy(false);
+    if (g.kind === "pinch") {
+      // The finger that stays goes on panning.
+      const [left] = [...pointers.current.values()];
+      if (left) begin({ kind: "pan", from: left, view });
+      return;
+    }
+    if (e.type === "pointercancel") return drop();
+    if (g.kind === "move") {
+      if (g.moved && preview) run(settle({ change: [...preview.values()] }, items, real));
+      else if (g.only) setSel(g.only);
+      return;
+    }
+    if (g.kind === "resize" || g.kind === "scale" || g.kind === "rotate" || g.kind === "end") {
+      if (preview) run(settle({ change: [...preview.values()] }, items, real));
+      return;
+    }
+    if (g.kind === "draw") return run({ add: [strokeOf(g)] });
+    if (g.kind === "erase") return run(settle({ remove: [...g.ids] }, items, real));
+    if (g.kind === "make") {
+      const item = draft ?? made(g, g.start, e, true);
+      if (!item) return setDraft(undefined);
+      setDraft(item);
+      run({ add: [item] });
+      setSel([item.id]);
+      setTool("select");
+      if (item.kind === "text" || item.kind === "note") setEditing(item.id);
+    }
+  }
+
+  // Words
+
+  /** Puts words on the board at `p`, ready to be written. */
+  function addWords(p: Pt) {
+    if (full()) return;
+    const item: Item = { id: newId(), kind: "text", x: R(p.x), y: R(p.y - look.textSize * 0.7 - 4), w: 240, h: Math.round(look.textSize * 1.4) + 8, rot: 0, z: top() + 1, text: "", size: look.textSize, font: look.font, bold: false, italic: false, align: "left", color: "auto" };
+    setDraft(item);
+    run({ add: [item] });
+    setSel([item.id]);
+    setEditing(item.id);
+  }
+  /** What was written in an item, as the caret leaves it: text left with no words goes. */
+  const onText = useEvent((id: string, text: string, need: number) => {
+    setEditing(undefined);
+    root.current?.focus({ preventScroll: true });
+    const item = real.get(id);
+    if (!item || !hasWords(item)) return;
+    if (item.kind === "text" && !text.trim()) return run({ remove: [id] }, !!item.text);
+    const h = item.kind === "text" ? need : item.kind === "note" ? Math.max(item.h, need) : item.h;
+    if (text !== (item as { text: string }).text || h !== item.h) run({ change: [{ id, ...(text !== (item as { text: string }).text ? { text } : {}), ...(h !== item.h ? { h } : {}) }] });
+  });
+  /**
+   * An item's words came to another height than it has: a text is as tall as its words, a note at least. It grows on
+   * any page that can write, and comes down only on the one that changed it, so two pages that measure a pixel apart
+   * never take turns.
+   */
+  const onFit = useEvent((item: Item, need: number) => {
+    if (!canEdit || gesture.current || preview || !real.has(item.id)) return;
+    if (Math.abs(need - item.h) < 1) return;
+    if (need > item.h || (item.kind === "text" && touched.current.has(item.id))) send.change([{ id: item.id, h: need }]).catch(() => {});
+  });
+
+  // What is done to the selection
+
+  const loose = picked.filter((i) => !i.lock);
+  const actions: Actions = {
+    set(fields, kinds) {
+      run(settle({ change: loose.filter((i) => !kinds || kinds.includes(i.kind)).map((i) => ({ id: i.id, ...fields })) }, items, real));
+    },
+    order: (to) => run({ change: restack(picked, items, to) }),
+    align: (edge) => run(settle({ change: align(loose, byId, edge) }, items, real)),
+    distribute: (way) => run(settle({ change: distribute(loose, byId, way) }, items, real)),
+    group(on) {
+      const group = on ? newId() : null;
+      run({ change: picked.map((i) => ({ id: i.id, group })) });
+    },
+    lock: (on) => run({ change: picked.map((i) => ({ id: i.id, lock: on ? true : null })) }),
+    duplicate: () => paste(picked, 24),
+    remove() {
+      run(settle({ remove: loose.map((i) => i.id) }, items, real));
+      setSel(picked.filter((i) => i.lock).map((i) => i.id));
+    },
+  };
+
+  /** Puts copies of `of` on the board, `by` down and right of where they were, and picks them. */
+  function paste(of: readonly Item[], by: number) {
+    if (!of.length || full(of.length)) return;
+    const made = copies(of, byId, by, by, top());
+    run({ add: made });
+    setSel(made.map((i) => i.id));
+  }
+  /** What was copied, and how many times it was pasted since: each lands a step further. */
+  const clip = useRef<{ items: Item[]; times: number }>(undefined);
+  const onCopy = useEvent((e: ClipboardEvent) => {
+    if (elsewhere(e.target) || !picked.length) return;
+    e.preventDefault();
+    // Lines joined to what isn't copied let go; the copy's ids are its own, so pasting twice makes two sets.
+    clip.current = { items: copies(picked, byId, 0, 0, 0), times: 0 };
+    e.clipboardData?.setData("text/plain", picked.flatMap((i) => (hasWords(i) ? [(i as { text: string }).text] : [])).join("\n"));
+    if (e.type === "cut" && canEdit) actions.remove();
+  });
+  const onPaste = useEvent((e: ClipboardEvent) => {
+    if (elsewhere(e.target) || !canEdit) return;
+    e.preventDefault();
+    const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+    const r = rect();
+    const at = toBoard(r.left + r.width / 2, r.top + r.height / 2);
+    if (files.length) return void addPictures(files, at);
+    const text = e.clipboardData?.getData("text/plain") ?? "";
+    const mine = clip.current;
+    if (mine && (!text || text === mine.items.flatMap((i) => (hasWords(i) ? [(i as { text: string }).text] : [])).join("\n"))) return paste(mine.items, 24 * ++mine.times);
+    if (!text.trim() || full()) return;
+    const item: Item = { id: newId(), kind: "text", x: R(at.x - 120), y: R(at.y), w: 240, h: 28, rot: 0, z: top() + 1, text: text.slice(0, 4000), size: look.textSize, font: look.font, bold: false, italic: false, align: "left", color: "auto" };
+    run({ add: [item] });
+    setSel([item.id]);
+  });
+
+  /** Puts pictures on the board around `at`, each shown no wider than 480. */
+  async function addPictures(files: Blob[], at: Pt) {
+    if (full(files.length)) return;
+    let n = 0;
+    for (const file of files) {
+      try {
+        const picture = await pictureOf(file);
+        const id = newId();
+        await keepPicture(id, picture.data);
+        const k = Math.min(1, 480 / picture.w, 480 / picture.h);
+        const w = Math.max(8, R(picture.w * k));
+        const h = Math.max(8, R(picture.h * k));
+        const item: Item = { id: newId(), kind: "image", image: id, x: R(at.x - w / 2 + n * 24), y: R(at.y - h / 2 + n * 24), w, h, rot: 0, z: top() + 1 + n };
+        n++;
+        run({ add: [item] });
+        setSel([item.id]);
+      } catch (e) {
+        flash(errorText(e));
+      }
+    }
+    setTool("select");
+  }
+  const chooser = useRef<HTMLInputElement>(null);
+
+  // The keyboard
+
+  const onKeyDown = useEvent((e: KeyboardEvent) => {
+    if (e.key === " " && !elsewhere(e.target)) {
+      e.preventDefault();
+      return setSpace(true);
+    }
+    if (elsewhere(e.target) || e.isComposing) return;
+    const mod = e.metaKey || e.ctrlKey;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const done = () => e.preventDefault();
+    if (e.shiftKey && !mod && e.code === "Digit1") return done(), fit(boxes(items));
+    if (e.shiftKey && !mod && e.code === "Digit2") return done(), picked.length && fit(boxes(picked));
+    if (e.shiftKey && !mod && e.code === "Digit0") return done(), zoomAt(1);
+    if (!mod && (key === "=" || key === "+")) return done(), zoomAt(view.k * 1.25);
+    if (!mod && key === "-") return done(), zoomAt(view.k / 1.25);
+    if (mod && key === "a") return done(), setSel(items.filter((i) => !i.lock).map((i) => i.id));
+    if (key === "Escape") return gesture.current ? drop() : sel.length ? setSel([]) : setTool("select");
+    if (!canEdit) return;
+    if (mod && key === "z") return done(), undo(!e.shiftKey);
+    if (mod && key === "y") return done(), undo(false);
+    if (mod && key === "d") return done(), actions.duplicate();
+    if (mod && key === "g") return done(), picked.length > 1 || e.shiftKey ? actions.group(!e.shiftKey) : undefined;
+    if (mod) return;
+    const tools: Record<string, Tool> = { v: "select", h: "hand", p: "pen", m: "marker", e: "eraser", l: "line", a: "arrow", t: "text", n: "note" };
+    if (tools[key]) return setTool(tools[key]);
+    if (key === "r" || key === "o") return setShape(key === "r" ? "rect" : "ellipse"), setTool("shape");
+    if (!picked.length) return;
+    if (key === "Backspace" || key === "Delete") return done(), actions.remove();
+    if (key === "Enter" && picked.length === 1 && hasWords(picked[0]!) && !picked[0]!.lock) return done(), setEditing(picked[0]!.id);
+    if (key === "]") return actions.order(e.shiftKey ? "front" : "forward");
+    if (key === "[") return actions.order(e.shiftKey ? "back" : "backward");
+    if (key === "}") return actions.order("front");
+    if (key === "{") return actions.order("back");
+    const step = e.shiftKey ? (settings.snap ? settings.grid : 10) : 1;
+    const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[key];
+    if (by) return done(), run(settle({ change: loose.map((i) => ({ id: i.id, x: R(i.x + by[0]!), y: R(i.y + by[1]!) })) }, items, real));
+  });
+  useEffect(() => {
+    const up = (e: KeyboardEvent) => e.key === " " && setSpace(false);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", up);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCopy);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", up);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCopy);
+      document.removeEventListener("paste", onPaste);
+    };
+  }, []);
+
+  // The ground's pattern keeps to the board: its step doubles while it would be too fine to see.
+  let step = settings.grid * view.k;
+  while (step < 14) step *= 2;
+  const menu = (
+    <>
+      <Row shortcut="mod+a" onSelect={() => setSel(items.filter((i) => !i.lock).map((i) => i.id))} disabled={!items.length}>
+        Select all
+      </Row>
+      <Row shortcut="shift+1" onSelect={() => fit(boxes(items))}>
+        Zoom to fit
+      </Row>
+      <Row shortcut="shift+0" onSelect={() => zoomAt(1)}>
+        Zoom to 100%
+      </Row>
+      <Line />
+      <Row icon={Settings01Icon} onSelect={() => setPanel(true)}>
+        Settings
+      </Row>
+    </>
+  );
+  const pointer = space || tool === "hand" || !canEdit ? "hand" : tool === "select" ? "select" : tool === "eraser" ? "eraser" : "cross";
+
+  return (
+    <>
+      <div
+        ref={root}
+        className="cv"
+        data-refocus
+        data-bg={settings.bg}
+        data-pointer={pointer}
+        data-held={gesture.current?.kind === "pan" || undefined}
+        tabIndex={-1}
+        style={{ backgroundSize: `${step}px ${step}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onContextMenu={(e) => e.preventDefault()}
+        onDragOver={(e) => canEdit && e.preventDefault()}
+        onDrop={(e) => {
+          if (!canEdit) return;
+          e.preventDefault();
+          void addPictures([...e.dataTransfer.files].filter((f) => f.type.startsWith("image/")), toBoard(e.clientX, e.clientY));
+        }}
+      >
+        <div className="cv-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
+          <World items={shown} byId={byId} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} />
+        </div>
+        <Overlay view={view} picked={editing ? [] : picked} byId={byId} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining ? byId.get(joining) : undefined} quiet={busy} />
+      </div>
+      {!items.length && !draft && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
+
+      <header className="bar">
+        <div className="bar-side">
+          {narrow ? (
+            <div className="pill">
+              <Menu label="Canvas" width={220} trigger={<IconButton icon={CanvasIcon} label="Canvas" />}>
+                {menu}
+              </Menu>
+            </div>
+          ) : (
+            <Menu label="Canvas" width={220} trigger={<button type="button" className="pill is-words"><Icon name={CanvasIcon} /><span>Canvas</span></button>}>
+              {menu}
+            </Menu>
+          )}
+          {canEdit && (
+            <div className="pill">
+              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!steps.current.length} onClick={() => undo(true)} />
+              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!undone.current.length} onClick={() => undo(false)} />
+            </div>
+          )}
+        </div>
+        <div className="bar-side">
+          {!canEdit && (
+            <p className="pill is-words">
+              <span>View only</span>
+            </p>
+          )}
+          {!narrow && (
+            <div className="pill">
+              <IconButton icon={MinusSignIcon} label="Zoom out" shortcut="-" disabled={view.k <= K_MIN} onClick={() => zoomAt(view.k / 1.25)} />
+              <Menu label="Zoom" align="center" width={200} tip="Zoom" trigger={<button type="button" className="tb cv-zoom">{Math.round(view.k * 100)}%</button>}>
+                <Row shortcut="shift+1" onSelect={() => fit(boxes(items))}>
+                  Zoom to fit
+                </Row>
+                <Row shortcut="shift+2" disabled={!picked.length} onSelect={() => fit(boxes(picked))}>
+                  Zoom to selection
+                </Row>
+                <Line />
+                {[0.5, 1, 2, 4].map((k) => (
+                  <Row key={k} checked={Math.abs(view.k - k) < 0.005} shortcut={k === 1 ? "shift+0" : undefined} onSelect={() => zoomAt(k)}>
+                    {k * 100}%
+                  </Row>
+                ))}
+              </Menu>
+              <IconButton icon={Add01Icon} label="Zoom in" shortcut="=" disabled={view.k >= K_MAX} onClick={() => zoomAt(view.k * 1.25)} />
+            </div>
+          )}
+          <div className="pill">
+            <IconButton icon={Settings01Icon} label="Settings" on={panel} onClick={() => setPanel(!panel)} />
+          </div>
+          {onShare &&
+            (narrow ? (
+              <div className="pill">
+                <IconButton icon={Share08Icon} label="Share" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))} />
+              </div>
+            ) : (
+              <Tip label="Share">
+                <button type="button" className="pill is-words" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))}>
+                  <Icon name={Share08Icon} />
+                  <span>Share</span>
+                </button>
+              </Tip>
+            ))}
+        </div>
+      </header>
+
+      {canEdit && !busy && !!picked.length && tool === "select" && <StyleBar picked={picked} box={union(boxes(picked))} view={view} narrow={narrow} actions={actions} onEdit={picked.length === 1 && hasWords(picked[0]!) && !picked[0]!.lock && !editing ? () => setEditing(picked[0]!.id) : undefined} />}
+      {canEdit && <Toolbar tool={tool} shape={shape} look={look} narrow={narrow} onTool={setTool} onShape={(s) => (setShape(s), setTool("shape"))} onLook={(fields) => setOwn((o) => ({ ...o, ...fields }))} onPicture={() => chooser.current?.click()} />}
+      {canEdit && (
+        <input
+          ref={chooser}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            const r = rect();
+            void addPictures([...(e.target.files ?? [])], toBoard(r.left + r.width / 2, r.top + r.height / 2));
+            e.target.value = "";
+          }}
+        />
+      )}
+      {panel && (
+        <SettingsPanel
+          settings={settings}
+          canEdit={canEdit}
+          wheelZooms={wheelZooms}
+          onWheelZooms={(on) => {
+            setWheelZooms(on);
+            localStorage.setItem(WHEEL, on ? "1" : "0");
+          }}
+          onSet={(fields) => {
+            // What this person's tools had of their own gives way to what the board is now told.
+            setOwn((o) => Object.fromEntries(Object.entries(o).filter(([key]) => !(key in fields))));
+            send.settings(fields).catch((e: unknown) => flash(errorText(e)));
+          }}
+          count={items.length}
+          onClear={() => setClearing(true)}
+          onClose={() => setPanel(false)}
+        />
+      )}
+      <Confirm
+        open={clearing}
+        onOpenChange={setClearing}
+        title="Clear the board?"
+        action="Clear"
+        onAction={() => {
+          run({ remove: items.map((i) => i.id) });
+          setSel([]);
+        }}
+      >
+        Everything on it goes, for everyone on the board. Undo brings it back while this page stays open.
+      </Confirm>
+      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+    </>
+  );
+}

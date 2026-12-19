@@ -1,0 +1,25 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/did/v1",
+    "https://w3id.org/security/multikey/v1"
+  ],
+  "id": "did:web:appos.assistant-ui.workers.dev:apps:canvas",
+  "verificationMethod": [
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:canvas#alto",
+      "type": "Multikey",
+      "controller": "did:web:appos.assistant-ui.workers.dev:apps:canvas",
+      "publicKeyMultibase": "z82Lkx4u94xaDSriZ4ixz9hvytMsNwSNf6yJ5KNvRnwLmiNdJVCni1uvWfRnChStsgb3wAr"
+    }
+  ],
+  "assertionMethod": [
+    "did:web:appos.assistant-ui.workers.dev:apps:canvas#alto"
+  ],
+  "service": [
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:canvas#updates",
+      "type": "AltoUpdates",
+      "serviceEndpoint": "https://appos.assistant-ui.workers.dev/apps/canvas/updates.json"
+    }
+  ]
+}

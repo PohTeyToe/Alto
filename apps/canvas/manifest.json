@@ -1,0 +1,31 @@
+{
+  "name": "Canvas",
+  "short_name": "Canvas",
+  "description": "Boards without edges. Draw, write, drop in shapes, stickies and pictures, and connect them, live for everyone on the board and for their agents.",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "alto": {
+    "apis": [
+      "files"
+    ],
+    "did": "did:web:appos.assistant-ui.workers.dev:apps:canvas",
+    "movesIn": true,
+    "extension": "canvas",
+    "update": "https://appos.assistant-ui.workers.dev/apps/canvas/updates.json",
+    "home": true,
+    "actors": {
+      "Canvas": {
+        "main": "backend.js"
+      }
+    },
+    "mcp": true,
+    "mcpListing": "mcp.json"
+  }
+}
