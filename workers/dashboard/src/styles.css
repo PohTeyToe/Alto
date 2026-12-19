@@ -1489,9 +1489,8 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   visibility: visible;
 }
 
-/* Home with no apps: in the middle of the ground above the dock, a title, a line and the way to Developer. */
-/* In the middle of the pane, over it, whatever the grid above takes: only its buttons take a press, so the ground
-   under it is still Home's (a right-click, the band). */
+/* Home with no apps: a title, a line and the way to Developer, in the middle of the whole pane, over it, whatever the
+   grid above takes. Only its buttons take a press, so the ground under it is still Home's (a right-click, the band). */
 .home-empty {
   position: absolute;
   inset: 0;

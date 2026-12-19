@@ -76,6 +76,8 @@ clipboard, and a request is at most 1 MB. A model call is `alto.LanguageModel`, 
 `packages/ui` as a module of its own (`alto-ui/find`, `alto-ui/ago`, `alto-ui/files`), imported by both, never
 copied: two copies of a rule drift. Before storing something that can be worked out (an origin, a key, a label), check
 whether code in the same change already works it out from what is stored: keep the inputs, and compute the rest.
+When a change makes a rule do something else, rewrite the comment that says what it does; never add a second comment
+beside the old one.
 
 ## 4. Look at it
 
