@@ -407,9 +407,12 @@ export function Dashboard() {
     description: a.description,
   });
 
+  // The apps Home shows: every one here but those being removed (useRemovals), which go at once. Every icon built from
+  // the apps starts from these.
+  const homeApps = [...(apps?.values() ?? [])].filter((a) => !removing.has(a.id));
   // The Files app is one of the shell's own icons, not one of the apps: the one here, or for the App Store's members
   // the store's, which the first click adds.
-  const filesApp = [...(apps?.values() ?? [])].find((a) => isFilesApp(a.bundleId));
+  const filesApp = homeApps.find((a) => isFilesApp(a.bundleId));
   // The store's catalog, for the icons Home has of the store's while there is no copy here (Files, and the dock's Browse
   // and Alto examples), and for the header's Store button.
   // The set Home shows (Library in Home's bar, the header's Store), which takes it over while there is one: the store's only
@@ -430,7 +433,7 @@ export function Dashboard() {
   const storeFiles = storeFilesApp(catalog ?? []);
 
   // Every icon on Home by its key: an app's id, or one of the shell's own (SHELL_KEYS).
-  const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp && !removing.has(a.id));
+  const shown = homeApps.filter((a) => a !== filesApp);
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
   /** The app an icon is, by its key: never the key itself, which for the Files app is "files". */
   const appOf = (key: string) => {
@@ -516,7 +519,7 @@ export function Dashboard() {
   // The App Store's apps, for its members (the header's Store button): a press opens the one here, or adds it first.
   const inStore: AppsItem[] =
     showStore && catalog
-      ? storeList(catalog, apps?.values() ?? [], "", true)
+      ? storeList(catalog, homeApps, "", true)
           .items.filter((item) => !(showLibrary && item.added))
           .map(({ app: c, open }) => ({ key: `store:${c.id}`, name: c.name, icon: c.icon, appKey: c.id, open }))
       : [];
