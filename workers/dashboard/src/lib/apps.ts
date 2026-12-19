@@ -627,7 +627,8 @@ function sortApps<T extends Pick<AppSummary, "id" | "addedAt">>(
 const ORDER_KEY = "home-order";
 
 const DOCK_KEY = "home-dock";
-const NO_DRAW_KEY = "home-no-draw";
+/** Named for Draw, which an empty Home started with before Stickies: one removed then stays removed. */
+const NO_STARTER_KEY = "home-no-draw";
 
 /**
  * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: pages/Dashboard.tsx SHELL_KEYS,
@@ -638,19 +639,19 @@ const NO_DRAW_KEY = "home-no-draw";
 export interface SavedHome {
   order: string[];
   dock?: string[];
-  /** The person removed the Draw that an empty Home starts with. */
-  noDraw?: boolean;
+  /** The person removed the app that an empty Home starts with (Stickies). */
+  noStarter?: boolean;
 }
 
 export async function getHomeLayout(): Promise<SavedHome> {
   const meta = (await transaction(META, "readonly")).objectStore(META);
-  const [order, dock, noDraw] = await Promise.all([req(meta.get(ORDER_KEY)), req(meta.get(DOCK_KEY)), req(meta.get(NO_DRAW_KEY))]);
-  return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}), ...(noDraw ? { noDraw: true } : {}) };
+  const [order, dock, noStarter] = await Promise.all([req(meta.get(ORDER_KEY)), req(meta.get(DOCK_KEY)), req(meta.get(NO_STARTER_KEY))]);
+  return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}), ...(noStarter ? { noStarter: true } : {}) };
 }
 
-/** Removes the Draw that an empty Home starts with, for good. */
-export async function removeHomeDraw(): Promise<void> {
-  await committed((await store("readwrite", META)).put(true, NO_DRAW_KEY));
+/** Removes the app that an empty Home starts with, for good. */
+export async function removeHomeStarter(): Promise<void> {
+  await committed((await store("readwrite", META)).put(true, NO_STARTER_KEY));
   notifyAppsChanged();
 }
 

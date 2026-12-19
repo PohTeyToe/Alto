@@ -24,12 +24,12 @@ import { useIsMobile } from "../components/Panels";
 import { AppIcon } from "../components/AppIcon";
 import { openApp } from "../lib/files";
 import { getTabInfo, openTab, useTabInfoVersion, useTabs } from "../lib/tabs";
-import { downloadApp, getApp, getHomeLayout, listApps, removeHomeDraw, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
+import { downloadApp, getApp, getHomeLayout, listApps, removeHomeStarter, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { useForkFlow } from "../components/ForkFlow";
 import { catalogEntry, loadCatalog, loadUnpublished, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
-import { BASELINE_ENTRY, DRAW_ENTRY } from "../lib/public-apps";
+import { STICKIES_ENTRY } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { BROWSE_APP_DID, isFilesApp } from "../lib/files-app";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
@@ -56,7 +56,7 @@ import { AltoFace } from "../components/AltoFace";
 import { toggleChat } from "../components/Sidebar";
 
 /** A menu at a point: Add's, from the ground; an app's, from its icon. */
-type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "draw"; x: number; y: number } | { kind: "app"; appId: string; x: number; y: number };
+type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "starter"; x: number; y: number } | { kind: "app"; appId: string; x: number; y: number };
 
 type Sheet =
   | { kind: "info"; appId: string }
@@ -72,32 +72,31 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 /** The most the dock holds before Trash: its own icons and three more. On a phone its icons shrink to fit (styles.css .dock). */
 const DOCK_MAX = 7;
 /**
- * What the dock starts with, in this order: the App Store, two of the store's apps, Browse and Alto examples, and
- * Baseline, which is for everyone. Trash is after them, always: at the dock's end, past a line, and no drag moves it
- * (it is not in the layout). Agents starts among Home's; the shell's other icons are the library's (TUCKED).
+ * What the dock starts with, in this order: the App Store, and two of the store's apps, Browse and Alto examples.
+ * Trash is after them, always: at the dock's end, past a line, and no drag moves it (it is not in the layout). Agents
+ * starts among Home's; the shell's other icons are the library's (TUCKED).
  */
-const DOCKED = [STORE_ID, "browse", "examples", "baseline"];
+const DOCKED = [STORE_ID, "browse", "examples"];
 /**
- * What Home leaves to the library (the View menu's Library), whoever is signed in and wherever it runs: the Draw a
- * Home with no apps has, the Files app, Developer and Settings. A place an older layout saved for one is not used.
- * Each is also reached another way: Quick Open, Settings in the account's menu, Files among a phone's pages.
+ * What Home leaves to the library (the View menu's Library), whoever is signed in and wherever it runs: the Files app,
+ * Developer and Settings. A place an older layout saved for one is not used. Each is also reached another way: Quick
+ * Open, Settings in the account's menu, Files among a phone's pages.
  */
-const TUCKED = new Set(["draw", "files", "developer", "settings"]);
+const TUCKED = new Set(["files", "developer", "settings"]);
 /**
  * Every icon of the shell's own, by its key: each keeps its saved place while it is hidden for now (Agents signed out,
  * the store's Files while the catalog loads, the App Store offline), so a drag meanwhile doesn't drop it (saveLayout).
  * DOCKED only says where some of them start.
  */
-const SHELL_KEYS = new Set([STORE_ID, "files", "developer", "agents", "settings", "browse", "examples", "baseline"]);
+const SHELL_KEYS = new Set([STORE_ID, "files", "developer", "agents", "settings", "browse", "examples"]);
 /** The store's apps among them, by their DIDs: each is its copy here, or, for the store's members, the store's until the first click adds it. */
-const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples", baseline: BASELINE_ENTRY.id };
-/** The ones of them for everyone, signed out too, each by its entry (lib/public-apps.ts): not asked of the catalog, which is the store's members'. */
-const DOCKED_PUBLIC: Record<string, object> = { baseline: BASELINE_ENTRY };
+const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
 /**
- * Draw, which the library of a Home with no apps has: its folder here is public (workers/dashboard/store.ts), so it is for
- * everyone, not only the App Store's members. Its entry is the catalog's (lib/public-apps.ts). The first click adds it.
+ * Stickies, which a Home with no apps starts with, on the desktop: its folder here is public, as every app's this
+ * dashboard is the DID host of, so it is for everyone, signed out too, not only the App Store's members. Its entry is
+ * the catalog's (lib/public-apps.ts). The first click adds it.
  */
-const draw = () => catalogEntry(DRAW_ENTRY);
+const starter = () => catalogEntry(STICKIES_ENTRY);
 
 /**
  * Where Home's icons (`keys`) go: as last saved, each in the grid or the dock. One never placed goes to the end of the
@@ -389,10 +388,10 @@ export function Dashboard() {
   // Every icon on Home by its key: an app's id, or one of the shell's own (SHELL_KEYS).
   const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp && !removing.has(a.id));
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
-  // A Home with no apps of its own has Draw, in its library.
-  const first = apps && !shown.length && !saved.noDraw ? draw() : undefined;
+  // A Home with no apps of its own starts with Stickies, until the person removes it.
+  const first = apps && !shown.length && !saved.noStarter ? starter() : undefined;
   if (first) {
-    icons.set("draw", { key: "draw", name: first.name, icon: first.icon, appKey: first.id, open: () => openFromStore(first), menu: (x, y) => setMenu({ kind: "draw", x, y }) });
+    icons.set("starter", { key: "starter", name: first.name, icon: first.icon, appKey: first.id, open: () => openFromStore(first), menu: (x, y) => setMenu({ kind: "starter", x, y }) });
   }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files", choose: undefined });
@@ -412,7 +411,7 @@ export function Dashboard() {
     const did = DOCKED_APPS[key];
     const here = did && shown.find((a) => a.bundleId === did);
     if (here) return here.id;
-    const entry = DOCKED_PUBLIC[key] ? catalogEntry(DOCKED_PUBLIC[key]) : did && store ? catalog?.find((c) => c.id === did) : undefined;
+    const entry = did && store ? catalog?.find((c) => c.id === did) : undefined;
     if (entry) icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, open: () => openFromStore(entry) });
     return key;
   });
@@ -593,7 +592,7 @@ export function Dashboard() {
       </SkeletonReveal>
       {/* With no apps, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets here, what makes one,
           and the library, which has the dock's and what Home leaves to it. */}
-      {apps && !shown.length && showAs !== "sets" && (
+      {apps && !shown.length && !first && showAs !== "sets" && (
         <div className="home-empty">
           <p>Drop an app file here</p>
           <div>
@@ -660,9 +659,9 @@ export function Dashboard() {
           <MenuItem icon="link-01" onClick={add.fromUrl}>Open by URL…</MenuItem>
         </Menu>
       )}
-      {menu?.kind === "draw" && (
-        <Menu label="Draw" x={menu.x} y={menu.y} onClose={closeMenu}>
-          <MenuItem icon="delete-02" danger onClick={() => void removeHomeDraw().catch(fail)}>Remove</MenuItem>
+      {menu?.kind === "starter" && (
+        <Menu label={STICKIES_ENTRY.name} x={menu.x} y={menu.y} onClose={closeMenu}>
+          <MenuItem icon="delete-02" danger onClick={() => void removeHomeStarter().catch(fail)}>Remove</MenuItem>
         </Menu>
       )}
       {menuApp && (
