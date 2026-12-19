@@ -342,7 +342,7 @@ export function Dashboard() {
     });
   }
 
-  /** The icons that stand for a store app that isn't here yet (one Home starts with, one the dock starts with), by their keys: the first open adds it. */
+  /** The icons that stand for a store app that isn't here yet (one Home starts with, one the dock starts with, the store's Files), by their keys: the first open adds it. */
   const notHere = new Map<string, CatalogApp>();
   /**
    * Open for the picked icons: a tab each, one that isn't here yet added first, and the last one shown. One of the
@@ -354,7 +354,7 @@ export function Dashboard() {
     for (const id of ids) {
       const entry = notHere.get(id);
       if (entry) openTab((last = await openStoreApp(entry)));
-      else if (apps?.has(id)) openTab((last = await openApp(id)));
+      else if (appOf(id)) openTab((last = await openApp(appOf(id)!.id)));
     }
     if (last) open(last);
     else icons.get(ids[0]!)?.open();
@@ -364,7 +364,7 @@ export function Dashboard() {
    * adds it, and nothing opens. For what its menu does with the app itself: its info, a download, a fork.
    */
   async function appHere(key: string): Promise<AppSummary> {
-    const here = apps?.get(key);
+    const here = appOf(key);
     if (here) return here;
     const entry = notHere.get(key);
     if (!entry) throw new Error("That app isn't here.");
@@ -385,7 +385,7 @@ export function Dashboard() {
       setOff(gone, true);
       setPicked((was) => was.filter((id) => !gone.includes(id)));
     };
-    const list = ids.flatMap((id) => apps?.get(id) ?? []);
+    const list = ids.flatMap((id) => appOf(id) ?? []);
     await (list.length ? confirmRemoveApps(list, dropStarters) : dropStarters());
   }
 
@@ -394,6 +394,7 @@ export function Dashboard() {
 
   const appItem = (a: AppSummary): AppsItem => ({
     key: a.id,
+    appId: a.id,
     name: a.name,
     icon: a.icon,
     appKey: a.key,
@@ -431,6 +432,11 @@ export function Dashboard() {
   // Every icon on Home by its key: an app's id, or one of the shell's own (SHELL_KEYS).
   const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp && !removing.has(a.id));
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
+  /** The app an icon is, by its key: never the key itself, which for the Files app is "files". */
+  const appOf = (key: string) => {
+    const id = icons.get(key)?.appId;
+    return id ? apps?.get(id) : undefined;
+  };
   // Signed out (or where there is no sign-in), Home starts with the apps everyone gets: each until the person has it.
   // One they removed is off Home (`off`, below).
   const first = apps && (account === "signed-out" || account === "unavailable") ? starters().filter((e) => !shown.some((a) => a.bundleId === e.id)) : [];
@@ -440,7 +446,10 @@ export function Dashboard() {
   }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
-  else if (store && storeFiles) icons.set("files", { key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) });
+  else if (store && storeFiles) {
+    notHere.set("files", storeFiles);
+    icons.set("files", { key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) });
+  }
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
   // Agent sessions (src/pages/Agents.tsx) are the cloud's: only signed in.
   if (account === "signed-in") icons.set("agents", { key: "agents", name: "Agents", icon: "/icons/agents.svg", appKey: "agents", open: () => navigate("/agents") });
@@ -475,8 +484,8 @@ export function Dashboard() {
   const selected = pickable.current.filter((id) => picked.includes(id));
   /** Whether one of the picked is off Home: then the bar puts them all on it. */
   const pickedOff = selected.some((id) => off.includes(id));
-  /** Whether Remove is for all the picked ones: the apps, and the ones Home starts with that are on it. None of the shell's own can be removed. */
-  const removable = selected.every((id) => apps?.has(id) || (id.startsWith(STARTER) && !off.includes(id)));
+  /** Whether Remove is for all the picked ones: the apps, and the ones Home starts with that are on it. Of the shell's own, only the Files app can be, when it is here. */
+  const removable = selected.every((id) => appOf(id) || (id.startsWith(STARTER) && !off.includes(id)));
   const pickedInDock = selected.every((id) => layout.dock.includes(id));
   /** Whether the dock has room for all the picked ones. */
   const dockTakes = layout.dock.filter((id) => !selected.includes(id)).length + selected.length <= DOCK_MAX;
@@ -556,7 +565,7 @@ export function Dashboard() {
   // (it is one of several), as aiellie.apps' Apps has it (apps/apps/src/menu.tsx).
   const menuKey = menu?.kind === "icon" && icons.has(menu.key) ? menu.key : undefined;
   const menuIcon = menuKey ? icons.get(menuKey) : undefined;
-  const menuApp = menuKey ? apps?.get(menuKey) : undefined;
+  const menuApp = menuKey ? appOf(menuKey) : undefined;
   /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the App Store, Agents, Trash) are not. */
   const menuIsApp = !!menuApp || (!!menuKey && notHere.has(menuKey));
   const menuSeveral = !!menuKey && selected.length > 1 && selected.includes(menuKey);

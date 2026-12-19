@@ -16,6 +16,8 @@ import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
 /** One app on Home: its icon and name, opened by a click; its menu by a right-click or a long press. */
 export interface AppsItem {
   key: string;
+  /** One of the person's apps: its id, which a shell icon's key isn't ("files" is the Files app's). */
+  appId?: string;
   name: string;
   icon?: string;
   appKey: string;
