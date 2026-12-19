@@ -1,5 +1,5 @@
 {
-  "registry": "a local registry build",
+  "registry": "a registry build sync.mjs made at the commit",
   "commit": "c6321eb354",
   "sources": [
     "cmdfold"
