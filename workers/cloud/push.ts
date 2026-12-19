@@ -254,6 +254,12 @@ export interface VapidKey {
 
 let vapid: { secret: string; key: Promise<VapidKey> } | undefined;
 
+/** vapidKey's refusal of two different keys, which callers log apart from a malformed one. */
+export class VapidKeyMismatch extends Error {}
+
+/** The code a refused VAPID key is logged under. */
+export const vapidErrorCode = (e: unknown) => (e instanceof VapidKeyMismatch ? "vapid-key-mismatch" : "bad-vapid-key");
+
 /**
  * Alto's VAPID key from ALTO_VAPID_KEY, else APPOS_VAPID_KEY (its name before the Alto rename); undefined when neither
  * is set. Rejects when it isn't a P-256 private JWK, and when both are set to different keys: devices subscribed under
@@ -261,7 +267,7 @@ let vapid: { secret: string; key: Promise<VapidKey> } | undefined;
  */
 export function vapidKey(env: { ALTO_VAPID_KEY?: string; APPOS_VAPID_KEY?: string }): Promise<VapidKey> | undefined {
   const { ALTO_VAPID_KEY: now, APPOS_VAPID_KEY: old } = env;
-  if (now && old && now !== old) return Promise.reject(new Error("ALTO_VAPID_KEY and APPOS_VAPID_KEY differ: set ALTO_VAPID_KEY to the same value"));
+  if (now && old && now !== old) return Promise.reject(new VapidKeyMismatch("ALTO_VAPID_KEY and APPOS_VAPID_KEY differ: set ALTO_VAPID_KEY to the same value"));
   const secret = now || old;
   if (!secret) return undefined;
   if (vapid?.secret !== secret) {

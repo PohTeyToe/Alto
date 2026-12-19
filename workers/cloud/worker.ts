@@ -61,7 +61,7 @@ import { HandleError } from "../dashboard/src/lib/handles";
 import { importUrlKey } from "./signed-url";
 import { cleanImage, generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
-import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidKey, type PushDevice, type PushPolicy } from "./push";
+import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
 export interface Env {
   LOADER: WorkerLoader;
@@ -451,8 +451,8 @@ export class Inbox extends DurableObject<Env> {
     let key;
     try {
       key = await vapidKey(this.env);
-    } catch {
-      log("push-error", { app: n.app, code: "bad-vapid-key" });
+    } catch (e) {
+      log("push-error", { app: n.app, code: vapidErrorCode(e) });
       return;
     }
     if (!key) return;

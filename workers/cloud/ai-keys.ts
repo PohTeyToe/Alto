@@ -18,7 +18,11 @@ let cryptoKey: { secret: string; key: CryptoKey } | undefined;
  */
 export function aiKeysSecret(env: { ALTO_AI_KEYS_SECRET?: string; APPOS_AI_KEYS_SECRET?: string }): string | undefined {
   const { ALTO_AI_KEYS_SECRET: now, APPOS_AI_KEYS_SECRET: old } = env;
-  if (now && old && now !== old) throw new Error("ALTO_AI_KEYS_SECRET and APPOS_AI_KEYS_SECRET differ: set ALTO_AI_KEYS_SECRET to the same value");
+  if (now && old && now !== old) {
+    // Its own code in the logs (worker.ts log's shape: this file imports nothing of the Worker's), not only the throw's message.
+    console.log(JSON.stringify({ src: "alto-cloud", event: "secret-error", code: "ai-keys-mismatch" }));
+    throw new Error("ALTO_AI_KEYS_SECRET and APPOS_AI_KEYS_SECRET differ: set ALTO_AI_KEYS_SECRET to the same value");
+  }
   return now || old;
 }
 

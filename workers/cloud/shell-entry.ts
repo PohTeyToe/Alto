@@ -42,7 +42,7 @@ import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type
 import { fail, json } from "./answers";
 import { agentsRoute } from "./agent-sessions-routes";
 import { SESSION_APP } from "./agent-sessions";
-import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
+import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidErrorCode, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import type { AppStore } from "./app-store";
 import { STORE_CATALOG } from "./names";
 import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
@@ -149,8 +149,8 @@ export async function pushRoute(request: Request, path: string, user: string, en
   const inbox = exports.Inbox.getByName(user);
   if (path === "/push" && request.method === "GET") {
     // A bad key is the cloud's to fix: the grants still read, and the shell offers no device.
-    const key = await vapidKey(env)?.catch(() => {
-      log("push-error", { code: "bad-vapid-key" });
+    const key = await vapidKey(env)?.catch((e: unknown) => {
+      log("push-error", { code: vapidErrorCode(e) });
       return undefined;
     });
     // Each app's grant is kept under the DID its data is (did-alias.ts), which its notices name it by.
