@@ -5,7 +5,7 @@
 // Shared by dashboard and @alto-os/host, so it imports only from lightweight local/swbn/ helpers.
 import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts";
 import { openExternal } from "./external-link.ts";
-import { OPEN_PATH, WARM_PATH } from "../../../sandbox/src/config.ts";
+import { BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../sandbox/src/config.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
 import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "./swbn/range.ts";
 import { hex } from "./swbn/digest.ts";
@@ -338,6 +338,11 @@ const DEFAULT_HIDDEN_TIMEOUT_MS = 15_000;
  * Opens a sandbox boot page at `url` in a hidden frame, sends what `start` posts once it is ready, and resolves with
  * the first message whose type is in `until` (an alto:error rejects). Shared by dashboard (origins.ts, sandbox.ts)
  * and @alto-os/host (copies.ts).
+ *
+ * A boot page older than this one (its alto:ready's `boot` below BOOT_VERSION: the origin's service worker served it
+ * from its cache) may refuse what it can't read, such as a salted copy's key sent the way a newer page reads it. That
+ * worker fetches the current page as it serves the old one, so on its refusal the frame opens once more, a second
+ * later, and `start` sends again to the fresh page (to the stale one its transfers were copies, so they still hold).
  */
 export function hiddenBootFrame(
   url: string,
@@ -359,7 +364,11 @@ export function hiddenBootFrame(
     iframe.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
     let loaded = false;
     let readyWaits = false;
-    const post: FramePost = (msg, transfer = []) => iframe.contentWindow?.postMessage(msg, origin, transfer);
+    /** The page's BOOT_VERSION (0: a page from before it said), and whether a stale one's refusal reopened it already. */
+    let boot = BOOT_VERSION;
+    let staleRetried = false;
+    // To a stale page, what `start` would transfer is copied instead: kept here, so the send to the fresh page has it.
+    const post: FramePost = (msg, transfer = []) => iframe.contentWindow?.postMessage(msg, origin, boot < BOOT_VERSION && !staleRetried ? [] : transfer);
     const finish = (error?: Error, value?: Record<string, unknown>) => {
       clearTimeout(timer);
       window.removeEventListener("message", onMessage);
@@ -382,10 +391,19 @@ export function hiddenBootFrame(
       const data = event.data as Record<string, unknown> | null;
       const type = typeof data?.type === "string" ? data.type : "";
       if (type === "alto:ready") {
+        boot = typeof data!.boot === "number" ? data!.boot : 0;
         if (loaded) start(post);
         else readyWaits = true;
       } else if (loaded && until.includes(type)) finish(undefined, data!);
       else if (type === "alto:error") {
+        if (boot < BOOT_VERSION && !staleRetried) {
+          staleRetried = true;
+          loaded = false;
+          readyWaits = false;
+          // Setting src navigates again even to the same URL; the worker serves the page it fetched meanwhile.
+          setTimeout(() => iframe.isConnected && (iframe.src = url), 1000);
+          return;
+        }
         const code = typeof data!.code === "string" ? data!.code : "sandbox";
         finish(makeError(code, String(data!.message ?? "The sandbox refused.")));
       } else if (loaded && data) options.onOther?.(data);
