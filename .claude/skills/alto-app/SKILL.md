@@ -77,7 +77,8 @@ clipboard, and a request is at most 1 MB. A model call is `alto.LanguageModel`, 
 copied: two copies of a rule drift. Before storing something that can be worked out (an origin, a key, a label), check
 whether code in the same change already works it out from what is stored: keep the inputs, and compute the rest.
 When a change makes a rule do something else, rewrite the comment that says what it does; never add a second comment
-beside the old one.
+beside the old one. Check each thing a rewritten comment names (a word shown, a button, where it sits) against the code
+it describes.
 
 ## 4. Look at it
 
