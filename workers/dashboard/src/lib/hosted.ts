@@ -5,7 +5,7 @@
 //
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes).
-import { addApp, appWithBundleId, fetchBundle, installBundle, manifestFields, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { addApp, appToInstallOver, fetchBundle, installBundle, manifestFields, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash, bytesHash, verifyRangeHead } from "./swbn/verify";
 import { committed, req, store } from "./db";
 import { isStorePath } from "../../store";
@@ -21,7 +21,6 @@ import { readWbn } from "./swbn/wbn";
 import { hex } from "./swbn/digest";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "./app-source";
-import { removalOf } from "./remove-app";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
@@ -140,15 +139,9 @@ export async function saveHosted(
   source: AppSource,
   { followsUrl: asked = false, updating }: { followsUrl?: boolean; updating?: InstalledApp } = {},
 ): Promise<InstalledApp> {
-  let existing = updating ?? (await appWithBundleId(read.did));
-  // One being removed (Home's Remove) is erased and then deleted, with whatever is written over it meanwhile: its
-  // removal ends first, and the app is looked up again (gone, or back where the removal failed). An update of it goes on:
-  // it only rewrites the record, which the removal then deletes all the same.
-  const removing = !updating && existing ? removalOf(existing.id) : undefined;
-  if (removing) {
-    await removing;
-    existing = await appWithBundleId(read.did);
-  }
+  // Not over one being removed (appToInstallOver). An update of it goes on: it only rewrites the record, which the
+  // removal then deletes all the same.
+  const existing = updating ?? (await appToInstallOver(read.did));
   const key = await labelForId(read.did);
   const hash = await rangeHash(read.head.block);
   // Re-read and commit in one transaction. A publisher check may have outlived a channel switch or uninstall.

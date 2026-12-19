@@ -446,7 +446,7 @@ export function Dashboard() {
   }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds. A Files app
   // being removed isn't here (homeApps): the store's stands in, and its add waits until that removal is done
-  // (catalog.ts storeApp), never reaching the record being erased.
+  // (apps.ts appToInstallOver), never reaching the record being erased.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
   else if (store && storeFiles) {
     notHere.set("files", storeFiles);

@@ -207,7 +207,7 @@ export async function storeBuild(c: CatalogApp): Promise<{ bytes: ArrayBuffer; v
  */
 export async function openStoreApp(c: CatalogApp): Promise<string> {
   // Its sandbox is on the origin of its copy here: none starts while that copy is still being erased (the install waits
-  // for that too, hosted.ts saveHosted).
+  // for that too, apps.ts appToInstallOver).
   await untilRemoved(c.id);
   const resume = prioritizeApp(c.id);
   const cancelBoot = startStoreBoot(c.id);

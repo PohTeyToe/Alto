@@ -94,8 +94,8 @@ export async function removeApps(apps: { id: string; local: string[] | undefined
 
 /**
  * The removal of the app with this id, while it is being removed: it resolves once that has ended, either way. An install
- * by bundle id reuses the app's record, which the removal erases and then deletes, so saveHosted (hosted.ts) waits for
- * it, and then adds the app afresh, or takes back the one whose removal failed.
+ * by bundle id reuses the app's record, which the removal erases and then deletes, so every such install waits for
+ * it (apps.ts appToInstallOver), and then adds the app afresh, or takes back the one whose removal failed.
  */
 export function removalOf(appId: string): Promise<void> | undefined {
   return ends.get(appId)?.done;

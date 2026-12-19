@@ -15,6 +15,7 @@ import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
 import { DRAW_ENTRY } from "./public-apps";
+import { removalOf } from "./remove-app";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -373,7 +374,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
     const id = parseSignedBundle(input).did;
-    const existing = await appWithBundleId(id);
+    const existing = await appToInstallOver(id);
     if (existing) {
       return replaceBundle(existing.id, bytes, source);
     }
@@ -590,6 +591,19 @@ async function readApps(apps?: IDBObjectStore): Promise<InstalledApp[]> {
 /** The app here with this bundle id (its DID), from a fresh read: install decides replace or add by it, never by a memo. */
 export async function appWithBundleId(bundleId: string): Promise<InstalledApp | undefined> {
   return (await readApps()).find((a) => a.bundleId === bundleId);
+}
+
+/**
+ * The app here with this DID, for an install that goes over it (installBundle, hosted.ts saveHosted, remote-apps.ts
+ * openRemoteApp). One being removed (Home's Remove) is erased and then deleted, with whatever is written over it
+ * meanwhile: its removal ends first, and the app is looked up again, gone or back where the removal failed.
+ */
+export async function appToInstallOver(bundleId: string): Promise<InstalledApp | undefined> {
+  const app = await appWithBundleId(bundleId);
+  const removing = app && removalOf(app.id);
+  if (!removing) return app;
+  await removing;
+  return appWithBundleId(bundleId);
 }
 
 const appsMemo = tabMemo("apps", async (): Promise<AppSummary[]> => {
