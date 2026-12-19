@@ -13,8 +13,8 @@ export default function StartDialog({ onClose, onScratch, onAssistant, onCopy, m
   onClose: () => void;
   onScratch: () => void;
   onAssistant: () => void;
-  /** Forks the app; what went wrong is shown under the cards. */
-  onCopy: (app: AppSummary) => Promise<void>;
+  /** Forks the app, after its confirm: whether it was (false: cancelled). What went wrong is shown under the cards. */
+  onCopy: (app: AppSummary) => Promise<boolean>;
   more: { icon: IconName; label: string; onClick: () => void }[];
 }) {
   const [apps, setApps] = useState<AppSummary[]>();
@@ -78,7 +78,7 @@ export default function StartDialog({ onClose, onScratch, onAssistant, onCopy, m
                     onClick={() => {
                       setCopying(app.id);
                       setProblem(undefined);
-                      onCopy(app).then(onClose, (e: unknown) => {
+                      onCopy(app).then((made) => (made ? onClose() : setCopying(undefined)), (e: unknown) => {
                         setCopying(undefined);
                         setProblem(e instanceof Error ? e.message : String(e));
                       });

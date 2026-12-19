@@ -5,7 +5,7 @@
 # whose Alto CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify), or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
-# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()). No
+# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside ForkFlow.tsx. No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
@@ -80,6 +80,14 @@ while read -r _ local_sha remote_ref _; do
       status=1
     fi
   done
+  # An app is forked only through the one fork flow (workers/dashboard/src/components/ForkFlow.tsx: its confirm, then
+  # the files offer), so no screen forks without asking.
+  raw=$(grep -rln 'forkApp' workers/dashboard/src | grep -v -e '^workers/dashboard/src/lib/fork\.ts$' -e '^workers/dashboard/src/components/ForkFlow\.tsx$')
+  if [ -n "$raw" ]; then
+    echo "pre-push: fork an app with useForkFlow (workers/dashboard/src/components/ForkFlow.tsx), not forkApp:" >&2
+    echo "$raw" >&2
+    status=1
+  fi
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
   raw=$(grep -rnE 'keptDid\((app\)|[^)]*(\.did\b|\b(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest)\b))' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:')
   if [ -n "$raw" ]; then

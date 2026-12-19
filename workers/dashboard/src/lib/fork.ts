@@ -27,7 +27,8 @@ export function forkRefusal(app: Pick<InstalledApp, "remote" | "name">): string 
 
 /**
  * Forks the installed app `id`: installs the build it runs as a new app of the person's own, beside it. Needs the whole
- * build (kept here, or still at its host), packed by Alto's packer.
+ * build (kept here, or still at its host), packed by Alto's packer. Only the one fork flow calls it
+ * (components/ForkFlow.tsx), which asks first.
  */
 export async function forkApp(id: string): Promise<AppSummary> {
   const app = await getApp(id);

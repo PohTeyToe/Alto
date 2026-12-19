@@ -8,6 +8,7 @@ import { useAppFilePicker } from "./DropToInstall";
 import type { IconName } from "./Icon";
 import { localUrl, keepLocalUrl } from "../lib/local-url";
 import { localId } from "../lib/tab-ids";
+import { useForkFlow } from "./ForkFlow";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
 const StartDialog = lazy(() => import("./StartDialog"));
@@ -18,6 +19,8 @@ export function useNewApp() {
   const navigate = useNavigate();
   const file = useAppFilePicker();
   const [sheet, setSheet] = useState<"start" | "create" | "url" | "local" | null>(null);
+  // Its files offer comes after New app has closed; what goes wrong with them is an alert, as nothing else shows here.
+  const fork = useForkFlow({ onError: (e) => window.alert(e instanceof Error ? e.message : String(e)) });
   const close = () => setSheet(null);
   const start = () => setSheet("start");
   const create = () => setSheet("create");
@@ -41,6 +44,7 @@ export function useNewApp() {
     dialogs: (
       <>
         {file.input}
+        {fork.dialog}
         <Suspense>
           {sheet === "start" && (
             <StartDialog
@@ -48,9 +52,10 @@ export function useNewApp() {
               onScratch={create}
               onAssistant={() => navigate("/dev/chat")}
               onCopy={async (app) => {
-                const { forkApp } = await import("../lib/fork");
-                const fork = await forkApp(app.id);
-                openWhenReady(fork.id, () => navigate(`/apps/${fork.id}`));
+                // The one fork flow: its confirm, the fork, then the offer of the person's files (ForkFlow.tsx).
+                const made = await fork.start(app);
+                if (made) openWhenReady(made.id, () => navigate(`/apps/${made.id}`));
+                return !!made;
               }}
               more={[...actions.slice(1), { icon: "computer", label: "Local page", onClick: local }]}
             />
