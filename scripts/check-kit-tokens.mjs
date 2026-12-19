@@ -1,8 +1,11 @@
-// The shell draws its header's bars and menus with the kit's tokens (packages/ui/src/kit/shared.css, --kit-*), by name:
-// this refuses one pasted into workers/dashboard/src/styles.css as its value instead (a shadow, the menu's glass or
-// its blur), which drifts from the kit the day the kit changes. The other tokens (a common color, the easing curve) are
-// left out: the shell has its own uses of those values. Also: the toasts' classes all in toasts.css (below). Exits 1
-// naming each.
+// The kit's tokens and toasts as Alto's shell shares them (packages/ui/src/kit/shared.css, --kit-*). Three checks:
+//   - a token pasted into workers/dashboard/src/styles.css as its value instead of named (a shadow, the menu's glass
+//     or its blur), which drifts from the kit the day the kit changes. The other tokens (a common color, the easing
+//     curve) are left out: the shell has its own uses of those values;
+//   - every class packages/ui/src/kit/toasts.tsx gives defined in toasts.css, which alone draws the toasts;
+//   - shared.css's two dark blocks (a dark device; the shell's own dark, data-theme) setting the same --kit-* tokens
+//     to the same values, each once.
+// Exits 1 naming each problem.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

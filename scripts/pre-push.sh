@@ -6,7 +6,8 @@
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
 # a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside ForkFlow.tsx, or changes @alto-os/host's boot messages without a new version, or pastes a kit token's value into the shell's
-# styles.css (scripts/check-kit-tokens.mjs). No
+# styles.css, gives a toast a class toasts.css lacks, or sets the kit's dark tokens apart for a dark device and the
+# shell's dark (scripts/check-kit-tokens.mjs). No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
@@ -99,7 +100,8 @@ while read -r _ local_sha remote_ref remote_sha; do
       status=1
     fi ;;
   esac
-  # The shell's bars and menus take the kit's tokens by name (--kit-*), never pasted as values.
+  # The kit's tokens and toasts as the shell shares them: named, never pasted as values; every toast class in
+  # toasts.css; both dark blocks of shared.css alike.
   node scripts/check-kit-tokens.mjs || status=1
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
   raw=$(grep -rnE 'keptDid\((app\)|[^)]*(\.did\b|\b(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest)\b))' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:')
