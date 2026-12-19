@@ -630,8 +630,9 @@ const DOCK_KEY = "home-dock";
 const NO_DRAW_KEY = "home-no-draw";
 
 /**
- * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: "files", "store", "developer",
- * "trash") in the grid's order, and the ones in the dock in its order. `dock` is missing until the person has moved
+ * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: pages/Dashboard.tsx SHELL_KEYS,
+ * such as "store" or "agents") in the grid's order, and the ones in the dock in its order. Trash is never in it: it is
+ * the dock's end, always. `dock` is missing until the person has moved
  * an icon: Home then puts its own there.
  */
 export interface SavedHome {
