@@ -15,8 +15,9 @@ import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { SelectBar } from "../components/SelectBar";
-import { useMarquee } from "../components/useMarquee";
+import { choosesAll, useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
+import { Icon } from "../components/Icon";
 import { HomeTabs, useDeskRows, type HomePage } from "../components/HomeNav";
 import { useIsMobile } from "../components/Panels";
 import { AppIcon } from "../components/AppIcon";
@@ -148,16 +149,26 @@ export function Dashboard() {
   const add = useNewApp();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
-  /** What a drag over the ground touched: icons' keys. */
+  /** The icons that are picked, by their keys: what a drag over the ground touched, or a press with Shift or ⌘ took in. */
   const [picked, setPicked] = useState<string[]>([]);
-  const marquee = useMarquee(setPicked);
-  const anyPicked = picked.length > 0;
+  const marquee = useMarquee(picked, setPicked);
+  /** While icons are in hand, and until they have settled where they were let go. */
+  const [dragging, setDragging] = useState(false);
+  /** Every app on Home now, in its order: what ⌘A picks. */
+  const pickable = useRef<string[]>([]);
+  // Escape lets go of the picked ones, and ⌘A picks every app: on Home itself, never in a field, a dialog or a menu.
   useEffect(() => {
-    if (!anyPicked) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open], [role=menu]") && setPicked([]);
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open], [role=menu]") || (e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]")) return;
+      if (e.key === "Escape") setPicked((was) => (was.length ? [] : was));
+      else if (choosesAll(e) && pickable.current.length) {
+        e.preventDefault();
+        setPicked(pickable.current);
+      }
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [anyPicked]);
+  }, []);
   // The App Store: only for its members (workers/dashboard/store.ts).
   const store = useStoreAccess();
   // The store was Home's Store tab (/?tab=store) from Dec 14 to Dec 16, 2026: a link to it opens the store. This can go Jan 16, 2027.
@@ -313,6 +324,7 @@ export function Dashboard() {
     hover: () => hover(a.id, () => findOpen(a.id)),
     unhover: () => unhover(a.id),
     menu: (x, y) => setMenu({ kind: "app", appId: a.id, x, y }),
+    choose: () => setPicked((was) => (was.includes(a.id) ? was.filter((id) => id !== a.id) : [...was, a.id])),
   });
 
   // The Files app is one of the shell's own icons, not one of the apps: the one here, or for the App Store's members
@@ -339,7 +351,7 @@ export function Dashboard() {
     icons.set("draw", { key: "draw", name: first.name, icon: first.icon, appKey: first.id, open: () => openFromStore(first), menu: (x, y) => setMenu({ kind: "draw", x, y }) });
   }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
-  if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
+  if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files", choose: undefined });
   else if (store && storeFiles) icons.set("files", { key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) });
   const filesIcon = icons.get("files");
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
@@ -349,19 +361,40 @@ export function Dashboard() {
   icons.set("settings", { key: "settings", name: "Settings", icon: "/icons/settings.svg", appKey: "settings", open: () => openSettings() });
   icons.set("trash", { key: "trash", name: "Trash", icon: "/icons/trash.svg", appKey: "trash", open: () => setSheet({ kind: "trash" }) });
   const layout = dragged ?? placed([...icons.keys()], saved);
-  // The apps picked by a drag over the ground (useMarquee), which the bar beside them acts on (SelectBar). Apps only: the shell's
-  // own icons, Files among them, can't be removed.
-  const selected = picked.filter((id) => apps?.has(id) && icons.has(id));
+  // The apps that are picked (useMarquee), in the order they stand in, which the bar beside them acts on (SelectBar)
+  // and a drag on one of them moves. Apps only: the shell's own icons, Files among them, can't be removed.
+  const selected = [...layout.grid, ...layout.dock].filter((id) => picked.includes(id) && apps?.has(id) && icons.has(id));
+  pickable.current = [...layout.grid, ...layout.dock].filter((id) => apps?.has(id) && icons.has(id));
+  const pickedInDock = selected.every((id) => layout.dock.includes(id));
+  /** Whether the dock has room for all the picked ones. */
+  const dockTakes = layout.dock.filter((id) => !selected.includes(id)).length + selected.length <= DOCK_MAX;
+
+  /** Keeps a layout: the shell's own icons, and apps still here, keep their places while hidden. */
+  const saveLayout = (next: HomeLayout) => {
+    const home = withHidden(next, saved, (k) => DOCKED.includes(k) || !apps || apps.has(k));
+    setSaved((was) => ({ ...was, ...home }));
+    void setHomeLayout(home).catch(fail);
+  };
+  /** Puts the picked apps in the dock, after what is in it, or takes them out of it, to the end of the grid. */
+  const dockPicked = (into: boolean) => {
+    const next: HomeLayout = { grid: layout.grid.filter((id) => !selected.includes(id)), dock: layout.dock.filter((id) => !selected.includes(id)) };
+    next[into ? "dock" : "grid"].push(...selected);
+    saveLayout(next);
+  };
   const iconsAt = (keys: string[]) =>
     keys.flatMap((k) => (icons.has(k) ? [{ ...icons.get(k)!, selected: selected.includes(k), running: running.has(icons.get(k)!.appKey) }] : []));
 
-  // A drag moves an icon; a touch held still on an app opens its menu.
+  // A drag moves an icon, or all the picked ones when it is one of them; a touch held still on an app opens its menu.
   const drag = useHomeDrag({
     layout,
     dockMax: DOCK_MAX,
+    picked: selected,
     onLift: (key, x, y) => icons.get(key)?.menu?.(x, y),
-    onDragStart: () => {
+    onDragStart: (ids) => {
       setMenu(null);
+      setDragging(true);
+      // A drag on an icon that isn't one of the picked lets them go.
+      if (!ids.some((id) => selected.includes(id))) setPicked([]);
       // A drag isn't an open: what the press warmed up is let go.
       for (const a of apps?.values() ?? []) {
         unhover(a.id);
@@ -371,11 +404,9 @@ export function Dashboard() {
     onMove: setDragged,
     onDrop: (next, changed) => {
       setDragged(null);
-      if (!changed) return;
-      // The shell's own icons, and apps still here, keep their places while hidden.
-      const home = withHidden(next, saved, (k) => DOCKED.includes(k) || !apps || apps.has(k));
-      setSaved((was) => ({ ...was, ...home }));
-      void setHomeLayout(home).catch(fail);
+      // Once the icons have slid to where they stay (useHomeDrag's SLIDE_MS), so the bar finds them there.
+      window.setTimeout(() => setDragging(false), 260);
+      if (changed) saveLayout(next);
     },
   });
 
@@ -476,11 +507,24 @@ export function Dashboard() {
         </div>
       )}
 
-      {marquee.rect && <div className="marquee" style={marquee.rect} />}
-      {/* Once the drag lets go, so it isn't in its way. */}
-      {selected.length > 0 && !marquee.rect && (
+      {marquee.rect && <div className="marquee" style={marquee.rect} aria-hidden />}
+      {/* Once the band or the drag lets go, so it isn't in their way: how many are picked, what is done with them, and what lets them go. */}
+      {selected.length > 0 && !marquee.rect && !dragging && (
         <SelectBar ids={selected}>
-          <IconButton label="Open" tip="Open" icon="arrow-up-right-01" onClick={() => void openApps(selected).catch(fail)} />
+          <span className="select-count" role="status">
+            {selected.length} selected
+          </span>
+          <span className="select-line" />
+          <button type="button" className="select-act" onClick={() => void openApps(selected).catch(fail)}>
+            <Icon name="arrow-up-right-01" />
+            Open
+          </button>
+          {(pickedInDock || dockTakes) && (
+            <button type="button" className="select-act" onClick={() => dockPicked(!pickedInDock)}>
+              <Icon name="pin" />
+              {pickedInDock ? "Remove from Dock" : "Add to Dock"}
+            </button>
+          )}
           <IconButton
             label="Remove"
             tip="Remove"
@@ -488,7 +532,8 @@ export function Dashboard() {
             className="danger"
             onClick={() => void confirmRemoveApps(selected.flatMap((id) => apps?.get(id) ?? [])).catch(fail)}
           />
-          <IconButton label="Clear selection" tip="Clear" icon="cancel-01" onClick={() => setPicked([])} />
+          <span className="select-line" />
+          <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked([])} />
         </SelectBar>
       )}
       <div className="dock-area">
@@ -546,6 +591,18 @@ export function Dashboard() {
           <AppInfo
             app={infoApp}
             onClose={() => setSheet(null)}
+            onOpen={() => {
+              setSheet(null);
+              void launch(infoApp.id);
+            }}
+            onFork={
+              forkRefusal(infoApp)
+                ? undefined
+                : () => {
+                    setSheet(null);
+                    void fork.start(infoApp).catch(fail);
+                  }
+            }
             files={{
               files: files.filter((f) => f.app.id === infoApp.id),
               onOpen: (f) => {

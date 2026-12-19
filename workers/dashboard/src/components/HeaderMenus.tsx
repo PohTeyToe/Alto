@@ -14,15 +14,15 @@ import { Tooltip } from "./Tooltip";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
-import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { Icon } from "./Icon";
 
 /**
- * Search, then the person's avatar (the first signed-in account's face, or a blank one) and
- * Alto's menu: Accounts (those the shell is signed in to, the default one checked, and Manage accounts, in Settings), the
- * notifications apps sent, Install Alto (Chromium's install dialog, or the
- * iOS hint), Settings, Sign in or Sign out of the Alto Cloud (where it has a sign-in), and, beside the version, the theme.
+ * Search, then the person's avatar (the first signed-in account's face, or a blank one) and Alto's menu, laid out as
+ * aiellie.apps' is (apps/apps/src/me.tsx): Settings and Install Alto (Chromium's install dialog, or the iOS hint); the
+ * accounts the shell is signed in to, the default one checked; Manage accounts (in Settings) and Sign in or Sign out of
+ * the Alto Cloud (where it has a sign-in); the notifications apps sent; and, beside the version, the theme.
  */
 export function HeaderMenus() {
   const { accounts, cloud, saved } = useAccounts();
@@ -67,40 +67,40 @@ export function HeaderMenus() {
         </Tooltip>
       </div>
       {open && (
-        <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={300} className="header-menu" onClose={() => setOpen(false)}>
-          {accounts.length === 0 ? (
-            <MenuItem description="Not signed in" onClick={() => openSettings("accounts")}>
-              Manage accounts
+        <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={220} className="header-menu" onClose={() => setOpen(false)}>
+          <MenuItem icon="settings-01" onClick={() => openSettings()}>
+            Settings
+          </MenuItem>
+          {installable && (
+            <MenuItem icon="download-01" onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
+              Install {PRODUCT_NAME}
             </MenuItem>
-          ) : (
-            <MenuSub
-              label="Accounts"
-              media={
-                <span className="avatar-stack" aria-hidden>
-                  {accounts.slice(0, 3).map((a) => (
-                    <Avatar key={a.host} label={a.label} image={a.image} small />
-                  ))}
-                </span>
-              }
-              description={accounts.length === 1 ? accounts[0].label : `${accounts.length} accounts`}
-            >
+          )}
+          <MenuSeparator />
+          {accounts.length > 0 && (
+            <>
+              <MenuLabel>Accounts</MenuLabel>
               {/* All are signed in at once: the checked one is the default, where new files go. */}
               {accounts.map((a) => (
-                <MenuItem
-                  key={a.host}
-                  media={<Avatar label={a.label} image={a.image} small />}
-                  description={a.hostLabel}
-                  checked={saved?.default === a.host}
-                  onClick={() => void setDefaultHost(a.host)}
-                >
+                <MenuItem key={a.host} media={<Avatar label={a.label} image={a.image} />} checked={saved?.default === a.host} onClick={() => void setDefaultHost(a.host)}>
                   {a.label}
                 </MenuItem>
               ))}
               <MenuSeparator />
-              <MenuItem onClick={() => openSettings("accounts")}>
-                Manage accounts
-              </MenuItem>
-            </MenuSub>
+            </>
+          )}
+          <MenuItem icon="user-multiple" onClick={() => openSettings("accounts")}>
+            Manage accounts
+          </MenuItem>
+          {cloud.status === "signed-out" && (
+            <MenuItem icon="login-01" onClick={() => void signIn()}>
+              Sign in
+            </MenuItem>
+          )}
+          {cloud.status === "signed-in" && (
+            <MenuItem icon="logout-01" onClick={() => void signOut()}>
+              Sign out
+            </MenuItem>
           )}
           <MenuSeparator />
           {cloud.status === "signed-in" && (
@@ -112,15 +112,6 @@ export function HeaderMenus() {
               close={() => setOpen(false)}
             />
           )}
-          {installable && (
-            <MenuItem onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
-              Install {PRODUCT_NAME}
-            </MenuItem>
-          )}
-          <MenuItem onClick={() => openSettings()}>Settings</MenuItem>
-          {cloud.status === "signed-out" && <MenuItem onClick={() => void signIn()}>Sign in</MenuItem>}
-          {cloud.status === "signed-in" && <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>}
-          <MenuSeparator />
           <div className="menu-foot">
             <MenuLabel>{PRODUCT_NAME} {PRODUCT_VERSION}</MenuLabel>
             {/* Menu items to the arrow keys, but a choice here keeps the menu open, so the change shows under it. */}

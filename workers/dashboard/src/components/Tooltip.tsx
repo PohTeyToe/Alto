@@ -4,7 +4,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { Tooltip as TooltipRoot, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip";
 
-export function Tooltip({ trigger, children, shortcut, side = "top", offset = 6 }: {
+export function Tooltip({ trigger, children, shortcut, side = "top", offset = 6, delay = 400 }: {
   /** The control it names: one element. */
   trigger: ReactElement;
   /** The control's name, two words at most. */
@@ -14,9 +14,11 @@ export function Tooltip({ trigger, children, shortcut, side = "top", offset = 6 
   side?: "top" | "right" | "bottom" | "left";
   /** Its distance from the control, in px. */
   offset?: number;
+  /** How long the pointer rests on the control before it shows, in ms. */
+  delay?: number;
 }) {
   return (
-    <TooltipRoot delay={400} shortcut={shortcut}>
+    <TooltipRoot delay={delay} shortcut={shortcut}>
       <TooltipTrigger render={trigger} />
       <TooltipContent className="tooltip" side={side} sideOffset={offset}>
         <span>{children}</span>

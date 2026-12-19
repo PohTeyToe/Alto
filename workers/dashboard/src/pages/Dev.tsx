@@ -479,6 +479,10 @@ export function Dev() {
             <AppInfo
               app={infoApp}
               onClose={() => setInfo(null)}
+              onOpen={() => {
+                setInfo(null);
+                void launch(infoApp.id);
+              }}
               files={{
                 files: info.files,
                 onOpen: (f) => {

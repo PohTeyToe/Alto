@@ -392,12 +392,46 @@ body {
   box-shadow: 0 0 0 2px var(--muted);
 }
 
+/* The person's menu, as aiellie.apps' Apps has it (packages/appos-ui/src/kit/kit.css .menu, apps/apps/src/me.tsx):
+   glass over the page, its rows a line each with an icon or a face before the words. */
 .menu.header-menu {
   /* Clear of the bar its button is in. */
   margin-top: 6px;
   z-index: 30;
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 72px - var(--safe-top));
+  padding: 6px;
+  border-radius: 18px;
+  background: #ffffffe6;
+  box-shadow: 0 8px 12px #00000014, 0 0 0 0.5px #00000012;
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  scrollbar-width: none;
+}
+[data-theme="dark"] .menu.header-menu {
+  background: #282828f2;
+  box-shadow: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
+}
+.header-menu .menu-item {
+  gap: 6px;
+  min-height: 28.57px;
+  border-radius: 12px;
+}
+.header-menu .menu-item > svg:first-child {
+  color: inherit;
+}
+.header-menu .menu-separator {
+  margin: 4px 8px;
+}
+.header-menu .menu-label {
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+.header-menu .avatar {
+  width: 20px;
+  height: 20px;
+  border: none;
+  font-size: 10px;
 }
 
 .header-menu-notes {
@@ -1088,24 +1122,38 @@ select:disabled {
   }
 }
 
-/* A drag over Home's ground picks apps (components/useMarquee.ts): the rectangle, and a ring on each one picked. */
+/* A drag over Home's ground picks apps (components/useMarquee.ts), as aiellie.apps' Apps has it (apps/apps/src/app.css
+   .band): the band, and each app it took in on a wash of blue inside a line of it. In the dock, a ring. */
 .marquee {
   position: fixed;
   z-index: 5;
-  border: 1px solid var(--badge);
-  border-radius: 2px;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--badge) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--badge) 55%, transparent);
   pointer-events: none;
 }
-.app-grid > li.is-selected .icon-tile {
+.home-grid > li.is-selected .app-icon {
+  isolation: isolate;
+}
+.home-grid > li.is-selected .app-icon::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  /* A desktop's icon fills its cell: the wash is around the icon and its name, 4px from the next one's. */
+  inset: -6px 2px 10px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--badge) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--badge) 30%, transparent);
+}
+/* A phone's is as wide as its picture, and its name may be wider. */
+@media (max-width: 760px) {
+  .home-grid > li.is-selected .app-icon::before {
+    inset: -8px -14px -6px;
+  }
+}
+.dock > li.is-selected .icon-tile {
   outline: 2px solid var(--badge);
   outline-offset: 2px;
-}
-.home-grid > li.is-selected .app-label {
-  border-radius: var(--radius-xs);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-  color: var(--accent-ink);
 }
 
 /* The picked apps' actions (components/SelectBar.tsx, which places it): a bar like the header's, by their icons. */
@@ -1119,14 +1167,45 @@ select:disabled {
 .select-bar button.icon-button.danger:not(:disabled) {
   color: var(--danger-solid);
 }
-
-/* The dock floats over the apps, on frosted glass. */
-.app-grid.dock {
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(1.8);
-  backdrop-filter: blur(24px) saturate(1.8);
-  pointer-events: auto;
+/* In it: how many are picked, a hairline, and what is done with them, the likeliest with their words. */
+.select-count {
+  flex: none;
+  padding: 0 6px 0 10px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.select-line {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--line);
+}
+.select-bar button.select-act {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: inherit;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  white-space: nowrap;
+  transition: background-color 80ms ease-out;
+}
+.select-act > svg {
+  color: var(--bar-icon);
+}
+.select-bar button.select-act:is(:hover, :focus-visible) {
+  background: var(--bar-hover);
+}
+.select-bar button.select-act:active {
+  background: var(--bar-press);
 }
 
 /* Home's pages over the dock on a phone (components/HomeNav.tsx HomeTabs): Home, Chat, Files, Apps, Cloud and Bots, a
@@ -1232,48 +1311,139 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   }
 }
 
-/* The dock, as a Mac's: Files and the shell's own pages to begin with, close together with no names, on glass at the
-   bottom edge. Its corner is an icon's and its padding, so the two stay concentric. Each icon's name shows above it
-   on hover or focus. The room between two icons is theirs (--dock-gap, half each side), so the pointer is always over
-   one. */
+/* The dock, as aiellie.apps' Apps has it (apps/apps/src/app.css .dock): Files and the shell's own pages to begin with,
+   close together with no names, on glass that floats over the page, as wide as the icons in it. The glass has almost
+   nothing of its own, so what scrolls under it shows through, blurred and richer; light caught along its upper edge
+   and, fainter, all around; a glow inside its lower edge; and a soft shadow that lifts it off the page. The icons
+   stand on its floor, and with too many for the page all get smaller. The room between two icons is theirs
+   (--dock-gap, half each side), so the pointer is always over one. */
 .app-grid.dock {
   --icon: 52px;
   --dock-pad: 8px;
-  --dock-gap: 6px;
+  --dock-gap: 4px;
+  --glass: #7878801a;
+  --glass-low: #78788033;
+  --glass-light: #fffffff2;
+  --glass-rim: #ffffff8c;
+  --glass-shade: #00000024;
+  --dock-line: #00000012;
   display: flex;
+  align-items: flex-end;
   gap: 0;
+  max-width: 100%;
+  height: calc(var(--icon) + 2 * var(--dock-pad));
   padding: var(--dock-pad) calc(var(--dock-pad) - var(--dock-gap) / 2);
-  border-radius: calc(var(--icon) * 0.22 + var(--dock-pad));
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.12);
+  border-radius: 24px;
+  background: linear-gradient(var(--glass), var(--glass-low));
+  box-shadow:
+    inset 0 1.5px 0.5px var(--glass-light),
+    inset 0 0 0 1px var(--glass-rim),
+    inset 0 -14px 16px -12px var(--glass-light),
+    inset 0 14px 20px -16px var(--glass-light),
+    inset 0 0 22px #ffffff40,
+    0 0 0 0.5px var(--glass-shade),
+    0 2px 5px #0000000f,
+    0 16px 40px var(--glass-shade);
+  -webkit-backdrop-filter: blur(22px) saturate(2.4) brightness(1.06);
+  backdrop-filter: blur(22px) saturate(2.4) brightness(1.06);
+  pointer-events: auto;
+  transition: padding 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+:root[data-theme="dark"] .app-grid.dock {
+  --glass: #ffffff29;
+  --glass-low: #ffffff0f;
+  --glass-light: #ffffff59;
+  --glass-rim: #ffffff24;
+  --glass-shade: #00000073;
+  --dock-line: #ffffff21;
+}
+/* It lights up while what is dragged would land in it (useHomeDrag.ts). */
+.app-grid.dock[data-over] {
+  --glass: #78788033;
+  --glass-low: #7878804d;
+}
+:root[data-theme="dark"] .app-grid.dock[data-over] {
+  --glass: #ffffff3d;
+  --glass-low: #ffffff1f;
 }
 
+/* --grow, --shift: how an icon is drawn under or beside the pointer (below). */
 .dock li {
+  --grow: 1;
+  --shift: 0px;
   position: relative;
+  flex: 0 1 calc(var(--icon) + var(--dock-gap));
+  min-width: 0;
   padding: 0 calc(var(--dock-gap) / 2);
 }
+.dock button.app-icon {
+  width: 100%;
+  gap: 0;
+  padding: 0;
+}
+.dock li .icon-tile {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  scale: var(--grow);
+  translate: var(--shift) 0;
+  transform-origin: 50% 100%;
+  transition:
+    scale 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.16s ease,
+    filter 0.16s ease,
+    box-shadow 0.16s ease;
+}
+/* What goes with an icon goes where it is drawn. */
+.dock li::after,
+.dock :is(.update-badge, .status-badge) {
+  translate: var(--shift) 0;
+  transition: translate 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-/* An icon grows under the pointer, from its foot, and the two beside it a little, as a Mac's dock: each takes the
-   room it grew by, so the dock widens around it. Under the keyboard's focus too. Not while an icon is dragged, on a
-   touch screen or with reduced motion. */
-@media (hover: hover) and (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-  :root:not(.app-reordering) .dock li {
-    --grow: 1;
-    padding: 0 calc(var(--dock-gap) / 2 + var(--icon) * (var(--grow) - 1) / 2);
-    transition: padding 0.16s ease;
+/* Under the pointer an icon grows, and its neighbors less, each a step; the ones farther off step aside. Only how they
+   are drawn changes: each keeps its place on the dock's floor, so the pointer stays on the one it is on, and nothing
+   jumps under it. The glass grows by as much at both ends, to hold them. Not while one is dragged. */
+.dock li:has(:focus-visible) {
+  --grow: 1.08;
+}
+@media (hover: hover) {
+  :root:not(.app-reordering) .app-grid.dock:has(li:hover) {
+    padding-inline: calc(var(--dock-pad) - var(--dock-gap) / 2 + 19px);
   }
-  :root:not(.app-reordering) .dock li .icon-tile {
-    transform: scale(var(--grow));
-    transform-origin: 50% 100%;
+  :root:not(.app-reordering) .dock li:hover {
+    --grow: 1.36;
   }
-  :root:not(.app-reordering) .dock li:is(:hover, :has(:focus-visible)) {
-    --grow: 1.35;
+  :root:not(.app-reordering) .dock li:hover ~ li {
+    --shift: 19px;
   }
-  :root:not(.app-reordering) .dock li:is(:has(+ li:is(:hover, :has(:focus-visible))), li:is(:hover, :has(:focus-visible)) + li) {
-    --grow: 1.15;
+  :root:not(.app-reordering) .dock li:has(~ li:hover) {
+    --shift: -19px;
   }
-  /* Pressed, it gives a little. */
-  :root:not(.app-reordering) .dock li:hover .app-icon:active .icon-tile {
-    transform: scale(calc(var(--grow) - 0.05));
+  :root:not(.app-reordering) .dock li:hover + li + li {
+    --grow: 1.05;
+    --shift: 18px;
+  }
+  :root:not(.app-reordering) .dock li:has(+ li + li:hover) {
+    --grow: 1.05;
+    --shift: -18px;
+  }
+  :root:not(.app-reordering) .dock li:hover + li {
+    --grow: 1.16;
+    --shift: 13px;
+  }
+  :root:not(.app-reordering) .dock li:has(+ li:hover) {
+    --grow: 1.16;
+    --shift: -13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-grid.dock,
+  .dock li .icon-tile,
+  .dock li::after,
+  .dock :is(.update-badge, .status-badge) {
+    transition: none;
   }
 }
 
@@ -1298,39 +1468,29 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   object-fit: contain;
 }
 
-/* Settings and Trash at the dock's end stand apart, past a line, as a Mac's; Trash alone where Settings isn't beside
-   it. Not on a phone, whose dock has no line. */
-@media (min-width: 761px) {
-  .dock li + li[data-id="settings"]:has(+ li[data-id="trash"]:last-child),
-  .dock li:not([data-id="settings"]) + li[data-id="trash"]:last-child {
-    margin-left: 13px;
-  }
-  .dock li + li[data-id="settings"]:has(+ li[data-id="trash"]:last-child)::before,
-  .dock li:not([data-id="settings"]) + li[data-id="trash"]:last-child::before {
-    content: "";
-    position: absolute;
-    left: -7px;
-    top: 4px;
-    bottom: 4px;
-    width: 1px;
-    background: var(--border);
-  }
+/* Settings and Trash at the dock's end stand apart, past a line; Trash alone where Settings isn't beside it. */
+.dock li + li[data-id="settings"]:has(+ li[data-id="trash"]:last-child),
+.dock li:not([data-id="settings"]) + li[data-id="trash"]:last-child {
+  margin-left: 10px;
+}
+.dock li + li[data-id="settings"]:has(+ li[data-id="trash"]:last-child)::before,
+.dock li:not([data-id="settings"]) + li[data-id="trash"]:last-child::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  bottom: 6px;
+  width: 1px;
+  height: 40px;
+  background: var(--dock-line);
 }
 
 /* Emptied, the dock keeps its place and shows only while an icon is dragged, to take it back. */
 .app-grid.dock:empty {
-  min-width: calc(var(--icon) + 2 * var(--dock-pad) + 2px);
-  min-height: calc(var(--icon) + 2 * var(--dock-pad) + 2px);
+  min-width: calc(var(--icon) + 2 * var(--dock-pad));
   visibility: hidden;
 }
 .app-reordering .app-grid.dock:empty {
   visibility: visible;
-}
-
-.dock button.app-icon {
-  width: auto;
-  gap: 0;
-  padding: 0;
 }
 
 /* Home with no apps: in the middle of the ground above the dock, a title, a line and the way to Developer. */
@@ -1543,14 +1703,68 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   line-height: var(--leading-caption);
 }
 
-/* A drag on Home moves an icon, in the grid or the dock (components/useHomeDrag.ts): the one held is a little larger
-   and over the rest, which slide out of its way. No name shows over the dock meanwhile. */
-.app-grid > li:is(.is-dragging, .is-settling) {
-  position: relative;
-  z-index: 2;
+/* A drag on Home moves an icon, or all the picked ones, in the grid or the dock (components/useHomeDrag.ts), as
+   aiellie.apps' Apps has it (apps/apps/src/app.css .ghost): what is in hand stays where it would land, faint, and the
+   rest slide out of its way. Under the pointer is the pressed icon, a little larger, over the ones that go with it,
+   askew, and how many they are. No name shows over the dock meanwhile. */
+.app-grid > li.is-dragging {
+  opacity: 0.35;
 }
-.app-grid > li:is(.is-dragging, .is-lifted) .icon-tile {
+.app-grid > li.is-lifted .icon-tile {
   transform: scale(1.08);
+}
+.drag-ghost {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  width: var(--icon, 64px);
+  height: var(--icon, 64px);
+  margin: calc(var(--icon, 64px) / -2) 0 0 calc(var(--icon, 64px) / -2);
+  pointer-events: none;
+}
+.drag-ghost > .icon-tile {
+  position: absolute;
+  inset: 0;
+  scale: 1.06;
+  transition:
+    translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    rotate 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    scale 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.drag-ghost > .icon-tile:nth-last-of-type(2) {
+  translate: -12px 3px;
+  rotate: -9deg;
+  opacity: 0.9;
+}
+.drag-ghost > .icon-tile:nth-last-of-type(3) {
+  translate: 12px 5px;
+  rotate: 9deg;
+  opacity: 0.8;
+}
+.drag-ghost > b {
+  position: absolute;
+  top: -8px;
+  right: -12px;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--badge);
+  color: #fff;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-extra-bold);
+  line-height: 22px;
+  text-align: center;
+  transition: opacity 150ms ease-out;
+}
+/* Let go, it goes to where the pressed icon stands: the pile closes up on the way, and its count fades. */
+.drag-ghost.is-settling > .icon-tile {
+  translate: none;
+  rotate: none;
+  scale: 1;
+}
+.drag-ghost.is-settling > b {
+  opacity: 0;
 }
 .app-reordering .tooltip {
   display: none;
@@ -1563,26 +1777,9 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   user-select: none;
 }
 
-/* A phone's dock, or a narrow window's: icons as large as the apps', further apart. */
-@media (max-width: 760px) {
-  .app-grid.dock {
-    --icon: 60px;
-    --dock-pad: 14px;
-    --dock-gap: 16px;
-  }
-}
 @media (max-width: 520px) {
   .home {
     padding: 28px 16px 12px;
-  }
-  /* The dock is as wide as the screen, as a phone's, with its icons spread along it: past four they shrink to fit
-     (--n, HomeSheets.tsx AppGrid: how many there are). */
-  .app-grid.dock {
-    --dock-gap: 8px;
-    --icon: min(60px, (100vw - 34px - 2 * var(--dock-pad) - var(--n) * var(--dock-gap)) / var(--n));
-    align-self: stretch;
-    justify-content: space-evenly;
-    padding: var(--dock-pad);
   }
   .app-grid {
     --icon: 60px;
@@ -2304,401 +2501,6 @@ button.ghost.sharing-pick > svg {
 
   button.sharing-copy {
     margin-left: 44px;
-  }
-}
-
-/* App info (AppInfo.tsx): Base's settings table and ListRow. */
-.app-about {
-  --motion: 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.app-about .dialog-body {
-  scroll-padding-top: 48px;
-}
-
-.app-about .dialog-header {
-  --icon: 56px;
-  gap: 16px;
-}
-
-.app-about h2 {
-  font-size: var(--text-title-lg);
-  line-height: 32px;
-  font-weight: var(--weight-medium);
-  letter-spacing: -0.01em;
-}
-
-.app-about .dialog-header p {
-  margin-top: 2px;
-}
-
-.app-about section:first-of-type {
-  margin-top: 16px;
-}
-
-/* Keep the fold control in reach even at the end of a long list of files. */
-.info-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--bg);
-  display: flex;
-  padding: 8px 0;
-  align-items: center;
-  gap: 16px;
-}
-
-.info-head h3 {
-  flex: 1;
-  margin: 0;
-  font: inherit;
-}
-
-button.info-toggle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: none;
-  color: var(--muted);
-  font: inherit;
-}
-
-button.info-toggle:hover,
-button.info-toggle[aria-expanded="true"] {
-  color: inherit;
-}
-
-button.info-toggle[aria-expanded="true"] {
-  font-weight: var(--weight-bold);
-}
-
-.info-toggle svg {
-  transition: transform var(--motion);
-}
-
-.info-toggle[aria-expanded="false"] svg {
-  transform: rotate(-90deg);
-}
-
-/* Size each panel to its rows. The whole sheet scrolls together above the actions. */
-.info-body {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows var(--motion);
-}
-
-.info-body[inert] {
-  grid-template-rows: 0fr;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .info-body,
-  .info-toggle svg {
-    transition: none;
-  }
-}
-
-.info-card {
-  min-height: 0;
-  min-width: 0;
-  margin: 0 -8px;
-  padding: 0 8px;
-  overflow: hidden;
-}
-
-.info-card ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.info-row,
-.info-card .grant-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 52px;
-  margin: 0;
-  padding: 12px 0;
-}
-
-.info-row,
-.info-card li {
-  border-top: 1px solid var(--dialog-line);
-}
-
-.info-row dt,
-.info-row > span:has(+ code) {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-}
-
-.info-card dl {
-  margin: 0;
-}
-
-.info-row .info-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.info-row dt svg,
-.info-row .info-label svg {
-  color: var(--muted);
-}
-
-/* Keep labels still while a long identifier, URL or other value scrolls independently. */
-.info-row dd,
-.info-row > code {
-  min-width: 0;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: thin;
-  margin: 0;
-  text-align: right;
-  color: var(--muted);
-}
-
-.info-row dd span + span {
-  display: block;
-  font-size: var(--text-ui);
-}
-
-.info-row code {
-  user-select: all;
-  -webkit-user-select: all;
-}
-
-.info-card .settings-hint,
-p.info-row {
-  color: var(--muted);
-  font-size: inherit;
-}
-
-.info-card .settings-saved,
-.info-card .grant-list li,
-.app-updates-status {
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.info-card .info-declared li {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-}
-
-/* App info's Tools and events: a heading per list, each entry's name, its words and its schema folded. */
-.info-subhead {
-  margin: 16px 0 8px;
-  font-size: var(--text-ui);
-  font-weight: var(--weight-bold);
-  color: var(--muted);
-}
-
-.info-surface li > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.info-surface code {
-  font-weight: var(--weight-bold);
-}
-
-.info-tag {
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--fill);
-  color: var(--muted);
-  font-size: var(--text-caption);
-  line-height: 18px;
-}
-
-.info-schema {
-  margin-top: 4px;
-  font-size: var(--text-ui);
-}
-
-.info-schema summary {
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.info-schema summary::marker {
-  content: none;
-}
-
-.info-schema summary::-webkit-details-marker {
-  display: none;
-}
-
-.info-schema summary svg {
-  flex: none;
-  align-self: center;
-  transition: transform var(--motion);
-}
-
-.info-schema:not([open]) summary svg {
-  transform: rotate(-90deg);
-}
-
-.info-schema summary > span {
-  flex: none;
-}
-
-.info-schema summary code {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--weight-medium);
-}
-
-.info-schema pre {
-  max-height: 320px;
-  margin: 6px 0 0;
-  padding: 8px 10px;
-  overflow: auto;
-  border-radius: var(--radius-sm);
-  background: var(--fill);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.info-card :where(.info-row, .settings-saved) button.ghost,
-.info-head button.ghost {
-  flex: none;
-  max-width: 100%;
-  height: auto;
-  min-height: 28px;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--fill);
-  color: inherit;
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-}
-
-.info-card :where(.info-row, .settings-saved) button.ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 9%, transparent);
-}
-
-.info-head button.ghost {
-  background: none;
-  color: var(--muted);
-  padding: 4px 0;
-  font-size: var(--text-body);
-}
-
-.info-head button.ghost:hover {
-  color: var(--fg);
-}
-
-.info-head button.icon-button {
-  margin-right: -6px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .info-head button[aria-busy="true"] svg {
-    animation: update-check 900ms linear infinite;
-  }
-}
-
-@keyframes update-check {
-  to { transform: rotate(360deg); }
-}
-
-/* Home's ListRow, with room for its hover fill beyond the text edges. */
-.app-files .app-row-open {
-  width: calc(100% + 16px);
-  min-height: 68px;
-  margin: 0 -8px;
-  padding: 12px 8px;
-  border-radius: var(--radius-md);
-}
-
-.app-files .app-row-open:hover {
-  background: var(--fill);
-}
-
-.app-files .app-row-open:focus-visible {
-  outline-offset: -2px;
-}
-
-.app-files .app-row-media {
-  align-items: center;
-  justify-content: center;
-  width: var(--icon);
-  height: var(--icon);
-  background: var(--bg);
-}
-
-.app-files .app-row-title {
-  font-weight: var(--weight-bold);
-}
-
-.app-files .info-row {
-  margin-left: 50px;
-  color: var(--muted);
-}
-
-.info-row select {
-  width: 176px;
-  max-width: 60%;
-  height: 28px;
-  padding-left: 12px;
-  border-color: var(--border);
-  border-radius: var(--radius-full);
-  background-color: var(--bg);
-}
-
-.info-row select:hover:not(:disabled) {
-  background-color: var(--fill);
-}
-
-.app-updates-feed input {
-  flex: 1;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-}
-
-.app-about input:focus {
-  border-color: var(--focus-line);
-  outline: none;
-}
-
-.app-updates-status > div {
-  flex: 1 1 136px;
-}
-
-.app-updates-status p {
-  margin: 0;
-}
-
-.app-updates-status p + p {
-  color: var(--muted);
-}
-
-@media (max-width: 480px) {
-  .info-row {
-    gap: 8px;
   }
 }
 
@@ -6816,94 +6618,202 @@ button.app-row-open {
   background: var(--hover);
 }
 
-/* Quick open (src/components/QuickOpen.tsx, ⌘K): a name, then the files with it and where each is, near the top so
-   the list grows down as it fills. */
-.quick-open {
-  --dialog-width: 560px;
-  margin-top: 12vh;
+/* Search (src/components/QuickOpen.tsx, ⌘K), as aiellie.apps' Apps has it (apps/apps/src/app.css .find): a field over
+   two parts, what was found at the left and the one that is looked at at the right. Gray like the glass it stands for,
+   and what is looked at stands on a card a shade apart. */
+.find {
+  --dialog-width: 760px;
+  --bg: #e9e7e8;
+  --find-edge: #ebebeb;
+  --find-tile: #0000000b;
+  --find-tile-2: #00000014;
+  --find-card: #f3f3f3;
+  --find-card-edge: #0000000c;
+  --find-ink-2: #666666;
+  --find-ink-3: #8f8f8f;
+  flex-direction: column;
+  height: fit-content;
+  max-height: min(520px, var(--vv-height, 100dvh) - 112px);
+  margin: 96px auto auto;
   padding: 0;
-  /* The palette's corner, not a dialog's: its tabs, 5px in, follow it. */
-  border-radius: var(--radius-lg);
   overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--find-edge), 0 0 0 0.5px #0000001a, 0 4px 4px #0000000a, 0 8px 12px #00000003;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
 }
-.quick-open input {
-  display: block;
-  width: 100%;
-  height: 48px;
-  padding: 0 16px;
+:root[data-theme="dark"] .find {
+  --bg: #2b2b2c;
+  --find-edge: #ffffff14;
+  --find-tile: #ffffff12;
+  --find-tile-2: #ffffff1c;
+  --find-card: #353536;
+  --find-card-edge: #ffffff0f;
+  --find-ink-2: #b0b0b0;
+}
+.find[open] {
+  display: flex;
+}
+.find::backdrop {
+  background: #0000004d;
+}
+.find p {
+  margin: 0;
+}
+.find-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 52px;
+  padding: 0 14px 0 18px;
+  cursor: text;
+}
+.find-field > svg {
+  flex: none;
+  color: var(--find-ink-3);
+}
+.find-field > input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
   border: none;
-  border-bottom: 1px solid var(--border);
   border-radius: 0;
   background: none;
-  color: var(--fg);
+  color: inherit;
   font: inherit;
-  font-size: var(--text-heading);
+  font-size: 15px;
+  line-height: 20px;
   outline: none;
 }
-.quick-open ul {
-  list-style: none;
-  margin: 0;
-  padding: 6px;
-  max-height: min(420px, 56vh);
-  overflow-y: auto;
+.find-field > input::placeholder {
+  color: var(--find-ink-3);
 }
-.quick-open li {
-  --icon: 28px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
+@media (pointer: coarse) {
+  .find-field > input {
+    font-size: 16px;
+  }
 }
-.quick-open li[aria-selected="true"] {
-  background: var(--subtle);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.quick-open li .icon-tile {
-  border-radius: 24%;
-}
-.quick-open-ext {
-  font-weight: var(--weight-medium);
-  color: var(--muted);
-}
-.quick-open-note {
-  margin: 0;
-  padding: 14px 16px;
-  font-size: var(--text-ui);
-  color: var(--muted);
-}
-.quick-open-note.error {
-  color: var(--danger);
-}
-/* Its tabs, along the foot: the design system's CommandPalette's. */
-.quick-open-foot {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 41px;
-  padding: 0 5px;
-  border-top: 1px solid var(--border);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.quick-open-foot button {
+.find kbd {
   flex: none;
-  height: 32px;
-  padding: 0 12px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--find-tile-2);
+  color: var(--find-ink-2);
+  font: 11px/16px var(--font-mono);
+}
+.find-parts {
+  display: flex;
+  min-height: 0;
+  height: 440px;
+}
+.find-list {
+  flex: none;
+  width: 44%;
+  min-width: 232px;
+  margin: 0;
+  padding: 2px 6px 6px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 32px 6px;
+}
+.find-group {
+  padding: 10px 10px 4px;
+  color: var(--find-ink-3);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+.find-list button {
+  --icon: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: 10px;
   background: none;
-  color: var(--ink-subtle);
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
+  color: inherit;
+  font: inherit;
+  text-align: start;
 }
-.quick-open-foot button:hover {
-  color: var(--ink);
+.find-list button[aria-selected="true"] {
+  background: var(--find-tile-2);
 }
-.quick-open-foot button[aria-selected="true"] {
-  background: var(--hover);
-  color: var(--ink);
+.find-list button > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.find-ext {
+  color: var(--find-ink-3);
+}
+/* The one that is looked at: larger, in the middle, and under it what Enter does. */
+.find-shown {
+  --icon: 56px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0 8px 8px 2px;
+  border-radius: 14px;
+  background: var(--find-card);
+  box-shadow: 0 0 0 1px var(--find-card-edge);
+}
+.find-shown > div {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 24px;
+  text-align: center;
+}
+.find-shown > div > :first-child {
+  margin-bottom: 10px;
+}
+.find-shown b {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.find-shown > div > p {
+  max-width: 320px;
+  color: var(--find-ink-2);
+  text-wrap: pretty;
+}
+.find-does {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  box-shadow: inset 0 1px var(--find-card-edge);
+  color: var(--find-ink-2);
+}
+@media (max-width: 600px) {
+  .find-shown {
+    display: none;
+  }
+  .find-list {
+    width: 100%;
+  }
+}
+.find-none {
+  min-height: 114px;
+  padding: 48px 16px;
+  color: var(--find-ink-2);
+  text-align: center;
+}
+.find-note {
+  padding: 10px;
+  color: var(--find-ink-2);
+}
+.find-note.error {
+  color: var(--danger);
 }
 
 /* Settings */
@@ -9055,5 +8965,459 @@ a.agents-row:hover {
 @keyframes new-app-sheet-in {
   from {
     transform: translateY(100%);
+  }
+}
+
+/*
+ * App info (components/AppInfo.tsx), as aiellie.apps' Apps draws an app's dialog (apps/apps/src/files.tsx, info.tsx,
+ * app.css): New app's dialog above, with the app at its head, then one page of what is known of it.
+ */
+.app-head {
+  --icon: 56px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 44px 14px 0;
+}
+.app-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.app-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: var(--weight-extra-bold);
+  line-height: 26px;
+}
+.app-head p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-head .app-head-open {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--solid);
+  color: var(--bg);
+  white-space: nowrap;
+  transition: opacity 80ms ease-out;
+}
+.app-head .app-head-open:is(:hover, :focus-visible) {
+  opacity: 0.88;
+}
+/*
+ * Its files, as New app's dialog has its cards, a size smaller: under a file's name where it is and when it was
+ * opened, and at its card's corner what else can be done with it.
+ */
+.app-info .new-app-cards {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px 12px;
+  padding-top: 14px;
+}
+.app-info .new-app-card {
+  --icon: 56px;
+  margin-bottom: 10px;
+}
+@container (width < 640px) {
+  .app-info .new-app-cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@container (width < 430px) {
+  .app-info .new-app-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.app-info .new-app-cards > li {
+  position: relative;
+}
+.app-info .app-info-more {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--muted);
+  transition: background-color 80ms ease-out;
+}
+.app-info .app-info-more:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--start-tile-2);
+}
+@media (hover: hover) {
+  .app-info .new-app-cards > li:not(:hover) > .app-info-more:not(:focus-visible, [aria-expanded="true"]) {
+    opacity: 0;
+  }
+}
+/*
+ * The app's page: what it is; a card lit by the app's own icon behind it, with everything that can be done with the
+ * app on it, a row each; then each part under its own heading, the files first, and what is known of it a fact a
+ * line, the name of each at the left.
+ */
+.about {
+  display: grid;
+  gap: 28px;
+  padding: 4px 4px 8px;
+}
+.app-info small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.about p {
+  margin: 0;
+}
+.about-start {
+  display: grid;
+  gap: 14px;
+}
+.about-hero {
+  --icon: 20px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 8px;
+  padding: 28px clamp(14px, 12%, 96px);
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--start-tile);
+}
+.about-glow {
+  position: absolute;
+  z-index: -1;
+  inset: -40% -10%;
+  width: 120%;
+  height: 180%;
+  object-fit: cover;
+  filter: blur(56px) saturate(1.5);
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* One thing to do, a row: the app's icon, what it is in the app's own terms, and an arrow at its end. */
+.about-hero > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 9px 8px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  text-align: start;
+  transition: background-color 80ms ease-out;
+}
+.about-hero > button:is(:hover, :focus-visible) {
+  background: var(--bg);
+}
+.about-hero > button > span:not(.icon-tile) {
+  flex: 1;
+  min-width: 0;
+}
+.about-hero > button > i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--start-tile-2);
+  color: var(--muted);
+}
+.about-says {
+  text-wrap: pretty;
+}
+.about > section,
+.about-lists > section {
+  display: grid;
+}
+.about-lists {
+  display: grid;
+  gap: 28px;
+}
+.about h4 {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding-bottom: 10px;
+  box-shadow: inset 0 -1px var(--start-tile-2);
+  font-size: 15px;
+  font-weight: var(--weight-extra-bold);
+  line-height: 20px;
+}
+.about h4 > span {
+  margin-left: 8px;
+  color: var(--ink-subtle);
+  font-weight: var(--weight-medium);
+}
+/* At a heading's end, what acts on its part: Updates' check, and which file the tools are read from. */
+.about h4 > :is(small, .about-pick) {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: var(--weight-medium);
+}
+.about h4 > button:not(.about-pick) {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -4px -4px auto;
+  border-radius: 50%;
+  color: var(--muted);
+  transition: background-color 80ms ease-out;
+}
+.about h4 > button:not(.about-pick):is(:hover, :focus-visible) {
+  background: var(--start-tile);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .about h4 > button:not(.about-pick)[aria-busy="true"] svg {
+    animation: update-check 900ms linear infinite;
+  }
+}
+@keyframes update-check {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.about ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.about-facts {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding-top: 10px;
+}
+.about-facts dt {
+  color: var(--muted);
+}
+.about-facts dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 28px;
+  margin: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.about code {
+  font: 12.5px/18px var(--font-mono);
+}
+/* A fact with something to do at its end, or a line of its own under the facts. */
+.about-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 10px;
+  color: var(--muted);
+}
+.about-note {
+  color: var(--ink-subtle);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-wrap: pretty;
+}
+/* What went wrong, as the kit's Notice says a problem: dark red words on the lightest red. */
+.about-problem {
+  margin: 0 4px 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 18px;
+}
+.about .about-problem {
+  margin: 10px 0 0;
+}
+.about-wrong {
+  color: var(--danger);
+}
+/* A quiet button in a row: Pin, Update, a grant's Turn off and Ask again. */
+.app-info button.ghost {
+  flex: none;
+  min-height: 28px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--start-tile);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  transition: background-color 80ms ease-out;
+}
+.app-info button.ghost:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--start-tile-2);
+}
+.app-info button.ghost:disabled {
+  color: var(--ink-subtle);
+}
+/* A choice of a few: what is chosen, in a pill that opens the shell's menu. */
+.about .about-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 8px 0 12px;
+  border-radius: 999px;
+  background: var(--start-tile);
+  transition: background-color 80ms ease-out;
+}
+.about .about-pick > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.about .about-pick > svg {
+  flex: none;
+  color: var(--muted);
+}
+.about .about-pick:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) {
+  background: var(--start-tile-2);
+}
+/* Another feed's address, and what takes it. */
+.about-feed {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+.about-feed input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: var(--start-tile);
+  color: inherit;
+  font: inherit;
+}
+@media (pointer: coarse) {
+  .about-feed input {
+    font-size: 16px;
+  }
+}
+/* A list under a heading (what the app declares, what it asked for, its tools): a row each, a hairline apart. */
+.about-list > li,
+.about .grant-list > li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  font-size: inherit;
+}
+.about-list > li + li,
+.about .grant-list > li + li {
+  margin: 0;
+  box-shadow: inset 0 1px var(--start-tile);
+}
+/* What the app declares comes under what it asked for, a hairline apart as the rows are. */
+.about .grant-list + .about-list > li:first-child {
+  box-shadow: inset 0 1px var(--start-tile);
+}
+.about .grant-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.about .settings-hint {
+  color: var(--muted);
+  font-size: inherit;
+  line-height: inherit;
+}
+.about-list > li > span:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.about-tag {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--start-tile);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+/* A schema: its shape in a line, and the whole of it once opened. */
+.about-schema {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.about-schema summary {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+.about-schema summary::marker {
+  content: none;
+}
+.about-schema summary::-webkit-details-marker {
+  display: none;
+}
+.about-schema summary svg {
+  flex: none;
+  align-self: center;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.about-schema:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+.about-schema summary > span {
+  flex: none;
+}
+.about-schema summary code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.about-schema pre {
+  max-height: 320px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--start-tile);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* While the tools are read: the shape of a heading and its rows. */
+.about-wait {
+  display: grid;
+  gap: 12px;
+}
+@container (width < 560px) {
+  .about-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .about-facts dd {
+    margin-bottom: 6px;
+  }
+  .about-row {
+    flex-wrap: wrap;
+    gap: 8px;
   }
 }

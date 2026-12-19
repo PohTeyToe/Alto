@@ -1,12 +1,13 @@
-// Quick open (⌘K or Ctrl+K, Layout.tsx): an app, a draft in Dev, a file on this device or any host, or a place in Alto
-// (Settings and its panes, accounts, Dev), found by name and opened as Home and Alto's menus open it. Names only (alto-ui/find,
-// as the Files app's search), never what's in a file. The tabs along its foot (the design system's CommandPalette's) keep
-// it to one kind.
+// Search (⌘K or Ctrl+K, Layout.tsx), laid out as aiellie.apps' is (apps/apps/src/find.tsx): a field over two parts, at
+// the left everything that was found, by kind (apps, drafts in Dev, Alto's places, files on this device or any host),
+// at the right the one the pointer or the keyboard is on, larger, with what it is and what Enter does. Found by name
+// (alto-ui/find, as the Files app's search), never by what's in a file, and opened as Home and Alto's menus open it.
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { findByName } from "alto-ui/find";
 import { AppIcon } from "./AppIcon";
 import { Dialog } from "./Dialog";
+import { Icon } from "./Icon";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
@@ -22,32 +23,27 @@ const SHOWN = 50;
 const SHELL_ICON = { name: PRODUCT_NAME, icon: "/icons/icon.svg", appKey: "appos" }; // appKey as HomeTab's: "appos" from before the Alto rename, kept as the shell icon's hue comes from it
 
 /** Alto's own places, as its menus reach them: Settings at each of its panes (components/Settings.tsx), and Dev. */
+const IN_SETTINGS = "A part of Settings.";
 const PLACES: ({ name: string; meta: string } & Where)[] = [
-  { name: "Settings", settings: "ai", meta: PRODUCT_NAME },
-  { name: "AI & voice", settings: "ai", meta: "Settings" },
-  { name: "Appearance", settings: "appearance", meta: "Settings" },
-  { name: "Theme", settings: "appearance", meta: "Settings" },
-  { name: "Background", settings: "appearance", meta: "Settings" },
-  { name: "Roles", settings: "roles", meta: "Settings" },
-  { name: "Connections", settings: "connections", meta: "Settings" },
-  { name: "GitHub", settings: "connections", meta: "Settings" },
-  { name: "Atmosphere", settings: "connections", meta: "Settings" },
-  { name: "App permissions", settings: "permissions", meta: "Settings" },
-  { name: "Manage accounts", settings: "accounts", meta: PRODUCT_NAME },
-  { name: "Dev", path: "/dev", meta: PRODUCT_NAME },
+  { name: "Settings", settings: "ai", meta: `${PRODUCT_NAME}'s settings.` },
+  { name: "AI & voice", settings: "ai", meta: IN_SETTINGS },
+  { name: "Appearance", settings: "appearance", meta: IN_SETTINGS },
+  { name: "Theme", settings: "appearance", meta: IN_SETTINGS },
+  { name: "Background", settings: "appearance", meta: IN_SETTINGS },
+  { name: "Roles", settings: "roles", meta: IN_SETTINGS },
+  { name: "Connections", settings: "connections", meta: IN_SETTINGS },
+  { name: "GitHub", settings: "connections", meta: IN_SETTINGS },
+  { name: "Atmosphere", settings: "connections", meta: IN_SETTINGS },
+  { name: "App permissions", settings: "permissions", meta: IN_SETTINGS },
+  { name: "Manage accounts", settings: "accounts", meta: `The accounts ${PRODUCT_NAME} is signed in to.` },
+  { name: "Dev", path: "/dev", meta: "Where apps are made." },
 ];
-
-/** The tabs along its foot: everything, or one kind of thing. */
-const TABS = ["All", "Apps", "Files", "Drafts", "Settings"] as const;
-type Tab = (typeof TABS)[number];
-/** One of a kind, for saying there is none. */
-const ONE = { Apps: "app", Files: "file", Drafts: "draft", Settings: "setting" } as const;
 
 /** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings. */
 type Where = { tab: string } | { path: string } | { settings: SettingsPane };
 
-/** One row: its name, what's under it (where a file is, or what kind of thing it is), and where Enter goes. */
-type Hit = { key: string; name: string; ext?: string; meta: string; icon: { name: string; icon?: string; appKey: string }; open: () => Promise<Where> };
+/** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
+type Hit = { key: string; group: string; name: string; ext?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string }; open: () => Promise<Where> };
 
 export function QuickOpen({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -57,17 +53,9 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
   const [tree, setTree] = useState<{ files: HomeFile[]; folders: HostFolder[] } | Error>();
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<Tab>("All");
   const [picked, setPicked] = useState<string>();
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState<string>();
-  // "Loading your files…" shows only once the wait is long enough to see; before, its line is kept blank, so a quick
-  // load opens straight to the list.
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setSlow(true), 400);
-    return () => clearTimeout(t);
-  }, []);
   useEffect(() => {
     let stale = false;
     // Apps are on this device and come first; files wait on their hosts, and join the list when they're in.
@@ -90,34 +78,36 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   const place = (f: HomeFile) => [hostLabel(f.host), ...folderNames(loaded?.folders ?? [], f.folder, f.host)].join(" › ");
   const files: Hit[] = (loaded?.files ?? []).map((f) => ({
     key: `file:${f.key}`,
+    group: "Files",
     name: f.title,
     ext: f.app.extension,
-    meta: place(f),
+    meta: `A file in ${f.app.name}, on ${place(f)}.`,
+    does: `Open in ${f.app.name}`,
     icon: { name: f.app.name, icon: f.app.icon, appKey: f.app.key },
     open: async () => ({ tab: await openHomeFile(f) }),
   }));
-  // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
   const installed = new Set((apps instanceof Error ? [] : apps).map((a) => a.id));
-  const unpromoted = drafts.filter((d) => !promotedApp(d, installed));
-  const kinds: Record<Exclude<Tab, "All">, Hit[]> = {
-    Apps: [
-      ...(apps instanceof Error ? [] : apps).map((a): Hit => ({ key: `app:${a.id}`, name: a.name, meta: "App", icon: { name: a.name, icon: a.icon, appKey: a.key }, open: async () => ({ tab: await openApp(a.id) }) })),
+  const app = { group: "Apps", does: "Open" };
+  // By kind, in the order the list has them: files last, as there are the most of them.
+  const kinds: Hit[][] = [
+    [
+      ...(apps instanceof Error ? [] : apps).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, open: async () => ({ tab: await openApp(a.id) }) })),
       // The shell's own App Store (src/store), for the store's members.
-      ...(store ? [{ key: "app:store", name: BUILTIN_APPS.store.name, meta: "App", icon: BUILTIN_APPS.store, open: async () => ({ path: `/apps/${STORE_ID}` }) }] : []),
+      ...(store ? [{ ...app, key: "app:store", name: BUILTIN_APPS.store.name, meta: "An app.", icon: BUILTIN_APPS.store, open: async () => ({ path: `/apps/${STORE_ID}` }) }] : []),
     ],
-    Drafts: unpromoted.map((d) => ({ key: `draft:${d.id}`, name: d.name, meta: "Draft", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
-    Settings: PLACES.map(({ name, meta, ...to }) => ({ key: `place:${name}`, name, meta, icon: SHELL_ICON, open: async () => to })),
-    Files: files,
-  };
+    // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
+    drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "Drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
+    PLACES.map(({ name, meta, ...to }) => ({ key: `place:${name}`, group: "Settings", name, meta, does: "Open", icon: SHELL_ICON, open: async () => to })),
+    files,
+  ];
   const typed = query.trim();
-  // All, nothing typed: Home's files in Home's order (the last opened first). Typed: apps, drafts, Alto's places, then
-  // files, best match first; equal ones keep that order, so "mark" puts the Markdown app ahead of a file called
-  // "Markdown notes". Another tab is its kind alone: all of it, or what of it matches.
-  const among = tab === "All" ? [...kinds.Apps, ...kinds.Drafts, ...kinds.Settings, ...files] : kinds[tab];
-  const found = typed ? findByName<Hit>(among, typed, (h) => h.name) : tab === "All" ? files : among;
+  // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match
+  // is first.
+  const found = kinds.flatMap((kind) => (typed ? findByName<Hit>(kind, typed, (h) => h.name) : kind));
   const shown = found.slice(0, SHOWN);
   // The pick follows its row as files join the list; the top one until another is picked.
   const pick = Math.max(0, shown.findIndex((h) => h.key === picked));
+  const on = shown[pick];
 
   const open = (h: Hit) => {
     setOpening(h.key);
@@ -140,123 +130,106 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     document.getElementById(`quick-open-${i}`)?.scrollIntoView({ block: "nearest" });
   };
 
-  // Under All, apps are listed only once a name is typed, so their error shows only then.
-  const appsNote =
-    (tab === "Apps" || (tab === "All" && typed)) && apps instanceof Error ? (
-      <p className="error quick-open-note" role="alert">
-        Couldn't list your apps: {apps.message}
-      </p>
-    ) : null;
-  const filesNote =
-    tab !== "All" && tab !== "Files" ? null : tree instanceof Error ? (
-      <p className="error quick-open-note" role="alert">
-        Couldn't list your files: {tree.message}
-      </p>
-    ) : !loaded ? (
-      <p className="quick-open-note" style={slow ? undefined : { visibility: "hidden" }}>
-        Loading your files…
-      </p>
-    ) : null;
+  const notes = [
+    found.length > SHOWN && `${found.length - SHOWN} more. Type more of the name to find them.`,
+    apps instanceof Error && `Couldn't list your apps: ${apps.message}`,
+    tree instanceof Error && `Couldn't list your files: ${tree.message}`,
+    error,
+  ].map((text, i) => text && (
+    <p key={i} className={i ? "error find-note" : "find-note"} role={i ? "alert" : undefined}>
+      {text}
+    </p>
+  ));
 
   return (
-    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="quick-open" aria-label="Quick open">
-      <input
-        type="text"
-        role="combobox"
-        aria-label="Name of an app, file or setting"
-        aria-autocomplete="list"
-        aria-controls="quick-open-list"
-        aria-expanded={shown.length > 0}
-        aria-activedescendant={shown.length ? `quick-open-${pick}` : undefined}
-        placeholder="Open an app, file or setting"
-        autoFocus
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setPicked(undefined);
-        }}
-        onKeyDown={(e) => {
-          // While an input method (Japanese, Chinese…) is choosing a word, its keys are its own: Enter takes the word.
-          // Safari sends that Enter after the word is in, as key code 229.
-          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            if (shown.length) move(Math.min(shown.length - 1, Math.max(0, pick + (e.key === "ArrowDown" ? 1 : -1))));
-          } else if (e.key === "Enter") {
-            e.preventDefault();
-            if (shown[pick] && !opening) open(shown[pick]);
-          }
-        }}
-      />
-      {shown.length > 0 ? (
-        <>
-          <ul id="quick-open-list" role="listbox" aria-label="Results">
+    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="find" aria-label="Search">
+      <label className="find-field">
+        <Icon name="search-01" />
+        <input
+          type="text"
+          role="combobox"
+          aria-label="Search"
+          aria-autocomplete="list"
+          aria-controls="quick-open-list"
+          aria-expanded={shown.length > 0}
+          aria-activedescendant={on ? `quick-open-${pick}` : undefined}
+          placeholder="Search apps, files, drafts and settings"
+          autoFocus
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPicked(undefined);
+          }}
+          onKeyDown={(e) => {
+            // While an input method (Japanese, Chinese…) is choosing a word, its keys are its own: Enter takes the word.
+            // Safari sends that Enter after the word is in, as key code 229.
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              if (shown.length) move((pick + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length);
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              if (on && !opening) open(on);
+            }
+          }}
+        />
+        <kbd>esc</kbd>
+      </label>
+      {!on ? (
+        // Files still on their way may yet have the name.
+        <div className="find-none">
+          {tree && <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>}
+          {notes}
+        </div>
+      ) : (
+        <div className="find-parts">
+          <ul id="quick-open-list" className="find-list" role="listbox" aria-label="Found">
             {shown.map((h, i) => (
-              <li
-                key={h.key}
-                id={`quick-open-${i}`}
-                role="option"
-                aria-selected={i === pick}
-                // Moving the pointer picks, so the row it's on is the one Enter opens; a list scrolled under a still one doesn't.
-                onPointerMove={() => i !== pick && setPicked(h.key)}
-                onClick={() => !opening && open(h)}
-              >
-                <AppIcon {...h.icon} />
-                <span className="file-row-text">
-                  <span className="file-row-title">
+              <li key={h.key} role="presentation">
+                {h.group !== shown[i - 1]?.group && <p className="find-group">{h.group}</p>}
+                <button
+                  type="button"
+                  id={`quick-open-${i}`}
+                  role="option"
+                  aria-selected={h === on}
+                  aria-busy={opening === h.key}
+                  tabIndex={-1}
+                  // A press keeps the caret in the field, so typing goes on.
+                  onMouseDown={(e) => e.preventDefault()}
+                  // Moving the pointer picks, so the row it's on is the one Enter opens; a list scrolled under a still one doesn't.
+                  onPointerMove={() => i !== pick && setPicked(h.key)}
+                  onClick={() => !opening && open(h)}
+                >
+                  <AppIcon {...h.icon} />
+                  <span>
                     {h.name}
-                    {h.ext && <span className="quick-open-ext">.{h.ext}</span>}
+                    {h.ext && <span className="find-ext">.{h.ext}</span>}
                   </span>
-                  <span className="file-row-meta">{opening === h.key ? "Opening…" : h.meta}</span>
-                </span>
+                </button>
               </li>
             ))}
+            <li role="presentation">{notes}</li>
           </ul>
-          {found.length > SHOWN && <p className="quick-open-note">{`${found.length - SHOWN} more. Type more of the name to find them.`}</p>}
-          {appsNote}
-          {filesNote}
-        </>
-      ) : (
-        <>
-          {appsNote}
-          {filesNote ??
-            (appsNote && tab === "Apps" ? null : (
-              <p className="quick-open-note">
-                {tab !== "All" && tab !== "Files"
-                  ? typed ? `No ${ONE[tab]} is called “${typed}”.` : `No ${tab.toLowerCase()} yet.`
-                  : typed
-                    ? tab === "All" ? `Nothing is called “${typed}”. Quick open looks at the names of apps, files and settings, not what's in files.` : `No file is called “${typed}”. Quick open looks at files' names, not what's in them.`
-                    : "No files yet. Open an app to make one."}
-              </p>
-            ))}
-        </>
+          <div className="find-shown" aria-live="polite">
+            <div>
+              <AppIcon key={on.key} {...on.icon} />
+              <b>
+                {on.name}
+                {on.ext && <span className="find-ext">.{on.ext}</span>}
+              </b>
+              <p>{on.meta}</p>
+            </div>
+            <p className="find-does">
+              <kbd>↵</kbd>
+              {on.does}
+            </p>
+          </div>
+        </div>
       )}
-      {error && (
-        <p className="error quick-open-note" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="quick-open-foot" role="tablist" aria-label="Filter results">
-        {TABS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={name === tab}
-            // A press keeps the caret in the field, so typing goes on.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              setTab(name);
-              setPicked(undefined);
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
     </Dialog>
   );
 }

@@ -1,10 +1,18 @@
-import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
+// App info: an app's dialog, after aiellie.apps' Apps (apps/apps/src/files.tsx and info.tsx), in the dialog New app
+// has here (StartDialog.tsx). At its head the app: its icon, its name, who it is by, Download and Open. Under it one
+// page, each part under its heading: what the app is in its own words; everything that can be done with this app, on
+// a card lit by its own icon; its files, for an app the person keeps files in; and what is known of it, a fact a
+// line. Then, where the app has them: what it may use, where its builds come from, and what it offers agents.
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AppIcon } from "./AppIcon";
-import { Icon, type IconName } from "./Icon";
+import { IconButton } from "./Button";
+import { Icon } from "./Icon";
 import { Dialog } from "./Dialog";
+import { Menu, MenuItem } from "./Menu";
 import { Popover } from "./Popover";
+import { Skeleton, SkeletonReveal } from "./SkeletonReveal";
 import { ago } from "alto-ui/ago";
-import { appFileName, bundleless, downloadApp, setPinned, sourceLabel, type AppSummary } from "../lib/apps";
+import { bundleless, downloadApp, setPinned, sourceLabel, type AppSummary } from "../lib/apps";
 import { publisherLabel } from "../lib/publisher";
 import { pinnableKey, pinOf } from "../lib/app-source";
 import { parseDid } from "../lib/swbn/identity";
@@ -48,62 +56,249 @@ function fileMeta(f: Pick<HomeFile, "host" | "role" | "liveFile" | "workspace" |
   return [fileLocation(f), f.size !== undefined && formatSize(f.size), f.at !== undefined && ago(f.at)].filter(Boolean).join(" · ");
 }
 
-/**
- * A row under a file its owner can undo something on here: what is on now (`on`), and one button that runs `undo` on
- * the file's LiveWorker. Gone once it ran; its error replaces the words.
- */
-function OwnerRow({ app, file, on, button, label, failed, undo }: {
-  app: AppSummary;
-  file: HomeFile;
-  on: string;
-  button: string;
-  label: string;
-  failed: string;
-  undo: (full: InstalledApp, liveWorker: string) => Promise<unknown>;
-}) {
-  const [state, setState] = useState<{ busy?: true; done?: true; error?: string }>({});
-  if (state.done) return null;
-  const run = async () => {
-    setState({ busy: true });
-    try {
-      const full = await getApp(app.id);
-      if (!full || !file.liveWorker) throw new Error("This app isn't on this device.");
-      await undo(full, file.liveWorker);
-      setState({ done: true });
-    } catch (e) {
-      setState({ error: e instanceof Error ? e.message : String(e) });
-    }
-  };
-  return (
-    <div className="info-row">
-      <span>{state.error === undefined ? on : `${failed}: ${state.error}`}</span>
-      <button type="button" className="ghost" disabled={state.busy} onClick={() => void run()} aria-label={label}>
-        {button}
-      </button>
-    </div>
-  );
-}
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** App info's Files: what Home's file list was, per app. */
+/** The app's files on this device and every host, newest first: what Home's file list was, per app. */
 interface AppFilesProps {
   files: HomeFile[];
   onOpen: (f: HomeFile) => void;
   onNew: () => void;
 }
 
-function Row({ icon, label, children }: { icon: IconName; label: string; children: ReactNode }) {
+/** `onOpen`: opens the app, as a press on its icon does. `onFork`: starts a fork of it, where it can be forked from here. */
+export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSummary; onClose: () => void; onOpen: () => void; onFork?: () => void; files: AppFilesProps }) {
+  const title = useId();
+  const publisher = publisherLabel(app);
+  const heritage = heritageLine(app.heritage ?? app.manifest?.heritage);
+  const serving = useServing(app);
+  const latest = files.files[0];
+  const update = app.updates?.available;
+  const icon = <AppIcon name={app.name} icon={app.icon} appKey={app.key} />;
+  /** Whether the person keeps files in it (alto.extension, as src/lib/files.ts opens it): the others are only opened. */
+  const keeps = !!app.extension;
+  /**
+   * Everything that can be done with this app, the likeliest first, each in the app's own terms: what starts it (a new
+   * file, or the app itself when it keeps none), the file to go on with, the update that waits, its app file, and a
+   * fork of it. Only what this app can do is there.
+   */
+  const does: [text: string, run: () => void][] = [
+    keeps ? [`Start a new file in ${app.name}`, files.onNew] : [`Open ${app.name}`, onOpen],
+    ...(keeps && latest ? [[`Go on with ${latest.title}`, () => files.onOpen(latest)] as [string, () => void]] : []),
+    ...(update ? [[`Update ${app.name} to ${releaseLabel(update)}`, () => void installUpdate(app.id)] as [string, () => void]] : []),
+    ...(app.remote ? [] : [[`Download ${app.name} as an app file`, () => void downloadApp(app.id)] as [string, () => void]]),
+    ...(onFork ? [[`Fork ${app.name} into an app of your own`, onFork] as [string, () => void]] : []),
+  ];
   return (
-    <div className="info-row">
-      <dt>
-        <Icon name={icon} />
-        {label}
-      </dt>
-      <dd>{children}</dd>
-    </div>
+    <Dialog className="new-app app-info" dismissOnBackdrop onClose={onClose} aria-labelledby={title}>
+      <div className="new-app-scroll">
+        <IconButton icon="cancel-01" label="Close" className="new-app-close" onClick={onClose} />
+        {/* The app: its icon, its name and who it is by; and the one main button. */}
+        <header className="app-head">
+          <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+          <div>
+            <h2 id={title}>{app.name}</h2>
+            <p>{publisher.text}</p>
+            {/* A fork's credit comes from its own manifest, so never give it a check mark. */}
+            {heritage && <p data-heritage>{heritage}</p>}
+          </div>
+          <button type="button" className="app-head-open" onClick={onOpen}>
+            Open
+          </button>
+        </header>
+        {app.problem && (
+          <p className="about-problem" role="alert">
+            {app.problem}
+          </p>
+        )}
+        <div className="about">
+          <div className="about-start">
+            {/* Its own words, where it has any beyond its name. */}
+            {app.description && app.description !== app.name && <p className="about-says">{app.description}</p>}
+            {/* What can be done with it, on a card lit by the app's own icon behind it. */}
+            <div className="about-hero">
+              {app.icon && <img className="about-glow" src={app.icon} alt="" aria-hidden draggable={false} />}
+              {does.map(([text, run]) => (
+                <button key={text} type="button" onClick={run}>
+                  {icon}
+                  <span>{text}</span>
+                  <i aria-hidden>
+                    <Icon name="arrow-right-02" />
+                  </i>
+                </button>
+              ))}
+            </div>
+          </div>
+          <Held app={app} {...files} keeps={keeps} />
+          <About app={app} />
+          <Permissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
+          {takesUpdates(app) && <Updates app={app} />}
+          {serving && <Tools app={app} full={serving} files={files.files} />}
+          <p className="about-note">
+            {app.name} runs in its own sandbox, apart from the other apps and from Alto, and asks the first time it needs something of Alto.
+            {publisher.unsigned && " It has no publisher signature: Alto signed it on this device so it can run there."}
+          </p>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 
+/** A choice of a few, in a row: what is chosen, and a menu of the others under it. */
+function Pick<T extends string>({ label, value, choices, disabled, onPick }: { label: string; value: T; choices: { value: T; label: string }[]; disabled?: boolean; onPick: (value: T) => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const now = choices.find((c) => c.value === value)?.label ?? value;
+  return (
+    <>
+      <button ref={trigger} type="button" className="about-pick" aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${now}`} disabled={disabled} onClick={() => setOpen(!open)}>
+        <span>{now}</span>
+        <Icon name="arrow-down-01" size={14} />
+      </button>
+      {open && (
+        <Menu label={label} anchor={trigger.current} align="end" onClose={() => setOpen(false)}>
+          {choices.map((c) => (
+            <MenuItem key={c.value} checked={c.value === value} onClick={() => c.value !== value && onPick(c.value)}>
+              {c.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </>
+  );
+}
+
+/** One thing known of the app: its name at the left, what it is beside it. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </>
+  );
+}
+
+// Files
+
+/** What its owner can take back on a file here, each run on the file's LiveWorker: that it is open to the web, and its extra room. */
+const UNDOES = {
+  web: { on: () => "Open to the web", does: "Close to the web", failed: "Couldn't close it", run: (full: InstalledApp, id: string) => setOpenWeb(full, id, false) },
+  // More room for its files: taking it back deletes nothing; the app can't add more until it is under 1 GB again.
+  room: { on: (f: HomeFile) => `Room for ${gb(f.storage!)} of files`, does: "Take back extra room", failed: "Couldn't take it back", run: (full: InstalledApp, id: string) => setStorage(full, id, 0) },
+};
+type Undo = keyof typeof UNDOES;
+
+/**
+ * The files there are, each to open; at a card's corner, what its owner can take back. Only for an app the person
+ * keeps files in (`keeps`): of any other, just what there is something to take back on, if anything.
+ */
+function Held({ app, files: all, onOpen, keeps }: { app: AppSummary; keeps: boolean } & AppFilesProps) {
+  /** What was taken back here, a file's key and which: gone from its card at once. */
+  const [undone, setUndone] = useState<string[]>([]);
+  const [problem, setProblem] = useState<string>();
+  const undo = async (file: HomeFile, which: Undo) => {
+    setProblem(undefined);
+    try {
+      const full = await getApp(app.id);
+      if (!full || !file.liveWorker) throw new Error("This app isn't on this device.");
+      await UNDOES[which].run(full, file.liveWorker);
+      setUndone((was) => [...was, `${file.key} ${which}`]);
+    } catch (e) {
+      setProblem(`${UNDOES[which].failed}: ${message(e)}`);
+    }
+  };
+  const takes = (f: HomeFile) =>
+    (["web", "room"] as Undo[]).filter((which) => f.role === "owner" && (which === "web" ? f.openWeb : f.storage !== undefined) && !undone.includes(`${f.key} ${which}`));
+  const files = keeps ? all : all.filter((f) => takes(f).length > 0);
+  if (!keeps && !files.length && !problem) return null;
+  return (
+    <section>
+      <h4>
+        Files <span>{files.length}</span>
+      </h4>
+      {problem && (
+        <p className="about-problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {files.length === 0 ? (
+        keeps && <p className="about-row">No files yet. New file starts one.</p>
+      ) : (
+        <ul className="new-app-cards" aria-label={`${app.name} files`}>
+          {files.map((f) => {
+            const on = takes(f);
+            return (
+              <li key={f.key} data-host={f.host}>
+                <button type="button" onClick={() => onOpen(f)}>
+                  <span className="new-app-card" aria-hidden>
+                    <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+                  </span>
+                  {f.title}
+                  <small>{fileMeta(f)}</small>
+                  {on.map((which) => (
+                    <small key={which}>{UNDOES[which].on(f)}</small>
+                  ))}
+                </button>
+                {on.length > 0 && <FileMore file={f} items={on.map((which) => ({ label: UNDOES[which].does, run: () => void undo(f, which) }))} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** At a file's card's corner: what else can be done with it. */
+function FileMore({ file, items }: { file: HomeFile; items: { label: string; run: () => void }[] }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button ref={trigger} type="button" className="app-info-more" aria-label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="more-horizontal" />
+      </button>
+      {open && (
+        <Menu label={file.title} anchor={trigger.current} align="end" onClose={() => setOpen(false)}>
+          {items.map((item) => (
+            <MenuItem key={item.label} onClick={item.run}>
+              {item.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </>
+  );
+}
+
+// Info
+
 const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** What is known of the app, a fact a line. */
+function About({ app }: { app: AppSummary }) {
+  const origin = sandboxOrigin(runsOn(app));
+  const source = sourceLabel(app);
+  const identity = app.remote ? "URL" : "DID";
+  return (
+    <section>
+      <h4>Information</h4>
+      <dl className="about-facts">
+        {(app.version || app.build !== undefined) && <Fact label="Version">{releaseLabel(app)}</Fact>}
+        {!bundleless(app) && <Fact label="Size">{formatSize(app.size)}</Fact>}
+        <Fact label="Added">
+          <time dateTime={new Date(app.addedAt).toISOString()}>{when(app.addedAt)}</time>
+        </Fact>
+        {app.bundleUrl && <Fact label="Served by">{new URL(app.bundleUrl).host}, loaded as needed and kept for offline use</Fact>}
+        {source !== app.bundleId && <Fact label="Source">{source}</Fact>}
+        <Fact label={source === app.bundleId ? `Source ${identity}` : identity}>
+          <code data-origin={origin}>{app.bundleId}</code>
+        </Fact>
+        <AppMove app={app} />
+      </dl>
+      <AppPin app={app} />
+    </section>
+  );
+}
 
 /** A cancelled move stays in App info this long, for its publisher to see why. */
 const CANCELLED_SHOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -127,9 +322,9 @@ function AppMove({ app }: { app: AppSummary }) {
   const to = (did: string) => <code>{did}</code>;
   if (move?.state === "pending") {
     return (
-      <Row icon="arrow-right-01" label="Moving">
+      <Fact label="Moving">
         <span>To {to(move.to)} on {when(move.at)}, if both apps' documents still point at each other then. Until then nothing changes.</span>
-      </Row>
+      </Fact>
     );
   }
   if (move?.state === "committed" || app.moving) {
@@ -140,132 +335,26 @@ function AppMove({ app }: { app: AppSummary }) {
         ? `Not yet: ${held}.`
         : "Alto switches it over shortly, with its data.";
     return (
-      <Row icon="arrow-right-01" label="Moved">
+      <Fact label="Moved">
         <span>To {to(target)}. {status}</span>
-      </Row>
+      </Fact>
     );
   }
   if (move?.state === "cancelled" && Date.now() - move.at < CANCELLED_SHOWN_MS) {
     return (
-      <Row icon="arrow-right-01" label="Move cancelled">
+      <Fact label="Move cancelled">
         <span>To {to(move.to)}, on {when(move.at)}: {move.why}.</span>
-      </Row>
+      </Fact>
     );
   }
   if (app.movedFrom) {
     return (
-      <Row icon="arrow-left-01" label="Moved from">
+      <Fact label="Moved from">
         <code>{app.movedFrom}</code>
-      </Row>
+      </Fact>
     );
   }
   return null;
-}
-
-/** Which section is open: one at a time, or none. */
-const OpenSection = createContext<[string | null, (title: string | null) => void]>([null, () => {}]);
-
-/** The heading toggles its rows. Its action stays available even when the section is closed. */
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  const [shown, show] = useContext(OpenSection);
-  const open = shown === title;
-  const id = useId();
-  return (
-    <section aria-label={title}>
-      <div className="info-head">
-        <h3>
-          <button type="button" className="info-toggle" aria-expanded={open} aria-controls={id} onClick={() => show(open ? null : title)}>
-            {title}
-            <Icon name="arrow-down-01" />
-          </button>
-        </h3>
-        {action}
-      </div>
-      <div id={id} className="info-body" inert={!open}>
-        {children}
-      </div>
-    </section>
-  );
-}
-
-export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () => void; files: AppFilesProps }) {
-  const origin = sandboxOrigin(runsOn(app));
-  const publisher = publisherLabel(app);
-  const heritage = heritageLine(app.heritage ?? app.manifest?.heritage);
-  const added = new Date(app.addedAt);
-  const source = sourceLabel(app);
-  const identity = app.remote ? "URL" : "DID";
-  const openSection = useState<string | null>("Details");
-  return (
-    <Dialog
-      className="app-about"
-      onClose={onClose}
-      dismissOnBackdrop
-      focusHeading
-      heading={app.name}
-      icon={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
-      description={
-        <>
-          <p>{publisher.text}</p>
-          {/* A fork's credit comes from its own manifest, so never give it a check mark. */}
-          {heritage && <p data-heritage>{heritage}</p>}
-        </>
-      }
-      actions={
-        <>
-          <button className="ghost">Done</button>
-          {!app.remote && (
-            <button type="button" title={appFileName(app)} onClick={() => void downloadApp(app.id)}>
-              <Icon name="download-01" />
-              Download
-            </button>
-          )}
-        </>
-      }
-    >
-      {publisher.unsigned && (
-        <p className="notice">No publisher signature. Alto signed it on this device so it can run in its own sandbox.</p>
-      )}
-      {app.problem && (
-        <p className="error" role="alert">
-          {app.problem}
-        </p>
-      )}
-      <OpenSection.Provider value={openSection}>
-        <Section title="Details">
-          <dl className="info-card">
-            {(app.version || app.build !== undefined) && (
-              <Row icon="tag-01" label="Version">{releaseLabel(app)}</Row>
-            )}
-            {!bundleless(app) && <Row icon="hard-drive" label="Size">{formatSize(app.size)}</Row>}
-            <Row icon="calendar-03" label="Added">
-              <time dateTime={added.toISOString()} title={added.toLocaleString()}>
-                {added.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
-              </time>
-            </Row>
-            {app.bundleUrl && (
-              <Row icon="server-stack-01" label="Served by">
-                <span title={app.bundleUrl}>{new URL(app.bundleUrl).host}</span>
-                <span>Loaded as needed and kept for offline use.</span>
-              </Row>
-            )}
-            {source !== app.bundleId && <Row icon="package" label="Source"><span title={source}>{source}</span></Row>}
-            <Row icon={app.remote ? "link-01" : "finger-print"} label={source === app.bundleId ? `Source ${identity}` : identity}>
-              <code title={`Origin: ${origin}`} data-origin={origin}>
-                {app.bundleId}
-              </code>
-            </Row>
-            <AppMove app={app} />
-          </dl>
-          <AppPin app={app} />
-        </Section>
-        <AppFiles app={app} {...files} />
-        {takesUpdates(app) && <AppUpdates app={app} />}
-        <AppAgentSurface app={app} files={files.files} />
-        <AppPermissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
-      </OpenSection.Provider>
-    </Dialog>
-  );
 }
 
 /**
@@ -278,289 +367,51 @@ function AppPin({ app }: { app: AppSummary }) {
   const did = parseDid(app.bundleId);
   const who = did?.method === "web" ? did.host : app.bundleId;
   return (
-    <div className="info-card">
-      <div className="info-row" data-pinned={pin ? "" : undefined}>
-        <span>
-          {pin
-            ? `Pinned to one key: only builds it signed are installed. If ${who} stops listing the key, the app stops opening.`
-            : `Follows ${who}: builds signed by any key it lists are installed.`}
-        </span>
-        <button
-          type="button"
-          className="ghost"
-          onClick={() => void setPinned(app.id, !pin).then(() => (pin && takesUpdates(app) ? checkForUpdate(app.id) : undefined))}
-        >
-          {pin ? `Follow ${who}` : "Pin to this key"}
-        </button>
-      </div>
+    <div className="about-row" data-pinned={pin ? "" : undefined}>
+      <span>
+        {pin
+          ? `Pinned to one key: only builds it signed are installed. If ${who} stops listing the key, the app stops opening.`
+          : `Follows ${who}: builds signed by any key it lists are installed.`}
+      </span>
+      <button
+        type="button"
+        className="ghost"
+        onClick={() => void setPinned(app.id, !pin).then(() => (pin && takesUpdates(app) ? checkForUpdate(app.id) : undefined))}
+      >
+        {pin ? `Follow ${who}` : "Pin to this key"}
+      </button>
     </div>
   );
 }
 
-/** The app's files on this device and every host, newest first: where each is stored, and Open. */
-function AppFiles({ app, files, onOpen, onNew }: { app: AppSummary } & AppFilesProps) {
-  return (
-    <Section
-      title="Files"
-      action={
-        <button type="button" className="ghost" onClick={onNew}>
-          <Icon name="add-01" size={14} />
-          New
-        </button>
-      }
-    >
-      <div className="info-card">
-        {files.length === 0 ? (
-          <p className="info-row">No files yet.</p>
-        ) : (
-          <ul className="app-files" aria-label={`${app.name} files`}>
-            {files.map((f) => (
-              <li key={f.key} data-host={f.host}>
-                <button type="button" className="app-row-open" onClick={() => onOpen(f)}>
-                  <span className="app-row-media"><Icon name="file-01" size={18} /></span>
-                  <span className="app-row-text">
-                    <span className="app-row-title" title={f.title}>{f.title}</span>
-                    <span className="app-row-desc">{fileMeta(f)}</span>
-                  </span>
-                </button>
-                {f.openWeb && f.role === "owner" && (
-                  <OwnerRow app={app} file={f} on="Open to the web" button="Close" label={`Close ${f.title} to the web`} failed="Couldn't close it" undo={(full, id) => setOpenWeb(full, id, false)} />
-                )}
-                {/* More room for its files: taking it back deletes nothing; the app can't add more until it is under 1 GB again. */}
-                {f.storage !== undefined && f.role === "owner" && (
-                  <OwnerRow app={app} file={f} on={`Room for ${gb(f.storage)} of files`} button="Take back" label={`Take back ${f.title}'s extra room`} failed="Couldn't take it back" undo={(full, id) => setStorage(full, id, 0)} />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Section>
-  );
-}
+// Permissions
 
-const AGENT_SURFACE = "Tools and events";
-
-/** A JSON Schema's top-level shape in a line: its properties, `?` on the optional ones; `none` when it has none. */
-function schemaLine(schema: unknown, none: string): string {
-  const s = schema as { type?: unknown; properties?: Record<string, { type?: unknown }>; required?: string[] } | undefined;
-  const props = Object.entries(s?.properties ?? {});
-  if (!props.length) return s?.type && s.type !== "object" ? [s.type].flat().join(" | ") : none;
-  const required = new Set(s?.required ?? []);
-  return props.map(([k, v]) => `${k}${required.has(k) ? "" : "?"}${v?.type ? `: ${[v.type].flat().join(" | ")}` : ""}`).join(", ");
-}
-
-/** A schema, folded: its shape in a line, and the whole JSON Schema when opened. */
-function SchemaFold({ label, schema, none }: { label: string; schema: unknown; none: string }) {
-  return (
-    <details className="info-schema">
-      <summary>
-        <Icon name="arrow-down-01" size={14} />
-        <span>{label}</span>
-        <code>{schemaLine(schema, none)}</code>
-      </summary>
-      <pre>{JSON.stringify(schema, null, 2)}</pre>
-    </details>
-  );
-}
-
-type Listing = McpListing | { error: string };
-
-/** Whether the app's build declares alto.mcp: each of its files serves agents tools and events at /mcp. */
-const servesMcp = (app: InstalledApp): boolean => appManifest(app).mcp === true;
-
-/** The build's own listing (alto.mcpListing), or null when it has none or it can't be read: then a file's server answers. */
-async function builtListing(app: InstalledApp): Promise<McpListing | null> {
-  const path = appManifest(app).mcpListing;
-  const text = path && (await appFileText(app, `/${path}`));
-  const listing = path && text !== undefined ? parseMcpListing(text, path) : null;
-  return listing && !("error" in listing) ? listing : null;
-}
-
-/**
- * What the app offers agents (alto.mcp): each file's MCP server's tools, with their input schemas, and the events it
- * emits, with their payloads, once the section opens. A file of the app on a host answers (tools/list, events/list):
- * the server itself is the truth. Only with no such file, or when it can't answer, is the build's own listing shown
- * (alto.mcpListing), which starts nothing. Read-only: nothing is called.
- */
-function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] }) {
-  const [shown] = useContext(OpenSection);
-  const open = shown === AGENT_SURFACE;
-  // alto.mcp is in the build's manifest, which App info's summary doesn't carry: the app, once it is known to serve.
-  const [full, setFull] = useState<InstalledApp | null>();
-  useEffect(() => {
-    let gone = false;
-    void getApp(app.id).then(
-      (a) => !gone && setFull(a && servesMcp(a) ? a : null),
-      () => !gone && setFull(null),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [app.id, app.bundleHash, app.version, app.build]);
-  const live = files.filter((f) => f.liveWorker && !f.workspace);
-  const [picked, pick] = useState<string>();
-  const file = live.find((f) => f.key === picked) ?? live.find((f) => f.role === "owner") ?? live[0];
-  const [listings, setListings] = useState<Record<string, Listing>>({});
-  const listing = file && listings[file.key];
-  useEffect(() => {
-    if (!open || !full || !file?.liveWorker || listing) return;
-    const id = file.liveWorker;
-    const key = file.key;
-    let gone = false;
-    void mcpListing(backendApp(full), id).then(
-      (out) => !gone && setListings((l) => ({ ...l, [key]: out })),
-      (e: unknown) => !gone && setListings((l) => ({ ...l, [key]: { error: e instanceof Error ? e.message : String(e) } })),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [open, full, file?.key, file?.liveWorker, listing]);
-  // The build's listing: undefined until read, null when it has none. Read only when no file answers.
-  const failed = !!listing && "error" in listing;
-  const wantBuilt = !file || failed;
-  const [built, setBuilt] = useState<McpListing | null>();
-  useEffect(() => setBuilt(undefined), [full]);
-  useEffect(() => {
-    if (!open || !full || !wantBuilt || built !== undefined) return;
-    let gone = false;
-    void builtListing(full).then(
-      (l) => !gone && setBuilt(l),
-      () => !gone && setBuilt(null),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [open, full, wantBuilt, built]);
-  if (!full) return null;
-  return (
-    <Section title={AGENT_SURFACE}>
-      <div className="info-card">
-        {!file ? (
-          built ? (
-            <ListingView listing={built} />
-          ) : built === undefined ? (
-            open && <p className="info-row" role="status">Reading {app.name}'s tools…</p>
-          ) : (
-            <p className="info-row">Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
-          )
-        ) : (
-          <>
-            {live.length > 1 ? (
-              <label className="info-row">
-                <span className="info-label">
-                  <Icon name="file-01" />
-                  From
-                </span>
-                <select value={file.key} onChange={(e) => pick(e.target.value)}>
-                  {live.map((f) => (
-                    <option key={f.key} value={f.key}>
-                      {f.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <dl>
-                <Row icon="file-01" label="From">
-                  <span title={fileMeta(file)}>{file.title}</span>
-                </Row>
-              </dl>
-            )}
-            {!listing ? (
-              <p className="info-row" role="status">Reading {file.title}'s tools…</p>
-            ) : "error" in listing ? (
-              <>
-                <p className="info-row error" role="alert">
-                  Couldn't read them: {listing.error}
-                  {built && ` What ${app.name}'s build lists:`}
-                </p>
-                {built && <ListingView listing={built} />}
-              </>
-            ) : (
-              <ListingView listing={listing} />
-            )}
-          </>
-        )}
-      </div>
-    </Section>
-  );
-}
-
-/** A server's tools and events, each with its words and its schemas folded. */
-function ListingView({ listing }: { listing: McpListing }) {
-  return (
-    <>
-      <h4 className="info-subhead">Tools</h4>
-      {listing.tools.length === 0 ? (
-        <p className="info-row">No tools.</p>
-      ) : (
-        <ul className="grant-list info-declared info-surface" aria-label="Tools">
-          {listing.tools.map((t) => (
-            <li key={t.name}>
-              <span>
-                <code>{t.name}</code>
-                {t.annotations?.readOnlyHint && <span className="info-tag">Read-only</span>}
-                {t.annotations?.destructiveHint && <span className="info-tag">Destructive</span>}
-              </span>
-              {t.description && <span className="settings-hint">{t.description}</span>}
-              <SchemaFold label="Input" schema={t.inputSchema ?? {}} none="No arguments" />
-            </li>
-          ))}
-        </ul>
-      )}
-      <h4 className="info-subhead">Events</h4>
-      {listing.events.length === 0 ? (
-        <p className="info-row">No events.</p>
-      ) : (
-        <ul className="grant-list info-declared info-surface" aria-label="Events">
-          {listing.events.map((e) => (
-            <li key={e.name}>
-              <span>
-                <code>{e.name}</code>
-              </span>
-              {e.description && <span className="settings-hint">{e.description}</span>}
-              <SchemaFold label="Payload" schema={e.payloadSchema ?? {}} none="Nothing" />
-              {Object.keys((e.inputSchema as { properties?: object } | undefined)?.properties ?? {}).length > 0 && (
-                <SchemaFold label="Subscribe with" schema={e.inputSchema} none="No arguments" />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-}
-
-/** What the app may use beyond its sandbox (src/lib/permissions.ts), when it ever asked. */
-function AppPermissions({ did, name, declared, network }: { did: string; name: string; declared?: FramePermission[]; network?: AppSummary["network"] }) {
+/** What the app may use beyond its sandbox (src/lib/permissions.ts), when it ever asked or its build declares any: what it asked for, each to turn off or ask again, then what it declares. */
+function Permissions({ did, name, declared, network }: { did: string; name: string; declared?: FramePermission[]; network?: AppSummary["network"] }) {
   const grants = useGrants()[did];
   const reaches = network === "public" || !!network?.length;
   if (!grants && !declared?.length && !reaches) return null;
   return (
-    <Section title="Permissions">
-      <div className="info-card">
-        {grants && <GrantList did={did} appName={name} grants={grants} />}
-        {declared?.length ? (
-          <ul className="grant-list info-declared" aria-label="Declared by the app">
-            {declared.map((p) => (
-              <li key={p}>
-                <span>{DECLARED[p].label}</span>
-                <span className="settings-hint">{DECLARED[p].detail}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {reaches ? (
-          <ul className="grant-list info-declared" aria-label="Internet">
+    <section>
+      <h4>Permissions</h4>
+      {grants && <GrantList did={did} appName={name} grants={grants} />}
+      {(declared?.length || reaches) && (
+        <ul className="about-list" aria-label="Declared by the app">
+          {declared?.map((p) => (
+            <li key={p}>
+              <span>{DECLARED[p].label}</span>
+              <small>{DECLARED[p].detail}</small>
+            </li>
+          ))}
+          {reaches && (
             <li>
               <span>{network === "public" ? "Any public website" : "Websites"}</span>
-              <span className="settings-hint">{networkDetail(network)}</span>
+              <small>{networkDetail(network)}</small>
             </li>
-          </ul>
-        ) : null}
-      </div>
-    </Section>
+          )}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -577,14 +428,16 @@ const DECLARED: Record<FramePermission, { label: string; detail: string }> = {
   "clipboard-read": { label: "Clipboard", detail: "Declared by the app. Alto asks you when the app first needs it, then your browser asks before it first reads what you copied." },
 };
 
-const MODE_LABELS: Record<UpdateMode, string> = {
-  auto: "Automatic",
-  ask: "Ask first",
-  off: "Off",
-};
+// Updates
 
-/** App info's Updates section, for apps that name an update manifest. */
-function AppUpdates({ app }: { app: AppSummary }) {
+const MODES: { value: UpdateMode; label: string }[] = [
+  { value: "auto", label: "Automatic" },
+  { value: "ask", label: "Ask first" },
+  { value: "off", label: "Off" },
+];
+
+/** Where the app's builds come from, for an app that names an update manifest: how they are installed, the channel, and how the last check went. */
+function Updates({ app }: { app: AppSummary }) {
   const [busy, setBusy] = useState(false);
   const u = app.updates;
   const status = updateStatus(app);
@@ -593,66 +446,58 @@ function AppUpdates({ app }: { app: AppSummary }) {
     void fn().finally(() => setBusy(false));
   };
   return (
-    <Section
-      title="Updates"
-      action={
+    <section>
+      <h4>
+        Updates
         <Popover
-          className="icon-button"
           aria-label="Check for updates"
           aria-busy={busy}
           disabled={busy}
           onClick={() => run(() => checkForUpdate(app.id, { manual: true }))}
           content={
             <div role="status">
-              <strong>{busy ? "Checking…" : "Check for updates"}</strong>
-              {u?.lastCheck && <p>Last checked {new Date(u.lastCheck).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>}
+              <strong>{busy ? "Checking" : "Check for updates"}</strong>
+              {u?.lastCheck && <p>Last checked {when(u.lastCheck)}</p>}
               {!busy && <p>{u?.lastError ? "Check failed." : status ?? (u?.lastCheck ? "Up to date." : "Not checked yet.")}</p>}
             </div>
           }
         >
           <Icon name="refresh" />
         </Popover>
-      }
-    >
-      <div className="info-card">
-        <label className="info-row">
-          Install updates
-          <select value={updateMode(app)} onChange={(e) => void setUpdateMode(app.id, e.target.value as UpdateMode)}>
-            {(Object.keys(MODE_LABELS) as UpdateMode[]).map((m) => (
-              <option key={m} value={m}>
-                {MODE_LABELS[m]}
-              </option>
-            ))}
-          </select>
-        </label>
+      </h4>
+      <dl className="about-facts">
+        <Fact label="Install updates">
+          <Pick label="Install updates" value={updateMode(app)} choices={MODES} onPick={(mode) => void setUpdateMode(app.id, mode)} />
+        </Fact>
         <ChannelPicker app={app} run={run} busy={busy} />
-        <div className="info-row">
-          <span>Feed</span>
+        <Fact label="Feed">
           <code>{feedUrl(app)}</code>
-        </div>
-        {(status || u?.updated) && (
-          <div className="info-row app-updates-status">
-            <div>
-              {status && <p className={status === u?.lastError ? "error" : undefined} role="status">{status}</p>}
-              {u?.updated && (
-                <p>
-                  Updated to {releaseLabel(u.updated)}
-                  {u.updated.from || u.updated.fromBuild !== undefined
-                    ? ` from ${releaseLabel({ version: u.updated.from, build: u.updated.fromBuild })}`
-                    : ""}{" "}
-                  on {new Date(u.updated.at).toLocaleString()}.
-                </p>
-              )}
-            </div>
-            {u?.available && (
-              <button className="ghost" disabled={busy} onClick={() => run(() => installUpdate(app.id))}>
-                Update to {releaseLabel(u.available)}
-              </button>
+        </Fact>
+      </dl>
+      {(status || u?.updated) && (
+        <div className="about-row">
+          <span>
+            {status && (
+              <span className={status === u?.lastError ? "about-wrong" : undefined} role="status">
+                {status}
+              </span>
             )}
-          </div>
-        )}
-      </div>
-    </Section>
+            {u?.updated && (
+              <small>
+                Updated to {releaseLabel(u.updated)}
+                {u.updated.from || u.updated.fromBuild !== undefined ? ` from ${releaseLabel({ version: u.updated.from, build: u.updated.fromBuild })}` : ""} on{" "}
+                {new Date(u.updated.at).toLocaleString()}.
+              </small>
+            )}
+          </span>
+          {u?.available && (
+            <button type="button" className="ghost" disabled={busy} onClick={() => run(() => installUpdate(app.id))}>
+              Update to {releaseLabel(u.available)}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -660,62 +505,247 @@ const CUSTOM = "custom";
 
 /**
  * The channel picker: the channels the manifest declares (stable is
- * alto.update), plus "Custom feed URL…" for development. Every feed goes
+ * alto.update), plus "Custom feed URL" for development. Every feed goes
  * through the same URL rules and install checks.
  */
 function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Promise<unknown>) => void; busy: boolean }) {
-  const options = channelOptions(app);
   const selected = currentChannel(app);
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState(app.updates?.customFeed ?? "");
   const showUrl = editing || selected === CUSTOM;
+  const choices = [...channelOptions(app).map((o) => ({ value: o.name, label: o.name[0].toUpperCase() + o.name.slice(1) })), { value: CUSTOM, label: "Custom feed URL" }];
   return (
     <>
-      <label className="info-row">
-        Channel
-        <select
+      <Fact label="Channel">
+        <Pick
+          label="Channel"
           value={editing ? CUSTOM : selected}
+          choices={choices}
           disabled={busy}
-          onChange={(e) => {
-            const value = e.target.value;
-            if (value === CUSTOM) {
-              setEditing(true);
-              return;
-            }
-            setEditing(false);
-            run(() => setChannel(app.id, { channel: value }));
+          onPick={(value) => {
+            setEditing(value === CUSTOM);
+            if (value !== CUSTOM) run(() => setChannel(app.id, { channel: value }));
           }}
-        >
-          {options.map((o) => (
-            <option key={o.name} value={o.name}>
-              {o.name[0].toUpperCase() + o.name.slice(1)}
-            </option>
-          ))}
-          <option value={CUSTOM}>Custom feed URL…</option>
-        </select>
-      </label>
+        />
+      </Fact>
       {showUrl && (
-        <form
-          className="info-row app-updates-feed"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setEditing(false);
-            run(() => setChannel(app.id, { customFeed: url }));
-          }}
-        >
-          <input
-            type="url"
-            aria-label="Feed URL"
-            placeholder="https://example.com/app/updates.json"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            required
-          />
-          <button className="ghost" disabled={busy}>
-            Use feed
-          </button>
-        </form>
+        <Fact label="Feed URL">
+          <form
+            className="about-feed"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setEditing(false);
+              run(() => setChannel(app.id, { customFeed: url }));
+            }}
+          >
+            <input type="url" aria-label="Feed URL" placeholder="https://example.com/app/updates.json" value={url} onChange={(e) => setUrl(e.target.value)} required />
+            <button className="ghost" disabled={busy}>
+              Use feed
+            </button>
+          </form>
+        </Fact>
       )}
     </>
+  );
+}
+
+// Tools
+
+/** A JSON Schema's top-level shape in a line: its properties, `?` on the optional ones; `none` when it has none. */
+function schemaLine(schema: unknown, none: string): string {
+  const s = schema as { type?: unknown; properties?: Record<string, { type?: unknown }>; required?: string[] } | undefined;
+  const props = Object.entries(s?.properties ?? {});
+  if (!props.length) return s?.type && s.type !== "object" ? [s.type].flat().join(" | ") : none;
+  const required = new Set(s?.required ?? []);
+  return props.map(([k, v]) => `${k}${required.has(k) ? "" : "?"}${v?.type ? `: ${[v.type].flat().join(" | ")}` : ""}`).join(", ");
+}
+
+/** A schema, folded: its shape in a line, and the whole JSON Schema when opened. */
+function SchemaFold({ label, schema, none }: { label: string; schema: unknown; none: string }) {
+  return (
+    <details className="about-schema">
+      <summary>
+        <Icon name="arrow-down-01" size={14} />
+        <span>{label}</span>
+        <code>{schemaLine(schema, none)}</code>
+      </summary>
+      <pre>{JSON.stringify(schema, null, 2)}</pre>
+    </details>
+  );
+}
+
+type Listing = McpListing | { error: string };
+
+/** Whether the app's build declares alto.mcp: each of its files serves agents tools and events at /mcp. */
+const servesMcp = (app: InstalledApp): boolean => appManifest(app).mcp === true;
+
+/** The app, once it is known to serve agents: alto.mcp is in the build's manifest, which App info's summary doesn't carry. */
+function useServing(app: AppSummary): InstalledApp | null | undefined {
+  const [full, setFull] = useState<InstalledApp | null>();
+  useEffect(() => {
+    let gone = false;
+    void getApp(app.id).then(
+      (a) => !gone && setFull(a && servesMcp(a) ? a : null),
+      () => !gone && setFull(null),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [app.id, app.bundleHash, app.version, app.build]);
+  return full;
+}
+
+/** The build's own listing (alto.mcpListing), or null when it has none or it can't be read: then a file's server answers. */
+async function builtListing(app: InstalledApp): Promise<McpListing | null> {
+  const path = appManifest(app).mcpListing;
+  const text = path && (await appFileText(app, `/${path}`));
+  const listing = path && text !== undefined ? parseMcpListing(text, path) : null;
+  return listing && !("error" in listing) ? listing : null;
+}
+
+/** Whether what `ref` holds has come into sight yet: once it has, it stays so. */
+function useSeen(ref: React.RefObject<Element | null>): boolean {
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref, seen]);
+  return seen;
+}
+
+/**
+ * What the app offers agents (alto.mcp): each file's MCP server's tools, with their input schemas, and the events it
+ * emits, with their payloads, once this part of the page comes into sight. A file of the app on a host answers
+ * (tools/list, events/list): the server itself is the truth. Only with no such file, or when it can't answer, is the
+ * build's own listing shown (alto.mcpListing), which starts nothing. Read-only: nothing is called.
+ */
+function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; files: HomeFile[] }) {
+  const part = useRef<HTMLDivElement>(null);
+  const seen = useSeen(part);
+  const live = files.filter((f) => f.liveWorker && !f.workspace);
+  const [picked, pick] = useState<string>();
+  const file = live.find((f) => f.key === picked) ?? live.find((f) => f.role === "owner") ?? live[0];
+  const [listings, setListings] = useState<Record<string, Listing>>({});
+  const listing = file && listings[file.key];
+  useEffect(() => {
+    if (!seen || !file?.liveWorker || listing) return;
+    const id = file.liveWorker;
+    const key = file.key;
+    let gone = false;
+    void mcpListing(backendApp(full), id).then(
+      (out) => !gone && setListings((l) => ({ ...l, [key]: out })),
+      (e: unknown) => !gone && setListings((l) => ({ ...l, [key]: { error: message(e) } })),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [seen, full, file?.key, file?.liveWorker, listing]);
+  // The build's listing: undefined until read, null when it has none. Read only when no file answers.
+  const failed = !!listing && "error" in listing;
+  const wantBuilt = !file || failed;
+  const [built, setBuilt] = useState<McpListing | null>();
+  useEffect(() => setBuilt(undefined), [full]);
+  useEffect(() => {
+    if (!seen || !wantBuilt || built !== undefined) return;
+    let gone = false;
+    void builtListing(full).then(
+      (l) => !gone && setBuilt(l),
+      () => !gone && setBuilt(null),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [seen, full, wantBuilt, built]);
+  const answered = listing && !("error" in listing) ? listing : undefined;
+  const reading = file && !failed ? !answered : built === undefined;
+  const lists = answered ?? built ?? undefined;
+  /** Which file answers, at the end of the tools' heading: to choose, where more than one can. */
+  const from = !answered ? null : live.length > 1 ? (
+    <Pick label="From" value={file!.key} choices={live.map((f) => ({ value: f.key, label: f.title }))} onPick={pick} />
+  ) : (
+    <small>From {file!.title}</small>
+  );
+  return (
+    <div ref={part} className="about-lists">
+      {failed && (
+        <p className="about-problem" role="alert">
+          Couldn't read {file!.title}'s tools: {listing.error}
+          {built && ` What ${app.name}'s build lists:`}
+        </p>
+      )}
+      {!file && built === null ? (
+        <section>
+          <h4>Tools</h4>
+          <p className="about-row">Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
+        </section>
+      ) : (
+        <SkeletonReveal
+          loading={reading}
+          skeleton={
+            <div className="about-wait">
+              <Skeleton width={56} height={14} />
+              <Skeleton width="60%" />
+              <Skeleton width="80%" />
+              <Skeleton width="45%" />
+            </div>
+          }
+        >
+          {lists && <ListingView listing={lists} from={from} />}
+        </SkeletonReveal>
+      )}
+    </div>
+  );
+}
+
+/** A server's tools and events, each with its words and its schemas folded. `from`: what stands at the end of the tools' heading. */
+function ListingView({ listing, from }: { listing: McpListing; from: ReactNode }) {
+  return (
+    <div className="about-lists">
+      <section>
+        <h4>
+          Tools <span>{listing.tools.length}</span>
+          {from}
+        </h4>
+        {listing.tools.length > 0 && (
+          <ul className="about-list" aria-label="Tools">
+            {listing.tools.map((t) => (
+              <li key={t.name}>
+                <span>
+                  <code>{t.name}</code>
+                  {t.annotations?.readOnlyHint && <span className="about-tag">Read-only</span>}
+                  {t.annotations?.destructiveHint && <span className="about-tag">Destructive</span>}
+                </span>
+                {t.description && <small>{t.description}</small>}
+                <SchemaFold label="Input" schema={t.inputSchema ?? {}} none="No arguments" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section>
+        <h4>
+          Events <span>{listing.events.length}</span>
+        </h4>
+        {listing.events.length > 0 && (
+          <ul className="about-list" aria-label="Events">
+            {listing.events.map((e) => (
+              <li key={e.name}>
+                <span>
+                  <code>{e.name}</code>
+                </span>
+                {e.description && <small>{e.description}</small>}
+                <SchemaFold label="Payload" schema={e.payloadSchema ?? {}} none="Nothing" />
+                {Object.keys((e.inputSchema as { properties?: object } | undefined)?.properties ?? {}).length > 0 && (
+                  <SchemaFold label="Subscribe with" schema={e.inputSchema} none="No arguments" />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }

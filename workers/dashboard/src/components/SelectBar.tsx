@@ -22,7 +22,9 @@ export function SelectBar({ ids, children }: { ids: string[]; children: ReactNod
     const low = (document.querySelector(".dock")?.getBoundingClientRect().top ?? innerHeight) - GAP - bar.offsetHeight;
     const under = bottom + GAP;
     const over = Math.min(top - GAP - bar.offsetHeight, low);
-    bar.style.left = `${middle - home.left}px`;
+    // Under their middle, and never off Home's sides.
+    const half = bar.offsetWidth / 2;
+    bar.style.left = `${Math.max(8 + half, Math.min(middle - home.left, home.width - 8 - half))}px`;
     bar.style.top = `${(under <= low ? under : over >= header ? over : low) - home.top}px`;
   };
   // With every render of Home: its icons may have moved.

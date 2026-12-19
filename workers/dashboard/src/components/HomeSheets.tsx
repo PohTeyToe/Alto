@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
 import { Tooltip } from "./Tooltip";
 import type { HomeDrag } from "./useHomeDrag";
+import { chooses } from "./useMarquee";
 import { listApps } from "../lib/apps";
 import { listAllLiveWorkers, purgeFile, restoreFile, trashFiles, type TrashFile } from "../lib/files";
 import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
@@ -24,6 +25,8 @@ export interface AppsItem {
   update?: string;
   /** Picked on Home (a drag over the ground): ringed. */
   selected?: boolean;
+  /** Home's apps: a press with Shift or ⌘ takes it in among the picked ones, or lets it go (useMarquee.ts), and opens nothing. */
+  choose?: () => void;
   /** Open in a tab: a dot under it in the dock. */
   running?: boolean;
   /** One line under the name, in the App Store's list (AppList). */
@@ -105,12 +108,11 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
   listRef?: React.Ref<HTMLUListElement>;
 }) {
   const longPress = useLongPress();
-  // In the dock, an icon's name is its Tooltip, above the icon as it is grown under the pointer (18px, styles.css
-  // .dock) and the usual 6px.
+  // In the dock, an icon's name is its Tooltip, at once, 32px above the icon: clear of it as it is grown under the
+  // pointer (19px, styles.css .dock).
   const dock = className === "dock";
   return (
-    // --n: how many icons, for a list that sizes them to fit (the dock on a phone).
-    <ul className={`app-grid ${className}`.trim()} aria-label={label} ref={listRef} style={{ "--n": items.length } as React.CSSProperties}>
+    <ul className={`app-grid ${className}`.trim()} aria-label={label} ref={listRef}>
       {items.map((a) => {
         const handlers = openHandlers(drag ? { ...a, menu: undefined } : a, longPress);
         const button = (
@@ -121,8 +123,16 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
             aria-description={[note(a), a.running && "Open"].filter(Boolean).join(", ") || undefined}
             aria-pressed={a.selected || undefined}
             {...handlers}
-            onClick={(e) => (drag?.consumeClick(e.detail) ? e.preventDefault() : handlers.onClick(e))}
+            onClick={(e) => {
+              if (a.choose && chooses(e)) {
+                e.preventDefault();
+                a.choose();
+              } else if (drag?.consumeClick(e.detail)) e.preventDefault();
+              else handlers.onClick(e);
+            }}
             onPointerDown={(e) => {
+              // A press that picks neither warms the app up nor starts a drag.
+              if (a.choose && chooses(e)) return;
               handlers.onPointerDown(e);
               drag?.onPointerDown(a.key, e);
             }}
@@ -137,7 +147,7 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
         );
         return (
           <li key={a.key} data-id={a.key} className={[a.selected && "is-selected", a.running && "is-running"].filter(Boolean).join(" ") || undefined}>
-            {dock ? <Tooltip trigger={button} offset={24}>{a.name}</Tooltip> : button}
+            {dock ? <Tooltip trigger={button} offset={32} delay={0}>{a.name}</Tooltip> : button}
           </li>
         );
       })}

@@ -1,9 +1,19 @@
+// Picking several of Home's apps at once, as on a desktop and as aiellie.apps' Apps does (apps/apps/src/select.ts): a
+// drag that starts on the ground draws a band, and the apps it touches are picked; Shift or ⌘ with a press on an app
+// takes it in or lets it go (components/HomeSheets.tsx AppGrid). What is done with the picked ones is in the bar by
+// them (SelectBar.tsx), and a drag on one of them moves them all (useHomeDrag.ts). A touch scrolls instead.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 /** How far the mouse moves before a press on the ground is a drag. */
 const SLOP = 4;
+const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform);
 
-/** The rectangle being dragged, in the window. */
+/** Whether a press is one that picks: with Shift, or with ⌘ (Ctrl where there is no ⌘). */
+export const chooses = (e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => e.shiftKey || (MAC ? e.metaKey : e.ctrlKey);
+/** Whether a key press is ⌘A (Ctrl+A where there is no ⌘). */
+export const choosesAll = (e: KeyboardEvent) => e.key.toLowerCase() === "a" && (MAC ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey;
+
+/** The band being dragged, in the window. */
 export interface Marquee {
   left: number;
   top: number;
@@ -12,13 +22,14 @@ export interface Marquee {
 }
 
 /**
- * Home's drag to select: a mouse drag that starts on the ground draws a rectangle, and every icon it touches (`<li
- * data-id>` in an .app-grid, by its tile) is picked. `onPick` gets their ids as the rectangle changes, and none for a
- * click that never became a drag, which clears what was picked. A touch scrolls instead, so this is the mouse's alone.
+ * Home's drag to select: a mouse drag that starts on the ground draws a band, and every icon it touches (`<li
+ * data-id>` in an .app-grid, by its tile) is picked. `onPick` gets their ids as the band changes, and none for a
+ * click that never became a drag, which lets go of what was picked. With Shift or ⌘ held the band turns what it
+ * touches: of `picked`, the ones it touches are let go, and the others it touches are taken in. Escape calls it off.
  */
-export function useMarquee(onPick: (ids: string[]) => void) {
-  const pick = useRef(onPick);
-  pick.current = onPick;
+export function useMarquee(picked: string[], onPick: (ids: string[]) => void) {
+  const latest = useRef({ picked, onPick });
+  latest.current = { picked, onPick };
   const [rect, setRect] = useState<Marquee | null>(null);
   const stop = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => stop.current?.(), []);
@@ -29,6 +40,8 @@ export function useMarquee(onPick: (ids: string[]) => void) {
     stop.current?.();
     const x0 = e.clientX;
     const y0 = e.clientY;
+    const turns = chooses(e);
+    const before = turns ? latest.current.picked : [];
     let dragging = false;
     const move = (ev: PointerEvent) => {
       if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < SLOP) return;
@@ -43,20 +56,35 @@ export function useMarquee(onPick: (ids: string[]) => void) {
         const r = (li.querySelector(".icon-tile") ?? li).getBoundingClientRect();
         if (r.right > at.left && r.left < at.left + at.width && r.bottom > at.top && r.top < at.top + at.height) ids.push(li.dataset.id!);
       }
-      pick.current(ids);
+      latest.current.onPick(turns ? [...before.filter((id) => !ids.includes(id)), ...ids.filter((id) => !before.includes(id))] : ids);
     };
     const end = () => {
       stop.current = undefined;
       window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
       setRect(null);
-      if (!dragging) pick.current([]);
+    };
+    const up = () => {
+      end();
+      if (!dragging && !turns) latest.current.onPick([]);
+    };
+    const cancel = () => {
+      end();
+      if (dragging) latest.current.onPick(before);
+    };
+    const key = (k: KeyboardEvent) => {
+      if (k.key !== "Escape" || !dragging) return;
+      // The band's alone: Home's own Escape would let go of what `before` just put back.
+      k.stopPropagation();
+      cancel();
     };
     stop.current = end;
     window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
   }
 
   return { rect, onPointerDown };
