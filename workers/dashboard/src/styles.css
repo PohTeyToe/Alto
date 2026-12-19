@@ -8564,8 +8564,17 @@ a.agents-row:hover {
   height: 14px;
 }
 
-/* A local page's tab (src/pages/LocalPane.tsx): the bar that says what it is, over the page's frame. */
-.local-bar {
+/* An app alto dev serves (src/pages/DevRun.tsx): the bar that says it is dev mode, over its frame. */
+.dev-run {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dev-run-bar {
   display: flex;
   flex: none;
   align-items: center;
@@ -8577,12 +8586,13 @@ a.agents-row:hover {
   font-size: var(--text-ui);
 }
 
-.local-bar-kind {
+.dev-run-kind,
+.dev-run-name {
   color: var(--fg);
   font-weight: var(--weight-medium);
 }
 
-.local-bar-url {
+.dev-run-said {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -8590,14 +8600,8 @@ a.agents-row:hover {
   white-space: nowrap;
 }
 
-
-.local-pane .local-message {
-  top: 34px;
-}
-
-.local-actions {
-  display: flex;
-  gap: 8px;
+.dev-run-said.problem {
+  color: var(--danger);
 }
 
 /*

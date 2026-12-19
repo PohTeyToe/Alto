@@ -26,9 +26,6 @@ const startupHash = btoa(String.fromCharCode(...await sha256(new TextEncoder().e
  */
 const REMOTE_BROKERS = [`https://*${REMOTE_BROKER_PATH}`, `http://localhost:*${REMOTE_BROKER_PATH}`, `http://127.0.0.1:*${REMOTE_BROKER_PATH}`].join(" ");
 
-/** Local pages (src/lib/local-url.ts): a page served on this computer, in a sandboxed tab of its own. */
-const LOCAL_PAGES = "http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:*";
-
 export function csp(apps: string, issuer?: string, broker?: string): string {
   let accounts = "";
   try {
@@ -47,7 +44,7 @@ export function csp(apps: string, issuer?: string, broker?: string): string {
     // host-client.ts). The voice capability streams to ElevenLabs' realtime
     // socket (src/lib/capabilities).
     `connect-src 'self' https: http://localhost:* http://127.0.0.1:* wss://api.elevenlabs.io ${apps}`,
-    `frame-src ${apps}${broker ? ` ${broker}` : ""} ${REMOTE_BROKERS} ${LOCAL_PAGES}`,
+    `frame-src ${apps}${broker ? ` ${broker}` : ""} ${REMOTE_BROKERS}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",

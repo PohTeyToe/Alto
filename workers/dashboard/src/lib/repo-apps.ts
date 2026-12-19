@@ -1,8 +1,6 @@
 // The repository's apps Developer lists on the dev server (a few of apps/: scripts/relay.ts REPO_SHOWN), run from
-// their source by the dev relay, which builds one again on every change to its folder. A production build has no
-// repository: there the list is empty.
-import { installOrUpdate, listApps } from "./apps";
-
+// their source in dev mode by the dev relay (`alto dev`), which builds one again on every change to its folder. A
+// production build has no repository: there the list is empty.
 const BASE = "/__alto/relay";
 
 export interface RepoApp {
@@ -13,9 +11,6 @@ export interface RepoApp {
   /** Its icon, as a data URL. */
   icon?: string;
 }
-
-/** The dev slot `alto dev` pushes apps/<dir> to: the copy here is the app whose source is that push. */
-export const repoSlot = (dir: string) => `${dir}-dev`;
 
 let token: Promise<string> | undefined;
 const relayToken = () =>
@@ -33,16 +28,13 @@ export async function listRepoApps(): Promise<RepoApp[]> {
 }
 
 /**
- * Runs apps/<dir> from its source and answers the copy here: the dev server builds it (the first build takes a
- * while) and pushes it to the newest dashboard, so a dashboard that isn't that one adds the build itself.
+ * Runs apps/<dir> from its source: the dev server runs `alto dev` on it (the first build takes a while), and answers
+ * the dev link it prints, a path on this dev server (/dev/run#<port>.<key>, pages/DevRun.tsx).
  */
 export async function runRepoApp(dir: string): Promise<string> {
   const res = await relay(`/repo-apps/${dir}`, { method: "POST" });
-  const out = (await res.json()) as { slot?: string; push?: string; message?: string };
-  if (!res.ok || !out.push) throw new Error(out.message ?? `The dev server answered ${res.status}.`);
-  const here = (await listApps()).find((a) => a.source?.kind === "push" && a.source.value === repoSlot(dir));
-  if (here) return here.id;
-  const bundle = await relay(`/bundles/${out.push}`);
-  if (!bundle.ok) throw new Error(`Couldn't get the build (${bundle.status}).`);
-  return (await installOrUpdate(await bundle.arrayBuffer(), { kind: "push", value: repoSlot(dir) })).app.id;
+  const out = (await res.json()) as { link?: string; message?: string };
+  if (!res.ok || !out.link) throw new Error(out.message ?? `The dev server answered ${res.status}.`);
+  const link = new URL(out.link);
+  return link.pathname + link.hash;
 }

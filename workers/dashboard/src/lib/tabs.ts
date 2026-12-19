@@ -30,7 +30,8 @@ function load(): TabsState {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<TabsState> | null;
     if (raw && Array.isArray(raw.ids) && raw.ids.every((id) => typeof id === "string")) {
-      const ids = raw.ids.slice(0, MAX_TABS);
+      // "local-" ids were local pages' tabs, which are gone: alto dev's link is the way to run a page from this computer.
+      const ids = raw.ids.filter((id) => !id.startsWith("local-")).slice(0, MAX_TABS);
       const keep = new Set(ids);
       const used: Record<string, number> = {};
       if (raw.used && typeof raw.used === "object") {
@@ -399,7 +400,7 @@ export interface TabInfo {
   appKey: string;
   title: string;
   error?: string;
-  /** A build made on this machine (`alto push` or `alto dev`, the Dev page): its tab says "dev". */
+  /** A build made on this machine (`alto push`, the Dev page): its tab says "dev". */
   dev?: boolean;
 }
 

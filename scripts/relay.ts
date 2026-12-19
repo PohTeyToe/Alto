@@ -1,12 +1,6 @@
 // The Alto dev relay: a few endpoints on the dashboard's Vite dev server.
 //
-//   POST /__alto/push          `alto push` uploads an app (token required);
-//                               ?dev=1 (`alto dev`) also tells every open
-//                               dashboard, so open views of it reload, and a
-//                               dashboard opened later in another browser gets
-//                               the slot's latest build (once: a reload or a
-//                               new tab is a connect too, and a dev app
-//                               removed there stays removed until a new push)
+//   POST /__alto/push          `alto push` uploads an app (token required)
 //   POST /__alto/mcp           MCP (streamable HTTP) with the Alto tools (token required)
 //   GET  /__alto/cli.mjs       the zero-dependency `alto` CLI, for other machines
 //   GET  /__alto/relay/token   the token, for the dashboard page itself only
@@ -15,7 +9,7 @@
 //   GET  /__alto/relay/bundles/<id>  uploaded bundles, fetched by the dashboard
 //   GET  /__alto/relay/repo-apps         the apps of the repository's apps/ folder that Developer's sidebar lists
 //   POST /__alto/relay/repo-apps/<dir>   runs one from its source (`alto dev apps/<dir>`, which builds it again on
-//                                         every change) and answers its build, once the first is in
+//                                         every change) and answers the dev link it prints, once its first build is in
 //
 // Apps live in the browser's IndexedDB, so the relay holds nothing itself: it
 // hands uploads and tool calls to the newest open dashboard tab and waits for
@@ -78,8 +72,6 @@ function loadToken(file: string, old: string): string {
 
 interface Client {
   res: ServerResponse;
-  /** The dashboard's browser, which every tab and reload of it shares (relay-client.ts browserId). */
-  browser: string;
 }
 
 interface Pending {
@@ -142,17 +134,8 @@ function createRelay(
   const bundles = new Map<string, StoredPush>();
   /** Pushes that arrived with no dashboard open; delivered on connect. */
   const queued: StoredPush[] = [];
-  /**
-   * Each `alto dev` slot's latest build, for a dashboard that connects after it: apps live in the browser, so another
-   * browser has none of what the newest tab of the first installed.
-   */
-  const devSlots = new Map<string, StoredPush>();
-  /** The repository apps running from source (`alto dev`), by folder: the process, and what it last said. */
-  const repoRuns = new Map<string, { child: ChildProcess; said: string; exited: boolean }>();
-  /** Who waits for a dev slot's first build. */
-  const slotWaiters = new Map<string, Set<() => void>>();
-  /** The pushes sent to each browser, by its id, less any it didn't install: a dev slot's build is replayed only to one without it. */
-  const reached = new Map<string, Set<string>>();
+  /** The repository apps running from source (`alto dev`), by folder: the process, the link it printed, what it last said. */
+  const repoRuns = new Map<string, { child: ChildProcess; link?: string; said: string; exited: boolean; waiters: Set<() => void> }>();
   const expected = Buffer.from(token);
 
   const tokenOk = (given: string | null | undefined) => {
@@ -184,22 +167,11 @@ function createRelay(
         resolve({ ok: false, error: "no-dashboard" });
         return;
       }
-      // A push counts as this browser's from when it is sent, so a reload while it installs doesn't get it again; any
-      // answer but success (a failure, or none in time) takes it back, and the browser's next connect gets it.
-      const had = event === "push" ? (reached.get(client.browser) ?? reached.set(client.browser, new Set()).get(client.browser)!) : undefined;
-      had?.add(data.id);
       const timer = setTimeout(() => {
         pending.delete(data.id);
-        had?.delete(data.id);
         resolve({ ok: false, error: "timeout" });
       }, timeoutMs);
-      pending.set(data.id, {
-        resolve: (reply) => {
-          if (!reply.ok) had?.delete(data.id);
-          resolve(reply);
-        },
-        timer,
-      });
+      pending.set(data.id, { resolve, timer });
       send(client, event, data);
     });
 
@@ -210,11 +182,6 @@ function createRelay(
     if (!slot) throw new Error("slot missing: name the app with ?slot=<name>");
     const push: StoredPush = { id: randomUUID(), slot: slot.slice(0, 200), bundle };
     keep(push);
-    const dev = url.searchParams.get("dev") === "1";
-    if (dev) {
-      devSlots.set(push.slot, push);
-      for (const wake of slotWaiters.get(push.slot) ?? []) wake();
-    }
     if (!newest()) {
       queued.push(push);
       json(res, 202, {
@@ -224,11 +191,6 @@ function createRelay(
       return;
     }
     const reply = await ask("push", { id: push.id, slot: push.slot } as never, PUSH_TIMEOUT_MS);
-    // A dev push: every dashboard tab re-reads its apps, and a view of this
-    // app in any of them reloads with the new bundle (AppPane, by hash).
-    if (reply.ok && dev) {
-      for (const client of clients) send(client, "changed", reply.result);
-    }
     if (reply.ok) json(res, 200, reply.result);
     else if (reply.error === "timeout") {
       json(res, 504, { status: "timeout", message: "Alto did not answer in time." });
@@ -236,57 +198,69 @@ function createRelay(
   }
 
   /**
-   * Runs apps/<dir> from its source: `alto dev` on it, once, which builds it, pushes it to its dev slot (<dir>-dev)
-   * and does so again on every change to the folder. Answers the slot's build once the first one is in, for the
-   * dashboard that asked to add itself (the push went to the newest one).
+   * Runs apps/<dir> from its source: `alto dev` on it, once, which builds it, serves it on this computer and builds it
+   * again on every change to the folder. Answers the dev link it prints for this dev server (/dev/run#<port>.<key>),
+   * once its first build is in, for the dashboard that asked to open it.
    */
   async function handleRepoApp(res: ServerResponse, dir: string, origin: string) {
     if (!REPO_SHOWN.has(dir) || !existsSync(join(REPO_APPS, dir, "manifest.json"))) return json(res, 404, { message: `No app at apps/${dir}.` });
-    const slot = `${dir}-dev`;
     let run = repoRuns.get(dir);
     if (!run || run.exited) {
-      const child = spawn(process.execPath, ["scripts/alto.mjs", "dev", `apps/${dir}`, "--no-open", "--url", origin, "--token", token], {
+      const child = spawn(process.execPath, ["scripts/alto.mjs", "dev", `apps/${dir}`, "--json", "--url", origin], {
         cwd: REPO,
         stdio: ["ignore", "pipe", "pipe"],
         // The app's own build, as `pnpm alto dev` in a shell makes it: not this dev server's NODE_ENV, under which
         // its React is the development one and the page fails on the shell's shared React.
         env: { ...process.env, NODE_ENV: "production" },
       });
-      const started = { child, said: "", exited: false };
+      const started: NonNullable<typeof run> = { child, said: "", exited: false, waiters: new Set() };
       run = started;
       repoRuns.set(dir, started);
-      const hear = (chunk: Buffer) => {
-        started.said = (started.said + chunk.toString("utf8")).slice(-2000);
-        for (const wake of slotWaiters.get(slot) ?? []) wake();
+      const wake = () => {
+        for (const w of started.waiters) w();
       };
-      child.stdout?.on("data", hear);
-      child.stderr?.on("data", hear);
+      let lines = "";
+      // --json: one JSON line per event on stdout; {"link"} comes once the first build is in.
+      child.stdout?.on("data", (chunk: Buffer) => {
+        lines += chunk.toString("utf8");
+        for (let at = lines.indexOf("\n"); at >= 0; at = lines.indexOf("\n")) {
+          const line = lines.slice(0, at);
+          lines = lines.slice(at + 1);
+          try {
+            const event = JSON.parse(line) as { link?: string };
+            if (event.link) started.link = event.link;
+          } catch {
+            // Not one of its events.
+          }
+        }
+        wake();
+      });
+      child.stderr?.on("data", (chunk: Buffer) => {
+        started.said = (started.said + chunk.toString("utf8")).slice(-2000);
+        wake();
+      });
       child.once("exit", () => {
         started.exited = true;
-        for (const wake of slotWaiters.get(slot) ?? []) wake();
+        wake();
       });
     }
     const running = run;
-    // A build that failed says "Not pushed: <why>" and keeps watching: the answer is that line.
-    const failed = () => /Not pushed: (.*)/.exec(running.said)?.[1];
     await new Promise<void>((resolve) => {
-      const waiters = slotWaiters.get(slot) ?? slotWaiters.set(slot, new Set()).get(slot)!;
       const done = () => {
-        if (!devSlots.has(slot) && !running.exited && !failed()) return;
+        if (!running.link && !running.exited) return;
         clearTimeout(timer);
-        waiters.delete(done);
+        running.waiters.delete(done);
         resolve();
       };
       const timer = setTimeout(() => {
-        waiters.delete(done);
+        running.waiters.delete(done);
         resolve();
       }, REPO_BUILD_TIMEOUT_MS);
-      waiters.add(done);
+      running.waiters.add(done);
       done();
     });
-    const push = devSlots.get(slot);
-    if (push) return json(res, 200, { slot, push: push.id });
-    json(res, 422, { message: failed() ?? running.said.trim().split("\n").at(-1) ?? "The build didn't finish." });
+    if (running.link) return json(res, 200, { link: running.link });
+    json(res, 422, { message: running.said.trim().split("\n").at(-1) ?? "The build didn't finish." });
   }
   /** Stops the apps running from source, with the dev server. */
   const stop = () => {
@@ -406,7 +380,7 @@ function createRelay(
           "x-accel-buffering": "no",
         });
         res.write(": alto relay\n\n");
-        const client: Client = { res, browser: url.searchParams.get("browser")?.slice(0, 100) || randomUUID() };
+        const client: Client = { res };
         clients.push(client);
         const ping = setInterval(() => res.write(": ping\n\n"), 15_000);
         req.on("close", () => {
@@ -415,12 +389,7 @@ function createRelay(
           if (i >= 0) clients.splice(i, 1);
         });
         // Deliver pushes that came in while no dashboard was open.
-        const waiting = new Set(queued.splice(0));
-        // And the dev slots' latest builds this browser hasn't installed: it may be another browser, with none of them.
-        // One it has (a reload, a new tab) isn't sent again, so a dev app removed there stays removed.
-        const had = reached.get(client.browser);
-        for (const push of devSlots.values()) if (!had?.has(push.id)) waiting.add(push);
-        for (const push of waiting) {
+        for (const push of queued.splice(0)) {
           keep(push);
           void ask("push", { id: push.id, slot: push.slot } as never, PUSH_TIMEOUT_MS);
         }

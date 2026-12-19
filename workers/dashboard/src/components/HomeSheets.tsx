@@ -347,12 +347,8 @@ export function ConfirmDialog({
 }
 
 /** Open by URL, in Home's Add menu. */
-export function AddAppSheet({ onClose, onSubmit, copy = OPEN_BY_URL }: {
-  onClose: () => void;
-  onSubmit: (value: string) => Promise<void>;
-  /** Its words, for another use of the same sheet (Open a local page). */
-  copy?: SheetCopy;
-}) {
+export function AddAppSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (value: string) => Promise<void> }) {
+  const copy = OPEN_BY_URL;
   const dialog = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);

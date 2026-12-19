@@ -225,7 +225,10 @@ export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string 
   return app.source?.value || app.name;
 }
 
-/** A build made on this machine: an `alto push` or `alto dev` slot, or a Dev page app. Its tab says "dev". */
+/**
+ * A build made on this machine: an `alto push` slot (or an `alto dev` slot, which it pushed before it served its builds
+ * itself, pages/DevRun.tsx), or a Dev page app. Its tab says "dev".
+ */
 export function isDevBuild(app: Pick<InstalledApp, "source">): boolean {
   return app.source?.kind === "push" || app.source?.kind === "dev";
 }

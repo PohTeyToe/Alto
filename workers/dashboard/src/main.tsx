@@ -38,6 +38,7 @@ function DbcrCallback() {
 const PathOpen = lazy(() => import("./pages/PathOpen").then((m) => ({ default: m.PathOpen })));
 const FileOpen = lazy(() => import("./pages/FileOpen").then((m) => ({ default: m.FileOpen })));
 const Dev = lazy(() => import("./pages/Dev").then((m) => ({ default: m.Dev })));
+const DevRun = lazy(() => import("./pages/DevRun").then((m) => ({ default: m.DevRun })));
 const ConnectionSignIn = lazy(() => import("./pages/ConnectionSignIn").then((m) => ({ default: m.ConnectionSignIn })));
 const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default: m.ShareOpen })));
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
@@ -95,6 +96,8 @@ function start() {
                 <Route path="agents" element={<Agents />} />
                 <Route path="agents/:id" element={<Agents />} />
                 <Route path="dev" element={<Dev />} />
+                {/* An app alto dev serves on this computer, from the link it prints (src/pages/DevRun.tsx). */}
+                <Route path="dev/run" element={<DevRun />} />
                 {/* /dev/chat/<thread> is a conversation with the assistant; the same route, so Developer stays as it is across them. */}
                 <Route path="dev/:id/:thread?" element={<Dev />} />
                 {/* Settings' addresses: Home, with the dialog open over it (Layout's paneAt). Sign-ins come back to them. */}

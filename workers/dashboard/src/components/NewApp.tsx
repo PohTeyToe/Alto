@@ -6,8 +6,6 @@ import { AGENTS_DOCS } from "../name";
 import { IconButton } from "./Button";
 import { useAppFilePicker } from "./DropToInstall";
 import type { IconName } from "./Icon";
-import { localUrl, keepLocalUrl } from "../lib/local-url";
-import { localId } from "../lib/tab-ids";
 import { useForkFlow } from "./ForkFlow";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
@@ -18,14 +16,13 @@ const AddAppSheet = lazy(() => import("./HomeSheets").then((m) => ({ default: m.
 export function useNewApp() {
   const navigate = useNavigate();
   const file = useAppFilePicker();
-  const [sheet, setSheet] = useState<"start" | "create" | "url" | "local" | null>(null);
+  const [sheet, setSheet] = useState<"start" | "create" | "url" | null>(null);
   // Its files offer comes after New app has closed; what goes wrong with them is an alert, as nothing else shows here.
   const fork = useForkFlow({ onError: (e) => window.alert(e instanceof Error ? e.message : String(e)) });
   const close = () => setSheet(null);
   const start = () => setSheet("start");
   const create = () => setSheet("create");
   const fromUrl = () => setSheet("url");
-  const local = () => setSheet("local");
   const withAgents = () => void window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer");
   const actions: { icon: IconName; label: string; onClick: () => void }[] = [
     { icon: "pencil-edit-02", label: "Create app", onClick: create },
@@ -39,7 +36,6 @@ export function useNewApp() {
     fromUrl,
     fromFile: file.pick,
     withAgents,
-    local,
     actions,
     dialogs: (
       <>
@@ -57,7 +53,7 @@ export function useNewApp() {
                 if (made) openWhenReady(made.id, () => navigate(`/apps/${made.id}`));
                 return !!made;
               }}
-              more={[...actions.slice(1), { icon: "computer", label: "Local page", onClick: local }]}
+              more={actions.slice(1)}
             />
           )}
           {sheet === "create" && (
@@ -80,31 +76,11 @@ export function useNewApp() {
               }}
             />
           )}
-          {sheet === "local" && (
-            <AddAppSheet
-              onClose={close}
-              copy={LOCAL_COPY}
-              onSubmit={async (value) => {
-                const page = localUrl(value);
-                if ("error" in page) throw new Error(page.error);
-                keepLocalUrl(page.url);
-                navigate(`/apps/${localId(page.url)}`);
-              }}
-            />
-          )}
         </Suspense>
       </>
     ),
   };
 }
-
-const LOCAL_COPY = {
-  heading: "Open a local page",
-  description:
-    "A page served on this computer, such as a dev server, in a tab of its own. It runs in a sandbox, with no access to your apps or files.",
-  label: "Local URL",
-  placeholder: "http://localhost:5173",
-};
 
 /** The header's plus, which opens the New app dialog. */
 export function NewAppMenu() {

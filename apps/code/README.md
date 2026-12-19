@@ -133,8 +133,8 @@ At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 downloaded whole the first time the guest reads it, then kept on the device. Build the
 workbench (`node apps/code/workbench/build.ts`) and the image (`node apps/code/linux/image.ts apps/code/linux.json`)
 first; both are gitignored, and the publish packs what is there. A site's
-embed (`@alto-os/host`) and the local dev relay (`alto push`,
-`alto dev`) take the bundle whole.
+embed (`@alto-os/host`), the local dev relay (`alto push`) and `alto dev` take the
+bundle whole.
 
 Extensions, built-in ones too, run on the app's companion origin
 (`<label>-companion.<suffix>`, `workers/sandbox/src/config.ts`), never the app's: the

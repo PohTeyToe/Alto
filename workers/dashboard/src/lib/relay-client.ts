@@ -1,4 +1,4 @@
-import { installOrUpdate, notifyAppsChanged } from "./apps";
+import { installOrUpdate } from "./apps";
 import { callTool, type ToolImpl } from "./tools";
 
 // Connects the open dashboard to the dev relay on the Alto dev server, so
@@ -66,12 +66,9 @@ export function connectRelay(
     if (!res?.ok || closed) return;
     token = ((await res.json()) as { token: string }).token;
     if (closed) return;
-    source = new EventSource(`${BASE}/events?token=${encodeURIComponent(token)}&browser=${encodeURIComponent(browserId())}`);
+    source = new EventSource(`${BASE}/events?token=${encodeURIComponent(token)}`);
     source.addEventListener("push", (e) => void onPush(e as MessageEvent));
     source.addEventListener("call", (e) => void onCall(e as MessageEvent));
-    // `alto dev` pushed a new build (installed by the newest tab): open
-    // views of that app in this tab reload.
-    source.addEventListener("changed", () => notifyAppsChanged());
   })();
 
   return () => {
@@ -80,20 +77,3 @@ export function connectRelay(
   };
 }
 
-/**
- * This browser's name for the relay, kept across reloads and tabs: the relay replays an `alto dev` build only to a
- * browser it hasn't reached, so a dev app removed here stays removed until the next push. Without storage, each load
- * is a new one.
- */
-function browserId(): string {
-  const key = "alto:relay-browser";
-  try {
-    const kept = localStorage.getItem(key);
-    if (kept) return kept;
-    const made = crypto.randomUUID();
-    localStorage.setItem(key, made);
-    return made;
-  } catch {
-    return crypto.randomUUID();
-  }
-}

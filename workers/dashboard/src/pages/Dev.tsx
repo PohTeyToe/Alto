@@ -18,7 +18,7 @@ import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "
 import { loadFileTree, newFile, openHomeFile, type HomeFile } from "../lib/files";
 import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
-import { listRepoApps, repoSlot, runRepoApp, type RepoApp } from "../lib/repo-apps";
+import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { openQuickOpen } from "../lib/sandbox";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import type { DevApp } from "../lib/dev-store";
@@ -180,8 +180,6 @@ export function Dev() {
   // which may be an older drawing. An app the store doesn't have keeps its own.
   const logos = new Map([...(Array.isArray(catalog) ? catalog : []), ...unpublished].flatMap((c) => (c.icon ? [[c.id, c.icon] as const] : [])));
   const shownApps = homeApps.map((a) => ({ ...a, icon: logos.get(a.bundleId) ?? a.icon }));
-  /** The sidebar's Apps on the dev server: the repository's apps the relay lists (scripts/relay.ts REPO_SHOWN), each with the copy of it running here from its source. */
-  const repoApps = repo?.map((app) => ({ app, copy: homeApps.find((a) => a.source?.kind === "push" && a.source.value === repoSlot(app.dir))?.id }));
 
   // What one app said doesn't follow the person to the next.
   useEffect(() => setStatus(null), [param]);
@@ -230,16 +228,16 @@ export function Dev() {
       setInfo({ id: app.id, files: files.filter((f) => f.app.id === app.id) });
     });
   /**
-   * A press on a repository app in the sidebar: the dev server runs it from its source (and builds it again on every
-   * change to its folder), and it opens in Developer, running beside its build's files.
+   * A press on a repository app in the sidebar: the dev server runs it from its source with `alto dev` (and builds it
+   * again on every change to its folder), and its dev link opens (pages/DevRun.tsx).
    */
   const repoOpen = (app: RepoApp) => {
     const at = window.location.href;
     setStatus(`Building ${app.name} from the repository…`);
     void runRepoApp(app.dir).then(
-      (appId) => {
+      (link) => {
         setStatus((s) => (s === `Building ${app.name} from the repository…` ? null : s));
-        if (window.location.href === at) navigate(`/dev/${appId}`);
+        if (window.location.href === at) navigate(link);
       },
       (e: unknown) => setStatus(`Could not run ${app.name}: ${e instanceof Error ? e.message : String(e)}`),
     );
@@ -316,7 +314,7 @@ export function Dev() {
               installed={shownApps}
               homeMenuOpen={menu?.kind === "home" && menu.side ? menu.id : undefined}
               onHomeMenu={homeMenu}
-              repo={repoApps}
+              repo={repo}
               onRepoOpen={repoOpen}
               at={inChat ? "chat" : inConnectors ? "connectors" : undefined}
               onTrash={() => setTrash(true)}
@@ -643,8 +641,8 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
   /** The installed app whose menu is open from its row. */
   homeMenuOpen: string | undefined;
   onHomeMenu: (id: string, anchor: HTMLElement) => void;
-  /** The repository's apps, on the dev server, each with its copy here once it has run. */
-  repo: { app: RepoApp; copy: string | undefined }[] | undefined;
+  /** The repository's apps, on the dev server (scripts/relay.ts REPO_SHOWN); a press runs one in dev mode. */
+  repo: RepoApp[] | undefined;
   onRepoOpen: (app: RepoApp) => void;
   /** The page that's open, when it is one of these. */
   at: "chat" | "connectors" | undefined;
@@ -702,22 +700,12 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
             </button>
           </div>
         )}
-        {installs && repo?.map(({ app: c, copy }) => (
+        {installs && repo?.map((c) => (
           <div key={c.dir} className="dev-side-item">
-            <button type="button" className="dev-side-row" aria-current={copy !== undefined && copy === id ? "page" : undefined} onClick={pick(() => onRepoOpen(c))}>
+            <button type="button" className="dev-side-row" onClick={pick(() => onRepoOpen(c))}>
               <AppIcon name={c.name} icon={c.icon} appKey={c.dir} />
               <span>{c.name}</span>
             </button>
-            {copy && (
-              <IconButton
-                size="sm"
-                icon="more-horizontal"
-                label={`More for ${c.name}`}
-                aria-haspopup="menu"
-                aria-expanded={homeMenuOpen === copy}
-                onClick={(e) => onHomeMenu(copy, e.currentTarget)}
-              />
-            )}
           </div>
         ))}
         {installs && !repo && installed.map((a) => (

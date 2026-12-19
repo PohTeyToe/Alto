@@ -1,7 +1,7 @@
 // The Alto CLI's developer commands (`alto push`, `alto dev`, `alto publish` and the rest: usage() below,
-// `alto push --help`, the one list of them and their flags): sign apps and send them to a running Alto. The CLI runs
-// them through src/dev-tool.ts, which says whose copy runs: in an Alto checkout this file from source, with the app's
-// own signing code (workers/dashboard/src/lib/swbn). Machines without this repo get the whole CLI as one file with that
+// `alto push --help`, the one list of them and their flags): sign apps, push them to a running Alto or serve them to
+// one in dev mode. The CLI runs them through src/dev-tool.ts, which says whose copy runs: in an Alto checkout this
+// file from source, with the app's own signing code (workers/dashboard/src/lib/swbn). Machines without this repo get the whole CLI as one file with that
 // code built in and no dependencies (scripts/cli-bundle.ts):
 //   curl -fsSL "$ALTO_URL/__alto/cli.mjs" -o alto.mjs && node alto.mjs push .
 //
@@ -65,9 +65,12 @@ const USAGE =
   "usage:\n" +
   "  alto push <dir|file.wbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
   "             [--url <alto-url>] [--token <token>] [--no-build]\n" +
-  "  alto dev <dir> [--name <slot>] [--url <alto-url>] [--token <token>] [--no-build] [--no-open]\n" +
-  "             push, open it in Alto, then rebuild and push again on every change; a manifest's did:web or\n" +
-  "             did:plc runs there as the dev key's did:key\n" +
+  "  alto dev <dir> [--url <alto-url>] [--port <port>] [--no-build] [--no-open] [--json]\n" +
+  "             serve the app on this computer in dev mode, open the link it prints (Alto's /dev/run), and\n" +
+  "             rebuild on every change; the link is the only way a dev build opens, and only while this runs.\n" +
+  "             A manifest's did:web or did:plc runs as the dev key's did:key. --url: the Alto the link names\n" +
+  "             ($ALTO_URL, default https://alto-os.com). --port: another port than the folder's own.\n" +
+  "             --json: one JSON line per event ({\"link\"}, {\"build\"}, {\"error\"})\n" +
   "  alto sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]\n" +
   "             --build: the build, for a manifest with no alto.build and no update feed\n" +
   "  alto pack <dir> [--out <file.wbn>] [--no-build]\n" +
@@ -92,8 +95,8 @@ const USAGE =
   "  alto git-credential --origin <Alto origin> <get|store|erase>\n" +
   "             git's credential helper (git runs it)\n" +
   "  alto --version\n" +
-  "  token: --token, $ALTO_TOKEN, or a .alto-token file in the Alto repo or this folder\n" +
-  "  url:   --url, $ALTO_URL, default http://localhost:10031\n" +
+  "  token: push's --token, $ALTO_TOKEN, or a .alto-token file in the Alto repo or this folder\n" +
+  "  url:   push's --url, $ALTO_URL, default http://localhost:10031 (Alto's dev server)\n" +
   "  cloud: secrets' --cloud or git-setup's origin, else $ALTO_SITE, else https://appos.assistant-ui.workers.dev\n" +
   "  ALTO_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
   "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps\n" +
@@ -142,6 +145,7 @@ function parseArgs(argv, cmd) {
       out.buildNumber = argv[++i];
     } else if (a.startsWith("--build=")) out.buildNumber = a.slice("--build=".length);
     else if (a === "--no-open") out.open = false;
+    else if (a === "--json") out.json = true;
     else if (a === "-h" || a === "--help") usage(0);
     else if (a.startsWith("--")) {
       const [k, v] = a.includes("=") ? a.slice(2).split(/=(.*)/s) : [a.slice(2), argv[++i]];
@@ -908,9 +912,9 @@ async function origin(did, opts) {
 }
 
 /** Uploads a bundle to Alto's relay. Returns the HTTP status and its JSON. */
-async function upload(bytes, slot, opts, { dev = false } = {}) {
+async function upload(bytes, slot, opts) {
   const url = appUrl(opts);
-  const res = await fetch(`${url}/__alto/push?slot=${encodeURIComponent(slot)}${dev ? "&dev=1" : ""}`, {
+  const res = await fetch(`${url}/__alto/push?slot=${encodeURIComponent(slot)}`, {
     method: "POST",
     headers: { authorization: `Bearer ${findToken(opts.token)}`, "content-type": "application/webbundle" },
     body: bytes,
@@ -1009,21 +1013,6 @@ function coalesce(task, ms) {
   return { trigger, cancel: () => clearTimeout(timer) };
 }
 
-/** Calls an Alto tool over MCP (it runs in the newest dashboard tab). */
-async function callTool(name, args, opts) {
-  const res = await fetch(`${appUrl(opts)}/__alto/mcp`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${findToken(opts.token)}`,
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
-  }).catch(() => undefined);
-  const body = res?.ok ? await res.json().catch(() => undefined) : undefined;
-  return body?.result && !body.result.isError ? body.result : undefined;
-}
-
 function openInBrowser(link) {
   const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
   try {
@@ -1031,74 +1020,257 @@ function openInBrowser(link) {
   } catch {}
 }
 
+/** The shell `alto dev`'s link names: --url, else $ALTO_URL, else alto-os.com. */
+const DEV_SHELL = "https://alto-os.com";
+
+/**
+ * The bridge: the page `alto dev` serves at its root, which the shell's dev page (/dev/run) opens as a small window of
+ * its own after a click. Safari won't let an https page fetch http://127.0.0.1 (mixed content), but a window it opens
+ * there is a page of its own: it reads the builds from its own origin and posts them to its opener. Its key comes in
+ * its #fragment, which never reaches a server; it tells only an allowed shell origin, and only its opener, and takes
+ * the shell's connect only with the same key. Nothing here is secret but the key.
+ */
+const BRIDGE_SCRIPT = `
+const ORIGINS = __ORIGINS__;
+const key = location.hash.slice(1);
+history.replaceState(null, "", location.pathname);
+const opener = window.opener;
+const status = document.getElementById("status");
+const say = (text) => (status.textContent = text);
+let shell;
+const post = (msg, transfer) => shell && opener && !opener.closed && opener.postMessage({ ...msg, key }, shell, transfer ?? []);
+if (!opener || !key) say("Open the link alto dev printed. This window opens from it.");
+else for (const origin of ORIGINS) opener.postMessage({ type: "alto-dev:hello", key }, origin);
+addEventListener("message", (e) => {
+  if (shell || e.source !== opener || !ORIGINS.includes(e.origin) || e.data?.key !== key || e.data.type !== "alto-dev:connect") return;
+  shell = e.origin;
+  void run();
+});
+addEventListener("pagehide", () => post({ type: "alto-dev:closed" }));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function run() {
+  let last;
+  for (;;) {
+    let res;
+    try {
+      res = await fetch("/events", { headers: { authorization: "Bearer " + key }, cache: "no-store" });
+    } catch {
+      res = undefined;
+    }
+    if (res?.status === 401) {
+      say("This alto dev runs with another link.");
+      return post({ type: "alto-dev:refused" });
+    }
+    if (res?.ok && res.body) {
+      say("Connected. Keep this window open: it brings alto dev's builds to Alto.");
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let text = "";
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          text += value;
+          let at;
+          while ((at = text.indexOf("\\n\\n")) >= 0) {
+            const event = text.slice(0, at);
+            text = text.slice(at + 2);
+            const data = event.split("\\n").find((l) => l.startsWith("data: "));
+            if (!data) continue;
+            const said = JSON.parse(data.slice(6));
+            if (said.error) post({ type: "alto-dev:error", message: said.error });
+            if (!said.hash) continue;
+            post({ type: "alto-dev:running" });
+            if (said.hash === last) continue;
+            const got = await fetch("/bundle.wbn", { headers: { authorization: "Bearer " + key }, cache: "no-store" });
+            if (!got.ok) continue;
+            const bytes = await got.arrayBuffer();
+            last = said.hash;
+            post({ type: "alto-dev:build", hash: said.hash, bytes }, [bytes]);
+          }
+        }
+      } catch {
+        // The stream broke: alto dev stopped.
+      }
+    }
+    say("alto dev stopped. This window picks up again when it runs.");
+    post({ type: "alto-dev:stopped" });
+    await wait(2000);
+  }
+}
+`;
+
+function bridgePage(origins) {
+  const script = BRIDGE_SCRIPT.replace("__ORIGINS__", JSON.stringify(origins));
+  const hash = crypto.createHash("sha256").update(script).digest("base64");
+  const html =
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>alto dev</title>` +
+    `<style>body{font:14px/1.4 system-ui,sans-serif;margin:16px;color:#222;background:#fff}@media(prefers-color-scheme:dark){body{color:#eee;background:#1c1c1e}}</style>` +
+    `<p><b>alto dev</b></p><p id="status">Connecting…</p><script>${script}</script>`;
+  return { html, csp: `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` };
+}
+
+/**
+ * The port and key of a folder's dev link, kept beside its dev key (0600): the same folder gets the same link every
+ * run, so a dev page left open picks up again when alto dev runs again. A new folder gets a free port and 32 random
+ * bytes.
+ */
+async function devLink(dir) {
+  const file = devKeyFile(dir, "-dev").replace(/\.pem$/, ".link.json");
+  const kept = readJson(file);
+  if (Number.isInteger(kept?.port) && typeof kept?.key === "string" && /^[\w-]{43}$/.test(kept.key)) return kept;
+  const port = await new Promise((done, fail) => {
+    const probe = createServer();
+    probe.once("error", fail);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => done(port));
+    });
+  });
+  const made = { port, key: crypto.randomBytes(32).toString("base64url") };
+  writePrivate(file, `${JSON.stringify(made)}\n`);
+  return made;
+}
+
+/**
+ * Serves the newest good build on 127.0.0.1:`port` for the bridge (bridgePage): GET / is the bridge itself, GET
+ * /bundle.wbn the build and GET /events a stream that names each new build (and each failed one). Those two need the
+ * key as a bearer token; a wrong or missing one gets 401. A Host other than this computer's name for the port is
+ * refused (DNS rebinding). Nothing answers any other origin: the bridge reads it from its own.
+ */
+function devServer(port, key, origins) {
+  const clients = new Set();
+  let current;
+  let failure;
+  const bridge = bridgePage(origins);
+  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  const send = (res, data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
+  const server = createServer((req, res) => {
+    const base = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" };
+    if (!hosts.has(req.headers.host ?? "") || req.method !== "GET") {
+      res.writeHead(403, base);
+      return res.end();
+    }
+    const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+    if (path === "/") {
+      res.writeHead(200, { ...base, "content-type": "text/html; charset=utf-8", "content-security-policy": bridge.csp });
+      return res.end(bridge.html);
+    }
+    const auth = req.headers.authorization ?? "";
+    if (!sameSecret(auth.startsWith("Bearer ") ? auth.slice(7) : undefined, key)) {
+      res.writeHead(401, base);
+      return res.end();
+    }
+    if (path === "/bundle.wbn" && current) {
+      res.writeHead(200, { ...base, "content-type": "application/webbundle" });
+      return res.end(current.bytes);
+    }
+    if (path === "/events") {
+      res.writeHead(200, { ...base, "content-type": "text/event-stream" });
+      if (current) send(res, { hash: current.hash });
+      if (failure) send(res, { error: failure });
+      clients.add(res);
+      const ping = setInterval(() => res.write(": ping\n\n"), 15_000);
+      req.on("close", () => {
+        clearInterval(ping);
+        clients.delete(res);
+      });
+      return;
+    }
+    res.writeHead(404, base);
+    res.end();
+  });
+  return {
+    listen: () =>
+      new Promise((done, fail) => {
+        server.once("error", fail);
+        server.listen(port, "127.0.0.1", done);
+      }),
+    build(bytes, hash) {
+      current = { bytes, hash };
+      failure = undefined;
+      for (const c of clients) send(c, { hash });
+    },
+    fail(message) {
+      failure = message;
+      for (const c of clients) send(c, { error: message });
+    },
+    close() {
+      for (const c of clients) c.end();
+      server.close();
+    },
+  };
+}
+
+/**
+ * `alto dev <dir>`: builds and signs the folder with its dev key, serves it on this computer for the link it prints
+ * (https://alto-os.com/dev/run#<port>.<key>), and builds it again on every change; open dev pages reload. The link
+ * is the only way a dev build opens, and only while this runs.
+ */
 async function dev(target, opts) {
   const dir = pathArg(target);
   if (!existsSync(dir) || !statSync(dir).isDirectory()) die("alto dev takes an app folder.");
-  const url = appUrl(opts);
-  findToken(opts.token);
-  const slot = opts.name ?? `${basename(dir)}-dev`;
-  const ms = 300;
+  const shell = (opts.url ?? process.env.ALTO_URL ?? DEV_SHELL).replace(/\/+$/, "");
+  const shellOrigin = URL.parse(shell)?.origin;
+  if (!shellOrigin || shellOrigin === "null") die(`--url must be Alto's address, like ${DEV_SHELL}.`);
+  const json = !!opts.json;
+  /** One line for people, or with --json one JSON line, for the dev server's relay and agents. */
+  const tell = (data, text) => (json ? console.log(JSON.stringify(data)) : console.log(text));
+  const kept = await devLink(dir);
+  let port = kept.port;
+  if (opts.port !== undefined) {
+    port = Number(opts.port);
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) die(`--port must be a port from 1024 to 65535, got ${opts.port}.`);
+  }
+  // The shells whose dev page may take the builds: the one the link names, alto-os.com and the Alto cloud's.
+  const server = devServer(port, kept.key, [...new Set([shellOrigin, DEV_SHELL, new URL(DEFAULT_CLOUD).origin])]);
+  await server.listen().catch((e) =>
+    die(e.code === "EADDRINUSE" ? `Port ${port} is in use: is alto dev already running for this folder? Stop it, or pass --port <port>.` : `Couldn't serve on 127.0.0.1:${port}: ${e.message}`),
+  );
+  const link = `${shellOrigin}/dev/run#${port}.${kept.key}`;
   keepAlive = true;
 
   let lastHash;
-  let opened = opts.open === false;
   let first = true;
-
-  /** Opens the app in a tab of the newest dashboard, or the dashboard in a browser. */
-  const open = async (appId) => {
-    opened = true;
-    if (await callTool("open_app", { appId }, opts)) console.log("Opened it in Alto.");
-    else openInBrowser(`${url}/apps/${appId}`);
-  };
-
   const cycle = async () => {
     const started = Date.now();
     try {
       if (!first) console.error(`\nChange in ${relative(typedIn, dir) || "."}: rebuilding…`);
-      first = false;
       let { bytes: wbn, declared } = await load(dir, opts);
       const hash = crypto.createHash("sha256").update(wbn).digest("hex");
       if (hash === lastHash) {
-        console.error("No change in the built app; not pushed.");
+        console.error("No change in the built app.");
         return;
       }
-      // The dev slot is an app of its own under the dev key, which no published DID's document lists: a manifest that
-      // names one (did:web, did:plc) runs here as the key's did:key.
-      if (!opts.key && !opts.did && declared && !declared.startsWith("did:key:")) {
+      // A dev build is an app of its own under the dev key, which no published DID's document lists: a manifest that
+      // names one (did:web, did:plc) runs as the key's did:key.
+      if (declared && !declared.startsWith("did:key:")) {
         const did = didKeyFor(rawPublicKey(devKey(dir, "-dev")));
         const rewrite = manifestRewriter(wbn);
         if (!rewrite) die(`The manifest names ${declared}, which the dev key can't sign as, and it can't be changed in this bundle.`);
         wbn = Buffer.from(rewrite((manifest) => withPlatformFields(manifest, { ...platformFields(manifest), did })));
-        console.error(`${declared} runs in the dev slot as ${did}.`);
+        console.error(`${declared} runs in dev mode as ${did}.`);
         declared = did;
       }
       const bytes = await signFor(dir, wbn, declared, opts, "-dev");
-      let { status, out } = await upload(bytes, slot, opts, { dev: true });
-      if (status === 202 && !opened) {
-        // No Alto tab is open: open one, wait for it, then push again.
-        console.log(`${out.message} Opening ${url} …`);
-        openInBrowser(`${url}/`);
-        for (let i = 0; i < 120 && !(await callTool("list_apps", {}, opts)); i++) await sleep(500);
-        ({ status, out } = await upload(bytes, slot, opts, { dev: true }));
-      }
       lastHash = hash;
-      if (status !== 200) {
-        console.log(out.message);
-        return;
-      }
-      console.log(
-        `${out.status === "updated" ? "Updated" : "Installed"} ${out.name} → ${url}/apps/${out.appId} (${Date.now() - started} ms)`,
-      );
-      if (!opened) await open(out.appId);
+      const signed = crypto.createHash("sha256").update(bytes).digest("hex");
+      server.build(bytes, signed);
+      tell({ build: signed, ms: Date.now() - started }, `Built in ${Date.now() - started} ms.${first ? "" : " Open dev pages reload."}`);
     } catch (error) {
-      // Build or push failed: Alto keeps the last good version.
-      console.error(`\nNot pushed: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
-      console.error("Alto keeps the last good version. Watching for changes…");
+      const why = error instanceof Error ? error.message.split("\n")[0] : String(error);
+      server.fail(why);
+      if (json) tell({ error: why });
+      console.error(`\nNot built: ${why}`);
+      console.error("Open dev pages keep the last good build. Watching for changes…");
+    } finally {
+      first = false;
     }
   };
 
-  const runner = coalesce(cycle, ms);
   await cycle();
+  tell({ link }, `\nOpen ${basename(dir)} in dev mode:\n  ${link}\n\nThe link works on this computer while alto dev runs.`);
+  if (opts.open !== false && !json && canOpenBrowser()) openInBrowser(link);
+  const runner = coalesce(cycle, 300);
   const watcher = watch(dir, { recursive: true }, (_event, file) => {
     if (isSourceChange(file ? String(file) : "")) runner.trigger();
   });
@@ -1106,6 +1278,7 @@ async function dev(target, opts) {
   const stop = () => {
     runner.cancel();
     watcher.close();
+    server.close();
     process.exit(0);
   };
   process.on("SIGINT", stop);

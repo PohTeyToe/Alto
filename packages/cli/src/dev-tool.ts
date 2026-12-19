@@ -11,8 +11,9 @@ const LISTED = ["push", "dev", "sign", "pack", "publish", "promote", "prune", "k
 export const DEV_COMMANDS = new Set([...LISTED, "git-credential"]);
 /** What alto help says of them, beside devCommandsFile(), which it describes. */
 export const DEV_HELP = `alto ${LISTED.join(" | ")} …
-                                  Build, sign, publish and push apps (alto push --help lists them all). A CLI run
-                                  from an Alto checkout runs that checkout's code.`;
+                                  Build, sign, publish and push apps, or run one in dev mode (alto dev).
+                                  alto push --help lists them all. A CLI run from an Alto checkout runs
+                                  that checkout's code.`;
 
 type DevCommands = { devCommand(argv: string[]): Promise<void> };
 

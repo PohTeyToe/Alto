@@ -151,6 +151,26 @@ file of a bundle, the server's code is public: secrets go in `alto secrets`,
 which its LiveWorkers get as `env` too (a Next app's `.env` files, else the
 app's `.env` or `--env <file>`).
 
+## Running it in dev mode
+
+`alto dev <dir>` (the Alto CLI) builds the app, signs it with a dev key of its
+own (a `did:key`, so its data is apart from the published app's), serves it on
+this computer and builds it again on every change. It prints a link and opens
+it:
+
+```sh
+alto dev ./my-app
+# Open my-app in dev mode:
+#   https://alto-os.com/dev/run#43117.q5Jx…
+```
+
+The link is the only way a dev build opens in Alto, and only while `alto dev`
+runs. Press Connect to alto dev on the page: Alto opens a small window to
+`alto dev` on this computer, which brings each new build to the page, and the
+app reloads. Keep that window open while you work. The link's key stays on this
+computer, so a link from someone else opens nothing. `--url` names another Alto
+for the link (`$ALTO_URL`), `--no-open` only prints it.
+
 ## The APIs an app uses
 
 An app's manifest lists the Alto APIs it may use in `alto.apis`. The list is
