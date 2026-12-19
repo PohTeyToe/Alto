@@ -7410,13 +7410,12 @@ button.app-row-open {
   color: var(--danger);
 }
 
-/* Settings (src/components/Settings.tsx): Search's dialog, larger and in the middle. Its field goes across the top with
+/* Settings (src/components/Settings.tsx): Search's dialog, as wide, a little taller and in the middle. Its field goes across the top with
    Close at its end; under it the panes' names and the pane on its card, a handle to drag between them
    (react-resizable-panels). On a phone the names run across, over the pane. */
 .settings-dialog {
-  --dialog-width: 920px;
   --dialog-line: var(--find-tile-2);
-  height: min(720px, var(--vv-height, 100dvh) - 32px - var(--safe-top) - var(--safe-bottom));
+  height: min(560px, var(--vv-height, 100dvh) - 32px - var(--safe-top) - var(--safe-bottom));
   max-height: none;
   margin: auto;
 }
