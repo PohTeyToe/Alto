@@ -121,7 +121,7 @@ const HELP = `Every item has id, kind, x and y (its top left corner in board pix
 - text: words on the board itself, as wide as w.
 - line: from (x, y) to (x + w, y + h). from and to: ids of the items its ends are joined to, which it then follows, so x, y, w and h needn't be sent. route (straight, elbow, curve), start and end (none, arrow, dot), color, sw, dash.
 - pen: a stroke. points ([x0, y0, x1, y1, ...], each 0 to 1 across its box), color, sw, hl (true for a highlighter).
-- image: a picture a person put there; its data stays on the page.
+- image: a picture a person put there; its data is kept beside the board, and agents can't add a new one.
 Words are text, size (pixels), font (sans, serif, mono), bold, italic, align (left, center, right) and color (auto, ${COLORS.join(", ")}).`;
 
 const CanvasHost = resource((file: CanvasFile) => {

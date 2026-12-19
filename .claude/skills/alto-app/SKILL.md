@@ -53,7 +53,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
   `throw new StatewireReject("A list holds at most 500 items.", { code: "full" })`. Check `canWrite(this)` in every command
   that changes something.
 - People and agents share the commands. A tool's description says what it does and what it answers, so an agent needs
-  nothing else.
+  nothing else. After moving where data lives, reread the MCP server's instructions and every tool's description for
+  what they say about it.
 - `"mcpListing": "mcp.json"` in the manifest lets App info show the MCP tools and events of an app with no file yet.
   The build writes that file from the app's own server (`scripts/mcp-listing.mjs`): never write it by hand. Code that
   reads the listing takes its path from the manifest with `mcpListingPath`, never a fixed `/mcp.json`.
