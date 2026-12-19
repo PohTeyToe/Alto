@@ -14,12 +14,12 @@
 // a range for stops it before it writes anything: add it with `pnpm add --filter atif-ui <name>`, and run it again.
 //
 // --source copies each dependency that is one of assistant-ui's own packages (cmdfold) from that checkout's
-// packages/<name>/src as --commit has it (git show, never the working tree, which may be on another commit or edited;
-// --source needs --commit) into src/<name>/, the copied files' imports of it pointed there, instead of
+// packages/<name>/src into src/<name>/, the copied files' imports of it pointed there, instead of
 // installing it from npm: for a range the items name that npm doesn't have yet (cmdfold's next release). Run it again
-// without --source once npm has it.
+// without --source once npm has it. --source needs --commit, and the checkout at it with nothing changed: the items
+// (its registry build, made from its working tree) and its packages are then both that commit, as source.json says.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 const ITEMS = ["atif-ui-transcript"];
@@ -36,25 +36,21 @@ if (!registry) {
   process.exit(2);
 }
 if (checkout && !commit) {
-  process.stderr.write("--source copies the checkout's files as --commit has them: name the commit (--commit <sha>).\n");
+  process.stderr.write("--source copies the checkout's files: name the commit it is at (--commit <sha>).\n");
   process.exit(2);
 }
 if (checkout) {
-  try {
-    execFileSync("git", ["-C", checkout, "rev-parse", "--verify", "--quiet", `${commit}^{commit}`], { stdio: "ignore" });
-  } catch {
-    process.stderr.write(`${checkout} has no commit ${commit}: fetch it there, and run this again.\n`);
+  const git = (...a) => execFileSync("git", ["-C", checkout, ...a], { encoding: "utf8" }).trim();
+  const head = git("rev-parse", "HEAD");
+  if (!head.startsWith(commit)) {
+    process.stderr.write(`${checkout} is at ${head.slice(0, 10)}, not ${commit}: check out ${commit} there (and build its registry), or name its commit.\n`);
+    process.exit(1);
+  }
+  if (git("status", "--porcelain")) {
+    process.stderr.write(`${checkout} has changes ${commit} doesn't: commit or drop them there, so what is copied is ${commit}.\n`);
     process.exit(1);
   }
 }
-/** A file of the checkout as --commit has it (a path from its root), or undefined when that commit has none. */
-const atCommit = (path) => {
-  try {
-    return execFileSync("git", ["-C", checkout, "show", `${commit}:${path}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
-  } catch {
-    return undefined;
-  }
-};
 
 async function item(name) {
   if (/^https?:\/\//.test(registry)) {
@@ -84,8 +80,8 @@ const nameOf = (spec) => (spec.lastIndexOf("@") > 0 ? spec.slice(0, spec.lastInd
 const all = [...new Set([...items.values()].flatMap((it) => it.dependencies ?? []))].sort();
 // The dependencies copied from the checkout's source (--source), and the rest, installed from npm.
 const own = (name) => {
-  const pkg = atCommit(`packages/${name}/package.json`);
-  return pkg !== undefined && JSON.parse(pkg).name === name && atCommit(`packages/${name}/src/index.ts`) !== undefined;
+  const pkg = join(checkout, "packages", name, "package.json");
+  return existsSync(pkg) && JSON.parse(readFileSync(pkg, "utf8")).name === name && existsSync(join(checkout, "packages", name, "src", "index.ts"));
 };
 const sources = checkout ? all.map(nameOf).filter(own) : [];
 const dependencies = all.filter((spec) => !sources.includes(nameOf(spec)));
@@ -109,8 +105,7 @@ const sourceFiles = new Map();
 for (const name of sources) {
   const todo = ["index.ts"];
   for (const file of todo) {
-    const content = atCommit(`packages/${name}/src/${file}`);
-    if (content === undefined) throw new Error(`${commit} has no packages/${name}/src/${file}, which ${name}'s index.ts imports.`);
+    const content = readFileSync(join(checkout, "packages", name, "src", file), "utf8");
     sourceFiles.set(`${name}/${file}`, content);
     for (const [, next] of content.matchAll(/from "\.\/([\w.-]+\.ts)"/g)) if (!todo.includes(next)) todo.push(next);
   }
