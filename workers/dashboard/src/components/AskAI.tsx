@@ -1,33 +1,27 @@
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "./Button";
 import { ChatHello } from "./ChatHello";
 import { Critter } from "./Critter";
-import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLabel } from "./Menu";
-
-/** A line of the conversation: what the person asked, what the assistant said, something it did, or why it stopped. */
-export interface AskItem {
-  kind: "user" | "assistant" | "did" | "error";
-  text: string;
-  /** In the line's place: an error as the item that mends it (SettingsCard.tsx). */
-  item?: ReactNode;
-}
 
 /**
  * The design system's AskAI, with a Critter for its face, or the `face` it is given: a critter in the corner that opens
- * an assistant in a floating panel. It draws the conversation it is given; asking and answering are the page's (onSubmit).
+ * an assistant in a floating panel. The conversation is the page's to draw (`thread`), as asking and answering are (onSubmit).
  * `docked`, it is that panel alone, filling a pane that opens and closes it (the shell's sidebar, Sidebar.tsx), with
  * the Chat page's greeting and pills (ChatHello.tsx) over the composer it is given.
  */
-export function AskAI({ title, face = (size) => <Critter shape="orb" size={size} />, greeting, suggestions = [], items, busy, onSubmit, onStop, onNew, chats, onChat, placeholder, docked }: {
+export function AskAI({ title, name, face = (size) => <Critter shape="orb" size={size} />, greeting, suggestions = [], thread, busy, onSubmit, onStop, onNew, chats, onChat, placeholder, docked }: {
   /** What the assistant is called, for people who can't see the critter: the button's name and the panel's. */
   title: string;
-  /** Its face at a size: in the corner, in the panel's head and over its greeting. The orb critter unless given. */
+  /** The conversation's name, in the panel's head. */
+  name: string;
+  /** Its face at a size: in the corner and over its greeting. The orb critter unless given. */
   face?: (size: number) => ReactNode;
   greeting: ReactNode;
   /** Questions offered under the greeting; picking one sends it. */
   suggestions?: string[];
-  items: AskItem[];
+  /** The conversation, drawn; nothing while nothing was asked. */
+  thread: ReactNode;
   /** An answer is on its way: the send button becomes Stop. */
   busy: boolean;
   onSubmit: (text: string) => void;
@@ -82,7 +76,7 @@ export function AskAI({ title, face = (size) => <Critter shape="orb" size={size}
   const panel = (
     <>
         <div className="ask-ai-head">
-          <span className="ask-ai-face">{face(24)}</span>
+          <span className="panel-title">{name}</span>
           <IconButton
             ref={historyButton}
             icon="history"
@@ -124,17 +118,8 @@ export function AskAI({ title, face = (size) => <Critter shape="orb" size={size}
           <IconButton icon={docked?.closeIcon ?? "cancel-01"} label={docked ? "Close chat" : "Close"} tip={docked ? "Close chat" : "Close"} size="sm" onClick={shut} />
         </div>
         <div ref={body} className="ask-ai-body" aria-live="polite">
-          {items.length > 0 ? (
-            items.map((item, i) =>
-              item.item ? (
-                <Fragment key={i}>{item.item}</Fragment>
-              ) : (
-                <p key={i} className={`ask-ai-${item.kind}`}>
-                  {item.kind === "did" && <Icon name="tick-02" size={14} />}
-                  {item.text}
-                </p>
-              ),
-            )
+          {thread ? (
+            thread
           ) : docked ? (
             <ChatHello face={face(56)} greeting={greeting} pills={suggestions.map((s) => ({ label: s, onPick: () => send(s) }))} />
           ) : (
@@ -150,7 +135,6 @@ export function AskAI({ title, face = (size) => <Critter shape="orb" size={size}
               </div>
             </div>
           )}
-          {busy && <p className="ask-ai-working">Working…</p>}
         </div>
         {docked ? docked.composer : (
         <form
@@ -184,7 +168,7 @@ export function AskAI({ title, face = (size) => <Critter shape="orb" size={size}
   );
   if (docked) {
     return (
-      <div ref={root} className="ask-ai-dock" data-empty={items.length === 0 && !busy ? "" : undefined}>
+      <div ref={root} className="ask-ai-dock" data-empty={!thread && !busy ? "" : undefined}>
         {panel}
       </div>
     );

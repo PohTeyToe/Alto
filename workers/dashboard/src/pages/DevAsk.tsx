@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import {
+  ActionBarPrimitive,
   CompositeAttachmentAdapter,
+  ErrorPrimitive,
+  MessagePrimitive,
   SimpleImageAttachmentAdapter,
   SimpleTextAttachmentAdapter,
+  ThreadPrimitive,
   WebSpeechDictationAdapter,
+  groupPartByType,
   useAui,
   useAuiState,
   useLocalRuntime,
@@ -14,9 +19,13 @@ import {
   type ChatModelAdapter,
   type ThreadAssistantMessagePart,
   type ThreadMessage,
+  type ToolCallMessagePartProps,
 } from "@assistant-ui/react";
-import { AskAI, type AskItem } from "../components/AskAI";
+import { AskAI } from "../components/AskAI";
+import { IconButton } from "../components/Button";
+import { IconSwap, type IconName } from "../components/Icon";
 import { AllowAiCard, SettingsCard } from "../components/SettingsCard";
+import { Trace, TraceStep } from "../components/Trace";
 import type { SettingsPane } from "../lib/sandbox";
 import type { WireMessage } from "../lib/dev-assistant";
 import { deleteChat, getChat, keepMessage, listChats, updateChat, type ChatMessage } from "../lib/chats";
@@ -357,21 +366,121 @@ export function stopped(error: unknown): Stopped {
   return typeof error === "object" && error !== null && "message" in error ? (error as Stopped) : { message: String(error) };
 }
 
-/** A message as the lines the critter's panel draws: what was said, each tool call once it ran, and why an answer stopped. */
-function lines(message: ThreadMessage): AskItem[] {
-  if (message.role !== "assistant") return [{ kind: "user", text: [said(message), ...(message.attachments ?? []).map((a) => a.name)].filter(Boolean).join("\n") }];
-  const items = message.content.flatMap((p): AskItem[] => {
-    if (p.type === "text") return [{ kind: "assistant", text: p.text }];
-    if (p.type !== "tool-call" || p.result === undefined) return [];
-    const words = toolWords(p.toolName, p.args);
-    return [p.isError ? { kind: "error", text: `${words.failed} ${words.what}: ${String(p.result)}` } : { kind: "did", text: `${words.done} ${words.what}` }];
+/** Why the turn failed; where Settings mends it, Settings as an item in its place, and the AI question again where it was only closed. */
+export function Why() {
+  const error = useAuiState(({ message }) => (message.status?.type === "incomplete" && message.status.reason === "error" ? message.status.error : undefined));
+  const { message, pane, allow } = stopped(error);
+  return pane ? <SettingsCard pane={pane} /> : allow ? <AllowAiCard /> : <ErrorPrimitive.Root className="chat-error">{message}</ErrorPrimitive.Root>;
+}
+
+/** A tool's glyph in the trace. */
+const TOOL_ICON: Record<string, IconName | undefined> = {
+  create_dev_app: "package",
+  write_file: "pencil-edit-02",
+  read_file: "file-01",
+  delete_file: "delete-02",
+  list_files: "folder-01",
+  open_app: "grid-view",
+  get_app_logs: "source-code",
+  skill: "book-open-01",
+  plan: "left-to-right-list-bullet",
+};
+
+/** What a tool was given or gave back: a string as it is, anything else as indented JSON. */
+const shown = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value, null, 2));
+
+/**
+ * A tool call as a step of the trace: what it does and to what, opening to what it was sent and what came back. One
+ * that failed starts open, on why. A stopped answer leaves the call quiet.
+ */
+function Step({ toolName, args, result, isError, status }: Pick<ToolCallMessagePartProps, "toolName" | "args" | "result" | "isError" | "status">) {
+  const words = toolWords(toolName, args);
+  const state = result !== undefined ? (isError ? "failed" : undefined) : status.type === "running" ? "running" : "waiting";
+  const [chosen, setChosen] = useState<boolean>();
+  const open = chosen ?? state === "failed";
+  // What it holds can be a whole file: drawn once it is first opened, and kept while it closes.
+  const [drawn, setDrawn] = useState(open);
+  if (open && !drawn) setDrawn(true);
+  return (
+    <TraceStep icon={TOOL_ICON[toolName] ?? "wrench-01"} title={`${state === "failed" ? words.failed : state ? words.doing : words.done} ${words.what}`} status={state} open={open} onOpenChange={setChosen}>
+      <>
+        {drawn && <pre tabIndex={0}>{shown(args)}</pre>}
+        {drawn && result !== undefined && (isError ? <p className="chat-error">{String(result)}</p> : <pre tabIndex={0}>{shown(result)}</pre>)}
+      </>
+    </TraceStep>
+  );
+}
+
+/**
+ * The tool calls an answer made in a row, as assistant-ui's chain of thought: one line that opens into the kit's Trace
+ * of them, open while they run and shut once the answer has gone on. A lone call is its own line.
+ */
+function Steps({ indices, children }: { indices: readonly number[]; children: ReactNode }) {
+  // Still at the answer's end, and the answer still coming: more steps may follow.
+  const running = useAuiState(({ message }) => message.status?.type === "running" && indices[indices.length - 1] === message.content.length - 1);
+  const [chosen, setChosen] = useState<boolean>();
+  if (indices.length === 1) return <Trace>{children}</Trace>;
+  return (
+    <Trace>
+      <TraceStep icon="ai-magic" title={running ? "Working" : `Took ${indices.length} steps`} status={running ? "running" : undefined} open={chosen ?? running} onOpenChange={setChosen}>
+        <Trace>{children}</Trace>
+      </TraceStep>
+    </Trace>
+  );
+}
+
+/** An answer's parts: its tool calls, each row of them one group. */
+const STEPS = groupPartByType({ "tool-call": ["group-steps"] });
+
+/** Where a pointer hovers, a reply's actions wait for it; on a touch screen the newest reply keeps its own. */
+const HOVERS = matchMedia("(hover: hover)").matches;
+
+/**
+ * A message of the panel's conversation, after assistant-ui's message pair: what the person asked in a bubble at the
+ * right (with the names of what they attached), and the answer under it on the page, its steps as a trace, why it
+ * stopped if it failed, and Copy and Regenerate once it is hovered.
+ */
+function Turn() {
+  const asked = useAuiState(({ message }) => (message.role === "assistant" ? undefined : [said(message as ThreadMessage), ...(message.attachments ?? []).map((a) => a.name)].filter(Boolean).join("\n")));
+  // Nothing on screen is moving: no text is coming in and no tool call is on its way.
+  const thinking = useAuiState(({ message }) => {
+    const last = message.content[message.content.length - 1];
+    return message.status?.type === "running" && (!last || (last.type === "tool-call" && last.result !== undefined));
   });
-  const { status } = message;
-  if (status.type === "incomplete" && status.reason === "error") {
-    const { message: text, pane, allow } = stopped(status.error);
-    items.push({ kind: "error", text, ...(pane ? { item: <SettingsCard pane={pane} /> } : allow && { item: <AllowAiCard /> }) });
-  }
-  return items;
+  const copied = useAuiState((s) => s.message.isCopied);
+  if (asked !== undefined) return <MessagePrimitive.Root className="ask-ai-user">{asked}</MessagePrimitive.Root>;
+  return (
+    <MessagePrimitive.Root className="ask-ai-reply">
+      <MessagePrimitive.GroupedParts groupBy={STEPS} indicator="never">
+        {({ part, children }) =>
+          part.type === "group-steps" ? <Steps indices={part.indices}>{children}</Steps>
+          : part.type === "text" ? <p>{part.text}</p>
+          : part.type === "tool-call" ? <Step {...part} />
+          : null
+        }
+      </MessagePrimitive.GroupedParts>
+      {thinking && (
+        <p className="chat-shimmer" role="status">
+          Thinking
+        </p>
+      )}
+      <MessagePrimitive.Error>
+        <Why />
+      </MessagePrimitive.Error>
+      <div className="ask-ai-actions">
+        <ActionBarPrimitive.Root hideWhenRunning autohide={HOVERS ? "always" : "not-last"}>
+          <ActionBarPrimitive.Copy asChild>
+            <IconButton label="Copy" tip="Copy" size="sm">
+              <IconSwap name={copied ? "tick-02" : "copy-01"} size={14} />
+            </IconButton>
+          </ActionBarPrimitive.Copy>
+          <ActionBarPrimitive.Reload asChild>
+            <IconButton icon="refresh" label="Regenerate" tip="Regenerate" size="sm" />
+          </ActionBarPrimitive.Reload>
+        </ActionBarPrimitive.Root>
+      </div>
+    </MessagePrimitive.Root>
+  );
 }
 
 /**
@@ -380,21 +489,24 @@ function lines(message: ThreadMessage): AskItem[] {
  */
 export function DevAsk({ app, onNew, title = "Assistant", face, docked }: { app?: { id: string; name: string }; onNew: () => void; title?: string; face?: (size: number) => ReactNode; docked?: Parameters<typeof AskAI>[0]["docked"] }) {
   const aui = useAui();
-  const messages = useAuiState((s) => s.thread.messages);
+  // Read whole, so the panel is drawn again as an answer comes in and keeps its newest line in view.
+  const asked = useAuiState((s) => s.thread.messages).length > 0;
   const busy = useAuiState((s) => s.thread.isRunning);
-  const items = useMemo(() => messages.flatMap(lines), [messages]);
+  // A thread is named by its first question: until then it has no name.
+  const name = useAuiState((s) => s.threadListItem.title) || "Untitled";
   // A few apps to ask for (lib/dev-ideas.ts), by their short names: one sends what it stands for.
   const [ideas] = useState(() => someIdeas(3));
 
   return (
     <AskAI
       title={title}
+      name={name}
       face={face}
       docked={docked}
       greeting={app ? `What should ${app.name} do next?` : "Ask Alto"}
       suggestions={app ? ["Explain how this app works", "Add a dark mode", "Fix the errors in the logs"] : ideas.map((i) => i.label)}
       placeholder={app ? "Ask for a change" : "Describe an app"}
-      items={items}
+      thread={asked && <ThreadPrimitive.Messages>{() => <Turn />}</ThreadPrimitive.Messages>}
       busy={busy}
       onSubmit={(text) => aui.thread().append(ideas.find((i) => i.label === text)?.ask ?? text)}
       onStop={() => aui.thread().cancelRun()}

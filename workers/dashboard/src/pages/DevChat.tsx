@@ -3,7 +3,6 @@ import {
   AttachmentPrimitive,
   AuiIf,
   ComposerPrimitive,
-  ErrorPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
   useAui,
@@ -24,8 +23,7 @@ import { someIdeas } from "../lib/dev-ideas";
 import type { DevAppSummary } from "../lib/dev-store";
 import { hostLabel, loadFileTree, type HomeFile } from "../lib/files";
 import type { StoreItem } from "../lib/use-open-app";
-import { AllowAiCard, SettingsCard } from "../components/SettingsCard";
-import { stopped, toolWords } from "./DevAsk";
+import { toolWords, Why } from "./DevAsk";
 
 /**
  * /dev/chat: a conversation with Developer's assistant (DevAsk.tsx's useDevAssistant) as a page, drawn with
@@ -274,13 +272,6 @@ function Answer() {
       </div>
     </MessagePrimitive.Root>
   );
-}
-
-/** Why the turn failed, or where Settings mends it, Settings as an item in its place. */
-function Why() {
-  const error = useAuiState(({ message }) => (message.status?.type === "incomplete" && message.status.reason === "error" ? message.status.error : undefined));
-  const { message, pane, allow } = stopped(error);
-  return pane ? <SettingsCard pane={pane} /> : allow ? <AllowAiCard /> : <ErrorPrimitive.Root className="chat-error">{message}</ErrorPrimitive.Root>;
 }
 
 const Plain = ({ text }: TextMessagePartProps) => <>{text}</>;
