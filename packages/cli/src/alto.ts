@@ -281,7 +281,9 @@ async function headersCommand(argv: string[], io: Out): Promise<number> {
   const parsed = parseArgs(argv);
   const name = parsed._[0];
   if (!name) throw new Usage("Usage: alto headers <name> [--board <PREFIX>] (alto files lists the names; board: your boards).");
-  if (APPS.has(name)) return board(["mcp-headers", ...argv.slice(argv.indexOf(name) + 1)], io);
+  // Every word but the name, flags before it too (--board AUI board): the name is the first word no flag takes as its value.
+  const at = argv.findIndex((word, i) => word === name && !(i > 0 && argv[i - 1] === "--board"));
+  if (APPS.has(name)) return board(["mcp-headers", ...argv.filter((_, i) => i !== at)], io);
   const file = files()[name];
   if (!file) throw new Usage(`Nothing is attached here as ${name} (alto files lists them).`);
   const entry: BoardEntry = { url: file.url, name };
