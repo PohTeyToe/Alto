@@ -83,13 +83,13 @@
 .toast.is-card > .toast-act:is(:hover, :focus-visible) {
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
-/* A toast that goes stays where it was while it fades, so what comes in its place doesn't jump. */
+/* A toast that goes stays where it was while it fades, so what comes in its place doesn't jump: centred on the list's
+   middle, which is where it was also when it was the last one there (the list is then no wider than nothing). */
 .toast[data-leaving] {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 50%;
   width: max-content;
-  margin-inline: auto;
+  transform: translateX(-50%);
   pointer-events: none;
   animation: toast-out 150ms ease-in forwards;
 }
@@ -152,4 +152,24 @@
 }
 .toast p {
   margin: 0;
+}
+/* Something on its way (a busy toast, offline), and anywhere else in the kit (Waiting): a ring that turns. Slower for a
+   person who asks for less motion, past kit.css's rule that cuts every animation short. */
+.spin {
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--kit-ink);
+  border-right-color: color-mix(in srgb, var(--kit-ink) 25%, transparent);
+  border-radius: 999px;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 2s !important;
+  }
 }

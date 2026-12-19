@@ -508,8 +508,6 @@ export function Confirm({ open, onOpenChange, title, action, refocus, onAction, 
   );
 }
 
-/** The part of Statewire's `connection` these read. */
-
 /** Before the file's state comes: that it is on its way, or why it can't come. `what`: the file, as a person calls it ("deck"). */
 export function Waiting({ worker, connection, what }: { worker: Pick<LiveWorker, "info">; connection: Connection; what: string }) {
   const stopped = connection.degraded && connection.status === "stopped";

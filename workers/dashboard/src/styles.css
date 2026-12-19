@@ -1,7 +1,9 @@
 /* Its type: families, weights and sizes. */
 @import "./type.css";
-/* The kit's tokens the header's bars and menus share with apps (--kit-*, packages/ui/src/kit/shared.css). */
+/* The kit's tokens the header's bars and menus share with apps (--kit-*, packages/ui/src/kit/shared.css), and the
+   kit's toasts, which Home shows (Dashboard.tsx). */
 @import "alto-ui/kit/shared.css";
+@import "alto-ui/kit/toasts.css";
 
 :root {
   /* This sheet applied (src/lib/shell-styles.ts checks it as the page starts). */
@@ -1709,89 +1711,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   font-size: var(--text-ui);
 }
 
-/* An alert as a toast (components/AlertToast.tsx): at the top, under the header, in the look of the chat's Set up AI
-   card (.settings-card) and the kit's card toast (packages/ui/src/kit/kit.css .toast.is-card). It drops in in 250ms
-   and fades up out in 150, as the kit's toasts do. */
-.alert-toast {
-  position: fixed;
-  top: calc(var(--header-h) + 8px);
-  left: 50%;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: max-content;
-  max-width: min(480px, calc(100vw - 32px));
-  padding: 10px;
-  border-radius: var(--radius-lg);
-  /* The wash over the page's own ground, so what is under it doesn't show through. */
-  background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--bg);
-  box-shadow: var(--kit-shadow-menu);
-  color: var(--danger);
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-  translate: -50% 0;
-  animation: alert-toast-in 250ms cubic-bezier(0.215, 0.61, 0.355, 1);
-}
-.alert-toast[data-leaving] {
-  pointer-events: none;
-  animation: alert-toast-out 150ms ease-in forwards;
-}
-@keyframes alert-toast-in {
-  from {
-    opacity: 0;
-    translate: -50% -8px;
-  }
-}
-@keyframes alert-toast-out {
-  to {
-    opacity: 0;
-    translate: -50% -8px;
-    scale: 0.98;
-  }
-}
-.alert-toast > img {
-  flex: none;
-  width: 36px;
-  height: 36px;
-}
-.alert-toast > p {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-}
-.alert-toast > p > :first-child {
-  font-weight: var(--weight-bold);
-}
-.alert-toast > p > :nth-child(2) {
-  opacity: 0.8;
-}
-.alert-toast-act {
-  flex: none;
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--danger-solid) 10%, transparent);
-  color: inherit;
-  font: inherit;
-}
-.alert-toast-act:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--danger-solid) 16%, transparent);
-  outline: none;
-}
-.alert-toast > .icon-button {
-  flex: none;
-  color: inherit;
-}
-@media (prefers-reduced-motion: reduce) {
-  .alert-toast,
-  .alert-toast[data-leaving] {
-    animation: none;
-  }
-}
 
 .app-grid {
   --icon: 72px;
@@ -2722,7 +2641,8 @@ button.ghost.sharing-pick > svg {
   font-weight: var(--weight-bold);
 }
 
-.toast {
+/* What the agent bridge says for a moment (components/AgentBridge.tsx), at the bottom. */
+.agent-bridge-toast {
   position: fixed;
   left: 50%;
   bottom: calc(24px + var(--safe-bottom));
@@ -2735,10 +2655,6 @@ button.ghost.sharing-pick > svg {
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.1);
   font-size: var(--text-ui);
   white-space: nowrap;
-}
-
-.toast.error {
-  color: var(--danger);
 }
 
 /* Open apps. Always mounted, so app frames survive navigation; hidden

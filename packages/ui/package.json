@@ -25,6 +25,8 @@
     "./kit/theme": "./src/kit/theme.tsx",
     "./kit.css": "./src/kit/kit.css",
     "./kit/shared.css": "./src/kit/shared.css",
+    "./kit/toasts": "./src/kit/toasts.tsx",
+    "./kit/toasts.css": "./src/kit/toasts.css",
     "./kept": "./src/kept.ts",
     "./line-hunks": "./src/line-hunks.ts",
     "./live": "./src/live.tsx",

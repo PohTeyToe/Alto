@@ -36,7 +36,7 @@ export function AgentBridge() {
   }, [toast]);
 
   return toast ? (
-    <div className="toast" role="status">
+    <div className="agent-bridge-toast" role="status">
       {toast}
     </div>
   ) : null;

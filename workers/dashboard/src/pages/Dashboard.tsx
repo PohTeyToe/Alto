@@ -34,7 +34,7 @@ import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { BROWSE_APP_DID, isFilesApp } from "../lib/files-app";
 import { CloudError, useAccount, type CloudTrashed } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
-import { AlertToast, type Alert } from "../components/AlertToast";
+import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
 import type { TrashEntry } from "../lib/backend";
@@ -168,8 +168,13 @@ export function Dashboard() {
   /** Apps being removed (lib/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
   const { removing, failure: removeFailure } = useRemovals();
   const [relist, setRelist] = useState(0);
-  /** What went wrong, shown as a toast (components/AlertToast.tsx). */
-  const [error, setError] = useState<Alert | null>(null);
+  /**
+   * What went wrong, as the kit's card toast (alto-ui/kit/toasts): Alto's mark, what happened over what it is about,
+   * and the way on, under the header.
+   */
+  const [error, setAlert] = useState<Toast | null>(null);
+  const setError = (alert: { title: string; detail?: string; action?: Toast["action"] } | null) =>
+    setAlert(alert && { id: Date.now(), text: alert.title, problem: true, media: <img src="/icons/icon.svg" alt="" draggable={false} />, ...(alert.detail !== undefined && { detail: alert.detail }), ...(alert.action && { action: alert.action }) });
   const [menu, setMenu] = useState<HomeMenu | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const add = useNewApp();
@@ -575,7 +580,7 @@ export function Dashboard() {
       onPointerCancel={held.onPointerCancel}
       onPointerMove={held.onPointerMove}
     >
-      <AlertToast alert={error} onClose={() => setError(null)} />
+      <Toasts toasts={error ? [error] : []} top="calc(var(--header-h) + 8px)" onClose={() => setError(null)} />
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
       <SkeletonReveal loading={!apps && !error} skeleton={<AppsSkeleton view={showAs === "list" ? "list" : "grid"} />}>
         {!apps ? null : showAs === "grid" ? (
