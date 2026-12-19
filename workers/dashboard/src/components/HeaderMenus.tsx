@@ -16,7 +16,7 @@ import { Tooltip } from "./Tooltip";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from "./Menu";
+import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { Icon } from "./Icon";
 
@@ -139,10 +139,12 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
 }
 
 /**
- * How Home shows its apps (lib/home-view.ts), on Home only, after aiellie.apps' Apps (apps/apps/src/apps.tsx View): as
- * icons or a list; or any of three sets, which can be on together: the library (every app of the person's, the dock's
- * too), for its members the App Store's apps, and Developer's (the repository's apps the store doesn't list yet, and
- * the person's drafts); their order; and their icons' size. The button has the picture of how they are shown now.
+ * How Home shows its apps (lib/home-view.ts), on Home only, after aiellie.apps' Apps (apps/apps/src/apps.tsx View): one
+ * button, a filter, whose menu has a row a setting, each with its choices in a menu beside it: as icons or a list; any
+ * of three sets, which can be on together (the library: every app of the person's, the dock's too; for its members the
+ * App Store's apps; and Developer's: the repository's apps the store doesn't list yet, and the person's drafts); their
+ * order; and their icons' size. While any is other than Home starts with, the button has a dot and the menu ends with
+ * Clear filters, which puts them all back.
  */
 const SHOWS = [
   { value: "grid", label: "Icons", icon: "grid-view" },
@@ -161,42 +163,49 @@ function ViewMenu() {
   const offered = SETS.filter((s) => store || s.value !== "store");
   const on = offered.filter((s) => view.sets.includes(s.value));
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  // Other than Home starts with (lib/home-view.ts): what the dot says, and what Clear filters undoes.
+  const changed = view.show !== "grid" || on.length > 0 || sort !== "manual" || size !== "medium";
   return (
-    <div className="float-bar">
-      <Tooltip side="bottom" trigger={<IconButton label="View" icon={(on[0] ?? SHOWS.find((s) => s.value === view.show)!).icon} aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)} />}>
+    <div className="float-bar" data-badge={changed ? "" : undefined}>
+      <Tooltip side="bottom" trigger={<IconButton label={changed ? "View: filters on" : "View"} icon="filter-horizontal" aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)} />}>
         View
       </Tooltip>
       {anchor && (
         <Menu label="View" anchor={anchor} align="end" width={200} className="header-menu" onClose={() => setAnchor(null)}>
-          <MenuLabel>Show as</MenuLabel>
-          {SHOWS.map((s) => (
-            <MenuItem key={s.value} icon={s.icon} checked={!on.length && view.show === s.value} onClick={() => setHomeView({ show: s.value, sets: [] })}>
-              {s.label}
-            </MenuItem>
-          ))}
-          <MenuSeparator />
+          <MenuSub label="Show as" icon="grid-view">
+            {SHOWS.map((s) => (
+              <MenuItem key={s.value} icon={s.icon} checked={!on.length && view.show === s.value} onClick={() => setHomeView({ show: s.value, sets: [] })}>
+                {s.label}
+              </MenuItem>
+            ))}
+          </MenuSub>
           {/* Any of them, together: the menu stays open for the next. */}
-          <MenuLabel>Show all of</MenuLabel>
-          {offered.map((s) => (
-            <MenuItem key={s.value} icon={s.icon} checked={on.includes(s)} keepOpen onClick={() => setHomeView({ sets: on.includes(s) ? view.sets.filter((set) => set !== s.value) : [...view.sets, s.value] })}>
-              {s.label}
+          <MenuSub label="Show all of" icon="library">
+            {offered.map((s) => (
+              <MenuItem key={s.value} icon={s.icon} checked={on.includes(s)} keepOpen onClick={() => setHomeView({ sets: on.includes(s) ? view.sets.filter((set) => set !== s.value) : [...view.sets, s.value] })}>
+                {s.label}
+              </MenuItem>
+            ))}
+          </MenuSub>
+          <MenuSub label="Sort by" icon="layout-align-left">
+            <MenuItem checked={sort === "manual"} onClick={() => setHomeView({ sort: "manual" })}>
+              Your order
             </MenuItem>
-          ))}
-          <MenuSeparator />
-          <MenuLabel>Sort by</MenuLabel>
-          <MenuItem checked={sort === "manual"} onClick={() => setHomeView({ sort: "manual" })}>
-            Your order
-          </MenuItem>
-          <MenuItem checked={sort === "name"} onClick={() => setHomeView({ sort: "name" })}>
-            Name
-          </MenuItem>
-          <MenuSeparator />
-          <MenuLabel>Icon size</MenuLabel>
-          {(["small", "medium", "large"] as const).map((to) => (
-            <MenuItem key={to} checked={size === to} onClick={() => setHomeView({ size: to })}>
-              {to[0].toUpperCase() + to.slice(1)}
+            <MenuItem checked={sort === "name"} onClick={() => setHomeView({ sort: "name" })}>
+              Name
             </MenuItem>
-          ))}
+          </MenuSub>
+          <MenuSub label="Icon size" icon="layout-align-bottom">
+            {(["small", "medium", "large"] as const).map((to) => (
+              <MenuItem key={to} checked={size === to} onClick={() => setHomeView({ size: to })}>
+                {to[0].toUpperCase() + to.slice(1)}
+              </MenuItem>
+            ))}
+          </MenuSub>
+          <MenuSeparator />
+          <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ show: "grid", sets: [], sort: "manual", size: "medium" })}>
+            Clear filters
+          </MenuItem>
         </Menu>
       )}
     </div>

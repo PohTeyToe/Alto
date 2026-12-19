@@ -297,6 +297,22 @@ body {
   background: var(--bar-surface);
   box-shadow: var(--bar-shadow);
 }
+/* A dot on a bar's button: the View menu's, while Home is shown another way than it starts (HeaderMenus.tsx). */
+.float-bar[data-badge] {
+  position: relative;
+}
+.float-bar[data-badge]::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--badge);
+  box-shadow: 0 0 0 2px var(--bar-surface);
+  pointer-events: none;
+}
 /* Search (components/HeaderMenus.tsx), the first at the header's end. */
 .float-end {
   margin-left: auto;
@@ -1512,20 +1528,18 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
 
 /* Files, the App Store, Developer, Settings, Trash and Agents are their drawings alone, in the dock or among the apps: no tile behind them and no
    edge around them. Files with no icon keeps its monogram's tile. */
-.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"], [data-id="agents"]) .icon-tile:not(.monogram) {
+.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"], [data-id="agents"], .dock-end) .icon-tile:not(.monogram) {
   border-radius: 0;
 }
-.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"], [data-id="agents"]) .icon-tile img {
+.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"], [data-id="agents"], .dock-end) .icon-tile img {
   object-fit: contain;
 }
 
-/* Settings and Trash at the dock's end stand apart, past a line; Trash alone where Settings isn't beside it. */
-.dock li + li[data-id="settings"]:has(+ li[data-id="trash"]:last-child),
-.dock li:not([data-id="settings"]) + li[data-id="trash"]:last-child {
+/* Trash, always at the dock's end (HomeSheets.tsx AppGrid `end`): past a line, where there is an icon before it. */
+.dock li + li.dock-end {
   margin-left: 10px;
 }
-.dock li + li[data-id="settings"]:has(+ li[data-id="trash"]:last-child)::before,
-.dock li:not([data-id="settings"]) + li[data-id="trash"]:last-child::before {
+.dock li + li.dock-end::before {
   content: "";
   position: absolute;
   left: -6px;
@@ -6381,6 +6395,10 @@ button.file-row-open {
   border-radius: 16px;
   background: var(--popover);
   box-shadow: var(--menu-shadow);
+}
+/* With no apps it is no card: an empty one is a bare white bar. */
+.home-column .app-list:empty {
+  display: none;
 }
 .home-column .app-list > .app-row {
   min-height: 0;

@@ -69,13 +69,14 @@ const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCou
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
-/** The most the dock holds: its own icons and two more. On a phone its icons shrink to fit (styles.css .dock). */
-const DOCK_MAX = 8;
+/** The most the dock holds before Trash: its own icons and three more. On a phone its icons shrink to fit (styles.css .dock). */
+const DOCK_MAX = 7;
 /**
- * What the dock starts with, in this order: Trash, the App Store, two of the store's apps, Browse and Alto examples,
- * and Baseline, which is for everyone. Agents starts among Home's; the shell's other icons are the library's (TUCKED).
+ * What the dock starts with, in this order: the App Store, two of the store's apps, Browse and Alto examples, and
+ * Baseline, which is for everyone. Trash is after them, always: at the dock's end, past a line, and no drag moves it
+ * (it is not in the layout). Agents starts among Home's; the shell's other icons are the library's (TUCKED).
  */
-const DOCKED = ["trash", STORE_ID, "browse", "examples", "baseline"];
+const DOCKED = [STORE_ID, "browse", "examples", "baseline"];
 /**
  * What Home leaves to the library (the View menu's Library), whoever is signed in and wherever it runs: the Draw a
  * Home with no apps has, the Files app, Developer and Settings. A place an older layout saved for one is not used.
@@ -87,7 +88,7 @@ const TUCKED = new Set(["draw", "files", "developer", "settings"]);
  * the store's Files while the catalog loads, the App Store offline), so a drag meanwhile doesn't drop it (saveLayout).
  * DOCKED only says where some of them start.
  */
-const SHELL_KEYS = new Set(["trash", STORE_ID, "files", "developer", "agents", "settings", "browse", "examples", "baseline"]);
+const SHELL_KEYS = new Set([STORE_ID, "files", "developer", "agents", "settings", "browse", "examples", "baseline"]);
 /** The store's apps among them, by their DIDs: each is its copy here, or, for the store's members, the store's until the first click adds it. */
 const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples", baseline: BASELINE_ENTRY.id };
 /** The ones of them for everyone, signed out too, each by its entry (lib/public-apps.ts): not asked of the catalog, which is the store's members'. */
@@ -414,9 +415,9 @@ export function Dashboard() {
     if (entry) icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, open: () => openFromStore(entry) });
     return key;
   });
-  // Not on Home: the icons it leaves to the library.
+  // Not on Home: the icons it leaves to the library. Trash is no part of the layout: it is the dock's end.
   const tucked = [...icons.keys()].filter((k) => TUCKED.has(k));
-  const own = placed([...icons.keys()].filter((k) => !tucked.includes(k)), saved, docked);
+  const own = placed([...icons.keys()].filter((k) => !tucked.includes(k) && k !== "trash"), saved, docked);
   const byName = (keys: string[]) => [...keys].sort((a, b) => icons.get(a)!.name.localeCompare(icons.get(b)!.name));
   const layout = dragged ?? (view.sort === "name" ? { ...own, grid: byName(own.grid) } : own);
   // The apps that are picked (useMarquee), in the order they stand in, which the bar beside them acts on (SelectBar)
@@ -585,7 +586,7 @@ export function Dashboard() {
           // The sets that are on, as icons, one after the other: the library (every app of the person's: the ones on
           // Home, then the ones in the dock, then the ones Home leaves to it), the store's, Developer's.
           <div className="home-column">
-            <AppGrid items={[...(showLibrary ? [...iconsAt(layout.grid), ...iconsAt(layout.dock), ...iconsAt(tucked)] : []), ...inStore, ...inDeveloper]} className="library-grid" />
+            <AppGrid items={[...(showLibrary ? [...iconsAt(layout.grid), ...iconsAt(layout.dock), ...iconsAt(["trash"]), ...iconsAt(tucked)] : []), ...inStore, ...inDeveloper]} className="library-grid" />
           </div>
         )}
       </SkeletonReveal>
@@ -645,7 +646,7 @@ export function Dashboard() {
           </div>
         </div>
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
-        <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
+        <AppGrid items={apps ? iconsAt(layout.dock) : []} end={apps ? iconsAt(["trash"]) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
       </div>
       {add.dialogs}
 

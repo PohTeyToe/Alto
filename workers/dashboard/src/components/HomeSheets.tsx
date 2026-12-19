@@ -101,9 +101,11 @@ export function useLongPress() {
  * Home's apps, and its dock (`label` "Dock"). Opening an app goes into it, or to its start page for a file-based
  * app (src/lib/files.ts, openApp). With `drag` (useHomeDrag), a drag moves an icon, and a touch held still opens
  * its menu through it (its onLift) in place of the long press here. `listRef`: the list, which the drag measures.
+ * `end`: icons that stay at the list's end, past a line (the dock's Trash): no drag takes them, or lands after them.
  */
-export function AppGrid({ items, className = "", label = "Apps", drag, listRef }: {
+export function AppGrid({ items, end = [], className = "", label = "Apps", drag: listDrag, listRef }: {
   items: AppsItem[];
+  end?: AppsItem[];
   className?: string;
   label?: string;
   drag?: HomeDrag;
@@ -115,7 +117,10 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
   const dock = className === "dock";
   return (
     <ul className={`app-grid ${className}`.trim()} aria-label={label} ref={listRef}>
-      {items.map((a) => {
+      {[...items, ...end].map((a, at) => {
+        // One at the end is not the drag's: it has no data-id, which is how useHomeDrag knows its cells.
+        const fixed = at >= items.length;
+        const drag = fixed ? undefined : listDrag;
         const handlers = openHandlers(drag ? { ...a, menu: undefined } : a, longPress);
         const button = (
           <button
@@ -148,7 +153,7 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
           </button>
         );
         return (
-          <li key={a.key} data-id={a.key} className={[a.selected && "is-selected", a.running && "is-running"].filter(Boolean).join(" ") || undefined}>
+          <li key={a.key} data-id={fixed ? undefined : a.key} className={[fixed && "dock-end", a.selected && "is-selected", a.running && "is-running"].filter(Boolean).join(" ") || undefined}>
             {dock ? <Tooltip trigger={button} offset={32} delay={0}>{a.name}</Tooltip> : button}
           </li>
         );
