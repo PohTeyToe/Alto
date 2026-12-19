@@ -13,3 +13,15 @@ export const DRAW_ENTRY = {
   feed: "draw/updates.json",
   bundle: "draw/draw.wbn",
 };
+
+/** Baseline, which every dock starts with (pages/Dashboard.tsx DOCKED): its folder is public, as every app's this dashboard is the DID host of. */
+export const BASELINE_ENTRY = {
+  id: "did:web:appos.assistant-ui.workers.dev:apps:baseline",
+  name: "Baseline",
+  category: "create",
+  description: "Notes in one file. Live for everyone on it and for their agents. Every Alto app starts as a copy of it.",
+  icon: "baseline/icon.svg",
+  publisher: "appos.assistant-ui.workers.dev",
+  feed: "baseline/updates.json",
+  bundle: "baseline/baseline.wbn",
+};

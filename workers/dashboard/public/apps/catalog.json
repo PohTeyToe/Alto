@@ -273,6 +273,16 @@
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "mail/updates.json",
       "bundle": "mail/mail.wbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:baseline",
+      "name": "Baseline",
+      "category": "create",
+      "description": "Notes in one file. Live for everyone on it and for their agents. Every Alto app starts as a copy of it.",
+      "icon": "baseline/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "baseline/updates.json",
+      "bundle": "baseline/baseline.wbn"
     }
   ]
 }

@@ -29,7 +29,7 @@ import { forkRefusal } from "../lib/fork";
 import { useForkFlow } from "../components/ForkFlow";
 import { catalogEntry, loadCatalog, loadUnpublished, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
-import { DRAW_ENTRY } from "../lib/public-apps";
+import { BASELINE_ENTRY, DRAW_ENTRY } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { BROWSE_APP_DID, isFilesApp } from "../lib/files-app";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
@@ -72,10 +72,10 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 /** The most the dock holds: its own icons and two more. On a phone its icons shrink to fit (styles.css .dock). */
 const DOCK_MAX = 8;
 /**
- * What the dock starts with, in this order: Trash, the App Store, and two of the store's apps, Browse and Alto examples.
- * Agents starts among Home's; the shell's other icons are the library's (TUCKED).
+ * What the dock starts with, in this order: Trash, the App Store, two of the store's apps, Browse and Alto examples,
+ * and Baseline, which is for everyone. Agents starts among Home's; the shell's other icons are the library's (TUCKED).
  */
-const DOCKED = ["trash", STORE_ID, "browse", "examples"];
+const DOCKED = ["trash", STORE_ID, "browse", "examples", "baseline"];
 /**
  * What Home leaves to the library (the View menu's Library), whoever is signed in and wherever it runs: the Draw a
  * Home with no apps has, the Files app, Developer and Settings. A place an older layout saved for one is not used.
@@ -87,9 +87,11 @@ const TUCKED = new Set(["draw", "files", "developer", "settings"]);
  * the store's Files while the catalog loads, the App Store offline), so a drag meanwhile doesn't drop it (saveLayout).
  * DOCKED only says where some of them start.
  */
-const SHELL_KEYS = new Set(["trash", STORE_ID, "files", "developer", "agents", "settings", "browse", "examples"]);
+const SHELL_KEYS = new Set(["trash", STORE_ID, "files", "developer", "agents", "settings", "browse", "examples", "baseline"]);
 /** The store's apps among them, by their DIDs: each is its copy here, or, for the store's members, the store's until the first click adds it. */
-const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
+const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples", baseline: BASELINE_ENTRY.id };
+/** The ones of them for everyone, signed out too, each by its entry (lib/public-apps.ts): not asked of the catalog, which is the store's members'. */
+const DOCKED_PUBLIC: Record<string, object> = { baseline: BASELINE_ENTRY };
 /**
  * Draw, which the library of a Home with no apps has: its folder here is public (workers/dashboard/store.ts), so it is for
  * everyone, not only the App Store's members. Its entry is the catalog's (lib/public-apps.ts). The first click adds it.
@@ -408,7 +410,7 @@ export function Dashboard() {
     const did = DOCKED_APPS[key];
     const here = did && shown.find((a) => a.bundleId === did);
     if (here) return here.id;
-    const entry = did && store ? catalog?.find((c) => c.id === did) : undefined;
+    const entry = DOCKED_PUBLIC[key] ? catalogEntry(DOCKED_PUBLIC[key]) : did && store ? catalog?.find((c) => c.id === did) : undefined;
     if (entry) icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, open: () => openFromStore(entry) });
     return key;
   });
