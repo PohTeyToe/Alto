@@ -141,8 +141,8 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
  * in columns from the top right, and a dock at the bottom edge whose icons grow under the pointer, with a dot under
  * each one that is open. On a phone it is a phone's home screen: the icons four to a row, Home's pages (Chat, Files,
  * Bots and those to come) in a bar where a phone has Search, and the dock under it (styles.css,
- * components/HomeNav.tsx). The dock starts with DOCKED: the App Store for its members (src/store), the store's Browse
- * and Alto examples, and Baseline; and it ends with Trash, past a line, which no drag moves (it is not in the layout).
+ * components/HomeNav.tsx). The dock starts with DOCKED: the App Store for its members (src/store), and the store's
+ * Browse and Alto examples; and it ends with Trash, past a line, which no drag moves (it is not in the layout).
  * Agents (agent sessions, signed in) starts among Home's; the Files app, Developer (where drafts are until they are
  * added here) and Settings are the library's (TUCKED). A drag moves any other icon among the others, into the dock or
  * out of it, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or a long press on the ground opens
