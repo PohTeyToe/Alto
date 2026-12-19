@@ -2,7 +2,7 @@
 // link opens and changes, signed in or not (@alto-os/sdk LiveText). A write replaces the whole text and the last one
 // wins, so two people changing the board at once would undo each other: here is what keeps both. The text carries
 // when each item was last changed and what was removed, and what arrives is merged with what is here, item by item,
-// the newer winning. A page whose merge has more than what it was sent writes it back, so everyone ends on the same board.
+// the newer winning. A stamp is never behind what the page has seen (stampNow), whatever its clock says. A page whose merge has more than what it was sent writes it back, so everyone ends on the same board.
 import { DEFAULTS, itemOf, settingsOf, type Item, type Settings } from "../backend/src/board";
 
 /**
@@ -61,6 +61,18 @@ export function textOf(board: Linked): string {
     gone: sorted(gone),
     images: sorted(Object.entries(board.images).filter(([id]) => shown.has(id))),
   });
+}
+
+/**
+ * The stamp for a change made here now: the clock, or past every stamp this page has seen if that is later. Pages'
+ * clocks differ, and a page whose clock is behind would otherwise lose each change and removal to older ones from a
+ * page whose clock is ahead.
+ */
+export function stampNow(board: Linked): number {
+  let seen = board.settingsAt;
+  for (const t of Object.values(board.at)) seen = Math.max(seen, t);
+  for (const t of Object.values(board.gone)) seen = Math.max(seen, t);
+  return Math.max(Date.now(), seen + 1);
 }
 
 /**

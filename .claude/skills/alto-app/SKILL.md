@@ -49,6 +49,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
   setting at most.
 - `alto.liveFile()` with no `actor` is a file on this device that no host has taken yet. That happens signed in too
   (the host can't be reached), so it is no proof that nobody is signed in: only a `signed-out` CloudError is.
+- Data merged by whose write is newest (a live text two pages write, as Canvas's link board): stamp a change
+  max(now, the newest stamp seen + 1), never the bare clock, which is behind on some page.
 - A command names things by id, changes as little as it can, and gives the same result when it is sent twice: the page makes a new thing's id, so adding
   it again adds nothing (baseline's `add` is simpler than that).
 - Check every input in the command, with limits, and refuse in words a person can act on:

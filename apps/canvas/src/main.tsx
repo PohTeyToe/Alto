@@ -17,7 +17,7 @@ import { useStatewire, type Statewire } from "statewire";
 import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type Item, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
-import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, textOf, type Linked } from "./link";
+import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
 import { batches } from "./ops";
 import { ShareByLink } from "./share";
 
@@ -265,7 +265,7 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
   const [send] = useState<Send>(() => {
     const run = (command: Statewire.Command<Commands>) => {
       const was = now.current;
-      const t = Date.now();
+      const t = stampNow(was);
       const named = new Set(command.method === "change" ? command.params[0].map((p) => p.id) : []);
       const next: State = { items: was.items.map((item) => (named.has(item.id) ? { ...item } : item)), settings: { ...was.settings } };
       fold(next, command);
