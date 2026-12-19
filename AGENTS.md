@@ -17,4 +17,5 @@
 
 - AGENTS.md files are overrides of a coding agent's defaults. If a line is already a default, it doesn't belong there.
 - People own the AGENTS.md files. Agents own everything else, and may change it.
+- Design anywhere, the shell included, uses the kit (`packages/ui/src/kit`, shown by `pnpm app:stub kit`; `.claude/skills/alto-app/design.md` says how): its components and its motion (IconSwap, Fold, shimmer) before anything new is drawn.
 - To see or screenshot an app's page, run `pnpm app:stub <app>`. scripts/app-stub.mjs says how to act as an agent under the page.
