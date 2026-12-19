@@ -27,7 +27,7 @@ export const FILES_APP_DIDS = new Set([
 ]);
 
 /** Browse (apps/browse): the same files, as a file manager with a sidebar shows them. */
-const BROWSE_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:browse";
+export const BROWSE_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:browse";
 
 /** Whether the app with this DID is the Files app, which Home's dock keeps and the store's list leaves out. */
 export function isFilesApp(did: string | undefined): boolean {

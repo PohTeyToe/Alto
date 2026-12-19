@@ -188,14 +188,14 @@ export function Layout() {
       <WithSidebar sidebar={sidebar}>
         {onHome && <Wallpaper />}
         <header className="header">
-          {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs, then New app, Search and the account (HeaderMenus). */}
+          {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs, then New app, Search, Home's View menu and the account (HeaderMenus). */}
           <HistoryButtons />
           <div className="float-bar">
             <HomeTab />
           </div>
           <AppTabs />
           <NewAppMenu />
-          <HeaderMenus />
+          <HeaderMenus onHome={onHome} />
         </header>
         <main className={`main${inApp ? " in-app" : ""}`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}

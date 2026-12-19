@@ -1,6 +1,8 @@
 // Home's app grid, the App Store's list (src/store) and Home's sheets. Shared dialogs live in Dialog.tsx.
 import { useEffect, useRef, useState } from "react";
+import { IconButton } from "./Button";
 import { Dialog } from "./Dialog";
+import { Menu, MenuItem } from "./Menu";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
@@ -251,7 +253,11 @@ function openHandlers(a: AppsItem, longPress: ReturnType<typeof useLongPress>) {
   };
 }
 
-/** Trash: the cloud files the user deleted, each with its days left, Restore and Delete now. */
+/**
+ * Trash: the files the person deleted, after aiellie.apps' Apps (apps/apps/src/system.tsx Trash), in the dialog New app
+ * has here (StartDialog.tsx): a card each, with its app and its days left. A press puts it back; at its corner, a menu
+ * with that and Delete now.
+ */
 export function TrashSheet({
   files,
   onClose,
@@ -265,46 +271,67 @@ export function TrashSheet({
 }) {
   const [error, setError] = useState<string | null>(null);
   const now = Date.now();
+  const restore = (t: TrashFile) => void onRestore(t).then(() => setError(null), (e: Error) => setError(e.message));
   return (
-    <Dialog
-      className="sheet"
-      dismissOnBackdrop
-      onClose={onClose}
-      focusHeading
-      heading="Trash"
-      description={<p>Files here are deleted for good after {TRASH_DAYS} days.</p>}
-      actions={<button>Done</button>}
-    >
-      {files.length === 0 ? (
-        <p className="sheet-empty">Trash is empty.</p>
-      ) : (
-        <ul className="trash-files" aria-label="Deleted files">
-          {files.map((t) => {
-            const left = daysLeft(t.deleted, now);
-            return (
-              <li key={t.key} data-file={t.key}>
-                <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
-                <span className="app-row-text">
-                  <span className="app-row-title" title={t.title}>{t.title}</span>
-                  <span className="app-row-desc">{left === 1 ? "1 day left" : `${left} days left`}</span>
-                </span>
-                <button className="ghost" onClick={() => onRestore(t).then(() => setError(null), (e: Error) => setError(e.message))}>
-                  Restore
-                </button>
-                <button className="ghost danger" onClick={() => onPurge(t)}>
-                  Delete now
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
+    <Dialog className="new-app app-info" dismissOnBackdrop onClose={onClose} aria-labelledby="trash-title">
+      <div className="new-app-scroll">
+        <IconButton icon="cancel-01" label="Close" className="new-app-close" onClick={onClose} />
+        <header className="new-app-head">
+          <img src="/icons/trash.svg" alt="" width={20} height={20} draggable={false} />
+          <h2 id="trash-title">Trash</h2>
+        </header>
+        <p className="trash-note">
+          {files.length === 0 ? "The Trash is empty. A file you delete can be put back from here." : `Files here are deleted for good after ${TRASH_DAYS} days. A press puts one back.`}
         </p>
-      )}
+        {error && (
+          <p className="new-app-problem" role="alert">
+            {error}
+          </p>
+        )}
+        {files.length > 0 && (
+          <ul className="new-app-cards" aria-label="Deleted files">
+            {files.map((t) => {
+              const left = daysLeft(t.deleted, now);
+              return (
+                <li key={t.key} data-file={t.key}>
+                  <button type="button" aria-label={`Put back ${t.title}`} onClick={() => restore(t)}>
+                    <span className="new-app-card" aria-hidden>
+                      <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
+                    </span>
+                    {t.title}
+                    <small>{`${t.app.name}, ${left === 1 ? "1 day left" : `${left} days left`}`}</small>
+                  </button>
+                  <TrashMore file={t} onRestore={() => restore(t)} onPurge={() => onPurge(t)} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </Dialog>
+  );
+}
+
+/** At a deleted file's card's corner: put it back, or delete it now. */
+function TrashMore({ file, onRestore, onPurge }: { file: TrashFile; onRestore: () => void; onPurge: () => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button ref={trigger} type="button" className="app-info-more" aria-label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="more-horizontal" />
+      </button>
+      {open && (
+        <Menu label={file.title} anchor={trigger.current} align="end" onClose={() => setOpen(false)}>
+          <MenuItem icon="arrow-left-01" onClick={onRestore}>
+            Put back
+          </MenuItem>
+          <MenuItem icon="delete-02" danger onClick={onPurge}>
+            Delete now
+          </MenuItem>
+        </Menu>
+      )}
+    </>
   );
 }
 

@@ -1496,30 +1496,42 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 32px 0;
-  text-align: center;
-  text-wrap: balance;
-  animation: home-empty-in 400ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
-}
-.home-empty b {
-  font-size: var(--text-heading);
-  line-height: var(--leading-heading);
-  font-weight: var(--weight-bold);
-  color: var(--fg);
-}
-.home-empty p {
-  max-width: 320px;
-  margin: 0;
+  gap: 12px;
+  padding: 24px;
+  color: var(--muted);
   font-size: var(--text-ui);
   line-height: var(--leading-ui);
-  color: var(--muted);
+  text-align: center;
+  animation: home-empty-in 400ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
 }
-/* In its line: the words' own size, on their baseline. */
-.home-empty .learn {
-  vertical-align: bottom;
-  font-size: inherit;
-  line-height: inherit;
+.home-empty p {
+  margin: 0;
+}
+.home-empty > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+/* The kit's outline button (packages/ui/src/kit/kit.css .outline-btn): a pill with a line around it. */
+.outline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--tile-edge);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.outline-btn:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--hover);
 }
 
 /* LearnMore (components/LearnMore.tsx), the kit's: on hover its chevron grows a stem into an arrow and steps right,
@@ -6253,6 +6265,60 @@ button.file-row-open {
   display: flex;
   justify-content: center;
 }
+/* Their size, picked in the header's View menu (lib/home-view.ts), on a desktop: a phone's are a phone's. */
+@media (min-width: 761px) {
+  .home[data-size="small"] .home-grid {
+    --icon: 48px;
+    --cell-w: 88px;
+    --cell-h: 88px;
+  }
+  .home[data-size="large"] .home-grid {
+    --icon: 88px;
+    --cell-w: 124px;
+    --cell-h: 128px;
+  }
+}
+/* Home's other ways to show its apps (the header's View menu), as aiellie.apps' Apps has them (apps/apps/src/app.css
+   .column, .apps-list, .library): in a column down the middle, as rows in a card, or every app there is as icons. */
+.home-column {
+  --icon: 64px;
+  --row: 40px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.home[data-size="small"] .home-column {
+  --icon: 48px;
+  --row: 28px;
+}
+.home[data-size="large"] .home-column {
+  --icon: 88px;
+  --row: 52px;
+}
+.home-column .app-list {
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--popover);
+  box-shadow: var(--menu-shadow);
+}
+.home-column .app-list > .app-row {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+}
+.home-column .app-list .app-row-open {
+  --icon: var(--row);
+  padding: 8px 12px 8px 8px;
+}
+.app-grid.library-grid {
+  --icon: inherit;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--icon) + 40px), 1fr));
+  gap: 16px 0;
+}
 /* With no icons it takes no room, so what Home says instead is in the middle. */
 .home-grid:empty {
   display: none;
@@ -6440,34 +6506,14 @@ button.app-row-open {
 .sheet {
   --dialog-width: 420px;
 }
-.sheet-empty {
-  margin: 16px 0 0;
-  color: var(--muted);
-}
 .sheet > form:not(.dialog-actions) {
   margin-top: 20px;
 }
-.trash-files {
-  --icon: 32px;
-  list-style: none;
-  margin: 16px 0 0;
-  padding: 0;
-}
-.trash-files li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 0;
-  border-top: 1px solid var(--dialog-line);
-}
-.trash-files button.ghost {
-  flex: none;
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  font-size: var(--text-ui);
-}
-.trash-files button.danger {
-  color: var(--danger);
+/* Trash (HomeSheets.tsx TrashSheet), in New app's dialog: what it is for, over its cards. */
+.trash-note {
+  margin: 0;
+  padding: 4px 8px 20px;
+  color: var(--muted);
 }
 
 /* Create app and Open by URL: on an error the field shakes once, its edge turns red and the message slides in. */

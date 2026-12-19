@@ -7,6 +7,8 @@ import { appWithBundleId, type InstalledApp } from "../lib/apps";
 import { setDefaultHost } from "../lib/live-workers/saved-hosts";
 import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
+import { useStoreAccess } from "../lib/catalog";
+import { setHomeView, useHomeView } from "../lib/home-view";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { openQuickOpen, openSettings } from "../lib/sandbox";
 import { IconButton } from "./Button";
@@ -19,12 +21,12 @@ import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { Icon } from "./Icon";
 
 /**
- * Search, then the person's avatar (the first signed-in account's face, or a blank one) and Alto's menu, laid out as
+ * Search, on Home the View menu, then the person's avatar (the first signed-in account's face, or a blank one) and Alto's menu, laid out as
  * aiellie.apps' is (apps/apps/src/me.tsx): Settings and Install Alto (Chromium's install dialog, or the iOS hint); the
  * accounts the shell is signed in to, the default one checked; Manage accounts (in Settings) and Sign in or Sign out of
  * the Alto Cloud (where it has a sign-in); the notifications apps sent; and, beside the version, the theme.
  */
-export function HeaderMenus() {
+export function HeaderMenus({ onHome }: { onHome: boolean }) {
   const { accounts, cloud, saved } = useAccounts();
   const navigate = useNavigate();
   const button = useRef<HTMLButtonElement>(null);
@@ -41,6 +43,7 @@ export function HeaderMenus() {
           Search
         </Tooltip>
       </div>
+      {onHome && <ViewMenu />}
       <div className="float-bar">
         <Tooltip
           side="bottom"
@@ -135,6 +138,71 @@ export function HeaderMenus() {
         </Menu>
       )}
     </>
+  );
+}
+
+/**
+ * How Home shows its apps (lib/home-view.ts), on Home only, after aiellie.apps' Apps (apps/apps/src/apps.tsx View): as
+ * icons or a list; or any of three sets, which can be on together: the library (every app of the person's, the dock's
+ * too), for its members the App Store's apps, and Developer's (the repository's apps the store doesn't list yet, and
+ * the person's drafts); their order; and their icons' size. The button has the picture of how they are shown now.
+ */
+const SHOWS = [
+  { value: "grid", label: "Icons", icon: "grid-view" },
+  { value: "list", label: "List", icon: "left-to-right-list-bullet" },
+] as const;
+const SETS = [
+  { value: "library", label: "Library", icon: "library" },
+  { value: "store", label: "Store", icon: "store-01" },
+  { value: "developer", label: "Developer", icon: "source-code" },
+] as const;
+function ViewMenu() {
+  const view = useHomeView();
+  const { sort, size } = view;
+  // The store is for its members: for anyone else it isn't offered, nor shown (pages/Dashboard.tsx).
+  const store = useStoreAccess();
+  const offered = SETS.filter((s) => store || s.value !== "store");
+  const on = offered.filter((s) => view.sets.includes(s.value));
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <div className="float-bar">
+      <Tooltip side="bottom" trigger={<IconButton label="View" icon={(on[0] ?? SHOWS.find((s) => s.value === view.show)!).icon} aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)} />}>
+        View
+      </Tooltip>
+      {anchor && (
+        <Menu label="View" anchor={anchor} align="end" width={200} className="header-menu" onClose={() => setAnchor(null)}>
+          <MenuLabel>Show as</MenuLabel>
+          {SHOWS.map((s) => (
+            <MenuItem key={s.value} icon={s.icon} checked={!on.length && view.show === s.value} onClick={() => setHomeView({ show: s.value, sets: [] })}>
+              {s.label}
+            </MenuItem>
+          ))}
+          <MenuSeparator />
+          {/* Any of them, together: the menu stays open for the next. */}
+          <MenuLabel>Show all of</MenuLabel>
+          {offered.map((s) => (
+            <MenuItem key={s.value} icon={s.icon} checked={on.includes(s)} keepOpen onClick={() => setHomeView({ sets: on.includes(s) ? view.sets.filter((set) => set !== s.value) : [...view.sets, s.value] })}>
+              {s.label}
+            </MenuItem>
+          ))}
+          <MenuSeparator />
+          <MenuLabel>Sort by</MenuLabel>
+          <MenuItem checked={sort === "manual"} onClick={() => setHomeView({ sort: "manual" })}>
+            Your order
+          </MenuItem>
+          <MenuItem checked={sort === "name"} onClick={() => setHomeView({ sort: "name" })}>
+            Name
+          </MenuItem>
+          <MenuSeparator />
+          <MenuLabel>Icon size</MenuLabel>
+          {(["small", "medium", "large"] as const).map((to) => (
+            <MenuItem key={to} checked={size === to} onClick={() => setHomeView({ size: to })}>
+              {to[0].toUpperCase() + to.slice(1)}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </div>
   );
 }
 
