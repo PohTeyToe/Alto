@@ -9,6 +9,7 @@
 //
 //   node scripts/api-coverage.ts          human-readable coverage report (exits 1 on drift in documented surfaces)
 //   node scripts/api-coverage.ts --json   machine-readable report for coding agents
+//   node scripts/api-coverage.ts --links-only   only the links into the examples app (Alto's pre-push check runs it)
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { packageExports, parse, walk, type Node } from "./coverage.ts";
@@ -223,6 +224,12 @@ function countPackageExports(pkgDir: string, docDir: string) {
 }
 
 function main() {
+  if (process.argv.includes("--links-only")) {
+    const broken = checkGalleryLinks();
+    for (const b of broken) console.error(`api-coverage: ${b}`);
+    if (broken.length) process.exit(1);
+    return;
+  }
   const asJson = process.argv.includes("--json");
   const allApiDocs = readMarkdownDir(API_DIR);
   const frameDocs = readMarkdownDir(join(API_DIR, "01-frame-protocol"));

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), whose
 # examples stop using an export they used or leave apps/examples/coverage.json stale (apps/examples/scripts/coverage.ts),
+# whose links into the examples app name no page or file it has (apps/examples/scripts/api-coverage.ts --links-only),
 # whose Alto CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify), or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
@@ -47,6 +48,9 @@ while read -r _ local_sha remote_ref _; do
   # The working tree's (land pushes what it checked out): the examples against the packages' public-exports.json.
   node apps/examples/scripts/coverage.ts >/dev/null &
   coverage=$!
+  # Links into the examples app (#/<slug>, apps/examples/… paths) that name a page or file it has.
+  node apps/examples/scripts/api-coverage.ts --links-only &
+  links=$!
   # Dev ports: each app's 10xxx numbers, once per app, named by more than one.
   for port in $(for f in apps/*/vite.config.ts; do grep -oE '\b10[0-9]{3}\b' "$f" | sort -u; done | sort | uniq -d); do
     echo "pre-push: dev port $port is in more than one app: $(grep -lE "\b$port\b" apps/*/vite.config.ts | tr '\n' ' ')" >&2
@@ -86,6 +90,7 @@ while read -r _ local_sha remote_ref _; do
   wait "$exports" || status=1
   wait "$board" || status=1
   wait "$coverage" || status=1
+  wait "$links" || status=1
   main_sha=$local_sha
 done
 [ "$status" = 0 ] || echo "pre-push: refused, a check above failed. Fix it and push again." >&2
