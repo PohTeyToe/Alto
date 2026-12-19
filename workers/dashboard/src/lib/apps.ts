@@ -773,14 +773,15 @@ export const setHomePinView = (key: string, view: HomePin["view"]) =>
   changePins((pins) => pins.map((p) => (p.key === key ? { ...p, view } : p)));
 
 /**
- * A signed-out Home starts with Welcome, first among its icons: once per browser, so one taken off Home stays off.
- * `app`: Canvas's DID, whose file it is.
+ * A signed-out Home starts with Welcome, first among its icons and shown as a medium widget, so the board that says
+ * what Alto is can be read on Home itself: once per browser, so one taken off Home stays off, and one made an icon
+ * stays an icon. `app`: Canvas's DID, whose file it is.
  */
 export async function welcomeHome(app: string): Promise<void> {
   const tx = await transaction(META, "readwrite");
   const meta = tx.objectStore(META);
   if (await req(meta.get(WELCOMED_KEY))) return;
-  const pin: HomePin = { key: pinKey({ kind: "file", id: WELCOME_FILE }), kind: "file", id: WELCOME_FILE, name: "Welcome", app };
+  const pin: HomePin = { key: pinKey({ kind: "file", id: WELCOME_FILE }), kind: "file", id: WELCOME_FILE, name: "Welcome", app, view: "medium" };
   const order = await req(meta.get(ORDER_KEY));
   meta.put([...pinsOf(await req(meta.get(PINS_KEY))).filter((p) => p.key !== pin.key), pin], PINS_KEY);
   meta.put([pin.key, ...(Array.isArray(order) ? (order as string[]).filter((k) => k !== pin.key) : [])], ORDER_KEY);
