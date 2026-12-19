@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/listening.ts at 096fafad77d368aef617322780de712da79dd6e6: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/listening.ts at 2132de9069de0245778e1838ed59b3956c858d22: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether an agent's own `board stream` runs on this machine: each one marks itself here, one file per process under its
  * agent and its session (`streams/<key>/<pid>.json`), renewed at each of its beats and removed when it ends. `board connect`
