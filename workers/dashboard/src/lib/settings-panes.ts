@@ -2,7 +2,7 @@ import type { IconName } from "../components/Icon";
 import { PUSH_READY } from "./push";
 import type { SettingsPane } from "./sandbox";
 
-/** Settings' panes, in the order its dialog names them (components/Settings.tsx). Search lists these and no others (components/QuickOpen.tsx). */
+/** Settings' panes, in the order its dialog names them (components/Settings.tsx). Search lists these, after Settings itself (components/QuickOpen.tsx). */
 export const SETTINGS_PANES: { id: SettingsPane; title: string; icon: IconName }[] = [
   { id: "ai", title: "AI & voice", icon: "ai-magic" },
   { id: "appearance", title: "Appearance", icon: "paint-board" },

@@ -16,12 +16,14 @@ import { openWhenReady } from "../lib/opening";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
 import { SETTINGS_PANES } from "../lib/settings-panes";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
+import { PRODUCT_NAME } from "../name";
 
 /** The most it lists: enough to pick from; more of the name finds the rest. */
 const SHOWN = 50;
 
-/** Alto's own places: Settings' panes, as its dialog names them (lib/settings-panes.ts), and Dev. */
+/** Alto's own places: Settings itself (no pane's name says "settings"), its panes as its dialog names them (lib/settings-panes.ts), and Dev. */
 const PLACES: ({ name: string; meta: string; glyph: IconName } & Where)[] = [
+  { name: "Settings", settings: "ai", meta: `${PRODUCT_NAME}'s settings.`, glyph: "settings-01" },
   ...SETTINGS_PANES.map((p) => ({ name: p.title, settings: p.id, meta: "A part of Settings.", glyph: p.icon })),
   { name: "Dev", path: "/dev", meta: "Where apps are made.", glyph: "source-code" },
 ];
