@@ -19,6 +19,8 @@ own the shell can load, as `alto-ui/kit/toasts` is); never copy its look.
 
 When a style should match another one, add your selector to that rule's selector list rather than copying its lines,
 and keep only what differs in a rule of its own.
+Share a look one way, through a selector list or a shared class, never both: a shared class also brings every rule
+written under it.
 
 ## The page
 

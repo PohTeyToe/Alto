@@ -118,7 +118,7 @@ export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; 
     </Fragment>
   );
   return (
-    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="find settings-dialog" aria-label="Settings">
+    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="settings-dialog" aria-label="Settings">
       <header className="settings-search">
         <label className="find-field">
           <Icon name="search-01" />
