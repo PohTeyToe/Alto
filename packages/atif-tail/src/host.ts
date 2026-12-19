@@ -23,7 +23,9 @@
 //                                                path (serve.ts) the server's root answers it
 //
 // A step's tool output past OUTPUT_LIMIT characters is cut there, with truncated_fields.text naming the whole as a
-// blob (ATIF's BlobReference): the host holds the whole in memory and serves it at /blobs.
+// blob (ATIF's BlobReference): the host holds the whole in memory and serves it at /blobs. An image's or document's
+// inline bytes (a `data:` URI) are not sent at all: its source keeps the media type and size_bytes, and
+// truncated_fields.source says they were left out (an image's width and height under extensions["atif-tail"]).
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -31,7 +33,7 @@ import { resource } from "@assistant-ui/tap";
 import { useEffect } from "react";
 import { StatewireReject, getStateHost, serveHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { serve } from "statewire/node";
-import type { DocumentMeta, SessionRecord, Step, TrajectoryWithSteps } from "atif-ui/atif";
+import type { DocumentMeta, OutputContentPart, SessionRecord, Step, TrajectoryWithSteps } from "atif-ui/atif";
 import type { Trace, TraceLog } from "./trace.ts";
 
 export const CHUNK = 64;
@@ -58,11 +60,53 @@ export type Commands = {
 const settled = (s: Step) => (s.actions ?? []).every((a) => a.output !== undefined || a.end_time !== undefined || a.task_detached);
 const digestOf = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** What the host shows of a step: a copy, its long tool outputs cut (the whole goes to `blobs`). */
+/** An image's width and height from its first bytes: PNG, GIF, WebP and JPEG. */
+function sizeOf(b: Buffer): { width: number; height: number } | undefined {
+  if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47) return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  if (b.length >= 10 && b.toString("latin1", 0, 3) === "GIF") return { width: b.readUInt16LE(6), height: b.readUInt16LE(8) };
+  if (b.length >= 30 && b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") {
+    const kind = b.toString("latin1", 12, 16);
+    if (kind === "VP8X") return { width: 1 + b.readUIntLE(24, 3), height: 1 + b.readUIntLE(27, 3) };
+    if (kind === "VP8L") {
+      const bits = b.readUInt32LE(21);
+      return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) };
+    }
+    if (kind === "VP8 ") return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
+  }
+  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
+    for (let at = 2; at + 9 < b.length; ) {
+      if (b[at] !== 0xff) return undefined;
+      const marker = b[at + 1]!;
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { width: b.readUInt16BE(at + 7), height: b.readUInt16BE(at + 5) };
+      at += 2 + b.readUInt16BE(at + 2);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * An image or document part carried inline (a `data:` URI: a Read of a screenshot, a pasted image) without its bytes,
+ * which no viewer draws: its media type and size stay, with the image's width and height when its header gives them.
+ */
+function withoutBytes(part: OutputContentPart) {
+  const uri = part.source?.uri;
+  if (!uri?.startsWith("data:")) return;
+  const comma = uri.indexOf(",");
+  const bytes = uri.slice(0, comma).endsWith(";base64") ? Buffer.from(uri.slice(comma + 1), "base64") : Buffer.from(decodeURIComponent(uri.slice(comma + 1)));
+  const size = part.type === "image" ? sizeOf(bytes) : undefined;
+  const { uri: _, ...source } = part.source!;
+  part.source = { ...source, size_bytes: bytes.length };
+  part.truncated_fields = { ...part.truncated_fields, source: { original_bytes: uri.length, strategy: "omitted" } };
+  if (size) part.extensions = { ...part.extensions, "atif-tail": { ...part.extensions?.["atif-tail"], ...size } };
+}
+
+/** What the host shows of a step: a copy, its long tool outputs cut (the whole goes to `blobs`), its images' bytes left out. */
 function shown(step: Step, blobs: Map<string, string>): Step {
   const copy = structuredClone(step);
+  for (const part of copy.content ?? []) withoutBytes(part);
   for (const action of copy.actions ?? []) {
     for (const part of action.output ?? []) {
+      withoutBytes(part);
       if (typeof part.text !== "string" || part.text.length <= OUTPUT_LIMIT) continue;
       const digest = digestOf(part.text);
       blobs.set(digest, part.text);
