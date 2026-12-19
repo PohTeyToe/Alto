@@ -1,16 +1,18 @@
 // App info: an app's dialog, after aiellie.apps' Apps (apps/apps/src/files.tsx and info.tsx), in the dialog New app
 // has here (StartDialog.tsx). At its head the app: its icon, its name, who it is by, Download and Open. Under it one
 // page, each part under its heading: what the app is in its own words; everything that can be done with this app, on
-// a card lit by its own icon; its files, for an app the person keeps files in; and what is known of it, a fact a
-// line. Then, where the app has them: what it may use, where its builds come from, and what it offers agents.
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+// a card lit by its own icon; its files, for an app the person keeps files in; its sandbox, the app itself to try
+// where it can run in one, and its code; and what is known of it, a fact a line. Then, where the app has them: what it
+// may use, where its builds come from, and what it offers agents.
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { AppIcon } from "./AppIcon";
 import { IconButton } from "./Button";
 import { Icon } from "./Icon";
 import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";
 import { Popover } from "./Popover";
-import { Skeleton, SkeletonReveal } from "./SkeletonReveal";
+import { Tabs } from "./Tabs";
+import { PageSkeleton, Skeleton, SkeletonReveal } from "./SkeletonReveal";
 import { ago } from "alto-ui/ago";
 import { bundleless, downloadApp, setPinned, sourceLabel, type AppSummary } from "../lib/apps";
 import { publisherLabel } from "../lib/publisher";
@@ -21,8 +23,11 @@ import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
 import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/blobs";
-import { sandboxOrigin } from "../lib/sandbox";
-import { appFileText, appManifest } from "../lib/hosted";
+import { launch, sandboxOrigin } from "../lib/sandbox";
+import { frameAllowFor, grantsOf } from "../lib/permissions";
+import { classesOf } from "../lib/picker";
+import { mayListFiles } from "../lib/files-app";
+import { appBytes, appFileText, appManifest } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
 import { holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
 import { runningApps } from "../lib/logs";
@@ -70,7 +75,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSumma
   const title = useId();
   const publisher = publisherLabel(app);
   const heritage = heritageLine(app.heritage ?? app.manifest?.heritage);
-  const serving = useServing(app);
+  const installed = useInstalled(app);
   const latest = files.files[0];
   const update = app.updates?.available;
   const icon = <AppIcon name={app.name} icon={app.icon} appKey={app.key} />;
@@ -129,10 +134,11 @@ export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSumma
             </div>
           </div>
           <Held app={app} {...files} keeps={keeps} />
+          {installed && <Sandbox app={installed.full} />}
           <About app={app} />
           <Permissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
           {takesUpdates(app) && <Updates app={app} />}
-          {serving && <Tools app={app} full={serving} files={files.files} />}
+          {installed?.serves && <Tools app={app} full={installed.full} files={files.files} />}
           <p className="about-note">
             {app.name} runs in its own sandbox, apart from the other apps and from Alto, and asks the first time it needs something of Alto.
             {publisher.unsigned && " It has no publisher signature: Alto signed it on this device so it can run there."}
@@ -266,6 +272,144 @@ function FileMore({ file, items }: { file: HomeFile; items: { label: string; run
           ))}
         </Menu>
       )}
+    </>
+  );
+}
+
+// Sandbox
+
+/**
+ * Whether the app runs on a file on this device with no LiveWorker behind it: it has no LiveWorkers, or its build says
+ * it keeps such a file in its frame (alto.movesIn). Never an app from a URL, whose server keeps what is done in it, nor
+ * Files or Browse, which show the person's own files wherever they run.
+ */
+const sandboxed = (app: InstalledApp): boolean => !app.remote && !mayListFiles(app.bundleId) && (app.movesIn === true || !classesOf(app).length);
+
+type Side = "preview" | "code";
+const SIDES: Record<Side, string> = { preview: "Preview", code: "Code" };
+
+/**
+ * An app's sandbox, after aiellie.apps' Sandbox (apps/apps/src/sandbox.tsx): the app to try, and its code, a side
+ * each. An app that can't run in one (sandboxed) has its code alone. Only the side that shows is there, once this
+ * part of the page has come into sight: an app that runs out of sight would run for nothing.
+ */
+function Sandbox({ app }: { app: InstalledApp }) {
+  const part = useRef<HTMLElement>(null);
+  const seen = useSeen(part);
+  // An app from a URL's server has no build here to read.
+  const sides: Side[] = [...(sandboxed(app) ? ["preview" as const] : []), ...(app.remote ? [] : ["code" as const])];
+  const [picked, setSide] = useState<Side>("preview");
+  const side = sides.includes(picked) ? picked : sides[0];
+  if (!side) return null;
+  return (
+    <section ref={part}>
+      <h4>Sandbox</h4>
+      <Tabs label="Sandbox" className="about-sides" items={sides.map((value) => ({ value, label: SIDES[value] }))} value={side} onChange={setSide}>
+        {side === "preview" ? <Try app={app} seen={seen} /> : seen && <Source app={app} />}
+      </Tabs>
+    </section>
+  );
+}
+
+/**
+ * The app, running on a file of its own that is nobody's: on this device only and in none of the person's lists
+ * (launch never looks it up, so it moves to no host), so what is done there stays there.
+ */
+function Try({ app, seen }: { app: InstalledApp; seen: boolean }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const build = app.bundleHash ?? app.hash;
+  useEffect(() => {
+    const iframe = frame.current;
+    if (!seen || !iframe) return;
+    setLoaded(false);
+    setProblem(undefined);
+    let gone = false;
+    let stop: (() => void) | undefined;
+    // The frame permissions Home gives it (AppView): its declared ones, and the grants it holds.
+    void grantsOf(app.bundleId).then((grants) => {
+      if (gone) return;
+      iframe.allow = frameAllowFor(app.permissions, grants, app.apis);
+      stop = launch(
+        iframe,
+        app,
+        { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) },
+        { liveFile: { id: "sandbox", app: app.id, did: app.bundleId, kind: "local", title: "Sandbox", from: "new", createdAt: 0 } },
+      );
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+    // The build it runs: an update starts it over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seen, app.id, build]);
+  return (
+    <>
+      {problem && (
+        <p className="about-problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <div className="about-sandbox" hidden={!!problem}>
+        <SkeletonReveal loading={!loaded} skeleton={<PageSkeleton />}>
+          {/* The app's page never learns this page's address from its referrer (AUI-856). */}
+          <iframe ref={frame} referrerPolicy="no-referrer" title={`${app.name}, in a sandbox`} />
+        </SkeletonReveal>
+      </div>
+      <small>A copy of {app.name} to try. What you do in it stays on this device, in none of your files.</small>
+    </>
+  );
+}
+
+type CodeView = ComponentType<{ app: { id: string; name: string; files: Record<string, string>; assets: Record<string, Uint8Array> }; flush: { current: () => Promise<void> }; onApp: () => void; readOnly: true }>;
+/** Nothing is typed, so there is nothing to save. */
+const NO_FLUSH = { current: async () => {} };
+
+/**
+ * The app's code: the files of the build it runs, as its publisher built them, a tree of them beside the one open.
+ * Developer's own Code panel (DevWorkspace.tsx DevCode), to read; it comes with the files, the first time they are
+ * asked for.
+ */
+function Source({ app }: { app: InstalledApp }) {
+  const [code, setCode] = useState<{ View: CodeView; files: Record<string, string>; assets: Record<string, Uint8Array> } | Error>();
+  const build = app.bundleHash ?? app.hash;
+  useEffect(() => {
+    let stale = false;
+    setCode(undefined);
+    void Promise.all([appBytes(app), import("../lib/dev-apps"), import("../pages/DevWorkspace")])
+      .then(([bytes, { buildFiles }, { DevCode }]) => ({ View: DevCode as CodeView, ...buildFiles(new Uint8Array(bytes)) }))
+      .then(
+        (read) => !stale && setCode(read),
+        (e: unknown) => !stale && setCode(e instanceof Error ? e : new Error(String(e))),
+      );
+    return () => {
+      stale = true;
+    };
+    // The build it runs: an update is another.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.id, build]);
+  if (code instanceof Error) {
+    return (
+      <p className="about-problem" role="alert">
+        Its files couldn't be read: {code.message}
+      </p>
+    );
+  }
+  return (
+    <>
+      <div className="about-sandbox about-code">
+        <SkeletonReveal loading={!code} skeleton={<PageSkeleton />}>
+          {/* As Developer's page holds it (.dev), where its styles are. */}
+          {code && (
+            <div className="dev">
+              <code.View key={build} app={{ id: app.id, name: app.name, files: code.files, assets: code.assets }} flush={NO_FLUSH} onApp={() => {}} readOnly />
+            </div>
+          )}
+        </SkeletonReveal>
+      </div>
+      <small>The files of the build {app.name} runs, as its publisher built them.</small>
     </>
   );
 }
@@ -582,20 +726,20 @@ type Listing = McpListing | { error: string };
 /** Whether the app's build declares alto.mcp: each of its files serves agents tools and events at /mcp. */
 const servesMcp = (app: InstalledApp): boolean => appManifest(app).mcp === true;
 
-/** The app, once it is known to serve agents: alto.mcp is in the build's manifest, which App info's summary doesn't carry. */
-function useServing(app: AppSummary): InstalledApp | null | undefined {
-  const [full, setFull] = useState<InstalledApp | null>();
+/** The app as it is installed here, with its build, and whether it serves agents: alto.mcp is in the build's manifest, which App info's summary doesn't carry. */
+function useInstalled(app: AppSummary): { full: InstalledApp; serves: boolean } | undefined {
+  const [found, setFound] = useState<{ full: InstalledApp; serves: boolean }>();
   useEffect(() => {
     let gone = false;
     void getApp(app.id).then(
-      (a) => !gone && setFull(a && servesMcp(a) ? a : null),
-      () => !gone && setFull(null),
+      (a) => !gone && setFound(a && { full: a, serves: servesMcp(a) }),
+      () => !gone && setFound(undefined),
     );
     return () => {
       gone = true;
     };
   }, [app.id, app.bundleHash, app.version, app.build]);
-  return full;
+  return found;
 }
 
 /** The build's own listing (alto.mcpListing), or null when it has none or it can't be read: then a file's server answers. */
