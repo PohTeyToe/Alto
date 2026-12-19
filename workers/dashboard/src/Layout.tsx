@@ -12,7 +12,7 @@ import { closeTab, getTabInfo, getTabs, isAwake, lastUsedTab, openTab, reorderTa
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { Menu, MenuItem, MenuSeparator } from "./components/Menu";
-import { PRODUCT_NAME } from "./name";
+import { AltoFace } from "./components/AltoFace";
 import { TabTools } from "./components/TabTools";
 import { WithSidebar, useSidebar } from "./components/Sidebar";
 import { Wallpaper } from "./components/Wallpaper";
@@ -301,13 +301,13 @@ function PhoneTabs() {
   return (
     <div className="float-bar">
       <button type="button" className="home-tab tabs-button" aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
-        {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AppIcon name={PRODUCT_NAME} icon="/icons/icon.svg" appKey="appos" />}
+        {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AltoFace size={20} />}
         {active && <span className="app-tab-name">{name}</span>}
         <Icon name="arrow-down-01" size={14} />
       </button>
       {anchor && (
         <Menu label="Open apps" anchor={anchor} width={220} className="header-menu" onClose={() => setAnchor(null)}>
-          <MenuItem media={<AppIcon name={PRODUCT_NAME} icon="/icons/icon.svg" appKey="appos" />} checked={!active} onClick={() => navigate("/")}>
+          <MenuItem media={<AltoFace size={20} />} checked={!active} onClick={() => navigate("/")}>
             Home
           </MenuItem>
           <MenuSeparator />

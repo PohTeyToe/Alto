@@ -1,16 +1,20 @@
 import { NavLink } from "react-router";
 import { PRODUCT_NAME } from "../name";
-import { AppIcon } from "./AppIcon";
+import { AltoFace } from "./AltoFace";
 import { Tooltip } from "./Tooltip";
 
-/** Alto's mark and name, first in the header, before the tabs: the link to Home. A phone's has the mark alone. */
+/**
+ * Alto's mark and name, first in the header, before the tabs: the link to Home. A phone's has the mark alone. The mark
+ * is the face drawn in Alto's own ink (AltoFace), so it reads in Alto's dark theme on a device set to light, where the
+ * picture file (public/icons/icon.svg) would follow the device.
+ */
 export function HomeTab() {
   return (
     <Tooltip
       side="bottom"
       trigger={
         <NavLink to="/" end className="home-tab" draggable={false} aria-label={`${PRODUCT_NAME} Home`}>
-          <AppIcon name={PRODUCT_NAME} icon="/icons/icon.svg" appKey="appos" />
+          <AltoFace size={20} />
           <span className="bar-words">{PRODUCT_NAME}</span>
         </NavLink>
       }

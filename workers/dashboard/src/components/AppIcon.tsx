@@ -42,8 +42,9 @@ export function AppIcon({
         draggable={false}
         onLoad={(e) => {
           const img = e.currentTarget;
-          // Favicons are often 16–32 px; show them centred, not stretched.
-          if (!icon.startsWith("data:image/svg") && img.naturalWidth < 64) setSmall(true);
+          // Favicons are often 16–32 px; show them centred, not stretched. Never an SVG, which is drawn at any size and
+          // whose natural width an iPhone gives as small or none (the dock's Trash came out half its size there).
+          if (!/^data:image\/svg|\.svg(?:[?#]|$)/.test(icon) && img.naturalWidth > 0 && img.naturalWidth < 64) setSmall(true);
         }}
         onError={() => setBroken(true)}
       />

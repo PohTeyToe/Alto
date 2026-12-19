@@ -139,6 +139,16 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+/* On a phone, Home pulls down to load again, as its browser does for any page: there a pull from Home's top goes on
+   to the page (and .main lets it, below). Only on Home: inside an app a pull is the app's, and loading Alto again
+   would end what it was doing. */
+@media (pointer: coarse) {
+  html:has(.shell:not(.in-app) .home),
+  html:has(.shell:not(.in-app) .home) body,
+  .shell:not(.in-app) .main:has(.home) {
+    overscroll-behavior-y: auto;
+  }
+}
 
 body {
   margin: 0;

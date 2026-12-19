@@ -33,9 +33,13 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
   // The frame: started once for the widget, and taken away with it.
   useEffect(() => {
     let gone = false;
+    let failed = false;
     let stop: (() => void) | undefined;
+    // Once it has failed it stays so: a frame that can't run its app still "shows" its page, which says why in the
+    // sandbox's own words, on white, and the card under it says it better.
     const say = (state: WidgetState | undefined) => {
-      if (gone) return;
+      if (gone || failed) return;
+      failed = state === "failed";
       setShown(state === "shown");
       latest.current.onState(latest.current.widget.key, state);
     };
