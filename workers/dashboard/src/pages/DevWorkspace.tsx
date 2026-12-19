@@ -688,8 +688,27 @@ function Editor({ appId, path, content, flush, discard, readOnly }: {
 
 const NO_FLUSH = { current: async () => {} };
 
-/** The files AppCode read of each app, by its id, while the build is the same: shown again, they aren't read again. */
-const filesRead = new Map<string, { build: string | undefined; files: ReturnType<typeof buildFiles> }>();
+type FilesRead = { build: string | undefined; files: ReturnType<typeof buildFiles> };
+/**
+ * The files AppCode read of each app, by its id, while the build is the same: shown again, they aren't read again. The
+ * last FILES_KEPT apps shown only, as appBytes keeps a few bundles (hosted.ts): the one shown longest ago goes first.
+ */
+const filesRead = new Map<string, FilesRead>();
+const FILES_KEPT = 8;
+/** An app's files read before, now the last shown. */
+function filesKept(id: string): FilesRead | undefined {
+  const kept = filesRead.get(id);
+  if (kept) {
+    filesRead.delete(id);
+    filesRead.set(id, kept);
+  }
+  return kept;
+}
+function keepFiles(id: string, read: FilesRead) {
+  filesRead.delete(id);
+  filesRead.set(id, read);
+  while (filesRead.size > FILES_KEPT) filesRead.delete(filesRead.keys().next().value!);
+}
 
 /**
  * An installed app's code: the files of the build it runs (its stored bundle, or the one its host serves, checked as
@@ -699,7 +718,7 @@ const filesRead = new Map<string, { build: string | undefined; files: ReturnType
  */
 export function AppCode({ app, onRead }: { app: InstalledApp; onRead?: () => void }) {
   const build = app.bundleHash ?? app.hash;
-  const kept = filesRead.get(app.id);
+  const kept = filesKept(app.id);
   const [code, setCode] = useState<ReturnType<typeof buildFiles> | Error | undefined>(() => (kept && kept.build === build ? kept.files : undefined));
   useEffect(() => {
     const was = filesRead.get(app.id);
@@ -715,7 +734,7 @@ export function AppCode({ app, onRead }: { app: InstalledApp; onRead?: () => voi
       .then((bytes) => buildFiles(new Uint8Array(bytes)))
       .then(
         (read) => {
-          filesRead.set(app.id, { build, files: read });
+          keepFiles(app.id, { build, files: read });
           if (!stale) setCode(read);
         },
         (e: unknown) => !stale && setCode(e instanceof Error ? e : new Error(String(e))),
