@@ -530,6 +530,8 @@ export function Dashboard() {
   const notOnHome = [...(showLibrary ? iconsAt(tucked) : []), ...inStore];
   /** What the tips' top tip has Home put up (components/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
   const [tipShows, setTipShows] = useState<TipShows>();
+  /** How many of the tips are left, the one on top too: the light bulb's badge, while it is lit. */
+  const [tipsLeft, setTipsLeft] = useState(0);
   /** What the page shows is still being read: the apps here, or with the Store button on the store's. Its skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
   const waiting = (!apps || (showStore && !catalog)) && !error;
   /** How many icons the page shows, the dock's aside: with none, it says how apps get here (.home-empty). */
@@ -707,16 +709,22 @@ export function Dashboard() {
         </SelectBar>
       )}
       {/* A tour of how to get around, while the light bulb in the bottom left corner is lit: a card a tip, beside what it is about. */}
-      <Tips on={view.tips} onShows={setTipShows} />
+      <Tips on={view.tips} onShows={setTipShows} onLeft={setTipsLeft} />
       <div className="dock-area">
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} end={apps ? iconsAt(["trash"]) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
         {/* Home's tips (components/Tips.tsx), a light bulb in the bottom left corner, lit while they show, and Alto in the right; on a phone, the two ends of a row under the dock. Alto's face opens the chat, in the shell's sidebar. */}
         <div className="home-bar">
           <div className="float-bar tips-bar">
-            <IconButton label="Tips" tip="Tips" aria-pressed={view.tips} onClick={() => setHomeView({ tips: !view.tips })}>
+            <IconButton label={view.tips ? `Tips: ${tipsLeft} left` : "Tips"} tip="Tips" aria-pressed={view.tips} onClick={() => setHomeView({ tips: !view.tips })}>
               <IconSwap name={view.tips ? "idea-01" : "bulb"} />
             </IconButton>
+            {/* Lit: how many tips are left, one fewer with each card pressed. A new number drops in from over the old. */}
+            {view.tips && tipsLeft > 0 && (
+              <span className="tips-count" aria-hidden>
+                <span key={tipsLeft}>{tipsLeft}</span>
+              </span>
+            )}
           </div>
           <div className="ask-ai">
             <button type="button" className="ask-ai-trigger" aria-label="Chat with Alto" onClick={toggleChat}>

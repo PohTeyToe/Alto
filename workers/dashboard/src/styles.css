@@ -1171,6 +1171,54 @@ select:disabled {
 .home-bar {
   display: contents;
 }
+/* On the lit bulb: how many tips are left, in the badge's blue with the bar's surface for its edge (as .float-bar[data-badge]'s
+   dot has it). A new number drops in from over the old, as the kit's NumberPop has a number that shrinks
+   (packages/ui/src/kit/motion.css number-down). */
+.tips-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--badge);
+  box-shadow: 0 0 0 2px var(--bar-surface);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  perspective: 300px;
+  pointer-events: none;
+  animation: tips-count-in 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.tips-count > span {
+  display: block;
+  transform-origin: 50% 60%;
+  animation: tips-count-down 400ms cubic-bezier(0.34, 1.36, 0.64, 1) both;
+}
+@keyframes tips-count-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes tips-count-down {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateY(-55%) rotateX(70deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tips-count,
+  .tips-count > span {
+    animation: none;
+  }
+}
 .tips-bar {
   /* From the dock area's own edges, which are inside the pane's by Home's padding. */
   position: absolute;
@@ -1191,7 +1239,7 @@ select:disabled {
     justify-content: space-between;
   }
   .tips-bar {
-    position: static;
+    position: relative;
   }
 }
 

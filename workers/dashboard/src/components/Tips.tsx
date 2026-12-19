@@ -175,8 +175,11 @@ const EDGE = 20;
 /** How long the pile and the ring take from one tip's place to the next (styles.css .is-going). */
 const GO_MS = 400;
 
-/** `onShows`: told what the top tip has Home put up (a tip's `shows`), and nothing once it is no more the top one or the tips are off. */
-export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) => void }) {
+/**
+ * `onShows`: told what the top tip has Home put up (a tip's `shows`), and nothing once it is no more the top one or the tips are off.
+ * `onLeft`: told how many tips are left, the top one too: what the light bulb's badge counts down.
+ */
+export function Tips({ on, onShows, onLeft }: { on: boolean; onShows?: (what: TipShows) => void; onLeft?: (left: number) => void }) {
   const [list] = useState(() => tips(matchMedia("(pointer: coarse)").matches));
   const [top, setTop] = useState(0);
   const pile = useRef<HTMLButtonElement>(null);
@@ -186,6 +189,7 @@ export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) 
   // Before paint, and before the pile is placed again: what Home puts up is there to point at from the first frame.
   const shows = on ? tip.shows : undefined;
   useLayoutEffect(() => onShows?.(shows), [shows]);
+  useLayoutEffect(() => onLeft?.(n - top), [n, top]);
 
   /** Puts the ring around what the top tip is about, and the pile beside it: under it, or over it where there is no room under (or the tip is `above`). With nothing to point at, the pile is in Home's bottom left corner. */
   const place = () => {
