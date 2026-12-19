@@ -1,11 +1,29 @@
-// A copy of assistant-ui/board packages/cli/src/runs.ts at fbc8436e554e44e9da829f966e90d5e43c8a2d10: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/runs.ts at 8dfc56fe42e693f989a810acfb4f36392123e71c: change it there, then pnpm -C packages/cli sync:board.
 /**
- * An agent's run on a task, bound by the plugin's hooks (hooks.ts) and by the board's own `hook.run` MCP tool
- * (apps/board/src/statewire/mcp.ts), which runs this same code inside the board for the Alto CLI's hooks: the step it
- * goes on, a step of its own, or a note on a finished task.
+ * What a hook reads and decides on a board, run by the plugin's hooks (hooks.ts) and by the board's own hook tools
+ * (apps/board/src/statewire/mcp.ts hookTools), which run this same code inside the board for the Alto CLI's hooks, so
+ * the two never disagree. No Node here: the board's bundle imports it. An agent's run on a task (bindRun: the step it
+ * goes on, a step of its own, or a note on a finished task), the agent as the board holds it (agentIn), its owner's
+ * live agents' looks (liveLooks), and the runs given agents have going (openRuns).
  */
 import { clip } from "./text.ts";
-import type { CommandResult, Task } from "./protocol.ts";
+import type { Agent, CommandResult, DocumentResponse, Task } from "./protocol.ts";
+
+/** The agent `id` as the board's document holds it (its owner the viewer), else as it was registered. */
+export const agentIn = (doc: DocumentResponse, id: string, args: Record<string, unknown>): Agent =>
+  doc.agents.find((a) => a.id === id && a.owner === doc.viewer.member) ?? ({ ...args, owner: doc.viewer.member, connectedAt: "", lastSeenAt: "" } as Agent);
+
+/** The names and looks of the viewer's agents that haven't gone: a new session agent's look is picked apart from them. */
+export const liveLooks = (doc: DocumentResponse): Pick<Agent, "name" | "icon" | "color">[] =>
+  doc.agents.filter((a) => a.owner === doc.viewer.member && !a.goneAt).map((a) => ({ name: a.name, ...(a.icon && { icon: a.icon }), ...(a.color && { color: a.color }) }));
+
+/** The task keys each of `ids` has a run going on, by agent (a run bound by hand to a sub-agent included). */
+export function openRuns(tasks: readonly Pick<Task, "key" | "steps">[], ids: ReadonlySet<string>): Record<string, string[]> {
+  const runs: Record<string, string[]> = {};
+  for (const t of tasks)
+    for (const s of t.steps) if (s.type === "agent.run") for (const r of (s.data as { runs?: { agent: string; endedAt?: string }[] }).runs ?? []) if (!r.endedAt && ids.has(r.agent)) (runs[r.agent] ??= []).push(t.key);
+  return runs;
+}
 
 /** What binding a run reads and writes: a task, and ops on it (`once`: the write's own Idempotency-Key). */
 export type RunClient = {

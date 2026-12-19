@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at fbc8436e554e44e9da829f966e90d5e43c8a2d10: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at 8dfc56fe42e693f989a810acfb4f36392123e71c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -56,7 +56,9 @@
  * What a hook decides, it decides here, from the session's state on this machine (config.ts, HookFields: its pending
  * launches, runs, beats and Stop holds) and its harness's files (a sub-agent's transcript, background.ts). Each call it
  * then makes on a board is one of the board's MCP tools where the Alto CLI calls them (client.ts `hook`: hook.register,
- * hook.run, hook.outcomes, …, which run the board's own routes) and the REST call otherwise, this CLI's way.
+ * hook.run, hook.outcomes, …, which run the board's own routes) and the REST call otherwise, this CLI's way. Any
+ * logic a board's hook tool runs on top of those routes lives in a node-free module both sides import (runs.ts, and
+ * prompts.ts unhandled), never in a copy, so the two CLIs' hooks can't disagree.
  */
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -72,11 +74,11 @@ import { autoJoin, dropPlugin, joinedOf, markJoined, namedByEnv, namedFor, plugi
 import { alto } from "./edition.ts";
 import { envHarness, envSession } from "./identity.ts";
 import { INBOX_LANE, inboxClient } from "./inbox.ts";
-import { TASK_KEYS_IN_TEXT, type Agent, type DocumentResponse, type Harness, type Message, type Step } from "./protocol.ts";
+import { TASK_KEYS_IN_TEXT, type Agent, type Harness, type Message, type Step } from "./protocol.ts";
 import { HOOKS, NO_BOARD, OUTCOME, OWNER_WORDS_LINE, fill, hookTexts, startOf, unhandled, type HookTexts, type Served, type Wake } from "./prompts.ts";
 import { pluginKey, streamAlive } from "./listening.ts";
 import { pickLook, type Look } from "./names.ts";
-import { bindRun } from "./runs.ts";
+import { agentIn, bindRun, liveLooks, openRuns } from "./runs.ts";
 import { goodbye, lapse } from "./presence.ts";
 import { lines, newEvents } from "./stream.ts";
 import { answerAdvice, clip, stepText, word } from "./text.ts";
@@ -537,10 +539,6 @@ export async function registerAt(board: Attached, id: string, session: string | 
   return mine;
 }
 
-/** The agent `id` as the board's document holds it (its owner the viewer), else as it was registered. */
-export const agentIn = (doc: DocumentResponse, id: string, args: Record<string, unknown>): Agent =>
-  doc.agents.find((a) => a.id === id && a.owner === doc.viewer.member) ?? ({ ...args, owner: doc.viewer.member, connectedAt: "", lastSeenAt: "" } as Agent);
-
 /**
  * Registers an agent on one board as `session`'s (registerAt), and answers it as the board holds it and, asked
  * (`prompts`), what its session reads there (GET prompts): the board's `hook.register` tool where it is called, one call.
@@ -622,8 +620,7 @@ async function newLook(boards: Attached[]): Promise<Look> {
   const looks = client
     ? await client
         .hook<{ agents: Pick<Agent, "name" | "icon" | "color">[] }>("hook.looks", {}, async () => {
-          const doc = await client.document();
-          return { agents: doc.agents.filter((a) => a.owner === doc.viewer.member && !a.goneAt) };
+          return { agents: liveLooks(await client.document()) };
         })
         .catch(() => undefined)
     : undefined;
@@ -698,13 +695,7 @@ async function handRuns(session: string, state: SessionState, boards: Attached[]
   if (!ids.size) return runs;
   await Promise.allSettled(
     boards.map(async (b) => {
-      const found = await b.client.hook<{ runs: Record<string, string[]> }>("hook.runs", { agents: [...ids] }, async () => {
-        const keys: Record<string, string[]> = {};
-        for (const t of (await b.client.document()).tasks)
-          for (const s of t.steps)
-            if (s.type === "agent.run") for (const r of s.data.runs ?? []) if (!r.endedAt && ids.has(r.agent)) (keys[r.agent] ??= []).push(t.key);
-        return { runs: keys };
-      });
+      const found = await b.client.hook<{ runs: Record<string, string[]> }>("hook.runs", { agents: [...ids] }, async () => ({ runs: openRuns((await b.client.document()).tasks, ids) }));
       for (const [agent, keys] of Object.entries(found.runs)) if (ids.has(agent)) for (const key of keys) (runs[agent] ??= []).push({ board: b.prefix, key });
     }),
   );
