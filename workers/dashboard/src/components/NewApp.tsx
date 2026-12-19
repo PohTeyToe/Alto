@@ -81,13 +81,13 @@ export function useNewApp() {
   };
 }
 
-/** The header's plus, which opens the New app dialog. */
+/** The header's plus, which opens the New app dialog: the first bar at the header's end. */
 export function NewAppMenu() {
   const { start, dialogs } = useNewApp();
   return (
     <>
       {/* A plus and the word, as aiellie.apps' New app is (apps/apps/src/apps.tsx): a phone's has the plus alone. */}
-      <div className="float-bar">
+      <div className="float-bar float-end">
         <button type="button" className="bar-button" aria-label="Create" aria-haspopup="dialog" onClick={start}>
           <Icon name="add-01" size={16} />
           <span className="bar-words">Create</span>

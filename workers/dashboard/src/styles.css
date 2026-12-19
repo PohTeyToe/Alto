@@ -316,7 +316,7 @@ body {
   box-shadow: 0 0 0 2px var(--bar-surface);
   pointer-events: none;
 }
-/* The first bar at the header's end (components/HeaderMenus.tsx): Home's sets on Home, Search anywhere else. */
+/* The first bar at the header's end: Create (components/NewApp.tsx). */
 .float-end {
   margin-left: auto;
 }

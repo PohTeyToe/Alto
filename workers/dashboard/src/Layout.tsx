@@ -15,7 +15,7 @@ import { TabTools } from "./components/TabTools";
 import { WithSidebar, useSidebar } from "./components/Sidebar";
 import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
-import { HeaderMenus } from "./components/HeaderMenus";
+import { HeaderMenus, ViewSets } from "./components/HeaderMenus";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { NewAppMenu } from "./components/NewApp";
 import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPane } from "./lib/sandbox";
@@ -189,12 +189,13 @@ export function Layout() {
       <WithSidebar sidebar={sidebar}>
         {onHome && <Wallpaper />}
         <header className="header">
-          {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs and Create, then at the end Search, Home's View menu and the person (HeaderMenus). */}
+          {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs and on Home its sets, then at the end Create, Search, Home's View menu and the person (HeaderMenus). */}
           <HistoryButtons />
           <div className="float-bar">
             <HomeTab />
           </div>
           <AppTabs />
+          {onHome && <ViewSets />}
           <NewAppMenu />
           <HeaderMenus onHome={onHome} />
         </header>

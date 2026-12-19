@@ -40,8 +40,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
 
   return (
     <>
-      {onHome && <ViewSets />}
-      <div className={onHome ? "float-bar" : "float-bar float-end"}>
+      <div className="float-bar">
         <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
           Search
         </Tooltip>
@@ -162,17 +161,17 @@ const SETS = [
   { value: "store", label: "Store", icon: "store-01" },
 ] as const;
 /**
- * Home's sets (lib/home-view.ts), on Home only: a button each in a bar in the header, the kit's blue while its set is
+ * Home's sets (lib/home-view.ts), on Home only: a button each in a bar in the header, after Home's own (Layout.tsx), the kit's blue while its set is
  * on, as the light bulb is. A press shows the set in Home's place, and another press puts Home back: the library
  * (every app of the person's: Home's, the dock's, and what they took off Home), and for its members the App Store's
  * apps, one at a time. In words; a phone's are the pictures alone, as its other bars' are.
  */
-function ViewSets() {
+export function ViewSets() {
   const { sets } = useHomeView();
   // The store is for its members: for anyone else it isn't offered, nor shown (pages/Dashboard.tsx).
   const store = useStoreAccess();
   return (
-    <div className="float-bar float-end view-sets" role="group" aria-label="View">
+    <div className="float-bar view-sets" role="group" aria-label="View">
       {SETS.filter((s) => store || s.value !== "store").map((s) => (
         <button key={s.value} type="button" className="bar-button" aria-label={s.label} aria-pressed={sets[0] === s.value} onClick={() => setHomeView({ sets: sets[0] === s.value ? [] : [s.value] })}>
           <Icon name={s.icon} size={16} />
