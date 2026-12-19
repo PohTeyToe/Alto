@@ -11,8 +11,8 @@
 //   trajectory-tail serve [--port 4417] [--warm <name>=<project folder | session JSON>]… [--subagents]
 //       Many sessions on one port, for this machine's server to pass on (serve.ts): /<name>/ for each warm trace
 //       (`--warm nom=~/Library/Application\ Support/nomOS\ Server/nom-session.json`: nom's session as nomOS Server
-//       names it), /<session id>/ for any other session on this machine (any of the three agents'), on demand. TRAJECTORY_TAIL_TOKEN (or
-//       ATIF_TAIL_TOKEN, its name until Dec 2026), when set, is the bearer token every request must carry.
+//       names it), /<session id>/ for any other session on this machine (any of the three agents'), on demand. TRAJECTORY_TAIL_TOKEN, when set,
+//       is the bearer token every request must carry.
 //   trajectory-tail verify <log path> [--slice <MB>] [--runs 3] [--rewind 0.5 [--revive]] [--seed 1]
 //       Checks that the log read in chunks cut at random gives the document the whole log gives (verify.ts).
 //
@@ -70,7 +70,7 @@ async function serveCommand(args: string[]) {
     }),
   );
   buildViewer();
-  const served = await serveTraces({ port: Number(values.port), stores, viewer, fonts, warm, subagents: values.subagents, token: process.env.TRAJECTORY_TAIL_TOKEN || process.env.ATIF_TAIL_TOKEN || undefined, log: (line) => process.stdout.write(`${line}\n`) });
+  const served = await serveTraces({ port: Number(values.port), stores, viewer, fonts, warm, subagents: values.subagents, token: process.env.TRAJECTORY_TAIL_TOKEN || undefined, log: (line) => process.stdout.write(`${line}\n`) });
   process.stdout.write(`trajectory-tail: serving at ${served.url}${Object.keys(warm).length ? ` (${Object.keys(warm).map((n) => `/${n}/`).join(", ")}, /<session id>/)` : " (/<session id>/)"}\n`);
   for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => void served.close().finally(() => process.exit(0)));
 }
