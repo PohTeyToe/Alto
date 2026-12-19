@@ -1647,8 +1647,25 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
     transform: translateY(4px);
   }
 }
+/* Agents' empty states (pages/Agents.tsx): signed out, a line and Sign in; no sessions yet, a line. In the page's flow,
+   filling the room under its head, centred; every part of it takes a press. */
+.agents-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--muted);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  text-align: center;
+  animation: home-empty-in 400ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .home-empty {
+  .home-empty,
+  .agents-empty {
     animation: none;
   }
 }

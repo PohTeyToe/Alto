@@ -65,7 +65,7 @@ export function Agents() {
     return (
       <div className="home agents">
         <AgentsHead />
-        <p className="home-empty">
+        <p className="agents-empty">
           Sign in to start an agent session. <button className="ghost" onClick={() => signIn()}>Sign in</button>
         </p>
       </div>
@@ -149,7 +149,7 @@ function SessionList() {
         </form>
       </AgentsHead>
       {error && <p className="agents-error" role="alert">{error}</p>}
-      {sessions && !sessions.length && <p className="home-empty">No sessions yet.</p>}
+      {sessions && !sessions.length && <p className="agents-empty">No sessions yet.</p>}
       {live.length > 0 && <SessionRows sessions={live} />}
       {ended.length > 0 && (
         <>

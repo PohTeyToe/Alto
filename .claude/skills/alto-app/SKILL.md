@@ -78,7 +78,8 @@ copied: two copies of a rule drift. Before storing something that can be worked 
 whether code in the same change already works it out from what is stored: keep the inputs, and compute the rest.
 When a change makes a rule do something else, rewrite the comment that says what it does; never add a second comment
 beside the old one. Check each thing a rewritten comment names (a word shown, a button, where it sits) against the code
-it describes.
+it describes, and before naming the file a CSS comment is about, grep the class's users: a rule a second page shares
+changes that page too.
 
 ## 4. Look at it
 
