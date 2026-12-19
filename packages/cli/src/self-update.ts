@@ -345,7 +345,9 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
     const failed = failedIn(state).find((f) => sameRelease(f, offer));
     // In the background, one that failed less than a day ago waits.
     if (options.background && failed && now - failed.at < RETRY_FAILED_MS) return { done: "skipped", why: `Installing ${cliName(offer.cli)} failed less than a day ago.`, notes };
-    const mark = state.releases?.[cliDir]?.build ?? 0;
+    // The high-water mark of the folder it goes to: a move's alto-cli release may have an older build than this folder's
+    // appos-cli one (released by a later deploy at the same version and stamp), never older code (above).
+    const mark = state.releases?.[target]?.build ?? 0;
     let verified: Verified | undefined;
     let miss: { why: string; refused: boolean } | undefined;
     try {

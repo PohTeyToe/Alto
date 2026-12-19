@@ -105,20 +105,26 @@ async function pack() {
     const { bundleCli } = await import("../../../scripts/cli-bundle.ts");
     writeFileSync(join(dir, "dev-tool/alto.mjs"), await bundleCli(), { mode: 0o755 });
     const { name: _, version, description, license, type, bin, dependencies, engines, repository } = JSON.parse(readFileSync(join(cli, "package.json"), "utf8"));
-    const out = {};
-    for (const [file, name] of [["alto-cli", "alto-cli"], ["appos-cli", "appos-cli"]]) {
+    const files = [["alto-cli", "alto-cli"], ["appos-cli", "appos-cli"]];
+    const packed = (name, stamp) => {
       writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name, version, description, license, type, bin, dependencies, engines, repository }, null, 2)}\n`);
-      const packed = (stamp) => (writeFileSync(join(dir, "dist/stamp.json"), `${JSON.stringify(stamp === undefined ? {} : { stamp })}\n`), tgz(dir));
-      const live = await liveRelease(file);
-      if (live && live.name === name && live.version === version && Number.isInteger(live.stamp)) {
-        const bytes = packed(live.stamp);
-        if (sha256Of(bytes) === live.sha256) {
-          out[file] = { bytes, release: live, same: true };
-          continue;
-        }
-      }
-      const stamp = cliStamp();
-      out[file] = { bytes: packed(stamp), release: { name, version, ...(stamp !== undefined && { stamp }) } };
+      writeFileSync(join(dir, "dist/stamp.json"), `${JSON.stringify(stamp === undefined ? {} : { stamp })}\n`);
+      return tgz(dir);
+    };
+    const lives = Object.fromEntries(await Promise.all(files.map(async ([file]) => [file, await liveRelease(file)])));
+    // One stamp for both: alto-cli's live one when its package packs the same at it, else this commit's. Each package
+    // keeps its live release only when it packs the same at that stamp; otherwise it is a new release at that stamp. So
+    // appos-cli is never stamped newer than alto-cli (an install under it would then refuse the move to alto-cli).
+    const same = (file, name, live) => live && live.name === name && live.version === version && Number.isInteger(live.stamp) && sha256Of(packed(name, live.stamp)) === live.sha256;
+    const stamp = same("alto-cli", "alto-cli", lives["alto-cli"]) ? lives["alto-cli"].stamp : cliStamp();
+    const out = {};
+    for (const [file, name] of files) {
+      const live = lives[file];
+      const bytes = packed(name, stamp);
+      out[file] = live?.stamp === stamp && same(file, name, live) ? { bytes, release: live, same: true } : { bytes, release: { name, version, ...(stamp !== undefined && { stamp }) } };
+    }
+    if (out["alto-cli"].release.stamp !== out["appos-cli"].release.stamp || out["alto-cli"].release.version !== out["appos-cli"].release.version) {
+      throw new Error("alto-cli and appos-cli would be released at different versions or stamps.");
     }
     return out;
   } finally {
