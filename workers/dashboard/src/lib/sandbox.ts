@@ -480,8 +480,8 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
   // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this Alto's copy of the
   // app it names. On its erase page (workers/sandbox/src/erase-page.ts), not its boot page: the service worker never
   // answers that page, so a copy whose worker or boot page is broken still goes.
-  const { url } = await bootTarget(app, ERASE_PATH);
-  // Its old origin and companion origin may take 25 s (workers/sandbox/src/erase-copy.ts), the origin itself 15 s more.
+  const { url, key } = await bootTarget(app, ERASE_PATH);
+  // Its companion origin may take 10 s (workers/sandbox/src/erase-copy.ts), the origin itself 15 s more.
   // Its error keeps the frame's code ("no-sandbox": no answer in time; else the sandbox's refusal), for the remove's
   // report, and with no answer, the step the page last said it was on ("load": it never started erasing).
   let step = "load";
@@ -489,7 +489,7 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
     if (data.type === "alto:erase-step" && (data.step === "others" || data.step === "origin")) mark?.((step = data.step));
   };
   mark?.("load");
-  await hiddenBootFrame(url, (post) => post({ type: "alto:erase", id: app.bundleId }), ["alto:erased"], { timeoutMs: 60_000, onOther }).done.catch(
+  await hiddenBootFrame(url, (post) => post({ type: "alto:erase", id: app.bundleId, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 60_000, onOther }).done.catch(
     (e: unknown) => {
       throw (e as { code?: unknown } | null)?.code === "no-sandbox" ? Object.assign(e as Error, { step }) : e;
     },
@@ -839,6 +839,8 @@ export function launch(
   };
 
   let verifyKeys = false;
+  let bootKey: string | undefined;
+  const keyed = () => (bootKey ? { key: bootKey } : {});
   interface ColdSeed {
     done?: { start: number; bytes: ArrayBuffer }[];
     abort: AbortController;
@@ -866,10 +868,11 @@ export function launch(
       frame.openBoot(bootUrl);
       return;
     }
-    // With the app's key from the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
+    // Resolves the app's placed origin and copy key for salted origins (src/lib/origins.ts).
     void bootTarget(app).then(
-      ({ url }) => {
+      ({ url, key }) => {
         if (disposed) return;
+        bootKey = key;
         frame.openBoot(url);
       },
       (error: unknown) => onError(error instanceof Error ? error.message : String(error)),
@@ -914,6 +917,7 @@ export function launch(
           did: app.bundleId,
           ...pin,
           ...(seed && { seed }),
+          ...keyed(),
           path: startPath,
           ...(verifyKeys ? { recheck: true } : {}),
           trust: sandboxTrust(app),
@@ -924,7 +928,7 @@ export function launch(
       // `bundleHash` pins the build: `hash` is only the label the origin keeps it under, which the app's code can write.
       const bundleHash = await appHash(app);
       if (disposed || gen !== bootGen) return;
-      frame.post({ type: "alto:open", hash, bundleHash, path: startPath, ...(verifyKeys ? { recheck: true } : {}), trust: sandboxTrust(app) });
+      frame.post({ type: "alto:open", hash, bundleHash, ...keyed(), path: startPath, ...(verifyKeys ? { recheck: true } : {}), trust: sandboxTrust(app) });
     }
   };
 
@@ -1527,7 +1531,7 @@ export function launch(
       path = "boot-transfer";
       // Copy, so the stored bundle is not detached by the transfer.
       const bundle = app.bundle.slice(0);
-      post({ type: "alto:load", bundle, path: startPath, trust: sandboxTrust(app) }, [bundle]);
+      post({ type: "alto:load", bundle, ...keyed(), path: startPath, trust: sandboxTrust(app) }, [bundle]);
     },
     onBootLoaded: handleBootLoaded,
     onBootError: (data) => void handleBootError(data),
@@ -1547,9 +1551,10 @@ export function launch(
   frame.setColorScheme(theme());
   const offTheme = onThemeChanged(() => frame.setColorScheme(theme()));
 
-  const open = (placed: InstalledApp, initialBootUrl?: string) => {
+  const open = (placed: InstalledApp, initialBootUrl?: string, initialKey?: string) => {
     if (disposed) return;
     app = placed;
+    bootKey = initialKey;
     if (NO_APP_HOST) return void handleBootError({ code: "unavailable", message: NO_APP_HOST });
     origin = sandboxOrigin(runsOn(app));
     const sameOrigin = frame.origin === origin;
@@ -1600,7 +1605,7 @@ export function launch(
     .then(({ afterMove }) => afterMove(app, getApp))
     .then((current) => bootTarget(current))
     .then(
-    ({ app: placed, url }) => open(placed, url),
+    ({ app: placed, url, key }) => open(placed, url, key),
     (error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)),
   );
 

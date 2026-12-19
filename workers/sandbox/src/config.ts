@@ -30,7 +30,8 @@ export const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
  * change runs the old page once, which then refuses a good build (the shell opens it again on a fresh page).
  */
 // 2: manifests name Alto's fields "alto" (swbn/platform-key.ts); a page from before reads only "appos".
-export const BOOT_VERSION = 2;
+// 3: salted copy keys arrive in postMessage (`key`) instead of the URL fragment.
+export const BOOT_VERSION = 3;
 
 /**
  * Erasing a page's copy of an app without its boot page (src/erase-page.ts): the service worker never answers it, so a

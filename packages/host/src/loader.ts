@@ -499,9 +499,10 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
   let bundle: LoadedBundle | RangedBundle | RemoteApp | undefined;
   let app: EmbeddedApp | undefined;
   let bootUrl = "";
+  let bootKey: string | undefined;
   let bootPermissions: FramePermission[] | undefined;
   let directTarget: { bundleHash: string; primaryPath: string } | undefined;
-  type EarlyBootState = { origin: string; did: string; permissions?: FramePermission[]; ready: boolean };
+  type EarlyBootState = { origin: string; did: string; key?: string; permissions?: FramePermission[]; ready: boolean };
   let earlyState: EarlyBootState | undefined;
   let verifiedKey: string | undefined;
   // What the sandbox checks this page's copy of a signed app against, kept here (TrustStore), never on the app's
@@ -511,6 +512,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
   let trustOrigin = "";
   let trustRead: Promise<unknown> = Promise.resolve();
   const trusted = () => (bundle?.signed ? { trust } : {});
+  const keyed = () => (bootKey ? { key: bootKey } : {});
   // Set when the app's DID dropped its keys (checkKeys): the next boot has the sandbox read it again, and refuse it.
   let recheckKeys = false;
   const rechecked = () => (recheckKeys ? { recheck: true } : {});
@@ -599,7 +601,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
   const sendBundleNow = () => {
     if (!bundle || !("bytes" in bundle)) return;
     const bytes = bundle.bytes.slice(0);
-    if (bundle.signed) frame.post({ type: "alto:load", bundle: bytes, trust, ...landing() }, [bytes]);
+    if (bundle.signed) frame.post({ type: "alto:load", bundle: bytes, trust, ...keyed(), ...landing() }, [bytes]);
     else frame.post({ type: "alto:load-url", bundle: bytes, url: bundle.id, ...landing() }, [bytes]);
   };
 
@@ -612,13 +614,13 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
     }
     if ("bytes" in bundle) {
       // `bundleHash` pins the build: `hash` is only the label the copy keeps it under, which the app's code can write.
-      frame.post({ type: "alto:open", hash: bundle.hash, bundleHash: bundle.build, ...trusted(), ...rechecked(), ...landing() });
+      frame.post({ type: "alto:open", hash: bundle.hash, bundleHash: bundle.build, ...trusted(), ...keyed(), ...rechecked(), ...landing() });
       return;
     }
     // As Alto opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
     const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
     frame.post(
-      { type: "alto:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, seed, trust, ...rechecked(), ...landing() },
+      { type: "alto:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, seed, trust, ...keyed(), ...rechecked(), ...landing() },
       seed.map((p) => p.bytes),
     );
   };
@@ -632,7 +634,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       else if (earlyState) {
         earlyState.ready = true;
         // Start the publisher DID lookup while openBundle finishes streaming (the worker registers on alto:open/load).
-        frame.post({ type: "alto:prepare", did: earlyState.did });
+        frame.post({ type: "alto:prepare", did: earlyState.did, ...(earlyState.key ? { key: earlyState.key } : {}) });
       }
     },
     onNeedBundle: () => sendBundle(),
@@ -782,7 +784,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
         if (!reading || stale() || !matchesDid(did) || !parseDid(did) || earlyState?.did === did) return;
         const early = await copyOf(did, options.sandbox, checkedSalt).catch(() => undefined);
         if (!reading || stale() || !early || earlyState?.did === did) return;
-        earlyState = { origin: early.origin, did, permissions, ready: false };
+        earlyState = { origin: early.origin, did, key: early.key, permissions, ready: false };
         frame.setOrigin(early.origin);
         openBoot(early.boot, permissions);
       };
@@ -803,10 +805,11 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       if (pinned?.hash && "build" in candidate && candidate.build !== pinned.hash) throw new EmbedError("wrong-build", `This bundle is another build than ${pinned.hash.slice(0, 12)}….`);
       // Only a signed app takes the salt (identity.ts takesSalt, which copyOf applies).
       const salt = checkedSalt;
-      const { origin, boot } = await copyOf(candidate.id, options.sandbox, salt);
+      const { origin, boot, key } = await copyOf(candidate.id, options.sandbox, salt);
       if (stale()) return;
       bundle = candidate;
       bootUrl = boot;
+      bootKey = key;
       copy = { id: bundle.id, salt };
       frame.setOrigin(origin);
       setApp({ id: bundle.id, signed: bundle.signed, name: bundle.name, icon: bundle.icon, origin }, bundle.permissions);
@@ -850,7 +853,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       const url = cachedUrl;
       // Offline-first direct open: launch immediately from the sandbox's verified local copy (0 network requests),
       // then check the bundle's 64 KiB head in the background so newer builds are picked up on the next open.
-      const { origin, boot } = await copyOf(cached.did, options.sandbox, checkedSalt);
+      const { origin, boot, key } = await copyOf(cached.did, options.sandbox, checkedSalt);
       if (destroyed) return;
       await trustFor(origin);
       if (destroyed) return;
@@ -859,6 +862,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
         return bootFromSource();
       }
       bootUrl = boot;
+      bootKey = key;
       directTarget = { bundleHash: cached.hash, primaryPath: cached.primaryPath };
       copy = { id: cached.did, salt: checkedSalt };
       frame.setOrigin(origin);

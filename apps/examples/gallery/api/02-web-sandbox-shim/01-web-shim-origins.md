@@ -10,8 +10,7 @@ App origins have the form `<label>.<suffix>`, where `<suffix>` is one of `APP_HO
 
 | Kind | Hostname pattern | Purpose |
 |---|---|---|
-| App origin | `<52 base32 chars>.<suffix>` | One parent's isolated copy of one app. `label` is `labelIn(id, parentOrigin)` (or `labelInChain(id, chainOf(parentOrigin, key))` when salted). |
-| Salted app fragment | `/__alto/boot.html#k=<key>` | Carries the per-app copy key derived from the parent's secret salt (never the salt itself). Cleared immediately via `history.replaceState` before app code runs. |
+| App origin | `<52 base32 chars>.<suffix>` | One parent's isolated copy of one app. `label` is `labelIn(id, parentOrigin)` (or `labelInChain(id, chainOf(parentOrigin, key))` when salted, with `key` passed in boot/erase `postMessage` commands). |
 | Keep origin | `appos-keep.<suffix>` | Stores each embedding origin's backup salt (`alto:keep-salt` / `alto:salt`) and serves `/__alto/warm`. Never runs apps. |
 | Companion origin | `<52 base32 chars>-companion.<suffix>` | Untrusted extension host beside an app (e.g., VS Code extensions). Serves the app's verified bundle read-only with separate storage and no boot page or shell access. |
 

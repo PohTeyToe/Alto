@@ -1,5 +1,4 @@
-import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED, PUBLISHER_UNREACHED, PublisherUnavailableError, IdentityError, labelIn, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
-import { readFragment, SALT_RE } from "../../dashboard/src/lib/fragment";
+import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED, PUBLISHER_UNREACHED, PublisherUnavailableError, IdentityError, labelIn, SALT_RE, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../dashboard/src/lib/swbn/did-fetch";
 import { BUNDLE_HASH, isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
@@ -39,10 +38,10 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     names the parent (its origin), and frame-policy.ts says whether it may frame apps.
 //   Every parent may send every message below (AUI-856: no trusted shells). Each acts on the parent's own copy only:
 //   an app runs here only when this origin's label is labelIn(its id, the parent's origin), or
-//   labelInChain(id, chainOf(parent's origin, key)) with the app's key from the parent's salt in this page's fragment
+//   labelInChain(id, chainOf(parent's origin, key)) with the app's key from the parent's salt sent in `key`
 //   (labelFor).
-//   parent -> boot    alto:prepare { did }       optional work during the parent's download, no reply or launch
-//   parent -> boot    alto:open { hash, bundleHash?, path? }  (or alto:load { bundle })
+//   parent -> boot    alto:prepare { did, key? }  optional work during the parent's download, no reply or launch
+//   parent -> boot    alto:open { hash, bundleHash?, key?, path? }  (or alto:load { bundle, key? })
 //                     `bundleHash` pins the build (its build hash, as its signed head says): the stored head
 //                     must be that build, whatever label the origin keeps it under (the app's code writes those).
 //   boot   -> parent  alto:need-bundle           if the stored hash or build differs
@@ -108,15 +107,8 @@ const status = document.getElementById("status")!;
 /** This origin's label: the hash of the app it may run and its parent (labelIn), with the parent's salt (labelInSalted). */
 const label = originLabel(location.hostname);
 
-/**
- * What the parent put in this page's fragment (workers/dashboard/src/lib/fragment.ts): the app's key. The fragment is
- * cleared from the address at once. Never the parent's salt: the app runs on this origin, and can read a boot page's
- * address beside it before this line runs.
- */
-const sent = readFragment(location.hash);
-if (sent) history.replaceState(history.state, "", `${location.pathname}${location.search}`);
-/** The app's key from the parent's salt (copyKey), when the parent opened this origin as an app's salted copy. */
-const key = sent?.k;
+/** The app's key from the parent's salt (copyKey), sent via postMessage (`key`) on salted copies. */
+let key: string | undefined;
 
 /** How long the boot page waits for alto:loaded:reply before it navigates anyway. */
 const LOADED_WAIT_MS = 1000;
@@ -593,12 +585,14 @@ async function handle(origin: string, message: unknown) {
     type?: string;
     bundle?: unknown;
     hash?: unknown;
+    key?: unknown;
     path?: unknown;
     apply?: unknown;
     current?: unknown;
     trust?: unknown;
     recheck?: unknown;
   };
+  if (typeof data?.key === "string" && SALT_RE.test(data.key)) key = data.key;
   const path = appPath(data?.path);
   // What a bundle is checked against: the parent's Trust, and nothing this origin stores, which is the app's to write. A
   // parent that sends none, or one with no identity, opens nothing stored: the bundle is checked as on a first install.

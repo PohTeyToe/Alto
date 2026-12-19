@@ -3,18 +3,16 @@
 // the network), so a copy whose worker or boot page is broken can still be removed: what it stores lives on this
 // origin, and only a page of this origin can erase it.
 //   page   -> parent  alto:ready, to any page around it
-//   parent -> page    alto:erase { id }   its own copy of `id` (the label says whose: erase-copy.ts copyOf)
+//   parent -> page    alto:erase { id, key? } its own copy of `id` (the label says whose: erase-copy.ts copyOf)
 //   page   -> parent  alto:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
-import { readFragment } from "../../dashboard/src/lib/fragment";
+import { SALT_RE } from "../../dashboard/src/lib/swbn/identity";
 import { originLabel } from "./config";
 import { copyOf, eraseCopy } from "./erase-copy";
 import { frameParent } from "./frame-policy";
 
 const label = originLabel(location.hostname);
-const key = readFragment(location.hash)?.k;
-if (location.hash) history.replaceState(history.state, "", `${location.pathname}${location.search}`);
 let busy = false;
 
 addEventListener("message", (event) => {
@@ -24,6 +22,8 @@ addEventListener("message", (event) => {
   const parent = frameParent(origin, window.parent === window.top);
   if ("refused" in parent) return reply({ type: "alto:error", message: parent.refused, code: "refused-parent" });
   const id = (event.data as { id?: unknown }).id;
+  const rawKey = (event.data as { key?: unknown }).key;
+  const key = typeof rawKey === "string" && SALT_RE.test(rawKey) ? rawKey : undefined;
   busy = true;
   void (async () => {
     if (typeof id !== "string" || !(await copyOf(label, id, origin, key).catch(() => undefined))) {

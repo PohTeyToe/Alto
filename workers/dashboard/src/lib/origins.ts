@@ -4,8 +4,8 @@
 // page: an app it installs runs on labelInSalted(its id, Alto's origin, this install's salt). The same app gets
 // another origin on each install, and only this Alto can tell which app an origin is.
 //
-// The salt never goes to an app's origin (AUI-874): a boot page's fragment (src/lib/fragment.ts) carries the app's key
-// from it (copyKey, swbn/identity.ts), which the app can read, and which tells it only how to compute its own label. The
+// The salt never goes to an app's origin (AUI-874): boot and erase messages carry the app's copy key (`key`, copyKey
+// in swbn/identity.ts), which tells the app only how to compute its own label. The
 // salt is kept in this Alto's IndexedDB ("meta"), and a copy on the keep origin (KEEP_LABEL), so an Alto that loses
 // its own storage but not its apps' finds its apps' data again. Salt secrecy is privacy only: what keeps an app from another's data is the boot page's parent check.
 //
@@ -21,9 +21,8 @@
 // checks that origin, and has no salt.
 import { updateApp, type InstalledApp } from "./apps";
 import { META, done, req, transaction } from "./db";
-import { SALT_RE, writeFragment } from "./fragment";
 import { toBase64Url } from "./swbn/keys";
-import { copyKey, labelIn, labelInSalted, takesSalt } from "./swbn/identity";
+import { copyKey, labelIn, labelInSalted, SALT_RE, takesSalt } from "./swbn/identity";
 import { sandboxOrigin } from "./sandbox";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { BOOT_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
@@ -156,14 +155,14 @@ async function keepSalt(value: string): Promise<string | undefined> {
 }
 
 /**
- * Where `app` boots, the one way there: placed first (placeApp), then its origin and its boot page's address (or
- * `path`'s, the erase page's), with the app's key from the salt (copyKey) in its fragment when it runs on a salted origin. Every boot of an installed app goes
- * through here: opening it (sandbox.ts launch), staging an update (updates.ts stage) and erasing its origin (sandbox.ts
- * eraseOrigin), so an app not opened since a cut boots on its new origin whichever comes first.
+ * Where `app` boots, the one way there: placed first (placeApp), then its origin, boot/erase page URL, and (for a
+ * salted origin) the app's copy key (`key`) to pass in boot/erase postMessage commands. Every boot of an installed app
+ * goes through here: opening it (sandbox.ts launch), staging an update (updates.ts stage) and erasing its origin
+ * (sandbox.ts eraseOrigin), so an app not opened since a cut boots on its new origin whichever comes first.
  */
-export async function bootTarget<T extends Placeable>(app: T, path = BOOT_PATH): Promise<{ app: T; origin: string; url: string }> {
+export async function bootTarget<T extends Placeable>(app: T, path = BOOT_PATH): Promise<{ app: T; origin: string; url: string; key?: string }> {
   const placed = await placeApp(app);
   const origin = sandboxOrigin(runsOn(placed));
-  const key = placed.runsOn && salts(placed) ? writeFragment({ k: await copyKeyFor(await getSalt(), placed.bundleId) }) : "";
-  return { app: placed, origin, url: `${origin}${path}${key}` };
+  const key = placed.runsOn && salts(placed) ? await copyKeyFor(await getSalt(), placed.bundleId) : undefined;
+  return { app: placed, origin, url: `${origin}${path}`, ...(key ? { key } : {}) };
 }

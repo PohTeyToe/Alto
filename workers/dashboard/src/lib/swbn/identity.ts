@@ -201,10 +201,11 @@ export async function copyKey(salt: string, id: string): Promise<string> {
 // The key is copyKey(salt, id), one per app: the salt never reaches an app's origin, and no app can work out another
 // app's chain. The JSON starts with "[\"appos:chained\"", so a salted label never equals a label of another kind.
 
-const CHAIN_RE = /^[A-Za-z0-9_-]{43}$/;
+/** A salt (32 random bytes), copy key (copyKey), or chain (chainOf): 43 base64url characters. */
+export const SALT_RE = /^[A-Za-z0-9_-]{43}$/;
 
 /** A chain (chainOf): 43 base64url characters. */
-export const isChain = (v: unknown): v is string => typeof v === "string" && CHAIN_RE.test(v);
+export const isChain = (v: unknown): v is string => typeof v === "string" && SALT_RE.test(v);
 
 /** The chain of an app's copy in the page `parent` (its origin), from the app's key there (copyKey). */
 export async function chainOf(parent: string, key: string): Promise<string> {

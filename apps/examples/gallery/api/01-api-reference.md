@@ -8,6 +8,7 @@ The iframe boundary is split into two distinct layers: the **Frame Protocol** (t
 
 | Surface | Scope | Status |
 |---|---|---|
+| [File format](#/file-format) | Signed Web Bundle (`.wbn` b2) byte layout, `integrity` and `signature` sections, verification, and range delivery | Documented |
 | [Frame Protocol](01-frame-protocol/01-frame-protocol-runtime.md) | App ↔ shell/host runtime contract: session handshake, reveal/lifecycle, navigation, telemetry, capabilities, and shell requests | Documented & verified |
 | [Web Sandbox Shim](02-web-sandbox-shim/01-web-shim-origins.md) | Web-platform sandbox implementation: per-app origins, `/__alto/*` endpoints, Service Worker, boot handshake, updates/erase, migrations, companion origins, and Safari storage shims | Documented & verified |
 | App SDK (`@alto-os/sdk`) | The `alto` API inside an app's iframe, plus Vite/Next.js/pack build tools (`packages/sdk/public-exports.json`) | Planned |

@@ -144,14 +144,14 @@ async function follow(id: string, from: string, to: string, proof: string | unde
     const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     // 2. Staged on the new DID's origin, which checks it again.
     const next = { ...app, bundleId: to, ...(await newPlacement({ bundleId: to, remote: undefined })) };
-    const { url } = await bootTarget(next);
+    const { url, key } = await bootTarget(next);
     const copy = bundle.slice(0);
-    await hiddenBootFrame(url, (post) => post({ type: "alto:stage", bundle: copy, apply: true, trust: {} }, [copy]), ["alto:staged"], { timeoutMs: 90_000 }).done;
+    await hiddenBootFrame(url, (post) => post({ type: "alto:stage", bundle: copy, apply: true, trust: {}, ...(key ? { key } : {}) }, [copy]), ["alto:staged"], { timeoutMs: 90_000 }).done;
     // 3. The data, from the old copy to the new one: copied, then checked there.
     const fromKey = salts(app) ? await copyKeyOf(from) : undefined;
     await hiddenBootFrame(
       url,
-      (post) => post({ type: "alto:carry", to, from, ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}) }),
+      (post) => post({ type: "alto:carry", to, from, ...(key ? { key } : {}), ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}) }),
       ["alto:carried"],
       { timeoutMs: 180_000 },
     ).done;

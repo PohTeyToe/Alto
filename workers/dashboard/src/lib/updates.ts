@@ -261,11 +261,11 @@ interface Staged {
 async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Promise<Staged> {
   const verified = await verifySigned(new Uint8Array(bundle));
   // The origin the app runs on now (placed first), with the salt it needs there (src/lib/origins.ts).
-  const { origin, url } = await bootTarget(app);
+  const { origin, url, key } = await bootTarget(app);
   const copy = bundle.slice(0);
   const answer = await hiddenBootFrame(
     url,
-    (post) => post({ type: "alto:stage", bundle: copy, apply, current: releaseOf(app), trust: sandboxTrust(app) }, [copy]),
+    (post) => post({ type: "alto:stage", bundle: copy, apply, current: releaseOf(app), trust: sandboxTrust(app), ...(key ? { key } : {}) }, [copy]),
     ["alto:staged"],
     {
       timeoutMs: STAGE_TIMEOUT_MS,
@@ -284,9 +284,9 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
  * alto.minimumBuild, and the build that ran under each number), not the shell. Rejects with the copy's reason.
  */
 export async function copyTakes(app: InstalledApp, bundle: ArrayBuffer): Promise<void> {
-  const { url } = await bootTarget(app);
+  const { url, key } = await bootTarget(app);
   const copy = bundle.slice(0);
-  await hiddenBootFrame(url, (post) => post({ type: "alto:stage", bundle: copy, apply: false, trust: sandboxTrust(app) }, [copy]), ["alto:staged"], {
+  await hiddenBootFrame(url, (post) => post({ type: "alto:stage", bundle: copy, apply: false, trust: sandboxTrust(app), ...(key ? { key } : {}) }, [copy]), ["alto:staged"], {
     timeoutMs: STAGE_TIMEOUT_MS,
     makeError: (code, message) => new UpdateError(code === "no-sandbox" ? "The app's sandbox did not answer." : message),
   }).done;

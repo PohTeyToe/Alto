@@ -159,10 +159,10 @@ function loadMarkdownPages(
 }
 
 const concepts = loadMarkdownPages(conceptSources, "./docs/", "concepts");
-export const CONCEPTS: DocPage[] = [...concepts.top, { ...FILE_FORMAT, section: "concepts", Page: FileFormat }, ...concepts.grouped];
+export const CONCEPTS: DocPage[] = [...concepts.top, ...concepts.grouped];
 
 const api = loadMarkdownPages(apiSources, "./api/", "api");
-export const API_DOCS: DocPage[] = [...api.top, ...api.grouped];
+export const API_DOCS: DocPage[] = [...api.top, { ...FILE_FORMAT, section: "api", Page: FileFormat }, ...api.grouped];
 
 export const DOCS: DocPage[] = [...CONCEPTS, ...API_DOCS];
 

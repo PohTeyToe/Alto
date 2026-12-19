@@ -2,9 +2,8 @@
 // (workers/sandbox/src/boot.ts): erase it, check or apply an update, and keep its salt. The sandbox
 // lets every page do these to its own copy, and only to its own (workers/sandbox/src/frame-policy.ts): the copy on the origin
 // made for this page's origin, and its salt when it brings one.
-import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid, takesSalt, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid, SALT_RE, takesSalt, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
-import { SALT_RE, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
 import { toBase64Url } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { bytesHash, innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
@@ -102,13 +101,12 @@ export async function copyOrigin(app: string | URL | { remote: string | URL }, o
 }
 
 /**
- * Where `id` runs for this page: its origin and its boot page's address. With a salt, the fragment carries the app's key
- * from it (copyKey), never the salt: the app can read its boot pages' addresses. A salted origin is one the app can
- * prove is its own (labelInChain).
+ * Where `id` runs for this page: its origin, its boot page's URL, and (with a salt) the app's copy key (`key`) to pass
+ * in boot/erase postMessage commands. A salted origin is one the app can prove is its own (labelInChain).
  */
-export async function copyOf(id: string, sandbox: string | undefined, salt: string | undefined): Promise<{ origin: string; boot: string }> {
+export async function copyOf(id: string, sandbox: string | undefined, salt: string | undefined): Promise<{ origin: string; boot: string; key?: string }> {
   const { origin, key } = await originOf(id, location.origin, sandbox, salt);
-  return { origin, boot: `${origin}${BOOT_PATH}${key ? writeFragment({ k: key }) : ""}` };
+  return { origin, boot: `${origin}${BOOT_PATH}`, ...(key ? { key } : {}) };
 }
 
 /**
@@ -185,8 +183,8 @@ const hiddenBoot = (url: string, start: (post: (msg: unknown, transfer?: Transfe
 
 /** Erases this page's copy of the app `id`: its data and the sandbox's stored bundle. */
 export async function eraseCopy(id: string, sandbox?: string, salt?: string): Promise<void> {
-  const { boot } = await copyOf(id, sandbox, checkSalt(salt));
-  await hiddenBoot(boot, (post) => post({ type: "alto:erase", id }), ["alto:erased"]);
+  const { boot, key } = await copyOf(id, sandbox, checkSalt(salt));
+  await hiddenBoot(boot, (post) => post({ type: "alto:erase", id, ...(key ? { key } : {}) }), ["alto:erased"]);
 }
 
 export interface KeepSaltOptions {
@@ -242,7 +240,7 @@ export interface StageOptions {
  * reason otherwise.
  */
 export async function stageBundle(id: string, bundle: ArrayBuffer, options: StageOptions = {}): Promise<{ version: string; build?: number; applied: boolean }> {
-  const { origin, boot } = await copyOf(id, options.sandbox, checkSalt(options.salt));
+  const { origin, boot, key } = await copyOf(id, options.sandbox, checkSalt(options.salt));
   const store = options.trustStore ?? browserTrustStore();
   const trust = await readTrust(store, origin);
   const copy = bundle.slice(0);
@@ -255,7 +253,7 @@ export async function stageBundle(id: string, bundle: ArrayBuffer, options: Stag
   const inner = innerBundle(new Uint8Array(bundle));
   const manifest = readManifest(inner);
   const release = { version: manifest.version ?? "0", ...(manifest.build !== undefined ? { build: manifest.build } : {}) };
-  const answer = await hiddenBoot(boot, (post) => post({ type: "alto:stage", bundle: copy, apply, trust, ...(current && { current }) }, [copy]), ["alto:staged"]);
+  const answer = await hiddenBoot(boot, (post) => post({ type: "alto:stage", bundle: copy, apply, trust, ...(key ? { key } : {}), ...(current && { current }) }, [copy]), ["alto:staged"]);
   // Only an update stored moves the record on: a build checked but not stored hasn't run. Its identity only as this
   // page's own read of the DID confirms it (confirmTrust).
   if (apply && answer.applied === true) {

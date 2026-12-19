@@ -10,7 +10,7 @@ Runs against `/__alto/boot.html` (never navigates and never registers the Servic
 
 | Message | Direction | Payload & Transferables | Description |
 |---|---|---|---|
-| `alto:stage` | `parent → boot` | `{ type, bundle: ArrayBuffer, apply: boolean, current?: { version: string, build?: number }, trust?: Trust }` (`[bundle]`) | Verifies a signed update bundle against the origin, DID keys, `current` (must be strictly newer), and the origin's build floor (`ran`). Stores the bundle only when `apply: true`. |
+| `alto:stage` | `parent → boot` | `{ type, bundle: ArrayBuffer, apply: boolean, key?: string, current?: { version: string, build?: number }, trust?: Trust }` (`[bundle]`) | Verifies a signed update bundle against the origin, DID keys, `current` (must be strictly newer), and the origin's build floor (`ran`). Stores the bundle only when `apply: true`. |
 | `alto:staged` | `boot → parent` | `{ type, hash: string, primaryPath: string, version: string, build?: number, identity: object, applied: boolean, bundleHash: string, trust?: Trust }` | Returned once verification (and optional storage) completes. |
 
 ## Erasing an app copy
@@ -19,7 +19,7 @@ Supported by both `/__alto/boot.html` and the standalone `/__alto/erase.html` (w
 
 | Message | Direction | Payload | Description |
 |---|---|---|---|
-| `alto:erase` | `parent → boot / erase` | `{ type, id: string }` | Verifies that this origin is the parent's copy of `id` (else `alto:error` with `code: "not-yours"`), then erases companion storage, IndexedDB, Cache Storage, OPFS, cookies, localStorage, and Service Worker (including `POST /__alto/clear`). |
+| `alto:erase` | `parent → boot / erase` | `{ type, id: string, key?: string }` | Verifies that this origin is the parent's copy of `id` (else `alto:error` with `code: "not-yours"`), then erases companion storage, IndexedDB, Cache Storage, OPFS, cookies, localStorage, and Service Worker (including `POST /__alto/clear`). |
 | `alto:erase-step` | `erase → parent` | `{ type, step: string }` | Progress notifications emitted by `/__alto/erase.html` as each erase stage runs, so a timed-out parent can report which step stalled. |
 | `alto:erased` | `boot / erase → parent` | `{ type }` | Copy has been erased completely. |
 
@@ -49,7 +49,7 @@ When a signed app migrates from an old DID (`from`) to a new DID (`to`), its san
 
 | Message | Direction | Payload | Description |
 |---|---|---|---|
-| `alto:carry` | `parent → new boot` | `{ type, to: string, from: string, fromKey?: string, proof?: string }` | Starts carrying storage from the parent's copy of `from` to this origin (`to`). |
+| `alto:carry` | `parent → new boot` | `{ type, to: string, from: string, key?: string, fromKey?: string, proof?: string }` | Starts carrying storage from the parent's copy of `from` to this origin (`to`). |
 | `alto:carried` | `new boot → parent` | `{ type, records: number, items: number, files: number }` | Copy and verification succeeded; counts reflect IndexedDB records, `localStorage` items, and OPFS files copied. Failures send `alto:error` with `code: "carry-refused"` (permanent) or `"carry-failed"` (retryable). |
 | `alto:carry-ready` | `old carry → new boot` | `{ type }` | Posted by `<oldOrigin>/__alto/carry.html` when ready. |
 | `alto:carry-out` | `new boot ↔ old carry` | Request: `{ type, from, to, toKey?, proof? }` / Reply: `{ type, data?: OriginData }` | Requests packed storage from the old origin (`data` is omitted if no app ever ran there). |
