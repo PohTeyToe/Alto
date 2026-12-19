@@ -149,7 +149,7 @@ export async function pushRoute(request: Request, path: string, user: string, en
   const inbox = exports.Inbox.getByName(user);
   if (path === "/push" && request.method === "GET") {
     // A bad key is the cloud's to fix: the grants still read, and the shell offers no device.
-    const key = await vapidKey(env.ALTO_VAPID_KEY || env.APPOS_VAPID_KEY)?.catch(() => {
+    const key = await vapidKey(env)?.catch(() => {
       log("push-error", { code: "bad-vapid-key" });
       return undefined;
     });

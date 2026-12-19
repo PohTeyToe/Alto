@@ -254,8 +254,15 @@ export interface VapidKey {
 
 let vapid: { secret: string; key: Promise<VapidKey> } | undefined;
 
-/** Alto's VAPID key from ALTO_VAPID_KEY; undefined when it isn't set. Rejects when it isn't a P-256 private JWK. */
-export function vapidKey(secret: string | undefined): Promise<VapidKey> | undefined {
+/**
+ * Alto's VAPID key from ALTO_VAPID_KEY, else APPOS_VAPID_KEY (its name before the Alto rename); undefined when neither
+ * is set. Rejects when it isn't a P-256 private JWK, and when both are set to different keys: devices subscribed under
+ * the old one, so a push signed with another would reach none of them.
+ */
+export function vapidKey(env: { ALTO_VAPID_KEY?: string; APPOS_VAPID_KEY?: string }): Promise<VapidKey> | undefined {
+  const { ALTO_VAPID_KEY: now, APPOS_VAPID_KEY: old } = env;
+  if (now && old && now !== old) return Promise.reject(new Error("ALTO_VAPID_KEY and APPOS_VAPID_KEY differ: set ALTO_VAPID_KEY to the same value"));
+  const secret = now || old;
   if (!secret) return undefined;
   if (vapid?.secret !== secret) {
     const key = (async () => {

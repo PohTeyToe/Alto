@@ -450,7 +450,7 @@ export class Inbox extends DurableObject<Env> {
     if (!devices.length) return;
     let key;
     try {
-      key = await vapidKey(this.env.ALTO_VAPID_KEY || this.env.APPOS_VAPID_KEY);
+      key = await vapidKey(this.env);
     } catch {
       log("push-error", { app: n.app, code: "bad-vapid-key" });
       return;

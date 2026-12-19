@@ -13,9 +13,14 @@ let cryptoKey: { secret: string; key: CryptoKey } | undefined;
 
 /**
  * The secret under its Alto name, else under APPOS_AI_KEYS_SECRET, its name before the Alto rename, while the same value
- * moves to the new name.
+ * moves to the new name. Both set to different values throws: everything is sealed under the old one, so taking the
+ * new would leave it unreadable and seal new values under another key.
  */
-export const aiKeysSecret = (env: { ALTO_AI_KEYS_SECRET?: string; APPOS_AI_KEYS_SECRET?: string }): string | undefined => env.ALTO_AI_KEYS_SECRET || env.APPOS_AI_KEYS_SECRET;
+export function aiKeysSecret(env: { ALTO_AI_KEYS_SECRET?: string; APPOS_AI_KEYS_SECRET?: string }): string | undefined {
+  const { ALTO_AI_KEYS_SECRET: now, APPOS_AI_KEYS_SECRET: old } = env;
+  if (now && old && now !== old) throw new Error("ALTO_AI_KEYS_SECRET and APPOS_AI_KEYS_SECRET differ: set ALTO_AI_KEYS_SECRET to the same value");
+  return now || old;
+}
 
 /** The AES-GCM key from the secret; throws if it is missing or malformed. */
 export function keysKey(secret: string | undefined): Promise<CryptoKey> {
