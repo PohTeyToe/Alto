@@ -1,6 +1,6 @@
-// Alto, the shell's mascot: a circle with the two dot eyes of its mark (public/icons/icon.svg), alive. The eyes follow
-// the pointer and blink now and then; reduced motion holds them still (styles.css .alto-face). Drawn in the ink and
-// the ground, so it reads on any wallpaper, light or dark.
+// Alto, the shell's mascot, and its mark (public/icons/icon.svg is this face, still; the PNGs beside it are drawn from
+// it), alive: a circle with two dot eyes. The eyes follow the pointer and blink now and then; reduced motion holds
+// them still (styles.css .alto-face). Drawn in the ink and the ground, so it reads on any wallpaper, light or dark.
 import { useEffect, useRef } from "react";
 import { watchPointer } from "./Critter";
 
