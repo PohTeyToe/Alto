@@ -34,6 +34,8 @@
   font-size: 14px;
   pointer-events: auto;
   animation: toast 250ms var(--kit-ease);
+  /* A swipe up takes it away (Toasts). */
+  touch-action: none;
 }
 .toast > .toast-close {
   margin-left: -7px;
@@ -43,13 +45,38 @@
   background: var(--kit-problem-ground);
   color: var(--kit-danger-ink);
 }
-/* A toast as a card, for one the person acts on: a picture, what happened over what it is about, and the way on as a
-   pill of its own ink. */
+/* A toast as a card, for one the person acts on: what happened over what it is about, a picture where it has one, and
+   the way on as a pill of its own ink. Its Dismiss is small, on its top right corner, under the pointer or the
+   keyboard's focus: a finger swipes the toast up instead (Toasts). */
 .toast.is-card {
+  position: relative;
   gap: 12px;
-  padding: 10px;
+  padding: 10px 10px 10px 14px;
   border-radius: 16px;
   text-align: left;
+}
+.toast.is-card > .toast-media {
+  margin-left: -4px;
+}
+.toast.is-card > .toast-close {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+  opacity: 0;
+  transition: opacity 80ms ease-out;
+}
+.toast.is-card:hover > .toast-close,
+.toast.is-card > .toast-close:focus-visible {
+  opacity: 1;
+}
+/* It keeps its place on the corner while it leaves with the toast. */
+.toast.is-card[data-leaving] > .toast-close {
+  opacity: 0;
 }
 .toast-media {
   display: grid;

@@ -42,7 +42,8 @@ export const SIGN_IN_SCRIPT = `${EXPLORE}members-only.js`;
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
- * A page with no shell behind it, drawn as the empty states are (explore/explore.css .ex-empty, the shell's
+ * The refusal as a page of its own, for where the landing page isn't what answers (dbat.ts's routes): the shell's own
+ * page loads get the landing page saying the same (worker.ts landingPage `refused`). Drawn as the empty states are (explore/explore.css .ex-empty, the shell's
  * .home-empty): in the middle, Alto's name, a line in the muted ink, and the ways on as outlined pills.
  */
 function page(status: number, body: string): Response {

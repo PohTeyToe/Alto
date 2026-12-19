@@ -508,14 +508,19 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
   const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
   const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
-  return withCookies((guest ? null : no) ?? (await appFile(request, env)), [...setCookies, ...broker]);
+  // A page that is refused is the landing page saying so, in the look of the rest (landingPage); a file is the refusal itself.
+  const answer = guest ? null : no;
+  const refusedPage = answer && isPageLoad(request) ? await landingPage(request, env, false, { status: answer.status, who: session?.user.email }) : answer;
+  return withCookies(refusedPage ?? (await appFile(request, env)), [...setCookies, ...broker]);
 }
 
 /**
  * The landing page's own page, from its build at /explore/ (explore/vite.config.ts), with its own files to preload.
  * `member`: signed in and let into Home, so its button opens Home (<html data-signed-in>, explore/Explore.tsx).
+ * `refused`: the page asked for is the shell's and this person may not have it: the landing page says Alto is private
+ * in its own look (<html data-refused>: empty signed out, else who has no access), with the refusal's status.
  */
-async function landingPage(request: Request, env: Env, member: boolean): Promise<Response> {
+async function landingPage(request: Request, env: Env, member: boolean, refused?: { status: number; who?: string | null }): Promise<Response> {
   const res = await env.ASSETS.fetch(new Request(new URL(EXPLORE, request.url)));
   if (!res.ok) return res;
   let html = await res.text();
@@ -523,10 +528,11 @@ async function landingPage(request: Request, env: Env, member: boolean): Promise
   const link = extractShellLinks(html, EXPLORE);
   if (link) headers.set("Link", link);
   if (member) html = html.replace("<html", "<html data-signed-in");
+  if (refused) html = html.replace("<html", `<html data-refused="${(refused.who ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}"`);
   // One page signed in, another signed out: no cache keeps either for the other.
   headers.delete("ETag");
   headers.set("Cache-Control", "private, no-cache");
-  return new Response(html, { status: 200, headers });
+  return new Response(html, { status: refused?.status ?? 200, headers });
 }
 
 /**

@@ -49,7 +49,6 @@ import {
 } from "../lib/files";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
-import { openSettings } from "../lib/sandbox";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { hover, press, unhover, unpress } from "../lib/opening";
@@ -75,30 +74,31 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 const DOCK_MAX = 7;
 /**
  * What the dock starts with, in this order: the App Store, and two of the store's apps, Browse and Alto examples.
- * Trash is after them, always: at the dock's end, past a line, and no drag moves it (it is not in the layout). Agents
- * starts among Home's; the shell's other icons are the library's (TUCKED).
+ * Trash is after them, always: at the dock's end, past a line, and no drag moves it (it is not in the layout): the
+ * dock is the one place it is, never among the library's icons. Agents starts among Home's. Developer and Settings
+ * have no icon on Home, in any view: Developer is Create's and Quick Open's, Settings is in the account's menu.
  */
 const DOCKED = [STORE_ID, "browse", "examples"];
 /**
- * What Home leaves to the library (the View menu's Library), whoever is signed in and wherever it runs: the Files app,
- * Developer and Settings. A place an older layout saved for one is not used. Each is also reached another way: Quick
- * Open, Settings in the account's menu, Files among a phone's pages.
+ * What Home leaves to the library (the View menu's Library), whoever is signed in and wherever it runs: the Files
+ * app. A place an older layout saved for it is not used. It is also among a phone's pages.
  */
-const TUCKED = new Set(["files", "developer", "settings"]);
+const TUCKED = new Set(["files"]);
 /**
  * Every icon of the shell's own, by its key: each keeps its saved place while it is hidden for now (Agents signed out,
  * the store's Files while the catalog loads, the App Store offline), so a drag meanwhile doesn't drop it (saveLayout).
  * DOCKED only says where some of them start.
  */
-const SHELL_KEYS = new Set([STORE_ID, "files", "developer", "agents", "settings", "browse", "examples"]);
+const SHELL_KEYS = new Set([STORE_ID, "files", "agents", "browse", "examples"]);
 /** The store's apps among them, by their DIDs: each is its copy here, or, for the store's members, the store's until the first click adds it. */
 const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
 /**
- * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies, Markdown, Frame and Draw): their folders
+ * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies and Draw): their folders
  * here are public, so they are for everyone, not only the App Store's members, and each entry is the catalog's. One is
  * there until the person has the app, which the first click adds, or removes the icon.
  */
 const starters = () => STARTERS.flatMap((raw) => catalogEntry(raw) ?? []);
+const STARTER_IDS = new Set(STARTERS.map((e) => e.id));
 
 /**
  * Where Home's icons (`keys`) go: as last saved, each in the grid or the dock. One never placed goes to the end of the
@@ -145,8 +145,8 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
  * Bots and those to come) in a bar where a phone has Search, and the dock under it (styles.css,
  * components/HomeNav.tsx). The dock starts with DOCKED: the App Store for its members (src/store), and the store's
  * Browse and Alto examples; and it ends with Trash, past a line, which no drag moves (it is not in the layout).
- * Agents (agent sessions, signed in) starts among Home's; the Files app, Developer (where drafts are until they are
- * added here) and Settings are the library's (TUCKED). A drag moves any other icon among the others, into the dock or
+ * Agents (agent sessions, signed in) starts among Home's; the Files app is the library's (TUCKED); Developer and
+ * Settings have no icon here. A drag moves any other icon among the others, into the dock or
  * out of it, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or a long press on the ground opens
  * Add's menu; on an app, the app's.
  */
@@ -169,12 +169,19 @@ export function Dashboard() {
   const { removing, failure: removeFailure } = useRemovals();
   const [relist, setRelist] = useState(0);
   /**
-   * What went wrong, as the kit's card toast (alto-ui/kit/toasts): Alto's mark, what happened over what it is about,
-   * and the way on, under the header.
+   * What went wrong, as the kit's card toast (alto-ui/kit/toasts): what happened over what it is about, and the way
+   * on, under the header. It has no picture: none says anything here. It goes by itself after a while, with a swipe
+   * up, or with its Dismiss.
    */
   const [error, setAlert] = useState<Toast | null>(null);
   const setError = (alert: { title: string; detail?: string; action?: Toast["action"] } | null) =>
-    setAlert(alert && { id: Date.now(), text: alert.title, problem: true, media: <img src="/icons/icon.svg" alt="" draggable={false} />, ...(alert.detail !== undefined && { detail: alert.detail }), ...(alert.action && { action: alert.action }) });
+    setAlert(alert && { id: Date.now(), text: alert.title, problem: true, detail: alert.detail ?? "", ...(alert.action && { action: alert.action }) });
+  // It goes by itself after a while.
+  useEffect(() => {
+    if (!error) return;
+    const gone = setTimeout(() => setAlert(null), 6000);
+    return () => clearTimeout(gone);
+  }, [error]);
   const [menu, setMenu] = useState<HomeMenu | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const add = useNewApp();
@@ -412,10 +419,8 @@ export function Dashboard() {
   else if (store && storeFiles) icons.set("files", { key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) });
   const filesIcon = icons.get("files");
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
-  icons.set("developer", { key: "developer", name: "Developer", icon: "/icons/developer.svg", appKey: "developer", open: () => navigate("/dev") });
   // Agent sessions (src/pages/Agents.tsx) are the cloud's: only signed in.
   if (account === "signed-in") icons.set("agents", { key: "agents", name: "Agents", icon: "/icons/agents.svg", appKey: "agents", open: () => navigate("/agents") });
-  icons.set("settings", { key: "settings", name: "Settings", icon: "/icons/settings.svg", appKey: "settings", open: () => openSettings() });
   icons.set("trash", { key: "trash", name: "Trash", icon: "/icons/trash.svg", appKey: "trash", open: () => setSheet({ kind: "trash" }) });
   // In the person's own order, or by name (the header's View menu): then a drag still moves an icon into the dock or
   // out of it, and one moved among the grid's others goes back to where its name puts it, their own order kept.
@@ -594,13 +599,14 @@ export function Dashboard() {
           // The sets that are on, as icons, one after the other: the library (every app of the person's: the ones on
           // Home, then the ones in the dock, then the ones Home leaves to it), the store's, Developer's.
           <div className="home-column">
-            <AppGrid items={[...(showLibrary ? [...iconsAt(layout.grid), ...iconsAt(layout.dock), ...iconsAt(["trash"]), ...iconsAt(tucked)] : []), ...inStore, ...inDeveloper]} className="library-grid" />
+            <AppGrid items={[...(showLibrary ? [...iconsAt(layout.grid), ...iconsAt(layout.dock), ...iconsAt(tucked)] : []), ...inStore, ...inDeveloper]} className="library-grid" />
           </div>
         )}
       </SkeletonReveal>
-      {/* With no apps, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets here, what makes one,
-          and the library, which has the dock's and what Home leaves to it. */}
-      {apps && !shown.length && !first.length && showAs !== "sets" && (
+      {/* With no apps of the person's own (the ones Home starts with don't count, added or not), as aiellie.apps' Apps
+          says it (apps/apps/src/apps.tsx .bare): how one gets here, what makes one, and the library, which has the
+          dock's and what Home leaves to it. It says an app file can be dropped here. */}
+      {apps && shown.every((a) => STARTER_IDS.has(a.bundleId)) && showAs !== "sets" && (
         <div className="home-empty">
           <p>Drop an app file here</p>
           <div>

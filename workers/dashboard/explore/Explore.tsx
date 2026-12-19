@@ -16,6 +16,16 @@ import { leave, signIn } from "../src/lib/sign-in";
 /** Signed in and let into Home (worker.ts landingPage sets <html data-signed-in>); never set by the dev server. */
 const member = document.documentElement.hasAttribute("data-signed-in");
 
+/**
+ * Set where Alto refused the page that was asked for (worker.ts landingPage sets <html data-refused>): "" signed out,
+ * else who is signed in and has no access. This page says so there, in its own look, in place of the shell.
+ */
+const refused = document.documentElement.dataset.refused;
+const REFUSED_AT = refused === undefined ? undefined : location.pathname;
+/** What is shown: one of the page's own pages, or that Alto is private. */
+type Shown = Page | "private";
+const shownAt = (): Shown => pageAt(location.pathname) ?? (location.pathname === REFUSED_AT ? "private" : "explore");
+
 /** Home. */
 const HOME = "/";
 
@@ -50,9 +60,9 @@ export function Explore() {
   const [demo, setDemo] = useState<{ slug: string }>();
   const [dark, setDark] = useState(() => theme() === "dark");
   // Which of the page's own pages this is (pages.ts): Explore, or what Library, Bots and Chats are before sign-in.
-  const [page, setPage] = useState<Page>(() => pageAt(location.pathname) ?? "explore");
+  const [page, setPage] = useState<Shown>(shownAt);
   useEffect(() => {
-    const back = () => setPage(pageAt(location.pathname) ?? "explore");
+    const back = () => setPage(shownAt());
     addEventListener("popstate", back);
     return () => removeEventListener("popstate", back);
   }, []);
@@ -144,6 +154,28 @@ export function Explore() {
       <main>
         {page === "explore" ? (
           <Apps t={t} open={open} onDetails={setDetail} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} />
+        ) : page === "private" ? (
+          // Alto is private for now: who may come in, and the ways on. Sign in comes back to the page that was asked for.
+          <section className="ex-empty" aria-labelledby="ex-empty-name">
+            <h1 id="ex-empty-name">Alto</h1>
+            <p>{refused ? t.noAccess.replace("{who}", refused) : t.privateText}</p>
+            <div>
+              <Button variant="outline" onClick={link("/explore", t.explore).onClick}>
+                {t.explore}
+              </Button>
+              {refused ? (
+                <form method="post" action="/api/auth/logout">
+                  <Button variant="outline" type="submit">
+                    {t.signOut}
+                  </Button>
+                </form>
+              ) : (
+                <Button variant="outline" onClick={() => signIn()}>
+                  {t.logIn}
+                </Button>
+              )}
+            </div>
+          </section>
         ) : (
           // Signed out there is nothing of the person's to show: the page's name, what will be here, and the ways on.
           <section key={page} className="ex-empty" aria-labelledby="ex-empty-name">
