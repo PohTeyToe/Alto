@@ -485,8 +485,8 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const read = request.method === "GET" || request.method === "HEAD";
   // / is Home, the shell: for someone signed out too, as a guest.
   const atHome = pathname === "/" && read && isPageLoad(request);
-  // /explore is the landing page, for everyone (Open Alto for someone Home lets in), with its pages for Library, Bots
-  // and Chats under it; /explore/ is where its files are.
+  // /explore is the landing page, for everyone (its Open Alto goes to Home for a member, and to sign-in for anyone
+  // else), with its pages for Library, Bots and Chats under it; /explore/ is where its files are.
   const atLanding = isLandingPage(pathname) && read && isPageLoad(request);
   if (!env.ALTO_MEMBERS_ONLY && !atLanding) return appFile(request, env);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {

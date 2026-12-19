@@ -16,11 +16,8 @@ import { leave, signIn } from "../src/lib/sign-in";
 /** Signed in and let into Home (worker.ts landingPage sets <html data-signed-in>); never set by the dev server. */
 const member = document.documentElement.hasAttribute("data-signed-in");
 
-/** Home, with what a signed-out link to it carried (/?install=…, sent here by worker.ts shellFile) but not a sign-in's error. */
-const query = new URLSearchParams(location.search);
-query.delete("error");
-query.delete("error_description");
-const HOME = `/${query.size ? `?${query}` : ""}`;
+/** Home. */
+const HOME = "/";
 
 /**
  * Home for a member, else sign-in, which comes back to Home. The sign-in drops a #fragment (a link's key), so it is
