@@ -153,16 +153,16 @@ async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ too
 /** The lane's event types this server streams, or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
 const typesOf = async (client: BoardClient, signal: AbortSignal) => (await servedBy(client, signal))?.types;
 
-/**
- * One write as the server's MCP tool (client.ts callToolsWith): its result (its structured content, else its text read
- * as JSON), any answer refusing it thrown as the board's Refused (the server did nothing), or "unserved" where the
- * server has no such tool or won't take the call this large.
- */
 /** A tool's `attach` caps as its server lists them (client.ts callToolsWith), or none: then no file goes as its argument. */
 export async function toolCaps(client: BoardClient, name: string): Promise<Caps | undefined> {
   return (await servedBy(client, new AbortController().signal))?.tools.get(name);
 }
 
+/**
+ * One write as the server's MCP tool (client.ts callToolsWith): its result (its structured content, else its text read
+ * as JSON), any answer refusing it thrown as the board's Refused (the server did nothing), or "unserved" where the
+ * server has no such tool or won't take the call this large.
+ */
 export async function callTool(client: BoardClient, name: string, args: Record<string, unknown>): Promise<unknown> {
   const signal = new AbortController().signal;
   if (!(await servedBy(client, signal))?.tools.has(name)) return "unserved";
