@@ -34,7 +34,7 @@
 //   app  -> host  anything else: onMessage
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { browserTrustStore, checkSalt, copyId, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, type TrustStore } from "./copies.ts";
-import { EMBED_CACHE_PREFIX, manifestKept, readEmbedCache, writeEmbedRecord, type EmbedCacheEntry } from "./embed-cache.ts";
+import { EMBED_CACHE_PREFIX, manifestKept, readEmbedCache, readEmbedKey, writeEmbedRecord, type EmbedCacheEntry } from "./embed-cache.ts";
 import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { verifyHead } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { sha256Hex, sha512Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
@@ -299,11 +299,11 @@ function setEmbedPrimaryPath(key: string, primaryPath: string | undefined) {
  * there costs the head's stream and then the whole bundle. A range read that works clears it; it never stands in the
  * way of the copy the sandbox already holds (an offline open).
  */
-const UNREAD_KEY = "appos:embed:v1:unread:"; // a stored key, as EMBED_CACHE_PREFIX: its "appos" stays
+const UNREAD_KEY = `${EMBED_CACHE_PREFIX}unread:`;
 const UNREAD_MS = 7 * 24 * 60 * 60 * 1000;
 function sandboxCantRead(origin: string): boolean {
   try {
-    const at = Number(localStorage.getItem(UNREAD_KEY + origin));
+    const at = Number(readEmbedKey(UNREAD_KEY + origin));
     const age = Date.now() - at;
     return at > 0 && age >= 0 && age < UNREAD_MS;
   } catch {
@@ -313,7 +313,10 @@ function sandboxCantRead(origin: string): boolean {
 function markUnread(origin: string, unread: boolean) {
   try {
     if (unread) localStorage.setItem(UNREAD_KEY + origin, String(Date.now()));
-    else localStorage.removeItem(UNREAD_KEY + origin);
+    else {
+      localStorage.removeItem(UNREAD_KEY + origin);
+      localStorage.removeItem(`appos:embed:v1:unread:${origin}`); // its name before the Alto rename (readEmbedKey)
+    }
   } catch {
     // Storage blocked: tried by range again next time.
   }

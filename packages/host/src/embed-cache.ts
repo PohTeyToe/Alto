@@ -6,8 +6,14 @@ import type { ManifestInfo } from "../../../workers/dashboard/src/lib/swbn/manif
 import type { Release } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 import { BUNDLE_HASH } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 
-/** Its "appos" is from before the Alto rename: sites' localStorage holds these entries, so it stays. */
-export const EMBED_CACHE_PREFIX = "appos:embed:v1:";
+export const EMBED_CACHE_PREFIX = "alto:embed:v1:";
+/** The prefix before the Alto rename (0.0.4 and older): its records are read when the new key has none, and written anew. */
+const OLD_PREFIX = "appos:embed:v1:";
+
+/** `key`'s value, else the value under its name before the Alto rename. */
+export function readEmbedKey(key: string): string | null {
+  return localStorage.getItem(key) ?? (key.startsWith(EMBED_CACHE_PREFIX) ? localStorage.getItem(OLD_PREFIX + key.slice(EMBED_CACHE_PREFIX.length)) : null);
+}
 
 export interface EmbedCacheEntry extends CachedBundleMeta {
   /** Primary document path once the sandbox has stored this build: lets repeat visits open directly and offline. */
@@ -23,7 +29,7 @@ export function manifestKept(permissions: ManifestInfo["permissions"] | undefine
 
 export function readEmbedCache(key: string): EmbedCacheEntry | undefined {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = readEmbedKey(key);
     if (!raw) return undefined;
     const c = JSON.parse(raw) as Partial<EmbedCacheEntry>;
     if (typeof c.did !== "string" || typeof c.hash !== "string" || !BUNDLE_HASH.test(c.hash) || !parseDid(c.did)) return undefined;
@@ -43,9 +49,13 @@ export function readEmbedCache(key: string): EmbedCacheEntry | undefined {
 
 export function writeEmbedRecord(key: string, entry: EmbedCacheEntry) {
   localStorage.setItem(key, JSON.stringify(entry));
+  if (key.startsWith(EMBED_CACHE_PREFIX)) localStorage.removeItem(OLD_PREFIX + key.slice(EMBED_CACHE_PREFIX.length));
 }
 
-/** The keys of this page's records. */
+/** The keys of this page's records, each under the new prefix (a record kept only under the old one included). */
 export function embedRecordKeys(): string[] {
-  return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => !!k?.startsWith(EMBED_CACHE_PREFIX));
+  const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+  const own = keys.filter((k): k is string => !!k?.startsWith(EMBED_CACHE_PREFIX));
+  const old = keys.filter((k): k is string => !!k?.startsWith(OLD_PREFIX)).map((k) => EMBED_CACHE_PREFIX + k.slice(OLD_PREFIX.length));
+  return [...new Set([...own, ...old])];
 }

@@ -5,8 +5,11 @@ time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths
 for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
 `/__appos/` paths; 0.0.2 renamed them.
 
-## 0.0.5 (unreleased)
+## 0.0.5
 
+- The embed's records in the page's localStorage are kept under `alto:embed:v1:` (were `appos:embed:v1:`, and
+  `appos:embed:v1:unread:` for hosts the sandbox couldn't read). A record under the old name is still read, and moves to
+  the new one when it is next written, so an embed seen by 0.0.4 or older doesn't boot cold.
 - Breaking for pages that pass `salt`: a salted copy's origin label hashes the tags `apps:copy-key`, `apps:chain` and
   `apps:chained` (were `appos:copy-key`, `appos:chain`, `appos:chained`), so each salted copy moves to a new origin and
   starts there with no data: this package doesn't carry a copy's data across. Copies made by 0.0.4 or older keep
