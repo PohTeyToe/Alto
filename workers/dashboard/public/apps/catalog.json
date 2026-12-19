@@ -43,6 +43,16 @@
       "bundle": "files/files.wbn"
     },
     {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:browse",
+      "name": "Browse",
+      "category": "system",
+      "description": "Your files on every host, as a file manager shows them: places in a sidebar, folders, search, Trash.",
+      "icon": "browse/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "browse/updates.json",
+      "bundle": "browse/browse.wbn"
+    },
+    {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:lightbox",
       "name": "Lightbox",
       "category": "create",
