@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at 8dfc56fe42e693f989a810acfb4f36392123e71c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at 57cf87985fc19a6341bcb386ffb96dfee38a51ba: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A workspace moved whole to another host (AUI-1092; apps/board/src/actor/workspace-move.ts is the workspace's side):
  *

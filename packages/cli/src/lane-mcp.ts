@@ -195,9 +195,10 @@ export async function callTool(client: BoardClient, name: string, args: Record<s
 
 /**
  * One call of a tool, without listing the server's tools first (client.ts callToolsWith `direct`: a hook's process makes
- * one or two calls and lists nothing). "unserved" where the server has no such tool (a build from before) or doesn't
- * serve MCP, and where the outcome is unknown (no answer, the board restarting: 5xx, 429): the call then goes the REST
- * way, which tries a write again until the board answers. A refusal is thrown as the board's Refused.
+ * one or two calls and lists nothing). "unserved" where the server is known not to serve it (no such tool, a build from
+ * before; no such method; 404, 405, 501): the tool never ran, and the call goes the REST way. "unanswered" where the
+ * outcome is unknown (no answer, the board restarting: 5xx, 429): it may have run, so a write is sent to the tool again
+ * with its same `once` key (client.ts BoardClient.hook), never the REST way. A refusal is thrown as the board's Refused.
  */
 export async function callDirect(client: BoardClient, name: string, args: Record<string, unknown>): Promise<unknown> {
   const body = request("tools/call", { name, arguments: args });
@@ -206,7 +207,7 @@ export async function callDirect(client: BoardClient, name: string, args: Record
     const response = await client.mcp(body, headersFor("tools/call", name));
     if (missing(response.status, "tools/call") || response.status >= 500 || response.status === 429) {
       await response.body?.cancel().catch(() => {});
-      return "unserved";
+      return missing(response.status, "tools/call") ? "unserved" : "unanswered";
     }
     for await (const m of messages(response)) {
       if (m.id !== body.id) continue;
@@ -220,9 +221,9 @@ export async function callDirect(client: BoardClient, name: string, args: Record
     }
   } catch (error) {
     if (error instanceof Refused || error instanceof SignedOut) throw error;
-    return "unserved";
+    return "unanswered";
   }
-  if (!result) return "unserved";
+  if (!result) return "unanswered";
   const text = (result.content as { type?: string; text?: string }[] | undefined)?.find((c) => c.type === "text")?.text ?? "";
   const json = (() => {
     try {
@@ -249,7 +250,8 @@ export async function readLane(client: BoardClient, from: number | "now", signal
   let first: LaneRead;
   try {
     const answer = await callDirect(client, "events", { from });
-    if (answer === "unserved") return "unserved";
+    // A read whose answer was lost is read again, the GET way.
+    if (answer === "unserved" || answer === "unanswered") return "unserved";
     first = answer as LaneRead;
   } catch (error) {
     if (error instanceof SignedOut) throw error;

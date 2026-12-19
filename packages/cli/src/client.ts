@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 8dfc56fe42e693f989a810acfb4f36392123e71c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 57cf87985fc19a6341bcb386ffb96dfee38a51ba: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -150,8 +150,11 @@ export type ToolCaller = {
   caps: (client: BoardClient, name: string) => Promise<{ files: number; bytes: number } | undefined>;
   /**
    * A tool called at once, without listing the server's tools first (a hook's process lists none: one call, not
-   * three): its result, its refusal thrown, or "unserved" where the server has no such tool. The hooks' board calls
-   * (`hook`), the agent's own (agent.*: toolOf) and the agent inbox go this way.
+   * three): its result, its refusal thrown, "unserved" where the server is known not to serve it (no such method or
+   * tool, a 404: the tool never ran), or "unanswered" where its outcome is unknown (no answer, a 5xx, a 429: it may have
+   * run). The hooks' board calls (`hook`), the agent's own (agent.*: toolOf) and the agent inbox go this way. A write
+   * goes the REST way only when it is "unserved", never when "unanswered": it is sent to the tool again, with the same
+   * `once` key, so a write whose answer was lost runs once (BoardClient.hook).
    */
   direct?: (client: BoardClient, name: string, args: Record<string, unknown>) => Promise<unknown>;
   /**
@@ -174,6 +177,8 @@ function toolOf(command: string, args: Record<string, unknown>): [string, Record
   if (AGENT_TOOLS.has(command)) return [command, args];
   return undefined;
 }
+/** The board's hook tools that write (apps/board/src/statewire/mcp.ts hookTools): each takes its `once` key. */
+const HOOK_WRITES = new Set(["hook.register", "hook.run", "hook.run.end", "hook.run.beat", "agent.inbox.handle"]);
 /** The protocol commands of an agent's own that are the board's tools as they are (its MCP server's agentTools). */
 const AGENT_TOOLS = new Set(["agent.register", "agent.update", "agent.beat", "agent.idle", "agent.gone"]);
 
@@ -545,18 +550,38 @@ export class BoardClient {
   protected async viaTool<R>(command: string, args: Record<string, unknown>, otherwise: () => Promise<R>, answer: (value: unknown) => R): Promise<R> {
     const tool = toolCaller && toolOf(command, args);
     if (!tool) return otherwise();
-    const value = AGENT_TOOLS.has(tool[0]) && toolCaller!.direct ? await toolCaller!.direct(this, tool[0], tool[1]) : await toolCaller!.call(this, tool[0], tool[1]);
+    const value = AGENT_TOOLS.has(tool[0]) && toolCaller!.direct ? await this.#directUntilAnswered(tool[0], tool[1]) : await toolCaller!.call(this, tool[0], tool[1]);
     return value === "unserved" ? otherwise() : answer(value);
+  }
+
+  /**
+   * A tool called at once (callToolsWith `direct`), sent again while its outcome is unknown, as #untilAnswered sends a
+   * REST write: for up to `retry.budgetMs`, never past retryWritesUntil's time, then WriteUnknown. Each try carries the
+   * same arguments, a write's `once` key among them, so the board does it once.
+   */
+  async #directUntilAnswered(name: string, args: Record<string, unknown>): Promise<unknown> {
+    const end = Math.min(Date.now() + this.retry.budgetMs, writesUntil);
+    for (let wait = 500; ; wait = Math.min(wait * 2, 8_000)) {
+      const value = await toolCaller!.direct!(this, name, args);
+      if (value !== "unanswered") return value;
+      if (Date.now() + wait > end) throw new WriteUnknown(new Error(`${name}: no answer`));
+      await this.retry.sleep(wait);
+    }
   }
 
   /**
    * One call a hook makes on the board (hooks.ts) as the board's tool `name` (its MCP server's hookTools), called at
    * once where the Alto CLI calls them (callToolsWith `direct`); else, or where the board has no such tool (a build
-   * from before), as `otherwise` makes it. The tool runs the routes `otherwise` calls, so both answer the same.
+   * from before), as `otherwise` makes it. The tool runs the routes `otherwise` calls, so both answer the same. A write
+   * (HOOK_WRITES) carries one `once` key for all its tries and goes `otherwise` only when the board doesn't serve the
+   * tool; one whose answer was lost is sent to the tool again (#directUntilAnswered), never written a second way.
    */
   async hook<T>(name: string, args: Record<string, unknown>, otherwise: () => Promise<T>): Promise<T> {
-    const value = toolCaller?.direct ? await toolCaller.direct(this, name, args) : "unserved";
-    return value === "unserved" ? otherwise() : (value as T);
+    if (!toolCaller?.direct) return otherwise();
+    // A write has one key for all its tries (HOOK_WRITES); a read whose answer was lost is read the REST way.
+    const write = HOOK_WRITES.has(name);
+    const value = write ? await this.#directUntilAnswered(name, { ...args, once: crypto.randomUUID() }) : await toolCaller.direct(this, name, args);
+    return value === "unserved" || value === "unanswered" ? otherwise() : (value as T);
   }
 
   /**
