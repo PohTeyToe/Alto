@@ -10013,7 +10013,14 @@ a.agents-row:hover {
 .about-sandbox + small {
   margin-top: 10px;
 }
-/* Developer's Code panel (.dev-code), which fills its place. */
+/* Developer's Code panel (.dev-code, DevWorkspace.tsx AppCode), in Developer's .dev, which fills its place. */
+.about-code > .dev {
+  height: 100%;
+}
+.about-code > .dev > * {
+  flex: 1;
+  min-width: 0;
+}
 .about-code .reveal-content {
   display: flex;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { SkeletonReveal } from "../components/SkeletonReveal";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
 import { ConfirmDialog } from "../components/HomeSheets";
@@ -690,9 +691,10 @@ const NO_FLUSH = { current: async () => {} };
 
 /**
  * An installed app's code: the files of the build it runs (its stored bundle, or the one its host serves, checked as
- * appBytes checks it), to read. They are its publisher's and as built; Fork to Drafts makes a copy to edit.
+ * appBytes checks it), to read. They are its publisher's and as built; Fork to Drafts makes a copy to edit. Developer
+ * shows it, and App info's Sandbox (AppInfo.tsx), which gives a `skeleton` to stand for it while the files are read.
  */
-export function AppCode({ app }: { app: InstalledApp }) {
+export function AppCode({ app, skeleton }: { app: InstalledApp; skeleton?: ReactNode }) {
   const [code, setCode] = useState<ReturnType<typeof buildFiles> | Error>();
   const build = app.bundleHash ?? app.hash;
   useEffect(() => {
@@ -710,7 +712,6 @@ export function AppCode({ app }: { app: InstalledApp }) {
     // The build it runs: an update is another.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.id, build]);
-  if (!code) return null;
   if (code instanceof Error) {
     return (
       <div className="dev-empty" role="alert">
@@ -719,7 +720,8 @@ export function AppCode({ app }: { app: InstalledApp }) {
       </div>
     );
   }
-  return <DevCode key={build} app={{ id: app.id, name: app.name, ...code }} flush={NO_FLUSH} onApp={() => {}} readOnly />;
+  const view = code && <DevCode key={build} app={{ id: app.id, name: app.name, ...code }} flush={NO_FLUSH} onApp={() => {}} readOnly />;
+  return skeleton === undefined ? (view ?? null) : <SkeletonReveal loading={!code} skeleton={skeleton}>{view}</SkeletonReveal>;
 }
 
 /**

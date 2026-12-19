@@ -4,7 +4,7 @@
 // a card lit by its own icon; its files, for an app the person keeps files in; its sandbox, the app itself to try
 // where it can run in one, and its code; and what is known of it, a fact a line. Then, where the app has them: what it
 // may use, where its builds come from, and what it offers agents.
-import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AppIcon } from "./AppIcon";
 import { IconButton } from "./Button";
 import { Icon } from "./Icon";
@@ -27,7 +27,7 @@ import { launch, sandboxOrigin } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { classesOf } from "../lib/picker";
 import { mayListFiles } from "../lib/files-app";
-import { appBytes, appFileText, appManifest } from "../lib/hosted";
+import { appFileText, appManifest } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
 import { holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
 import { runningApps } from "../lib/logs";
@@ -293,6 +293,9 @@ const SIDES: Record<Side, string> = { preview: "Preview", code: "Code" };
  * each. An app that can't run in one (sandboxed) has its code alone. Only the side that shows is there, once this
  * part of the page has come into sight: an app that runs out of sight would run for nothing.
  */
+/** Developer's view of an app's code, loaded with Developer's page the first time it is asked for. */
+const AppCode = lazy(() => import("../pages/DevWorkspace").then((m) => ({ default: m.AppCode })));
+
 function Sandbox({ app }: { app: InstalledApp }) {
   const part = useRef<HTMLElement>(null);
   const seen = useSeen(part);
@@ -305,7 +308,23 @@ function Sandbox({ app }: { app: InstalledApp }) {
     <section ref={part}>
       <h4>Sandbox</h4>
       <Tabs label="Sandbox" className="about-sides" items={sides.map((value) => ({ value, label: SIDES[value] }))} value={side} onChange={setSide}>
-        {side === "preview" ? <Try app={app} seen={seen} /> : seen && <Source app={app} />}
+        {side === "preview" ? (
+          <Try app={app} seen={seen} />
+        ) : (
+          seen && (
+            <>
+              {/* Developer's view of an app's code (DevWorkspace.tsx AppCode), to read; it comes the first time it is asked for. As Developer's page holds it (.dev), where its styles are. */}
+              <div className="about-sandbox about-code">
+                <div className="dev">
+                  <Suspense fallback={<PageSkeleton />}>
+                    <AppCode app={app} skeleton={<PageSkeleton />} />
+                  </Suspense>
+                </div>
+              </div>
+              <small>The files of the build {app.name} runs, as its publisher built them.</small>
+            </>
+          )
+        )}
       </Tabs>
     </section>
   );
@@ -359,57 +378,6 @@ function Try({ app, seen }: { app: InstalledApp; seen: boolean }) {
         </SkeletonReveal>
       </div>
       <small>A copy of {app.name} to try. What you do in it stays on this device, in none of your files.</small>
-    </>
-  );
-}
-
-type CodeView = ComponentType<{ app: { id: string; name: string; files: Record<string, string>; assets: Record<string, Uint8Array> }; flush: { current: () => Promise<void> }; onApp: () => void; readOnly: true }>;
-/** Nothing is typed, so there is nothing to save. */
-const NO_FLUSH = { current: async () => {} };
-
-/**
- * The app's code: the files of the build it runs, as its publisher built them, a tree of them beside the one open.
- * Developer's own Code panel (DevWorkspace.tsx DevCode), to read; it comes with the files, the first time they are
- * asked for.
- */
-function Source({ app }: { app: InstalledApp }) {
-  const [code, setCode] = useState<{ View: CodeView; files: Record<string, string>; assets: Record<string, Uint8Array> } | Error>();
-  const build = app.bundleHash ?? app.hash;
-  useEffect(() => {
-    let stale = false;
-    setCode(undefined);
-    void Promise.all([appBytes(app), import("../lib/dev-apps"), import("../pages/DevWorkspace")])
-      .then(([bytes, { buildFiles }, { DevCode }]) => ({ View: DevCode as CodeView, ...buildFiles(new Uint8Array(bytes)) }))
-      .then(
-        (read) => !stale && setCode(read),
-        (e: unknown) => !stale && setCode(e instanceof Error ? e : new Error(String(e))),
-      );
-    return () => {
-      stale = true;
-    };
-    // The build it runs: an update is another.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [app.id, build]);
-  if (code instanceof Error) {
-    return (
-      <p className="about-problem" role="alert">
-        Its files couldn't be read: {code.message}
-      </p>
-    );
-  }
-  return (
-    <>
-      <div className="about-sandbox about-code">
-        <SkeletonReveal loading={!code} skeleton={<PageSkeleton />}>
-          {/* As Developer's page holds it (.dev), where its styles are. */}
-          {code && (
-            <div className="dev">
-              <code.View key={build} app={{ id: app.id, name: app.name, files: code.files, assets: code.assets }} flush={NO_FLUSH} onApp={() => {}} readOnly />
-            </div>
-          )}
-        </SkeletonReveal>
-      </div>
-      <small>The files of the build {app.name} runs, as its publisher built them.</small>
     </>
   );
 }
