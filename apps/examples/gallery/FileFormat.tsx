@@ -170,19 +170,19 @@ payload = "appos-bundle-integrity\\n" || build_hash
     id: "responses",
     name: "responses",
     size: "streamed / ranged",
-    subtitle: "startup files → /__alto/startup → rest",
+    subtitle: "startup files first → rest",
     zone: "body",
     tone: "body",
     role: "Body · Per-file verified",
     hashedBy: "integrity.responses[i]",
     summary:
-      "Back-to-back CBOR [headers, body] exchanges. Writers place /, manifest.webmanifest, and startup JS/CSS first, followed by an empty /__alto/startup marker so a cold open prefetches startup files in one stream and reads the rest on demand by HTTP Range.",
+      "Back-to-back CBOR [headers, body] exchanges. As a writer optimization, packers place /, manifest.webmanifest, and startup JS/CSS at the front so a cold open navigates as soon as the head and manifest verify while the Service Worker streams the full compressed bundle to EOF in the background.",
     wire: `responses = [ * response ]
 response  = [
   headers: bstr,  ; CBOR map { bstr => bstr }, includes ":status"
   body:    bstr   ; raw file bytes
 ]
-; Layout order: /index.html → manifest → startup → /__alto/startup → rest`,
+; Recommended writer order: /index.html → manifest → startup assets → rest`,
     checks: [
       "Each response's exact raw bytes are hashed with SHA-256 and checked against integrity.responses[i] before a single byte is served.",
       "File headers (Content-Type, CSP, etc.) come strictly from the signed response, never the hosting server.",
@@ -216,8 +216,7 @@ const SAMPLE_RESPONSES = [
   { path: "/", tag: "startup", note: "HTML + manifest link" },
   { path: "/manifest.webmanifest", tag: "startup", note: "alto.did & permissions" },
   { path: "/assets/app.js", tag: "startup", note: "bundled entry" },
-  { path: "/__alto/startup", tag: "marker", note: "end of initial stream" },
-  { path: "/assets/lazy.wasm", tag: "range", note: "fetched on demand" },
+  { path: "/assets/lazy.wasm", tag: "range", note: "streamed in background" },
 ] as const;
 
 export default function FileFormat() {
@@ -299,9 +298,9 @@ export default function FileFormat() {
       </p>
       <p>
         Each file is hashed whole regardless of size; readers fetch large files once, verify the digest, and then serve
-        byte ranges locally (e.g., Code's disk image read 1 MiB at a time). Writers place the primary document and
-        manifest first, then startup assets, followed by an empty <code>/__alto/startup</code> marker so cold opens
-        stream everything needed for first paint in one request.
+        byte ranges locally (e.g., Code's disk image read 1 MiB at a time). As a layout optimization, writers place the
+        primary document, manifest, and startup assets first so cold opens paint as soon as those bytes arrive on the
+        compressed stream.
       </p>
 
       <h2>The signature section</h2>
@@ -343,9 +342,10 @@ export default function FileFormat() {
       <h2>Delivery &amp; authoring</h2>
       <p>
         A <code>.wbn</code> works offline as a single file or online from any host supporting HTTP Range requests and{" "}
-        <code>Access-Control-Allow-Origin: *</code>. Cold opens stream one <code>GET</code> through{" "}
-        <code>/__alto/startup</code> and fetch remaining files by range; warm opens re-read only the head and missing
-        files. Hosts without Range support fall back to a single whole download.
+        <code>Access-Control-Allow-Origin: *</code>. Cold opens verify the head and manifest, navigate immediately, and
+        hand the live compressed <code>GET</code> stream to the Service Worker, which serves requested files as bytes
+        arrive and caches the whole bundle to EOF in the background; warm opens and updates re-read only the head and
+        missing files. Hosts without Range support fall back to a single whole download.
       </p>
       <p>
         <code>alto pack</code> writes an unsigned bundle, <code>alto sign</code> signs it locally, and Mint signs with

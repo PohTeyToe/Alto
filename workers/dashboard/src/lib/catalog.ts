@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import type { AppSummary } from "./apps";
 import { useAccount } from "./cloud";
 import { openApp } from "./files";
-import { appBytes, installFrom, installHosted, loadingSeed, servedFrom } from "./hosted";
+import { appBytes, installFrom, installHosted, servedFrom } from "./hosted";
 import { getSalt } from "./origins";
 import { prioritizeApp } from "./pwa";
 import { DEV_ORIGINS } from "./remote-apps";
@@ -192,13 +192,7 @@ export async function openStoreApp(c: CatalogApp): Promise<string> {
   try {
     const app = await storeApp(c);
     const id = await openApp(app.id);
-    // The picker may stay open. Give an immediate file open priority until it appears, or up to
-    // one second after its startup bytes arrive, then let the worker finish caching offline files.
-    if (isStartId(id)) {
-      const loading = loadingSeed(app.bundleHash);
-      if (loading) void loading.then(() => setTimeout(resume, 1000));
-      else resume();
-    }
+    if (isStartId(id)) resume();
     if (app.bundleId !== c.id) cancelBoot();
     return id;
   } catch (e) {

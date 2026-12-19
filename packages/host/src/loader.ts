@@ -20,7 +20,7 @@
 //   boot -> host  alto:ready
 //   host -> boot  alto:prepare { did }   a first visit's early boot page, while the bundle still streams: the DID read starts
 //   host -> boot  alto:remote { url, start }   an app from a URL (`bundle: { remote }`)
-//   host -> boot  alto:load-range { url, did, hash, seed, trust, recheck?, path? }   a signed bundle at a URL, read by range
+//   host -> boot  alto:load-range { url, did, hash, trust, recheck?, path? }   a signed bundle at a URL, read by range
 //                 on alto:error with no code (the sandbox couldn't read the URL): alto:open, then the whole bundle, as below
 //   host -> boot  alto:open { hash, bundleHash, trust, recheck?, path? }   the origin may hold it already (that build)
 //   boot -> host  alto:need-bundle
@@ -36,10 +36,9 @@ import { asTrust, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from
 import { browserTrustStore, checkSalt, copyId, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, type TrustStore } from "./copies.ts";
 import { EMBED_CACHE_PREFIX, manifestKept, readEmbedCache, writeEmbedRecord, type EmbedCacheEntry } from "./embed-cache.ts";
 import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
-import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
+import { verifyHead } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { sha256Hex, sha512Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
-import { BUNDLES_ORIGIN } from "../../../workers/dashboard/src/lib/bundle-url.ts";
 import { readBundleAt, type BundleAt } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import { type Release } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
@@ -244,10 +243,8 @@ function remoteApp(src: RemoteSrc): RemoteApp {
 /** A signed bundle at a URL, read by range (readBundleAt): what the sandbox is sent instead of its bytes. */
 interface RangedBundle extends Omit<LoadedBundle, "bytes" | "hash"> {
   url: string;
-  /** SHA-512 of its .wbn, hex: the build the sandbox is pinned to. */
+  /** SHA-256 of its .wbn integrity (build hash), hex: the build the sandbox is pinned to. */
   build: string;
-  /** What this page read past the head, for the sandbox to start from. */
-  seed: KeptPart[];
 }
 
 /**
@@ -354,7 +351,7 @@ async function openBundle(
     };
     // Sent whole: opened by the hash the sandbox stored it under (alto:open), pinned to its build. No bytes to send if
     // it no longer holds it.
-    return cached.stored ? { ...app, bytes: new ArrayBuffer(0), hash: cached.stored } : { ...app, url: url.href, seed: [] };
+    return cached.stored ? { ...app, bytes: new ArrayBuffer(0), hash: cached.stored } : { ...app, url: url.href };
   };
   if (sandboxCantRead(url.origin)) {
     // Whole, as the sandbox couldn't read it; unreachable, the stored copy all the same.
@@ -394,18 +391,9 @@ async function ranged(read: BundleAt): Promise<RangedBundle> {
     throw new EmbedError("bad-signature", `The bundle's signature does not check out: ${(e as Error).message}`);
   }
   if (!parseDid(read.did)) throw new EmbedError("bad-identity", `"${read.did}" is not a DID Alto runs (did:key, did:web, did:plc).`);
-  // For third-party hosts, leave the head out of the seed so the sandbox reads it itself and proves CORS before
-  // committing to range reads. Our own public bundle CDN always allows cross-origin reads, so skip that extra RTT.
-  const keepHead = new URL(read.url).origin === BUNDLES_ORIGIN;
-  const headEnd = read.head.block.length;
   return {
     url: read.url,
     build: read.hash,
-    seed: keepHead
-      ? read.parts
-      : read.parts.flatMap((p) =>
-          p.start >= headEnd ? [p] : p.start + p.bytes.length > headEnd ? [{ start: headEnd, bytes: p.bytes.subarray(headEnd - p.start) }] : [],
-        ),
     id: read.did,
     signed: true,
     name: read.name ?? "This app",
@@ -617,12 +605,8 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       frame.post({ type: "alto:open", hash: bundle.hash, bundleHash: bundle.build, ...trusted(), ...keyed(), ...rechecked(), ...landing() });
       return;
     }
-    // As Alto opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
-    const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
-    frame.post(
-      { type: "alto:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, seed, trust, ...keyed(), ...rechecked(), ...landing() },
-      seed.map((p) => p.bytes),
-    );
+    // As Alto opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read.
+    frame.post({ type: "alto:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, trust, ...keyed(), ...rechecked(), ...landing() });
   };
 
   const frame = createSandboxFrame(iframe, {

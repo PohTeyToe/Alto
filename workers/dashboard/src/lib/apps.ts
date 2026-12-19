@@ -11,7 +11,7 @@ import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { tabMemo } from "./tab-memo";
-import { appBytes, appManifest, installFrom, type StoredRanges } from "./hosted";
+import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
 
@@ -86,8 +86,8 @@ export interface InstalledApp {
   heritage?: Heritage[];
   /** OS updates for this app (src/lib/updates.ts). */
   updates?: UpdateState;
-  /** A whole update or just its startup ranges. Blobs keep listApps from copying the ranges on every read. */
-  pendingBundle?: ArrayBuffer | StoredRanges;
+  /** A whole update queued for the next launch. Hosted updates store only `updates.pending` metadata. */
+  pendingBundle?: ArrayBuffer;
   /**
    * An app from a URL (src/lib/remote.ts): `bundleId` is the URL, `bundle`
    * is empty, and the sandbox serves the URL's server. No signature, no
@@ -163,9 +163,9 @@ export interface UpdateState {
   channel?: string;
   /** A feed URL typed in App info ("Custom feed URL…"); wins over `channel`. */
   customFeed?: string;
-  /** An offered build. A startup set too large for the sandbox handoff needs an explicit install. */
-  available?: UpdateEntry & { oversized?: boolean };
-  /** A verified update. Hosted builds also keep their URL for the files outside pendingBundle. */
+  /** An offered build. */
+  available?: UpdateEntry;
+  /** A verified update queued for the next launch. Hosted builds keep their URL (`src`). */
   pending?: { version: string; build?: number; hash: string; src?: string };
   /** The last update that was applied. */
   updated?: { from?: string; fromBuild?: number; version: string; build?: number; at: number };

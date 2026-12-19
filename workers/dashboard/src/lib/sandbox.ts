@@ -2,7 +2,7 @@ import { getApp, listApps, onAppsChanged, sandboxTrust, updateApp, type Installe
 import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, uploadedBuild, warmBackend } from "./backend";
-import { appHash, hasSeed, isHosted, prefetchColdSeed, readHosted, saveHosted, takeSeed } from "./hosted";
+import { appHash, isHosted, readHosted, saveHosted } from "./hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "./swbn/digest";
 import {
@@ -841,29 +841,13 @@ export function launch(
   let verifyKeys = false;
   let bootKey: string | undefined;
   const keyed = () => (bootKey ? { key: bootKey } : {});
-  interface ColdSeed {
-    done?: { start: number; bytes: ArrayBuffer }[];
-    abort: AbortController;
-  }
-  let coldSeed: ColdSeed | undefined;
   // Every boot starts hidden: a reboot (a gone build, revoked keys, a direct open with nothing stored) hides a frame
   // that showed.
   const boot = (recheck = false, bootUrl?: string) => {
     hide();
     verifyKeys = recheck;
-    coldSeed?.abort.abort();
-    coldSeed = undefined;
     frame.clear();
     path = "boot-cached";
-    // On a cold hosted open with no existing Store seed, stream the bundle's startup bytes (and inject local React via
-    // supplyReact) on the shell's preconnected CDN socket in parallel with boot.html.
-    if (app.bundleUrl && !app.sandbox && !hasSeed(app.bundleHash)) {
-      const entry: ColdSeed = { abort: new AbortController() };
-      void prefetchColdSeed(app.bundleUrl, entry.abort.signal).then((parts) => {
-        entry.done = parts;
-      });
-      coldSeed = entry;
-    }
     if (bootUrl) {
       frame.openBoot(bootUrl);
       return;
@@ -894,33 +878,19 @@ export function launch(
       frame.post({ type: "alto:remote", url: app.remote.url, start: app.remote.start, path: startPath });
     } else if (app.bundleUrl) {
       // An app its host serves (src/lib/hosted.ts): the boot page reads its head (streamed when cold), checks it like an install,
-      // and the service worker serves the rest. Pinned to its build (`hash`) unless it follows its URL.
+      // and the service worker streams and serves the rest. Pinned to its build (`hash`) unless it follows its URL.
       path = "boot-range";
       const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};
-      // What the shell read as it added the app (or finished streaming while boot.html loaded): the sandbox starts from it.
-      let seed = await takeSeed(app.bundleHash);
-      if (disposed || gen !== bootGen) return;
-      // The shell's stream is used only if it has finished: else boot.html reads the startup bytes itself, at once.
-      // Waiting for the stream cost a slow connection up to its whole length (review 776).
-      if (coldSeed) {
-        seed ??= coldSeed.done;
-        coldSeed.abort.abort();
-        coldSeed = undefined;
-      }
-      frame.post(
-        {
-          type: "alto:load-range",
-          url: app.bundleUrl,
-          did: app.bundleId,
-          ...pin,
-          ...(seed && { seed }),
-          ...keyed(),
-          path: startPath,
-          ...(verifyKeys ? { recheck: true } : {}),
-          trust: sandboxTrust(app),
-        },
-        seed?.map((p) => p.bytes) ?? [],
-      );
+      frame.post({
+        type: "alto:load-range",
+        url: app.bundleUrl,
+        did: app.bundleId,
+        ...pin,
+        ...keyed(),
+        path: startPath,
+        ...(verifyKeys ? { recheck: true } : {}),
+        trust: sandboxTrust(app),
+      });
     } else {
       // `bundleHash` pins the build: `hash` is only the label the origin keeps it under, which the app's code can write.
       const bundleHash = await appHash(app);
@@ -1608,8 +1578,6 @@ export function launch(
     unseen(new CloudError("closed", "The app closed before it showed."));
     mine.delete(iframe);
     if (!mine.size && appFrames.get(app.id) === mine) appFrames.delete(app.id);
-    coldSeed?.abort.abort();
-    coldSeed = undefined;
     abort.abort();
     stopChecking?.();
     unmark();

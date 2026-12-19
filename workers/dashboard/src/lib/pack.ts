@@ -1,6 +1,6 @@
 import { findManifestAt, manifestPaths, readBootManifest } from "./swbn/boot-manifest.ts";
 import { equal } from "./swbn/digest.ts";
-import { pathOfUrl, readWbn, STARTUP_MARKER, wbnText } from "./swbn/wbn.ts";
+import { pathOfUrl, readWbn, wbnText } from "./swbn/wbn.ts";
 import { writeAppBundle, type Exchange } from "./swbn/sections.ts";
 import { platformFields, withPlatformFields } from "./swbn/platform-key.ts";
 
@@ -90,9 +90,7 @@ function startupOrder(index: PackFile, hint?: PackFile) {
     try {
       const resolved = new URL(url, "https://bundle.invalid/");
       if (resolved.origin !== "https://bundle.invalid") continue;
-      // Put the dashboard's reusable React file last in the startup group.
-      // A hit can stop the GET here. A miss keeps reading the same stream.
-      order.set(resolved.pathname, /^\/assets\/alto-react-[0-9a-f]{64}\.js$/.test(resolved.pathname) ? 4 : 2);
+      order.set(resolved.pathname, 2);
     } catch { /* An invalid URL has no effect on packing. */ }
   }
   if (hint) {
@@ -106,9 +104,8 @@ function startupOrder(index: PackFile, hint?: PackFile) {
 /**
  * Builds an Alto bundle (swbn/sections.ts): a .wbn whose integrity section hashes each file, unsigned. `/index.html`
  * is also served at `/`, the primary URL, and `/a/index.html` at `/a`. Declaration files (.d.ts, .d.ts.map) stay out,
- * but for TypeScript's standard library. The entry page and manifest come first, so the first read of the bundle holds
- * them with its head. A Vite build also tells the packer which chunks it needs to start (STARTUP_MARKER after them).
- * A big file is hashed whole like any other: a reader downloads it whole.
+ * but for TypeScript's standard library. The entry page, manifest, and startup chunks are placed first so a streaming
+ * reader gets first-paint files at the start of the bundle.
  */
 export function packFiles(files: PackFile[]): Uint8Array {
   const exchanges: Exchange[] = [];
@@ -117,7 +114,7 @@ export function packFiles(files: PackFile[]): Uint8Array {
   return writeAppBundle(exchanges, "/");
 }
 
-/** Adds the files in packing order, with the startup marker and directory aliases. */
+/** Adds the files in packing order, with directory aliases. */
 function layout(files: PackFile[], add: (url: string, headers: Record<string, string>, body: Uint8Array | string) => void) {
   const sorted = files
     .map((f) => ({ ...f, path: normalizePath(f.path) }))
@@ -128,15 +125,9 @@ function layout(files: PackFile[], add: (url: string, headers: Record<string, st
   const hint = sorted.find((f) => f.path === STARTUP_INPUT);
   const order = startupOrder(index, hint);
   // Stable within a group, with the path order above as tie breaker.
-  sorted.sort((a, b) => (order.get(a.path) ?? 5) - (order.get(b.path) ?? 5));
-  let marked = false;
+  sorted.sort((a, b) => (order.get(a.path) ?? 4) - (order.get(b.path) ?? 4));
   for (const file of sorted) {
     if (file === hint) continue;
-    // Without a build graph, keep the broad prefetch used by previous readers.
-    if (hint && !marked && !order.has(file.path)) {
-      add(STARTUP_MARKER, { "content-type": "application/octet-stream" }, new Uint8Array());
-      marked = true;
-    }
     const headers = { "content-type": mimeFor(file.path) };
     add(file.path, headers, file.body);
     if (file.path.endsWith("/index.html")) {
@@ -165,33 +156,34 @@ export function buildRewriter(wbn: Uint8Array): ((build: number) => Uint8Array) 
 
 /**
  * A function that packs `wbn` again with its manifest as `edit` makes it (withBuild's build, a fork's identity:
- * src/lib/fork.ts), every other file as it was. Only for a bundle packFiles wrote, checked by packing it again to the
- * same bytes; undefined for any other, or one without a manifest.
+ * src/lib/fork.ts), every other file and response order preserved. Checked by repacking to the same bytes; undefined
+ * for any other bundle or one without a manifest.
  */
 export function manifestRewriter(wbn: Uint8Array): ((edit: (manifest: Record<string, unknown>) => Record<string, unknown>) => Uint8Array) | undefined {
   const wbnRead = readWbn(wbn);
-  const { primary, byPath } = wbnRead;
+  const { primary } = wbnRead;
   const found = findManifestAt(wbnText(wbnRead), primary ?? "/");
   if (!found) return undefined;
-  const files = packedFiles(wbnRead);
-  // The Vite hint is a build input only. Recover its file set from the original packing boundary.
-  const marker = byPath.get(STARTUP_MARKER);
-  if (marker) {
-    const startup = files.filter((f) => byPath.get(f.path)!.offset < marker.offset).map((f) => f.path.slice(1));
-    files.push({ path: STARTUP_INPUT, body: JSON.stringify(startup) });
-  }
-  if (!equal(packFiles(files), wbn)) return undefined;
+  const exchanges = [...wbnRead.responses].sort((a, b) => a.offset - b.offset);
+  const toExchange = (body?: Uint8Array): Exchange[] =>
+    exchanges.map((r) => ({
+      url: r.url,
+      status: r.status,
+      headers: r.headers,
+      body: body && r.path === found.path ? body : r.body,
+    }));
+  if (!equal(writeAppBundle(toExchange(), primary ?? "/"), wbn)) return undefined;
   return (edit) => {
-    const body = `${JSON.stringify(edit(found.manifest as Record<string, unknown>), null, 2)}\n`;
-    return packFiles(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)));
+    const body = new TextEncoder().encode(`${JSON.stringify(edit(found.manifest as Record<string, unknown>), null, 2)}\n`);
+    return writeAppBundle(toExchange(body), primary ?? "/");
   };
 }
 
-/** The files packFiles was given for a .wbn it wrote: its responses but the startup marker and directory aliases. */
+/** The files packFiles was given for a .wbn it wrote: its responses minus reserved sandbox paths and directory aliases. */
 export function packedFiles({ responses, byPath }: Pick<ReturnType<typeof readWbn>, "responses" | "byPath">): PackFile[] {
   const alias = (path: string) => path === "/" || byPath.has(`${path}/index.html`);
   return responses
-    .filter((r) => r.status === 200 && r.path !== STARTUP_MARKER && !alias(r.path))
+    .filter((r) => r.status === 200 && !r.path.startsWith("/__alto/") && !alias(r.path))
     .map((r) => ({ path: r.path, body: r.body }));
 }
 

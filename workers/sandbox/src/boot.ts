@@ -27,7 +27,7 @@ import {
 import { asRelease, ranAfter, ranRefuses, withFloor, type RanBuilds, type Release } from "../../dashboard/src/lib/swbn/release";
 import { keepFloor } from "./floor";
 import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
-import { HEAD_READ, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, seedParts, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { HEAD_READ, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, type DetachedStream, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScripts } from "./range";
@@ -67,19 +67,16 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     own origin, https (or http on localhost or 127.0.0.1), and this
 //                     origin's label labelIn(url, parent). Whoever controls that
 //                     URL controls the app. alto:open finds it again by hash.
-//   parent -> boot    alto:load-range { url, hash?, path? }
-//                     a signed bundle at `url`, on any host that answers Range
-//                     requests (workers/dashboard/src/lib/swbn/range.ts): its head is read fresh and
-//                     checked like alto:load (signatures over its build hash,
+//   parent -> boot    alto:load-range { url, did?, hash?, key?, trust?, recheck?, path? }
+//                     a signed bundle at `url`, on any host that answers GET / Range
+//                     requests (workers/dashboard/src/lib/swbn/range.ts): its head and manifest are read
+//                     and checked like alto:load (signatures over its build hash,
 //                     alto.did, label, no older release than ran here,
-//                     the DID's keys), then the service worker serves each file
-//                     by a range read checked against the head's hashes. An unchanged
-//                     head, or a host that can't be reached, opens the stored one.
-//                     `hash` pins the build (its build hash): another is
-//                     refused, and the one stored from the same URL opens with
-//                     no read at all. `seed` ([{ start, bytes }]) is what the
-//                     shell read of it as it added the app: reads it holds are
-//                     answered from it, and checked all the same.
+//                     the DID's keys), then the open GET stream is handed off to the service worker
+//                     (alto:stream-range) which streams every file to EOF into Cache Storage while
+//                     answering requests as bytes arrive. An unchanged head, or a host that can't be
+//                     reached, opens the stored copy. `hash` pins the build (its build hash): another
+//                     is refused, and the one stored from the same URL opens with no read at all.
 //   parent -> boot    alto:erase { id }          erases the parent's copy of `id` (its DID, or URL): the origin,
 //                     whole (erase.ts), what the sandbox kept there too
 //   boot   -> parent  alto:erased
@@ -158,9 +155,9 @@ interface Loaded {
   trust?: Trust;
 }
 
-interface WarmHandoff {
-  bundle: RangeBundle;
+interface StreamHandoff {
   parts: KeptPart[];
+  detached?: DetachedStream;
 }
 
 function bindingDelta(origin: string, known?: OriginBinding): OriginBinding {
@@ -179,11 +176,23 @@ function appliedBinding(origin: string, known?: OriginBinding): OriginBinding {
   };
 }
 
-async function warmServiceWorker(reg: ServiceWorkerRegistration, hash: string, warm: WarmHandoff): Promise<void> {
+async function handoffStream(reg: ServiceWorkerRegistration, hash: string, handoff: StreamHandoff): Promise<void> {
   const sw = reg.active;
-  if (sw && warm.parts.length > 0) {
-    const ok = await new Promise<boolean>((resolve) => {
+  if (!sw) {
+    void handoff.detached?.stream.cancel().catch(() => {});
+    return;
+  }
+  const send = (msg: Record<string, unknown>, transfer: Transferable[]) =>
+    new Promise<boolean>((resolve, reject) => {
       const { port1, port2 } = new MessageChannel();
+      try {
+        sw.postMessage(msg, [port2, ...transfer]);
+      } catch (error) {
+        port1.close();
+        port2.close();
+        reject(error);
+        return;
+      }
       const timer = setTimeout(() => {
         port1.close();
         resolve(false);
@@ -193,11 +202,23 @@ async function warmServiceWorker(reg: ServiceWorkerRegistration, hash: string, w
         port1.close();
         resolve(e.data === true);
       };
-      sw.postMessage({ type: "alto:warm-range", hash, parts: warm.parts }, [port2]);
     });
-    if (ok) return;
+  const { parts, detached } = handoff;
+  if (detached) {
+    try {
+      await send(
+        { type: "alto:stream-range", hash, parts, stream: detached.stream, offset: detached.offset, leftover: detached.leftover },
+        [detached.stream],
+      );
+      return;
+    } catch {
+      // Browsers without transferable ReadableStream (Firefox): cancel ours and let the service worker open its own GET.
+      void detached.stream.cancel().catch(() => {});
+      await send({ type: "alto:stream-range", hash, parts, fetch: true }, []);
+      return;
+    }
   }
-  await warm.bundle.storePrefetched(cacheStorageBytes());
+  if (parts.length > 0) await send({ type: "alto:stream-range", hash, parts }, []);
 }
 
 /**
@@ -212,7 +233,7 @@ async function navigate(
   loaded: Loaded,
   path: string | undefined,
   known?: OriginBinding,
-  warm?: WarmHandoff,
+  handoff?: StreamHandoff,
   head?: RangeHead,
 ) {
   const delta = bindingDelta(origin, known);
@@ -222,17 +243,23 @@ async function navigate(
         // (inject.ts). It has no key: on a salted origin it serves the app this page checked (writeBinding).
         openStore().then((db) => writeBinding(db, delta).finally(() => db.close()))
       : Promise.resolve();
-  const [, reg] = await Promise.all([writeMeta, workerReady(), pageLoaded]);
-  const taken = new Promise<void>((r) => {
-    loadedTaken = r;
-    setTimeout(r, LOADED_WAIT_MS);
-  });
-  reply(origin, { type: "alto:loaded", ...loaded });
-  await Promise.all([taken, warm ? warmServiceWorker(reg, loaded.hash, warm) : undefined]);
-  // Only local requests: the service worker answers each from what it keeps.
-  if (head) await primeScripts(head).catch(() => {});
-  markFrame(origin);
-  location.replace(checkedOpen(loaded, path ?? loaded.primaryPath));
+  let handedOff = false;
+  try {
+    const [, reg] = await Promise.all([writeMeta, workerReady(), pageLoaded]);
+    const taken = new Promise<void>((r) => {
+      loadedTaken = r;
+      setTimeout(r, LOADED_WAIT_MS);
+    });
+    reply(origin, { type: "alto:loaded", ...loaded });
+    handedOff = true;
+    await Promise.all([taken, handoff ? handoffStream(reg, loaded.hash, handoff) : undefined]);
+    // Only local requests: the service worker answers each from what it keeps.
+    if (head) await primeScripts(head).catch(() => {});
+    markFrame(origin);
+    location.replace(checkedOpen(loaded, path ?? loaded.primaryPath));
+  } finally {
+    if (!handedOff) void handoff?.detached?.stream.cancel().catch(() => {});
+  }
 }
 
 /**
@@ -437,28 +464,25 @@ async function verifyWholeSigned(
   return { head, bundle, verified };
 }
 /**
- * Loads the signed bundle at `raw` by range reads (alto:load-range). Returns
- * what alto:loaded says.
+ * Loads the signed bundle at `raw` (alto:load-range). Returns what alto:loaded says, plus any live GET stream and
+ * already-read parts to hand off to the service worker.
  */
 async function loadRange(
   raw: unknown,
   pinned: string | undefined,
-  seed: unknown,
   didHint: unknown,
   trust: Trust | undefined,
   forceRecheck: boolean,
   origin: string,
-): Promise<{ loaded: Loaded; known: OriginBinding; warm?: WarmHandoff; head?: RangeHead }> {
+): Promise<{ loaded: Loaded; known: OriginBinding; handoff?: StreamHandoff; head?: RangeHead }> {
   const url = checkedBundleUrl(raw);
   // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
   const pin = typeof pinned === "string" && BUNDLE_HASH.test(pinned) ? pinned : undefined;
   // Start registering the service worker in parallel while boot.ts reads and verifies directly (connect-src 'self' https:).
   // navigate() awaits workerReady() before navigating to the app.
   workerReady().catch(() => {});
-  // Bytes the shell read already, when it just added the app: checked like any read, never trusted for being handed over.
-  const seeded = seedParts(seed);
   const http = new HttpRangeSource(url);
-  const source = new KeptSource(http, seeded);
+  const source = new KeptSource(http);
   const previous = trust?.identity;
   // First-ever open on this origin (no parent trust): start the bundle stream and publisher DID lookup immediately so
   // they overlap with creating/opening IndexedDB below.
@@ -467,10 +491,8 @@ async function loadRange(
   if (!previous) {
     earlyHinted = preparedFor(didHint) ?? prefetchDid(didHint);
     prepared = undefined;
-    if (seeded.length === 0) {
-      earlyStart = http.start();
-      earlyStart.catch(() => {});
-    }
+    earlyStart = http.start();
+    earlyStart.catch(() => {});
   }
   const db = await openStore().catch((error) => {
     http.stop();
@@ -504,19 +526,19 @@ async function loadRange(
       if (done) return done;
     }
     say("Checking signature…");
-    // Stream the bundle on a cold open without a seed. Otherwise we likely only need the head.
+    // Stream the bundle on a cold open. Otherwise we likely only need the head.
     // Fetch the publisher's DID document from the parent's hint in parallel (verified against the signed head).
     const cold = !kept || (pin !== undefined && kept.bundleHash !== pin);
     const hint = cold ? didHint : undefined;
     const hinted = earlyHinted ?? preparedFor(hint) ?? prefetchDid(hint);
     prepared = undefined;
-    // An update, from a host that answers BatchRead: its head by range, then the files this origin lacks of it in one
-    // compressed request (AUI-913). Otherwise a cold open streams the bundle, as on a first open.
+    // An update, from a host that answers BatchRead: its head by range, then the service worker fetches missing files
+    // via compressed BatchRead without re-downloading cached files. Otherwise a cold open streams the bundle whole.
     const batch = stored && !earlyStart ? bundleBatch(url) : undefined;
     let head;
     try {
       if (earlyStart) await earlyStart;
-      else if (cold && seeded.length === 0 && !batch) await http.start();
+      else if (cold && !batch) await http.start();
       head = await readHead(source, batch && stored ? Math.min(HEAD_READ, stored.block.length * 2) : HEAD_READ);
     } catch (error) {
       // Offline, or the host is down: the copy this origin checked last still opens. A bad bundle doesn't.
@@ -530,27 +552,23 @@ async function loadRange(
       if (done) return done;
     }
     await labelFor(head.signed.did);
-    // On a missing or wrong hint, resolve the actual publisher alongside the file reads.
+    // On a missing or wrong hint, resolve the actual publisher alongside the manifest read.
     const fetcher = head.signed.did === hint ? hinted : prefetchDid(head.signed.did);
-    const bundle = new RangeBundle(source, head, cacheStorageBytes(), batch);
-    // Verify the app's startup files in memory; the active service worker warms its own memo and writes Cache Storage in
-    // the background, from the parts read here. Files a batch read are kept here, as no part holds them.
-    // A streamed bundle is read straight through, kept files too: one compressed response costs less than raw ranges
-    // for the gaps between the files this origin lacks (AUI-798).
-    await bundle.prefetch({ skipCachePut: !batch, fromCache: !http.streaming });
+    const bundle = new RangeBundle(source, head);
+    // Read only the primary HTML and manifest here; navigate immediately while the service worker streams the rest.
     const manifest = bootManifestInfo(await rangeManifest(bundle));
-    http.stop();
     const verified = await verifyRangeHead(head, manifest, { fetcher });
     const release = verified.release;
     await keepFloor((f) => raiseFloor(db, f), verified.identity, release);
     ran = withFloor(ran, verified.identity.floor);
     checkRan(ran, release, verified.bundleHash);
     await storeVerified(db, ran, verified, hash, url, bindingDelta(origin, known));
+    const detached = await http.detach();
     const loaded = { hash, primaryPath: head.list.primary, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
     return {
       loaded: { ...loaded, ...(trust ? { trust: nextTrust(verified.identity, release) } : {}) },
       known: appliedBinding(origin, known),
-      warm: { bundle, parts: source.parts },
+      handoff: { parts: source.parts, detached },
       head,
     };
   } finally {
@@ -696,16 +714,15 @@ async function handle(origin: string, message: unknown) {
   if (data?.type === "alto:load-range") {
     busy = true;
     try {
-      const { loaded, known, warm, head } = await loadRange(
+      const { loaded, known, handoff, head } = await loadRange(
         (data as { url?: unknown }).url,
         (data as { hash?: unknown }).hash as string | undefined,
-        (data as { seed?: unknown }).seed,
         (data as { did?: unknown }).did,
         trust,
         forceRecheck,
         origin,
       );
-      await navigate(origin, loaded, path, known, warm, head);
+      await navigate(origin, loaded, path, known, handoff, head);
     } catch (error) {
       fail(origin, error);
     }

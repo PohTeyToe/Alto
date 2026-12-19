@@ -5,6 +5,11 @@ time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths
 for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
 `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.4
+
+- `alto:load-range` no longer sends pre-seeded `seed` byte slices from the host. The host reads only the bundle's head,
+  manifest, name, and icon; the sandbox streams the full compressed bundle to EOF in its Service Worker.
+
 ## 0.0.3
 
 - A salted copy's key goes to the boot page in its message (`key` on `alto:load`, `alto:open`, `alto:load-range`,

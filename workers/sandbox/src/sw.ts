@@ -22,7 +22,7 @@ import {
 } from "./store";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
-import { BundleRangeError, HttpRangeSource, NULL_BODY, parseHead, RangeBundle, rangeHash, rangeManifest, seedParts, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
+import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, parseHead, RangeBundle, rangeHash, rangeManifest, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { platformFields } from "../../dashboard/src/lib/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
@@ -933,7 +933,17 @@ async function keepCompanionPages(): Promise<void> {
 const allowed = new Map<string, string>();
 
 self.addEventListener("message", (event) => {
-  const data = event.data as { type?: unknown; nonce?: unknown; bundleHash?: unknown; hash?: unknown; parts?: unknown } | null;
+  const data = event.data as {
+    type?: unknown;
+    nonce?: unknown;
+    bundleHash?: unknown;
+    hash?: unknown;
+    parts?: unknown;
+    stream?: unknown;
+    offset?: unknown;
+    leftover?: unknown;
+    fetch?: unknown;
+  } | null;
   // The carry page (carry.ts): how many other pages of this origin are open, the app's own or a boot page about to run
   // it. While any is, the app could write what a carry would leave behind.
   if (!APP_ORIGIN && data?.type === "alto:open-pages") {
@@ -947,31 +957,44 @@ self.addEventListener("message", (event) => {
     );
     return;
   }
-  if (!APP_ORIGIN && data?.type === "alto:warm-range" && typeof data.hash === "string") {
+  if (!APP_ORIGIN && data?.type === "alto:stream-range" && typeof data.hash === "string") {
     if (!(event.source && "type" in event.source && event.source.type === "window")) return;
     const hash = data.hash;
-    const parts = seedParts(data.parts);
+    const parts = keptParts(data.parts);
+    const stream = data.stream instanceof ReadableStream ? (data.stream as ReadableStream<Uint8Array>) : undefined;
+    const offset = typeof data.offset === "number" && Number.isSafeInteger(data.offset) && data.offset >= 0 ? data.offset : 0;
+    const leftover = data.leftover instanceof Uint8Array ? data.leftover : undefined;
+    const fetchStream = data.fetch === true;
     const port = event.ports[0];
     event.waitUntil(
       (async () => {
+        let streaming: Promise<void> | undefined;
         try {
           const database = await getDb();
           const meta = await servedMeta(database, true);
           if (meta.range?.hash !== hash) {
+            void stream?.cancel().catch(() => {});
             port?.postMessage(false);
             return;
           }
           // A new build the boot page just stored: read again, so the scripts it puts in are this build's (primeScripts).
-          const bundle = await rangeApp(database, ranged?.hash !== hash, meta);
+          const bundle = await rangeApp(database, true, meta);
           if (!bundle || ranged?.hash !== hash) {
+            void stream?.cancel().catch(() => {});
             port?.postMessage(false);
             return;
           }
           const persist = await bundle.warmFromParts(parts);
+          if (stream) {
+            streaming = bundle.streamInBackground({ stream, offset, leftover, parts });
+          } else if (fetchStream && meta.range?.url) {
+            streaming = bundle.streamInBackground({ url: checkedBundleUrl(meta.range.url), parts });
+          }
           void routesOf(database).catch(() => {});
           port?.postMessage(true);
-          await persist();
+          await Promise.all([persist(), streaming]);
         } catch {
+          if (!streaming) void stream?.cancel().catch(() => {});
           port?.postMessage(false);
         }
       })(),

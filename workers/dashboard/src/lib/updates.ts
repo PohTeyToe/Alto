@@ -17,9 +17,9 @@
 //   ask             show "Update available" in App info and a badge;
 //   off             never check (a manual check still offers it).
 // Automatic checks never replace a running frontend or backend. Hosted
-// updates keep the verified startup ranges, other updates keep the whole bundle.
-// Recheck at activation, once no other pane or tab is running the app.
-// Explicit installs and "Update to join" still switch builds immediately.
+// updates record only the verified pending release metadata; other updates keep
+// the whole bundle. Recheck at activation, once no other pane or tab is running
+// the app. Explicit installs and "Update to join" still switch builds immediately.
 //
 // A build whose alto.network lists a host the installed one doesn't is never installed on its own, whichever way it
 // came (a feed, a host's file, the cloud's build): it is held (UpdateState.held) and Alto asks as the app next opens,
@@ -43,7 +43,7 @@ import {
 import { runningApps } from "./logs";
 import { CloudError, latestCloudBundleOrThrow, signedInFetch } from "./cloud";
 import { bundleUrl } from "./bundle-url";
-import { appHash, appManifest, isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredRanges } from "./hosted";
+import { appHash, appManifest, isHosted, readHosted, saveHosted, servedFrom } from "./hosted";
 import { addedHosts, hostsText } from "./swbn/network";
 import { askNetworkUpdate } from "./network-question";
 import { shownName } from "./shown-name";
@@ -338,14 +338,12 @@ async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuf
 
 /** A late feed answer must never undo a channel change, manual install, or newer queued build. */
 async function queueUpdate(app: InstalledApp, pending: NonNullable<UpdateState["pending"]>, pendingBundle: InstalledApp["pendingBundle"]): Promise<CheckResult> {
-  // A build too large to stage can still be installed explicitly.
-  const available = pending.src && !pendingBundle ? { ...pending, src: pending.src, oversized: true } : undefined;
-  await updateApp(app.id, { pendingBundle, updates: { pending: available ? undefined : pending, available, lastError: undefined } }, {
+  await updateApp(app.id, { pendingBundle, updates: { pending, available: undefined, lastError: undefined } }, {
     notify: true,
     when: (fresh) => fresh.hash === app.hash && fresh.bundleId === app.bundleId && feedUrl(fresh) === feedUrl(app) &&
       updateMode(fresh) === "auto" && (!fresh.updates?.pending || compareReleases(fresh.updates.pending, pending) < 0),
   });
-  return { status: available ? "available" : "ready", version: pending.version, build: pending.build };
+  return { status: "ready", version: pending.version, build: pending.build };
 }
 
 /** Verify now. Only an explicit install or a launch without a running copy may swap the active build. */
@@ -367,22 +365,14 @@ async function apply(app: InstalledApp, entry: UpdateEntry, defer = false): Prom
 }
 
 /**
- * Check the startup ranges now, again from storage at activation and independently in the sandbox.
+ * Verify the signed head now; when deferred, store only the pending release metadata and apply on next launch.
  */
-async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean, stored?: StoredRanges): Promise<CheckResult | undefined> {
-  const read = await readHosted(entry.src, app.bundleId, { trust: sandboxTrust(app), defer, stored });
+async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean): Promise<CheckResult | undefined> {
+  const read = await readHosted(entry.src, app.bundleId, { trust: sandboxTrust(app) });
   const got = releaseOf(read.manifest);
   checkUpdate({ did: read.did, hash: read.hash, release: got, network: read.manifest.network, signed: read.head.signed }, app, { from: "feed", src: entry.src }, entry);
   if (defer) {
-    const pending = { ...got, src: entry.src, hash: read.hash };
-    const ranges = storeRanges(read.parts);
-    try {
-      return await queueUpdate(app, pending, ranges);
-    } catch (error) {
-      // Some private WebKit stores reject Blobs. Retry the same bounded ranges as bytes, with the same write guard.
-      if (!ranges || !(error instanceof DOMException) || (error.name !== "UnknownError" && error.name !== "DataCloneError")) throw error;
-      return queueUpdate(app, pending, read.parts.map(({ start, bytes }) => ({ start, bytes: bytes.slice() })));
-    }
+    return queueUpdate(app, { ...got, src: entry.src, hash: read.hash }, undefined);
   }
   await saveHosted(read, app.source ?? { kind: "url", value: entry.src }, { updating: app });
   return { status: "updated", version: got.version, build: got.build };
@@ -515,10 +505,6 @@ export function checkForUpdate(id: string, { manual = false, install = false } =
       const held = heldFor(app);
       if (held && !held.allowed && held.from === "feed" && compareReleases(held, best) === 0 && (best.hash ? best.hash === held.hash : best.src === held.src)) {
         return { status: "held", version: held.version, build: held.build, hosts: held.hosts };
-      }
-      const offered = app.updates?.available;
-      if (offered?.oversized && offered.src === best.src && (!best.hash || offered.hash === best.hash) && compareReleases(offered, best) === 0) {
-        return { status: "available", version: best.version, build: best.build };
       }
       if (install) return await apply(app, best);
       if (mode !== "auto") {
@@ -765,9 +751,11 @@ function applyPending(id: string, action: "launch" | "explicit" = "explicit"): P
       const bundle = fresh.pendingBundle;
       if (pending.src) {
         const entry = { ...pending, src: pending.src };
-        if (!bundle && action !== "launch") return await apply(fresh, entry);
-        if (!Array.isArray(bundle) || !servedFrom(entry.src)) throw new UpdateError("The downloaded update couldn't be used. Check for updates again.");
-        const moved = await moveHosted(fresh, entry, false, bundle);
+        if (!servedFrom(entry.src)) {
+          if (action !== "launch") return await apply(fresh, entry);
+          throw new UpdateError("The downloaded update couldn't be used. Check for updates again.");
+        }
+        const moved = await moveHosted(fresh, entry, false);
         if (!moved) throw new UpdateError("The downloaded update couldn't be used. Check for updates again.");
         return moved;
       }

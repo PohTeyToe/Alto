@@ -476,11 +476,6 @@ code {
   background: var(--surface);
   white-space: nowrap;
 }
-.wbn-file-pill.kind-marker code {
-  border-style: dashed;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
-}
 .wbn-file-pill.kind-range code {
   color: var(--muted);
 }

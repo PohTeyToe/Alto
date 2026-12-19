@@ -14,7 +14,7 @@ import { FormatError, parseSignedBundle, verifySignatures, type SignedBundle } f
 import { decodeResponse } from "./sections.ts";
 import { bootManifestInfo, findManifestAsync, type ManifestJson } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
-import { pathOfUrl, STARTUP_MARKER } from "./wbn.ts";
+import { pathOfUrl } from "./wbn.ts";
 
 /** The first read of a bundle: enough for the head of most apps. */
 export const HEAD_READ = 64 * 1024;
@@ -40,7 +40,6 @@ interface FileList {
   version: string;
   build?: number;
   primary: string;
-  startupEnd?: number;
   files: Map<string, FileEntry>;
 }
 
@@ -148,20 +147,32 @@ export class KeptSource implements RangeSource {
   }
 }
 
+/** A live GET stream detached from HttpRangeSource for handoff to the service worker. */
+export interface DetachedStream {
+  stream: ReadableStream<Uint8Array>;
+  /** Byte offset in the bundle where `leftover` (or the next chunk of `stream`) begins. */
+  offset: number;
+  leftover: Uint8Array;
+}
+
 /** The start of an ordinary GET. Offsets count bytes after the browser's HTTP decompression. */
 class Download {
+  readonly #body: ReadableStream<Uint8Array>;
   readonly #reader: ReadableStreamDefaultReader<Uint8Array>;
   #left: Uint8Array = new Uint8Array();
   #pending = Promise.resolve<Uint8Array>(this.#left);
   #next = 0;
+  #done = false;
+  #detached = false;
 
   constructor(body: ReadableStream<Uint8Array>) {
+    this.#body = body;
     this.#reader = body.getReader();
   }
 
   /** Reserve consecutive reads in order. Leave gaps and unbounded reads to HTTP Range. */
   read(start: number, end: number): Promise<Uint8Array> | undefined {
-    if (start !== this.#next || end - start > MAX_HEAD) return;
+    if (this.#detached || start !== this.#next || end - start > MAX_HEAD) return;
     this.#next = end;
     this.#pending = this.#pending.then(() => this.#take(end - start));
     return this.#pending;
@@ -173,7 +184,10 @@ class Download {
     while (at < length) {
       if (!this.#left.length) {
         const { done, value } = await this.#reader.read();
-        if (done) return bytes.slice(0, at);
+        if (done) {
+          this.#done = true;
+          return bytes.slice(0, at);
+        }
         this.#left = value;
       }
       const take = Math.min(this.#left.length, length - at);
@@ -184,8 +198,23 @@ class Download {
     return bytes;
   }
 
+  /** Releases the reader lock without cancelling so the service worker can drain the rest of the response. */
+  async detach(): Promise<DetachedStream | undefined> {
+    if (this.#detached) return undefined;
+    this.#detached = true;
+    await this.#pending.catch(() => {});
+    try {
+      this.#reader.releaseLock();
+    } catch {
+      return undefined;
+    }
+    if (this.#done) return undefined;
+    return { stream: this.#body, offset: this.#next, leftover: this.#left };
+  }
+
   /** A parallel seek must leave the first span's in-flight read intact. */
   stop() {
+    if (this.#detached) return;
     void this.#pending.then(() => {
       // Give a completed response a chance to report EOF before cancelling the unused tail.
       void this.#reader.read().catch(() => {});
@@ -231,6 +260,13 @@ export class HttpRangeSource implements RangeSource {
   /** A whole response is still open, including when the server ignored a Range for the head. */
   get streaming(): boolean {
     return !!this.#download;
+  }
+
+  /** Detaches the open GET stream for handoff to the service worker without cancelling it. */
+  async detach(): Promise<DetachedStream | undefined> {
+    const download = this.#download;
+    this.#download = undefined;
+    return download?.detach();
   }
 
   stop() {
@@ -308,17 +344,14 @@ function appFileList(signed: SignedBundle): FileList {
   const manifest = bootManifestInfo(app.manifest);
   if (manifest.buildError) throw new BundleRangeError(manifest.buildError);
   const files = new Map<string, FileEntry>();
-  let startupEnd: number | undefined;
   app.index.forEach((e, i) => {
     const path = pathOfUrl(e.url);
-    if (path === STARTUP_MARKER) startupEnd = e.offset;
     if (path.startsWith("/__alto/") || files.has(path)) return;
     const read = app.read.get(i);
     files.set(path, { path, status: read?.status ?? 200, headers: read?.headers ?? {}, offset: e.offset, length: e.length, sha256: e.sha256 });
   });
   const list: FileList = { hash: app.buildHash, version: manifest.version ?? "0", primary: app.primaryPath, files };
   if (manifest.build !== undefined) list.build = manifest.build;
-  if (startupEnd !== undefined) list.startupEnd = startupEnd;
   const problem = releaseError({ version: list.version, build: list.build });
   if (problem) throw new BundleRangeError(problem);
   return list;
@@ -534,17 +567,17 @@ export function cacheKeys(head: RangeHead): Set<string> {
   return new Set([...head.list.files.values()].map(fileKey));
 }
 
-/** What a first open reads in one go (prefetch): the app's small files, up to this many bytes. */
+/** Memory budget for recently served small files and stream-ahead joins. */
 const PREFETCH_BYTES = 4 * 1024 * 1024;
 /** How many big files (over PREFETCH_BYTES) a RangeBundle keeps checked in memory. */
 const BIG_KEPT = 2;
 /** Files closer than this in the bundle are read in one range, gap and all. */
 const PREFETCH_GAP = 64 * 1024;
-/** Untrusted seed parts handed over a postMessage boundary (alto:load-range, alto:warm-range): capped at 16 MiB. */
-export const MAX_SEED = 16 * 1024 * 1024;
+/** Untrusted parts handed over postMessage (alto:stream-range): capped at 16 MiB. */
+const MAX_PARTS = 16 * 1024 * 1024;
 
 /** Sanitizes untrusted `{ start, bytes }` parts received over postMessage into bounded KeptPart slices. */
-export function seedParts(raw: unknown): KeptPart[] {
+export function keptParts(raw: unknown): KeptPart[] {
   if (!Array.isArray(raw)) return [];
   const parts: KeptPart[] = [];
   let total = 0;
@@ -558,17 +591,29 @@ export function seedParts(raw: unknown): KeptPart[] {
           : undefined;
     if (!bytes) continue;
     total += bytes.byteLength;
-    if (total > MAX_SEED) break;
+    if (total > MAX_PARTS) break;
     parts.push({ start: p.start as number, bytes });
   }
   return parts;
+}
+
+/** Input to stream a bundle's files to EOF into Cache Storage while answering requests as bytes arrive. */
+export type BackgroundStream =
+  | { stream: ReadableStream<Uint8Array>; offset: number; leftover?: Uint8Array; parts?: KeptPart[] }
+  | { url: string; parts?: KeptPart[] };
+
+interface StreamWaiter {
+  promise: Promise<Uint8Array>;
+  resolve: (bytes: Uint8Array) => void;
+  reject: (error: unknown) => void;
+  settled: boolean;
 }
 
 export type WaitUntil = (promise: Promise<unknown>) => void;
 
 /** A verified bundle at a URL: each file read on demand and checked before use. */
 export class RangeBundle {
-  /** Checked bytes of prefetched and recently served small files, by offset (bounded by PREFETCH_BYTES). */
+  /** Checked bytes of recently served small files, by offset (bounded by PREFETCH_BYTES). */
   #memo = new Map<number, Uint8Array>();
   #memoBytes = 0;
   /**
@@ -580,6 +625,9 @@ export class RangeBundle {
   #inflight = new Map<string, Promise<Uint8Array>>();
   /** In-flight Cache Storage checks started by `warmCachedStartup()`, shared with `#checked()`. */
   #cacheWarm = new Map<string, Promise<Uint8Array | undefined>>();
+  /** Files that an active background GET stream will deliver, by response offset. */
+  #streaming = new Map<number, StreamWaiter>();
+  #streamCursor = 0;
   #warmedFromCache = false;
 
   #remember(offset: number, bytes: Uint8Array) {
@@ -606,87 +654,6 @@ export class RangeBundle {
     this.batch = batch;
   }
 
-  /**
-   * Reads many files at once: those `want` picks (by default the small startup files,
-   * or all small files without a startup boundary), up to `maxBytes`, as few ranges as their places in
-   * the bundle allow, all read in parallel. Each file is checked like any
-   * other read and kept (in the cache, and here) for the reads that follow.
-   * So a first open costs about one round trip, not one per file.
-   */
-  async prefetch({ want, maxBytes = PREFETCH_BYTES, required, skipCachePut, fromCache = true }: {
-    want?: (e: FileEntry) => boolean;
-    maxBytes?: number;
-    /** A queued update must be usable before it replaces the installed build. */
-    required?: boolean;
-    /** Keep verified files in `#memo` without awaiting Cache Storage writes (when handing spans to the service worker). */
-    skipCachePut?: boolean;
-    /** Skip files the cache holds already (default). False reads them too, as one span with the files around them. */
-    fromCache?: boolean;
-  } = {}): Promise<void> {
-    const { startupEnd } = this.head.list;
-    want ??= (e) => startupEnd === undefined || e.offset + e.length <= startupEnd;
-    const picked: FileEntry[] = [];
-    let total = 0;
-    const seen = new Set<number>();
-    // Only new bundles have an intentional packing order. Preserve the previous selection on older builds.
-    const entries = this.head.list.files.values();
-    const files = startupEnd === undefined ? entries : [...entries].sort((a, b) => a.offset - b.offset);
-    for (const e of files) {
-      if (!want(e) || seen.has(e.offset) || total + e.length > maxBytes) continue;
-      seen.add(e.offset);
-      picked.push(e);
-      total += e.length;
-    }
-    if (startupEnd === undefined) picked.sort((a, b) => a.offset - b.offset);
-    // Skip files already verified in cache (e.g. when a bundle moved URLs or a previous boot was cut off).
-    const missing = this.cache && fromCache
-      ? (
-          await Promise.all(
-            picked.map(async (e) => {
-              const cached = await this.cache!.get(fileKey(e)).catch(() => undefined);
-              if (cached && cached.length === e.length && equal(await sha256(cached), e.sha256)) {
-                this.#remember(e.offset, cached);
-                return undefined;
-              }
-              return e;
-            }),
-          )
-        ).filter((e): e is FileEntry => e !== undefined)
-      : picked;
-    const take = async (e: FileEntry, body: Uint8Array) => {
-      // Optional prefetch leaves a mismatch for the file's own read, which reports it.
-      if (body.length !== e.length || !equal(await sha256(body), e.sha256)) {
-        if (required) throw new BundleRangeError(`${e.path} does not match the bundle's signed file list.`, "mismatch");
-        return;
-      }
-      this.#remember(e.offset, body);
-      if (!skipCachePut) await this.cache?.put(fileKey(e), body).catch(() => {});
-    };
-    // The files missing here in one compressed request, where the host answers one (BatchRead); else by range.
-    if (this.batch && missing.length) {
-      const bodies = await this.batch(missing).catch(() => undefined);
-      if (bodies) {
-        await Promise.all(missing.map((e, i) => take(e, bodies[i]!)));
-        return;
-      }
-    }
-    const spans: FileEntry[][] = [];
-    for (const e of missing) {
-      const last = spans.at(-1)?.at(-1);
-      if (last && e.offset - (last.offset + last.length) <= PREFETCH_GAP) spans.at(-1)!.push(e);
-      else spans.push([e]);
-    }
-    const base = this.#base();
-    await Promise.all(
-      spans.map(async (span) => {
-        const start = span[0].offset;
-        const end = Math.max(...span.map((e) => e.offset + e.length));
-        const bytes = await this.source.read(base + start, base + end);
-        await Promise.all(span.map((e) => take(e, bytes.slice(e.offset - start, e.offset - start + e.length))));
-      }),
-    );
-  }
-
   #base() {
     return this.head.base;
   }
@@ -711,7 +678,15 @@ export class RangeBundle {
       if (prewarmed) return prewarmed;
       const cached = warm ? undefined : await this.cache?.get(key).catch(() => undefined);
       if (cached && equal(await sha256(cached), hash)) return cached;
+      // The background stream may have completed this file while cache.get() was in flight.
+      const justStreamed = entry ? this.#memo.get(entry.offset) : undefined;
+      if (justStreamed) return justStreamed;
       const base = this.#base();
+      const waiter = entry ? this.#streaming.get(entry.offset) : undefined;
+      if (waiter && base + entry!.offset - this.#streamCursor <= PREFETCH_BYTES) {
+        const streamed = await waiter.promise.catch(() => undefined);
+        if (streamed) return streamed;
+      }
       // A whole file comes compressed where the host answers BatchRead; by range where it doesn't, or failed.
       const batched = entry && this.batch ? (await this.batch([entry]).catch(() => undefined))?.[0] : undefined;
       const bytes = batched ?? (await this.source.read(base + start, base + end));
@@ -755,19 +730,19 @@ export class RangeBundle {
   }
 
   /**
-   * Verifies startup files held in `parts` straight into `#memo` so immediate navigations and subresources hit memory,
+   * Verifies any complete files held in `parts` straight into `#memo` so immediate navigations hit memory,
    * and returns the background write that persists those checked files to `this.cache`.
    */
   async warmFromParts(parts: KeptPart[]): Promise<() => Promise<void>> {
     if (!parts.length) return async () => {};
     this.#warmedFromCache = true;
     const kept = new KeptSource(undefined, parts);
-    const { startupEnd } = this.head.list;
+    const maxEnd = Math.max(...parts.map((p) => p.start + p.bytes.length));
     const base = this.#base();
     const seen = new Set<number>();
     const toWrite: [FileEntry, Uint8Array][] = [];
     const entries = [...this.head.list.files.values()].filter((e) => {
-      if ((startupEnd !== undefined && e.offset + e.length > startupEnd) || seen.has(e.offset) || this.#memo.has(e.offset)) return false;
+      if (base + e.offset + e.length > maxEnd || seen.has(e.offset) || this.#memo.has(e.offset)) return false;
       seen.add(e.offset);
       return true;
     });
@@ -794,19 +769,183 @@ export class RangeBundle {
   }
 
   /**
+   * Drains a single compressed GET of the bundle to EOF in the background, verifying each file against its signed
+   * hash, waking any fetch waiting on it in `#streaming`, and persisting it to `this.cache` for offline use.
+   * Registers upcoming entries in `#streaming` synchronously before returning so navigations that follow immediately
+   * join the stream instead of issuing duplicate Range requests.
+   */
+  streamInBackground(input: BackgroundStream): Promise<void> {
+    if (this.#streaming.size > 0) {
+      if ("stream" in input) void input.stream.cancel().catch(() => {});
+      return Promise.resolve();
+    }
+    const base = this.#base();
+    const startOffset = "stream" in input ? input.offset : 0;
+    const seen = new Set<number>();
+    const upcoming: FileEntry[] = [];
+    for (const e of this.head.list.files.values()) {
+      if (seen.has(e.offset)) continue;
+      seen.add(e.offset);
+      if (base + e.offset + e.length > startOffset && !this.#memo.has(e.offset)) upcoming.push(e);
+    }
+    upcoming.sort((a, b) => a.offset - b.offset);
+    if (!upcoming.length) {
+      if ("stream" in input) void input.stream.cancel().catch(() => {});
+      return Promise.resolve();
+    }
+    this.#streamCursor = startOffset;
+    for (const e of upcoming) {
+      let resolve!: (bytes: Uint8Array) => void;
+      let reject!: (error: unknown) => void;
+      const promise = new Promise<Uint8Array>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      promise.catch(() => {});
+      this.#streaming.set(e.offset, { promise, resolve, reject, settled: false });
+    }
+    const kept = input.parts?.length ? new KeptSource(undefined, input.parts) : undefined;
+    return (async () => {
+      let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+      let left: Uint8Array = "stream" in input && input.leftover ? input.leftover : new Uint8Array(0);
+      let cursor = startOffset;
+      const pendingWrites = new Set<Promise<void>>();
+      let writeBytes = 0;
+
+      const flushWrites = async () => {
+        if (pendingWrites.size) await Promise.all(pendingWrites);
+      };
+      const queueWrite = async (key: string, bytes: Uint8Array) => {
+        if (!this.cache) return;
+        if (writeBytes + bytes.byteLength > PREFETCH_BYTES) await flushWrites();
+        writeBytes += bytes.byteLength;
+        const p = this.cache.put(key, bytes).catch(() => {}).finally(() => {
+          pendingWrites.delete(p);
+          writeBytes -= bytes.byteLength;
+        });
+        pendingWrites.add(p);
+      };
+      const skip = async (n: number): Promise<boolean> => {
+        let rem = n;
+        while (rem > 0) {
+          if (!left.length) {
+            const { done, value } = await reader!.read();
+            if (done) return false;
+            left = value;
+          }
+          const take = Math.min(left.length, rem);
+          left = left.subarray(take);
+          rem -= take;
+          cursor += take;
+          this.#streamCursor = cursor;
+        }
+        return true;
+      };
+      const readInto = async (dst: Uint8Array, at: number, length: number): Promise<boolean> => {
+        let pos = at;
+        let rem = length;
+        while (rem > 0) {
+          if (!left.length) {
+            const { done, value } = await reader!.read();
+            if (done) return false;
+            left = value;
+          }
+          const take = Math.min(left.length, rem);
+          dst.set(left.subarray(0, take), pos);
+          left = left.subarray(take);
+          pos += take;
+          rem -= take;
+          cursor += take;
+          this.#streamCursor = cursor;
+        }
+        return true;
+      };
+
+      try {
+        if ("stream" in input) {
+          reader = input.stream.getReader();
+        } else {
+          const res = await fetch(input.url, { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+          if (!res.ok || !res.body) throw new BundleRangeError(`${input.url} answered ${res.status}.`, "fetch");
+          reader = res.body.getReader();
+        }
+
+        for (const e of upcoming) {
+          const absStart = base + e.offset;
+          const absEnd = absStart + e.length;
+          const waiter = this.#streaming.get(e.offset);
+          if (absEnd <= cursor) {
+            if (waiter && !waiter.settled) {
+              waiter.settled = true;
+              waiter.reject(new BundleRangeError("Skipped in stream", "fetch"));
+              this.#streaming.delete(e.offset);
+            }
+            continue;
+          }
+          const buf = new Uint8Array(e.length);
+          let fillAt = 0;
+          if (absStart < cursor) {
+            // The handoff boundary split this entry: splice the prefix from `parts` with the tail from the stream.
+            const prefixLen = cursor - absStart;
+            const prefix = kept ? await kept.read(absStart, cursor).catch(() => undefined) : undefined;
+            if (!prefix || prefix.length !== prefixLen) {
+              if (waiter && !waiter.settled) {
+                waiter.settled = true;
+                waiter.reject(new BundleRangeError("Missing stream prefix", "fetch"));
+                this.#streaming.delete(e.offset);
+              }
+              if (!(await skip(absEnd - cursor))) break;
+              continue;
+            }
+            buf.set(prefix, 0);
+            fillAt = prefixLen;
+          } else if (absStart > cursor) {
+            if (!(await skip(absStart - cursor))) break;
+          }
+          if (!(await readInto(buf, fillAt, absEnd - cursor))) break;
+          if (equal(await sha256(buf), e.sha256)) {
+            this.#remember(e.offset, buf);
+            if (waiter && !waiter.settled) {
+              waiter.settled = true;
+              waiter.resolve(buf);
+              this.#streaming.delete(e.offset);
+            }
+            await queueWrite(fileKey(e), buf);
+          } else if (waiter && !waiter.settled) {
+            waiter.settled = true;
+            waiter.reject(new BundleRangeError(`${e.path} does not match the bundle's signed file list.`, "mismatch"));
+            this.#streaming.delete(e.offset);
+          }
+        }
+        await reader.cancel().catch(() => {});
+        await flushWrites();
+      } catch {
+        await reader?.cancel().catch(() => {});
+      } finally {
+        for (const [offset, waiter] of this.#streaming) {
+          if (!waiter.settled) {
+            waiter.settled = true;
+            waiter.reject(new BundleRangeError("Background stream ended", "fetch"));
+          }
+          this.#streaming.delete(offset);
+        }
+      }
+    })();
+  }
+
+  /**
    * Warms already-cached startup scripts, stylesheets, and manifests into `#memo` when a service worker wakes from
    * idle, without issuing network reads on cache misses. Concurrent subresource fetches join `#cacheWarm`.
    */
   async warmCachedStartup(): Promise<void> {
     if (this.#warmedFromCache || !this.cache) return;
     this.#warmedFromCache = true;
-    const { startupEnd } = this.head.list;
     const seen = new Set<number>();
     let total = 0;
     const tasks: Promise<unknown>[] = [];
-    for (const e of this.head.list.files.values()) {
+    const sorted = [...this.head.list.files.values()].sort((a, b) => a.offset - b.offset);
+    for (const e of sorted) {
       if (e.length === 0 || seen.has(e.offset)) continue;
-      if (startupEnd !== undefined && e.offset + e.length > startupEnd) continue;
       const type = Object.entries(e.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
       if (
         !/^\s*(?:text\/(?:javascript|css)|application\/(?:javascript|ecmascript|(?:manifest\+)?json))\b/i.test(type) &&
@@ -835,17 +974,6 @@ export class RangeBundle {
       tasks.push(run);
     }
     await Promise.all(tasks);
-  }
-
-  /** Restore checked startup files when an approved key change cleared the cache they came from. */
-  async storePrefetched(cache: ByteCache): Promise<void> {
-    const byOffset = new Map([...this.head.list.files.values()].map((e) => [e.offset, e]));
-    await Promise.all(
-      Array.from(this.#memo, ([offset, bytes]) => {
-        const e = byOffset.get(offset);
-        return e ? cache.put(fileKey(e), bytes).catch(() => {}) : undefined;
-      }),
-    );
   }
 
   /**
