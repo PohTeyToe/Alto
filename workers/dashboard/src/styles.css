@@ -140,12 +140,13 @@ body {
   overscroll-behavior: none;
 }
 /* On a phone, Home pulls down to load again, as its browser does for any page: there a pull from Home's top goes on
-   to the page (and .main lets it, below). Only on Home: inside an app a pull is the app's, and loading Alto again
-   would end what it was doing. */
+   to the page (and .main lets it, below). Only on Home (.home-dashboard, pages/Dashboard.tsx), not every .home: inside
+   an app, or on an agent's session (pages/Agents.tsx, a .home too), a pull is the page's, and loading Alto again would
+   end what it was doing and lose what was being written. */
 @media (pointer: coarse) {
-  html:has(.shell:not(.in-app) .home),
-  html:has(.shell:not(.in-app) .home) body,
-  .shell:not(.in-app) .main:has(.home) {
+  html:has(.shell:not(.in-app) .home-dashboard),
+  html:has(.shell:not(.in-app) .home-dashboard) body,
+  .shell:not(.in-app) .main:has(.home-dashboard) {
     overscroll-behavior-y: auto;
   }
 }

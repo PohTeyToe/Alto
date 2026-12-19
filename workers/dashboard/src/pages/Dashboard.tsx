@@ -740,7 +740,8 @@ export function Dashboard() {
   return (
     <div
       ref={homeRef}
-      className="home"
+      // home-dashboard: Home itself, which pulls down to load again (styles.css); Agents' pages are a .home too.
+      className="home home-dashboard"
       data-size={view.size}
       onContextMenu={(e) => {
         if (!onGround(e)) return;
