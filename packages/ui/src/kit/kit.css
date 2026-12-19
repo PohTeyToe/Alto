@@ -6,6 +6,7 @@
  */
 @import "@ui-sdk/core/layer.css";
 @import "./shared.css";
+@import "./toasts.css";
 @import "./motion.css";
 @import "./chart.css";
 @import "./panels.css";
@@ -49,7 +50,7 @@
   --surface: var(--kit-surface);
   --glass: var(--kit-glass);
   --ink: #171717;
-  --ink-2: #666666;
+  --ink-2: var(--kit-ink-2);
   --ink-3: #8f8f8f;
   --ink-4: #c7c7c7;
   --icon: var(--kit-icon);
@@ -73,8 +74,8 @@
   --blue-2: #345cae;
 
   --danger: #bb2633;
-  --danger-soft: #fdeded;
-  --danger-ink: #701315;
+  --danger-soft: var(--kit-danger-soft);
+  --danger-ink: var(--kit-danger-ink);
   --warn-soft: #fdf3dc;
   --warn-ink: #6b4400;
   --good-soft: #e9f6ed;
@@ -90,14 +91,13 @@
 
   --font: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: var(--kit-ease);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #181818;
     --ink: #f3f3f3;
-    --ink-2: #b0b0b0;
     --ink-3: #8f8f8f;
     --ink-4: #6a6a6a;
     --line: #ffffff17;
@@ -116,8 +116,6 @@
     --blue-2: #5b88e3;
 
     --danger: #ff8a80;
-    --danger-soft: #ff63691f;
-    --danger-ink: #ffb4ab;
     --warn-soft: #ffc4441f;
     --warn-ink: #f5d08a;
     --good-soft: #4fd67f1f;
@@ -977,119 +975,6 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   scale: 0.97;
 }
 
-/* What went wrong, or is going on. */
-.toasts {
-  top: 57px;
-  right: auto;
-  bottom: auto;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  overflow: visible;
-  background: none;
-  color: inherit;
-  translate: -50% 0;
-  pointer-events: none;
-  /* From the middle, it would only have the half of the window to its right. */
-  width: max-content;
-  max-width: calc(100vw - 16px);
-}
-.toast {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: min(480px, calc(100vw - 32px));
-  padding: 6px 10px 6px 17px;
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow-menu);
-  font-size: 14px;
-  pointer-events: auto;
-  animation: toast 250ms var(--ease);
-}
-.toast > .ib {
-  margin-left: -7px;
-  color: var(--ink-2);
-}
-.toast.is-problem {
-  background: var(--danger-soft);
-  color: var(--danger-ink);
-}
-@media (prefers-color-scheme: dark) {
-  .toast.is-problem {
-    background: #3b2423;
-  }
-}
-/* A toast as a card, for one the person acts on: a picture, what happened over what it is about, and the way on as a
-   pill of its own ink. */
-.toast.is-card {
-  gap: 12px;
-  padding: 10px;
-  border-radius: 16px;
-  text-align: left;
-}
-.toast-media {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-}
-.toast-media > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.toast > .toast-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding-block: 0;
-  font-size: 13px;
-  line-height: 18px;
-}
-.toast-text > :first-child {
-  font-weight: 500;
-}
-.toast-text > :last-child {
-  opacity: 0.8;
-}
-.toast.is-card > .tb {
-  background: color-mix(in srgb, currentColor 8%, transparent);
-}
-.toast.is-card > .tb:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, currentColor 14%, transparent);
-}
-/* A toast that goes stays where it was while it fades, so what comes in its place doesn't jump. */
-.toast[data-leaving] {
-  position: absolute;
-  left: 0;
-  right: 0;
-  width: max-content;
-  margin-inline: auto;
-  pointer-events: none;
-  animation: toast-out 150ms ease-in forwards;
-}
-@keyframes toast-out {
-  to {
-    opacity: 0;
-    translate: 0 -8px;
-    scale: 0.98;
-  }
-}
-.toast > p {
-  flex: 1;
-  padding-block: 4px;
-}
-@keyframes toast {
-  from {
-    opacity: 0;
-    translate: 0 -8px;
-  }
-}
 .spin {
   width: 13px;
   height: 13px;

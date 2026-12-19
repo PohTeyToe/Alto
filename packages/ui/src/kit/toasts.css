@@ -1,0 +1,155 @@
+/*
+ * The kit's toasts (toasts.tsx Toasts): what went wrong, or is going on, at the top of the page. In the kit's tokens that
+ * Alto's shell has too (shared.css --kit-*), so the shell draws the same toasts without the rest of kit.css: its Dismiss
+ * and action buttons are drawn here too (as the kit's .ib and .tb), as is a page's p's margin, which kit.css takes away.
+ */
+.toasts {
+  top: 57px;
+  right: auto;
+  bottom: auto;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+  translate: -50% 0;
+  pointer-events: none;
+  /* From the middle, it would only have the half of the window to its right. */
+  width: max-content;
+  max-width: calc(100vw - 16px);
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(480px, calc(100vw - 32px));
+  padding: 6px 10px 6px 17px;
+  border-radius: 12px;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-menu);
+  font-size: 14px;
+  pointer-events: auto;
+  animation: toast 250ms var(--kit-ease);
+}
+.toast > .toast-close {
+  margin-left: -7px;
+  color: var(--kit-ink-2);
+}
+.toast.is-problem {
+  background: var(--kit-problem-ground);
+  color: var(--kit-danger-ink);
+}
+/* A toast as a card, for one the person acts on: a picture, what happened over what it is about, and the way on as a
+   pill of its own ink. */
+.toast.is-card {
+  gap: 12px;
+  padding: 10px;
+  border-radius: 16px;
+  text-align: left;
+}
+.toast-media {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.toast-media > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.toast > .toast-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-block: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.toast-text > :first-child {
+  font-weight: 500;
+}
+.toast-text > :last-child {
+  opacity: 0.8;
+}
+.toast.is-card > .toast-act {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.toast.is-card > .toast-act:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+/* A toast that goes stays where it was while it fades, so what comes in its place doesn't jump. */
+.toast[data-leaving] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin-inline: auto;
+  pointer-events: none;
+  animation: toast-out 150ms ease-in forwards;
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    translate: 0 -8px;
+    scale: 0.98;
+  }
+}
+.toast > p {
+  flex: 1;
+  padding-block: 4px;
+}
+@keyframes toast {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+/* Dismiss, as the kit's icon button (.ib); the way on, as its button with words (.tb). */
+.toast-close,
+.toast-act {
+  flex: none;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: background-color 80ms ease-out;
+}
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+}
+.toast-act {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+:is(.toast-close, .toast-act):is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--kit-hover);
+}
+:is(.toast-close, .toast-act):active {
+  background: var(--kit-press);
+}
+.toast p {
+  margin: 0;
+}

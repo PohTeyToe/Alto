@@ -1,7 +1,7 @@
 /*
  * The kit's tokens Alto's shell draws with too (its header's bars and menus, workers/dashboard/src/styles.css), under
  * --kit-* so they never clash with the shell's own names. kit.css takes its --surface, --glass, --icon, --hover,
- * --press, --shadow-pill and --shadow-menu from here: one value of each, wherever it shows. Dark follows the device
+ * --press, --shadow-pill, --shadow-menu, --ink-2, --danger-soft, --danger-ink and --ease from here: one value of each, wherever it shows. Dark follows the device
  * (an app) or the shell's choice (data-theme on its <html>).
  */
 :root {
@@ -16,6 +16,12 @@
   /* A menu's corners, and what its glass does to what is under it. */
   --kit-menu-radius: 18px;
   --kit-menu-blur: blur(24px) saturate(1.4);
+  /* A toast's (toasts.css): its quiet ink, what went wrong, its ground, and how it comes in. */
+  --kit-ink-2: #666666;
+  --kit-danger-soft: #fdeded;
+  --kit-danger-ink: #701315;
+  --kit-problem-ground: #fdeded;
+  --kit-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -26,6 +32,10 @@
     --kit-press: #ffffff21;
     --kit-shadow-pill: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
     --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
+    --kit-ink-2: #b0b0b0;
+    --kit-danger-soft: #ff63691f;
+    --kit-danger-ink: #ffb4ab;
+    --kit-problem-ground: #3b2423;
   }
 }
 :root[data-theme="dark"] {
@@ -36,4 +46,8 @@
   --kit-press: #ffffff21;
   --kit-shadow-pill: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
   --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
+  --kit-ink-2: #b0b0b0;
+  --kit-danger-soft: #ff63691f;
+  --kit-danger-ink: #ffb4ab;
+  --kit-problem-ground: #3b2423;
 }

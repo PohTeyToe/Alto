@@ -13,6 +13,9 @@ import { composing } from "../keys";
 import { Icon, type AnyIcon, type IconName } from "./icons";
 import { IconSwap } from "./motion";
 import { ScrollFade } from "./scroll-fade";
+import { cx } from "./cx";
+import { keep } from "./keep";
+import type { Connection } from "./toasts";
 
 export { Icon, type AnyIcon, type IconName };
 export * from "./motion";
@@ -21,8 +24,10 @@ export { ScrollFade } from "./scroll-fade";
 export * from "./sidebar";
 export * from "./trace";
 export * from "./waterfall";
+export { cx } from "./cx";
+export { keep } from "./keep";
+export { Toasts, type Connection, type Toast } from "./toasts";
 
-export const cx = (...names: (string | false | null | undefined)[]): string => names.filter(Boolean).join(" ");
 export const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform);
 /** A shortcut as this computer's keyboard names it: keys("mod+shift+z") is ⇧⌘Z on a Mac, Ctrl+Shift+Z elsewhere. */
 export function keys(shortcut: string): string {
@@ -49,18 +54,6 @@ export function Tip({ label, shortcut, side = "bottom", children }: { label: str
   );
 }
 
-/**
- * For a button's `onMouseDown`: the press leaves the focus, and the text that is selected, where they are. What is typed in
- * a field is taken when that is left, so it is, for an instant: the press may close the field, or be about what is in it.
- */
-export function keep(e: MouseEvent) {
-  if (e.target instanceof HTMLInputElement) return;
-  e.preventDefault();
-  const field = document.activeElement;
-  if (!(field instanceof HTMLInputElement) || e.currentTarget.contains(field)) return;
-  field.blur();
-  field.focus({ preventScroll: true });
-}
 
 /** For the `onMouseDown` of a field whose `onFocus` selects what is in it: Safari would put the caret where the press lands instead. */
 export function selectAll(e: MouseEvent<HTMLInputElement>) {
@@ -516,7 +509,6 @@ export function Confirm({ open, onOpenChange, title, action, refocus, onAction, 
 }
 
 /** The part of Statewire's `connection` these read. */
-type Connection = { reconnect: () => void } & ({ degraded: false } | { degraded: true; status: "retrying" | "stopped"; message?: string });
 
 /** Before the file's state comes: that it is on its way, or why it can't come. `what`: the file, as a person calls it ("deck"). */
 export function Waiting({ worker, connection, what }: { worker: Pick<LiveWorker, "info">; connection: Connection; what: string }) {
@@ -547,86 +539,3 @@ export function Waiting({ worker, connection, what }: { worker: Pick<LiveWorker,
   );
 }
 
-/** `detail`, `media`: a toast as a card, for one the person acts on: a picture, what happened over what it is about, and `action`, the way on. */
-export type Toast = { id: number; text: string; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void }; detail?: string; media?: ReactNode };
-/** What went wrong, or is going on, and that the page is offline: at the top, over every popup and dialog. `at`: the middle of what they are about, from the left. */
-export function Toasts({ connection, canEdit = true, toasts = [], at = "50%", onClose }: { connection: Connection; canEdit?: boolean; toasts?: Toast[]; at?: number | string; onClose?: (id: number) => void }) {
-  const stopped = connection.degraded && connection.status === "stopped";
-  const node = useRef<HTMLDivElement>(null);
-  // A toast that is closed stays a moment, where it was, to fade out.
-  const [shown, setShown] = useState<(Toast & { leaving?: number })[]>(toasts);
-  const [was, setWas] = useState(toasts);
-  if (was !== toasts) {
-    setWas(toasts);
-    const now = new Map(toasts.map((t) => [t.id, t]));
-    const tops = new Map([...(node.current?.querySelectorAll<HTMLElement>("[data-id]") ?? [])].map((el) => [Number(el.dataset.id), el.offsetTop]));
-    const next = shown.flatMap((t) => (now.has(t.id) ? [now.get(t.id)!] : t.leaving !== undefined ? [t] : tops.has(t.id) ? [{ ...t, leaving: tops.get(t.id)! }] : []));
-    setShown([...next, ...toasts.filter((t) => !shown.some((s) => s.id === t.id))]);
-  }
-  const leaving = shown.some((t) => t.leaving !== undefined);
-  useEffect(() => {
-    if (!leaving) return;
-    const done = setTimeout(() => setShown((all) => all.filter((t) => t.leaving === undefined)), 150);
-    return () => clearTimeout(done);
-  }, [leaving]);
-  const any = connection.degraded || shown.length > 0;
-  // Of what is in the browser's top layer the last shown is on top: it is shown again when a popup opens.
-  useEffect(() => {
-    if (!any) return;
-    const el = node.current!;
-    const raise = (e?: Event) => {
-      if (e && ((e as ToggleEvent).newState !== "open" || el.contains(e.target as Node))) return;
-      el.hidePopover();
-      el.showPopover();
-    };
-    raise();
-    document.addEventListener("toggle", raise, true);
-    return () => {
-      document.removeEventListener("toggle", raise, true);
-      el.hidePopover();
-    };
-  }, [any]);
-  return (
-    <div ref={node} className="toasts" role="status" popover="manual" style={{ left: at }}>
-      {connection.degraded && (
-        <div className="toast">
-          <p>{stopped ? "Disconnected. Changes aren't saved." : canEdit ? "Offline. Keep this tab open so changes save." : "Offline. Connecting again..."}</p>
-          {stopped ? (
-            <button type="button" className="tb" onClick={() => connection.reconnect()}>
-              Try again
-            </button>
-          ) : (
-            <span className="spin" style={{ marginRight: 8 }} />
-          )}
-        </div>
-      )}
-      {shown.map((t) => (
-        <div key={t.id} data-id={t.id} data-leaving={t.leaving !== undefined || undefined} inert={t.leaving !== undefined} style={t.leaving !== undefined ? { top: t.leaving } : undefined} className={cx("toast", t.problem && "is-problem", (t.detail !== undefined || t.media != null) && "is-card")} role={t.problem && t.leaving === undefined ? "alert" : undefined}>
-          {t.busy && <span className="spin" />}
-          {t.media != null && <span className="toast-media">{t.media}</span>}
-          {t.detail !== undefined ? (
-            <p className="toast-text">
-              <span>{t.text}</span>
-              <span>{t.detail}</span>
-            </p>
-          ) : (
-            <p>{t.text}</p>
-          )}
-          {t.action && (
-            <button
-              type="button"
-              className="tb"
-              onClick={() => {
-                t.action!.run();
-                onClose?.(t.id);
-              }}
-            >
-              {t.action.label}
-            </button>
-          )}
-          <IconButton icon="close" label="Dismiss" size={14} onClick={() => onClose?.(t.id)} />
-        </div>
-      ))}
-    </div>
-  );
-}
