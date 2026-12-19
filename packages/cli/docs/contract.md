@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at 3343376a0a0935624e9d2ba9f5f9b8b48c83d2f5: change it there, then pnpm -C packages/cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at ce0ebbd29803bb14cdd8287504aa8d125ae60147: change it there, then pnpm -C packages/cli sync:board. -->
 # What the `board` CLI needs from a board actor
 
 It is the one contract for both CLIs that run this code: the Board CLI, and the Alto CLI's Board module (`alto board …`), a copy of `src/` that assistant-ui/alto takes with its `pnpm sync:board` (`src/edition.ts` says where the two differ). The board app (`apps/board`, its routes listed in `src/actor/handler.ts`) serves this; `board dev-server` runs that same engine on this machine, and the CLI's tests run against it. The shapes are the `board` protocol's (`packages/board-engine/src/nomos/packages/domain/src/protocol/board.ts`, the one copy; the Docs app's build writes its page, `apps/docs/scripts/protocol-page.mjs`): `DocumentResponse`, `BoardDocument`, `Task`, `LogEntry`, `Command`, `CommandResult`, `Refusal`, `Event`, `Presence`, `Conversation`.

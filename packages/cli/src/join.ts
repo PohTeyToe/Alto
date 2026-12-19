@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at 3343376a0a0935624e9d2ba9f5f9b8b48c83d2f5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at ce0ebbd29803bb14cdd8287504aa8d125ae60147: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -143,8 +143,8 @@ export const dropPlugin = (session: string) => rmSync(pluginFile(session), { for
  */
 export const startedIn = (session: string, here: string): string => pluginOf(session)?.cwd ?? here;
 
-/** The monitor that brings a session the board's events: `board-events` in the plugin's monitors.json (the alto plugin's: `appos-events`, a name from before the Alto rename that installed plugins keep). */
-export const monitorName = () => (alto() ? "appos-events" : "board-events");
+/** The monitor that brings a session the board's events, by its names in the plugin's monitors.json: `board-events` (the alto plugin's: `alto-events`, or `appos-events` in a copy installed before the Alto rename). */
+export const monitorNames = (): readonly string[] => (alto() ? ["alto-events", "appos-events"] : ["board-events"]);
 
 /**
  * When the plugin at `root` starts its monitor: "always" (at the session's start, as an older copy of the plugin, or
@@ -155,7 +155,7 @@ export const monitorName = () => (alto() ? "appos-events" : "board-events");
 export function pluginMonitor(root: string): string | undefined {
   try {
     const all = JSON.parse(readFileSync(join(root, "monitors", "monitors.json"), "utf8")) as { name?: string; when?: string }[];
-    const monitor = all.find((m) => m.name === monitorName());
+    const monitor = all.find((m) => m.name !== undefined && monitorNames().includes(m.name));
     if (!monitor) return undefined;
     const skill = skillOf(monitor.when);
     if (skill && !existsSync(join(root, "skills", skill.slice(skill.indexOf(":") + 1), "SKILL.md"))) return undefined;

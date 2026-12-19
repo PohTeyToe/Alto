@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/update.ts at 3343376a0a0935624e9d2ba9f5f9b8b48c83d2f5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/update.ts at ce0ebbd29803bb14cdd8287504aa8d125ae60147: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether this CLI is current enough for a board. It says the CLI contract it speaks on every request
  * (x-board-cli-contract, protocol.ts CLI_CONTRACT); a board refuses one below its own with 426 update-required, which
@@ -58,7 +58,8 @@ const fromCheckout = (cliDir = CLI_DIR) => existsSync(join(cliDir, alto() ? "scr
 
 /**
  * How this CLI was installed, so how it updates: from a checkout (git pull, then scripts/install.sh); into npm's global
- * folder, `<prefix>/lib/node_modules/@agentbase/board` (the Alto CLI's: `…/appos-cli`; `<prefix>/node_modules/…` on
+ * folder, `<prefix>/lib/node_modules/@agentbase/board` (the Alto CLI's: `…/alto-cli`, or `…/appos-cli`, its package's name
+ * before the Alto rename; `<prefix>/node_modules/…` on
  * Windows), which it updates itself
  * (self-update.ts); or anywhere else (npx, a project's node_modules), which npm install -g replaces.
  */
@@ -66,7 +67,7 @@ export type Install = { kind: "checkout"; root: string } | { kind: "npm"; prefix
 export function installOf(cliDir = CLI_DIR, platform: NodeJS.Platform = process.platform): Install {
   if (fromCheckout(cliDir)) return { kind: "checkout", root: resolve(cliDir, "../..") };
   const modules = alto() ? dirname(cliDir) : dirname(dirname(cliDir));
-  const named = alto() ? basename(cliDir) === "appos-cli" : basename(cliDir) === "board" && basename(dirname(cliDir)) === "@agentbase";
+  const named = alto() ? ["alto-cli", "appos-cli"].includes(basename(cliDir)) : basename(cliDir) === "board" && basename(dirname(cliDir)) === "@agentbase";
   if (!named || basename(modules) !== "node_modules") return { kind: "other" };
   if (platform === "win32") return { kind: "npm", prefix: dirname(modules) };
   return basename(dirname(modules)) === "lib" ? { kind: "npm", prefix: dirname(dirname(modules)) } : { kind: "other" };
