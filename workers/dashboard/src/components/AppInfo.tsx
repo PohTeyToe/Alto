@@ -288,20 +288,24 @@ const sandboxed = (app: InstalledApp): boolean => !app.remote && !mayListFiles(a
 type Side = "preview" | "code";
 const SIDES: Record<Side, string> = { preview: "Preview", code: "Code" };
 
+/** Developer's view of an app's code, loaded with Developer's page the first time it is asked for. */
+const AppCode = lazy(() => import("../pages/DevWorkspace").then((m) => ({ default: m.AppCode })));
+
 /**
  * An app's sandbox, after aiellie.apps' Sandbox (apps/apps/src/sandbox.tsx): the app to try, and its code, a side
  * each. An app that can't run in one (sandboxed) has its code alone. Only the side that shows is there, once this
  * part of the page has come into sight: an app that runs out of sight would run for nothing.
  */
-/** Developer's view of an app's code, loaded with Developer's page the first time it is asked for. */
-const AppCode = lazy(() => import("../pages/DevWorkspace").then((m) => ({ default: m.AppCode })));
-
 function Sandbox({ app }: { app: InstalledApp }) {
   const part = useRef<HTMLElement>(null);
   const seen = useSeen(part);
   // An app from a URL's server has no build here to read.
   const sides: Side[] = [...(sandboxed(app) ? ["preview" as const] : []), ...(app.remote ? [] : ["code" as const])];
   const [picked, setSide] = useState<Side>("preview");
+  // The build whose files the code side has read: until then one skeleton stands for both Developer's page loading
+  // and the files being read, so it shows once.
+  const build = `${app.id}:${app.bundleHash ?? app.hash}`;
+  const [read, setRead] = useState<string>();
   const side = sides.includes(picked) ? picked : sides[0];
   if (!side) return null;
   return (
@@ -316,9 +320,11 @@ function Sandbox({ app }: { app: InstalledApp }) {
               {/* Developer's view of an app's code (DevWorkspace.tsx AppCode), to read; it comes the first time it is asked for. As Developer's page holds it (.dev), where its styles are. */}
               <div className="about-sandbox about-code">
                 <div className="dev">
-                  <Suspense fallback={<PageSkeleton />}>
-                    <AppCode app={app} skeleton={<PageSkeleton />} />
-                  </Suspense>
+                  <SkeletonReveal loading={read !== build} skeleton={<PageSkeleton />}>
+                    <Suspense fallback={null}>
+                      <AppCode app={app} onRead={() => setRead(build)} />
+                    </Suspense>
+                  </SkeletonReveal>
                 </div>
               </div>
               <small>The files of the build {app.name} runs, as its publisher built them.</small>

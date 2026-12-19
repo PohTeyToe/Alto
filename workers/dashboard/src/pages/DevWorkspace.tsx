@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { SkeletonReveal } from "../components/SkeletonReveal";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
 import { ConfirmDialog } from "../components/HomeSheets";
@@ -692,9 +691,10 @@ const NO_FLUSH = { current: async () => {} };
 /**
  * An installed app's code: the files of the build it runs (its stored bundle, or the one its host serves, checked as
  * appBytes checks it), to read. They are its publisher's and as built; Fork to Drafts makes a copy to edit. Developer
- * shows it, and App info's Sandbox (AppInfo.tsx), which gives a `skeleton` to stand for it while the files are read.
+ * shows it, and App info's Sandbox (AppInfo.tsx), whose one skeleton stands for it until `onRead` says the files are
+ * read (or couldn't be).
  */
-export function AppCode({ app, skeleton }: { app: InstalledApp; skeleton?: ReactNode }) {
+export function AppCode({ app, onRead }: { app: InstalledApp; onRead?: () => void }) {
   const [code, setCode] = useState<ReturnType<typeof buildFiles> | Error>();
   const build = app.bundleHash ?? app.hash;
   useEffect(() => {
@@ -705,7 +705,8 @@ export function AppCode({ app, skeleton }: { app: InstalledApp; skeleton?: React
       .then(
         (read) => !stale && setCode(read),
         (e: unknown) => !stale && setCode(e instanceof Error ? e : new Error(String(e))),
-      );
+      )
+      .finally(() => !stale && onRead?.());
     return () => {
       stale = true;
     };
@@ -720,8 +721,7 @@ export function AppCode({ app, skeleton }: { app: InstalledApp; skeleton?: React
       </div>
     );
   }
-  const view = code && <DevCode key={build} app={{ id: app.id, name: app.name, ...code }} flush={NO_FLUSH} onApp={() => {}} readOnly />;
-  return skeleton === undefined ? (view ?? null) : <SkeletonReveal loading={!code} skeleton={skeleton}>{view}</SkeletonReveal>;
+  return code ? <DevCode key={build} app={{ id: app.id, name: app.name, ...code }} flush={NO_FLUSH} onApp={() => {}} readOnly /> : null;
 }
 
 /**

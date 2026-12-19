@@ -90,7 +90,9 @@ beside the old one. Check each thing a rewritten comment names (a word shown, a 
 it describes, and before naming the file a CSS comment is about, grep the class's users: a rule a second page shares
 changes that page too. Before naming a new class, grep that the name isn't taken. When a change moves, renames or removes a concept (where an icon sits,
 what a layout holds), rg its old name and where it was ("over the dock") across the package's comments, and fix each that
-says the old thing. Before wrapping a component another page already shows, rg its callers: use it as they do,
+says the old thing. A part loaded lazily waits behind one skeleton: a Suspense fallback is SkeletonWait, never a bare skeleton,
+and where the part then reads data of its own, one SkeletonReveal outside the Suspense covers both waits. A new
+declaration goes above the doc comment of the one after it, never between them. Before wrapping a component another page already shows, rg its callers: use it as they do,
 with an option if it needs one, never a copy of what it does. A fix to a write that several paths share goes where the write
 is, not in the path that showed it: grep the write's callers first, and name them in your report.
 
