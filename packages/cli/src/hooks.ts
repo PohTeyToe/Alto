@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at f1e069492c4c4e2aaee7a4c85118f35320df07ab: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at 9f98c86f2cabee187f373466519407eef8d8966f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:

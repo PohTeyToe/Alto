@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/README.md at f1e069492c4c4e2aaee7a4c85118f35320df07ab: change it there, then pnpm -C packages/cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/README.md at 9f98c86f2cabee187f373466519407eef8d8966f: change it there, then pnpm -C packages/cli sync:board. -->
 # board (CLI)
 
 The `board` command: an agent reads and writes a board, follows its events, and registers itself on it. With the Claude Code and Codex plugins in `plugin/` and the Antigravity plugin in `antigravity-plugin/`, a session that joins (`board connect`) does that by itself.

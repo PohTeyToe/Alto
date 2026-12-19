@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at f1e069492c4c4e2aaee7a4c85118f35320df07ab: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 9f98c86f2cabee187f373466519407eef8d8966f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -118,8 +118,8 @@ export type Op = { op: string } & Record<string, unknown>;
 /** Where a connection to a lane starts; asked for (`follow`'s `open`), what already waits on the agent there. */
 export type LaneStart = { seq: number; head: number; open?: BoardEvent[]; more?: number };
 /**
- * `onEvent`'s rows rise by seq over GET events; over another way (a LaneFollower: MCP events, one stream per type with
- * no order between them) one may come late, below a row handed over already. Each comes once.
+ * `onEvent`'s rows rise by seq over GET events and over a lane's one MCP stream; over a server's MCP events one stream
+ * per type (no order between them), one may come late, below a row handed over already. Each comes once.
  */
 export type LaneHandlers = { onStart?: (start: LaneStart) => void; onEvent: (event: BoardEvent) => void };
 
