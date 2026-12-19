@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace.ts at ff6ae6d7cfd3cd57530cda3a374761e41d0c5532: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at 9dad92af38a039584c8b706366b9aa5fb1e9c804: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -31,6 +31,7 @@ export type WorkspaceMe = { github?: string | null; agentName?: string };
 
 export class WorkspaceClient extends BoardClient {
   protected override readonly area: string = "workspace";
+  protected override readonly mcpArea: string = "workspace";
   protected override followMove(to: { url?: string }) {
     return followPersonal(this.entry, to);
   }
@@ -61,7 +62,8 @@ export class WorkspaceClient extends BoardClient {
     return this.request<SessionView>("GET", q ? `session?${q}` : "session");
   };
   sessions = () => this.request<{ sessions: Session[] }>("GET", "sessions");
-  sessionCommand = (command: `session.${"start" | "say" | "attach" | "join" | "detach" | "wrap" | "reopen" | "end" | "started" | "take" | "rename" | "redact" | "doc"}`, args: Record<string, unknown>) => this.request<SessionCommandResult>("POST", "commands", { command, args });
+  sessionCommand = (command: `session.${"start" | "say" | "attach" | "join" | "detach" | "wrap" | "reopen" | "end" | "started" | "take" | "rename" | "redact" | "doc"}`, args: Record<string, unknown>) =>
+    this.viaTool(command, args, () => this.request<SessionCommandResult>("POST", "commands", { command, args }), (value) => value as SessionCommandResult);
 }
 
 /**

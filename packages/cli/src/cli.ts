@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at ff6ae6d7cfd3cd57530cda3a374761e41d0c5532: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 9dad92af38a039584c8b706366b9aa5fb1e9c804: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -2533,9 +2533,8 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       const over = max ? paths.findIndex((_, i) => sizes[i]! > max) : -1;
       if (over >= 0) throw new Usage(`${paths[over]} is too large: a file is at most ${sizeLabel(max!)} on this board.`);
       const files = paths.map((path) => ({ name: basename(path), bytes: new Uint8Array(readFileSync(path)) }));
-      let attachments: string[] = [];
       // A refused post takes its uploads back off the board (withUploads), so a retry finds room.
-      const { value } = await board.client.withUploads(files, (ids) => ((attachments = ids), board.client.command<Message>("message.post", { task: key, text, ...(replyTo && { replyTo }), ...(ids.length && { attachments: ids }) })));
+      const { value, attachments } = await board.client.postWithFiles({ task: key, text, ...(replyTo && { replyTo }) }, files);
       // Posted here (AUI-465): an agent on this machine reading it later knows it came from a CLI here, not the board.
       if (value?.id) notePosted(board.prefix, value.id, { task: key, text, replyTo, files: attachments });
       print(io, args, value, () => `Replied on ${key} (${value.id})${attachments.length ? ` with ${attachments.length === 1 ? "1 file" : `${attachments.length} files`}` : ""}.`);

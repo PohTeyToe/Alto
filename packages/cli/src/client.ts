@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at ff6ae6d7cfd3cd57530cda3a374761e41d0c5532: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 9dad92af38a039584c8b706366b9aa5fb1e9c804: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -9,7 +9,7 @@ import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import { callersMistake } from "./exit.ts";
 import { hearLatest } from "./update.ts";
 import type { HookTexts, Part, Served } from "./prompts.ts";
-import { BOARD_PROTOCOL, CLI_CONTRACT, type BoardDevice, type BoardEvent, type Conversation, type Topic, type DocumentResponse, type CommandResult, type LogEntry, type Refusal, type Task } from "./protocol.ts";
+import { BOARD_PROTOCOL, CLI_CONTRACT, type BoardDevice, type BoardEvent, type Conversation, type Topic, type DocumentResponse, type CommandResult, type LogEntry, type Message, type Refusal, type Task } from "./protocol.ts";
 
 export class Refused extends Error {
   code: string;
@@ -130,6 +130,30 @@ let laneFollower: LaneFollower | undefined;
 export const followLanesWith = (follower: LaneFollower | undefined): void => {
   laneFollower = follower;
 };
+
+/**
+ * Another way to send some writes: the Alto CLI's sends them as the actor's MCP tools (assistant-ui/alto packages/cli
+ * lane-mcp.ts callTool), registered as it starts; this CLI registers none. It answers the tool's result (its structured
+ * content), throws its refusal as Refused, or answers "unserved" where the server has no such tool: the write goes as
+ * before. The writes: a reply with files (`reply`), a secret taken out (`redact`, `session.redact`), a routing rule
+ * (`routing.set`).
+ */
+export type ToolCaller = (client: BoardClient, name: string, args: Record<string, unknown>) => Promise<unknown>;
+let toolCaller: ToolCaller | undefined;
+export const callToolsWith = (caller: ToolCaller | undefined): void => {
+  toolCaller = caller;
+};
+/** The tool that sends a protocol command as it is, with its arguments: the ones MCP serves the same (callToolsWith). */
+function toolOf(command: string, args: Record<string, unknown>): [string, Record<string, unknown>] | undefined {
+  const keys = Object.keys(args);
+  if (command === "message.redact" && args.check === undefined) return ["redact", { message: args.message, text: args.text }];
+  if (command === "board.update" && keys.length === 1 && typeof args.routing === "string") return ["routing.set", { text: args.routing }];
+  if (command === "session.redact" && args.check === undefined) return ["session.redact", { id: args.id, text: args.text }];
+  return undefined;
+}
+/** The most files, and bytes in all, a reply sends as the `reply` tool (the board's own caps on it); more go as uploads. */
+const TOOL_FILES_MAX = 10;
+const TOOL_BYTES_MAX = 25_000_000;
 
 /** The most of a file one upload request carries (the board refuses a larger part). */
 const UPLOAD_PART_BYTES = 1024 * 1024;
@@ -492,7 +516,34 @@ export class BoardClient {
   topics = () => this.request<{ topics: Topic[] }>("GET", "topics");
   /** The caller's own devices as their pages registered them (AUI-465): what `board pair` looks a code up in (and tells, once harness-launcher paired one). */
   devices = () => this.request<{ devices: BoardDevice[] }>("GET", "devices");
-  command =<T = unknown>(command: string, args: Record<string, unknown>) => this.request<CommandResult<T>>("POST", "commands", { command, args });
+  command = <T = unknown>(command: string, args: Record<string, unknown>): Promise<CommandResult<T>> =>
+    this.viaTool(command, args, () => this.request<CommandResult<T>>("POST", "commands", { command, args }), (value) => ({ value: value as T }));
+
+  /** A protocol command as its MCP tool where one sends it (toolOf, callToolsWith), else as `otherwise` sends it. */
+  protected async viaTool<R>(command: string, args: Record<string, unknown>, otherwise: () => Promise<R>, answer: (value: unknown) => R): Promise<R> {
+    const tool = toolCaller && toolOf(command, args);
+    if (!tool) return otherwise();
+    const value = await toolCaller!(this, tool[0], tool[1]);
+    return value === "unserved" ? otherwise() : answer(value);
+  }
+
+  /**
+   * A message posted on a task (`board reply`), with its files: as the `reply` tool with their bytes where one sends it
+   * (callToolsWith), else uploaded first (withUploads). Its message, and its files' ids.
+   */
+  async postWithFiles(args: { task: string; text: string; replyTo?: string }, files: readonly { name: string; bytes: Uint8Array }[]): Promise<{ value: Message; attachments: string[] }> {
+    const bytes = files.reduce((n, f) => n + f.bytes.byteLength, 0);
+    if (toolCaller && files.length && files.length <= TOOL_FILES_MAX && bytes <= TOOL_BYTES_MAX) {
+      const sent = await toolCaller(this, "reply", { key: args.task, text: args.text, ...(args.replyTo && { replyTo: args.replyTo }), attach: files.map((f) => ({ name: f.name, data: Buffer.from(f.bytes).toString("base64") })) });
+      if (sent !== "unserved") {
+        const value = sent as Message;
+        return { value, attachments: (value.attachments ?? []).map((a) => a.id) };
+      }
+    }
+    let attachments: string[] = [];
+    const { value } = await this.withUploads(files, (ids) => ((attachments = ids), this.command<Message>("message.post", { ...args, ...(ids.length && { attachments: ids }) })));
+    return { value, attachments };
+  }
   /** One of the conversations' commands the page sends (`POST threads/commands`), as this caller: e.g. moveMessage. */
   threadsCommand = <T = unknown>(name: string, args: unknown[]) => this.request<T>("POST", "threads/commands", { name, args });
   /** `once`: the write's own Idempotency-Key, for one that several callers may send at the same time (hooks.ts): done once. */

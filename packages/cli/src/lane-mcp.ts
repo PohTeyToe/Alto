@@ -19,8 +19,8 @@
  * on a new one, as when GET events ends. A server without them answers "unserved" first, and the connection reads GET
  * events (client.ts); it is asked again after UNSERVED_MS.
  */
-import type { BoardClient, LaneHandlers, LaneStart } from "./client.ts";
-import type { BoardEvent } from "./protocol.ts";
+import { Refused, type BoardClient, type LaneHandlers, type LaneStart } from "./client.ts";
+import type { BoardEvent, Refusal } from "./protocol.ts";
 import { CLI_VERSION } from "./update.ts";
 
 const PROTOCOL_VERSION = "2026-07-28";
@@ -140,6 +140,31 @@ async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ too
 
 /** The lane's event types this server streams, or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
 const typesOf = async (client: BoardClient, signal: AbortSignal) => (await servedBy(client, signal))?.types;
+
+/**
+ * One write as the server's MCP tool (client.ts callToolsWith): its result (its structured content, else its text read
+ * as JSON), its refusal thrown as the board's Refused, or "unserved" where the server has no such tool.
+ */
+export async function callTool(client: BoardClient, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const signal = new AbortController().signal;
+  if (!(await servedBy(client, signal))?.tools.has(name)) return "unserved";
+  const result = await call(client, "tools/call", { name, arguments: args }, signal, name);
+  if (!result) return "unserved";
+  const text = (result.content as { type?: string; text?: string }[] | undefined)?.find((c) => c.type === "text")?.text ?? "";
+  const json = (() => {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return undefined;
+    }
+  })();
+  if (result.isError) {
+    const r = json as Partial<Refusal> | undefined;
+    if (r && typeof r.code === "string" && typeof r.message === "string") throw new Refused({ code: r.code, status: typeof r.status === "number" ? r.status : 400, message: r.message, ...(r.data && { data: r.data }) });
+    throw new Error(text || `${name}: refused`);
+  }
+  return result.structuredContent ?? json ?? text;
+}
 
 /** Every page of a list (`tools/list`, `events/list`): its items, or undefined when the server doesn't serve it. */
 async function listed(client: BoardClient, method: string, key: string, signal: AbortSignal): Promise<Record<string, unknown>[] | undefined> {
