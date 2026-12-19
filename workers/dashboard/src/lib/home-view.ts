@@ -1,9 +1,10 @@
 // How Home shows its apps, picked in the header (components/HeaderMenus.tsx): in its View menu, as aiellie.apps' Apps
 // has it (apps/apps/src/apps.tsx View), as icons on the desktop or as a list, their order, and their icons' size; and
-// by its buttons, one set as icons in Home's place: the library (all of the person's, the dock's too, and what they
+// by its first rows, one set as icons in Home's place: the library (all of the person's, the dock's too, and what they
 // took off Home), or the App Store's, for its members. And whether Home's tips are on (the light bulb in Home's bottom left corner, components/Tips.tsx).
 // Kept per browser, as the theme is (theme.ts).
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import { useStoreAccess } from "./catalog";
 
 export const HOME_SETS = ["library", "store"] as const;
 export type HomeSet = (typeof HOME_SETS)[number];
@@ -35,8 +36,18 @@ export function setHomeView(next: Partial<HomeView>) {
   for (const tell of listeners) tell();
 }
 
-export const useHomeView = () =>
+const useKeptView = () =>
   useSyncExternalStore(
     (tell) => (listeners.add(tell), () => void listeners.delete(tell)),
     () => view,
   );
+
+/**
+ * Home's view as it is in effect: what this browser kept, less the store's set for anyone who can't see the store
+ * (useStoreAccess), such as a member who signed out with it on. Home, its View menu and that menu's dot all read this.
+ */
+export function useHomeView(): HomeView {
+  const kept = useKeptView();
+  const store = useStoreAccess();
+  return useMemo(() => (store || !kept.sets.includes("store") ? kept : { ...kept, sets: kept.sets.filter((set) => set !== "store") }), [kept, store]);
+}
