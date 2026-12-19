@@ -25,9 +25,15 @@ import { cleanText } from "../dashboard/src/lib/shown-name.ts";
 import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys.ts";
 import { OAUTH } from "./oauth.ts";
 
-// The issuer and the JWT types keep "appos" from before the Alto rename: tokens already out there carry them.
+// The issuer and the JWT type keep "appos" from before the Alto rename: tokens already out there carry them.
 export const TOKEN_ISSUER = "appos-cloud";
 const TOKEN_TYPE = "appos-app+jwt";
+/**
+ * Each with its Alto name, which verifiers take too while the signer moves to it (a Worker on the previous version may
+ * verify for minutes after a deploy).
+ */
+export const TOKEN_ISSUERS: readonly string[] = [TOKEN_ISSUER, "alto-cloud"];
+const TOKEN_TYPES: readonly string[] = [TOKEN_TYPE, "alto-app+jwt"];
 export const TOKEN_LIFETIME_S = 60 * 60;
 /** Clock skew allowed on iat/exp. */
 const SKEW_S = 60;
@@ -123,8 +129,8 @@ export async function verifyAppToken(
   keys: VerifyingKey[],
   now = Date.now(),
 ): Promise<AppTokenClaims> {
-  const c = (await verifyPlatformJwt(token, keys, TOKEN_TYPE, TOKEN_LIFETIME_S, now)) as Partial<AppTokenClaims>;
-  if (c.iss !== TOKEN_ISSUER) throw new TokenError("wrong issuer");
+  const c = (await verifyPlatformJwt(token, keys, TOKEN_TYPES, TOKEN_LIFETIME_S, now)) as Partial<AppTokenClaims>;
+  if (typeof c.iss !== "string" || !TOKEN_ISSUERS.includes(c.iss)) throw new TokenError("wrong issuer");
   if (typeof c.sub !== "string" || !c.sub || typeof c.aud !== "string" || typeof c.lbl !== "string") {
     throw new TokenError("missing claims");
   }
@@ -212,20 +218,20 @@ export function peekTokenType(token: string): string | undefined {
 }
 
 /**
- * Verifies a platform JWT of type `typ`: signature, a known key, iat and exp (with the skew), and a lifetime of at most
+ * Verifies a platform JWT of type `typ` (or one of them): signature, a known key, iat and exp (with the skew), and a lifetime of at most
  * `maxLifetimeS`. Answers its claims; the caller checks what they say.
  */
 export async function verifyPlatformJwt(
   token: string,
   keys: VerifyingKey[],
-  typ: string,
+  typ: string | readonly string[],
   maxLifetimeS: number,
   now = Date.now(),
 ): Promise<Record<string, unknown> & { iat: number; exp: number }> {
   const parts = token.split(".");
   if (parts.length !== 3 || token.length > 4096) throw new TokenError("malformed token");
   const header = parseJson(parts[0]) as { alg?: unknown; typ?: unknown; kid?: unknown } | undefined;
-  if (!header || header.alg !== "EdDSA" || header.typ !== typ) throw new TokenError("wrong token type");
+  if (!header || header.alg !== "EdDSA" || typeof header.typ !== "string" || !(typeof typ === "string" ? [typ] : typ).includes(header.typ)) throw new TokenError("wrong token type");
   const key = keys.find((k) => k.kid === header.kid);
   if (!key) throw new TokenError("unknown signing key");
   let sig: Uint8Array;

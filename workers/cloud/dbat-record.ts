@@ -26,6 +26,9 @@ import { parseDid } from "../dashboard/src/lib/swbn/identity.ts";
 import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "./token.ts";
 
 export const DBAT_TOKEN_TYPE = "appos-dbat+jwt"; // its "appos" (and sidTag's) from before the Alto rename: tokens and cookies carry it
+/** Each with its Alto name, which readers take too while the signer moves to it. */
+export const DBAT_TOKEN_TYPES: readonly string[] = [DBAT_TOKEN_TYPE, "alto-dbat+jwt"];
+const SID_LABELS = ["appos:dbat-sid", "alto:dbat-sid"] as const;
 /** A token's lifetime: at most 10 minutes (the spec's cap). */
 export const DBAT_TOKEN_S = 600;
 /** A broker cookie's lifetime, as the sign-in's own refresh cookie's (workers/dashboard/renewal.ts). */
@@ -64,8 +67,14 @@ function subIn(part: string | undefined): string | undefined {
 const PART = /^[A-Za-z0-9_-]{1,512}$/;
 
 /** The tag of a sign-in's session id a broker cookie carries, so a visit sees whose sign-in it was without a lookup. */
-export async function sidTag(sid: string): Promise<string> {
-  return (await hashOf(`appos:dbat-sid\n${sid}`)).slice(0, 16);
+export async function sidTag(sid: string, label: string = SID_LABELS[0]): Promise<string> {
+  return (await hashOf(`${label}\n${sid}`)).slice(0, 16);
+}
+
+/** Whether a broker cookie's tag is sign-in `sid`'s, under either label (SID_LABELS) while the writer moves. */
+export async function isSidTag(tag: string, sid: string): Promise<boolean> {
+  for (const label of SID_LABELS) if (tag === (await sidTag(sid, label))) return true;
+  return false;
 }
 
 export interface BrokerCookie {
@@ -125,7 +134,7 @@ export interface DbatClaims {
  * TokenError otherwise. Where it came from is the caller's to check: the token's `origin` against the request's.
  */
 export async function verifyDbatToken(token: string, keys: VerifyingKey[], issuers: readonly string[], now = Date.now()): Promise<DbatClaims> {
-  const c = await verifyPlatformJwt(token, keys, DBAT_TOKEN_TYPE, DBAT_TOKEN_S, now);
+  const c = await verifyPlatformJwt(token, keys, DBAT_TOKEN_TYPES, DBAT_TOKEN_S, now);
   if (typeof c.iss !== "string" || !issuers.includes(c.iss)) throw new TokenError("wrong issuer");
   if (c.scope !== "app" || typeof c.aud !== "string" || !parseDid(c.aud)) throw new TokenError("not an app's token");
   if (typeof c.sub !== "string" || !c.sub || typeof c.origin !== "string" || !c.origin) throw new TokenError("missing claims");

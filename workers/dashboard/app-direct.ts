@@ -7,7 +7,7 @@
 // when its bearer is a DBAT token. Whether the token is good, for that app, and from the origin it was handed to, is
 // the cloud's to say. Cookies never come along (no Access-Control-Allow-Credentials), and the app reads only its
 // backend's own headers, never the platform's (x-alto-*), but for the three its page hands the shell (FOR_THE_SHELL).
-import { DBAT_TOKEN_TYPE } from "../cloud/dbat-record";
+import { DBAT_TOKEN_TYPES } from "../cloud/dbat-record";
 import { bearerOf } from "../cloud/routing";
 import { peekTokenType } from "../cloud/token";
 import { isPlatformHeader } from "./src/lib/cloud-headers";
@@ -31,7 +31,7 @@ export function directAppOrigin(request: Request, templates: readonly string[]):
   const origin = request.headers.get("origin");
   if (!origin || origin === new URL(request.url).origin || !onSandbox(origin, templates)) return undefined;
   const token = bearerOf(request);
-  return token && peekTokenType(token) === DBAT_TOKEN_TYPE ? origin : undefined;
+  return token && DBAT_TOKEN_TYPES.includes(peekTokenType(token) ?? "") ? origin : undefined;
 }
 
 /** A CORS preflight for an app's own call to /api/cloud/app/*: allowed for an app origin, else refused. */
