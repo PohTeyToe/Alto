@@ -1,9 +1,9 @@
 /**
  * The Alto CLI keeps itself current from the Alto site. The site serves
- * the package at `/alto-cli.tgz` and which release it is at `/alto-cli.json` (`/appos-cli.*` before the Alto rename, still
- * served for the CLIs that ask there, and asked here of a site that has no alto-cli.json): `{ name, version, stamp?, build,
- * sha256, signature }` (scripts/site.mjs writes both as the deploy builds the site). So a deploy is all
- * it takes to ship a CLI change:
+ * the package at `/alto-cli.tgz` and which release it is at `/alto-cli.json`, asked as `/alto-cli.json?names=alto-cli`
+ * (`/appos-cli.*` before the Alto rename, still served for the CLIs that ask there, and asked here of a site that answers
+ * no alto-cli.json): `{ name, version, stamp?, build, sha256, signature }` (scripts/site.mjs writes both as the deploy
+ * builds the site). So a deploy is all it takes to ship a CLI change:
  *   - At most once an hour, and when `alto agent` starts, a command starts `alto update --background` beside itself
  *     (detached: the command never waits for it). That asks the site which CLI it serves and installs it when it is
  *     newer than the CLI on disk: by version, then by build stamp (scripts/stamp.mjs: the time of the commit that first
@@ -22,27 +22,37 @@
  *     this machine last updated it to (its high-water mark, update-check.json `releases`). One with no signature isn't
  *     even downloaded. Refused, it is said once ("isn't installed", and why) and this CLI stays as it is. And still:
  *     the package comes from the site's own origin, over https (a site on this machine: its loopback URL), with no
- *     redirect; it is a package named appos-cli, of the version and stamp the site said; and npm installs it with no
- *     install scripts (the CLI needs none).
+ *     redirect; it is a package named alto-cli (or appos-cli, its name before the Alto rename), of the version and stamp
+ *     the site said; and npm installs it with no install scripts (the CLI needs none).
+ *   - The package's name: an install under appos-cli moves to alto-cli once the site serves that, at the same version
+ *     too (alto-cli installed beside it, taking the `alto` command; the alto-cli CLI then removes the old folder,
+ *     retireOldPackage). Never back from alto-cli to appos-cli.
  *   - One update at a time: a lock in the config folder (update.lock), taken over once its holder is gone.
  */
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { alive as isAlive } from "./proc.ts";
 import { gunzipSync } from "node:zlib";
 import { isLoopback } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
-import { refreshPlugin, refreshShim } from "./setup.ts";
+import { refreshPlugin, refreshShim, retireOldPackage } from "./setup.ts";
 import { CLI_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampOnDisk, updateCommand } from "./update.ts";
 
 /** An Alto CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
 type Cli = { version: string; stamp?: number; contract?: number };
 
-/** The package name this installs, and nothing else ("appos-cli" from before the Alto rename: installed CLIs refuse any other in their update). */
-const PACKAGE = "appos-cli";
+/**
+ * The package names this installs, and nothing else: alto-cli, and appos-cli, its name before the Alto rename (CLIs
+ * before 0.1.5 take only that one, so the site serves it too).
+ */
+const PACKAGE = "alto-cli";
+const OLD_PACKAGE = "appos-cli";
+const isPackage = (name: unknown): name is string => name === PACKAGE || name === OLD_PACKAGE;
+/** The package a CLI folder holds: npm names the folder after it. */
+const packageIn = (cliDir: string) => (basename(cliDir) === OLD_PACKAGE ? OLD_PACKAGE : PACKAGE);
 /** The Alto site this CLI updates from (ALTO_SITE: another, such as a site on this machine). */
 export const DEFAULT_SITE = "https://appos.assistant-ui.workers.dev";
 export const siteOf = () => (process.env.ALTO_SITE || DEFAULT_SITE).replace(/\/+$/, "");
@@ -124,33 +134,38 @@ export function packageOf(tgz: Uint8Array): (Cli & { name: string }) | undefined
 
 // ── What the site serves ──
 
-/** The site's offer: the CLI it serves, the package's URL and, for a release, its build number and signature (release.ts). */
-type Offer = { from: string; url: string; cli: Cli; build?: number; signature?: string };
+/** The site's offer: the package's name, the CLI it serves, the package's URL and, for a release, its build number and signature (release.ts). */
+type Offer = { from: string; name: string; url: string; cli: Cli; build?: number; signature?: string };
 
 const timed = (ms: number): typeof fetch => (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
 
 /**
- * What the site serves (`<site>/alto-cli.json`, its package at `<site>/alto-cli.tgz`; else its appos-cli.*), or why it isn't asked (a site
- * that isn't https, or http on this machine); undefined when it serves none.
+ * What the site serves (`<site>/alto-cli.json?names=alto-cli`, its package at `<site>/alto-cli.tgz`; else its
+ * appos-cli.*), or why it isn't asked (a site that isn't https, or http on this machine); undefined when it serves none,
+ * or only an appos-cli to an install under alto-cli (`own`, never moved back).
  */
-async function offerOf(site: string, fetcher: typeof fetch): Promise<Offer | string | undefined> {
+async function offerOf(site: string, fetcher: typeof fetch, own: string): Promise<Offer | string | undefined> {
   const url = URL.canParse(site) ? new URL(site) : undefined;
   if (!url || url.username || url.password || !(url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.href)))) return `${site} isn't an https site (or http on this machine): no CLI is taken from it.`;
+  // ?names=alto-cli: this CLI takes a package under either name. The site answers a CLI that asks without it (one
+  // before 0.1.5, which takes only appos-cli) with 404, so it asks for appos-cli.json next (workers/dashboard/worker.ts).
   let name = "alto-cli";
-  let response = await fetcher(`${site}/${name}.json`, { redirect: "error", headers: { accept: "application/json" } });
+  let response = await fetcher(`${site}/${name}.json?names=${PACKAGE}`, { redirect: "error", headers: { accept: "application/json" } });
   if (!response.ok) {
     name = "appos-cli";
     response = await fetcher(`${site}/${name}.json`, { redirect: "error", headers: { accept: "application/json" } });
   }
   if (!response.ok) return undefined;
   const answer = (await response.json().catch(() => undefined)) as { name?: unknown; version?: unknown; stamp?: unknown; build?: unknown; signature?: unknown } | undefined;
-  if (answer?.name !== PACKAGE || typeof answer.version !== "string" || !/^\d+\.\d+\.\d+/.test(answer.version)) return undefined;
+  if (!isPackage(answer?.name) || typeof answer.version !== "string" || !/^\d+\.\d+\.\d+/.test(answer.version)) return undefined;
+  if (own === PACKAGE && answer.name !== PACKAGE) return undefined;
   const int = (n: unknown) => (typeof n === "number" && Number.isInteger(n) && n > 0 ? n : undefined);
   const stamp = int(answer.stamp);
   const build = int(answer.build);
   const signature = typeof answer.signature === "string" && answer.signature ? answer.signature.slice(0, 200) : undefined;
   return {
     from: site,
+    name: answer.name,
     url: `${site}/${name}.tgz`,
     cli: { version: answer.version.slice(0, 40), ...(stamp !== undefined && { stamp }) },
     ...(build !== undefined && { build }),
@@ -236,6 +251,7 @@ export function autoUpdate(options: { force?: boolean } = {}): boolean {
     if (installOf(CLI_DIR).kind === "npm") {
       refreshPlugin();
       refreshShim();
+      retireOldPackage();
     }
   } catch {
     // Never in a command's way.
@@ -316,11 +332,15 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
     const mine = onDisk(cliDir);
     if (!mine) return { done: "failed", why: `The CLI in ${cliDir} can't be read now (being installed?).`, notes };
     const fetcher = timed(20_000);
-    const answer = await offerOf(site, fetcher).catch((error: unknown) => `${site} couldn't be reached: ${error instanceof Error ? error.message : String(error)}`);
+    const own = packageIn(cliDir);
+    const answer = await offerOf(site, fetcher, own).catch((error: unknown) => `${site} couldn't be reached: ${error instanceof Error ? error.message : String(error)}`);
     if (typeof answer === "string") return { done: "skipped", why: answer, notes };
     if (!answer) return { done: "skipped", why: `${site} serves no Alto CLI to update from.`, notes };
     const offer = answer;
-    if (!newer(offer.cli, mine)) return { done: "current", cli: mine, notes };
+    // Moving to the package's new name: at the same version too, never an older one.
+    const moving = offer.name !== own;
+    if (!newer(offer.cli, mine) && !(moving && !newer(mine, offer.cli))) return { done: "current", cli: mine, notes };
+    const target = moving ? join(dirname(cliDir), offer.name) : cliDir;
     const state = readJson<CheckState>(checkFile(), {});
     const failed = failedIn(state).find((f) => sameRelease(f, offer));
     // In the background, one that failed less than a day ago waits.
@@ -329,13 +349,13 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
     let verified: Verified | undefined;
     let miss: { why: string; refused: boolean } | undefined;
     try {
-      verified = await download(offer, mine, mark, fetcher);
+      verified = await download(offer, mine, mark, fetcher, moving);
     } catch (error) {
       miss = { why: error instanceof Error ? error.message : String(error), refused: error instanceof Refused };
     }
     if (verified) {
       try {
-        await install_(verified.bytes, verified.to, install.prefix, cliDir);
+        await install_(verified.bytes, verified.to, install.prefix, target, moving);
       } catch (error) {
         miss = { why: error instanceof Error ? error.message : String(error), refused: false };
       }
@@ -346,7 +366,7 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
     writeJson(checkFile(), {
       ...latest,
       failed: [...keep, ...(miss ? [{ ...offer.cli, ...(offer.build !== undefined && { build: offer.build }), at: now }] : [])].slice(-20),
-      ...(verified && !miss && { releases: { ...latest.releases, [cliDir]: { build: verified.build, sha256: verified.sha256, at: now } } }),
+      ...(verified && !miss && { releases: { ...latest.releases, [target]: { build: verified.build, sha256: verified.sha256, at: now } } }),
     });
     if (verified && !miss) {
       if (options.background) writeJson(newsFile(), { updated: verified.to });
@@ -362,12 +382,13 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
 }
 
 /**
- * Downloads the site's package and checks it is a release signed by one of RELEASE_KEYS (release.ts) of the CLI and build
- * the site said, over these exact bytes, newer than this CLI and of no earlier build than `mark` (the release this
+ * Downloads the site's package and checks it is a release signed by one of RELEASE_KEYS (release.ts) of the package, CLI
+ * and build the site said, over these exact bytes, newer than this CLI (or, `moving` to the package's new name, no
+ * older) and of no earlier build than `mark` (the release this
  * machine last updated to; a build is signed once, so the same build is the same package): the bytes to install, or
  * why not (Refused: never taken).
  */
-async function download(offer: Offer, mine: Cli, mark: number, fetcher: typeof fetch): Promise<Verified> {
+async function download(offer: Offer, mine: Cli, mark: number, fetcher: typeof fetch, moving: boolean): Promise<Verified> {
   if (!RELEASE_KEYS.length) throw new Refused(`no release key is pinned in this CLI yet (no release of it can verify)`);
   if (!offer.signature || offer.build === undefined) throw new Refused(`${offer.from} serves it with no release signature`);
   if (offer.build < mark) throw new Refused(`${offer.from} serves it as release build ${offer.build}, older than build ${mark}, which this CLI was updated to`);
@@ -377,26 +398,30 @@ async function download(offer: Offer, mine: Cli, mark: number, fetcher: typeof f
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength > MAX_PACKAGE_BYTES) throw new Error(`${offer.from}'s CLI package is too large`);
   // Over these bytes, before anything reads inside them: the release the site said, signed by a key this CLI trusts.
-  const said = { name: PACKAGE, version: offer.cli.version, ...(offer.cli.stamp !== undefined && { stamp: offer.cli.stamp }), build: offer.build };
+  const said = { name: offer.name, version: offer.cli.version, ...(offer.cli.stamp !== undefined && { stamp: offer.cli.stamp }), build: offer.build };
   if (!verifyRelease(bytes, said, offer.signature)) throw new Refused(`the release signature ${offer.from} serves with it doesn't verify (the package isn't the one signed, or no key this CLI trusts signed it)`);
   const pkg = packageOf(bytes);
   if (!pkg) throw new Error(`what ${offer.from} served isn't a package`);
-  if (pkg.name !== PACKAGE) throw new Error(`${offer.from} served ${pkg.name.slice(0, 80)}, not ${PACKAGE}`);
+  if (pkg.name !== offer.name) throw new Error(`${offer.from} served ${pkg.name.slice(0, 80)}, not ${offer.name}`);
   const to: Cli = { version: pkg.version, ...(pkg.stamp !== undefined && { stamp: pkg.stamp }), ...(pkg.contract !== undefined && { contract: pkg.contract }) };
   if (to.version !== offer.cli.version || to.stamp !== offer.cli.stamp) throw new Error(`${offer.from} served ${cliName(to)}, not the ${cliName(offer.cli)} it said`);
   // A signed release, but older than this CLI (or of an older contract): never installed.
-  if (!newer(to, mine)) throw new Refused(`${offer.from}'s package, ${cliName(to)}, is no newer than this CLI`);
+  if (!newer(to, mine) && !(moving && !newer(mine, to))) throw new Refused(`${offer.from}'s package, ${cliName(to)}, is no newer than this CLI`);
   return { bytes, to, build: offer.build, sha256: sha256Of(bytes) };
 }
 
-/** Installs these bytes (download's, verified) where this CLI is, with no install scripts. */
-async function install_(bytes: Uint8Array, to: Cli, prefix: string, cliDir: string): Promise<void> {
+/**
+ * Installs these bytes (download's, verified) into `cliDir`, with no install scripts. `moving`: beside this CLI's folder,
+ * under the package's new name, taking over the `alto` command this one's package links (--force: npm refuses to
+ * replace another package's command otherwise). The old folder stays until the new CLI's first command (retireOldPackage).
+ */
+async function install_(bytes: Uint8Array, to: Cli, prefix: string, cliDir: string, moving: boolean): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "alto-update-"));
   try {
     const file = join(dir, "alto-cli.tgz");
     writeFileSync(file, bytes);
     // A local file, never the URL (npm 11 refuses a URL unless --allow-remote): --allow-file in case its default goes the same way.
-    await runNpm(["install", "--global", "--prefix", prefix, "--allow-file=all", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", file]);
+    await runNpm(["install", "--global", "--prefix", prefix, "--allow-file=all", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", ...(moving ? ["--force"] : []), file]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

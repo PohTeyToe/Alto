@@ -1,9 +1,9 @@
 {
-  "name": "appos",
+  "name": "alto",
   "owner": { "name": "Alto" },
   "plugins": [
     {
-      "name": "appos",
+      "name": "alto",
       "source": "./plugin",
       "description": "Every session follows the boards you attached with alto attach: it registers on them, reports its sub-agents and gets their events."
     }

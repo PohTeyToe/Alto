@@ -21,7 +21,9 @@ alto attach '<board URL or address>'
 
 The Alto site serves the package (`/alto-cli.tgz`) and which release it is (`/alto-cli.json`; `/appos-cli.*` too, for CLIs from before the Alto rename); there is no npm
 package. The first `alto attach` installs the Alto plugin in Claude Code for every session (`claude plugin install
-appos@appos`, from this package's own marketplace, `.claude-plugin/marketplace.json`), and a `board` command beside
+alto@alto`, from this package's own marketplace, `.claude-plugin/marketplace.json`; an install under its ids before the
+Alto rename, `appos@appos` from marketplace `appos`, is taken out first, and the next command of a CLI that finds one
+moves it so), and a `board` command beside
 `alto` when no `board` is on the PATH. Once `board` is that command, it takes the Board CLI's plugin
 (`board@agentbase`) out of Claude Code: its hooks would run alto a second time. `alto setup` does all of it again.
 

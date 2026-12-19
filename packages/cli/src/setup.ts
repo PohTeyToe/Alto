@@ -2,7 +2,8 @@
  * `alto setup`, which `alto attach` runs the first time: the Alto plugin in
  * Claude Code for every session, and the `board` shim.
  *   - The plugin: this package is its own marketplace (`.claude-plugin/marketplace.json`, the plugin in `plugin/`), so
- *     `claude plugin marketplace add <this package>` then `claude plugin install appos@appos --scope user`. The
+ *     `claude plugin marketplace add <this package>` then `claude plugin install alto@alto --scope user` (its ids before
+ *     the Alto rename, appos@appos from marketplace appos, are taken out first: refreshPlugin moves an install). The
  *     marketplace is this package's folder, so Claude Code loads the plugin in place from <package>/plugin: a package
  *     update reaches it at the next session start or /reload-plugins. The plugin is only shims that run `alto hook`
  *     and `alto stream`.
@@ -148,9 +149,11 @@ const run = (bin: string, args: string[]): Promise<{ code: number; out: string; 
   });
 
 /** The marketplace and plugin names (the package's .claude-plugin/marketplace.json). */
-// The plugin's ids keep "appos" from before the Alto rename: Claude Code knows installs by them.
-const MARKETPLACE = "appos";
-const PLUGIN_ID = "appos@appos";
+const MARKETPLACE = "alto";
+const PLUGIN_ID = "alto@alto";
+/** Their names before the Alto rename, which installs made by a CLI before 0.1.5 have. */
+const OLD_MARKETPLACE = "appos";
+const OLD_PLUGIN_ID = "appos@appos";
 
 const setupFile = () => join(configDir(), "setup.json");
 /** Whether setup ran here (setup.json: a marker). */
@@ -159,13 +162,35 @@ export const setupDone = (): boolean => readJson<object | undefined>(setupFile()
 /** The plugin version this package ships (plugin/.claude-plugin/plugin.json). */
 const shippedPlugin = (): string | undefined => readJson<{ version?: string }>(join(CLI_DIR, "plugin", ".claude-plugin", "plugin.json"), {}).version;
 
-/** The version of the Alto plugin Claude Code installed for the user: its cached copy, which its hooks run from. */
-function installedPlugin(): string | undefined {
-  const file = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "plugins", "installed_plugins.json");
-  const all = readJson<{ plugins?: Record<string, { scope?: string; version?: string }[]> }>(file, {});
-  const entries = all.plugins?.[PLUGIN_ID];
+const pluginsDir = () => join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "plugins");
+
+/** The version of the Alto plugin Claude Code installed for the user (under `id`): its cached copy, which its hooks run from. */
+function installedPlugin(id = PLUGIN_ID): string | undefined {
+  const all = readJson<{ plugins?: Record<string, { scope?: string; version?: string }[]> }>(join(pluginsDir(), "installed_plugins.json"), {});
+  const entries = all.plugins?.[id];
   return Array.isArray(entries) ? entries.find((e) => e.scope === "user")?.version : undefined;
 }
+
+/** The folder Claude Code reads marketplace `name` from, as it was added. */
+function marketplaceDir(name: string): string | undefined {
+  const all = readJson<Record<string, { installLocation?: unknown; source?: { path?: unknown } }>>(join(pluginsDir(), "known_marketplaces.json"), {});
+  const dir = all[name]?.installLocation ?? all[name]?.source?.path;
+  return typeof dir === "string" ? dir : undefined;
+}
+
+/**
+ * The shell lines that put the plugin in Claude Code from this package, under its ids: the install under the ids before
+ * the Alto rename taken out first (its cached copy stays, so a session running it keeps its hooks), and the
+ * marketplace added again from this folder (after a move to the alto-cli package, the old one's folder is gone).
+ * Run as `sh -c <lines> <claude> <this package's folder>`.
+ */
+const INSTALL_LINES = [
+  `"$0" plugin uninstall ${OLD_PLUGIN_ID} --scope user`,
+  `"$0" plugin marketplace remove ${OLD_MARKETPLACE}`,
+  `"$0" plugin marketplace remove ${MARKETPLACE}`,
+  `"$0" plugin marketplace add "$1"`,
+  `"$0" plugin install ${PLUGIN_ID} --scope user`,
+].join("; ");
 
 const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
 
@@ -174,20 +199,39 @@ const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
  * When this package ships another version, the next command (a hook's included) has Claude Code read the marketplace
  * again and update the plugin, in the background, at most once a day for that version. So a CLI that renames a command
  * (appos to alto, AUI-1052) updates the hooks that call it; sessions pick the new copy up when they start.
+ * The same for an install under the plugin's ids before the Alto rename (appos@appos), or of a marketplace in another
+ * folder (the appos-cli package's, before the move to alto-cli): put in again from this package (INSTALL_LINES).
  */
 export function refreshPlugin(now = Date.now()): void {
   if (!setupDone()) return;
   const shipped = shippedPlugin();
   const installed = installedPlugin();
-  if (!shipped || !installed || shipped === installed) return;
+  const moved = installedPlugin(OLD_PLUGIN_ID) !== undefined || (installed !== undefined && marketplaceDir(MARKETPLACE) !== CLI_DIR);
+  if (!shipped || (!moved && (!installed || shipped === installed))) return;
+  const want = moved ? `move:${CLI_DIR}` : shipped;
   const mark = join(configDir(), "plugin-refresh.json");
   const last = readJson<{ version?: string; at?: number }>(mark, {});
-  if (last.version === shipped && now - (last.at ?? 0) < REFRESH_EVERY_MS) return;
+  if (last.version === want && now - (last.at ?? 0) < REFRESH_EVERY_MS) return;
   const claude = process.env.BOARD_CLAUDE || onPath("claude");
   if (!claude) return;
-  writeJson(mark, { version: shipped, at: now });
-  const script = `"$0" plugin marketplace update ${MARKETPLACE}; "$0" plugin update ${PLUGIN_ID} --scope user`;
-  spawn("/bin/sh", ["-c", script, claude], { detached: true, stdio: "ignore" }).unref();
+  writeJson(mark, { version: want, at: now });
+  const script = moved ? INSTALL_LINES : `"$0" plugin marketplace update ${MARKETPLACE}; "$0" plugin update ${PLUGIN_ID} --scope user`;
+  spawn("/bin/sh", ["-c", script, claude, CLI_DIR], { detached: true, stdio: "ignore" }).unref();
+}
+
+/**
+ * The appos-cli package's folder beside this one, once this CLI is the alto-cli package (self-update.ts moved it here):
+ * removed at this CLI's first command, as npm would (its `alto` command is this package's now). Never throws.
+ */
+export function retireOldPackage(): void {
+  try {
+    if (basename(CLI_DIR) !== "alto-cli") return;
+    const old = join(dirname(CLI_DIR), "appos-cli");
+    if (readJson<{ name?: string }>(join(old, "package.json"), {}).name !== "appos-cli") return;
+    rmSync(old, { recursive: true, force: true });
+  } catch {
+    // Left for the next command.
+  }
 }
 
 /** The shim's text: runs `alto board …`, and says so when alto is gone (npm doesn't remove a file it didn't install). */
@@ -277,8 +321,13 @@ async function removeBoardPlugin(): Promise<string | undefined> {
 
 /** Puts the Alto plugin in Claude Code for every session (user scope). */
 async function installPlugin(): Promise<{ ok: boolean; note: string }> {
-    const claude = process.env.BOARD_CLAUDE || onPath("claude");
+  const claude = process.env.BOARD_CLAUDE || onPath("claude");
   if (!claude) return { ok: false, note: `Claude Code isn't on the PATH, so its plugin isn't installed. After installing Claude Code, run: alto setup` };
+  // Its install under the ids before the Alto rename, and a marketplace of this name in another folder, out first.
+  if (installedPlugin(OLD_PLUGIN_ID) !== undefined) await run(claude, ["plugin", "uninstall", OLD_PLUGIN_ID, "--scope", "user"]);
+  if (marketplaceDir(OLD_MARKETPLACE) !== undefined) await run(claude, ["plugin", "marketplace", "remove", OLD_MARKETPLACE]);
+  const elsewhere = marketplaceDir(MARKETPLACE);
+  if (elsewhere !== undefined && elsewhere !== CLI_DIR) await run(claude, ["plugin", "marketplace", "remove", MARKETPLACE]);
   const added = await run(claude, ["plugin", "marketplace", "add", CLI_DIR]);
   // Added already (a reinstall, an update): read it again from this package.
   if (added.code !== 0) await run(claude, ["plugin", "marketplace", "update", MARKETPLACE]);
