@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/args.ts at 80ddc78e898bba2303f029be1cc0b75dcc7d33e5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/args.ts at 1d0da674e0f01cc47ed74350980991944ec050ae: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `--flag value`, `--flag=value` and bare `--flag` (true); everything else is a positional. `--` ends the flags. A flag
  * given twice keeps its last value in `flags`; `all` has every value in order (`flags()`: `--review a --review b`).

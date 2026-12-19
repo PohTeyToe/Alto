@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 80ddc78e898bba2303f029be1cc0b75dcc7d33e5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 1d0da674e0f01cc47ed74350980991944ec050ae: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -785,18 +785,18 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
       const all = boards();
       const here = all[linked.prefix];
       if (here && sameBoardUrl(here.url, linked.url)) {
-        io.out(`${linked.prefix}  ${linked.name}: attached already.`);
+        io.out(`${linked.prefix}  ${here.name}: attached already.`);
         continue;
       }
       if (here) {
         failed++;
-        io.out(`${linked.prefix}  ${linked.name}: not attached; another board here has its prefix (${here.name}). Detach it first: board detach ${linked.prefix}`);
+        io.out(`${linked.prefix}: not attached; another board here has its prefix (${here.name}). Detach it first: board detach ${linked.prefix}`);
         continue;
       }
       try {
         // A board on this machine takes the same named person as the workspace (as board attach --dev-user).
         const boardDev = isLoopback(linked.url) && !new URL(linked.url).pathname.startsWith("/api/cloud/cli/") ? (dev ?? devUser()) : undefined;
-        const boardEntry = { url: linked.url, name: linked.name, ...(boardDev !== undefined && { dev: boardDev }) };
+        const boardEntry = { url: linked.url, name: linked.name ?? linked.prefix, ...(boardDev !== undefined && { dev: boardDev }) };
         const board = new BoardClient(boardEntry, identityOf());
         const doc = await signingIn(io, linked.url, () => board.document());
         if (!doc.board) throw new Error("it isn't set up yet");
@@ -805,7 +805,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
         io.out(`${linked.prefix}  ${doc.board.name}: attached, as ${memberName(doc, doc.viewer.member)}, ${doc.viewer.role}.`);
       } catch (error) {
         failed++;
-        io.out(`${linked.prefix}  ${linked.name}: not attached. ${error instanceof Error ? error.message : String(error)}`);
+        io.out(`${linked.prefix}: not attached. ${error instanceof Error ? error.message : String(error)}`);
       }
     }
     if (!info.boards.length) io.out("It links no board yet: board workspace link <PREFIX> adds an attached one.");
@@ -823,7 +823,8 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     const board = boards()[prefix];
     if (!board) throw new Usage(`No attached board has the prefix ${prefix}: attach it first (board attach <url>).`);
     const actor = actorOfUrl(board.url);
-    const { changed, board: linked } = await client.workspaceCommand("workspace.link", { prefix, name: board.name, url: board.url.replace(/\/+$/, ""), ...(actor && { actor }) });
+    // Its prefix, URL and actor: the name is the board's own (apps/board/src/actor/workspace.ts LinkedBoard).
+    const { changed, board: linked } = await client.workspaceCommand("workspace.link", { prefix, url: board.url.replace(/\/+$/, ""), ...(actor && { actor }) });
     print(io, args, { ok: true, changed, board: linked }, () => (changed ? `Linked ${board.name} (${prefix}) into your workspace.` : `${board.name} (${prefix}) is in your workspace already.`));
     return 0;
   }
@@ -833,7 +834,19 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     if (error instanceof Refused && error.status === 404) throw new Usage("The Inbox attached here is no workspace yet: open Your workspace on the Board page, then board workspace attach <its URL>.");
     throw error;
   });
-  print(io, args, info, () => workspaceText(info, boards()));
+  // Each board by its own name now (a rename anywhere shows), read from the board where it is attached here; the
+  // link's kept name, else its prefix, where it can't be read.
+  const attachedHere = boards();
+  const named = await Promise.all(
+    info.boards.map(async (b) => {
+      const here = attachedHere[b.prefix];
+      if (!here || !sameBoardUrl(here.url, b.url)) return b;
+      const name = (await new BoardClient(here, identityOf()).document().catch(() => undefined))?.board?.name;
+      return name ? { ...b, name } : b;
+    }),
+  );
+  const shown = { ...info, boards: named };
+  print(io, args, shown, () => workspaceText(shown, attachedHere));
   return 0;
 }
 
@@ -2299,23 +2312,15 @@ async function onBoard(given: string[], args: Args, io: Out): Promise<number | u
 }
 
 /**
- * After `board name` renamed a board: the name this machine keeps for it (board boards) and the one its owner's
- * workspace links it under, as the board has it now. Either failing leaves the old label, and the board renamed.
+ * After `board name` renamed a board: the name this machine keeps for it (board boards), as the board has it now.
+ * Failing leaves the old label, and the board renamed. A workspace shows every board by its own name, so it has none to
+ * change (apps/board/src/actor/workspace.ts LinkedBoard).
  */
 async function keepBoardName(board: Attached): Promise<void> {
   const name = (await board.client.document().catch(() => undefined))?.board?.name;
   if (!name || name === board.entry.name) return;
   const all = boards();
   if (all[board.prefix] && sameBoardUrl(all[board.prefix]!.url, board.entry.url)) saveBoards({ ...all, [board.prefix]: { ...all[board.prefix]!, name } });
-  const entry = personalInbox();
-  if (!entry) return;
-  try {
-    const client = new WorkspaceClient(entry, identityOf());
-    const linked = (await client.workspaceInfo()).boards.find((b) => b.prefix === board.prefix && sameBoardUrl(b.url, board.entry.url));
-    if (linked && linked.name !== name) await client.workspaceCommand("workspace.link", { prefix: board.prefix, name, url: linked.url, ...(linked.actor && { actor: linked.actor }) });
-  } catch {
-    // The workspace keeps the old name until the next link.
-  }
 }
 
 /** The board's own commands' help, after this CLI's (board help): the board named, else the first attached. */

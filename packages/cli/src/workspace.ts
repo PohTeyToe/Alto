@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace.ts at 80ddc78e898bba2303f029be1cc0b75dcc7d33e5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at 1d0da674e0f01cc47ed74350980991944ec050ae: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -19,7 +19,8 @@ import type { Session, SessionCommandResult, SessionView } from "./session.ts";
 import { followPersonal } from "./inbox.ts";
 
 /** One board of the workspace (apps/board/src/actor/workspace.ts LinkedBoard). */
-export type LinkedBoard = { prefix: string; name: string; url: string; actor?: string; linkedAt: number };
+/** A board the workspace links (apps/board/src/actor/workspace.ts LinkedBoard): `name` only as last kept; the board's own is shown. */
+export type LinkedBoard = { prefix: string; name?: string; url: string; actor?: string; linkedAt: number };
 /** A project of one of its boards: the board's prefix and the project's id there (apps/board/src/actor/workspace.ts ProjectRef). */
 export type ProjectRef = { board: string; project: string };
 export type WorkspaceInfo = { kind: string; protocol: string; boards: LinkedBoard[]; projectLinks?: ProjectRef[][]; head: number; unplaced: number; writeFirst?: boolean; moved?: { to: { actor?: string; url?: string }; at: number }; importing?: true };
@@ -112,7 +113,7 @@ export function workspaceText(info: WorkspaceInfo, attachedHere: Record<string, 
   const lines = info.boards.map((b) => {
     const here = attachedHere[b.prefix];
     const mark = !here ? "  (not attached here: board workspace attach adds it)" : sameBoardUrl(here.url, b.url) ? "" : "  (another board is attached here under this prefix)";
-    return `  ${b.prefix}  ${b.name}${mark}`;
+    return `  ${b.prefix}  ${b.name ?? ""}${mark}`;
   });
   const inbox = info.unplaced === 1 ? "1 entry waits in its Inbox" : `${info.unplaced} entries wait in its Inbox`;
   if (!lines.length) return `Your workspace links no board yet (board workspace link <PREFIX>). ${inbox}.`;
