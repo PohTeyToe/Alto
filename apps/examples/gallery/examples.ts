@@ -15,6 +15,7 @@ import { version as appVersion } from "../../../packages/sdk/package.json";
 import { version as hostVersion } from "../../../packages/host/package.json";
 import type { Base } from "../scripts/base.ts";
 import { exampleFolders } from "../scripts/examples.ts";
+import { readme } from "./doc-pages.ts";
 import { ESSENTIALS, changedLines, essentialLines } from "./essentials.ts";
 
 export interface HostModule {
@@ -128,12 +129,6 @@ function rank(path: string): number {
   return 3;
 }
 
-/** A README's title (its first line, a "# " heading) and the rest up to its first "## " section (Notes, for its readers). */
-function readme(text: string): { title: string; body: string } {
-  const [first, ...rest] = text.split("\n");
-  const end = rest.findIndex((l) => l.startsWith("## "));
-  return { title: first.replace(/^#\s*/, ""), body: (end < 0 ? rest : rest.slice(0, end)).join("\n").trim() };
-}
 
 function build(): Example[] {
   const paths = Object.keys(readmes).map((k) => k.slice(PREFIX.length, -"/README.md".length));
