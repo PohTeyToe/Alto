@@ -23,13 +23,14 @@ const GONE = 1000;
 export const EMPTY: Linked = { items: [], settings: DEFAULTS, settingsAt: 0, at: {}, gone: {}, images: {} };
 
 const record = <T,>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> => Object.fromEntries(Object.entries((v ?? {}) as Record<string, unknown>).filter((e): e is [string, T] => ok(e[1])));
-/** How far ahead of this page's clock a stamp read from a link may be. */
-const AHEAD = 24 * 3600_000;
 /**
- * A stamp read from a link (ms): anyone with the link writes its text, so only a whole number up to a day ahead of
- * this page's clock is one. A larger one would lift every stamp after it (stampNow) to where they all tie.
+ * The largest stamp a link's text may hold (ms, the year 33658). Anyone with the link writes its text, and a huge stamp
+ * (1e300) would lift every stamp after it (stampNow) to where adding one changes nothing, so they all tie. Below this,
+ * one more is always more. Never this page's clock: a page whose clock is behind would drop everyone's stamps.
  */
-const isStamp = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0 && (x as number) <= Date.now() + AHEAD;
+const MAX_STAMP = 1e15;
+/** A stamp read from a link: a whole number up to MAX_STAMP. */
+const isStamp = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0 && (x as number) <= MAX_STAMP;
 const isString = (x: unknown): x is string => typeof x === "string";
 
 /** By name, so the same entries are the same text whoever writes them. */
