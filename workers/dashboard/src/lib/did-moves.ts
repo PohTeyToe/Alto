@@ -12,8 +12,8 @@
 //   3. the app's data carried there from its old origin (the boot page's alto:carry, workers/sandbox/src/carry.ts):
 //      copied, then checked all there, while the old copy keeps it;
 //   4. only then the record switches (replaceBundle: its DID, origin and source; its id, place on Home and live files
-//      stay), with this device's grants, scopes and live files moved to the new DID, and `movedFrom` and the old copy's
-//      origin (formerOrigins) kept so removing the app erases the old copy too.
+//      stay), with this device's grants, scopes and live files moved to the new DID, and the old DID added to
+//      `movedFrom`, so removing the app erases the old copy too (origins.ts formerOriginsOf finds it from there).
 // Anything failing before 4 leaves the app as it was, on its old DID, and the next scan tries again.
 //
 // While a follow runs it holds the Web Lock moveLock(app id), across this Alto's tabs and windows, and every open of the
@@ -26,10 +26,10 @@
 //
 // Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), and one running now (what it
 // writes meanwhile would stay behind).
-import { getApp, listApps, replaceBundle, updateApp, verifySigned, type AppSummary, type FormerOrigin, type InstalledApp } from "./apps";
+import { getApp, listApps, movedFromOf, replaceBundle, updateApp, verifySigned, type AppSummary, type InstalledApp } from "./apps";
 import { pinOf } from "./app-source";
 import { runningApps } from "./logs";
-import { bootTarget, newPlacement, onLegacyLabel, runsOn } from "./origins";
+import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { moveDeviceGrants } from "./permissions";
 import { moveLiveFiles } from "./live-files";
@@ -163,21 +163,18 @@ async function follow(id: string, from: string, to: string, proof: string | unde
     ).done;
     // 4. The switch: the record, then what this device keeps by DID.
     await replaceBundle(id, bundle, app.source?.kind === "did" ? { kind: "did", value: to } : app.source, verified);
-    await finish(id, from, to, { runsOn: runsOn(app), bundleId: from, ...(fromKey ? { key: fromKey } : {}) });
+    await finish(id, from, to);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await updateApp(id, { moving: { ...moving, error: message } }, { notify: true, when: (a) => a.bundleId === from });
   }
 }
 
-/**
- * Step 4's rest, once the record names `to`: this device's grants and live files follow, and the old copy is noted
- * (`former`: its origin, unless a follow cut short after the switch left that unknown; formerOriginsOf finds it then).
- */
-async function finish(id: string, from: string, to: string, former?: FormerOrigin): Promise<void> {
+/** Step 4's rest, once the record names `to`: this device's grants and live files follow, and `from` joins movedFrom. */
+async function finish(id: string, from: string, to: string): Promise<void> {
   await moveDeviceGrants(from, to);
   await moveLiveFiles(id, to);
   const app = await getApp(id);
-  const formerOrigins = former ? [...(app?.formerOrigins ?? []), former] : app?.formerOrigins;
-  await updateApp(id, { moving: undefined, movedFrom: from, formerOrigins }, { notify: true });
+  const movedFrom = [...movedFromOf(app ?? { bundleId: to }).filter((did) => did !== from), from];
+  await updateApp(id, { moving: undefined, movedFrom }, { notify: true });
 }

@@ -17,7 +17,7 @@ import { publisherLabel } from "../lib/publisher";
 import { pinnableKey, pinOf } from "../lib/app-source";
 import { parseDid } from "../lib/swbn/identity";
 import { fileLocation, type HomeFile } from "../lib/files";
-import { getApp, type InstalledApp } from "../lib/apps";
+import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
 import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/blobs";
@@ -347,10 +347,13 @@ function AppMove({ app }: { app: AppSummary }) {
       </Fact>
     );
   }
-  if (app.movedFrom) {
+  const from = movedFromOf(app);
+  if (from.length) {
     return (
       <Fact label="Moved from">
-        <code>{app.movedFrom}</code>
+        {from.map((did, i) => (
+          <code key={did}>{i ? `, ${did}` : did}</code>
+        ))}
       </Fact>
     );
   }

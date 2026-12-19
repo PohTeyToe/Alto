@@ -74,7 +74,8 @@ clipboard, and a request is at most 1 MB. A model call is `alto.LanguageModel`, 
 **Code.** Less is more correct: no option nobody asked for, no dependency the repo doesn't have. Match the comments in
 `apps/baseline`. No tests in the repo: write checks in a temporary folder. A helper a second app needs goes in
 `packages/ui` as a module of its own (`alto-ui/find`, `alto-ui/ago`, `alto-ui/files`), imported by both, never
-copied: two copies of a rule drift.
+copied: two copies of a rule drift. Before storing something that can be worked out (an origin, a key, a label), check
+whether code in the same change already works it out from what is stored: keep the inputs, and compute the rest.
 
 ## 4. Look at it
 

@@ -15,13 +15,13 @@
 // first half of today's (before AUI-941). An app installed before and not opened since still names one (runsOn
 // missing, or not the label it gets now); bootTarget places it on its new origin before it boots, where it starts fresh.
 // A salted label under the tags from before AUI-1105 (identity.ts legacy tags) still opens: bootTarget carries its data
-// to the label it gets now first (relabel), and keeps it as a former origin (InstalledApp.formerOrigins), which removing
-// the app erases too (formerOriginsOf). placeApp, onOldLabel, onLegacyLabel, eraseTarget and formerOriginsOf are the
+// to the label it gets now first (relabel); removing the app erases that legacy copy too (formerOriginsOf, which finds
+// it from the app's DID). placeApp, onOldLabel, onLegacyLabel, eraseTarget and formerOriginsOf are the
 // only readers of old labels.
 //
 // Not salted: apps from a URL, on labelIn(their URL, Alto's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
-import { getApp, updateApp, type FormerOrigin, type InstalledApp } from "./apps";
+import { getApp, movedFromOf, updateApp, type InstalledApp } from "./apps";
 import { META, done, req, transaction } from "./db";
 import { toBase64Url } from "./swbn/keys";
 import { copyKey, labelIn, labelInSalted, legacyCopyKey, legacyLabelInSalted, SALT_RE, takesSalt } from "./swbn/identity";
@@ -122,9 +122,8 @@ async function relabel<T extends Placeable>(app: T): Promise<T> {
     } catch {
       return app;
     }
-    const formerOrigins = [...(stored?.formerOrigins ?? []), { runsOn: app.runsOn!, bundleId: app.bundleId, key: fromKey }];
-    await updateApp(app.id, { ...placed, sandbox: undefined, formerOrigins }, { notify: true });
-    return { ...app, ...placed, sandbox: undefined, formerOrigins };
+    await updateApp(app.id, { ...placed, sandbox: undefined }, { notify: true });
+    return { ...app, ...placed, sandbox: undefined };
   };
   return navigator.locks ? navigator.locks.request(`alto:relabel:${app.id}`, run) : run();
 }
@@ -221,15 +220,22 @@ export async function eraseTarget<T extends Placeable>(app: T, path: string): Pr
   return { origin, url: `${origin}${path}`, key: await legacyCopyKey(await getSalt(), app.bundleId) };
 }
 
+/** A copy of an app on an origin it ran on before: what its erase page needs to erase it (sandbox.ts eraseAppData). */
+export interface OldCopy {
+  runsOn: string;
+  bundleId: string;
+  key?: string;
+}
+
 /**
- * The origins besides the one it runs on (runsOn) where `app`'s copies may keep its data, for removing it: its former
- * origins (InstalledApp.formerOrigins), and this Alto's copy of each DID it ran as (its own, movedFrom), salted ones
- * under both tags while the legacy ones open (identity.ts): a relabel or DID move before formerOrigins recorded none,
- * and a relabel cut short may have filled the new label of an app still on its legacy one.
+ * The origins besides the one it runs on (runsOn) where `app`'s copies may keep its data, for removing it, found again
+ * each time from the DIDs it ran as (its own, and every one it moved from, movedFromOf): an unsalted one's own label,
+ * and a salted one's under both tags while the legacy ones open (identity.ts), with each one's key. That covers a
+ * relabel's legacy copy, each DID move's old copy, and the new label a relabel cut short may have filled.
  */
-export async function formerOriginsOf(app: Placeable & Pick<InstalledApp, "movedFrom" | "formerOrigins">): Promise<FormerOrigin[]> {
-  const found: FormerOrigin[] = [...(app.formerOrigins ?? [])];
-  for (const did of [app.bundleId, ...(app.movedFrom ? [app.movedFrom] : [])]) {
+export async function formerOriginsOf(app: Placeable & Pick<InstalledApp, "movedFrom" | "formerOrigins">): Promise<OldCopy[]> {
+  const found: OldCopy[] = [];
+  for (const did of [app.bundleId, ...movedFromOf(app)]) {
     if (!salts({ remote: app.remote, bundleId: did })) {
       if (did !== app.bundleId) found.push({ bundleId: did, runsOn: await labelIn(did, location.origin) });
       continue;

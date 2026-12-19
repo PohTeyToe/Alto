@@ -127,20 +127,24 @@ export interface InstalledApp {
    * failed. Until it finishes the app stays on `from`.
    */
   moving?: { from: string; to: string; proof?: string; error?: string };
-  /** The DID the app moved from (src/lib/did-moves.ts): its copy there keeps the app's old data until the app is removed. */
-  movedFrom?: string;
   /**
-   * Every origin the app's data was carried from (a relabel, a DID move: src/lib/origins.ts), whose copy keeps that data
-   * until the app is removed, which erases each (sandbox.ts eraseAppData): its label, the DID it ran there, and its key.
+   * Every DID the app ran as before the one it runs as now, oldest first (src/lib/did-moves.ts): the copy of each keeps
+   * the app's data from then until the app is removed, which erases them (origins.ts formerOriginsOf). Read it with
+   * movedFromOf: a record from before Dec 19, 2026 has the last one alone, as a string.
    */
-  formerOrigins?: FormerOrigin[];
+  movedFrom?: string[] | string;
+  /**
+   * Records from Dec 18 and 19, 2026 (c00c92751) also kept each origin a relabel or a DID move left; only the DIDs they
+   * name are read (movedFromOf), the origins and keys being found again from those. Never written now.
+   */
+  formerOrigins?: { bundleId?: unknown }[];
 }
 
-/** An origin an app ran on before (InstalledApp.formerOrigins): what its erase page needs to erase that copy. */
-export interface FormerOrigin {
-  runsOn: string;
-  bundleId: string;
-  key?: string;
+/** Every DID `app` ran as before its own, oldest first: movedFrom, as the record has it in any of its shapes. */
+export function movedFromOf(app: Pick<InstalledApp, "bundleId" | "movedFrom" | "formerOrigins">): string[] {
+  const moved = typeof app.movedFrom === "string" ? [app.movedFrom] : Array.isArray(app.movedFrom) ? app.movedFrom : [];
+  const kept = (app.formerOrigins ?? []).flatMap((o) => (typeof o?.bundleId === "string" ? [o.bundleId] : []));
+  return [...new Set([...kept, ...moved])].filter((did) => typeof did === "string" && did !== app.bundleId);
 }
 
 /**
@@ -728,7 +732,6 @@ export async function updateApp(
       | "runsOn"
       | "moving"
       | "movedFrom"
-      | "formerOrigins"
     >
   > & { updates?: Partial<UpdateState> },
   { notify = false, when }: { notify?: boolean; when?: (app: InstalledApp) => boolean } = {},

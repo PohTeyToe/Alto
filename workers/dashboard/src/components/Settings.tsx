@@ -6,7 +6,7 @@ import { AiSpendRow } from "./SpendLimit";
 import { useArmed } from "./useArmed";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
 import { useAccount } from "../lib/cloud";
-import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { listApps, movedFromOf, onAppsChanged, type AppSummary } from "../lib/apps";
 import {
   loadAiSettings,
   maskKey,
@@ -749,7 +749,7 @@ function AppPermissions() {
   }, [grants]);
   // The Developer page's assistant asks for AI as an app does, and is none of the installed ones.
   // An app that moved to another DID (src/lib/did-moves.ts) has its account grants under both: one app, listed once.
-  const here = new Set([DEV_ASSISTANT.bundleId, ...apps.flatMap((a) => [a.bundleId, ...(a.movedFrom ? [a.movedFrom] : []), ...(a.moving ? [a.moving.to] : [])])]);
+  const here = new Set([DEV_ASSISTANT.bundleId, ...apps.flatMap((a) => [a.bundleId, ...movedFromOf(a), ...(a.moving ? [a.moving.to] : [])])]);
   // An app removed from this device (or never on it) keeps its grants: the account's still serve it (its pushes, its
   // AI), so they're listed by DID, under the name its notifications were allowed with when there is one.
   const away = Object.keys(grants)
