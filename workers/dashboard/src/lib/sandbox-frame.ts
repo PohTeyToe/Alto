@@ -139,8 +139,20 @@ export interface SandboxFrame {
 }
 
 /**
+ * Whether a refusal from the page at `url` may be a stale boot page's: the boot page (BOOT_PATH; never another page,
+ * such as the erase page), whose alto:ready said a `boot` below BOOT_VERSION or none (a page from before Dec 16, 2026).
+ * The origin's service worker served it from its cache and fetches the current page as it serves the old one, so it is
+ * opened once more, a second later (createSandboxFrame, hiddenBootFrame), and what was sent goes again to the fresh one.
+ */
+const staleBootPage = (url: string, boot: number | undefined) => new URL(url, location.href).pathname === BOOT_PATH && (boot ?? 0) < BOOT_VERSION;
+/** How long after a stale boot page's refusal it is opened again: its worker's fetch of the current page lands first. */
+const STALE_RETRY_MS = 1000;
+
+/**
  * Mounts the shared sandbox iframe lifecycle onto `iframe`: sandbox attributes, color-scheme, pinch forwarding,
- * AUI-874 boot-page gating, direct-open + alto:empty fallback, and alto:open-external.
+ * AUI-874 boot-page gating, direct-open + alto:empty fallback, and alto:open-external. A stale boot page's refusal
+ * (staleBootPage) isn't the caller's: the frame opens that boot URL once more, and the fresh page's alto:ready calls
+ * onBootReady again, so the caller sends again as it does for any boot.
  */
 export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFrameOptions): SandboxFrame {
   let origin = "";
@@ -149,6 +161,10 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
   let readyBoot = 0;
   let expectAppLoad = false;
   let disposed = false;
+  /** The boot URL the caller opened last, whether its stale refusal reopened it already, and each open's turn. */
+  let bootUrl: string | undefined;
+  let staleRetried = false;
+  let opens = 0;
 
   iframe.setAttribute("sandbox", SANDBOX_FLAGS);
   iframe.referrerPolicy = "no-referrer";
@@ -238,6 +254,20 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
           );
           return;
         case "alto:error":
+          if (bootUrl && !staleRetried && staleBootPage(bootUrl, readyBoot)) {
+            staleRetried = true;
+            const url = bootUrl;
+            const turn = opens;
+            // Unless the caller opened something else meanwhile.
+            setTimeout(() => {
+              if (disposed || turn !== opens) return;
+              doc = "navigating";
+              readyWaits = false;
+              expectAppLoad = false;
+              renew(url);
+            }, STALE_RETRY_MS);
+            return;
+          }
           options.onBootError(
             {
               message: typeof data.message === "string" ? data.message : undefined,
@@ -289,6 +319,8 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     },
     openDirect(url, opts) {
       if (disposed) return;
+      opens++;
+      bootUrl = undefined;
       doc = "app";
       readyWaits = false;
       expectAppLoad = true;
@@ -297,18 +329,24 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       applyAllow(opts?.allow);
       iframe.src = url;
     },
-    openBoot(bootUrl, opts) {
+    openBoot(url, opts) {
       if (disposed) return;
+      opens++;
+      bootUrl = url;
+      staleRetried = false;
+      readyBoot = 0;
       doc = "navigating";
       readyWaits = false;
       expectAppLoad = false;
       iframe.setAttribute("sandbox", SANDBOX_FLAGS);
       iframe.referrerPolicy = "no-referrer";
       applyAllow(opts?.allow);
-      renew(bootUrl);
+      renew(url);
     },
     clear(src) {
       if (disposed) return;
+      opens++;
+      bootUrl = undefined;
       doc = "app";
       readyWaits = false;
       expectAppLoad = false;
@@ -339,12 +377,8 @@ const DEFAULT_HIDDEN_TIMEOUT_MS = 15_000;
  * the first message whose type is in `until` (an alto:error rejects). Shared by dashboard (origins.ts, sandbox.ts)
  * and @alto-os/host (copies.ts).
  *
- * The boot page (BOOT_PATH) older than this one may refuse what it can't read, such as a salted copy's key sent the
- * way a newer page reads it: one whose alto:ready says a `boot` below BOOT_VERSION, or none (a page from before Dec 16,
- * 2026). The origin's service worker served it from its cache and fetches the current page as it serves the old one,
- * so on its refusal the frame opens once more, a second later, and `start` sends again to the fresh page (to the stale
- * one its transfers were copies, so they still hold). Any other page (the erase page, which says no `boot`) is never
- * opened again: its refusal is the answer.
+ * A stale boot page's refusal (staleBootPage) opens the frame once more, a second later, and `start` sends again to
+ * the fresh page (to the stale one its transfers were copies, so they still hold). Any other page's is the answer.
  */
 export function hiddenBootFrame(
   url: string,
@@ -366,14 +400,10 @@ export function hiddenBootFrame(
     iframe.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
     let loaded = false;
     let readyWaits = false;
-    /**
-     * Which page this is (only the boot page is opened again), its BOOT_VERSION as its alto:ready says (none: a boot page
-     * from before it said), and whether a stale one's refusal reopened it already.
-     */
-    const bootPage = new URL(url).pathname === BOOT_PATH;
+    /** Its BOOT_VERSION as its alto:ready says (none: a page from before it said), and whether it was reopened already. */
     let boot: number | undefined;
     let staleRetried = false;
-    const stale = () => bootPage && !staleRetried && (boot === undefined || boot < BOOT_VERSION);
+    const stale = () => !staleRetried && staleBootPage(url, boot);
     // To a stale page, what `start` would transfer is copied instead: kept here, so the send to the fresh page has it.
     const post: FramePost = (msg, transfer = []) => iframe.contentWindow?.postMessage(msg, origin, stale() ? [] : transfer);
     const finish = (error?: Error, value?: Record<string, unknown>) => {
@@ -408,7 +438,7 @@ export function hiddenBootFrame(
           loaded = false;
           readyWaits = false;
           // Setting src navigates again even to the same URL; the worker serves the page it fetched meanwhile.
-          setTimeout(() => iframe.isConnected && (iframe.src = url), 1000);
+          setTimeout(() => iframe.isConnected && (iframe.src = url), STALE_RETRY_MS);
           return;
         }
         const code = typeof data!.code === "string" ? data!.code : "sandbox";

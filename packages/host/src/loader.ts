@@ -46,7 +46,6 @@ import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.t
 import { BASE_FRAME_ALLOW, frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
-import { BOOT_VERSION } from "../../../workers/sandbox/src/config.ts";
 
 export { EmbedError, type TrustStore } from "./copies.ts";
 
@@ -626,18 +625,10 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
     );
   };
 
-  /**
-   * The boot page's BOOT_VERSION as its alto:ready says (0: none, a page from before Dec 16, 2026, stale too: this frame
-   * only ever opens the boot page, so as hiddenBootFrame does for it), and whether a stale one's refusal was opened
-   * again already (onBootError).
-   */
-  let bootVersion = BOOT_VERSION;
-  let staleRetried = false;
   const frame = createSandboxFrame(iframe, {
     colorScheme: options.colorScheme ?? "system",
     openExternal: options.openExternal,
-    onBootReady: (_post, boot) => {
-      bootVersion = boot;
+    onBootReady: () => {
       clearTimeout(silent);
       if (bundle) openInBoot();
       else if (earlyState) {
@@ -678,14 +669,6 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
     },
     onBootError: (d) => {
       clearTimeout(silent);
-      // A boot page older than this one (the origin's service worker served it from its cache) may refuse what it can't
-      // read, such as a salted copy's key in a message. That worker fetches the current page as it serves the old one:
-      // open it once more on that, as Alto's own shell does (sandbox.ts handleBootError).
-      if (bundle && bootVersion < BOOT_VERSION && !staleRetried) {
-        staleRetried = true;
-        setTimeout(() => reboot(), 1000);
-        return;
-      }
       if (bundle && !("bytes" in bundle) && !("remote" in bundle) && d.code === undefined) {
         // The sandbox couldn't read the bundle's URL (its host's CORS doesn't let the sandbox's origin read it, or
         // it is gone offline with nothing kept): this page sends it whole, as for a host without Range.
