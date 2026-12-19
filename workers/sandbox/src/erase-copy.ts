@@ -3,8 +3,6 @@
 import { chainOf, labelIn, labelInChain, takesSalt } from "../../dashboard/src/lib/swbn/identity";
 import { eraseCompanion } from "./companion";
 import { eraseOrigin } from "./erase";
-import { fromOldOrigin } from "./move";
-import { openStore, writeMoved } from "./store";
 
 /**
  * Whether `label` (this origin's) is `parent`'s copy of `id`: labelIn(id, parent) or, salted with the app's `key` from
@@ -23,20 +21,16 @@ export async function copyOf(label: string | undefined, id: string, parent: stri
 export type EraseStep = "others" | "origin";
 
 /**
- * Erases this origin whole, the sandbox's own records and the boot page's cache too, its companion origin
- * (companion.ts) and what its origin from before AUI-941 kept, which would otherwise move in later (move.ts). The service
- * worker goes with it: the next app opened here registers it again. All three at once: none writes to another (the old
- * origin, dropping, hands nothing over), and the other two are each given up on in seconds (move.ts, companion.ts), so
- * the whole erase ends well inside the parent's wait. The steps say what is still awaited: the other origins, then
- * this one.
+ * Erases this origin whole, the sandbox's own records and the boot page's cache too, and its companion origin
+ * (companion.ts). The service worker goes with it: the next app opened here registers it again. Both at once: the
+ * companion erase is given up on in seconds (companion.ts), so the whole erase ends well inside the parent's wait.
+ * The steps say what is still awaited: the companion origin, then this one.
  */
 export async function eraseCopy(onStep?: (step: EraseStep) => void): Promise<void> {
   onStep?.("others");
   const here = eraseOrigin();
-  // Awaited with the others, so its failure isn't left unhandled while they finish.
-  const [dropped] = await Promise.all([fromOldOrigin(true).catch(() => false), eraseCompanion(location.origin), here.catch(() => {})]);
+  // Awaited with the companion, so its failure isn't left unhandled while it finishes.
+  await Promise.all([eraseCompanion(location.origin), here.catch(() => {})]);
   onStep?.("origin");
   await here;
-  // The old origin couldn't be reached: this one never takes its data, which stays there unreachable.
-  if (!dropped) await openStore().then((db) => writeMoved(db).finally(() => db.close()));
 }

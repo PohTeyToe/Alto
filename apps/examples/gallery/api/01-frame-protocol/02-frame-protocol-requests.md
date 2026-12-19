@@ -2,7 +2,7 @@
 
 > **Sources:** `packages/sdk/src/index.ts`, `packages/sdk/src/language-model.ts`, `packages/host/src/embed.ts`, `workers/dashboard/src/lib/sandbox.ts`, `workers/dashboard/src/lib/sdk-requests.ts`, `workers/dashboard/src/lib/embeds.ts`
 
-Once an app is running, `@alto-os/sdk` communicates with its parent (`window["alto:parent"]`) using three wire patterns.
+Apps call host capabilities and Alto shell services over `window.parent.postMessage` using three wire patterns.
 
 ## Wire conventions
 
@@ -76,7 +76,7 @@ Once an app is running, `@alto-os/sdk` communicates with its parent (`window["al
 | `alto:embed-size` | `child ↔ shell ↔ parent` (`tell`) | `{ height: number }` (child → shell) / `{ id: string, height: number }` (shell → parent) | Reports an embedded page's content height (clamped `0..100000`) to its parent slot. |
 | `alto:selection` | `parent ↔ shell ↔ child` (`tell`) | `{ selection: Selection \| null }` | Syncs the active text/address selection from an embedding app down to its embedded child frames. |
 
-## Shell UI, device persistence & updates (Alto shell)
+## Shell UI & app install (Alto shell)
 
 | Message | Pattern | Payload / Reply | Description |
 |---|---|---|---|
@@ -84,7 +84,3 @@ Once an app is running, `@alto-os/sdk` communicates with its parent (`window["al
 | `alto:badge` | `app → shell` (`tell`) | `{ count: number }` | Updates the app's numeric badge count in the shell UI. |
 | `alto:check-update` | `app ↔ shell` (`ask`) | `{}` → `{ status: string, version?: string, build?: number, error?: string }` | Checks for and reports available app updates. |
 | `alto:install` | `app ↔ shell` (`ask`, `[bundle]`) | `{ bundle: ArrayBuffer }` → `{ app: { name: string, did: string } }` | Prompts the user to install a signed `.wbn` bundle (requires `"install"` API) and opens it. |
-| `alto:keep` | `app → shell` (`tell`) | `{ ...entries }` | Mirrors ephemeral per-device strings into the shell's storage to survive Safari's cross-site storage eviction. |
-| `alto:keep-ask` / `alto:keep-ask:reply` | `app ↔ shell` (`ask`) | `{ keys?: string[] }` → `{ values: Record<string, string> }` | Reads back mirrored strings kept by `alto:keep` (or `error: "unavailable"`). |
-| `alto:keep-key` | `app → shell` (`tell`) | `{ key: unknown }` | Stores an opaque per-device key for this app and signed-in user in the shell's storage (never exported or transmitted by the shell). |
-| `alto:keep-key-ask` / `alto:keep-key-ask:reply` | `app ↔ shell` (`ask`) | `{}` → `{ key: unknown \| null }` | Retrieves the device key stored by `alto:keep-key` for this app's origin (or `error: "unavailable"`). |

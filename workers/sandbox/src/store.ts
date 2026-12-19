@@ -377,53 +377,6 @@ export async function writeBinding(db: IDBDatabase, binding: OriginBinding): Pro
 }
 
 /**
- * move.ts: true once this origin's data has moved, in (on a copy's new origin) or out (on its old one). On a new origin
- * whose move failed, `{ tries, at }`: how many boots tried it, and when the last did (moveDue).
- */
-const MOVED_KEY = "moved";
-
-interface MoveTries {
-  tries: number;
-  at: number;
-}
-
-export async function readMoved(db: IDBDatabase): Promise<boolean> {
-  return (await req(db.transaction(META).objectStore(META).get(MOVED_KEY))) === true;
-}
-
-/** The wait after a copy's first failed move (x4 after each), and the longest: it keeps trying daily. */
-const MOVE_WAIT_MS = 60_000;
-const MOVE_WAIT_MAX_MS = 24 * 60 * 60_000;
-
-/**
- * Whether a boot should try this origin's move (again): not settled, and its last failure long enough ago (1 minute,
- * then 4, 16… up to a day, for as long as it fails: the old origin keeps the data until a move settles). Until then the
- * app opens as it is, and the service worker takes quick opens.
- */
-export async function moveDue(db: IDBDatabase, now = Date.now()): Promise<boolean> {
-  const v = (await req(db.transaction(META).objectStore(META).get(MOVED_KEY))) as true | Partial<MoveTries> | undefined;
-  if (v === true) return false;
-  if (!v || typeof v !== "object" || typeof v.tries !== "number" || typeof v.at !== "number") return true;
-  return now - v.at >= Math.min(MOVE_WAIT_MS * 4 ** Math.min(v.tries - 1, 10), MOVE_WAIT_MAX_MS) || now < v.at;
-}
-
-/** Records a boot's failed move (moveDue). */
-export async function writeMoveFailed(db: IDBDatabase, now = Date.now()): Promise<void> {
-  const v = (await req(db.transaction(META).objectStore(META).get(MOVED_KEY))) as true | Partial<MoveTries> | undefined;
-  if (v === true) return;
-  const tries = (v && typeof v === "object" && typeof v.tries === "number" ? v.tries : 0) + 1;
-  const tx = db.transaction(META, "readwrite");
-  tx.objectStore(META).put({ tries, at: now } satisfies MoveTries, MOVED_KEY);
-  return commit(db, tx);
-}
-
-export async function writeMoved(db: IDBDatabase): Promise<void> {
-  const tx = db.transaction(META, "readwrite");
-  tx.objectStore(META).put(true, MOVED_KEY);
-  return commit(db, tx);
-}
-
-/**
  * On the keep origin (KEEP_LABEL in config.ts): a salt for each page that keeps one there, by that page's origin, in
  * case it loses its own copy.
  */

@@ -94,7 +94,7 @@ export default function FileFormat() {
       <p>
         The app's DID is its manifest's <code>alto.did</code>, and the manifest is the one its primary page links (
         <code>&lt;link rel="manifest"&gt;</code>). The DID decides the origin the app runs on, so it decides whose data
-        the app sees; see <a href="#/frame-protocol-origins">Frame Protocol: Origins &amp; Policy</a> for how the
+        the app sees; see <a href="#/web-shim-origins">Web Sandbox Shim: Origins &amp; Endpoints</a> for how the
         sandbox derives and checks an app's origin.
       </p>
       <p>

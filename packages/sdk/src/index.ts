@@ -1,5 +1,5 @@
 // @alto-os/sdk: what an app's frame uses to reach its LiveWorkers
-// (apps/examples/gallery/api/01-frame-protocol/05-frame-protocol-requests.md, "Backend & live files"), and to know its own version.
+// (apps/examples/gallery/api/01-frame-protocol/02-frame-protocol-requests.md, "Backend & live files"), and to know its own version.
 //
 //   import { alto } from "@alto-os/sdk";
 //   const { id } = await alto.liveWorkers.create("Board"); // on the user's default host
@@ -1085,7 +1085,7 @@ function launchLinkOnce(): { actor: string; key: string } | undefined {
   return { actor: decodeURIComponent(m[1]), key: m[2] };
 }
 
-// --- LiveWorkers (apps/examples/gallery/api/01-frame-protocol/05-frame-protocol-requests.md, "Backend & live files")
+// --- LiveWorkers (apps/examples/gallery/api/01-frame-protocol/02-frame-protocol-requests.md, "Backend & live files")
 //
 // An actor is one instance of a class the manifest lists in alto.actors,
 // with its own state, addressed by an id. The app asks for one; Alto puts
@@ -1640,7 +1640,7 @@ const permissions = {
   },
 };
 
-// --- Connections (apps/examples/gallery/api/01-frame-protocol/05-frame-protocol-requests.md, "Connections, sign-in & DBAT")
+// --- Connections (apps/examples/gallery/api/01-frame-protocol/02-frame-protocol-requests.md, "Connections, sign-in & DBAT")
 //
 // The person's accounts at other services, held by Alto: GitHub and their Atmosphere account ("atproto", to publish
 // records), each connected once in Alto Settings, and servers they choose (an MCP server, an
@@ -1712,7 +1712,7 @@ const connections = {
   },
 };
 
-// --- GitHub: the "github" connection (apps/examples/gallery/api/01-frame-protocol/05-frame-protocol-requests.md, "Connections, sign-in & DBAT")
+// --- GitHub: the "github" connection (apps/examples/gallery/api/01-frame-protocol/02-frame-protocol-requests.md, "Connections, sign-in & DBAT")
 
 const GITHUB_API = "https://api.github.com";
 

@@ -1,8 +1,8 @@
-# Updates & Migrations
+# Maintenance & Shims
 
-> **Sources:** `workers/sandbox/src/boot.ts`, `workers/sandbox/src/erase-page.ts`, `workers/sandbox/src/carry.ts`, `workers/sandbox/src/move.ts`, `workers/sandbox/src/companion.ts`, `workers/sandbox/src/sw.ts`, `packages/host/src/copies.ts`, `workers/dashboard/src/lib/sandbox-frame.ts`
+> **Sources:** `workers/sandbox/src/boot.ts`, `workers/sandbox/src/erase-page.ts`, `workers/sandbox/src/carry.ts`, `workers/sandbox/src/companion.ts`, `workers/sandbox/src/sw.ts`, `packages/host/src/copies.ts`, `workers/dashboard/src/lib/sandbox-frame.ts`, `workers/dashboard/src/lib/sandbox.ts`, `packages/sdk/src/next/page.ts`
 
-Maintenance operations run in hidden `0×0` sandbox iframes (`hiddenBootFrame`) with the same `sandbox` and `referrerPolicy` attributes as visible app frames. Each waits for `alto:ready` (after `load`), sends one command, and resolves on its completion message or rejects on `alto:error`.
+Maintenance and browser-compatibility operations run through hidden `0×0` sandbox iframes (`hiddenBootFrame`), Service Worker channels, and shell-backed storage mirrors.
 
 ## Staging updates
 
@@ -19,7 +19,7 @@ Supported by both `/__alto/boot.html` and the standalone `/__alto/erase.html` (w
 
 | Message | Direction | Payload | Description |
 |---|---|---|---|
-| `alto:erase` | `parent → boot / erase` | `{ type, id: string }` | Verifies that this origin is the parent's copy of `id` (else `alto:error` with `code: "not-yours"`), then erases companion storage, legacy 26-char origin data, IndexedDB, Cache Storage, OPFS, cookies, localStorage, and Service Worker (including `POST /__alto/clear`). |
+| `alto:erase` | `parent → boot / erase` | `{ type, id: string }` | Verifies that this origin is the parent's copy of `id` (else `alto:error` with `code: "not-yours"`), then erases companion storage, IndexedDB, Cache Storage, OPFS, cookies, localStorage, and Service Worker (including `POST /__alto/clear`). |
 | `alto:erase-step` | `erase → parent` | `{ type, step: string }` | Progress notifications emitted by `/__alto/erase.html` as each erase stage runs, so a timed-out parent can report which step stalled. |
 | `alto:erased` | `boot / erase → parent` | `{ type }` | Copy has been erased completely. |
 
@@ -31,6 +31,17 @@ Embedding sites and Alto's shell can back up their per-origin secret salt on the
 |---|---|---|---|
 | `alto:keep-salt` | `parent → keep boot` | `{ type, salt?: string }` | Accepted only on `KEEP_LABEL` (`appos-keep`). Returns the first salt stored for `event.origin`, or persists `salt` (must match `SALT_RE`) if none was stored yet. |
 | `alto:salt` | `keep boot → parent` | `{ type, salt?: string }` | Returns the kept salt for the requesting parent origin (or `undefined` if none is stored and none was provided). |
+
+## Safari cross-site storage mirror
+
+Because Safari evicts cross-site iframe storage (`localStorage` / IndexedDB) when the browser quits, Alto's shell mirrors ephemeral device strings and opaque per-device keys for an app origin under the shell's own first-party storage (`kept.ts`).
+
+| Message | Direction | Payload / Reply | Description |
+|---|---|---|---|
+| `alto:keep` | `app → shell` | `{ ...entries }` | Mirrors ephemeral per-device strings into the shell's storage (no reply). |
+| `alto:keep-ask` / `alto:keep-ask:reply` | `app ↔ shell` | `{ keys?: string[] }` → `{ values: Record<string, string> }` | Reads back mirrored strings kept by `alto:keep` (or `error: "unavailable"`). |
+| `alto:keep-key` | `app → shell` | `{ key: unknown }` | Stores an opaque per-device key for this app and signed-in user in the shell's storage (never exported or transmitted by the shell; no reply). |
+| `alto:keep-key-ask` / `alto:keep-key-ask:reply` | `app ↔ shell` | `{}` → `{ key: unknown \| null }` | Retrieves the device key stored by `alto:keep-key` for this app's origin (or `error: "unavailable"`). |
 
 ## DID move data carry (`/__alto/carry.html`)
 
@@ -47,21 +58,6 @@ When a signed app migrates from an old DID (`from`) to a new DID (`to`), its san
 | `alto:carry-busy` | `old carry → new boot` | `{ type }` | At least one page of the old origin is open; retry once closed. |
 | `alto:carry-refused` | `old carry → new boot` | `{ type, why: string }` | Move verification failed (wrong origin, missing move proof/document). |
 | `alto:carry-failed` | `old carry → new boot` | `{ type }` | Transient read/pack error on the old origin. |
-
-## Legacy 26 → 52-char origin migration (`/__alto/move.html`)
-
-Temporary one-time migration for copies created before AUI-941 (26-char labels) when opened on their 52-char origin. The new origin frames `<old26Origin>/__alto/move.html` during boot (or with `drop` during erase).
-
-| Message | Direction | Payload | Description |
-|---|---|---|---|
-| `alto:move-ready` | `old move → new boot` | `{ type }` | Announced by `/__alto/move.html` on a 26-char origin. |
-| `alto:move-out` | `new boot ↔ old move` | Request: `{ type }` / Reply: `{ type, data?: OriginData }` | Transfers packed IndexedDB, `localStorage`, and OPFS once (`data` omitted if already marked moved). |
-| `alto:move-done` | `new boot → old move` | `{ type }` | Tells the old origin that unpacking succeeded so it marks itself moved. |
-| `alto:move-noted` | `old move → new boot` | `{ type }` | Old origin recorded the moved flag. |
-| `alto:move-drop` | `new boot → old move` | `{ type }` | Sent during `alto:erase` so the old 26-char origin erases itself too. |
-| `alto:move-dropped` | `old move → new boot` | `{ type }` | Old origin finished erasing itself. |
-| `alto:move-refused` | `old move → new boot` | `{ type }` | Asking origin does not match the old origin's recorded binding. |
-| `alto:move-failed` | `old move → new boot` | `{ type }` | Transient error; new origin backs off and retries on a later boot. |
 
 ## Companion origin protocol
 

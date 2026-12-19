@@ -7,7 +7,6 @@ import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
 import { BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { copyOf, eraseCopy } from "./erase-copy";
-import { moveIn } from "./move";
 import { carryIn } from "./carry";
 import { appPath } from "./app-path";
 import {
@@ -238,8 +237,6 @@ async function navigate(
   });
   reply(origin, { type: "alto:loaded", ...loaded });
   await Promise.all([taken, warm ? warmServiceWorker(reg, loaded.hash, warm) : undefined]);
-  // A copy on a new origin (AUI-941): the app's data from its old one, before the app's first page here.
-  await moveIn(say).catch(() => {});
   // Only local requests: the service worker answers each from what it keeps.
   if (head) await primeScripts(head).catch(() => {});
   markFrame(origin);

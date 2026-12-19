@@ -1,9 +1,9 @@
-// Verifies Alto's API Reference (gallery/api/) against the codebase and reports coverage across Alto's four public
-// surfaces: Frame Protocol, App SDK (@alto-os/sdk), Host API (@alto-os/host), and CLI (alto).
+// Verifies Alto's API Reference (gallery/api/) against the codebase and reports coverage across Alto's public
+// boundaries: Frame Protocol, Web Sandbox Shim, App SDK (@alto-os/sdk), Host API (@alto-os/host), and CLI (alto).
 //
-// For the Frame Protocol, this script parses the live implementation files with Vite's AST parser to extract every
-// `alto:*` wire message and `/__alto/*` reserved sandbox endpoint, checks that every one is documented in
-// gallery/api/01-frame-protocol/, flags stale entries not present in code, and verifies every `> **Sources:**` file
+// Parses the live implementation files with Vite's AST parser to extract every `alto:*` wire message and `/__alto/*`
+// reserved sandbox endpoint, checks coverage across gallery/api/01-frame-protocol/ and
+// gallery/api/02-web-sandbox-shim/, flags undocumented or stale entries, and verifies every `> **Sources:**` file
 // citation exists on disk. Alto's code outside the examples app links only to its pages and files that are there
 // (checkGalleryLinks).
 //
@@ -21,7 +21,7 @@ const APP_ROOT = resolve(import.meta.dirname, "..");
 const REPO_ROOT = resolve(APP_ROOT, "../..");
 const API_DIR = join(APP_ROOT, "gallery/api");
 
-const FRAME_PROTOCOL_FILES = [
+const PROTOCOL_FILES = [
   "workers/sandbox/src",
   "packages/host/src",
   "packages/sdk/src/index.ts",
@@ -71,9 +71,9 @@ function parseFile(file: string): Node[] {
 }
 
 /** Extracts every wire `alto:*` string literal and the repo-relative source files that reference it. */
-function extractFrameMessages(): Map<string, string[]> {
+function extractWireMessages(): Map<string, string[]> {
   const map = new Map<string, Set<string>>();
-  for (const target of FRAME_PROTOCOL_FILES) {
+  for (const target of PROTOCOL_FILES) {
     for (const file of walkFiles(target, /\.tsx?$/)) {
       const rel = relative(REPO_ROOT, file);
       walk(parseFile(file), (n) => {
@@ -234,41 +234,55 @@ function main() {
   const asJson = process.argv.includes("--json");
   const allApiDocs = readMarkdownDir(API_DIR);
   const frameDocs = readMarkdownDir(join(API_DIR, "01-frame-protocol"));
+  const shimDocs = readMarkdownDir(join(API_DIR, "02-web-sandbox-shim"));
 
-  const codeMessages = extractFrameMessages();
-  const docMessages = extractBackticked(frameDocs, WIRE_RE);
-  const messages = compareSet(codeMessages.keys(), docMessages);
+  const codeMessages = extractWireMessages();
+  const frameMessages = extractBackticked(frameDocs, WIRE_RE);
+  const shimMessages = extractBackticked(shimDocs, WIRE_RE);
+  const allDocMessages = new Set([...frameMessages, ...shimMessages]);
+  const messages = compareSet(codeMessages.keys(), allDocMessages);
 
   const codeEndpoints = extractSandboxEndpoints();
-  const docEndpoints = extractBackticked(frameDocs, ENDPOINT_RE);
-  const endpoints = compareSet(codeEndpoints, docEndpoints);
+  const shimEndpoints = extractBackticked(shimDocs, ENDPOINT_RE);
+  const endpoints = compareSet(codeEndpoints, shimEndpoints);
 
   const brokenSources = checkSourceCitations(allApiDocs);
   const brokenLinks = checkGalleryLinks();
 
-  const appSdk = countPackageExports("packages/sdk", "02-app-sdk");
-  const hostApi = countPackageExports("packages/host", "03-host-api");
-  const cliDocs = readMarkdownDir(join(API_DIR, "04-cli"));
+  const appSdk = countPackageExports("packages/sdk", "03-app-sdk");
+  const hostApi = countPackageExports("packages/host", "04-host-api");
+  const cliDocs = readMarkdownDir(join(API_DIR, "05-cli"));
 
-  const ok = messages.undocumented.length === 0 && messages.stale.length === 0 && endpoints.undocumented.length === 0 && endpoints.stale.length === 0 && brokenSources.length === 0 && brokenLinks.length === 0;
+  const ok =
+    messages.undocumented.length === 0 &&
+    messages.stale.length === 0 &&
+    endpoints.undocumented.length === 0 &&
+    endpoints.stale.length === 0 &&
+    brokenSources.length === 0 &&
+    brokenLinks.length === 0;
 
   const report = {
     ok,
     surfaces: {
       frameProtocol: {
         status: "documented",
-        messages: {
-          covered: messages.covered.length,
-          total: messages.total,
-          undocumented: messages.undocumented.map((name) => ({ name, sources: codeMessages.get(name) ?? [] })),
-          stale: messages.stale,
-        },
+        messages: [...frameMessages].filter((m) => codeMessages.has(m)).length,
+      },
+      webSandboxShim: {
+        status: "documented",
+        messages: [...shimMessages].filter((m) => codeMessages.has(m)).length,
         endpoints: {
           covered: endpoints.covered.length,
           total: endpoints.total,
           undocumented: endpoints.undocumented,
           stale: endpoints.stale,
         },
+      },
+      wireTotal: {
+        covered: messages.covered.length,
+        total: messages.total,
+        undocumented: messages.undocumented.map((name) => ({ name, sources: codeMessages.get(name) ?? [] })),
+        stale: messages.stale,
       },
       appSdk,
       hostApi,
@@ -285,9 +299,11 @@ function main() {
   }
 
   const pct = (c: number, t: number) => (t ? `${Math.round((100 * c) / t)}%` : "100%");
-  console.log(`Frame Protocol:`);
-  console.log(`  wire messages: ${messages.covered.length}/${messages.total} (${pct(messages.covered.length, messages.total)})`);
-  console.log(`  sandbox paths: ${endpoints.covered.length}/${endpoints.total} (${pct(endpoints.covered.length, endpoints.total)})`);
+  console.log(`Frame Protocol + Web Sandbox Shim:`);
+  console.log(`  wire messages:   ${messages.covered.length}/${messages.total} (${pct(messages.covered.length, messages.total)})`);
+  console.log(`    Frame Protocol:   ${report.surfaces.frameProtocol.messages} messages`);
+  console.log(`    Web Sandbox Shim: ${report.surfaces.webSandboxShim.messages} messages`);
+  console.log(`  sandbox paths:   ${endpoints.covered.length}/${endpoints.total} (${pct(endpoints.covered.length, endpoints.total)})`);
   if (messages.undocumented.length) {
     console.error(`  undocumented messages:`);
     for (const m of messages.undocumented) console.error(`    - ${m} (${(codeMessages.get(m) ?? []).join(", ")})`);

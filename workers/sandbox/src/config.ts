@@ -79,13 +79,6 @@ export const KEEP_LABEL = "appos-keep"; // a host name from before the Alto rena
 /** Whether a label is an app's: 52 base32 characters (identity.ts labelIn), never the keep or a companion origin's. */
 export const isAppLabel = (label: string | undefined) => !!label && /^[a-z2-7]{52}$/.test(label);
 
-/**
- * The page on an app's old origin that hands its data to the new one (move.ts): until AUI-941 a copy's label was the
- * first 26 characters of the hash whose 52 it is now, so the old origin of `<label>.<suffix>` is
- * `<label's first 26>.<suffix>`. Remove with move.ts.
- */
-export const MOVE_PATH = `${RESERVED_PREFIX}move.html`;
-
 /** The page on an app's copy on its old DID's origin that hands its data to the new DID's copy (carry.ts, AUI-1063). */
 export const CARRY_PATH = `${RESERVED_PREFIX}carry.html`;
 
@@ -103,13 +96,6 @@ export function withLabel(origin: string, label: string): string | undefined {
 export function appOriginsSource(origin: string): string | undefined {
   const m = /^(https?:\/\/)[a-z2-7]{52}\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
   return m && APP_HOST_SUFFIXES.includes(m[2]) ? `${m[1]}*.${m[2]}${m[3] ?? ""}` : undefined;
-}
-
-/** The origin an app's origin was before AUI-941 (MOVE_PATH), or undefined for any other origin. */
-export function movedFrom(origin: string): string | undefined {
-  const m = /^(https?:\/\/)([a-z2-7]{52})\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
-  if (!m || !APP_HOST_SUFFIXES.includes(m[3])) return undefined;
-  return `${m[1]}${m[2].slice(0, 26)}.${m[3]}${m[4] ?? ""}`;
 }
 
 /** This origin's app label, or undefined if it is not a per-app origin. */

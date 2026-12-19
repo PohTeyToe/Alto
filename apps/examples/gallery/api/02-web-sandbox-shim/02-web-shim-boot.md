@@ -1,8 +1,8 @@
-# Boot & Lifecycle
+# Boot & Loading
 
 > **Sources:** `workers/sandbox/src/boot.ts`, `workers/sandbox/src/empty.ts`, `workers/sandbox/src/inject.ts`, `workers/sandbox/src/sw.ts`, `workers/dashboard/src/lib/sandbox-frame.ts`, `packages/host/src/loader.ts`
 
-Loading an Alto app either opens a stored build directly via `/__alto/open` or runs the boot handshake on `/__alto/boot.html`. Once the app's document loads, the frame remains hidden until first contentful paint (and any `alto.delayShow()` holds release).
+To run a `.wbn` bundle in an ordinary browser, the host either opens a previously verified build directly via `/__alto/open` or boots the origin through `/__alto/boot.html`, which verifies signatures and DID keys, installs the Service Worker, and navigates to the app's document.
 
 ## Document-state gating
 
@@ -25,7 +25,7 @@ Because the app's own pages share the sandbox origin with `/__alto/boot.html`, t
 | `alto:load-url` | `parent → boot` | `{ type, bundle: ArrayBuffer, url: string, path?: string }` (`[bundle]`) | Sends an unsigned `.wbn` bundle. `url` must be on the parent's own origin (`https:` or local `http:`) and match this origin's label. Stores and replies `alto:loaded`. |
 | `alto:load-range` | `parent → boot` | `{ type, url: string, did?: string, hash?: string, seed?: { start: number, bytes: ArrayBuffer }[], trust?: Trust, recheck?: boolean, path?: string }` (`seed` buffers) | Loads a signed `.wbn` by HTTP Range reads from `url`. `hash` pins the build hash; `seed` transfers bytes already streamed by the parent (still verified). Falls back to the stored verified copy if offline. |
 | `alto:remote` | `parent → boot` | `{ type, url: string, start?: string, path?: string }` | Configures an app served live from a remote URL (no salt; origin label must equal `labelIn(url, parent)`). Replies `alto:loaded` with `hash` / `bundleHash` set to `"remote:<url>"`. |
-| `alto:loaded` | `boot → parent` | `{ type, hash: string, primaryPath: string, bundleHash?: string, identity?: object, version?: string, build?: number, trust?: Trust }` | Verification succeeded and the Service Worker is ready. Boot waits for `alto:loaded:reply` (up to `1000 ms`), runs any pending origin move, primes startup scripts, marks `window.name`, and calls `location.replace(...)`. |
+| `alto:loaded` | `boot → parent` | `{ type, hash: string, primaryPath: string, bundleHash?: string, identity?: object, version?: string, build?: number, trust?: Trust }` | Verification succeeded and the Service Worker is ready. Boot waits for `alto:loaded:reply` (up to `1000 ms`), primes startup scripts, marks `window.name`, and calls `location.replace(...)`. |
 | `alto:loaded:reply` | `parent → boot` | `{ type }` | Confirms the parent received `alto:loaded` so boot can navigate immediately without losing the message source. |
 | `alto:error` | `boot → parent` | `{ type, message: string, code?: string }` | Fatal boot failure. Notable codes: `"refused-parent"`, `"wrong-origin"`, `"not-yours"`, `"mismatch"`, `"publisher-unavailable"`, `"carry-refused"`, `"carry-failed"`. An `alto:load-range` error with no `code` lets `@alto-os/host` fall back to fetching the bundle whole. |
 
@@ -35,7 +35,7 @@ Because the app's own pages share the sandbox origin with `/__alto/boot.html`, t
 - Sending `recheck: true` forces a live publisher DID lookup even if cached `verifiedAt` is fresh (used when background `watchKeys` detects revocation).
 - The build floor (`ran`) lives in the sandbox origin's own IndexedDB so a parent cannot roll an app back to an older build without erasing the copy.
 
-## Direct quick-open & fallback
+## Direct quick-open & range eviction
 
 When the parent already knows the verified `bundleHash`, `primaryPath`, and `keys`, it skips `/__alto/boot.html` and navigates directly to:
 
@@ -46,13 +46,4 @@ When the parent already knows the verified `bundleHash`, `primaryPath`, and `key
 | Message | Direction | Payload | Description |
 |---|---|---|---|
 | `alto:empty` | `frame → parent` | `{ type }` | Posted (to `*`) when `/__alto/open` finds no matching stored build, when the fallback empty page (`empty.ts`) loads, or when the injected agent cannot verify its parent (e.g., Firefox lacks `location.ancestorOrigins`). Parent clears cached `primaryPath` and falls back to `/__alto/boot.html`. |
-
-## Reveal, paint holds & runtime lifecycle
-
-| Message | Direction | Payload | Description |
-|---|---|---|---|
-| `alto:painted` | `agent → parent` | `{ type }` | Posted once after `DOMContentLoaded` and first contentful paint (via `PerformanceObserver` for `"paint"`, or WebKit visibility fallback). Parent reveals the frame once all holds are released (with a `1500 ms` fallback after `load`). |
-| `alto:hold` | `app → parent` | `{ type, hold: string }` | Registers a named reveal hold (from `alto.delayShow()`) before the frame is shown. Capped at `5000 ms` after `load`. |
-| `alto:release` | `app → parent` | `{ type, hold: string }` | Releases a previously registered reveal hold. When the last hold clears and the page has painted, the parent reveals the frame. |
 | `alto:gone` | `sw → agent → parent` | `{ type }` | Service Worker detected that a range-loaded build's file is gone (404/410) from its host; relayed by the injected agent so the shell can update the app to its newest build. |
-| `alto:restart` | `app → parent` | `{ type, id: string }` | Requests the parent to reboot the frame at its current path (e.g., after a `clipboard` or `local-network` permission change updates `iframe.allow`). On success the frame unloads with no reply; frames that cannot restart reply `alto:restart:reply` with `error: "unavailable"`. |

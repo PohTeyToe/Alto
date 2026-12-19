@@ -116,8 +116,6 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         index: resolve(root, "index.html"),
-        // A copy's old origin handing its data to the new one (src/move.ts, src/config.ts MOVE_PATH).
-        move: resolve(root, "__alto/move.html"),
         // A copy on an app's old DID's origin handing its data to the new DID's copy (src/carry.ts, src/config.ts CARRY_PATH).
         carry: resolve(root, "__alto/carry.html"),
         // Erasing a copy without its boot page (src/erase-page.ts, src/config.ts ERASE_PATH).
