@@ -24,6 +24,7 @@
     "./kit/panels": "./src/kit/panels.tsx",
     "./kit/theme": "./src/kit/theme.tsx",
     "./kit.css": "./src/kit/kit.css",
+    "./kit/shared.css": "./src/kit/shared.css",
     "./kept": "./src/kept.ts",
     "./line-hunks": "./src/line-hunks.ts",
     "./live": "./src/live.tsx",

@@ -1,0 +1,39 @@
+/*
+ * The kit's tokens Alto's shell draws with too (its header's bars and menus, workers/dashboard/src/styles.css), under
+ * --kit-* so they never clash with the shell's own names. kit.css takes its --surface, --glass, --icon, --hover,
+ * --press, --shadow-pill and --shadow-menu from here: one value of each, wherever it shows. Dark follows the device
+ * (an app) or the shell's choice (data-theme on its <html>).
+ */
+:root {
+  --kit-surface: #ffffff;
+  /* A menu lets a little of what is under it through. */
+  --kit-glass: #ffffffe6;
+  --kit-icon: #4f4f4f;
+  --kit-hover: #f3f3f3;
+  --kit-press: #ebebeb;
+  --kit-shadow-pill: 0 0 0 1px #0000000d, 0 4px 16px #0000000d;
+  --kit-shadow-menu: 0 8px 12px #00000014, 0 0 0 0.5px #00000012;
+  /* A menu's corners, and what its glass does to what is under it. */
+  --kit-menu-radius: 18px;
+  --kit-menu-blur: blur(24px) saturate(1.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --kit-surface: #262626;
+    --kit-glass: #282828f2;
+    --kit-icon: #c4c4c4;
+    --kit-hover: #ffffff14;
+    --kit-press: #ffffff21;
+    --kit-shadow-pill: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
+    --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
+  }
+}
+:root[data-theme="dark"] {
+  --kit-surface: #262626;
+  --kit-glass: #282828f2;
+  --kit-icon: #c4c4c4;
+  --kit-hover: #ffffff14;
+  --kit-press: #ffffff21;
+  --kit-shadow-pill: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
+  --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
+}

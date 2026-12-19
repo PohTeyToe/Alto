@@ -5,6 +5,7 @@
  * once, before its own CSS, and not beside styles.css, which is another look.
  */
 @import "@ui-sdk/core/layer.css";
+@import "./shared.css";
 @import "./motion.css";
 @import "./chart.css";
 @import "./panels.css";
@@ -44,16 +45,16 @@
   color-scheme: light dark;
 
   --ground: #fafafa;
-  --surface: #ffffff;
-  /* A menu lets a little of what is under it through. */
-  --glass: #ffffffe6;
+  /* These from shared.css, which the shell draws with too: light and dark there. */
+  --surface: var(--kit-surface);
+  --glass: var(--kit-glass);
   --ink: #171717;
   --ink-2: #666666;
   --ink-3: #8f8f8f;
   --ink-4: #c7c7c7;
-  --icon: #4f4f4f;
-  --hover: #f3f3f3;
-  --press: #ebebeb;
+  --icon: var(--kit-icon);
+  --hover: var(--kit-hover);
+  --press: var(--kit-press);
   --line: #ededed;
   --line-2: #00000012;
   --track: #f4f4f4;
@@ -81,10 +82,10 @@
   /* Words a person selected. */
   --select: #3b82f633;
 
-  --shadow-pill: 0 0 0 1px #0000000d, 0 4px 16px #0000000d;
+  --shadow-pill: var(--kit-shadow-pill);
   --shadow-card: 0 0 0 0.5px #00000018, 0 4px 16px #0000000d;
   --shadow-soft: 0 4px 16px #0000000d;
-  --shadow-menu: 0 8px 12px #00000014, 0 0 0 0.5px #00000012;
+  --shadow-menu: var(--kit-shadow-menu);
   --shadow-float: 0 14px 26px -5px #0000002e, 0 3px 6px -1px #00000017, 0 0 0 0.5px #00000012;
 
   --font: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -95,15 +96,10 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #181818;
-    --surface: #262626;
-    --glass: #282828f2;
     --ink: #f3f3f3;
     --ink-2: #b0b0b0;
     --ink-3: #8f8f8f;
     --ink-4: #6a6a6a;
-    --icon: #c4c4c4;
-    --hover: #ffffff14;
-    --press: #ffffff21;
     --line: #ffffff17;
     --line-2: #ffffff21;
     --track: #ffffff12;
@@ -128,10 +124,8 @@
     --good-ink: #a6e3bb;
     --select: #5b9bff4d;
 
-    --shadow-pill: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
     --shadow-card: 0 0 0 0.5px #ffffff24, 0 4px 16px #00000047;
     --shadow-soft: 0 4px 16px #00000047;
-    --shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
     --shadow-float: 0 14px 30px -5px #00000080, 0 3px 8px -1px #0000004d, 0 0 0 0.5px #ffffff2b;
   }
 }
@@ -455,11 +449,11 @@ button.pill[aria-disabled="true"] {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 6px;
-  border-radius: 18px;
+  border-radius: var(--kit-menu-radius);
   background: var(--glass);
   box-shadow: var(--shadow-menu);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: var(--kit-menu-blur);
+  backdrop-filter: var(--kit-menu-blur);
   scrollbar-width: none;
 }
 /* With no room at either side a submenu lies over its row, but only one that is no wider than it. */
