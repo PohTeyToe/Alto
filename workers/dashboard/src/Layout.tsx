@@ -108,7 +108,11 @@ export function Layout() {
     };
     window.addEventListener(OPEN_LIVE_FILE, open);
     // The shell's own ways in (its menu, the "Set up AI" prompt), or an app's alto.openSettings().
-    const settings = (e: Event) => setSettings((e as CustomEvent<SettingsPane | null>).detail ?? "ai");
+    const settings = (e: Event) => {
+      const { pane, setting } = (e as CustomEvent<{ pane: SettingsPane; setting?: string }>).detail;
+      setSetting(setting);
+      setSettings(pane);
+    };
     window.addEventListener(OPEN_SETTINGS, settings);
     // Home's or the Files app's "Share…" (with the file's title), or an app's alto.share(id); with no liveWorker, a file still on this device.
     const share = (e: Event) => setShare((e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail);
@@ -164,6 +168,8 @@ export function Layout() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
   const [settings, setSettings] = useState<SettingsPane | null>(null);
+  // The setting Search opened it at, brought into view as it opens.
+  const [setting, setSetting] = useState<string>();
   useEffect(() => {
     const pane = paneAt(location.pathname);
     if (pane) setSettings(pane);
@@ -171,6 +177,7 @@ export function Layout() {
   // Closed at one of its addresses: Home is what shows, so that is where the tab is.
   const closeSettings = () => {
     setSettings(null);
+    setSetting(undefined);
     if (paneAt(window.location.pathname)) navigate("/", { replace: true });
   };
   // A host's Allow sheet (back from Add account's connect) needs its tap: Settings steps aside, and comes back after.
@@ -252,7 +259,7 @@ export function Layout() {
       )}
       {settings && !allowWanted && (
         <Suspense fallback={null}>
-          <SettingsDialog pane={settings} onPane={setSettings} onClose={closeSettings} />
+          <SettingsDialog pane={settings} setting={setting} onPane={setSettings} onClose={closeSettings} />
         </Suspense>
       )}
       {share && (

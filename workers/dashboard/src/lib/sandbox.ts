@@ -74,8 +74,8 @@ export const OPEN_LIVE_FILE = "alto:open-live-file";
 export const OPEN_SETTINGS = "alto:open-settings";
 /** Settings' panes (src/components/Settings.tsx). */
 export type SettingsPane = "ai" | "appearance" | "roles" | "connections" | "notifications" | "permissions" | "accounts";
-/** Opens Settings, a dialog over the page that is open, at a pane. */
-export const openSettings = (pane: SettingsPane = "ai") => void window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: pane }));
+/** Opens Settings, a dialog over the page that is open, at a pane, and with a setting in it in view (by the name the pane shows it under). */
+export const openSettings = (pane: SettingsPane = "ai", setting?: string) => void window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: { pane, setting } }));
 /** Asks the shell for Quick open, its search of apps, drafts, files and places (Layout listens). */
 export const OPEN_QUICK = "alto:quick-open";
 /** Opens Quick open over the page that is open, as ⌘K does. */

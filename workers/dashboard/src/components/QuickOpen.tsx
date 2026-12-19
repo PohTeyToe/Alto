@@ -14,25 +14,28 @@ import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, loadFileTree, openApp, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { openWhenReady } from "../lib/opening";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
-import { SETTINGS_PANES } from "../lib/settings-panes";
+import { SETTINGS_FINDS } from "../lib/settings-panes";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { PRODUCT_NAME } from "../name";
 
 /** The most it lists: enough to pick from; more of the name finds the rest. */
 const SHOWN = 50;
 
-/** Alto's own places: Settings itself (no pane's name says "settings"), its panes as its dialog names them (lib/settings-panes.ts), and Dev. */
-const PLACES: ({ name: string; meta: string; glyph: IconName } & Where)[] = [
-  { name: "Settings", settings: "ai", meta: `${PRODUCT_NAME}'s settings.`, glyph: "settings-01" },
-  ...SETTINGS_PANES.map((p) => ({ name: p.title, settings: p.id, meta: "A part of Settings.", glyph: p.icon })),
-  { name: "Dev", path: "/dev", meta: "Where apps are made.", glyph: "source-code" },
+/**
+ * Alto's own places: Settings itself (no pane's name says "settings"), its panes and what is in them as its own field
+ * finds them (lib/settings-panes.ts), and Dev. What is in a pane is listed only for a name typed, as in Settings.
+ */
+const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph: IconName } & Where)[] = [
+  { key: "settings", name: "Settings", settings: "ai", meta: `${PRODUCT_NAME}'s settings.`, glyph: "settings-01" },
+  ...SETTINGS_FINDS.map((f) => ({ key: f.key, name: f.name, within: f.within, settings: f.pane, setting: f.within && f.name, meta: f.within ? `In Settings, under ${f.within}.` : "A part of Settings.", glyph: f.icon })),
+  { key: "dev", name: "Dev", path: "/dev", meta: "Where apps are made.", glyph: "source-code" },
 ];
 
-/** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings. */
-type Where = { tab: string } | { path: string } | { settings: SettingsPane };
+/** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings (with a setting in it in view). */
+type Where = { tab: string } | { path: string } | { settings: SettingsPane; setting?: string };
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
-type Hit = { key: string; group: string; name: string; ext?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where> };
+type Hit = { key: string; group: string; name: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where> };
 
 /** An app's picture, or for one of Alto's places its icon, in the room the picture would take. */
 function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
@@ -85,6 +88,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     icon: { name: f.app.name, icon: f.app.icon, appKey: f.app.key },
     open: async () => ({ tab: await openHomeFile(f) }),
   }));
+  const typed = query.trim();
   const installed = new Set((apps instanceof Error ? [] : apps).map((a) => a.id));
   const app = { group: "Apps", does: "Open" };
   // By kind, in the order the list has them: files last, as there are the most of them.
@@ -96,10 +100,9 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     ],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "Drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
-    PLACES.map(({ name, meta, glyph, ...to }) => ({ key: `place:${name}`, group: "Settings", name, meta, does: "Open", icon: glyph, open: async () => to })),
+    PLACES.filter((p) => typed || !p.within).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     files,
   ];
-  const typed = query.trim();
   // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match
   // is first.
   const found = kinds.flatMap((kind) => (typed ? findByName<Hit>(kind, typed, (h) => h.name) : kind));
@@ -114,7 +117,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     h.open().then(
       (to) => {
         dialog.current?.close();
-        if ("settings" in to) openSettings(to.settings);
+        if ("settings" in to) openSettings(to.settings, to.setting);
         else if ("path" in to) navigate(to.path);
         else openWhenReady(to.tab, () => navigate(`/apps/${to.tab}`));
       },
@@ -207,6 +210,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
                   <span>
                     {h.name}
                     {h.ext && <span className="find-ext">.{h.ext}</span>}
+                    {h.within && <span className="find-ext"> in {h.within}</span>}
                   </span>
                 </button>
               </li>

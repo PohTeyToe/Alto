@@ -41,57 +41,65 @@ import { stopVoice } from "../lib/capabilities/voice";
 import { ROLES, mayHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import type { SettingsPane } from "../lib/sandbox";
-import { SETTINGS_PANES } from "../lib/settings-panes";
+import { SETTINGS_FINDS, type SettingsFind } from "../lib/settings-panes";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { BACKGROUNDS, THEMES, background, backgroundMotion, onThemeChanged, setBackground, setBackgroundMotion, setTheme, shellScheme, theme } from "../lib/theme";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
 
-/** What is in each pane (lib/settings-panes.ts), by the names it shows them under: the dialog's field finds those too. */
-const HAS: Record<SettingsPane, string[]> = {
-  ai: ["Anthropic API key", "Transcription", "ElevenLabs API key"],
-  appearance: ["Theme", "Background", "Motion"],
-  roles: Object.values(ROLES).map((r) => r.title),
-  connections: ["GitHub", "Atmosphere", "Servers"],
-  notifications: ["This device", "Your devices"],
-  permissions: [],
-  accounts: ["Add account"],
-};
+const byName = (typed: string) => (typed ? findByName(SETTINGS_FINDS, typed, (f) => f.name) : SETTINGS_FINDS.filter((f) => !f.within));
 
-/** A row of the list: a pane, or something in one (`within`, the pane's name). */
-type Found = { key: string; pane: SettingsPane; name: string; icon: IconName; within?: string };
-const FINDS: Found[] = SETTINGS_PANES.flatMap((p) => [
-  { key: p.id, pane: p.id, name: p.title, icon: p.icon },
-  ...HAS[p.id].map((name) => ({ key: `${p.id}:${name}`, pane: p.id, name, icon: p.icon, within: p.title })),
-]);
-const byName = (typed: string) => (typed ? findByName(FINDS, typed, (f) => f.name) : FINDS.filter((f) => !f.within));
+/** The element in a pane that shows a setting: the first whose own text is its name. */
+function showing(pane: Element, name: string): Element | undefined {
+  const walk = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue?.trim() === name) return n.parentElement ?? undefined;
+}
 
 /**
  * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how Alto looks, roles, connections, what each app
- * may use, and the accounts Alto is signed in to. Layout opens it at a pane (openSettings, src/lib/sandbox.ts).
+ * may use, and the accounts Alto is signed in to. Layout opens it at a pane, and Search at a setting in one (openSettings, src/lib/sandbox.ts).
  * Laid out as Search is (QuickOpen.tsx): a field across the top, which finds a pane or a setting by name, over the panes'
  * names and the pane that shows, with a handle between them to drag. On a phone the names run across, over the pane.
  */
-export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; onPane: (pane: SettingsPane) => void; onClose: () => void }) {
+export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: SettingsPane; setting?: string; onPane: (pane: SettingsPane) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
   const narrow = useIsMobile();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string>();
+  // The setting to bring into view in the pane: one found here or by Search.
+  const [seek, setSeek] = useState(setting);
   const typed = query.trim();
   const found = byName(typed);
   // The row that shows: the top one found until another is picked, and with nothing typed the pane's own.
   const pick = typed ? Math.max(0, found.findIndex((f) => f.key === picked)) : found.findIndex((f) => f.pane === pane);
-  const go = (f: Found) => {
+  const go = (f: SettingsFind) => {
     setPicked(f.key);
+    setSeek(f.within && f.name);
     onPane(f.pane);
   };
-  // A pane starts at its top, and its name stays in view where the names scroll sideways.
+  // A pane starts at its top, or at the setting sought, and its name stays in view where the names scroll sideways.
   useEffect(() => {
-    dialog.current?.querySelector(".settings-pane")?.scrollTo(0, 0);
+    const shown = dialog.current?.querySelector(".settings-pane");
+    shown?.scrollTo(0, 0);
     dialog.current?.querySelector(".settings-tabs [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [pane, narrow]);
+    if (!shown || !seek) return;
+    const look = () => {
+      const at = showing(shown, seek);
+      at?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return at;
+    };
+    if (look()) return;
+    // A pane may fill in after it shows (what the account holds): the setting is looked for as it does, for a few seconds.
+    const watch = new MutationObserver(() => look() && watch.disconnect());
+    watch.observe(shown, { childList: true, subtree: true, characterData: true });
+    const stop = setTimeout(() => watch.disconnect(), 3000);
+    return () => {
+      watch.disconnect();
+      clearTimeout(stop);
+    };
+  }, [pane, seek, narrow]);
 
   const names = (
     <nav className="settings-tabs" aria-label="Settings">
@@ -137,7 +145,10 @@ export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; 
               setPicked(undefined);
               // What is found shows as it is typed.
               const [top] = e.target.value.trim() ? byName(e.target.value.trim()) : [];
-              if (top) onPane(top.pane);
+              if (top) {
+                setSeek(top.within && top.name);
+                onPane(top.pane);
+              }
             }}
             onKeyDown={(e) => {
               // While an input method is choosing a word, its keys are its own (QuickOpen.tsx).
