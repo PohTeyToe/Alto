@@ -8,9 +8,11 @@ import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts } from "./components/PwaPrompts";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
-import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
+import { closeTab, getTabInfo, getTabs, isAwake, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
+import { Menu, MenuItem, MenuSeparator } from "./components/Menu";
+import { PRODUCT_NAME } from "./name";
 import { TabTools } from "./components/TabTools";
 import { WithSidebar, useSidebar } from "./components/Sidebar";
 import { Wallpaper } from "./components/Wallpaper";
@@ -189,12 +191,18 @@ export function Layout() {
       <WithSidebar sidebar={sidebar}>
         {onHome && <Wallpaper />}
         <header className="header">
-          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create, Search, Home's View menu and the person, whose menu has Home's Help (HeaderMenus). */}
-          <HistoryButtons />
-          <div className="float-bar">
-            <HomeTab />
-          </div>
-          <AppTabs />
+          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create, Search, Home's View menu and the person, whose menu has Home's Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), Home and the open apps under one button (PhoneTabs), and View in the person's menu. */}
+          {!sidebar.phone && <HistoryButtons />}
+          {sidebar.phone ? (
+            <PhoneTabs />
+          ) : (
+            <>
+              <div className="float-bar">
+                <HomeTab />
+              </div>
+              <AppTabs />
+            </>
+          )}
           <NewAppMenu />
           <HeaderMenus onHome={onHome} />
         </header>
@@ -265,6 +273,74 @@ type Reorder = ReturnType<typeof useReorder<string>>;
 
 /** App tabs, after the system tabs. Drag to reorder (touch: hold, then drag);
  * the system tabs never move. */
+/**
+ * A phone's Home and tabs, at the header's start. With no app open it is the link to Home, as on a wide screen. With
+ * apps open, a row of tabs would run off the screen, so it is one button for where the person is (Home's mark, or the
+ * open app's icon and name) and under it a menu: Home, every open app, the one shown checked, and Close for it.
+ */
+function PhoneTabs() {
+  const tabs = useTabs();
+  const active = activeAppId(useLocation().pathname);
+  const info = useTabInfo(active ?? "");
+  const navigate = useNavigate();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  if (!tabs.length) {
+    return (
+      <div className="float-bar">
+        <HomeTab />
+      </div>
+    );
+  }
+  const name = active ? (info?.name ?? "…") : "Home";
+  // As a tab's press does: one that is asleep paints behind what shows first, so switching never flashes a blank pane.
+  const go = (id: string) => (isAwake(id) ? navigate(`/apps/${id}`) : openWhenReady(id, () => navigate(`/apps/${id}`)));
+  const close = (id: string) => {
+    abandon(id);
+    closeTab(id);
+    const next = lastUsedTab(id);
+    navigate(next ? `/apps/${next}` : "/");
+  };
+  return (
+    <div className="float-bar">
+      <button type="button" className="home-tab tabs-button" aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
+        {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AppIcon name={PRODUCT_NAME} icon="/icons/icon.svg" appKey="appos" />}
+        {active && <span className="app-tab-name">{name}</span>}
+        <Icon name="arrow-down-01" size={14} />
+      </button>
+      {anchor && (
+        <Menu label="Open apps" anchor={anchor} width={220} className="header-menu" onClose={() => setAnchor(null)}>
+          <MenuItem media={<AppIcon name={PRODUCT_NAME} icon="/icons/icon.svg" appKey="appos" />} checked={!active} onClick={() => navigate("/")}>
+            Home
+          </MenuItem>
+          <MenuSeparator />
+          {tabs.map((id) => (
+            <PhoneTab key={id} id={id} active={id === active} onOpen={() => go(id)} />
+          ))}
+          {active && (
+            <>
+              <MenuSeparator />
+              <MenuItem icon="cancel-01" onClick={() => close(active)}>
+                Close {name}
+              </MenuItem>
+            </>
+          )}
+        </Menu>
+      )}
+    </div>
+  );
+}
+
+/** One open app in a phone's menu of them (PhoneTabs): its icon and name, checked while it is the one shown. */
+function PhoneTab({ id, active, onOpen }: { id: string; active: boolean; onOpen: () => void }) {
+  const info = useTabInfo(id);
+  const name = info?.name ?? "…";
+  return (
+    <MenuItem media={<AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />} checked={active} onClick={onOpen}>
+      {name}
+    </MenuItem>
+  );
+}
+
 function AppTabs() {
   const tabs = useTabs();
   const active = activeAppId(useLocation().pathname);

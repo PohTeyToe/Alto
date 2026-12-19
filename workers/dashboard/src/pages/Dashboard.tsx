@@ -56,7 +56,6 @@ import { setHomeView, useHomeView } from "../lib/home-view";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { hover, press, unhover, unpress } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
-import { AltoFace } from "../components/AltoFace";
 import { toggleChat } from "../components/Sidebar";
 import { Tips, type TipShows } from "../components/Tips";
 
@@ -694,7 +693,7 @@ export function Dashboard() {
   const menuDockRoom = menuInDock || layout.dock.length < DOCK_MAX;
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
   const ground = useLongPress();
-  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .goo, .ask-ai, .home-invited, .select-bar");
+  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .goo, .home-invited, .select-bar");
   const held = ground.handlers((x, y) => setMenu({ kind: "add", x, y }));
   // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but on an icon with a
   // menu of its own (an app's, which takes the key's contextmenu first): under the focused element, or above the dock
@@ -830,15 +829,15 @@ export function Dashboard() {
       <Tips on={view.tips} onShows={setTipShows} />
       <div className="dock-area">
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
-        <AppGrid items={apps ? iconsAt(layout.dock) : []} end={apps ? iconsAt(["trash"]) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
-        {/* Alto, in the pane's bottom right corner; on a phone, at the right end of a row under the dock. Its face opens the chat, in the shell's sidebar. */}
-        <div className="home-bar">
-          <div className="ask-ai">
-            <button type="button" className="ask-ai-trigger" aria-label="Chat with Alto" onClick={toggleChat}>
-              <AltoFace size={48} />
-            </button>
-          </div>
-        </div>
+        {/* Ask Alto, the dock's last icon, past Trash: Alto's face, which opens the chat (components/Sidebar.tsx). */}
+        <AppGrid
+          items={apps ? iconsAt(layout.dock) : []}
+          end={apps ? [...iconsAt(["trash"]), { key: "chat", name: "Ask Alto", appKey: "chat", face: true as const, open: toggleChat }] : []}
+          className="dock"
+          label="Dock"
+          drag={drag}
+          listRef={drag.dock}
+        />
       </div>
       {add.dialogs}
 

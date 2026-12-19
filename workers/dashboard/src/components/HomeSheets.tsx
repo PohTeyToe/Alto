@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { IconButton } from "./Button";
 import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";
+import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
@@ -53,6 +54,8 @@ export interface AppsItem {
   folder?: true;
   /** A file on Home: its picture is its app's icon, small on a sheet, so it isn't taken for the app. */
   file?: true;
+  /** Ask Alto, at the dock's end: its picture is Alto's face. */
+  face?: true;
   /**
    * A file or a folder shown as a widget (lib/apps.ts HomePin), as a phone's home screen has one: in Home's grid, a
    * card over several cells (`size`) with its name under it. A file's card is the file itself: its frame is laid over
@@ -64,7 +67,13 @@ export interface AppsItem {
 }
 
 /** An item's picture: its app's icon; a folder's tile; or for a file, its app's icon on a sheet. */
-function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" | "file"> }) {
+function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" | "file" | "face"> }) {
+  if (a.face)
+    return (
+      <span className="icon-tile face-tile" aria-hidden>
+        <AltoFace size={52} />
+      </span>
+    );
   if (a.folder)
     return (
       <span className="icon-tile folder-tile" aria-hidden>
@@ -216,7 +225,7 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
           </button>
         );
         return (
-          <li key={a.key} data-id={fixed ? undefined : a.key} data-widget={widget?.size} className={[fixed && "dock-end", a.selected && "is-selected", a.running && "is-running", widget && "is-widget"].filter(Boolean).join(" ") || undefined}>
+          <li key={a.key} data-id={fixed ? undefined : a.key} data-widget={widget?.size} className={[fixed && "dock-end", a.face && "dock-chat", a.selected && "is-selected", a.running && "is-running", widget && "is-widget"].filter(Boolean).join(" ") || undefined}>
             {dock ? <Tooltip trigger={button} offset={32} delay={0}>{a.name}</Tooltip> : button}
           </li>
         );

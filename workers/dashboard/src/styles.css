@@ -255,7 +255,7 @@ body {
   font-size: 20px;
   line-height: 26px;
 }
-/* On a phone it is as wide as the screen allows, and shorter: the dock, and the light bulb and Alto, are under it. */
+/* On a phone it is as wide as the screen allows, and shorter: the dock is under it. */
 @media (max-width: 760px) {
   .chat-float {
     right: 16px;
@@ -413,6 +413,25 @@ body {
 .home-tab:focus-visible {
   box-shadow: 0 0 0 2px var(--muted);
 }
+/* A phone's Home and tabs under one button (Layout.tsx PhoneTabs): Home's mark, or the open app's icon and name, then
+   a chevron for the menu of them. A button, where the Home tab is a link. */
+.tabs-button {
+  max-width: 44vw;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: var(--weight-bold);
+}
+.tabs-button > svg {
+  flex: none;
+  color: var(--bar-icon);
+}
+/* An app's icon in its menu (PhoneTabs), at a row's size. */
+.menu-media > .icon-tile {
+  --icon: 20px;
+  border-radius: var(--radius-xs);
+}
 
 /* The person's button (HeaderMenus.tsx): their face or letters in the ink, then their name. */
 .header-avatar {
@@ -447,7 +466,7 @@ body {
   outline: none;
   box-shadow: 0 0 0 2px var(--muted);
 }
-/* A phone's bars: the pictures alone, each round. */
+/* A phone's bars: the pictures alone, each round. Its Home and tabs button keeps its app's name and its chevron. */
 @media (max-width: 760px) {
   .bar-words {
     display: none;
@@ -458,6 +477,10 @@ body {
     justify-content: center;
     width: 28px;
     padding: 0;
+  }
+  .home-tab.tabs-button {
+    width: auto;
+    padding: 0 6px 0 4px;
   }
 }
 
@@ -1153,7 +1176,7 @@ select:disabled {
   pointer-events: none;
 }
 
-/* The dock, with the tips' light bulb and Alto beside it: at the bottom of the pane while Home scrolls behind them. */
+/* The dock: at the bottom of the pane while Home scrolls behind it. */
 .dock-area {
   position: sticky;
   bottom: 8px;
@@ -1165,10 +1188,6 @@ select:disabled {
   align-items: center;
   gap: 12px;
   pointer-events: none;
-}
-/* Beside the dock (pages/Dashboard.tsx): Alto, in the pane's bottom right corner on a desktop. */
-.home-bar {
-  display: contents;
 }
 /* Home's tips while they are on (components/Help.tsx TipsBar): the lit bulb in a bar of its own beside the account's, which
    comes in as its badge does. On it: how many tips are left, in the badge's blue with the bar's surface for its edge (as .float-bar[data-badge]'s
@@ -1325,13 +1344,6 @@ select:disabled {
   .dock-area {
     bottom: 12px;
     padding-top: 32px;
-  }
-  /* Under the dock: Alto at the right end. */
-  .home-bar {
-    align-self: stretch;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
   }
 }
 
@@ -2076,8 +2088,8 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
    stand on its floor, and with too many for the page all get smaller. The room between two icons is theirs
    (--dock-gap, half each side), so the pointer is always over one. */
 .app-grid.dock {
-  --icon: 52px;
-  --dock-pad: 8px;
+  --icon: 46px;
+  --dock-pad: 7px;
   --dock-gap: 4px;
   --glass: #7878801a;
   --glass-low: #78788033;
@@ -2091,7 +2103,7 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   max-width: 100%;
   height: calc(var(--icon) + 2 * var(--dock-pad));
   padding: var(--dock-pad) calc(var(--dock-pad) - var(--dock-gap) / 2);
-  border-radius: 24px;
+  border-radius: 21px;
   background: linear-gradient(var(--glass), var(--glass-low));
   box-shadow:
     inset 0 1.5px 0.5px var(--glass-light),
@@ -2125,12 +2137,15 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   --glass-low: #ffffff1f;
 }
 
-/* --grow, --shift: how an icon is drawn under or beside the pointer (below). */
+/* --grow, --shift: how an icon is drawn under or beside the pointer (below). Its width is said twice: the flex basis
+   it shrinks from, and the width the dock is as wide as, since a picture with no size of its own (Alto's face) would otherwise
+   count for less than an icon. */
 .dock li {
   --grow: 1;
   --shift: 0px;
   position: relative;
   flex: 0 1 calc(var(--icon) + var(--dock-gap));
+  width: calc(var(--icon) + var(--dock-gap));
   min-width: 0;
   padding: 0 calc(var(--dock-gap) / 2);
 }
@@ -2234,10 +2249,24 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   content: "";
   position: absolute;
   left: -6px;
-  bottom: 6px;
+  bottom: 5px;
   width: 1px;
-  height: 40px;
+  height: 36px;
   background: var(--dock-line);
+}
+
+/* Ask Alto, the dock's last icon (HomeSheets.tsx AppsItem `face`): beside Trash with no second line between the two,
+   the face alone, round, and smaller than its place, as an app's drawing is inside its tile. */
+.dock li.dock-end + li.dock-end {
+  margin-left: 0;
+}
+.dock li.dock-end + li.dock-end::before {
+  content: none;
+}
+.face-tile > svg {
+  display: block;
+  width: 78%;
+  height: 78%;
 }
 
 /* Emptied, the dock keeps its place and shows only while an icon is dragged, to take it back. */
@@ -5233,37 +5262,6 @@ button.icon-button.panel-toggle[data-filled] {
 }
 .header-goo button:active {
   background: var(--bar-press);
-}
-
-/* Alto on Home (pages/Dashboard.tsx): the assistant's face in the pane's bottom right corner, level with the dock.
-   On a phone it is under the dock, at the right end of the row the tips' light bulb starts. It opens the chat, in the shell's sidebar. */
-.home .ask-ai {
-  right: max(4px, var(--safe-right));
-  bottom: 14px;
-  max-height: none;
-}
-.home .ask-ai-trigger,
-.home .ask-ai-trigger svg {
-  width: 36px;
-  height: 36px;
-}
-.home .ask-ai-trigger {
-  border-radius: 50%;
-}
-/* While the chat is docked in the side panel, its own header closes it: the face is away, its place kept. Over the
-   floating panel it stays, and closes it. */
-.chat-docked .home .ask-ai {
-  visibility: hidden;
-}
-@media (max-width: 760px) {
-  .home .ask-ai {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    flex: none;
-    width: 36px;
-    height: 36px;
-  }
 }
 
 /* Alto's face (components/AltoFace.tsx): a circle in the ink, its two dot eyes in the ground. The eyes ease toward

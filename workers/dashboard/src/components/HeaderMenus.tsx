@@ -19,6 +19,7 @@ import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { HelpGoo, TipsBar } from "./Help";
+import { useIsMobile } from "./Panels";
 import { Icon } from "./Icon";
 
 /**
@@ -33,6 +34,9 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [help, setHelp] = useState(false);
+  // A phone's header has fewer bars: Home's View is an item in the account's menu there, which opens the View menu.
+  const phone = useIsMobile();
+  const [viewing, setViewing] = useState(false);
   const { canInstall } = usePwa();
   const installable = canInstall || (isIosSafari() && !isStandalone());
   const first = accounts[0];
@@ -46,7 +50,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
           Search
         </Tooltip>
       </div>
-      {onHome && <ViewMenu />}
+      {onHome && !phone && <ViewMenu />}
       {onHome && <TipsBar />}
       <div className="float-bar account-bar">
         {onHome && (
@@ -78,11 +82,17 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
           Account
         </Tooltip>
       </div>
+      {viewing && onHome && phone && <ViewPopup anchor={button.current} onClose={() => setViewing(false)} />}
       {open && (
         <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={220} className="header-menu" onClose={() => setOpen(false)}>
           <MenuItem icon="settings-01" onClick={() => openSettings()}>
             Settings
           </MenuItem>
+          {onHome && phone && (
+            <MenuItem icon="filter-horizontal" onClick={() => setViewing(true)}>
+              View
+            </MenuItem>
+          )}
           {onHome && (
             <MenuItem icon="help-circle" onClick={() => setHelp(true)}>
               Help
@@ -212,26 +222,35 @@ export function ViewRows() {
     </>
   );
 }
-function ViewMenu() {
+/** Other than Home starts with (lib/home-view.ts): what the View button's dot says, and what Clear filters undoes. */
+function useViewChanged() {
   const view = useHomeView();
-  const { sets, sort, size } = view;
+  return view.sets.length > 0 || view.show !== "grid" || view.sort !== "manual" || view.size !== "medium";
+}
+
+/** The View menu itself, from the button it hangs under: its own in the header, or on a phone the account's. */
+function ViewPopup({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
+  const changed = useViewChanged();
+  return (
+    <Menu label="View" anchor={anchor} align="end" width={200} className="header-menu" onClose={onClose}>
+      <ViewRows />
+      <MenuSeparator />
+      <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ sets: [], show: "grid", sort: "manual", size: "medium" })}>
+        Clear filters
+      </MenuItem>
+    </Menu>
+  );
+}
+
+function ViewMenu() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  // Other than Home starts with (lib/home-view.ts): what the dot says, and what Clear filters undoes.
-  const changed = sets.length > 0 || view.show !== "grid" || sort !== "manual" || size !== "medium";
+  const changed = useViewChanged();
   return (
     <div className="float-bar" data-badge={changed ? "" : undefined}>
       <Tooltip side="bottom" trigger={<IconButton label={changed ? "View: filters on" : "View"} icon="filter-horizontal" aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)} />}>
         View
       </Tooltip>
-      {anchor && (
-        <Menu label="View" anchor={anchor} align="end" width={200} className="header-menu" onClose={() => setAnchor(null)}>
-          <ViewRows />
-          <MenuSeparator />
-          <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ sets: [], show: "grid", sort: "manual", size: "medium" })}>
-            Clear filters
-          </MenuItem>
-        </Menu>
-      )}
+      {anchor && <ViewPopup anchor={anchor} onClose={() => setAnchor(null)} />}
     </div>
   );
 }

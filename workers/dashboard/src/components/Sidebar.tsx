@@ -43,9 +43,9 @@ export function useSidebar() {
   return { open, panel, popup, phone, set, close, dock, toggle };
 }
 
-/** The floating panel's place: 12px over Alto's face on Home, wherever the dock has put it. */
+/** The floating panel's place: 12px over Alto's face on Home, the dock's last icon, wherever the dock is. */
 const overFace = () => {
-  const face = document.querySelector(".home .ask-ai-trigger")?.getBoundingClientRect();
+  const face = document.querySelector(".home .dock .dock-chat")?.getBoundingClientRect();
   return face ? { bottom: window.innerHeight - face.top + 12 } : undefined;
 };
 

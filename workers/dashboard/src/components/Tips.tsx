@@ -172,7 +172,7 @@ function tips(touch: boolean): Tip[] {
     },
     {
       title: "Ask Alto",
-      text: "Alto's face opens a chat with the assistant.",
+      text: "Alto's face, in the Dock, opens a chat with the assistant.",
       // Alto asks what the Chat page asks (pages/DevChat.tsx).
       art: (
         <span className="tip-art tip-alto">
@@ -180,7 +180,7 @@ function tips(touch: boolean): Tip[] {
           <span className="tip-bubble">What do you want to make?</span>
         </span>
       ),
-      at: () => all(".home .ask-ai-trigger"),
+      at: () => all(".home .dock .dock-chat"),
       round: true,
     },
     {
