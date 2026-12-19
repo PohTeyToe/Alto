@@ -1,6 +1,8 @@
-// Share, for a board that is not a file in an account: a link anyone can open, with no sign-in (main.tsx LinkBoard).
-// The dialog says what the link does before it is made, then shows it, to copy. Adding people by name and choosing
-// what each may do is Alto's own Share sheet, which takes an account: the way to it is here too.
+// Share, for a board that is not a file in an account: a link that is the board for whoever opens it in Alto (main.tsx
+// LinkBoard). The link's board needs no account of anyone; who can open Alto itself is Alto's to say (it is for
+// members only for now, workers/dashboard/members-only.ts), so the dialog promises no more than that. It says what
+// the link does before it is made, then shows it, to copy. Adding people by name and choosing what each may do is
+// Alto's own Share sheet, which takes an account: the way to it is here too.
 import { copyText } from "alto-ui/clipboard";
 import { Dialog, TextSwap } from "alto-ui/kit";
 import { useEffect, useState } from "react";
@@ -27,7 +29,7 @@ export function ShareByLink({ open, onOpenChange, url, onCreate, onPeople }: { o
       open={open}
       onOpenChange={onOpenChange}
       title="Share this board"
-      about={url ? "Anyone with this link can open the board and draw on it with you, live. They need no account." : "Make a link, and anyone who has it can open this board and draw on it with you, live. They need no account."}
+      about={url ? "Anyone who opens this link in Alto can draw on this board with you, live." : "Make a link, and anyone who opens it in Alto can draw on this board with you, live."}
       foot={
         <>
           <button type="button" className="muted-btn" onClick={onPeople}>
