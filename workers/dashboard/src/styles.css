@@ -427,11 +427,6 @@ body {
   flex: none;
   color: var(--bar-icon);
 }
-/* An app's icon in its menu (PhoneTabs), at a row's size. */
-.menu-media > .icon-tile {
-  --icon: 20px;
-  border-radius: var(--radius-xs);
-}
 
 /* The person's button (HeaderMenus.tsx): their face or letters in the ink, then their name. */
 .header-avatar {
@@ -9758,7 +9753,7 @@ a.agents-row:hover {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-/* An app in a menu (the Chat page's Apps): its icon at the size of a glyph's row. */
+/* An app in any menu (the Chat page's Apps, a phone's tabs in PhoneTabs): its icon at the size of a glyph's row. */
 .menu-media .icon-tile {
   --icon: 20px;
   border-radius: var(--radius-xs);
