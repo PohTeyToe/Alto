@@ -2,7 +2,9 @@
 // link opens and changes, signed in or not (@alto-os/sdk LiveText). A write replaces the whole text and the last one
 // wins, so two people changing the board at once would undo each other: here is what keeps both. The text carries
 // when each item was last changed and what was removed, and what arrives is merged with what is here, item by item,
-// the newer winning. A stamp is never behind what the page has seen (stampNow), whatever its clock says. A page whose merge has more than what it was sent writes it back, so everyone ends on the same board.
+// the newer winning. A stamp is never behind what the page has seen (stampNow), whatever its clock says, a tie goes
+// the same way on every page, and a stamp read from the text is bounded (parse). A page whose merge has more than what
+// it was sent writes it back, so everyone ends on the same board.
 import { DEFAULTS, itemOf, settingsOf, type Item, type Settings } from "../backend/src/board";
 
 /**
@@ -21,7 +23,13 @@ const GONE = 1000;
 export const EMPTY: Linked = { items: [], settings: DEFAULTS, settingsAt: 0, at: {}, gone: {}, images: {} };
 
 const record = <T,>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> => Object.fromEntries(Object.entries((v ?? {}) as Record<string, unknown>).filter((e): e is [string, T] => ok(e[1])));
-const isNumber = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+/** How far ahead of this page's clock a stamp read from a link may be. */
+const AHEAD = 24 * 3600_000;
+/**
+ * A stamp read from a link (ms): anyone with the link writes its text, so only a whole number up to a day ahead of
+ * this page's clock is one. A larger one would lift every stamp after it (stampNow) to where they all tie.
+ */
+const isStamp = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0 && (x as number) <= Date.now() + AHEAD;
 const isString = (x: unknown): x is string => typeof x === "string";
 
 /** By name, so the same entries are the same text whoever writes them. */
@@ -42,7 +50,7 @@ export function parse(text: string): Linked {
     return typeof made === "string" || made.z === undefined ? [] : [made];
   });
   const settings = settingsOf(raw.settings);
-  return { items: piled(items), settings: { ...DEFAULTS, ...(typeof settings === "string" ? {} : settings) }, settingsAt: isNumber(raw.settingsAt) ? raw.settingsAt : 0, at: record(raw.at, isNumber), gone: record(raw.gone, isNumber), images: record(raw.images, isString) };
+  return { items: piled(items), settings: { ...DEFAULTS, ...(typeof settings === "string" ? {} : settings) }, settingsAt: isStamp(raw.settingsAt) ? raw.settingsAt : 0, at: record(raw.at, isStamp), gone: record(raw.gone, isStamp), images: record(raw.images, isString) };
 }
 
 /**
@@ -75,10 +83,19 @@ export function stampNow(board: Linked): number {
   return Math.max(Date.now(), seen + 1);
 }
 
+/** An item's or the settings' text, the same on every page: what breaks a tie between two versions stamped alike. */
+const versionOf = (o: object) => JSON.stringify(sorted(Object.entries(o)));
+
+/**
+ * Whether `theirs` wins over `mine`, stamped `tb` and `ta`: the newer, and of two stamped alike (two pages that both
+ * stamped one past what they had seen) the one whose text sorts later, so every page picks the same one. The same
+ * version stays the one here, so nothing that didn't change is drawn again.
+ */
+const theirsWins = (ta: number, tb: number, mine: object, theirs: object) => tb > ta || (tb === ta && mine !== theirs && versionOf(theirs) > versionOf(mine));
+
 /**
  * `mine` and `theirs` as one board: each item as whoever changed it last has it, one removed after its last change
- * gone, the settings of whoever set them last. An item both have at the same moment stays the one here, so nothing
- * that didn't change is drawn again.
+ * gone, the settings of whoever set them last; a tie goes the same way on every page (theirsWins).
  */
 export function merge(mine: Linked, theirs: Linked): Linked {
   const gone: Record<string, number> = { ...mine.gone };
@@ -94,9 +111,9 @@ export function merge(mine: Linked, theirs: Linked): Linked {
     // Removed since it last changed: gone. Changed since it was removed (an undo put it back): the removal is forgotten.
     if ((gone[id] ?? -1) >= t) continue;
     delete gone[id];
-    items.push(tb > ta ? b.get(id)! : a.get(id)!);
+    items.push(a.has(id) && b.has(id) ? (theirsWins(ta, tb, a.get(id)!, b.get(id)!) ? b.get(id)! : a.get(id)!) : tb > ta ? b.get(id)! : a.get(id)!);
     at[id] = t;
   }
-  const newer = theirs.settingsAt > mine.settingsAt;
+  const newer = theirsWins(mine.settingsAt, theirs.settingsAt, mine.settings, theirs.settings);
   return { items: piled(items), settings: newer ? theirs.settings : mine.settings, settingsAt: newer ? theirs.settingsAt : mine.settingsAt, at, gone, images: { ...theirs.images, ...mine.images } };
 }
