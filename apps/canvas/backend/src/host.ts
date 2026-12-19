@@ -226,7 +226,16 @@ const CanvasHost = resource((file: CanvasFile) => {
         parameters: { type: "object", properties: { items: { type: "array", items: ITEM } }, required: ["items"] },
         execute: async ({ items }, { caller }) => {
           const named = (Array.isArray(items) ? items : []).map((item) => ({ ...(item as object), id: (item as { id?: string } | null)?.id ?? crypto.randomUUID() }));
-          await commands.as(caller).add(named as Item[]);
+          // The page sends a picture's data (the image command) before its item; an agent has no image tool, so the page's
+          // "Send it first" is no help to it.
+          await commands
+            .as(caller)
+            .add(named as Item[])
+            .catch((e: unknown) => {
+              // A refused command comes back as a StatewireSendError, its code on failure.
+              if ((e as { failure?: { code?: string } } | null)?.failure?.code !== "no-image") throw e;
+              throw new StatewireReject("That picture isn't on the board. An image item can only show a picture a person has already put there.", { code: "no-image" });
+            });
           return { ids: named.map((i) => i.id) };
         },
       }),
