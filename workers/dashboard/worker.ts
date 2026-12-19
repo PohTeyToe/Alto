@@ -22,7 +22,7 @@ import aui from "./aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, normalize, STORE_PAGE } from "./store";
-import { EXPLORE, isLandingFile, isProgramFile, refusal } from "./members-only";
+import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDocument, oldDocument } from "./app-moves";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
@@ -484,8 +484,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const read = request.method === "GET" || request.method === "HEAD";
   // / is Home, the shell, and from there the landing page for someone signed out.
   const atHome = pathname === "/" && read && isPageLoad(request);
-  // /explore is the landing page, for everyone (Open Alto for someone Home lets in); /explore/ is where its files are.
-  const atLanding = (pathname === "/explore" || pathname === EXPLORE) && read && isPageLoad(request);
+  // /explore is the landing page, for everyone (Open Alto for someone Home lets in), with its pages for Library, Bots
+  // and Chats under it; /explore/ is where its files are.
+  const atLanding = isLandingPage(pathname) && read && isPageLoad(request);
   if (!env.ALTO_MEMBERS_ONLY && !atLanding) return appFile(request, env);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {
     const res = await appFile(request, env);

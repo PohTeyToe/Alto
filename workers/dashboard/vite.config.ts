@@ -10,6 +10,7 @@ import { clientMetadata } from "./client-metadata.ts";
 import { BUNDLES_ORIGIN } from "./src/lib/bundle-url.ts";
 import { storeApps } from "./explore/store-apps.ts";
 import { docs } from "./explore/guides.ts";
+import { pageAt } from "./explore/pages.ts";
 
 export default defineConfig({
   // index.html, public/ and dist/ are this folder's; run from the repo root (pnpm dev, pnpm dashboard:build).
@@ -40,7 +41,7 @@ export default defineConfig({
         });
       },
     },
-    // The landing page at /explore, as the worker serves it (worker.ts shellFile): explore/index.html, not the shell.
+    // The landing page at /explore and its pages under it, as the worker serves them (worker.ts shellFile): explore/index.html, not the shell.
     // Its list of the store's apps is a module made from the catalog (explore/store-apps.ts).
     storeApps(),
     docs(),
@@ -48,7 +49,7 @@ export default defineConfig({
       name: "alto-explore",
       configureServer(server) {
         server.middlewares.use((req, _res, next) => {
-          if (req.url?.split("?")[0] === "/explore") req.url = "/explore/index.html";
+          if (pageAt(req.url?.split("?")[0] ?? "")) req.url = "/explore/index.html";
           next();
         });
       },

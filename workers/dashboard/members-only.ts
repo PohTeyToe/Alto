@@ -7,6 +7,7 @@
 // public file: sign-in itself (/api/auth/*), CLIs and hosts (/api/cloud/cli/*), webhooks, signed uploads, bundles,
 // live files by link, app backends by app token, agents' OAuth, files' addresses, and the files below.
 import type { Session } from "aui-auth";
+import { pageAt } from "./explore/pages";
 import { isStoreMember, normalize } from "./store";
 
 /**
@@ -27,6 +28,8 @@ export const EXPLORE = "/explore/";
 export function isLandingFile(pathname: string): boolean {
   return normalize(pathname).startsWith(EXPLORE);
 }
+/** One of the landing page's own pages (explore/pages.ts): /explore, and Library, Bots and Chats as they are signed out. */
+export const isLandingPage = (pathname: string): boolean => pageAt(pathname) !== undefined;
 
 /**
  * The refusal page's one script (script-src 'self'), built with the landing page from explore/members-only.ts: Sign in

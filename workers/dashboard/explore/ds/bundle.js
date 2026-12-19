@@ -263,13 +263,12 @@
     var groups = p.groups || [];
     var q = useControlled(p.query, p.defaultQuery || '', p.onQueryChange);
     var f = useControlled(p.filter, p.defaultFilter != null ? p.defaultFilter : (p.filters && p.filters[0]), p.onFilterChange);
-    return h('div', { className: cx('hs-palette', p.className), role: 'dialog', 'aria-label': p.label || p.placeholder || 'Search' },
-      h('input', {
+    var field = h('input', {
         className: 'hs-palette-input', type: 'text', placeholder: p.placeholder, value: q[0], ref: p.inputRef, autoFocus: p.autoFocus,
         'aria-label': p.placeholder || 'Search', onChange: function (e) { q[1](e.target.value); }, onKeyDown: p.onInputKeyDown,
         role: 'combobox', 'aria-expanded': true, 'aria-autocomplete': 'list', 'aria-activedescendant': p.activeId != null ? 'hs-pal-' + p.activeId : undefined
-      }),
-      h('div', { className: 'hs-palette-list', role: 'listbox' },
+      });
+    var list = h('div', { className: 'hs-palette-list', role: 'listbox' },
         p.empty != null && !groups.some(function (g) { return g.items && g.items.length; }) ? h('div', { className: 'hs-palette-empty' }, p.empty) : null,
         groups.map(function (g, gi) {
           if (!g.items || !g.items.length) return null;
@@ -287,7 +286,11 @@
                 it.hint ? h('span', { className: 'hs-palette-hint' }, it.hint) : null,
                 it.shortcut ? h(Kbd, null, it.shortcut) : null);
             }));
-        })),
+        }));
+    // `icon`: a glyph before the field. `preview`: what the active item is, beside the list (null: an empty side).
+    return h('div', { className: cx('hs-palette', p.preview !== undefined && 'hs-palette-split', p.className), role: 'dialog', 'aria-label': p.label || p.placeholder || 'Search' },
+      p.icon ? h('label', { className: 'hs-palette-field' }, h(Icon, { name: p.icon, size: 20 }), field) : field,
+      p.preview !== undefined ? h('div', { className: 'hs-palette-body' }, list, h('div', { className: 'hs-palette-preview', inert: true }, p.preview)) : list,
       p.filters ? h('div', { className: 'hs-palette-foot', role: 'tablist', 'aria-label': 'Filter results' },
         p.filters.map(function (name) {
           return h('button', {
@@ -339,6 +342,7 @@
       onKeyDown: function (e) { if (e.key === 'Escape') { e.stopPropagation(); if (p.onClose) p.onClose(); } }
     }, h(CommandPalette, {
       label: p.label || 'Search', placeholder: p.placeholder || 'Search', groups: groups, activeId: current ? current.id : '__none',
+      icon: 'search-01', preview: p.preview ? (current ? p.preview(current) : null) : undefined,
       query: q[0], onQueryChange: function (v) { q[1](v); act[1](0); }, inputRef: input, onInputKeyDown: key,
       onItemHover: function (it) { var i = flat.indexOf(it); if (i !== -1 && i !== a) act[1](i); },
       onSelect: pick, filters: p.filters, filter: p.filterTab, onFilterChange: p.onFilterChange,

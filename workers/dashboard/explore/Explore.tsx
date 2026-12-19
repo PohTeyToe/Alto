@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import docs from "virtual:docs";
 import apps from "virtual:store-apps";
 import { Button, Footer, Icon, IconSwap, NavBar } from "./ds";
 import { AppDetails, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
-import { Apps } from "./Apps";
-import { DemoViewer, Demos, demos, type Demo } from "./Demos";
-import { DocReader, Docs, type Doc } from "./Docs";
+import { Apps, type Tab } from "./Apps";
+import { Demos, demos } from "./Demos";
+import { DocReader, Docs, docIcon, docName, type Doc } from "./Docs";
+import { SearchPreview, type Found } from "./SearchPreview";
+import { PAGES, pageAt, type Page } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
+import { setHomeView } from "../src/lib/home-view";
 import { leave, signIn } from "../src/lib/sign-in";
 
 /** Signed in and let into Home (worker.ts landingPage sets <html data-signed-in>); never set by the dev server. */
@@ -20,20 +23,56 @@ query.delete("error_description");
 const HOME = `/${query.size ? `?${query}` : ""}`;
 
 /**
- * Home for a member, else sign-in, which comes back to Home. The sign-in drops a #fragment (a link's key, not one of
- * this page's own #ex-… sections), so it is kept for the shell to put back as it starts (src/lib/sign-in.ts).
+ * Home for a member, else sign-in, which comes back to Home. The sign-in drops a #fragment (a link's key), so it is
+ * kept for the shell to put back as it starts (src/lib/sign-in.ts).
  */
 function open() {
   if (member) return leave(HOME);
-  signIn(location.hash.startsWith("#ex-") ? HOME : HOME + location.hash);
+  signIn(HOME + location.hash);
 }
+
+/** Where Library, Bots and Chats are in the shell. The library is Home showing every app of the person's (the View menu's Library, src/lib/home-view.ts). */
+const SHELL = { library: "/", bots: "/agents", chats: "/dev/chat" };
+
+/** Into the shell at one of them: there for a member, else through sign-in. */
+function enter(page: keyof typeof SHELL) {
+  if (page === "library") setHomeView({ sets: ["library"] });
+  if (member) leave(SHELL[page]);
+  else signIn(SHELL[page]);
+}
+
+/** What search finds, by the id of its row in the dialog. */
+const FOUND = new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app }] as const), ...docs.map((doc) => [`doc-${doc.slug}`, { doc }] as const), ...demos.map((demo) => [`demo-${demo.slug}`, { demo }] as const)]);
 
 export function Explore() {
   const [lang, setLang] = useState(() => chosen() ?? detected);
   const [detail, setDetail] = useState<App>();
   const [doc, setDoc] = useState<Doc>();
-  const [demo, setDemo] = useState<Demo>();
+  // Explore's tab, and the demo search picked, which its tab brings into view.
+  const [tab, setTab] = useState<Tab>("apps");
+  const [demo, setDemo] = useState<{ slug: string }>();
   const [dark, setDark] = useState(() => theme() === "dark");
+  // Which of the page's own pages this is (pages.ts): Explore, or what Library, Bots and Chats are before sign-in.
+  const [page, setPage] = useState<Page>(() => pageAt(location.pathname) ?? "explore");
+  useEffect(() => {
+    const back = () => setPage(pageAt(location.pathname) ?? "explore");
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  }, []);
+  /** A link to one of them, shown without a page load. A member's goes to the real thing in the shell. */
+  const link = (path: keyof typeof PAGES, name: string) => ({
+    label: name,
+    href: path,
+    current: page === PAGES[path],
+    onClick: (e: MouseEvent) => {
+      e.preventDefault();
+      const next = PAGES[path];
+      if (member && next !== "explore") return enter(next);
+      if (next !== page) history.pushState(null, "", path);
+      setPage(next);
+      scrollTo(0, 0);
+    },
+  });
   const t = LANGUAGES.find((l) => l.code === lang)!.strings;
   const label = member ? t.open : t.logIn;
   // Log in (Home, for a member) and Create, which goes to the developer page, through sign-in first when signed out.
@@ -53,41 +92,79 @@ export function Explore() {
   return (
     <>
       <NavBar
-        brand="Alto"
+        brand={
+          <>
+            {/* Alto's face, its mark (/icons/icon.svg), in the name's ink with the ground for eyes, so it turns with the theme. */}
+            <svg viewBox="0 0 40 40" width="24" height="24" aria-hidden>
+              <circle cx="20" cy="20" r="20" fill="currentColor" />
+              <g fill="var(--ground)">
+                <circle cx="15.2" cy="17.5" r="3" />
+                <circle cx="24.8" cy="17.5" r="3" />
+              </g>
+            </svg>
+            Alto
+          </>
+        }
         brandHref="/explore"
         links={[
-          { label: t.apps, href: "#ex-apps", current: true },
-          { label: t.docs, href: "#ex-docs" },
-          { label: t.demos, href: "#ex-demos" },
+          link("/explore", t.explore),
+          link("/explore/library", t.library),
+          link("/explore/bots", t.bots),
+          link("/explore/chats", t.chats),
         ]}
+        sticky
         search={{
-          label: t.searchApps,
-          placeholder: t.searchApps,
+          label: t.searchAlto,
+          placeholder: t.searchAlto,
           emptyLabel: t.noMatch,
           groups: [
-            { label: t.apps, items: apps.map((app) => ({ label: app.name, keywords: [app.description], media: <AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={20} /> })) },
-            { label: t.docs, items: docs.map((d) => ({ label: d.title, keywords: [d.summary], media: <Icon name="file-01" size={20} /> })) },
-            { label: t.demos, items: demos.map((d) => ({ label: d.title, keywords: [d.summary], media: <Icon name={d.icon} size={20} /> })) },
+            { label: t.apps, items: apps.map((app, i) => ({ id: `app-${i}`, label: app.name, keywords: [app.description], media: <AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={20} /> })) },
+            { label: t.docs, items: docs.map((d) => ({ id: `doc-${d.slug}`, label: docName(d), keywords: [d.summary], media: <Icon name={docIcon(d)} size={20} /> })) },
+            { label: t.demos, items: demos.map((d) => ({ id: `demo-${d.slug}`, label: d.title, keywords: [d.summary], media: <Icon name={d.icon} size={20} /> })) },
           ],
+          // Beside the list: the result the pointer or the arrow keys are on.
+          preview: (item) => {
+            const found = FOUND.get(item.id!);
+            return found ? <SearchPreview found={found} t={t} /> : null;
+          },
           onSelect: (item) => {
-            const found = docs.find((d) => d.title === item.label);
-            const shown = demos.find((d) => d.title === item.label);
-            if (found) setDoc(found);
-            else if (shown) setDemo(shown);
-            else setDetail(apps.find((app) => app.name === item.label));
+            const found = FOUND.get(item.id!);
+            if (!found) return;
+            if ("doc" in found) setDoc(found.doc);
+            else if ("app" in found) setDetail(found.app);
+            else {
+              // A demo is a card on Explore's Demos tab: there, from whichever page this is.
+              if (page !== "explore") history.pushState(null, "", "/explore");
+              setPage("explore");
+              setTab("demos");
+              setDemo({ slug: found.demo.slug });
+            }
           },
         }}
         actions={[logIn, create]}
         sheetActions={[create, logIn]}
-        pill={{ title: t.explore, action: <Button variant="outline" onClick={open}>{label}</Button> }}
       />
       <main>
-        <Apps t={t} open={open} onDetails={setDetail}>
-          <Docs t={t} onOpen={setDoc} />
-          <Demos label={t.demos} onOpen={setDemo} />
-        </Apps>
+        {page === "explore" ? (
+          <Apps t={t} open={open} onDetails={setDetail} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} />
+        ) : (
+          // Signed out there is nothing of the person's to show: the page's name, what will be here, and the ways on.
+          <section key={page} className="ex-empty" aria-labelledby="ex-empty-name">
+            <h1 id="ex-empty-name">{t[page]}</h1>
+            <p>{t[`${page}Empty`]}</p>
+            <div>
+              {page === "library" ? (
+                <Button variant="outline" onClick={link("/explore", t.explore).onClick}>
+                  {t.explore}
+                </Button>
+              ) : null}
+              <Button variant="outline" onClick={() => enter(page)}>
+                {label}
+              </Button>
+            </div>
+          </section>
+        )}
         <DocReader doc={doc} onOpen={setDoc} onClose={() => setDoc(undefined)} />
-        <DemoViewer demo={demo} onClose={() => setDemo(undefined)} />
         <AppDetails app={detail} t={t} add={open} onClose={() => setDetail(undefined)} />
       </main>
       <Footer

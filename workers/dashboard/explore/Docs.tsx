@@ -1,37 +1,53 @@
-// The Docs section of the explore page, after the design system's ExploreDoc: a row a guide (its title, what it covers,
-// how long it takes), and a dialog that shows the guide in full.
+// The Docs tab of the explore page (Apps.tsx names it): a carousel a category, as the apps have shelves, a card a page
+// (its title, what it covers, where it belongs and how long it takes), and a dialog that shows the page in full.
 import { useEffect, useRef } from "react";
 import docs from "virtual:docs";
+import { Carousel } from "./Carousel";
 import { Icon } from "./ds";
 import type { Strings } from "./strings";
 
 export type Doc = (typeof docs)[number];
 
+/** The sections, in order, each with its icon. */
+const CATEGORIES = [
+  { key: "concepts", icon: "book-open-01" },
+  { key: "api", icon: "computer-terminal-01" },
+  { key: "examples", icon: "browser" },
+] as const;
+export const docIcon = (doc: Doc) => CATEGORIES.find((c) => c.key === doc.category)!.icon;
+
+/** A page's name where its section isn't said: an api page's folder or an example's area, then its title. */
+export const docName = (doc: Doc) => (doc.group ? `${doc.group}: ${doc.title}` : doc.title);
+
 export function Docs({ t, onOpen }: { t: Strings; onOpen: (doc: Doc) => void }) {
+  const labels = { concepts: t.docConcepts, api: t.docApi, examples: t.docExamples };
   return (
-    <section className="ex-explore-section" aria-labelledby="ex-docs">
-      <div className="ex-explore-sechead">
-        <h2 id="ex-docs">{t.docs}</h2>
-      </div>
-      <ul className="ex-docs">
-        {docs.map((doc) => (
-          <li key={doc.slug}>
-            <button type="button" className="ex-doc" aria-haspopup="dialog" onClick={() => onOpen(doc)}>
-              <span className="ex-doc-icon">
-                <Icon name="file-01" size={20} />
-              </span>
-              <span className="ex-doc-text">
-                <span className="ex-catalog-name">{doc.title}</span>
-                <span className="ex-doc-desc">{doc.summary}</span>
-              </span>
-              <span className="ex-doc-meta">
-                {doc.minutes} {t.min}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="ex-explore-shelves">
+      {CATEGORIES.map(({ key, icon }) => {
+        const pages = docs.filter((doc) => doc.category === key);
+        return pages.length ? (
+          <Carousel key={key} id={`ex-docs-${key}`} label={labels[key]} t={t} className="ex-doc-cards">
+            {pages.map((doc) => (
+              <li key={doc.slug}>
+                <button type="button" className="ex-doc-card" aria-haspopup="dialog" onClick={() => onOpen(doc)}>
+                  <span className="ex-doc-icon">
+                    <Icon name={icon} size={20} />
+                  </span>
+                  <span className="ex-doc-card-title">{doc.title}</span>
+                  <span className="ex-doc-card-text">{doc.summary}</span>
+                  <span className="ex-doc-card-foot">
+                    <span>{doc.group}</span>
+                    <span>
+                      {doc.minutes} {t.min}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </Carousel>
+        ) : null;
+      })}
+    </div>
   );
 }
 

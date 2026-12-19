@@ -13,7 +13,7 @@ export type App = (typeof apps)[number];
  * lower case with dashes: "PR Summaries" is previews/pr-summaries.jpg. An app with no picture shows none.
  */
 const PREVIEWS = import.meta.glob<string>("./previews/*.jpg", { eager: true, import: "default" });
-const preview = (name: string) => PREVIEWS[`./previews/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.jpg`];
+export const picture = (name: string) => PREVIEWS[`./previews/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.jpg`];
 
 /** `add`: where its button goes (Home, or sign-in first: the store is in Home). */
 export function AppDetails({ app, t, add, onClose }: { app: App | undefined; t: Strings; add: () => void; onClose: () => void }) {
@@ -31,7 +31,7 @@ export function AppDetails({ app, t, add, onClose }: { app: App | undefined; t: 
       el?.scrollTo(0, 0);
     } else if (!app && el?.open) el.close();
   }, [app]);
-  const picture = shown && preview(shown.name);
+  const shot = shown && picture(shown.name);
   // What the manifest lists, in the person's words; a name this page doesn't know is shown as written.
   const names: Record<string, string> = { ai: t.apiAi, microphone: t.apiMicrophone, files: t.apiFiles, install: t.apiInstall, "sign-in": t.apiSignIn, notifications: t.apiNotifications };
   return (
@@ -64,7 +64,7 @@ export function AppDetails({ app, t, add, onClose }: { app: App | undefined; t: 
               </Button>
             )}
           </header>
-          {picture ? <img className="ex-details-preview" src={picture} alt="" width={800} height={500} /> : null}
+          {shot ? <img className="ex-details-preview" src={shot} alt="" width={800} height={500} /> : null}
           <section aria-labelledby="ex-details-info">
             <h3 id="ex-details-info">{t.info}</h3>
             <dl>

@@ -1,7 +1,10 @@
-// The Demos section of the explore page: a row a step of making an app and showing it on a page (write it, pack it,
-// embed it), and a dialog with that step's files in the design system's Showcase: the code, and how it runs.
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Icon, Showcase } from "./ds";
+// The Demos tab of the explore page (Apps.tsx names it): a carousel, a card a step of making an app and showing it on a
+// page (write it, pack it, embed it). A card shows the step three ways: how it runs (Preview), its files (Code: the
+// file tree beside the open file, the design system's AppExample) and what to ask a coding agent for it (Source).
+import { useEffect, useState, type ReactNode } from "react";
+import { Carousel } from "./Carousel";
+import { AppExample, Button, Icon, Message, SegmentedControl } from "./ds";
+import type { Strings } from "./strings";
 
 const APP_HTML = `<!doctype html>
 <html>
@@ -70,18 +73,28 @@ function Counter({ framed }: { framed?: boolean }) {
   );
 }
 
-export type Demo = { slug: string; icon: string; title: string; summary: string; examples: { file: string; code: string; preview?: ReactNode }[] };
+/** `prompt`: what a coding agent is asked for it. `preview`: how it runs, for a step that shows something. */
+export type Demo = { slug: string; icon: string; title: string; summary: string; prompt: string; files: { path: string; code: string }[]; preview?: ReactNode };
 
 export const demos: Demo[] = [
-  { slug: "write", icon: "pencil-edit-02", title: "Write an app", summary: "An app is a web page. This one is a counter in a single HTML file.", examples: [{ file: "hello/index.html", code: APP_HTML, preview: <Counter /> }] },
+  {
+    slug: "write",
+    icon: "pencil-edit-02",
+    title: "Write an app",
+    summary: "An app is a web page. This one is a counter in a single HTML file.",
+    prompt: "Make a counter app as a single HTML file, hello/index.html: a button, and the count kept in localStorage.",
+    files: [{ path: "hello/index.html", code: APP_HTML }],
+    preview: <Counter />,
+  },
   {
     slug: "pack",
     icon: "file-zip",
     title: "Pack it",
     summary: "Install the packages, then turn the app's folder into one web bundle.",
-    examples: [
-      { file: "install.sh", code: INSTALL },
-      { file: "pack.sh", code: PACK },
+    prompt: "Pack the hello folder into a .wbn with Alto, without a bundler: alto-sdk pack from @alto-os/sdk.",
+    files: [
+      { path: "install.sh", code: INSTALL },
+      { path: "pack.sh", code: PACK },
     ],
   },
   {
@@ -89,64 +102,62 @@ export const demos: Demo[] = [
     icon: "browser",
     title: "Embed it",
     summary: "Show the bundle on your own page. It runs in a sandbox on its own origin.",
-    examples: [
-      { file: "main.jsx", code: MAIN, preview: <Counter framed /> },
-      { file: "index.html", code: PAGE },
+    prompt: "Show /hello.wbn on this page with <AltoApp> from @alto-os/host/react.",
+    files: [
+      { path: "main.jsx", code: MAIN },
+      { path: "index.html", code: PAGE },
     ],
+    preview: <Counter framed />,
   },
 ];
 
-export function Demos({ label, onOpen }: { label: string; onOpen: (demo: Demo) => void }) {
+type View = "preview" | "code" | "source";
+
+/** `shown`: the demo search picked, brought into view (a new object each pick). */
+export function Demos({ t, shown }: { t: Strings; shown: { slug: string } | undefined }) {
+  useEffect(() => {
+    if (shown) document.getElementById(`ex-demo-${shown.slug}`)?.scrollIntoView({ block: "nearest", inline: "start" });
+  }, [shown]);
   return (
-    <section className="ex-explore-section" aria-labelledby="ex-demos">
-      <div className="ex-explore-sechead">
-        <h2 id="ex-demos">{label}</h2>
-      </div>
-      <ul className="ex-docs">
-        {demos.map((demo) => (
-          <li key={demo.slug}>
-            <button type="button" className="ex-doc" aria-haspopup="dialog" onClick={() => onOpen(demo)}>
-              <span className="ex-doc-icon">
-                <Icon name={demo.icon} size={20} />
-              </span>
-              <span className="ex-doc-text">
-                <span className="ex-catalog-name">{demo.title}</span>
-                <span className="ex-doc-desc">{demo.summary}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    // No mouse drag: a card's code is text to select.
+    <Carousel name={t.demos} t={t} className="ex-demo-cards" drag={false}>
+      {demos.map((demo) => (
+        <DemoCard key={demo.slug} demo={demo} t={t} />
+      ))}
+    </Carousel>
   );
 }
 
-/** The demo, in a dialog: its files, each as code and, where it shows something, as it runs. */
-export function DemoViewer({ demo, onClose }: { demo: Demo | undefined; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  // The last demo stays drawn while the dialog closes.
-  const last = useRef(demo);
-  if (demo) last.current = demo;
-  const shown = last.current;
-  useEffect(() => {
-    const el = dialog.current;
-    if (demo && !el?.open) {
-      el?.showModal();
-      el?.focus();
-    } else if (!demo && el?.open) el.close();
-  }, [demo]);
+function DemoCard({ demo, t }: { demo: Demo; t: Strings }) {
+  const views: View[] = demo.preview ? ["preview", "code", "source"] : ["code", "source"];
+  const [view, setView] = useState<View>(views[0]!);
   return (
-    <dialog ref={dialog} className="ex-details ex-reader" tabIndex={-1} aria-labelledby="ex-demo-title" onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      {shown ? (
-        <article className="ex-demo">
-          <header>
-            <h2 id="ex-demo-title">{shown.title}</h2>
-            <p>{shown.summary}</p>
-          </header>
-          {/* A new window a demo: each starts on its first file. */}
-          <Showcase key={shown.slug} items={[{ value: shown.slug, label: shown.title, examples: shown.examples }]} height={380} label={shown.title} />
-        </article>
-      ) : null}
-    </dialog>
+    <li id={`ex-demo-${demo.slug}`} className="ex-demo-card">
+      <header>
+        <span className="ex-doc-icon">
+          <Icon name={demo.icon} size={20} />
+        </span>
+        <div className="ex-demo-card-id">
+          <h3>{demo.title}</h3>
+          <p>{demo.summary}</p>
+        </div>
+        <SegmentedControl label={demo.title} value={view} onChange={(value) => setView(value as View)} options={views.map((value) => ({ value, label: t[value] }))} />
+      </header>
+      <div className="ex-demo-window">
+        {/* The design system's AppExample without its own two tabs (explore.css hides its bar): its app side is the
+            preview, its source side the code. It stays mounted under Source, so the open file and the count hold. */}
+        <div hidden={view === "source"}>
+          <AppExample files={demo.files} value={view === "preview" ? "app" : "source"} height={360} label={demo.title}>
+            {demo.preview}
+          </AppExample>
+        </div>
+        {view === "source" ? (
+          <div className="ex-demo-source">
+            <span className="ex-demo-note">{t.askAgent}</span>
+            <Message role="user">{demo.prompt}</Message>
+          </div>
+        ) : null}
+      </div>
+    </li>
   );
 }

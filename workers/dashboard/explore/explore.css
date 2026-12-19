@@ -2,6 +2,50 @@
 /* Light unless the theme button says dark (dark.css). */
 :root {
   color-scheme: light;
+  /* Selected text, as the shell has it (../src/styles.css --selection): a wash of blue, so the text under it keeps its colour. */
+  --selection: color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent);
+}
+::selection {
+  background: var(--selection);
+}
+/* The page scrolls as a document, with a bar's room always, so a shorter tab doesn't shift it sideways. */
+html {
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+  scroll-behavior: smooth;
+  overflow-y: scroll;
+}
+/* Every scrollbar: a thin pill in the line colour on no track. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* Hidden until the area is hovered, so a long list doesn't always show a bar. */
+::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background-clip: padding-box;
+  background-color: transparent;
+}
+:hover::-webkit-scrollbar-thumb {
+  background-color: var(--line-strong);
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--ink) 25%, transparent);
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
 }
 body {
   background: var(--ground);
@@ -12,7 +56,53 @@ body {
   min-height: 100dvh;
 }
 main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+}
+/* Library, Bots and Chats before sign-in (Explore.tsx), as Home's empty state: the page's name, what will be here and
+   the ways on, in the middle of the page. */
+.ex-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-12);
+  padding: var(--space-48) var(--space-24);
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  animation: ex-empty-in 400ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+}
+.ex-empty h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 500;
+}
+.ex-empty p {
+  margin: 0;
+}
+.ex-empty > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}
+@keyframes ex-empty-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-empty {
+    animation: none;
+  }
 }
 .hs-footer-note {
   white-space: nowrap;
@@ -101,16 +191,15 @@ main {
   padding: var(--space-48) var(--space-24) 96px;
   color: var(--ink);
 }
+/* The title and what it is, then the tabs (apps, docs, demos) over what they show. */
 .ex-explore-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-24);
+  flex-direction: column;
+  gap: var(--space-16);
 }
 .ex-explore-intro {
   display: flex;
   flex-direction: column;
-  flex: 1;
   gap: var(--space-4);
   min-width: 0;
 }
@@ -132,7 +221,6 @@ main {
   display: flex;
   flex-direction: column;
   gap: var(--space-32);
-  scroll-margin-top: 96px;
 }
 .ex-explore-section {
   display: flex;
@@ -161,13 +249,10 @@ main {
   color: var(--ink-disabled);
   cursor: default;
 }
-/* A carousel of rows: three down, two columns a view, a view a swipe. Columns fill top to bottom. */
-.ex-catalog-rows {
+/* A carousel (Carousel.tsx): a track of columns that are whole parts of its width, a view a swipe. */
+.ex-carousel {
   display: grid;
-  grid-template-rows: repeat(var(--rows, 3), auto);
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% - var(--space-32)) / 2);
-  gap: var(--space-4) var(--space-32);
   margin: 0;
   padding: 0;
   overflow-x: auto;
@@ -176,8 +261,20 @@ main {
   scrollbar-width: none;
   list-style: none;
 }
-.ex-catalog-rows::-webkit-scrollbar {
+.ex-carousel::-webkit-scrollbar {
   display: none;
+}
+/* While a mouse drags it, it follows the pointer: no snap, and no text selection. */
+.ex-carousel[data-dragging] {
+  scroll-snap-type: none;
+  cursor: grabbing;
+  user-select: none;
+}
+/* An app shelf: rows, three down, two columns a view. Columns fill top to bottom. */
+.ex-catalog-rows {
+  grid-template-rows: repeat(var(--rows, 3), auto);
+  grid-auto-columns: calc((100% - var(--space-32)) / 2);
+  gap: var(--space-4) var(--space-32);
 }
 .ex-catalog-row:nth-child(6n + 1) {
   scroll-snap-align: start;
@@ -243,10 +340,6 @@ main {
   white-space: nowrap;
 }
 @container (max-width: 640px) {
-  .ex-explore-head {
-    flex-direction: column;
-    gap: var(--space-12);
-  }
   .ex-catalog-rows {
     grid-template-rows: repeat(var(--rows-narrow, 3), auto);
     grid-auto-columns: 100%;
@@ -261,15 +354,72 @@ main {
   }
 }
 
-/* While a mouse drags the carousel it follows the pointer: no snap, and no text selection. */
-.ex-catalog-rows[data-dragging] {
-  scroll-snap-type: none;
-  cursor: grabbing;
-  user-select: none;
+/* The bar stays at the top, whole, as the page scrolls under it: on the page's ground. */
+.hs-navbar-sticky {
+  background: var(--ground);
 }
-/* The name in the bar, at the page's heaviest weight (500). */
-.hs-navbar-brand {
+/* Search (Explore.tsx): beside the results, what the one picked is (SearchPreview.tsx). What runs past the side fades out. */
+.ex-found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--space-24);
+}
+.ex-found-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+.ex-found-id {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ex-found h3 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
   font-weight: 500;
+}
+.ex-found-meta {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ex-found > p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 20px;
+}
+.ex-found-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 64px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 64px), transparent);
+}
+.ex-found-body.ex-prose {
+  padding: 0;
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 22px;
+}
+.ex-found-body .hs-codeblock-pre {
+  max-height: none;
+  overflow: hidden;
+}
+/* The face and the name in the bar, the name at the page's heaviest weight (500). */
+.hs-navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-weight: 500;
+}
+.hs-navbar-brand svg {
+  flex: none;
 }
 
 /* An app's details (AppDetails.tsx): a dialog in the design system's dialog look, laid out as its AppDetails. */
@@ -294,9 +444,15 @@ main {
 .ex-details::backdrop {
   background: var(--scrim);
 }
-/* The page behind stays put while the dialog is open. */
-html:has(.ex-details[open]) {
+/* The page behind stays put while a dialog, the search or the phone's menu is open, and keeps the scrollbar's room
+   (--scrollbar, main.tsx), so nothing shifts sideways. The design system holds the body still for the last two; here
+   the document is what scrolls, and a body that clips would take the bar off the top. */
+html:has(.ex-details[open], .hs-searchdlg, .hs-navbar[data-open]) {
   overflow: hidden;
+  padding-right: var(--scrollbar, 0px);
+}
+body {
+  overflow: visible !important;
 }
 .ex-details-panel {
   display: flex;
@@ -405,23 +561,28 @@ html:has(.ex-details[open]) {
   }
 }
 
-/* Docs (Docs.tsx): a filled row a guide, two to a line, and the guide itself in a wider dialog. */
-.ex-docs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-8) var(--space-16);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* Docs (Docs.tsx): a carousel a category, three cards a view (two, then one, as the page narrows), and the page
+   itself in a wider dialog. A card: its category's icon, its title, how it opens, and at its foot where it belongs and
+   how long it takes. */
+.ex-doc-cards {
+  --per: 3;
+  grid-auto-columns: calc((100% - (var(--per) - 1) * var(--space-16)) / var(--per));
+  gap: var(--space-16);
 }
-.ex-doc {
+.ex-doc-cards > li {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.ex-doc-card {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-12);
+  gap: var(--space-4);
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  padding: var(--space-12) var(--space-16) var(--space-12) var(--space-12);
+  min-height: 184px;
+  padding: var(--space-16);
   border: 0;
   border-radius: var(--radius-lg);
   background: var(--fill);
@@ -430,12 +591,12 @@ html:has(.ex-details[open]) {
   text-align: start;
   cursor: pointer;
 }
-.ex-doc:hover {
+.ex-doc-card:hover {
   box-shadow: inset 0 0 0 100vmax var(--hover);
 }
-.ex-doc:focus-visible {
+.ex-doc-card:focus-visible {
   outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .ex-doc-icon {
   display: inline-flex;
@@ -448,49 +609,152 @@ html:has(.ex-details[open]) {
   background: var(--surface);
   color: var(--ink-secondary);
 }
-.ex-doc-text {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
+.ex-doc-card-title {
+  margin-top: var(--space-12);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
 }
-.ex-doc-desc {
+.ex-doc-card-text {
   display: -webkit-box;
   overflow: hidden;
   color: var(--ink-muted);
   font-size: 13px;
   line-height: 18px;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
-.ex-doc-meta {
-  flex: none;
-  color: var(--ink-muted);
+.ex-doc-card-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  width: 100%;
+  margin-top: auto;
+  padding-top: var(--space-12);
+  color: var(--ink-subtle);
   font-size: 12px;
-  line-height: 20px;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-@container (max-width: 640px) {
-  .ex-docs {
-    grid-template-columns: minmax(0, 1fr);
+.ex-doc-card-foot > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 860px) {
+  .ex-doc-cards {
+    --per: 2;
+  }
+}
+@container (max-width: 560px) {
+  .ex-doc-cards {
+    --per: 1;
   }
 }
 .ex-reader {
   max-width: 720px;
 }
-/* Demos (Demos.tsx): rows as the guides', and a demo in a dialog as wide as a guide's: what it is, then its files in a window. */
-.ex-demo {
+/* Demos (Demos.tsx): a carousel, a card a view. A card: what the step is and its three views' switch, then a window
+   that shows the one picked. The window is the design system's AppExample without its own bar and edge. */
+.ex-demo-cards {
+  grid-auto-columns: 100%;
+  gap: var(--space-32);
+}
+.ex-demo-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-20, 20px);
-  padding: var(--space-24);
+  gap: var(--space-16);
+  min-width: 0;
+  scroll-snap-align: start;
 }
-.ex-demo p {
-  margin: var(--space-2) 0 0;
+.ex-demo-card > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+.ex-demo-card-id {
+  flex: 1;
+  min-width: 0;
+}
+.ex-demo-card h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.ex-demo-card-id p {
+  margin: 0;
   color: var(--ink-muted);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.ex-demo-card .hs-seg {
+  flex: none;
+}
+.ex-demo-card .hs-seg-item {
+  min-width: 80px;
+}
+.ex-demo-card .hs-seg-item[aria-selected="true"] {
+  min-width: 88px;
+}
+.ex-demo-window {
+  height: 360px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.ex-demo-window .hs-example {
+  border: 0;
+  border-radius: 0;
+}
+.ex-demo-window .hs-example-bar {
+  display: none;
+}
+.ex-demo-window .hs-appex-app {
+  display: flex;
+}
+.ex-demo-window .hs-appex-app[hidden] {
+  display: none;
+}
+/* What to ask a coding agent for the step, as the person's message. */
+.ex-demo-source {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--space-24);
+  animation: hs-panel-in var(--duration-fast, 250ms) var(--ease-in-out, ease-in-out) both;
+}
+.ex-demo-source .ex-demo-note {
+  text-align: end;
+}
+.ex-demo-source .hs-msg {
+  margin: 0;
+}
+@container (max-width: 640px) {
+  .ex-demo-card > header {
+    flex-wrap: wrap;
+  }
+  .ex-demo-card .hs-seg {
+    width: 100%;
+  }
+  .ex-demo-card .hs-seg-item {
+    flex: 1;
+    min-width: 0;
+  }
+  /* The files over the open file, not beside it. */
+  .ex-demo-window .hs-appex-source {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ex-demo-window .hs-appex-tree {
+    max-height: 104px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
 }
 /* How a file runs: the counter in the middle of the window, on its own or in the frame a page embeds it in. */
 .ex-demo-stage {
@@ -536,11 +800,6 @@ html:has(.ex-details[open]) {
 }
 .ex-counter span {
   font-variant-numeric: tabular-nums;
-}
-@media (max-width: 480px) {
-  .ex-demo {
-    padding: var(--space-20, 20px) var(--space-16);
-  }
 }
 /* A guide's words: a readable column, code in blocks that scroll sideways, and its diagram in the page's colours. */
 .ex-prose {
@@ -600,6 +859,40 @@ html:has(.ex-details[open]) {
 .ex-prose pre code {
   padding: 0;
   background: none;
+}
+/* A reference page's tables and asides: hairlines, no fills; a wide table scrolls in place. */
+.ex-prose table {
+  display: block;
+  width: 100%;
+  margin: 0 0 var(--space-16);
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+.ex-prose th,
+.ex-prose td {
+  padding: var(--space-8) var(--space-12) var(--space-8) 0;
+  border-bottom: 1px solid var(--line-strong);
+  text-align: start;
+  vertical-align: top;
+}
+.ex-prose th {
+  color: var(--ink-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ex-prose blockquote {
+  margin: 0 0 var(--space-16);
+  padding-inline-start: var(--space-16);
+  border-inline-start: 2px solid var(--line-strong);
+  color: var(--ink-secondary);
+}
+.ex-prose h3 {
+  margin: var(--space-24) 0 var(--space-8);
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 500;
 }
 .ex-prose-diagram {
   margin: var(--space-24) 0;
