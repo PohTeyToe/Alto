@@ -1,4 +1,4 @@
-// Alto's chat in the shell (Sidebar.tsx): the assistant, docked in the pane `slot` (a floating panel, a sheet or the sidebar) while there is one. It is the
+// Alto's chat in the shell (Sidebar.tsx): the assistant, docked in the pane `slot` (a floating panel or the sidebar) while there is one. It is the
 // Developer page's assistant (pages/DevAsk.tsx useDevAssistant), with the same
 // conversations (lib/chats.ts). An app it makes or opens doesn't take the page: it is in Developer, with the person's drafts.
 // Its runtime outlasts the pane, so an answer goes on while the sidebar is away.

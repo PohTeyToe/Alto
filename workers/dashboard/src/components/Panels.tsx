@@ -156,17 +156,14 @@ function CollapsiblePanel({ id, side, size, open, children }: {
   );
 }
 
-/**
- * A side panel on a phone: a modal sheet from its edge. What's in it is there only while the sheet is. Without a
- * `close`, what's in it brings its own header.
- */
+/** A side panel on a phone: a modal sheet from its edge. What's in it is there only while the sheet is. */
 export function PanelSheet({ side, label, header, close, open, onClose, children }: {
   side: "left" | "right";
   /** What the sheet is called. */
   label: string;
-  header?: ReactNode;
+  header: ReactNode;
   /** The button at its header's end that closes it. */
-  close?: ReactNode;
+  close: ReactNode;
   open: boolean;
   onClose: () => void;
   children?: ReactNode;
@@ -200,15 +197,12 @@ export function PanelSheet({ side, label, header, close, open, onClose, children
         if (e.clientX < left || e.clientX > right) onClose();
       }}
     >
-      {shown &&
-        (close === undefined ? (
-          children
-        ) : (
-          <>
-            <PanelHeader title={header} end={close} />
-            <PanelBody>{children}</PanelBody>
-          </>
-        ))}
+      {shown && (
+        <>
+          <PanelHeader title={header} end={close} />
+          <PanelBody>{children}</PanelBody>
+        </>
+      )}
     </dialog>
   );
 }

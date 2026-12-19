@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
-import { PanelSheet, Split, useIsMobile } from "./Panels";
+import { Split, useIsMobile } from "./Panels";
 
 const AltoChat = lazy(() => import("./AltoChat"));
 
@@ -12,9 +12,9 @@ const SIZE = ["24rem", "16rem", "42rem"] as const;
 export const toggleChat = () => void window.dispatchEvent(new Event(TOGGLE));
 
 /**
- * Where the chat is. It opens over the page (`popup`: a floating panel in the bottom right corner, or on a phone a
- * sheet from the right), and from there a wide screen can put it in the sidebar instead (`dock`), where it stays, kept
- * for this device, until it is closed.
+ * Where the chat is. It opens over the page (`popup`: a floating glass panel over Alto's face, at any width), and from
+ * there a wide screen can put it in the sidebar instead (`dock`), where it stays, kept for this device, until it is
+ * closed.
  */
 export function useSidebar() {
   const phone = useIsMobile();
@@ -43,31 +43,33 @@ export function useSidebar() {
   return { open, panel, popup, phone, set, close, dock, toggle };
 }
 
+/** The floating panel's place: 12px over Alto's face on Home, wherever the dock has put it. */
+const overFace = () => {
+  const face = document.querySelector(".home .ask-ai-trigger")?.getBoundingClientRect();
+  return face ? { bottom: window.innerHeight - face.top + 12 } : undefined;
+};
+
 /**
  * The shell in panels (Panels.tsx): the header and the page (`children`), and the sidebar along their end, which is
  * the chat with Alto (AltoChat.tsx) once it is docked there. A drag of the line between them sizes it, and one past
- * its smallest closes it. Until then the chat floats over the page's bottom right corner, in a panel whose header has
- * the button that docks it; Escape closes that. On a phone it is a sheet. The chat is loaded when it first opens, and stays from then on.
+ * its smallest closes it. Until then the chat floats over Alto's face on Home, in a panel whose header has the button
+ * that docks it (not on a phone, which has no sidebar); Escape closes that. The chat is loaded when it first opens, and stays from then on.
  */
 export function WithSidebar({ sidebar, children }: { sidebar: ReturnType<typeof useSidebar>; children: ReactNode }) {
   const { open, panel, popup, phone, set, close, dock } = sidebar;
   const [ever, setEver] = useState(open);
   if (open && !ever) setEver(true);
-  /** The pane the chat is in: the sidebar, the floating panel or the sheet. */
+  /** The pane the chat is in: the sidebar or the floating panel. */
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <>
       <Split id="shell" at="right" size={SIZE} open={panel} onOpenChange={(next) => !phone && set(next)} side={<aside className="sidebar" aria-label="Chat" ref={panel ? setSlot : undefined} />}>
         {children}
       </Split>
-      {phone && (
-        <PanelSheet side="right" label="Chat" open={popup} onClose={close}>
-          <div className="sidebar" ref={setSlot} />
-        </PanelSheet>
-      )}
-      {popup && !phone && !panel && (
+      {popup && !panel && (
         <div
           className="chat-float"
+          style={overFace()}
           role="dialog"
           aria-label="Chat"
           ref={setSlot}

@@ -189,7 +189,7 @@ body {
 
 /* The sidebar (components/Sidebar.tsx): the shell is in panels (Panels.tsx Split), the header and the page, and the
    sidebar along their end. It is the chat with Alto (.ask-ai-dock). Its header is as tall as the shell's, so its
-   buttons are level with the header's bars; on a phone it is in a sheet, which has the insets itself. */
+   buttons are level with the header's bars. */
 .shell > .panels-split {
   flex: 1;
   min-height: 0;
@@ -249,6 +249,13 @@ body {
 .chat-float .chat-hello h2 {
   font-size: 20px;
   line-height: 26px;
+}
+/* On a phone it is as wide as the screen allows, and shorter: Home's pages and the dock are under it. */
+@media (max-width: 760px) {
+  .chat-float {
+    right: 16px;
+    max-height: calc(100dvh - var(--header-h) - 200px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-float {
