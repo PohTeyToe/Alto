@@ -1,7 +1,7 @@
 // The App Store's entries everyone gets, not only its members (who alone may read public/apps/catalog.json): each word
 // for word as the catalog lists it, which scripts/app-icons.ts checkCatalog holds them to at build.
 
-/** Stickies, which a Home with no apps starts with (pages/Dashboard.tsx): its folder is public, as every app's this dashboard is the DID host of. */
+/** Stickies: its folder is public, as every app's this dashboard is the DID host of. */
 export const STICKIES_ENTRY = {
   id: "did:web:appos.assistant-ui.workers.dev:apps:stickies",
   name: "Stickies",
@@ -12,3 +12,19 @@ export const STICKIES_ENTRY = {
   feed: "stickies/updates.json",
   bundle: "stickies/stickies.wbn",
 };
+
+/** Draw: its folder is public too (workers/dashboard/store.ts): its install links and feed predate the store. */
+export const DRAW_ENTRY = {
+  id: "did:web:simonfarshid.com:apps:draw",
+  name: "Draw",
+  category: "create",
+  description: "Shared whiteboards.",
+  needs: "sign-in",
+  icon: "draw/icon.svg",
+  publisher: "simonfarshid.com",
+  feed: "draw/updates.json",
+  bundle: "draw/draw.wbn",
+};
+
+/** What a signed-out Home starts with on its desktop, in this order (pages/Dashboard.tsx). */
+export const STARTERS = [STICKIES_ENTRY, DRAW_ENTRY];

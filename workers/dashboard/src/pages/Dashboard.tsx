@@ -29,7 +29,7 @@ import { forkRefusal } from "../lib/fork";
 import { useForkFlow } from "../components/ForkFlow";
 import { catalogEntry, loadCatalog, loadUnpublished, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
-import { STICKIES_ENTRY } from "../lib/public-apps";
+import { STARTERS } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { BROWSE_APP_DID, isFilesApp } from "../lib/files-app";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
@@ -56,7 +56,7 @@ import { AltoFace } from "../components/AltoFace";
 import { toggleChat } from "../components/Sidebar";
 
 /** A menu at a point: Add's, from the ground; an app's, from its icon. */
-type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "starter"; x: number; y: number } | { kind: "app"; appId: string; x: number; y: number };
+type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "starter"; id: string; name: string; x: number; y: number } | { kind: "app"; appId: string; x: number; y: number };
 
 type Sheet =
   | { kind: "info"; appId: string }
@@ -92,11 +92,11 @@ const SHELL_KEYS = new Set([STORE_ID, "files", "developer", "agents", "settings"
 /** The store's apps among them, by their DIDs: each is its copy here, or, for the store's members, the store's until the first click adds it. */
 const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
 /**
- * Stickies, which a Home with no apps starts with, on the desktop: its folder here is public, as every app's this
- * dashboard is the DID host of, so it is for everyone, signed out too, not only the App Store's members. Its entry is
- * the catalog's (lib/public-apps.ts). The first click adds it.
+ * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies and Draw): their folders
+ * here are public, so they are for everyone, not only the App Store's members, and each entry is the catalog's. One is
+ * there until the person has the app, which the first click adds, or removes the icon.
  */
-const starter = () => catalogEntry(STICKIES_ENTRY);
+const starters = () => STARTERS.flatMap((raw) => catalogEntry(raw) ?? []);
 
 /**
  * Where Home's icons (`keys`) go: as last saved, each in the grid or the dock. One never placed goes to the end of the
@@ -388,10 +388,10 @@ export function Dashboard() {
   // Every icon on Home by its key: an app's id, or one of the shell's own (SHELL_KEYS).
   const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp && !removing.has(a.id));
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
-  // A Home with no apps of its own starts with Stickies, until the person removes it.
-  const first = apps && !shown.length && !saved.noStarter ? starter() : undefined;
-  if (first) {
-    icons.set("starter", { key: "starter", name: first.name, icon: first.icon, appKey: first.id, open: () => openFromStore(first), menu: (x, y) => setMenu({ kind: "starter", x, y }) });
+  // Signed out (or where there is no sign-in), Home starts with the apps everyone gets: each until the person has it or removes it.
+  const first = apps && (account === "signed-out" || account === "unavailable") ? starters().filter((e) => !saved.noStarters?.includes(e.id) && !shown.some((a) => a.bundleId === e.id)) : [];
+  for (const e of first) {
+    icons.set(`starter:${e.id}`, { key: `starter:${e.id}`, name: e.name, icon: e.icon, appKey: e.id, open: () => openFromStore(e), menu: (x, y) => setMenu({ kind: "starter", id: e.id, name: e.name, x, y }) });
   }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files", choose: undefined });
@@ -592,7 +592,7 @@ export function Dashboard() {
       </SkeletonReveal>
       {/* With no apps, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets here, what makes one,
           and the library, which has the dock's and what Home leaves to it. */}
-      {apps && !shown.length && !first && showAs !== "sets" && (
+      {apps && !shown.length && !first.length && showAs !== "sets" && (
         <div className="home-empty">
           <p>Drop an app file here</p>
           <div>
@@ -660,8 +660,8 @@ export function Dashboard() {
         </Menu>
       )}
       {menu?.kind === "starter" && (
-        <Menu label={STICKIES_ENTRY.name} x={menu.x} y={menu.y} onClose={closeMenu}>
-          <MenuItem icon="delete-02" danger onClick={() => void removeHomeStarter().catch(fail)}>Remove</MenuItem>
+        <Menu label={menu.name} x={menu.x} y={menu.y} onClose={closeMenu}>
+          <MenuItem icon="delete-02" danger onClick={() => void removeHomeStarter(menu.id).catch(fail)}>Remove</MenuItem>
         </Menu>
       )}
       {menuApp && (

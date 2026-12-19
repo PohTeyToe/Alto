@@ -1,7 +1,11 @@
+// Draw's page: a whiteboard that fills the window, live for everyone on the board. Drawn with the kit (alto-ui/kit,
+// .claude/skills/alto-app/design.md): the board is the ground, and the pen, Undo, Clear and Share float over it.
+import { Delete02Icon, PencilEdit02Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useStatewire, type StatewireClient } from "statewire";
+import { useStatewire } from "statewire";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { COLOR_NAMES, COLORS, EDGE, MAX_POINTS, SIZE_NAMES, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 import { moveBoard } from "./move";
@@ -62,18 +66,6 @@ function thin(points: number[]): number[] {
 /** The default pen draws in the page's own ink: dark on light paper, light on dark. */
 const INK = COLORS[0];
 
-/** What the bar says about the board's connection: nothing while it waits to start. */
-const connectionText = (c: StatewireClient.ConnectionState) =>
-  c.status === "connecting"
-    ? "Connecting…"
-    : c.status === "connected"
-      ? "Live"
-      : c.status === "retrying"
-        ? "Reconnecting…"
-        : c.status === "stopped"
-          ? `Disconnected${c.message ? `: ${c.message}` : ""}`
-          : "";
-
 function useBoard(): Phase {
   const [phase, setPhase] = useState<Phase>({ kind: "connecting" });
   useEffect(() => {
@@ -98,28 +90,66 @@ function useBoard(): Phase {
 export function App() {
   const phase = useBoard();
   if (phase.kind === "ready") return <Board key={phase.board.id} board={phase.board} kept={phase.kept} />;
+  // Until the board is found there is only the bar: finding it is short, and says nothing.
   return (
-    <main className="center">
-      {phase.kind === "connecting" && <p className="muted">Connecting…</p>}
-      {phase.kind === "signed-out" && (
-        <>
-          <h1>Draw together</h1>
-          <p className="muted">Sign in to Alto Cloud to draw on shared boards.</p>
-        </>
+    <>
+      {phase.kind !== "connecting" && (
+        <div className="alone" role={phase.kind === "error" ? "alert" : undefined}>
+          <p>{phase.kind === "error" ? phase.message : "Sign in to Alto to draw. A board is shared, so it lives in your account."}</p>
+        </div>
       )}
-      {phase.kind === "error" && (
-        <p role="alert" className="error">
-          {phase.message}
-        </p>
-      )}
-    </main>
+      <header className="bar">
+        <div className="bar-side">
+          <Name />
+        </div>
+      </header>
+    </>
+  );
+}
+
+/** What this is, first in the bar: its name, or on a phone its picture alone. */
+function Name() {
+  const narrow = useNarrow();
+  return (
+    <h1 className={narrow ? "pill draw-round" : "pill is-words"} aria-label="Draw">
+      <Icon name={PencilEdit02Icon} />
+      {!narrow && <span>Draw</span>}
+    </h1>
+  );
+}
+
+/** A color as it is drawn: the first is the page's ink, dark on a light board and light on a dark one. */
+const shown = (color: string) => (color === INK ? "var(--ink)" : color);
+
+/** The pen: its color and its size, each one of a few. */
+function Pen({ color, size, onColor, onSize }: { color: string; size: number; onColor: (color: string) => void; onSize: (size: number) => void }) {
+  return (
+    <>
+      <div className="pill" role="radiogroup" aria-label="Color">
+        {COLORS.map((c, i) => (
+          <Tip key={c} label={COLOR_NAMES[i]!}>
+            <button type="button" role="radio" aria-checked={c === color} aria-label={COLOR_NAMES[i]} className="ib pen-color" onClick={() => onColor(c)}>
+              <span style={{ background: shown(c) }} />
+            </button>
+          </Tip>
+        ))}
+      </div>
+      <div className="pill" role="radiogroup" aria-label="Size">
+        {SIZES.map((s, i) => (
+          <Tip key={s} label={SIZE_NAMES[i]!}>
+            <button type="button" role="radio" aria-checked={s === size} aria-label={SIZE_NAMES[i]} className={s === size ? "ib pen-size is-on" : "ib pen-size"} onClick={() => onSize(s)}>
+              <span style={{ width: 4 + s * 400, height: 4 + s * 400 }} />
+            </button>
+          </Tip>
+        ))}
+      </div>
+    </>
   );
 }
 
 function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
-  const { state, commands, connection } = useStatewire<BoardState | undefined, BoardCommands>({
-    transport: cloudTransport<BoardState, BoardCommands>(board),
-  });
+  const [transport] = useState(() => cloudTransport<BoardState, BoardCommands>(board));
+  const { state, commands, connection } = useStatewire<BoardState | undefined, BoardCommands>({ transport });
   // The board kept for this file moves into it once, into the person's own file only; its id leaves this device when
   // the file has every stroke, or when the kept board is gone. Anything else leaves both as they are, for the next open.
   const loaded = !!state;
@@ -137,10 +167,11 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   }, [kept, loaded]);
   const [color, setColor] = useState(COLORS[0]);
   const [size, setSize] = useState(SIZES[1]);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const narrow = useNarrow();
   // A viewer watches: only the owner and editors draw (the backend refuses the rest).
   const writer = useCanWrite(board);
-  // Clear takes every stroke, everyone's, and Undo can't bring them back: it asks once more in place first.
+  // Clear takes every stroke, everyone's, and Undo can't bring them back: it asks first.
   const [clearing, setClearing] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<Stroke | null>(null);
@@ -181,7 +212,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
     if (low * k > h) k = h / low;
     if (drawing.current) k = scale.current;
     else scale.current = k;
-    const ink = getComputedStyle(c).getPropertyValue("--fg").trim() || INK;
+    const ink = getComputedStyle(c).getPropertyValue("--ink").trim() || INK;
     g.lineCap = "round";
     g.lineJoin = "round";
     for (const s of strokes) {
@@ -241,10 +272,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
     paint();
   };
 
-  const flash = (text: string) => {
-    setToast(text);
-    setTimeout(() => setToast(null), 2500);
-  };
+  const flash = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
   const share = async () => {
     try {
       await alto.share(board.id);
@@ -253,77 +281,49 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
     }
   };
 
+  const pen = <Pen color={color} size={size} onColor={setColor} onSize={setSize} />;
+  const blank = !!state && !state.strokes.length && !Object.keys(state.live).length;
   return (
-    <main className="board">
+    <>
+      <canvas ref={canvas} className="canvas" data-view={writer ? undefined : ""} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
+      {!state ? <Waiting connection={connection} worker={board} what="board" /> : blank && <p className="alone draw-blank">{writer ? "Draw anywhere." : "Nothing drawn yet."}</p>}
       <header className="bar">
-        <div className="swatches" role="radiogroup" aria-label="Colour">
-          {COLORS.map((c, i) => (
-            <button
-              key={c}
-              role="radio"
-              aria-checked={c === color}
-              aria-label={COLOR_NAMES[i]}
-              className="swatch"
-              style={{ background: c }}
-              onClick={() => setColor(c)}
-            />
-          ))}
+        <div className="bar-side">
+          <Name />
+          {/* The pen is in the bar where there is room, and behind its color on a phone. */}
+          {writer &&
+            (narrow ? (
+              <Pop label="Pen" align="start" className="pen-pop" tip="Pen" trigger={<button type="button" className="pill draw-round pen-color" aria-label="Pen"><span style={{ background: shown(color) }} /></button>}>
+                {pen}
+              </Pop>
+            ) : (
+              pen
+            ))}
         </div>
-        <div className="sizes" role="radiogroup" aria-label="Size">
-          {SIZES.map((s, i) => (
-            <button key={s} role="radio" aria-checked={s === size} aria-label={SIZE_NAMES[i]} className="size" onClick={() => setSize(s)}>
-              <span style={{ width: 4 + s * 400, height: 4 + s * 400 }} />
+        <div className="bar-side">
+          {writer ? (
+            // Only over a board that shows: one still on its way isn't what they'd undo or clear.
+            <div className="pill">
+              <IconButton icon={Undo02Icon} label="Undo" disabled={!state} onClick={() => void commands.undo().catch((e: Error) => flash(e.message))} />
+              <IconButton icon={Delete02Icon} label="Clear" disabled={!state} onClick={() => setClearing(true)} />
+            </div>
+          ) : (
+            <p className="pill is-words">
+              <span>View only</span>
+            </p>
+          )}
+          <Tip label="Share">
+            <button type="button" className={narrow ? "pill draw-round" : "pill is-words"} aria-label="Share" onClick={() => void share()}>
+              <Icon name={Share08Icon} />
+              {!narrow && <span>Share</span>}
             </button>
-          ))}
+          </Tip>
         </div>
-        <span className="spacer" />
-        <span className={`status ${connection.status}`}>{state ? connectionText(connection) : "Connecting…"}</span>
-        {writer && clearing ? (
-          <>
-            <span>Clear for everyone? This can't be undone.</span>
-            <button autoFocus onClick={() => setClearing(false)}>
-              Cancel
-            </button>
-            <button
-              className="danger"
-              onClick={() => {
-                setClearing(false);
-                void commands.clear().catch((e: Error) => flash(e.message));
-              }}
-            >
-              Clear
-            </button>
-          </>
-        ) : writer ? (
-          <>
-            {/* Only over a board that shows: one still connecting isn't what they'd undo or clear. */}
-            <button disabled={!state} onClick={() => void commands.undo().catch((e: Error) => flash(e.message))}>
-              Undo
-            </button>
-            <button disabled={!state} onClick={() => setClearing(true)}>
-              Clear
-            </button>
-          </>
-        ) : (
-          <span className="muted">View only</span>
-        )}
-        <button className="primary" onClick={() => void share()}>
-          Share
-        </button>
       </header>
-      <canvas
-        ref={canvas}
-        className="canvas"
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-      />
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
-    </main>
+      <Confirm open={clearing} onOpenChange={setClearing} title="Clear the board?" action="Clear" onAction={() => void commands.clear().catch((e: Error) => flash(e.message))}>
+        Every stroke is gone for everyone on it, and Undo can't bring them back.
+      </Confirm>
+      <Toasts connection={connection} canEdit={writer} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+    </>
   );
 }

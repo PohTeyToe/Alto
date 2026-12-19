@@ -14,6 +14,7 @@ import { tabMemo } from "./tab-memo";
 import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
+import { DRAW_ENTRY } from "./public-apps";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -627,8 +628,9 @@ function sortApps<T extends Pick<AppSummary, "id" | "addedAt">>(
 const ORDER_KEY = "home-order";
 
 const DOCK_KEY = "home-dock";
-/** Named for Draw, which an empty Home started with before Stickies: one removed then stays removed. */
+/** Named for Draw, the one app a Home started with at first: `true` there, from then, is Draw removed. */
 const NO_STARTER_KEY = "home-no-draw";
+const removedStarters = (kept: unknown): string[] => (kept === true ? [DRAW_ENTRY.id] : Array.isArray(kept) ? (kept as string[]) : []);
 
 /**
  * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: pages/Dashboard.tsx SHELL_KEYS,
@@ -639,19 +641,22 @@ const NO_STARTER_KEY = "home-no-draw";
 export interface SavedHome {
   order: string[];
   dock?: string[];
-  /** The person removed the app that an empty Home starts with (Stickies). */
-  noStarter?: boolean;
+  /** The apps a signed-out Home starts with (lib/public-apps.ts STARTERS) that the person removed, by their DIDs. */
+  noStarters?: string[];
 }
 
 export async function getHomeLayout(): Promise<SavedHome> {
   const meta = (await transaction(META, "readonly")).objectStore(META);
   const [order, dock, noStarter] = await Promise.all([req(meta.get(ORDER_KEY)), req(meta.get(DOCK_KEY)), req(meta.get(NO_STARTER_KEY))]);
-  return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}), ...(noStarter ? { noStarter: true } : {}) };
+  const gone = removedStarters(noStarter);
+  return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}), ...(gone.length ? { noStarters: gone } : {}) };
 }
 
-/** Removes the app that an empty Home starts with, for good. */
-export async function removeHomeStarter(): Promise<void> {
-  await committed((await store("readwrite", META)).put(true, NO_STARTER_KEY));
+/** Removes one of the apps a signed-out Home starts with, by its DID, for good. */
+export async function removeHomeStarter(id: string): Promise<void> {
+  const meta = await store("readwrite", META);
+  const gone = removedStarters(await req(meta.get(NO_STARTER_KEY)));
+  await committed(meta.put([...new Set([...gone, id])], NO_STARTER_KEY));
   notifyAppsChanged();
 }
 

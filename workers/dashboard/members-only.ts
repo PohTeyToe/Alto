@@ -41,6 +41,10 @@ export const SIGN_IN_SCRIPT = `${EXPLORE}members-only.js`;
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/**
+ * A page with no shell behind it, drawn as the empty states are (explore/explore.css .ex-empty, the shell's
+ * .home-empty): in the middle, Alto's name, a line in the muted ink, and the ways on as outlined pills.
+ */
 function page(status: number, body: string): Response {
   const html = `<!doctype html>
 <html lang="en">
@@ -48,13 +52,18 @@ function page(status: number, body: string): Response {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Alto</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; background: #fff; color: #111; }
-  main { max-width: 22rem; padding: 2rem; text-align: center; }
-  h1 { font-size: 1.25rem; margin: 0 0 .5rem; }
-  p { margin: 0 0 1.5rem; color: #555; }
-  a, button { display: inline-block; font: inherit; padding: .5rem 1.25rem; border: 0; border-radius: .5rem; background: #111; color: #fff; text-decoration: none; cursor: pointer; }
-  @media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } p { color: #aaa; } a, button { background: #eee; color: #111; } }
+  :root { color-scheme: light dark; --ground: #fcfcfc; --ink: #171717; --muted: #686868; --line: rgb(0 0 0 / 0.1); --hover: rgb(0 0 0 / 0.04); }
+  @media (prefers-color-scheme: dark) { :root { --ground: #111111; --ink: #ededed; --muted: #a0a0a0; --line: rgb(255 255 255 / 0.14); --hover: rgb(255 255 255 / 0.07); } }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font: 14px/20px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; background: var(--ground); color: var(--muted); }
+  main { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 22rem; padding: 24px; text-align: center; }
+  h1 { margin: 0; color: var(--ink); font-size: 17px; line-height: 24px; font-weight: 500; }
+  p { margin: 0; }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+  form { display: contents; }
+  a, button { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; text-decoration: none; cursor: pointer; }
+  a:hover, a:focus-visible, button:hover, button:focus-visible { background: var(--hover); outline: 0; }
 </style>
 <main>
 <h1>Alto</h1>
@@ -78,9 +87,9 @@ export function refusal(request: Request, session: Session | null | undefined, e
   }
   if (session) {
     const who = session.user.email ? escape(session.user.email) : "This account";
-    return page(403, `<p>Alto is private for now. ${who} has no access.</p>\n<form method="post" action="/api/auth/logout"><button>Sign out</button></form>`);
+    return page(403, `<p>Alto is private for now. ${who} has no access.</p>\n<nav><a href="/explore">Explore</a><form method="post" action="/api/auth/logout"><button>Sign out</button></form></nav>`);
   }
   const url = new URL(request.url);
   const back = encodeURIComponent(url.pathname + url.search);
-  return page(401, `<p>Alto is private for now. Sign in with an account that has access.</p>\n<a id="sign-in" href="/api/auth/login?return=${back}">Sign in</a>\n<script type="module" src="${SIGN_IN_SCRIPT}"></script>`);
+  return page(401, `<p>Alto is private for now. Sign in with an account that has access.</p>\n<nav><a href="/explore">Explore</a><a id="sign-in" href="/api/auth/login?return=${back}">Sign in</a></nav>\n<script type="module" src="${SIGN_IN_SCRIPT}"></script>`);
 }
