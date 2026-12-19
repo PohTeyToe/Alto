@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 9dad92af38a039584c8b706366b9aa5fb1e9c804: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 95f9d36750c743e55b7d6683a8f77c0adb799d3c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -117,6 +117,10 @@ export type InboxItem = { id: string; kind: "outcome" | "words" | "turn"; task: 
 export type Op = { op: string } & Record<string, unknown>;
 /** Where a connection to a lane starts; asked for (`follow`'s `open`), what already waits on the agent there. */
 export type LaneStart = { seq: number; head: number; open?: BoardEvent[]; more?: number };
+/**
+ * `onEvent`'s rows rise by seq over GET events; over another way (a LaneFollower: MCP events, one stream per type with
+ * no order between them) one may come late, below a row handed over already. Each comes once.
+ */
 export type LaneHandlers = { onStart?: (start: LaneStart) => void; onEvent: (event: BoardEvent) => void };
 
 /**
@@ -134,8 +138,8 @@ export const followLanesWith = (follower: LaneFollower | undefined): void => {
 /**
  * Another way to send some writes: the Alto CLI's sends them as the actor's MCP tools (assistant-ui/alto packages/cli
  * lane-mcp.ts callTool), registered as it starts; this CLI registers none. It answers the tool's result (its structured
- * content), throws its refusal as Refused, or answers "unserved" where the server has no such tool: the write goes as
- * before. The writes: a reply with files (`reply`), a secret taken out (`redact`, `session.redact`), a routing rule
+ * content), throws its refusal as Refused (the server answered it and did nothing), or answers "unserved" where the
+ * server has no such tool or won't take the request (too large): the write goes as before. The writes: a reply with files (`reply`), a secret taken out (`redact`, `session.redact`), a routing rule
  * (`routing.set`).
  */
 export type ToolCaller = (client: BoardClient, name: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -151,9 +155,6 @@ function toolOf(command: string, args: Record<string, unknown>): [string, Record
   if (command === "session.redact" && args.check === undefined) return ["session.redact", { id: args.id, text: args.text }];
   return undefined;
 }
-/** The most files, and bytes in all, a reply sends as the `reply` tool (the board's own caps on it); more go as uploads. */
-const TOOL_FILES_MAX = 10;
-const TOOL_BYTES_MAX = 25_000_000;
 
 /** The most of a file one upload request carries (the board refuses a larger part). */
 const UPLOAD_PART_BYTES = 1024 * 1024;
@@ -529,12 +530,16 @@ export class BoardClient {
 
   /**
    * A message posted on a task (`board reply`), with its files: as the `reply` tool with their bytes where one sends it
-   * (callToolsWith), else uploaded first (withUploads). Its message, and its files' ids.
+   * (callToolsWith), else uploaded first (withUploads). The board's own caps on the tool (how many files, how many bytes)
+   * are the board's alone: one the tool refuses (it posted nothing) goes as uploads, which answer for themselves. Its
+   * message, and its files' ids.
    */
   async postWithFiles(args: { task: string; text: string; replyTo?: string }, files: readonly { name: string; bytes: Uint8Array }[]): Promise<{ value: Message; attachments: string[] }> {
-    const bytes = files.reduce((n, f) => n + f.bytes.byteLength, 0);
-    if (toolCaller && files.length && files.length <= TOOL_FILES_MAX && bytes <= TOOL_BYTES_MAX) {
-      const sent = await toolCaller(this, "reply", { key: args.task, text: args.text, ...(args.replyTo && { replyTo: args.replyTo }), attach: files.map((f) => ({ name: f.name, data: Buffer.from(f.bytes).toString("base64") })) });
+    if (toolCaller && files.length) {
+      const sent = await toolCaller(this, "reply", { key: args.task, text: args.text, ...(args.replyTo && { replyTo: args.replyTo }), attach: files.map((f) => ({ name: f.name, data: Buffer.from(f.bytes).toString("base64") })) }).catch((error: unknown) => {
+        if (error instanceof Refused) return "unserved";
+        throw error;
+      });
       if (sent !== "unserved") {
         const value = sent as Message;
         return { value, attachments: (value.attachments ?? []).map((a) => a.id) };

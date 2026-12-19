@@ -95,14 +95,17 @@ async function* messages(response: Response): AsyncGenerator<Message> {
   }
 }
 
-/** Whether a response says the server has no such method or tool (a build from before): read GET events instead. */
-const missing = (status: number) => status === 404 || status === 405 || status === 501;
+/**
+ * Whether a response says the server has no such method or tool (a build from before: read GET events instead), or (a
+ * tool's call) won't take one this large: it did nothing, and the write goes the other way.
+ */
+const missing = (status: number, method: string) => status === 404 || status === 405 || status === 501 || (method === "tools/call" && status === 413);
 
 /** One request answered with its result; an MCP error throws. `undefined`: the server doesn't serve it. */
 async function call(client: BoardClient, method: string, params: Record<string, unknown>, signal: AbortSignal, name?: string): Promise<Record<string, unknown> | undefined> {
   const body = request(method, params);
   const response = await client.mcp(body, headersFor(method, name), signal);
-  if (missing(response.status)) {
+  if (missing(response.status, method)) {
     await response.body?.cancel().catch(() => {});
     return undefined;
   }
@@ -111,6 +114,8 @@ async function call(client: BoardClient, method: string, params: Record<string, 
     if (m.error) {
       // No such method (-32601) or event extension: not served.
       if (m.error.code === -32601) return undefined;
+      // A tool's call refused before it ran (its arguments: too many files): the server did nothing.
+      if (method === "tools/call") throw new Refused({ code: "invalid_args", status: 400, message: m.error.message ?? `${name}: refused` });
       throw new LaneError(`${method}: ${m.error.message ?? "error"}`);
     }
     return m.result ?? {};
@@ -144,7 +149,8 @@ const typesOf = async (client: BoardClient, signal: AbortSignal) => (await serve
 
 /**
  * One write as the server's MCP tool (client.ts callToolsWith): its result (its structured content, else its text read
- * as JSON), its refusal thrown as the board's Refused, or "unserved" where the server has no such tool.
+ * as JSON), any answer refusing it thrown as the board's Refused (the server did nothing), or "unserved" where the
+ * server has no such tool or won't take the call this large.
  */
 export async function callTool(client: BoardClient, name: string, args: Record<string, unknown>): Promise<unknown> {
   const signal = new AbortController().signal;
@@ -162,7 +168,7 @@ export async function callTool(client: BoardClient, name: string, args: Record<s
   if (result.isError) {
     const r = json as Partial<Refusal> | undefined;
     if (r && typeof r.code === "string" && typeof r.message === "string") throw new Refused({ code: r.code, status: typeof r.status === "number" ? r.status : 400, message: r.message, ...(r.data && { data: r.data }) });
-    throw new Error(text || `${name}: refused`);
+    throw new Refused({ code: "refused", status: 400, message: text || `${name}: refused` });
   }
   return result.structuredContent ?? json ?? text;
 }
