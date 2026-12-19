@@ -1,24 +1,14 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigationType } from "react-router";
-import { isStandalone } from "../lib/pwa";
 import { IconButton } from "./Button";
 
 /** The Navigation API (Chromium, Safari 26.2, Firefox 147): what this page's history can do, from the browser itself. */
 type Nav = EventTarget & { canGoBack: boolean; canGoForward: boolean };
 const nav = (window as Window & { navigation?: Nav }).navigation;
 
-/** isStandalone's display mode changing (a window moved into or out of the installed app). */
-const onDisplayMode = (changed: () => void) => {
-  const query = matchMedia("(display-mode: standalone)");
-  query.addEventListener("change", changed);
-  return () => query.removeEventListener("change", changed);
-};
-
-/** Back and Forward, before Home: the browser's own, for an installed Alto that has no browser around it. */
+/** Back and Forward, before Home: through the pages this tab has been at, in a browser tab as in an installed Alto. */
 export function HistoryButtons() {
-  const installed = useSyncExternalStore(onDisplayMode, isStandalone);
   const can = useCan();
-  if (!installed) return null;
   return (
     <div className="float-bar history-bar">
       <IconButton label="Back" tip="Back" icon="arrow-left-01" disabled={!can.back} onClick={() => window.history.back()} />
