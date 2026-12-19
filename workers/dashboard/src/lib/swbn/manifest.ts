@@ -69,7 +69,7 @@ export interface ManifestInfo extends BootManifestInfo {
   update?: string;
   /** alto.heritage: the apps this one was forked from, oldest first. Credit only (Heritage). */
   heritage?: Heritage[];
-  /** alto.home: true when the app has a home file (apps/examples/gallery/docs/01-spec/01-app-files.md, "Home files"). */
+  /** alto.home: true when the app has a home file. */
   home?: true;
   /** alto.multiple: true when the app opens several files at once (a workspace). */
   multiple?: true;
@@ -107,7 +107,7 @@ export interface ManifestInfo extends BootManifestInfo {
   /** alto.roles: the OS roles the app can fill (src/lib/roles.ts), which the person may give it in Settings. */
   roles?: RoleName[];
   /**
-   * alto.connections: the person's accounts at other services the app uses through Alto (apps/examples/gallery/docs/01-spec/10-connections.md),
+   * alto.connections: the person's accounts at other services the app uses through Alto,
    * which holds each credential and makes the calls; the app never sees one. `github`: their GitHub, with these
    * scopes ("read", and "write" for an app that changes things). `atproto`: their Atmosphere account, to publish
    * records of the kinds it names. `custom`: servers the person chooses.

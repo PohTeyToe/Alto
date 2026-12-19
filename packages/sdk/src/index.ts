@@ -1,5 +1,5 @@
 // @alto-os/sdk: what an app's frame uses to reach its LiveWorkers
-// (apps/examples/gallery/docs/01-spec/08-live-workers.md), and to know its own version.
+// (apps/examples/gallery/api/01-frame-protocol/05-frame-protocol-requests.md, "Backend & live files"), and to know its own version.
 //
 //   import { alto } from "@alto-os/sdk";
 //   const { id } = await alto.liveWorkers.create("Board"); // on the user's default host
@@ -1085,7 +1085,7 @@ function launchLinkOnce(): { actor: string; key: string } | undefined {
   return { actor: decodeURIComponent(m[1]), key: m[2] };
 }
 
-// --- LiveWorkers (apps/examples/gallery/docs/01-spec/08-live-workers.md)
+// --- LiveWorkers (apps/examples/gallery/api/01-frame-protocol/05-frame-protocol-requests.md, "Backend & live files")
 //
 // An actor is one instance of a class the manifest lists in alto.actors,
 // with its own state, addressed by an id. The app asks for one; Alto puts
@@ -1640,10 +1640,10 @@ const permissions = {
   },
 };
 
-// --- Connections (apps/examples/gallery/docs/01-spec/10-connections.md)
+// --- Connections (apps/examples/gallery/api/01-frame-protocol/05-frame-protocol-requests.md, "Connections, sign-in & DBAT")
 //
 // The person's accounts at other services, held by Alto: GitHub and their Atmosphere account ("atproto", to publish
-// records: apps/examples/gallery/docs/01-spec/11-atproto.md), each connected once in Alto Settings, and servers they choose (an MCP server, an
+// records), each connected once in Alto Settings, and servers they choose (an MCP server, an
 // API), connected in Alto's own dialog when the app asks. The app sends requests without
 // credentials and Alto adds the token or key on the way out, only to the connection's own server. The app never
 // sees one. Declared in the manifest: alto.connections { github: { scopes }, atproto: { scopes }, custom: true }.
@@ -1712,7 +1712,7 @@ const connections = {
   },
 };
 
-// --- GitHub: the "github" connection (apps/examples/gallery/docs/01-spec/09-github.md)
+// --- GitHub: the "github" connection (apps/examples/gallery/api/01-frame-protocol/05-frame-protocol-requests.md, "Connections, sign-in & DBAT")
 
 const GITHUB_API = "https://api.github.com";
 

@@ -1,4 +1,4 @@
-// GitHub, the first provider of Alto's connections (workers/cloud/connections.ts, apps/examples/gallery/docs/01-spec/09-github.md): what an app may ask
+// GitHub, the first provider of Alto's connections (workers/cloud/connections.ts): what an app may ask
 // GitHub for, and how. The user connects GitHub once (Settings → Connections, an OAuth sign-in to Alto's GitHub App);
 // their token stays in their account (workers/cloud/connections-account.ts), and Alto makes each call for the app. Apps send
 // a request without credentials and get GitHub's answer back: status, a few headers, the body. No route returns the

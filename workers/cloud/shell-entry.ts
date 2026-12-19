@@ -293,7 +293,7 @@ async function rolesRoute(request: Request, user: string, exports: any): Promise
 }
 
 /**
- * The person's connections (apps/examples/gallery/docs/01-spec/10-connections.md), for the shell. The credentials never leave the user's
+ * The person's connections, for the shell. The credentials never leave the user's
  * ConnectionsAccount.
  *
  * - GET /connections: each provider (configured?, who it's connected as, each app's decision) and the custom ones.

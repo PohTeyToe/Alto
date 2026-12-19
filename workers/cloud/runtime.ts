@@ -556,7 +556,7 @@ function codedError(code, message) {
   return e;
 }
 
-/** env.alto.connections (apps/examples/gallery/docs/01-spec/10-connections.md), and env.alto.github, which is its "github" connection. */
+/** env.alto.connections, and env.alto.github, which is its "github" connection. */
 function makeConnections(platform) {
   const ask = async (op, input) => {
     const p = platform();
@@ -854,8 +854,8 @@ function makeAlto(state) {
       });
     },
     /**
-     * The person's accounts at other services through Alto, for an app whose manifest declares alto.connections
-     * (apps/examples/gallery/docs/01-spec/10-connections.md): list() and fetch(id, url, init), with a token or key the app never sees.
+     * The person's accounts at other services through Alto, for an app whose manifest declares alto.connections:
+     * list() and fetch(id, url, init), with a token or key the app never sees.
      * Undefined on a host without the service.
      */
     get connections() {
@@ -863,7 +863,7 @@ function makeAlto(state) {
       return typeof p.connections === "function" ? connections : undefined;
     },
     /**
-     * The person's GitHub (apps/examples/gallery/docs/01-spec/09-github.md): fetch(path, init) and permission(owner, repo), through the
+     * The person's GitHub: fetch(path, init) and permission(owner, repo), through the
      * "github" connection. Undefined on a host without the service.
      */
     get github() {

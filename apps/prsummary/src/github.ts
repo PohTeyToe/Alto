@@ -1,4 +1,4 @@
-// GitHub for PR Summaries: through Alto's GitHub service by default (apps/examples/gallery/docs/01-spec/09-github.md), so the person connects
+// GitHub for PR Summaries: through Alto's GitHub service by default, so the person connects
 // GitHub once in Alto Settings and this app never holds a token. vendor/src/github.ts (pr-summary's own)
 // fetches api.github.com with a token; it gets ALTO_TOKEN, and requests that carry it go through alto.github.fetch
 // instead, where Alto adds the person's own. A pasted token is the fallback, only while Alto has no GitHub to offer

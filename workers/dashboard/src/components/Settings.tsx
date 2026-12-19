@@ -368,7 +368,7 @@ function RolesSection() {
 }
 
 /**
- * A provider's connection (apps/examples/gallery/docs/01-spec/10-connections.md): connected once, in the Alto account. Apps that declare it then
+ * A provider's connection: connected once, in the Alto account. Apps that declare it then
  * ask to use it; Alto makes their calls and they never see the sign-in. The provider sends the browser back to
  * /settings/<id>, where Layout opens Settings at Connections and this finishes the sign-in.
  */
@@ -463,7 +463,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
 }
 
 /**
- * Connections (apps/examples/gallery/docs/01-spec/10-connections.md): the servers the person connected for an app in Alto's own dialog, each
+ * Connections: the servers the person connected for an app in Alto's own dialog, each
  * with the app it is for. Remove forgets its key or sign-in at once: the app's next call through it fails.
  */
 function ConnectionsSection() {

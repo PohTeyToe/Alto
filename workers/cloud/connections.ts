@@ -1,4 +1,4 @@
-// Connections (apps/examples/gallery/docs/01-spec/10-connections.md): a person's accounts at other services, held by Alto
+// Connections: a person's accounts at other services, held by Alto
 // and used by apps that never see a credential. There are two kinds:
 //
 // - a provider's (workers/cloud/providers.ts): connected once in Settings, with scopes an app declares and the person allows.

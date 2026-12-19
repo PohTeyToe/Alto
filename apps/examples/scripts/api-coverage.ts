@@ -4,14 +4,15 @@
 // For the Frame Protocol, this script parses the live implementation files with Vite's AST parser to extract every
 // `alto:*` wire message and `/__alto/*` reserved sandbox endpoint, checks that every one is documented in
 // gallery/api/01-frame-protocol/, flags stale entries not present in code, and verifies every `> **Sources:**` file
-// citation exists on disk.
+// citation exists on disk. Alto's code outside the examples app links only to its pages and files that are there
+// (checkGalleryLinks).
 //
 //   node scripts/api-coverage.ts          human-readable coverage report (exits 1 on drift in documented surfaces)
 //   node scripts/api-coverage.ts --json   machine-readable report for coding agents
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { parseSync } from "vite";
-import { packageExports } from "./coverage.ts";
+import { packageExports, parse, walk, type Node } from "./coverage.ts";
+import { NUMBERED } from "./examples.ts";
 
 const APP_ROOT = resolve(import.meta.dirname, "..");
 const REPO_ROOT = resolve(APP_ROOT, "../..");
@@ -48,12 +49,10 @@ const NON_WIRE_STRINGS = new Set([
 const WIRE_RE = /^alto:[a-z0-9:_-]+$/;
 const ENDPOINT_RE = /^\/__(?:alto|appos)\/[a-z0-9./_-]*$/;
 
-type Node = { type: string; [key: string]: unknown };
-
 function walkFiles(target: string, ext: RegExp): string[] {
   const full = resolve(REPO_ROOT, target);
   if (!existsSync(full)) return [];
-  if (!readdirSafe(full)) return ext.test(full) ? [full] : [];
+  if (!statSync(full).isDirectory()) return ext.test(full) ? [full] : [];
   const out: string[] = [];
   for (const entry of readdirSync(full, { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name === "dist" || entry.name.startsWith(".")) continue;
@@ -64,29 +63,8 @@ function walkFiles(target: string, ext: RegExp): string[] {
   return out.sort();
 }
 
-function readdirSafe(dir: string): boolean {
-  try {
-    readdirSync(dir);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function walkAst(node: unknown, visit: (n: Node) => void) {
-  if (Array.isArray(node)) for (const n of node) walkAst(n, visit);
-  else if (node && typeof node === "object") {
-    if (typeof (node as Node).type === "string") visit(node as Node);
-    for (const v of Object.values(node)) if (v && typeof v === "object") walkAst(v, visit);
-  }
-}
-
 function parseFile(file: string): Node[] {
-  const text = readFileSync(file, "utf8");
-  const lang = file.endsWith(".tsx") ? "tsx" : "ts";
-  const { program, errors } = parseSync(file, text, { lang, sourceType: "module" });
-  if (errors.length) throw new Error(`${relative(REPO_ROOT, file)}: ${errors[0].message}`);
-  return program.body as unknown as Node[];
+  return parse(relative(REPO_ROOT, file), readFileSync(file, "utf8"));
 }
 
 /** Extracts every wire `alto:*` string literal and the repo-relative source files that reference it. */
@@ -95,7 +73,7 @@ function extractFrameMessages(): Map<string, string[]> {
   for (const target of FRAME_PROTOCOL_FILES) {
     for (const file of walkFiles(target, /\.tsx?$/)) {
       const rel = relative(REPO_ROOT, file);
-      walkAst(parseFile(file), (n) => {
+      walk(parseFile(file), (n) => {
         if (n.type !== "Literal" || typeof n.value !== "string") return;
         if (!WIRE_RE.test(n.value) || NON_WIRE_STRINGS.has(n.value)) return;
         let set = map.get(n.value);
@@ -177,6 +155,56 @@ function checkSourceCitations(docs: { file: string; text: string }[]): string[] 
   return broken;
 }
 
+/** A Docs page's file, relative to gallery/docs or gallery/api: its slug is its route (gallery/Docs.tsx PAGE_FILE). */
+const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
+/** A heading's id, as gallery/Docs.tsx gives it (its text without Markdown's marks). */
+const headingId = (text: string) =>
+  text
+    .replace(/[`*_]|\[([^\]]*)\]\([^)]*\)/g, (m, label: string | undefined) => label ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+/** Every route of the examples app (#/<slug>): a Docs page's, with its headings' ids, or an example's (no ids checked). */
+function galleryRoutes(): Map<string, Set<string> | undefined> {
+  const routes = new Map<string, Set<string> | undefined>();
+  for (const dir of ["gallery/docs", "gallery/api"]) {
+    const root = join(APP_ROOT, dir);
+    for (const file of walkFiles(root, /\.md$/)) {
+      const m = PAGE_FILE.exec(relative(root, file));
+      if (!m) continue;
+      const ids = new Set([...readFileSync(file, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((h) => headingId(h[1])));
+      routes.set(m[2], ids);
+    }
+  }
+  const examples = join(APP_ROOT, "examples");
+  for (const area of readdirSync(examples).filter((a) => NUMBERED.test(a)))
+    for (const ex of readdirSync(join(examples, area)).filter((e) => NUMBERED.test(e))) routes.set(ex.replace(NUMBERED, "$2"), undefined);
+  return routes;
+}
+
+/**
+ * Links into the examples app and paths of it, in Alto's code outside it (workers/, packages/, the other apps/): a
+ * #/<slug> link to a page the app has (a Docs page's heading, when one is named), and an apps/examples/… path that is
+ * on disk. A page or file deleted with its links left behind opens something else, or nothing.
+ */
+function checkGalleryLinks(): string[] {
+  const routes = galleryRoutes();
+  const broken: string[] = [];
+  const files = ["workers", "packages", "apps"].flatMap((d) => walkFiles(d, /\.(tsx?|mjs|md)$/)).filter((f) => !f.startsWith(APP_ROOT + "/"));
+  for (const file of files) {
+    const rel = relative(REPO_ROOT, file);
+    const text = readFileSync(file, "utf8");
+    if (!text.includes("examples")) continue;
+    for (const m of text.matchAll(/(?:\$\{EXAMPLES_APP\}|mint:assistant-ui:examples)#\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/g)) {
+      if (!routes.has(m[1])) broken.push(`${rel}: links to #/${m[1]}, which is no page of the examples app`);
+      else if (m[2] && routes.get(m[1]) && !routes.get(m[1])!.has(m[2])) broken.push(`${rel}: links to #/${m[1]}/${m[2]}, which is no heading of that page`);
+    }
+    for (const m of text.matchAll(/\bapps\/examples\/[\w./-]*[\w-]/g)) if (!existsSync(resolve(REPO_ROOT, m[0]))) broken.push(`${rel}: cites ${m[0]}, which isn't there`);
+  }
+  return broken;
+}
+
 function compareSet(actual: Iterable<string>, documented: ReadonlySet<string>) {
   const actualSet = new Set(actual);
   const covered = [...actualSet].filter((x) => documented.has(x)).sort();
@@ -208,12 +236,13 @@ function main() {
   const endpoints = compareSet(codeEndpoints, docEndpoints);
 
   const brokenSources = checkSourceCitations(allApiDocs);
+  const brokenLinks = checkGalleryLinks();
 
   const appSdk = countPackageExports("packages/sdk", "02-app-sdk");
   const hostApi = countPackageExports("packages/host", "03-host-api");
   const cliDocs = readMarkdownDir(join(API_DIR, "04-cli"));
 
-  const ok = messages.undocumented.length === 0 && messages.stale.length === 0 && endpoints.undocumented.length === 0 && endpoints.stale.length === 0 && brokenSources.length === 0;
+  const ok = messages.undocumented.length === 0 && messages.stale.length === 0 && endpoints.undocumented.length === 0 && endpoints.stale.length === 0 && brokenSources.length === 0 && brokenLinks.length === 0;
 
   const report = {
     ok,
@@ -238,6 +267,7 @@ function main() {
       cli: { status: cliDocs.length ? "documented" : "planned" },
     },
     brokenSources,
+    brokenLinks,
   };
 
   if (asJson) {
@@ -260,6 +290,10 @@ function main() {
   if (brokenSources.length) {
     console.error(`Broken source citations:`);
     for (const b of brokenSources) console.error(`  - ${b}`);
+  }
+  if (brokenLinks.length) {
+    console.error(`Broken links into the examples app:`);
+    for (const b of brokenLinks) console.error(`  - ${b}`);
   }
   console.log(`\nOther planned API Reference surfaces:`);
   console.log(`  App SDK (@alto-os/sdk):   ${appSdk.covered}/${appSdk.total} exports (${appSdk.status})`);

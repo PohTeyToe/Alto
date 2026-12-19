@@ -22,9 +22,10 @@ export const PACKAGES = ["@alto-os/sdk", "@alto-os/host"];
 /** Per entry ("@alto-os/sdk", "@alto-os/host/server", …), sorted names. */
 export type Names = Record<string, string[]>;
 
-type Node = { type: string; [key: string]: unknown };
+export type Node = { type: string; [key: string]: unknown };
 
-function parse(file: string, text: string): Node[] {
+/** A TypeScript file's top-level statements, as Vite's parser reads them. */
+export function parse(file: string, text: string): Node[] {
   const lang = file.endsWith(".d.ts") ? "dts" : file.endsWith(".tsx") ? "tsx" : "ts";
   const { program, errors } = parseSync(file, text, { lang, sourceType: "module" });
   if (errors.length) throw new Error(`${file} doesn't parse: ${errors[0].message}`);
@@ -58,7 +59,8 @@ function entryOf(specifier: string): string | undefined {
   return PACKAGES.some((p) => specifier === p || specifier.startsWith(`${p}/`)) ? specifier : undefined;
 }
 
-function walk(node: unknown, visit: (n: Node) => void) {
+/** Calls `visit` on every node under `node`, depth first. */
+export function walk(node: unknown, visit: (n: Node) => void) {
   if (Array.isArray(node)) for (const n of node) walk(n, visit);
   else if (node && typeof node === "object") {
     if (typeof (node as Node).type === "string") visit(node as Node);

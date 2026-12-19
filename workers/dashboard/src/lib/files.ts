@@ -1,4 +1,4 @@
-// The user's files (apps/examples/gallery/docs/01-spec/01-app-files.md): every LiveWorker the user has on
+// The user's files: every LiveWorker the user has on
 // every host the shell is signed in to, and the files on this device
 // (live files). Home shows apps (app-centric); the files are in each
 // app's App info and in the Files app. A file opens
@@ -235,7 +235,7 @@ export async function installRef(ref: AppRef): Promise<AppSummary> {
   return installFrom(src, { did: ref.did, download: async () => bytes });
 }
 
-// --- Delete (apps/examples/gallery/docs/01-spec/01-app-files.md, "Delete")
+// --- Delete
 
 /** What Delete does to a file: "trash" (the cloud), "delete" (for good: another host, this device), or "remove" (only from Files here). */
 export function deleteKind(f: HomeFile): "trash" | "delete" | "remove" {
@@ -346,7 +346,7 @@ function firstClass(app: InstalledApp): string | undefined {
 }
 
 /**
- * Where opening a file-based app goes (apps/examples/gallery/docs/01-spec/01-app-files.md, "Apps and files"): its tab when one is open, its start
+ * Where opening a file-based app goes: its tab when one is open, its start
  * page's or else its file's used last; else its start page, a new tab. `tabs`: the open tabs' ids.
  */
 function fileAppTab(appId: string, liveFiles: readonly LiveFile[], tabs: readonly string[]): string {
@@ -466,7 +466,7 @@ export async function newFromDialog(app: InstalledApp): Promise<string | null> {
   return id ? liveFileForLiveWorker(app, id, "new") : null;
 }
 
-// --- The Files app (apps/examples/gallery/docs/01-spec/01-app-files.md, "The Files app")
+// --- The Files app
 
 /** A file's address: its host's path for it, with its app's extension (for show; the path is the same without). */
 export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: string): string | undefined {

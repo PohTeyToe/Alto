@@ -76,7 +76,7 @@ async function newPlace(app: InstalledApp): Promise<string> {
 }
 
 /**
- * A file-based app's start page (apps/examples/gallery/docs/01-spec/01-app-files.md, "Apps and files"): what the app opens on from Home or Apps
+ * A file-based app's start page: what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing: the app, New file and
  * Open… (the shell's dialogs), and every file of the app on every host and here as a grid of cards: New first, then
  * its home file, the ones opened on this device (newest first) and the rest by name. Picking or making one turns this

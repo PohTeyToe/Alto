@@ -68,7 +68,7 @@ export interface InstalledApp {
   embeddableFiles?: true;
   /** The signed manifest's alto.movesIn: this build moves in what its frame kept for a device file (src/lib/files.ts moveToHost). */
   movesIn?: true;
-  /** The signed manifest's alto.connections: what the app uses through Alto (apps/examples/gallery/docs/01-spec/10-connections.md). */
+  /** The signed manifest's alto.connections: what the app uses through Alto. */
   connections?: ConnectionsInfo;
   /** The signed manifest's alto.roles: the OS roles it can fill, which Settings offers it for (src/lib/roles.ts). */
   roles?: RoleName[];
