@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/wake.ts at 4bc5b4279a6d865d725bb816ec5151a0768097c5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/wake.ts at 84a8f6edef6c34966da5dba5fbd5583f7e330fb7: change it there, then pnpm -C packages/cli sync:board.
 /**
  * What `board codex` and `board antigravity` share: each runs its harness as a child, follows its session's board
  * events into it (one at a time, each led by the same words), and stops when the child exits or the run is stopped.

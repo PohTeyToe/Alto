@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/update.ts at 4bc5b4279a6d865d725bb816ec5151a0768097c5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/update.ts at 84a8f6edef6c34966da5dba5fbd5583f7e330fb7: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether this CLI is current enough for a board. It says the CLI contract it speaks on every request
  * (x-board-cli-contract, protocol.ts CLI_CONTRACT); a board refuses one below its own with 426 update-required, which

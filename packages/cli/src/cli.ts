@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 4bc5b4279a6d865d725bb816ec5151a0768097c5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 84a8f6edef6c34966da5dba5fbd5583f7e330fb7: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -114,7 +114,7 @@ Sign-in and boards
   board routing set <PREFIX> (<text> | --file <path> | --template <name>)
                                    Its owner sets it, or their own agent for them (unless they turned "My agent can
                                    change settings for me" off in Settings).
-  (The board's own commands below: its setup, members, capabilities, internal names and lanes.)
+  (The board's own commands below: its setup, name, members, capabilities, internal names and lanes.)
 
 Read (and the board's own commands below: its tasks, a task, its log, presence, Bosun's alerts)
   board thread <KEY> [--board <PREFIX>] [--json]
@@ -2279,7 +2279,11 @@ async function onBoard(given: string[], args: Args, io: Out): Promise<number | u
   const moved = !has(args, "help") && identityOf().agent ? movedEndingRefusal(command, args, all.map((b) => b.prefix)) : undefined;
   if (moved) throw new Usage(moved);
   const named = flag(args, "board") !== undefined || !!key;
-  const on = (board: Attached) => runOnBoard(board.client, command, rest, io, { effects: effectsOn(io, board) });
+  const on = async (board: Attached) => {
+    const exit = await runOnBoard(board.client, command, rest, io, { effects: effectsOn(io, board) });
+    if (command === "name" && exit === 0 && args._.length) await keepBoardName(board);
+    return exit;
+  };
   if (named || all.length === 1 || (all.length && has(args, "help"))) return on(named ? boardFor({ key, board: flag(args, "board") }) : all[0]!);
   if (!all.length) return undefined;
   try {
@@ -2288,6 +2292,26 @@ async function onBoard(given: string[], args: Args, io: Out): Promise<number | u
     if (!(error instanceof OneBoard)) throw error;
     if (error.key) return on(boardFor({ key: error.key }));
     throw new Usage(severalAttached(all));
+  }
+}
+
+/**
+ * After `board name` renamed a board: the name this machine keeps for it (board boards) and the one its owner's
+ * workspace links it under, as the board has it now. Either failing leaves the old label, and the board renamed.
+ */
+async function keepBoardName(board: Attached): Promise<void> {
+  const name = (await board.client.document().catch(() => undefined))?.board?.name;
+  if (!name || name === board.entry.name) return;
+  const all = boards();
+  if (all[board.prefix] && sameBoardUrl(all[board.prefix]!.url, board.entry.url)) saveBoards({ ...all, [board.prefix]: { ...all[board.prefix]!, name } });
+  const entry = personalInbox();
+  if (!entry) return;
+  try {
+    const client = new WorkspaceClient(entry, identityOf());
+    const linked = (await client.workspaceInfo()).boards.find((b) => b.prefix === board.prefix && sameBoardUrl(b.url, board.entry.url));
+    if (linked && linked.name !== name) await client.workspaceCommand("workspace.link", { prefix: board.prefix, name, url: linked.url, ...(linked.actor && { actor: linked.actor }) });
+  } catch {
+    // The workspace keeps the old name until the next link.
   }
 }
 
