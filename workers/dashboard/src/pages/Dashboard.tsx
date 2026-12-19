@@ -73,9 +73,14 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 const DOCK_MAX = 8;
 /**
  * What the dock starts with, in this order: Trash, the App Store, and two of the store's apps, Browse and Alto examples.
- * The shell's other icons (the Files app, Developer, Agents, Settings) start among Home's.
+ * The shell's other icons (the Files app, Agents) start among Home's, but for the ones Home leaves to the library.
  */
 const DOCKED = ["trash", STORE_ID, "browse", "examples"];
+/**
+ * What Home leaves to the library (the View menu's Library) until it has a saved place: the Draw a Home with no apps
+ * has, Developer and Settings. Each is also reached another way: Quick Open, and Settings in the account's menu.
+ */
+const TUCKED = new Set(["draw", "developer", "settings"]);
 /**
  * Every icon of the shell's own, by its key: each keeps its saved place while it is hidden for now (Agents signed out,
  * the store's Files while the catalog loads, the App Store offline), so a drag meanwhile doesn't drop it (saveLayout).
@@ -85,7 +90,7 @@ const SHELL_KEYS = new Set(["trash", STORE_ID, "files", "developer", "agents", "
 /** The store's apps among them, by their DIDs: each is its copy here, or, for the store's members, the store's until the first click adds it. */
 const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
 /**
- * Draw, which a Home with no apps starts with: its folder here is public (workers/dashboard/store.ts), so it is for
+ * Draw, which the library of a Home with no apps has: its folder here is public (workers/dashboard/store.ts), so it is for
  * everyone, not only the App Store's members. Its entry is the catalog's (lib/public-apps.ts). The first click adds it.
  */
 const draw = () => catalogEntry(DRAW_ENTRY);
@@ -379,7 +384,7 @@ export function Dashboard() {
   // Every icon on Home by its key: an app's id, or one of the shell's own (SHELL_KEYS).
   const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp && !removing.has(a.id));
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
-  // A Home with no apps of its own starts with Draw.
+  // A Home with no apps of its own has Draw, in its library.
   const first = apps && !shown.length && !saved.noDraw ? draw() : undefined;
   if (first) {
     icons.set("draw", { key: "draw", name: first.name, icon: first.icon, appKey: first.id, open: () => openFromStore(first), menu: (x, y) => setMenu({ kind: "draw", x, y }) });
@@ -406,7 +411,10 @@ export function Dashboard() {
     if (entry) icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, open: () => openFromStore(entry) });
     return key;
   });
-  const own = placed([...icons.keys()], saved, docked);
+  // Not on Home: the icons it leaves to the library, each until the saved layout places it.
+  const placedBefore = new Set([...saved.order, ...(saved.dock ?? [])]);
+  const tucked = [...icons.keys()].filter((k) => TUCKED.has(k) && !placedBefore.has(k));
+  const own = placed([...icons.keys()].filter((k) => !tucked.includes(k)), saved, docked);
   const byName = (keys: string[]) => [...keys].sort((a, b) => icons.get(a)!.name.localeCompare(icons.get(b)!.name));
   const layout = dragged ?? (view.sort === "name" ? { ...own, grid: byName(own.grid) } : own);
   // The apps that are picked (useMarquee), in the order they stand in, which the bar beside them acts on (SelectBar)
@@ -573,15 +581,15 @@ export function Dashboard() {
           </div>
         ) : (
           // The sets that are on, as icons, one after the other: the library (every app of the person's: the ones on
-          // Home, then the ones in the dock), the store's, Developer's.
+          // Home, then the ones in the dock, then the ones Home leaves to it), the store's, Developer's.
           <div className="home-column">
-            <AppGrid items={[...(showLibrary ? [...iconsAt(layout.grid), ...iconsAt(layout.dock)] : []), ...inStore, ...inDeveloper]} className="library-grid" />
+            <AppGrid items={[...(showLibrary ? [...iconsAt(layout.grid), ...iconsAt(layout.dock), ...iconsAt(tucked)] : []), ...inStore, ...inDeveloper]} className="library-grid" />
           </div>
         )}
       </SkeletonReveal>
       {/* With no apps, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets here, what makes one,
-          and the library, which has the dock's. */}
-      {apps && !shown.length && saved.noDraw && showAs !== "sets" && (
+          and the library, which has the dock's and what Home leaves to it. */}
+      {apps && !shown.length && !own.grid.includes("draw") && !own.dock.includes("draw") && showAs !== "sets" && (
         <div className="home-empty">
           <p>Drop an app file here</p>
           <div>

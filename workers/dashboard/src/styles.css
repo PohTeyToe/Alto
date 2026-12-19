@@ -1490,8 +1490,11 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
 }
 
 /* Home with no apps: in the middle of the ground above the dock, a title, a line and the way to Developer. */
+/* In the middle of the pane, over it, whatever the grid above takes: only its buttons take a press, so the ground
+   under it is still Home's (a right-click, the band). */
 .home-empty {
-  flex: 1;
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1502,6 +1505,7 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   font-size: var(--text-ui);
   line-height: var(--leading-ui);
   text-align: center;
+  pointer-events: none;
   animation: home-empty-in 400ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
 }
 .home-empty p {
@@ -1512,6 +1516,7 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+  pointer-events: auto;
 }
 /* The kit's outline button (packages/ui/src/kit/kit.css .outline-btn): a pill with a line around it. */
 .outline-btn {
