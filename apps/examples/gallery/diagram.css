@@ -1,0 +1,14 @@
+/*
+ * A docs page's diagram (doc-pages.ts: `<!-- diagram:<name> -->`, a <figure class="diagram"> with the SVG inline), as
+ * the gallery and Explore's docs both show it. The SVG draws in the page's colours, light and dark: its words in --fg
+ * and --muted, its boxes in --surface, --bg and --border, its keys in --accent. The page sets those; the gallery's are
+ * its own tokens, and Explore maps its own onto them (explore.css .ex-prose .diagram).
+ */
+.diagram {
+  margin: 20px 0;
+}
+.diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}

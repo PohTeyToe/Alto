@@ -894,17 +894,12 @@ body {
   line-height: 24px;
   font-weight: 500;
 }
-.ex-prose-diagram {
-  margin: var(--space-24) 0;
+/* A guide's diagram: the gallery's (apps/examples/gallery/diagram.css), drawn in this page's colours. */
+.ex-prose .diagram {
   --fg: var(--ink);
   --muted: var(--ink-muted);
   --bg: var(--surface);
   --border: var(--line);
-}
-.ex-prose-diagram svg {
-  display: block;
-  width: 100%;
-  height: auto;
 }
 @media (max-width: 480px) {
   .ex-prose {

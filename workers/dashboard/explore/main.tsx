@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Explore } from "./Explore";
 import "./explore.css";
+import "../../../apps/examples/gallery/diagram.css";
 import "./dark.css";
 import { setTheme, theme } from "./strings";
 

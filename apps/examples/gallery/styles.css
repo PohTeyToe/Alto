@@ -200,14 +200,6 @@ code {
 .doc blockquote p {
   margin: 0;
 }
-.diagram {
-  margin: 20px 0;
-}
-.diagram svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
 .doc-note {
   color: var(--muted);
 }
