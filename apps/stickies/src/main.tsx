@@ -343,9 +343,10 @@ async function start(): Promise<Shown> {
   if (!id) return { problem: "Open Stickies from Alto's Home." };
   try {
     const worker = await alto.liveWorkers.open(id);
-    // The board made signed out with no file goes into the person's own file, never one shared with them.
-    if (worker.roles.includes("owner")) moveIn.push(localKey());
-    return { worker, moveIn };
+    // Every board this browser kept (made signed out, with no file or on a file on this device) goes into the
+    // person's own board, never one shared with them: a person has one board.
+    if (worker.roles.includes("owner")) moveIn.push(...Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)));
+    return { worker, moveIn: [...new Set(moveIn)] };
   } catch (e) {
     if (signedOut(e)) return { local: localKey() };
     return { problem: errorText(e) };

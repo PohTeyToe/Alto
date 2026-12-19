@@ -399,7 +399,15 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
     let liveWorker = (homes.find((e) => parseLiveWorkerId(e.id)?.host === defaultHost) ?? homes[0])?.id;
     if (!liveWorker) {
       if (!cls) throw new Error(`${app.name} has no home file on any host yet.`);
-      liveWorker = (await newLiveWorker(b, cls, { home: true })).id;
+      try {
+        liveWorker = (await newLiveWorker(b, cls, { home: true })).id;
+      } catch (e) {
+        // No host to make the home file on (signed out of the cloud, or no cloud here): the app opens on a file on this
+        // device, the one it has or a new one, as New does (newFile), and works there or says why it can't.
+        if (!(e instanceof CloudError) || (e.code !== "signed-out" && e.code !== "no-cloud")) throw e;
+        const [local] = homeFiles([app], await liveFilesOf(app.id), new Map(), new Set([...(await hiddenLiveWorkers()), ...inTrash]));
+        return local ? openHomeFile(local) : (await newLiveFile(app)).id;
+      }
     }
     return make ? liveFileForLiveWorker(app, liveWorker) : (await findLiveWorkerLiveFile(app.id, liveWorker))?.id;
   }

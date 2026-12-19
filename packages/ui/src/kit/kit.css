@@ -1023,6 +1023,46 @@ button.field:is(:hover, :focus-visible, [data-open]) {
     background: #3b2423;
   }
 }
+/* A toast as a card, for one the person acts on: a picture, what happened over what it is about, and the way on as a
+   pill of its own ink. */
+.toast.is-card {
+  gap: 12px;
+  padding: 10px;
+  border-radius: 16px;
+  text-align: left;
+}
+.toast-media {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.toast-media > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.toast > .toast-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-block: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.toast-text > :first-child {
+  font-weight: 500;
+}
+.toast-text > :last-child {
+  opacity: 0.8;
+}
+.toast.is-card > .tb {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.toast.is-card > .tb:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
 /* A toast that goes stays where it was while it fades, so what comes in its place doesn't jump. */
 .toast[data-leaving] {
   position: absolute;

@@ -1114,7 +1114,7 @@ select:disabled {
   font-weight: var(--weight-bold);
 }
 
-/* Home (src/pages/Dashboard.tsx). On a desktop a Mac's: the apps' icons in columns from the top right, and the dock
+/* Home (src/pages/Dashboard.tsx). On a desktop: the apps' icons in rows from the top left, and the dock
    at the bottom edge. On a phone, or a window as narrow (760px, Panels.tsx NARROW), a phone's home screen: the icons
    in rows, in a column 832px wide at most, Home's pages in a bar under them and the dock under that. */
 
@@ -1709,10 +1709,88 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   font-size: var(--text-ui);
 }
 
-.home-error {
-  margin: 0 0 24px;
-  text-align: center;
+/* An alert as a toast (components/AlertToast.tsx): at the top, under the header, in the look of the chat's Set up AI
+   card (.settings-card) and the kit's card toast (packages/ui/src/kit/kit.css .toast.is-card). It drops in in 250ms
+   and fades up out in 150, as the kit's toasts do. */
+.alert-toast {
+  position: fixed;
+  top: calc(var(--header-h) + 8px);
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 32px));
+  padding: 10px;
+  border-radius: var(--radius-lg);
+  /* The wash over the page's own ground, so what is under it doesn't show through. */
+  background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--bg);
+  box-shadow: var(--kit-shadow-menu);
+  color: var(--danger);
   font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  translate: -50% 0;
+  animation: alert-toast-in 250ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+.alert-toast[data-leaving] {
+  pointer-events: none;
+  animation: alert-toast-out 150ms ease-in forwards;
+}
+@keyframes alert-toast-in {
+  from {
+    opacity: 0;
+    translate: -50% -8px;
+  }
+}
+@keyframes alert-toast-out {
+  to {
+    opacity: 0;
+    translate: -50% -8px;
+    scale: 0.98;
+  }
+}
+.alert-toast > img {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.alert-toast > p {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.alert-toast > p > :first-child {
+  font-weight: var(--weight-bold);
+}
+.alert-toast > p > :nth-child(2) {
+  opacity: 0.8;
+}
+.alert-toast-act {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--danger-solid) 10%, transparent);
+  color: inherit;
+  font: inherit;
+}
+.alert-toast-act:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--danger-solid) 16%, transparent);
+  outline: none;
+}
+.alert-toast > .icon-button {
+  flex: none;
+  color: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert-toast,
+  .alert-toast[data-leaving] {
+    animation: none;
+  }
 }
 
 .app-grid {
@@ -6337,23 +6415,18 @@ button.file-row-open {
   }
 }
 
-/* Home's apps. On a desktop, a Mac's: in columns from the top right, each as many rows as fit over the dock (--rows,
-   components/HomeNav.tsx useDeskRows, which reads the cell's size here). A name is centred under its icon and may be
-   wider than it. */
+/* Home's apps. On a desktop, a grid in rows from the top left, as many across as fit. A name is centred under its
+   icon and may be wider than it. */
 .home-grid {
   --icon: 64px;
   --cell-w: 100px;
   --cell-h: 104px;
-  grid-auto-flow: column;
-  grid-template-columns: none;
-  grid-template-rows: repeat(var(--rows, 4), var(--cell-h));
-  grid-auto-columns: var(--cell-w);
+  grid-template-columns: repeat(auto-fill, var(--cell-w));
+  grid-auto-rows: var(--cell-h);
   justify-content: start;
   gap: 0;
-  direction: rtl;
 }
 .home-grid > li {
-  direction: ltr;
   display: flex;
   justify-content: center;
 }
@@ -6426,12 +6499,10 @@ button.file-row-open {
 @media (max-width: 760px) {
   .home-grid {
     --icon: 72px;
-    grid-auto-flow: row;
     grid-template-columns: repeat(auto-fill, var(--icon));
-    grid-template-rows: none;
+    grid-auto-rows: auto;
     justify-content: space-between;
     gap: 28px 32px;
-    direction: ltr;
   }
   .home-grid .app-label {
     font-weight: inherit;

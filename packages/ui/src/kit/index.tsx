@@ -547,7 +547,8 @@ export function Waiting({ worker, connection, what }: { worker: Pick<LiveWorker,
   );
 }
 
-export type Toast = { id: number; text: string; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void } };
+/** `detail`, `media`: a toast as a card, for one the person acts on: a picture, what happened over what it is about, and `action`, the way on. */
+export type Toast = { id: number; text: string; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void }; detail?: string; media?: ReactNode };
 /** What went wrong, or is going on, and that the page is offline: at the top, over every popup and dialog. `at`: the middle of what they are about, from the left. */
 export function Toasts({ connection, canEdit = true, toasts = [], at = "50%", onClose }: { connection: Connection; canEdit?: boolean; toasts?: Toast[]; at?: number | string; onClose?: (id: number) => void }) {
   const stopped = connection.degraded && connection.status === "stopped";
@@ -600,9 +601,17 @@ export function Toasts({ connection, canEdit = true, toasts = [], at = "50%", on
         </div>
       )}
       {shown.map((t) => (
-        <div key={t.id} data-id={t.id} data-leaving={t.leaving !== undefined || undefined} inert={t.leaving !== undefined} style={t.leaving !== undefined ? { top: t.leaving } : undefined} className={cx("toast", t.problem && "is-problem")} role={t.problem && t.leaving === undefined ? "alert" : undefined}>
+        <div key={t.id} data-id={t.id} data-leaving={t.leaving !== undefined || undefined} inert={t.leaving !== undefined} style={t.leaving !== undefined ? { top: t.leaving } : undefined} className={cx("toast", t.problem && "is-problem", (t.detail !== undefined || t.media != null) && "is-card")} role={t.problem && t.leaving === undefined ? "alert" : undefined}>
           {t.busy && <span className="spin" />}
-          <p>{t.text}</p>
+          {t.media != null && <span className="toast-media">{t.media}</span>}
+          {t.detail !== undefined ? (
+            <p className="toast-text">
+              <span>{t.text}</span>
+              <span>{t.detail}</span>
+            </p>
+          ) : (
+            <p>{t.text}</p>
+          )}
           {t.action && (
             <button
               type="button"

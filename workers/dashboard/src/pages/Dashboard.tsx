@@ -19,7 +19,7 @@ import { SelectBar } from "../components/SelectBar";
 import { choosesAll, useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
-import { HomeTabs, useDeskRows, type HomePage } from "../components/HomeNav";
+import { HomeTabs, type HomePage } from "../components/HomeNav";
 import { useIsMobile } from "../components/Panels";
 import { AppIcon } from "../components/AppIcon";
 import { openApp } from "../lib/files";
@@ -32,7 +32,9 @@ import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { STARTERS } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { BROWSE_APP_DID, isFilesApp } from "../lib/files-app";
-import { useAccount, type CloudTrashed } from "../lib/cloud";
+import { CloudError, useAccount, type CloudTrashed } from "../lib/cloud";
+import { signIn } from "../lib/sign-in";
+import { AlertToast, type Alert } from "../components/AlertToast";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
 import type { TrashEntry } from "../lib/backend";
@@ -92,7 +94,7 @@ const SHELL_KEYS = new Set([STORE_ID, "files", "developer", "agents", "settings"
 /** The store's apps among them, by their DIDs: each is its copy here, or, for the store's members, the store's until the first click adds it. */
 const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
 /**
- * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies and Draw): their folders
+ * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies, Markdown, Frame and Draw): their folders
  * here are public, so they are for everyone, not only the App Store's members, and each entry is the catalog's. One is
  * there until the person has the app, which the first click adds, or removes the icon.
  */
@@ -137,8 +139,8 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
 }
 
 /**
- * Home: the person's apps, an icon and a name each, and a dock at the bottom. On a desktop it is a Mac's: the icons
- * in columns from the top right, and a dock at the bottom edge whose icons grow under the pointer, with a dot under
+ * Home: the person's apps, an icon and a name each, and a dock at the bottom. On a desktop the icons are a grid in
+ * rows from the top left, over a dock at the bottom edge whose icons grow under the pointer, with a dot under
  * each one that is open. On a phone it is a phone's home screen: the icons four to a row, Home's pages (Chat, Files,
  * Bots and those to come) in a bar where a phone has Search, and the dock under it (styles.css,
  * components/HomeNav.tsx). The dock starts with DOCKED: the App Store for its members (src/store), and the store's
@@ -166,7 +168,8 @@ export function Dashboard() {
   /** Apps being removed (lib/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
   const { removing, failure: removeFailure } = useRemovals();
   const [relist, setRelist] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  /** What went wrong, shown as a toast (components/AlertToast.tsx). */
+  const [error, setError] = useState<Alert | null>(null);
   const [menu, setMenu] = useState<HomeMenu | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const add = useNewApp();
@@ -221,7 +224,7 @@ export function Dashboard() {
           setLiveFiles(all);
           setHidden(hide);
         },
-        (e: Error) => setError(e.message),
+        (e: Error) => setError({ title: e.message }),
       );
     refresh();
     const offApps = onAppsChanged(refresh);
@@ -295,7 +298,13 @@ export function Dashboard() {
     [apps, liveFiles, liveWorkers, hidden, trashed, others, named],
   );
 
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+  // What needs the person's account says so, with the way to it; anything else says what happened.
+  const fail = (e: unknown) =>
+    setError(
+      e instanceof CloudError && e.code === "signed-out"
+        ? { title: "Sign in to use this", detail: "It needs your Alto account", action: { label: "Sign in", run: () => void signIn() } }
+        : { title: e instanceof Error ? e.message : String(e) },
+    );
   // A removal that failed, here or while Home was away: its app is back, and this says why.
   useEffect(() => {
     if (removeFailure === undefined) return;
@@ -535,7 +544,6 @@ export function Dashboard() {
   }, [sheet]);
 
   const infoApp = sheet?.kind === "info" ? apps?.get(sheet.appId) : undefined;
-  const rows = useDeskRows(homeRef, drag.grid, layout.grid.length, !phone);
   // Home's pages, on a phone. Apps and Cloud are to come: shown, but nothing to press yet. Files is the Files app, as the dock's
   // Files icon opens it, with the app's own icon for its glyph.
   const pages: HomePage[] = [
@@ -552,7 +560,6 @@ export function Dashboard() {
       ref={homeRef}
       className="home"
       data-size={view.size}
-      style={{ "--rows": rows } as React.CSSProperties}
       onContextMenu={(e) => {
         if (!onGround(e)) return;
         e.preventDefault();
@@ -568,11 +575,7 @@ export function Dashboard() {
       onPointerCancel={held.onPointerCancel}
       onPointerMove={held.onPointerMove}
     >
-      {error && (
-        <p className="error home-error" role="alert">
-          {error}
-        </p>
-      )}
+      <AlertToast alert={error} onClose={() => setError(null)} />
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
       <SkeletonReveal loading={!apps && !error} skeleton={<AppsSkeleton view={showAs === "list" ? "list" : "grid"} />}>
         {!apps ? null : showAs === "grid" ? (
@@ -671,7 +674,7 @@ export function Dashboard() {
           {!menuApp.remote && (
             <MenuItem
               icon="download-01"
-              onClick={() => void downloadApp(menuApp.id).catch((e: Error) => setError(`Could not save ${menuApp.name}: ${e.message}`))}
+              onClick={() => void downloadApp(menuApp.id).catch((e: Error) => setError({ title: `Could not save ${menuApp.name}`, detail: e.message }))}
             >
               Download
             </MenuItem>
