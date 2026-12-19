@@ -12,16 +12,13 @@
   position: relative;
   background: var(--surface);
 }
+/* Each is a column: its header, then what fills the rest of it and scrolls there. */
 .panels-side > div,
-.panels-main,
-.panels-side > div > div {
-  min-height: 0;
-}
-.panels-side > div > div,
-.panels-main > div {
+.panels-main {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
 }
 .panels-head {
   display: flex;
