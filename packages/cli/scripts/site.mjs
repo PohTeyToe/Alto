@@ -13,10 +13,11 @@
 // release, counting up along main). With no build or no
 // key the release is unsigned, and an installed CLI won't update itself to it.
 //
-// A release is new only when the CLI is: with ALTO_CLI_LIVE_URL (the live site's alto-cli.json; appos-cli.json beside it), a package that
-// packed with the live release's stamp is byte for byte the live one keeps that release whole (its stamp, build and
-// signature), so installed CLIs see nothing to update and the site's files don't change. Otherwise, or when the live
-// release can't be read, it's a new release: stamp and build are the commit's time.
+// A release is new only when the CLI is. Both packages share one stamp: alto-cli's live one (ALTO_CLI_LIVE_URL, the live
+// site's alto-cli.json) when alto-cli packed at it is byte for byte the live one, else the commit's time. Each package
+// keeps its live release whole (its stamp, build and signature; appos-cli's from appos-cli.json beside it) only when it
+// packs byte for byte the same at that stamp, so installed CLIs see nothing to update and the site's files don't change.
+// Otherwise, or when its live release can't be read, it's a new release at that stamp, its build the commit's time.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -122,9 +123,6 @@ async function pack() {
       const live = lives[file];
       const bytes = packed(name, stamp);
       out[file] = live?.stamp === stamp && same(file, name, live) ? { bytes, release: live, same: true } : { bytes, release: { name, version, ...(stamp !== undefined && { stamp }) } };
-    }
-    if (out["alto-cli"].release.stamp !== out["appos-cli"].release.stamp || out["alto-cli"].release.version !== out["appos-cli"].release.version) {
-      throw new Error("alto-cli and appos-cli would be released at different versions or stamps.");
     }
     return out;
   } finally {
