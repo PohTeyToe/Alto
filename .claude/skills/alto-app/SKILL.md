@@ -84,7 +84,8 @@ beside the old one. Check each thing a rewritten comment names (a word shown, a 
 it describes, and before naming the file a CSS comment is about, grep the class's users: a rule a second page shares
 changes that page too. Before naming a new class, grep that the name isn't taken. When a change moves, renames or removes a concept (where an icon sits,
 what a layout holds), rg its old name and where it was ("over the dock") across the package's comments, and fix each that
-says the old thing.
+says the old thing. A fix to a write that several paths share goes where the write
+is, not in the path that showed it: grep the write's callers first, and name them in your report.
 
 ## 4. Look at it
 

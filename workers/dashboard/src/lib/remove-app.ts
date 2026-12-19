@@ -93,13 +93,18 @@ export async function removeApps(apps: { id: string; local: string[] | undefined
 }
 
 /**
- * Resolves once the app here with this bundle id (its DID) isn't being removed: at once when none is. An install by that
- * id (saveHosted) reuses the app's record, which the removal erases and then deletes, so a store app's add waits for it
- * (catalog.ts storeApp), and then adds it afresh, or takes back the one whose removal failed.
+ * The removal of the app with this id, while it is being removed: it resolves once that has ended, either way. An install
+ * by bundle id reuses the app's record, which the removal erases and then deletes, so saveHosted (hosted.ts) waits for
+ * it, and then adds the app afresh, or takes back the one whose removal failed.
  */
+export function removalOf(appId: string): Promise<void> | undefined {
+  return ends.get(appId)?.done;
+}
+
+/** Resolves once no app here with this bundle id (its DID) is being removed: at once when none is. */
 export async function untilRemoved(bundleId: string): Promise<void> {
   const app = await appWithBundleId(bundleId);
-  if (app) await ends.get(app.id)?.done;
+  if (app) await removalOf(app.id);
 }
 
 /** At start: removals a reload cut short go on, by the files their confirm counted. */

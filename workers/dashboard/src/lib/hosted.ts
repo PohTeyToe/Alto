@@ -21,6 +21,7 @@ import { readWbn } from "./swbn/wbn";
 import { hex } from "./swbn/digest";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "./app-source";
+import { removalOf } from "./remove-app";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
@@ -139,7 +140,15 @@ export async function saveHosted(
   source: AppSource,
   { followsUrl: asked = false, updating }: { followsUrl?: boolean; updating?: InstalledApp } = {},
 ): Promise<InstalledApp> {
-  const existing = updating ?? (await appWithBundleId(read.did));
+  let existing = updating ?? (await appWithBundleId(read.did));
+  // One being removed (Home's Remove) is erased and then deleted, with whatever is written over it meanwhile: its
+  // removal ends first, and the app is looked up again (gone, or back where the removal failed). An update of it goes on:
+  // it only rewrites the record, which the removal then deletes all the same.
+  const removing = !updating && existing ? removalOf(existing.id) : undefined;
+  if (removing) {
+    await removing;
+    existing = await appWithBundleId(read.did);
+  }
   const key = await labelForId(read.did);
   const hash = await rangeHash(read.head.block);
   // Re-read and commit in one transaction. A publisher check may have outlived a channel switch or uninstall.
