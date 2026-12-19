@@ -985,6 +985,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     return new Response(null, { status: read ? 301 : 308, headers: { Location: `${ALTO_ORIGIN}${requestUrl.pathname}${requestUrl.search}` } });
   }
   const { pathname } = requestUrl;
+  // A CLI before 0.1.5 asks /alto-cli.json first but takes only a package named appos-cli: 404 sends it on to
+  // /appos-cli.json, the same CLI under that name (packages/cli/scripts/site.mjs). Newer ones ask with ?names=alto-cli.
+  if (pathname === "/alto-cli.json" && !requestUrl.searchParams.has("names")) return Response.json({ error: "not-found" }, { status: 404 });
   const moved = movedTo(request, env);
   if (moved) return moved;
   // DBAT (dbat.ts): the broker sets its own headers (any shell frames it; every other page of it, none).

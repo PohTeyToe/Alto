@@ -1,6 +1,6 @@
 # alto (CLI)
 
-The Alto CLI (`alto`; its package keeps its name from before the Alto rename, `appos-cli`, as installed CLIs update only to it) attaches a coding agent to Alto apps, starting with the Board. It runs
+The Alto CLI (`alto`, package `alto-cli`) attaches a coding agent to Alto apps, starting with the Board. It runs
 Claude Code, Codex and Antigravity's CLI (`alto agent [--claude | --codex | --antigravity]`, `alto board codex`,
 `alto board antigravity`). Only Claude Code gets the plugin, so only it gets permission prompts on the Board and the
 inbox check before a session stops.
@@ -19,8 +19,11 @@ npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz
 alto attach '<board URL or address>'
 ```
 
-The Alto site serves the package (`/alto-cli.tgz`) and which release it is (`/alto-cli.json`; `/appos-cli.*` too, for CLIs from before the Alto rename); there is no npm
-package. The first `alto attach` installs the Alto plugin in Claude Code for every session (`claude plugin install
+The Alto site serves the package (`/alto-cli.tgz`) and which release it is (`/alto-cli.json`); there is no npm
+package. Before 0.1.5 the package was `appos-cli`, and those CLIs take only a package of that name, so the site serves
+the same CLI under it too (`/appos-cli.*`, and `/alto-cli.json` answers them 404 so they ask there): one update brings
+such a CLI to the current one, and the next moves it to `alto-cli`, installed beside it, with the `alto` command and the
+Claude Code plugin moved over and the old folder removed. Nothing to do by hand. The first `alto attach` installs the Alto plugin in Claude Code for every session (`claude plugin install
 alto@alto`, from this package's own marketplace, `.claude-plugin/marketplace.json`; an install under its ids before the
 Alto rename, `appos@appos` from marketplace `appos`, is taken out first, and the next command of a CLI that finds one
 moves it so), and a `board` command beside

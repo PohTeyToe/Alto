@@ -6,9 +6,9 @@
 //   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy
 //   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version of each, not live, their ids in <dir>
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
-//                                                       (alto-cli.tgz and .json, from site.mjs) into it instead
-// The site serves the release at /appos-cli.tgz and .json too, the same bytes: installed CLIs from before the Alto rename
-// ask for appos-cli.*, newer ones for alto-cli.*.
+//                                                       (alto-cli.tgz and .json, appos-cli.tgz and .json, from site.mjs) into it instead
+// The site serves the release under the package's name before the Alto rename too, appos-cli.*: installed CLIs from
+// before 0.1.5 take only that one (workers/dashboard/worker.ts sends them there), newer ones alto-cli.*.
 //   node scripts/deploy-dashboard.mjs promote <dir>   puts the versions upload wrote in <dir> live: with
 //                                                       CLOUDFLARE_API_TOKEN, two API calls (the deployment and the
 //                                                       non-versioned settings, as wrangler versions deploy does), in
@@ -34,6 +34,8 @@ if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !di
   console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> [--cli <cli dir>] | promote <dir>]");
   process.exit(2);
 }
+/** The CLI's release files (packages/cli/scripts/site.mjs). */
+const CLI_FILES = ["alto-cli.tgz", "alto-cli.json", "appos-cli.tgz", "appos-cli.json"];
 /** The live site, whose CLI release a plain deploy keeps. */
 const LIVE = "https://alto-os.com";
 /** The two Workers, the same build: appos (workers.dev) and alto (alto-os.com). */
@@ -73,20 +75,17 @@ if (mode === "promote") {
   else for (const config of CONFIGS) run("wrangler", ["versions", "deploy", `${uploadedVersion(versionFile(config))}@100`, "-y", ...message, "-c", config, "--env="]);
 } else {
   await checkDidFloors();
-  if (cliDir) for (const f of ["alto-cli.tgz", "alto-cli.json"]) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
+  if (cliDir) for (const f of CLI_FILES) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
   else {
     run("pnpm", ["dashboard:build"]);
     if (mode === "deploy") {
-      for (const f of ["alto-cli.json", "alto-cli.tgz"]) {
-        const res = await fetch(`${LIVE}/${f}`, { redirect: "error" });
+      for (const f of CLI_FILES) {
+        // alto-cli.json answers only a CLI that asks with ?names (workers/dashboard/worker.ts).
+        const res = await fetch(`${LIVE}/${f}${f === "alto-cli.json" ? "?names=alto-cli" : ""}`, { redirect: "error" });
         if (!res.ok) throw new Error(`deploy-dashboard: ${LIVE}/${f} answered ${res.status}; the deploy would leave the site without the CLI.`);
         writeFileSync(join("workers/dashboard/dist", f), new Uint8Array(await res.arrayBuffer()));
       }
     }
-  }
-  for (const ext of ["tgz", "json"]) {
-    const from = join("workers/dashboard/dist", `alto-cli.${ext}`);
-    if (existsSync(from)) copyFileSync(from, join("workers/dashboard/dist", `appos-cli.${ext}`));
   }
   if (mode === "deploy") await wranglerEach(["deploy", ...message, ...tag]);
   else {
