@@ -6,15 +6,15 @@
  * the lane), with what already waits on the agent first (`open`).
  *
  * One connection, as `follow` makes one:
- *   1. It subscribes to each of the lane's MCP events (events/stream, one per type, `owner.words` aside: the stream
- *      checks the signed words on the rows themselves, trust.ts), from now. Each one open is the agent hearing the lane,
- *      as its GET events stream was (the Board's presence and the workspace's listeners count them).
+ *   1. It subscribes to the lane's MCP event `lane` (events/stream: every row, of every type, in the lane's order), from
+ *      now. A server from before it has one event per type instead: it subscribes to each (`owner.words` aside: the
+ *      stream checks the signed words on the rows themselves, trust.ts). Each one open is the agent hearing the lane, as
+ *      its GET events stream was (the Board's presence and the workspace's listeners count them).
  *   2. Once every one is active, it reads the lane from the position with the server's `events` tool (with `open` when
  *      the stream asks for what waits): the start, then those rows, as GET events' start and replay (at most REPLAY_MAX).
- *   3. Then each row the subscriptions bring that the read didn't, in the lane's order where they can say it. A row is
- *      one event of one type, so rows of two types come on two streams with no order between them: each is held
- *      HOLD_MS and they go out by seq, and one that comes later than that still goes out, after the later rows. None
- *      is dropped, and none goes out twice.
+ *   3. Then each row the subscriptions bring that the read didn't, in the lane's order. `lane`'s rows come in it. Over
+ *      one stream per type, rows of two types share no order: each is held HOLD_MS and they go out by seq, and one that
+ *      comes later than that still goes out, after the later rows. None is dropped, and none goes out twice.
  * Any subscription ending ends the connection (the server restarted, a redaction): the stream reads on from its last seq
  * on a new one, as when GET events ends. A server without them answers "unserved" first, and the connection reads GET
  * events (client.ts); it is asked again after UNSERVED_MS.
@@ -28,11 +28,13 @@ const EVENTS = "io.modelcontextprotocol/events";
 const SUBSCRIPTION_ID = "io.modelcontextprotocol/subscriptionId";
 /** The event beside the rows that carries the owner's signed words alone: the rows carry them too. */
 const OWNER_WORDS = "owner.words";
+/** The event of every row of the lane, in its order (a server from before it streams one event per type). */
+const LANE = "lane";
 /** As many rows as GET events' stream replays from a position. */
 const REPLAY_MAX = 5000;
 /** The `events` tool's page. */
 const PAGE = 500;
-/** How long a row from a subscription waits for rows of other types with a lower seq before it goes out. */
+/** How long a row from a type's subscription waits for rows of other types with a lower seq before it goes out. */
 const HOLD_MS = 30;
 /** How long a server found without the lane's MCP events is read with GET events before it is asked again. */
 const UNSERVED_MS = 10 * 60_000;
@@ -145,12 +147,12 @@ async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ too
   // The lane over MCP needs the `events` tool's `open` (what waits, as GET events gives it) beside the events.
   const open = !!(listedTools.find((t) => t.name === "events")?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties?.open;
   const names = (events ?? []).filter((e) => typeof e.name === "string" && e.name !== OWNER_WORDS && Array.isArray(e.delivery) && e.delivery.includes("push")).map((e) => e.name as string);
-  const types = open && names.length ? names : undefined;
+  const types = open && names.length ? (names.includes(LANE) ? [LANE] : names) : undefined;
   known.set(key, { tools, ...(types && { types }), until: Date.now() + (types ? TYPES_KEPT_MS : UNSERVED_MS) });
   return { tools, ...(types && { types }) };
 }
 
-/** The lane's event types this server streams, or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
+/** The lane's events this server streams (`lane` alone, else each type's), or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
 const typesOf = async (client: BoardClient, signal: AbortSignal) => (await servedBy(client, signal))?.types;
 
 /** A tool's `attach` caps as its server lists them (client.ts callToolsWith), or none: then no file goes as its argument. */
@@ -224,9 +226,11 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
   const connection = new AbortController();
   const stop = () => connection.abort();
   signal.addEventListener("abort", stop, { once: true });
-  // Rows the subscriptions brought: held until the read from the position is handed over, then by seq. The streams of
-  // two types share no order, so a row may come after a later one of another type went out: it goes out then, late,
-  // never dropped. Each row goes out once (`sent`), and none at or before the position (`floor`).
+  // Rows the subscriptions brought: held until the read from the position is handed over, then by seq: `lane`'s at
+  // once, in the order they come. The streams of two types share no order, so a row may come after a later one of
+  // another type went out: it goes out then, late, never dropped. Each row goes out once (`sent`), and none at or
+  // before the position (`floor`).
+  const ordered = types.length === 1;
   let held: BoardEvent[] = [];
   let caughtUp = false;
   let floor = Infinity;
@@ -246,7 +250,10 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
   const arrived = (row: BoardEvent) => {
     if (typeof row?.seq !== "number") return;
     held.push(row);
-    if (caughtUp) timer ??= setTimeout(release, HOLD_MS);
+    if (caughtUp) {
+      if (ordered) release();
+      else timer ??= setTimeout(release, HOLD_MS);
+    }
   };
   let ended: Error | undefined;
   const end = (error?: Error) => {
