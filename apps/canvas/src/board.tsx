@@ -84,7 +84,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   pictures: Pictures;
   /** Keeps a picture's data on the board, under a new name; `pictures` answers it from then on. */
   keepPicture: (id: string, data: string) => Promise<unknown>;
-  onShare?: () => Promise<unknown>;
+  /** What Share does: the file's Share sheet, or on a board kept in this browser the way to an account. */
+  onShare: () => Promise<unknown>;
 }) {
   const { items, settings } = state;
   const narrow = useNarrow();
@@ -850,8 +851,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           <div className="pill">
             <IconButton icon={Settings01Icon} label="Settings" on={panel} onClick={() => setPanel(!panel)} />
           </div>
-          {onShare &&
-            (narrow ? (
+          {narrow ? (
               <div className="pill">
                 <IconButton icon={Share08Icon} label="Share" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))} />
               </div>
@@ -862,7 +862,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
                   <span>Share</span>
                 </button>
               </Tip>
-            ))}
+            )}
         </div>
       </header>
 
