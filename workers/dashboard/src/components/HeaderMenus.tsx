@@ -169,6 +169,38 @@ const SHOWS = [
   { value: "grid", label: "Icons", icon: "grid-view" },
   { value: "list", label: "List", icon: "left-to-right-list-bullet" },
 ] as const;
+/** How Home shows its apps, as a menu's rows, each with its choices in a menu beside it: for the header's View menu, and Home's own on its ground (pages/Dashboard.tsx). */
+export function ViewRows() {
+  const view = useHomeView();
+  const { sort, size } = view;
+  return (
+    <>
+      <MenuSub label="Show as" icon="grid-view">
+        {SHOWS.map((s) => (
+          // Home's own: the other views are icons always.
+          <MenuItem key={s.value} icon={s.icon} checked={view.show === s.value} onClick={() => setHomeView({ show: s.value, sets: [] })}>
+            {s.label}
+          </MenuItem>
+        ))}
+      </MenuSub>
+      <MenuSub label="Sort by" icon="layout-align-left">
+        <MenuItem checked={sort === "manual"} onClick={() => setHomeView({ sort: "manual" })}>
+          Your order
+        </MenuItem>
+        <MenuItem checked={sort === "name"} onClick={() => setHomeView({ sort: "name" })}>
+          Name
+        </MenuItem>
+      </MenuSub>
+      <MenuSub label="Icon size" icon="layout-align-bottom">
+        {(["small", "medium", "large"] as const).map((to) => (
+          <MenuItem key={to} checked={size === to} onClick={() => setHomeView({ size: to })}>
+            {to[0].toUpperCase() + to.slice(1)}
+          </MenuItem>
+        ))}
+      </MenuSub>
+    </>
+  );
+}
 function ViewMenu() {
   const view = useHomeView();
   const { sort, size } = view;
@@ -182,29 +214,7 @@ function ViewMenu() {
       </Tooltip>
       {anchor && (
         <Menu label="View" anchor={anchor} align="end" width={200} className="header-menu" onClose={() => setAnchor(null)}>
-          <MenuSub label="Show as" icon="grid-view">
-            {SHOWS.map((s) => (
-              // Home's own: the other views are icons always.
-              <MenuItem key={s.value} icon={s.icon} checked={view.show === s.value} onClick={() => setHomeView({ show: s.value, sets: [] })}>
-                {s.label}
-              </MenuItem>
-            ))}
-          </MenuSub>
-          <MenuSub label="Sort by" icon="layout-align-left">
-            <MenuItem checked={sort === "manual"} onClick={() => setHomeView({ sort: "manual" })}>
-              Your order
-            </MenuItem>
-            <MenuItem checked={sort === "name"} onClick={() => setHomeView({ sort: "name" })}>
-              Name
-            </MenuItem>
-          </MenuSub>
-          <MenuSub label="Icon size" icon="layout-align-bottom">
-            {(["small", "medium", "large"] as const).map((to) => (
-              <MenuItem key={to} checked={size === to} onClick={() => setHomeView({ size: to })}>
-                {to[0].toUpperCase() + to.slice(1)}
-              </MenuItem>
-            ))}
-          </MenuSub>
+          <ViewRows />
           <MenuSeparator />
           <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ show: "grid", sort: "manual", size: "medium" })}>
             Clear filters

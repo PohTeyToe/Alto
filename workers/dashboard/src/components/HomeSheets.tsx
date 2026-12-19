@@ -165,7 +165,8 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
 /**
  * Apps as cards, in the App Store, each drawn as a chat's Settings item is (SettingsCard.tsx) with a border for its
  * ground: the 36px icon, the name, one line under it, and a button: Open once it is added, Add until then. The card
- * itself shows the app's details where an item has them. Two columns where there is room.
+ * itself shows the app's details where an item has them. Two columns where there is room. Home's own list is the same
+ * rows in one card (styles.css .home-column): the icon, the name over what the app is, and at the row's end its menu.
  */
 export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: string }) {
   const longPress = useLongPress();
@@ -189,6 +190,21 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
           {a.added !== undefined && (
             <button type="button" className="button secondary" aria-label={`${a.added ? "Open" : "Add"} ${a.name}`} onClick={a.open}>
               {a.added ? "Open" : "Add"}
+            </button>
+          )}
+          {/* Home's rows: what a right-click opens, for a finger and for who doesn't know to right-click. */}
+          {a.menu && (
+            <button
+              type="button"
+              className="app-row-more"
+              aria-label={`${a.name}: more`}
+              aria-haspopup="menu"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                a.menu!(r.left, r.bottom + 4);
+              }}
+            >
+              <Icon name="more-horizontal" size={16} />
             </button>
           )}
         </li>

@@ -11,7 +11,8 @@ import {
   useLongPress,
   type AppsItem,
 } from "../components/HomeSheets";
-import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
+import { ViewRows } from "../components/HeaderMenus";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { SelectBar } from "../components/SelectBar";
@@ -54,7 +55,8 @@ import { toggleChat } from "../components/Sidebar";
 import { Tips, type TipShows } from "../components/Tips";
 
 /** A menu at a point: Add's, from the ground; an app's, from its icon. */
-type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "starter"; id: string; name: string; x: number; y: number } | { kind: "app"; appId: string; x: number; y: number };
+/** The menu a right-click or a long press opens: Add's on the ground, or an icon's, by its key. */
+type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "icon"; key: string; x: number; y: number };
 
 type Sheet =
   | { kind: "info"; appId: string }
@@ -144,7 +146,7 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
  * Agents (agent sessions, signed in) starts among Home's; the Files app is the library's (TUCKED); Developer and
  * Settings have no icon here. A drag moves any other icon among the others, into the dock or
  * out of it, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or a long press on the ground opens
- * Add's menu; on an app, the app's.
+ * Add's menu; on an icon, the icon's, or with several picked and it one of them, theirs.
  */
 export function Dashboard() {
   const [apps, setApps] = useState<Map<string, AppSummary> | null>(null);
@@ -390,7 +392,7 @@ export function Dashboard() {
     unpress: () => unpress(a.id),
     hover: () => hover(a.id, () => findOpen(a.id)),
     unhover: () => unhover(a.id),
-    menu: (x, y) => setMenu({ kind: "app", appId: a.id, x, y }),
+    description: a.description,
   });
 
   // The Files app is one of the shell's own icons, not one of the apps: the one here, or for the App Store's members
@@ -423,7 +425,7 @@ export function Dashboard() {
   const first = apps && (account === "signed-out" || account === "unavailable") ? starters().filter((e) => !shown.some((a) => a.bundleId === e.id)) : [];
   for (const e of first) {
     notHere.set(STARTER + e.id, e);
-    icons.set(STARTER + e.id, { key: STARTER + e.id, name: e.name, icon: e.icon, appKey: e.id, open: () => openFromStore(e), menu: (x, y) => setMenu({ kind: "starter", id: e.id, name: e.name, x, y }) });
+    icons.set(STARTER + e.id, { key: STARTER + e.id, name: e.name, icon: e.icon, appKey: e.id, description: e.description, open: () => openFromStore(e) });
   }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
@@ -475,18 +477,17 @@ export function Dashboard() {
     setSaved((was) => ({ ...was, ...home }));
     void setHomeLayout(home).catch(fail);
   };
-  /** Puts the picked apps in the dock, after what is in it, or takes them out of it, to the end of the grid. */
-  const dockPicked = (into: boolean) => {
-    const next: HomeLayout = { grid: layout.grid.filter((id) => !selected.includes(id)), dock: layout.dock.filter((id) => !selected.includes(id)) };
-    next[into ? "dock" : "grid"].push(...selected);
+  /** Puts icons (the picked ones, or one's menu's) in the dock, after what is in it, or takes them out of it, to the end of the grid. */
+  const dockIcons = (ids: string[], into: boolean) => {
+    const next: HomeLayout = { grid: layout.grid.filter((id) => !ids.includes(id)), dock: layout.dock.filter((id) => !ids.includes(id)) };
+    next[into ? "dock" : "grid"].push(...ids);
     saveLayout(next);
   };
   /**
-   * Takes the picked icons off Home, as aiellie.apps' Apps does (apps/apps/src/chosen.tsx every.hide): the library has
-   * them, and a toast says so with the way back. Or puts them back on it.
+   * Takes icons (the picked ones, or one's menu's) off Home, as aiellie.apps' Apps does (apps/apps/src/chosen.tsx
+   * every.hide): the library has them, and a toast says so with the way back. Or puts them back on it.
    */
-  const hidePicked = (hide: boolean) => {
-    const ids = selected;
+  const hideIcons = (ids: string[], hide: boolean) => {
     const count = ids.length === 1 ? "1 app" : `${ids.length} apps`;
     setOff(ids, hide);
     if (hide && !showLibrary) setPicked([]);
@@ -504,7 +505,7 @@ export function Dashboard() {
     keys.flatMap((k) => {
       if (!icons.has(k)) return [];
       const choose = pickable.current.includes(k) ? () => setPicked((was) => (was.includes(k) ? was.filter((id) => id !== k) : [...was, k])) : undefined;
-      return [{ ...icons.get(k)!, selected: selected.includes(k), running: running.has(icons.get(k)!.appKey), choose }];
+      return [{ ...icons.get(k)!, selected: selected.includes(k), running: running.has(icons.get(k)!.appKey), choose, menu: (x: number, y: number) => setMenu({ kind: "icon", key: k, x, y }) }];
     });
   const notOnHome = [...(showLibrary ? iconsAt(tucked) : []), ...inStore];
   /** What the tips' top tip has Home put up (components/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
@@ -519,7 +520,7 @@ export function Dashboard() {
     layout,
     dockMax: DOCK_MAX,
     picked: selected,
-    onLift: (key, x, y) => icons.get(key)?.menu?.(x, y),
+    onLift: (key, x, y) => setMenu({ kind: "icon", key, x, y }),
     onDragStart: (ids) => {
       setMenu(null);
       setDragging(true);
@@ -540,7 +541,17 @@ export function Dashboard() {
     },
   });
 
-  const menuApp = menu?.kind === "app" ? apps?.get(menu.appId) : undefined;
+  // The icon whose menu is open: the app it is when it is one here, and whether the menu is for all the picked ones
+  // (it is one of several), as aiellie.apps' Apps has it (apps/apps/src/menu.tsx).
+  const menuKey = menu?.kind === "icon" && icons.has(menu.key) ? menu.key : undefined;
+  const menuIcon = menuKey ? icons.get(menuKey) : undefined;
+  const menuApp = menuKey ? apps?.get(menuKey) : undefined;
+  const menuSeveral = !!menuKey && selected.length > 1 && selected.includes(menuKey);
+  const menuOff = !!menuKey && off.includes(menuKey);
+  const menuInDock = !!menuKey && layout.dock.includes(menuKey);
+  /** Whether the icon is one of Home's own layout, which the dock takes and gives back; and whether the dock has room for it. */
+  const menuPlaced = !!menuKey && (menuInDock || layout.grid.includes(menuKey));
+  const menuDockRoom = menuInDock || layout.dock.length < DOCK_MAX;
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
   const ground = useLongPress();
   const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-tabs, .goo, .ask-ai, .home-invited, .select-bar");
@@ -665,12 +676,12 @@ export function Dashboard() {
           </span>
           <span className="select-line" />
           {!pickedOff && (pickedInDock || dockTakes) && (
-            <button type="button" className="select-act" aria-label={pickedInDock ? "Remove from Dock" : "Add to Dock"} onClick={() => dockPicked(!pickedInDock)}>
+            <button type="button" className="select-act" aria-label={pickedInDock ? "Remove from Dock" : "Add to Dock"} onClick={() => dockIcons(selected, !pickedInDock)}>
               <Icon name="pin" />
               <span>{pickedInDock ? "Remove from Dock" : "Add to Dock"}</span>
             </button>
           )}
-          <button type="button" className="select-act" aria-label={pickedOff ? "Add to Home" : "Hide from Home"} onClick={() => hidePicked(!pickedOff)}>
+          <button type="button" className="select-act" aria-label={pickedOff ? "Add to Home" : "Hide from Home"} onClick={() => hideIcons(selected, !pickedOff)}>
             <Icon name={pickedOff ? "view" : "view-off"} />
             <span>{pickedOff ? "Add to Home" : "Hide from Home"}</span>
           </button>
@@ -701,35 +712,81 @@ export function Dashboard() {
         <Menu label="Add" x={menu.x} y={menu.y} onClose={closeMenu}>
           <MenuItem icon="add-01" onClick={add.create}>Create…</MenuItem>
           <MenuItem icon="git-branch" onClick={add.withAgents}>Build with agents</MenuItem>
-          <MenuSeparator />
           <MenuItem icon="file-01" onClick={add.fromFile}>App file…</MenuItem>
           <MenuItem icon="link-01" onClick={add.fromUrl}>Open by URL…</MenuItem>
-        </Menu>
-      )}
-      {menu?.kind === "starter" && (
-        <Menu label={menu.name} x={menu.x} y={menu.y} onClose={closeMenu}>
-          <MenuItem icon="delete-02" danger onClick={() => setOff([STARTER + menu.id], true)}>Remove</MenuItem>
-        </Menu>
-      )}
-      {menuApp && (
-        <Menu label={menuApp.name} x={menu!.x} y={menu!.y} onClose={closeMenu}>
-          <MenuItem icon="add-01" onClick={() => void makeNew(menuApp.id).catch(fail)}>New</MenuItem>
-          <MenuItem icon="information-circle" onClick={() => setSheet({ kind: "info", appId: menuApp.id })}>App info</MenuItem>
-          {!menuApp.remote && (
-            <MenuItem
-              icon="download-01"
-              onClick={() => void downloadApp(menuApp.id).catch((e: Error) => setError({ title: `Could not save ${menuApp.name}`, detail: e.message }))}
-            >
-              Download
-            </MenuItem>
-          )}
-          {!forkRefusal(menuApp) && (
-            <MenuItem icon="git-fork" onClick={() => void fork.start(menuApp).catch(fail)}>
-              Fork…
-            </MenuItem>
-          )}
+          {/* Then what a click on the ground can't say: every app picked, or none, and how they are shown. */}
           <MenuSeparator />
-          <MenuItem icon="delete-02" danger onClick={() => void confirmRemoveApps([menuApp]).catch(fail)}>Remove</MenuItem>
+          <MenuItem icon="cursor-02" disabled={!pickable.current.length} onClick={() => setPicked(pickable.current)}>Select all</MenuItem>
+          {selected.length > 0 && <MenuItem icon="cancel-01" onClick={() => setPicked([])}>Deselect</MenuItem>}
+          <MenuSeparator />
+          <ViewRows />
+        </Menu>
+      )}
+      {/* On one of several picked icons: what the bar beside them does, for them all. */}
+      {menuKey && menuSeveral && (
+        <Menu label={`${selected.length} selected`} x={menu!.x} y={menu!.y} onClose={closeMenu}>
+          <MenuLabel>{selected.length} selected</MenuLabel>
+          <MenuItem icon="arrow-up-right-01" onClick={() => void openPicked(selected).catch(fail)}>Open</MenuItem>
+          {!pickedOff && (pickedInDock || dockTakes) && (
+            <MenuItem icon="pin" onClick={() => dockIcons(selected, !pickedInDock)}>{pickedInDock ? "Remove from Dock" : "Add to Dock"}</MenuItem>
+          )}
+          <MenuItem icon={pickedOff ? "view" : "view-off"} onClick={() => hideIcons(selected, !pickedOff)}>{pickedOff ? "Add to Home" : "Hide from Home"}</MenuItem>
+          <MenuItem icon="cancel-01" onClick={() => setPicked([])}>Deselect</MenuItem>
+          {removable && (
+            <>
+              <MenuSeparator />
+              <MenuItem icon="delete-02" danger onClick={() => void removePicked(selected).catch(fail)}>Remove</MenuItem>
+            </>
+          )}
+        </Menu>
+      )}
+      {/* On one icon, whatever it is: open it; where it stands (the dock, Home, among the picked); what an app here
+          can do besides; and last, apart, Remove. One that isn't here until its first open (one Home starts with,
+          one of the store's in the dock) has all but what takes the app itself. Trash only opens. */}
+      {menuKey && menuIcon && !menuSeveral && (
+        <Menu label={menuIcon.name} x={menu!.x} y={menu!.y} onClose={closeMenu}>
+          <MenuItem icon="arrow-up-right-01" onClick={menuIcon.open}>Open</MenuItem>
+          {menuApp && <MenuItem icon="add-01" onClick={() => void makeNew(menuApp.id).catch(fail)}>New file</MenuItem>}
+          {menuKey !== "trash" && (
+            <>
+              <MenuSeparator />
+              {menuApp && <MenuItem icon="information-circle" onClick={() => setSheet({ kind: "info", appId: menuApp.id })}>App info</MenuItem>}
+              {menuPlaced && menuDockRoom && (
+                <MenuItem icon="pin" onClick={() => dockIcons([menuKey], !menuInDock)}>{menuInDock ? "Remove from Dock" : "Add to Dock"}</MenuItem>
+              )}
+              {/* One Home starts with keeps nothing: off Home it is removed, which is its Remove below. */}
+              {!TUCKED.has(menuKey) && (menuOff || !menuKey.startsWith(STARTER)) && (
+                <MenuItem icon={menuOff ? "view" : "view-off"} onClick={() => hideIcons([menuKey], !menuOff)}>{menuOff ? "Add to Home" : "Hide from Home"}</MenuItem>
+              )}
+              {pickable.current.includes(menuKey) && (
+                <MenuItem icon={selected.includes(menuKey) ? "cancel-01" : "cursor-02"} onClick={() => setPicked((was) => (was.includes(menuKey) ? was.filter((id) => id !== menuKey) : [...was, menuKey]))}>
+                  {selected.includes(menuKey) ? "Deselect" : "Select"}
+                </MenuItem>
+              )}
+              {menuApp && (!menuApp.remote || !forkRefusal(menuApp)) && <MenuSeparator />}
+              {menuApp && !menuApp.remote && (
+                <MenuItem
+                  icon="download-01"
+                  onClick={() => void downloadApp(menuApp.id).catch((e: Error) => setError({ title: `Could not save ${menuApp.name}`, detail: e.message }))}
+                >
+                  Download
+                </MenuItem>
+              )}
+              {menuApp && !forkRefusal(menuApp) && (
+                <MenuItem icon="git-fork" onClick={() => void fork.start(menuApp).catch(fail)}>
+                  Fork…
+                </MenuItem>
+              )}
+              {(menuApp || (menuKey.startsWith(STARTER) && !menuOff)) && (
+                <>
+                  <MenuSeparator />
+                  <MenuItem icon="delete-02" danger onClick={() => (menuApp ? void confirmRemoveApps([menuApp]).catch(fail) : setOff([menuKey], true))}>
+                    Remove
+                  </MenuItem>
+                </>
+              )}
+            </>
+          )}
         </Menu>
       )}
       {infoApp && (

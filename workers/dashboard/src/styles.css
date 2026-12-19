@@ -6866,25 +6866,24 @@ button.file-row-open {
   }
 }
 /* Home's apps as a list (the header's View menu), as aiellie.apps' Apps has it (apps/apps/src/app.css .column,
-   .apps-list): in a column down the middle, as rows in a card. */
+   .apps-list): in a column down the middle, as rows in one card. A row is the app's icon, its name over what it is in
+   one muted line, and at its end the button that opens its menu (HomeSheets.tsx AppList), there under the pointer or
+   the keyboard, and always where there is no pointer to hover with. */
 .home-column {
-  --icon: 64px;
-  --row: 40px;
+  --row: 36px;
   width: 100%;
-  max-width: 720px;
+  max-width: 640px;
   margin: 0 auto;
 }
 .home[data-size="small"] .home-column {
-  --icon: 48px;
   --row: 28px;
 }
 .home[data-size="large"] .home-column {
-  --icon: 88px;
-  --row: 52px;
+  --row: 48px;
 }
 .home-column .app-list {
   grid-template-columns: 1fr;
-  gap: 0;
+  gap: 2px;
   margin: 0;
   padding: 6px;
   border-radius: 16px;
@@ -6895,15 +6894,67 @@ button.file-row-open {
 .home-column .app-list:empty {
   display: none;
 }
+/* The card's 16 less its 6 is a row's 10. */
 .home-column .app-list > .app-row {
+  gap: 0;
   min-height: 0;
-  padding: 0;
+  padding: 0 6px 0 0;
   border: none;
   border-radius: 10px;
 }
+.home-column .app-list > .app-row:is(:hover, :focus-within) {
+  background: var(--kit-hover);
+}
+/* Picked: as the grid's icons are (.home-grid > li.is-selected). */
+.home-column .app-list > .app-row.is-selected {
+  background: color-mix(in srgb, var(--kit-blue) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kit-blue) 30%, transparent);
+}
 .home-column .app-list .app-row-open {
   --icon: var(--row);
-  padding: 8px 12px 8px 8px;
+  gap: 12px;
+  padding: 6px 8px 6px 6px;
+}
+.home-column .app-list .app-row-open:focus-visible {
+  outline: none;
+}
+.home-column .app-row-title {
+  font-size: 13px;
+  line-height: 18px;
+}
+.home-column .app-row-desc {
+  font-size: 12px;
+  line-height: 16px;
+}
+.app-row-more {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    opacity 80ms ease-out,
+    background-color 80ms ease-out;
+}
+.app-row:is(:hover, :focus-within) > .app-row-more {
+  opacity: 1;
+}
+.app-row-more:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--kit-press);
+  color: var(--fg);
+}
+@media (hover: none) {
+  .app-row-more {
+    opacity: 1;
+  }
 }
 /* With no icons it takes no room, so what Home says instead is in the middle. */
 .home-grid:empty {
