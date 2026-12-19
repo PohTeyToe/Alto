@@ -201,9 +201,9 @@ function Page() {
 }
 
 /**
- * The file Alto opened the app on, or the person's home file; signed out, a board kept in this browser. Alto moves a
- * file on this device to the person's host as soon as one takes it (the manifest's alto.movesIn), and what this
- * browser kept for it moves into the file then.
+ * The file Alto opened the app on, or the person's home file; signed out, or a file no host has taken yet, a board kept
+ * in this browser. Alto moves a file on this device to the person's host as soon as one takes it (the manifest's
+ * alto.movesIn), and what this browser kept for it moves into the file then.
  */
 async function start(): Promise<Shown> {
   const signedOut = (e: unknown) => e instanceof CloudError && e.code === "signed-out";
@@ -211,7 +211,8 @@ async function start(): Promise<Shown> {
   const moveIn: string[] = [];
   try {
     const file = await alto.liveFile();
-    // A file on this device has no LiveWorker behind it yet: its board stays in this browser until it does.
+    // A file on this device has no LiveWorker behind it yet: its board stays in this browser until it does. Signed in
+    // too, while no host can take it.
     if (file && !file.actor) return { local: localKey(file.id) };
     id = file?.actor ?? (await alto.files.open({ kind: "Canvas" }))?.ids[0];
     if (file) moveIn.push(localKey(file.id));
