@@ -196,18 +196,17 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
           )}
           {/* Home's rows: what a right-click opens, for a finger and for who doesn't know to right-click. */}
           {a.menu && (
-            <button
-              type="button"
+            <IconButton
+              size="sm"
+              icon="more-horizontal"
               className="app-row-more"
-              aria-label={`${a.name}: more`}
+              label={`${a.name}: more`}
               aria-haspopup="menu"
               onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 a.menu!(r.left, r.bottom + 4);
               }}
-            >
-              <Icon name="more-horizontal" size={16} />
-            </button>
+            />
           )}
         </li>
       ))}

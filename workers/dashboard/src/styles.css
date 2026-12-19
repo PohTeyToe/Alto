@@ -6926,33 +6926,20 @@ button.file-row-open {
   font-size: 12px;
   line-height: 16px;
 }
-.app-row-more {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: none;
-  color: var(--muted);
+/* Home's rows' menu button (HomeSheets.tsx AppList), the shell's IconButton: shown while the row is pointed at or has
+   the focus, and always where nothing points. */
+button.app-row-more {
   opacity: 0;
-  cursor: pointer;
   transition:
     opacity 80ms ease-out,
-    background-color 80ms ease-out;
+    background-color 150ms ease-in-out,
+    color 150ms ease-in-out;
 }
 .app-row:is(:hover, :focus-within) > .app-row-more {
   opacity: 1;
 }
-.app-row-more:is(:hover, :focus-visible) {
-  outline: none;
-  background: var(--kit-press);
-  color: var(--fg);
-}
 @media (hover: none) {
-  .app-row-more {
+  button.app-row-more {
     opacity: 1;
   }
 }
