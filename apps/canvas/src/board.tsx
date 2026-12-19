@@ -3,7 +3,7 @@
 // gesture becomes commands only when it is let go, as one step of undo (ops.ts). The bar, the tools, what is over the
 // selection and the settings are their own files, and get what they need from here.
 import { Add01Icon, CanvasIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
-import { Confirm, Icon, IconButton, Item as Row, Line, Menu, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
+import { Confirm, Icon, IconButton, Item as Row, Line, Menu, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { MAX_ITEMS, MAX_POINTS, type Item, type Kind, type LineItem, type Patch, type PenItem, type Settings, type Shape, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
@@ -76,7 +76,7 @@ function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) =
   return useCallback((...args: A) => latest.current(...args), []);
 }
 
-export function Board({ state, send, canEdit, connection, pictures, keepPicture, onShare }: {
+export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, onShare }: {
   state: State;
   send: Send;
   canEdit: boolean;
@@ -84,6 +84,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   pictures: Pictures;
   /** Keeps a picture's data on the board, under a new name; `pictures` answers it from then on. */
   keepPicture: (id: string, data: string) => Promise<unknown>;
+  /** The most characters a picture's data may be, where the board takes less than a file's does (link.ts). */
+  pictureMax?: number;
+  /** How many have the board open by its link, this page among them: said in the bar once there are others. */
+  here?: number;
   /** Opens Alto's Share sheet for the board. */
   onShare: () => Promise<unknown>;
 }) {
@@ -155,7 +159,12 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       setTick((n) => n + 1);
     }
     for (const id of [...(op.add ?? []), ...(op.change ?? [])].map((i) => i.id)) touched.current.add(id);
-    sendOp(op).catch((e: unknown) => flash(errorText(e)));
+    sendOp(op).catch((e: unknown) => {
+      // Refused: what the gesture left over the board goes, so nothing that isn't on it stays drawn.
+      setDraft(undefined);
+      setPreview(undefined);
+      flash(errorText(e));
+    });
   }
   function undo(back: boolean) {
     const step = (back ? steps : undone).current.pop();
@@ -678,7 +687,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     let n = 0;
     for (const file of files) {
       try {
-        const picture = await pictureOf(file);
+        const picture = await pictureOf(file, pictureMax);
         const id = newId();
         await keepPicture(id, picture.data);
         const k = Math.min(1, 480 / picture.w, 480 / picture.h);
@@ -826,6 +835,14 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           {!canEdit && (
             <p className="pill is-words">
               <span>View only</span>
+            </p>
+          )}
+          {/* Others on the board by its link, now: a count, since a link's people have no names. */}
+          {!!here && here > 1 && (
+            <p className="pill is-words" role="status">
+              <span>
+                <NumberPop value={here} /> here
+              </span>
             </p>
           )}
           {!narrow && (

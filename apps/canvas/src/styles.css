@@ -455,3 +455,8 @@
 .cv-dot:disabled > span {
   opacity: 0.3;
 }
+/* What went wrong making a link (share.tsx), in the dialog it happened in. */
+.cv-problem {
+  margin: 0;
+  color: var(--danger-ink);
+}

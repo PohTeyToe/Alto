@@ -1,5 +1,6 @@
 // A picture on its way to the board: a file a person dropped, pasted or chose, made small enough to send (a request
-// carries 1 MB at most, board.ts MAX_IMAGE_CHARS), with the size it is shown at.
+// carries 1 MB at most, board.ts MAX_IMAGE_CHARS; a board shared by a link takes much less, link.ts), with the size
+// it is shown at.
 import { MAX_IMAGE_CHARS } from "../backend/src/board";
 
 export type Picture = { data: string; w: number; h: number };
@@ -17,8 +18,8 @@ const read = (file: Blob) =>
     reader.readAsDataURL(file);
   });
 
-/** The picture in `file`, as data the board takes: as it is when it fits, else drawn smaller until it does. */
-export async function pictureOf(file: Blob): Promise<Picture> {
+/** The picture in `file`, as data the board takes, at most `max` characters: as it is when it fits, else drawn smaller until it does. */
+export async function pictureOf(file: Blob, max = MAX_IMAGE_CHARS): Promise<Picture> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -27,7 +28,7 @@ export async function pictureOf(file: Blob): Promise<Picture> {
     const { naturalWidth: w, naturalHeight: h } = img;
     if (KEPT.test(file.type)) {
       const data = await read(file);
-      if (data.length <= MAX_IMAGE_CHARS) return { data, w, h };
+      if (data.length <= max) return { data, w, h };
     }
     for (let longest = Math.min(LONGEST, Math.max(w, h)); longest >= 64; longest = Math.round(longest * 0.75)) {
       const k = longest / Math.max(w, h);
@@ -38,7 +39,7 @@ export async function pictureOf(file: Blob): Promise<Picture> {
       // WebP keeps what is see-through. A browser that can't write it answers another kind, and the picture goes as a JPEG.
       for (const type of ["image/webp", "image/jpeg"]) {
         const data = canvas.toDataURL(type, 0.86);
-        if (data.startsWith(`data:${type}`) && data.length <= MAX_IMAGE_CHARS) return { data, w, h };
+        if (data.startsWith(`data:${type}`) && data.length <= max) return { data, w, h };
       }
     }
     throw new Error("That picture is too large for a board.");

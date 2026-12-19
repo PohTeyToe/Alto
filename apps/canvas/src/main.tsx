@@ -2,21 +2,24 @@
 // is the file's: its state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport,
 // and an agent's item shows the moment it is added. Signed out, or on a file still on this device, it is a board in
 // this browser, which is only a cache (Safari wipes it at every quit): it moves into the file the first time the
-// person's own opens here. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the board is the
+// person's own opens here. Shared from there, it is a link's board (link.ts): in the cloud with no owner, live for
+// everyone who has the link, with no account. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the board is the
 // ground, and the bar, the tools and the settings float over it.
 import "./styles.css";
 import { CanvasIcon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type Item, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
+import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, textOf, type Linked } from "./link";
 import { batches } from "./ops";
+import { ShareByLink } from "./share";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 /** A board in this browser has no connection to lose. */
@@ -141,13 +144,18 @@ async function moveKept(keys: string[], send: Send) {
   }
 }
 
+/** Too much for a link: what it holds, and the two ways on. */
+const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures or drawing off it, or sign in to share it from your account.";
+
 /**
- * A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Its Share is
- * Alto's sheet all the same, which says what sharing it takes: an account, where the board then moves (moveKept).
+ * A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Its Share makes
+ * it a link anyone can open with no account (ShareByLink): the board goes to the cloud as that link's text, this page
+ * goes on as one of the link's (`onLinked`, LinkBoard), and what this browser kept of it goes, since the link has it.
  */
-function LocalBoard({ storage }: { storage: string }) {
+function LocalBoard({ storage, onLinked }: { storage: string; onLinked: (live: LiveText) => void }) {
   const [state, setState] = useState<State>(() => kept(storage) ?? { items: [], settings: DEFAULTS });
   const memory = useRef(new Map<string, string>());
+  const [sharing, setSharing] = useState(false);
   const [send] = useState<Send>(() => {
     const run = (command: Statewire.Command<Commands>) =>
       setState((s) => {
@@ -178,18 +186,132 @@ function LocalBoard({ storage }: { storage: string }) {
       },
     };
   });
-  const pictures = useCallback(async (id: string) => memory.current.get(id) ?? localStorage.getItem(pictureKey(storage, id)), [storage]);
-  return <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} onShare={() => alto.share()} />;
+  const picture = (id: string) => memory.current.get(id) ?? localStorage.getItem(pictureKey(storage, id));
+  const pictures = useCallback(async (id: string) => picture(id), [storage]);
+  async function link() {
+    const now = Date.now();
+    const images = Object.fromEntries(state.items.flatMap((item) => (item.kind === "image" && picture(item.image) ? [[item.image, picture(item.image)!]] : [])));
+    const text = textOf({ items: state.items, settings: state.settings, settingsAt: now, at: Object.fromEntries(state.items.map((item) => [item.id, now])), gone: {}, images });
+    if (text.length > LINK_CHARS) throw new Error(TOO_BIG);
+    await alto.shareFile(text);
+    const live = await alto.liveText();
+    if (!live) throw new Error("The link was made, but this page couldn't join it. Open the board again.");
+    for (const name of Object.keys(localStorage)) if (name === storage || name.startsWith(`${storage}/image/`)) localStorage.removeItem(name);
+    onLinked(live);
+  }
+  return (
+    <>
+      {/* Its pictures are kept as small as a link's, so the board can become one. */}
+      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} onShare={async () => setSharing(true)} />
+      <ShareByLink open={sharing} onOpenChange={setSharing} onCreate={link} onPeople={() => (setSharing(false), void alto.share().catch(() => {}))} />
+    </>
+  );
 }
 
-type Shown = { worker?: LiveWorker; local?: string; problem?: string; moveIn?: string[] };
+/**
+ * A board shared by a link (link.ts): its text is in the cloud with no owner, and everyone who has the link, signed in
+ * or not, is on it now. Every change here is written to it a moment later, whole; what others write is merged with
+ * what is here, item by item, and written back when this page had more. `sharing`: the link was just made here, and
+ * its dialog is open to copy it.
+ */
+function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: boolean }) {
+  const [board, setBoard] = useState<Linked>();
+  /** The board as it is now, for what runs between two draws. */
+  const now = useRef<Linked>(EMPTY);
+  const [here, setHere] = useState(live.status.state === "live" ? live.status.peers : 1);
+  const [connection, setConnection] = useState<Connection>(HERE);
+  const [sharing, setSharing] = useState(made);
+  const writing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const put = (next: Linked) => {
+    now.current = next;
+    setBoard(next);
+  };
+  /** Writes the board to the link soon: a drag's worth of changes is one write. */
+  const write = () => {
+    clearTimeout(writing.current);
+    writing.current = setTimeout(() => {
+      writing.current = undefined;
+      live.save(textOf(now.current));
+    }, 120);
+  };
+  useEffect(() => {
+    let dead = false;
+    void live.loaded().then((text) => !dead && put(merge(now.current, parse(text))));
+    const offChange = live.onChange((text) => {
+      const theirs = parse(text);
+      const both = merge(now.current, theirs);
+      put(both);
+      // What is here and wasn't in what came goes back, so everyone ends on the same board.
+      if (textOf(both) !== textOf(theirs)) write();
+    });
+    const offStatus = live.onStatus((s) => {
+      if (s.state === "live") setHere(s.peers);
+      setConnection(s.state === "offline" || s.state === "error" ? { reconnect: () => {}, degraded: true, status: "retrying", message: s.message } : HERE);
+    });
+    // A page that is going writes what it has at once.
+    const leave = () => {
+      if (!writing.current) return;
+      clearTimeout(writing.current);
+      live.save(textOf(now.current));
+    };
+    addEventListener("pagehide", leave);
+    return () => {
+      dead = true;
+      offChange();
+      offStatus();
+      removeEventListener("pagehide", leave);
+    };
+  }, [live]);
+  const [send] = useState<Send>(() => {
+    const run = (command: Statewire.Command<Commands>) => {
+      const was = now.current;
+      const t = Date.now();
+      const named = new Set(command.method === "change" ? command.params[0].map((p) => p.id) : []);
+      const next: State = { items: was.items.map((item) => (named.has(item.id) ? { ...item } : item)), settings: { ...was.settings } };
+      fold(next, command);
+      // When each item this touched was changed, and what it removed, for the merge (link.ts).
+      const there = new Set(was.items.map((item) => item.id));
+      const at = { ...was.at };
+      const gone = { ...was.gone };
+      if (command.method === "add") for (const item of next.items) if (!there.has(item.id)) (at[item.id] = t), delete gone[item.id];
+      if (command.method === "change") for (const id of named) if (there.has(id)) at[id] = t;
+      if (command.method === "remove") for (const id of command.params[0]) if (there.has(id)) (gone[id] = t), delete at[id];
+      const made: Linked = { ...was, items: next.items, settings: next.settings, settingsAt: command.method === "settings" ? t : was.settingsAt, at, gone };
+      if (command.method !== "remove" && textOf(made).length > LINK_CHARS) throw new Error(TOO_BIG);
+      put(made);
+      write();
+    };
+    const command = (method: string, ...params: unknown[]) => run({ method, params } as unknown as Statewire.Command<Commands>);
+    return {
+      add: async (items) => command("add", items),
+      change: async (changes) => command("change", changes),
+      remove: async (ids) => command("remove", ids),
+      settings: async (patch) => command("settings", patch),
+      // Kept here until its item is added: the text holds the pictures its items show.
+      image: async (id, data) => put({ ...now.current, images: { ...now.current.images, [id]: data } }),
+    };
+  });
+  const pictures = useCallback(async (id: string) => now.current.images[id] ?? null, []);
+  const state = useMemo<State | undefined>(() => board && { items: board.items, settings: board.settings }, [board?.items, board?.settings]);
+  if (!state) return <Opening />;
+  return (
+    <>
+      <Board state={state} send={send} canEdit connection={connection} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} here={here} onShare={async () => setSharing(true)} />
+      <ShareByLink open={sharing} onOpenChange={setSharing} url={live.url} onCreate={async () => {}} onPeople={() => (setSharing(false), void alto.share().catch(() => {}))} />
+    </>
+  );
+}
+
+/** `link`: the board is shared by a link; `sharing`: one just made on this page. */
+type Shown = { worker?: LiveWorker; local?: string; link?: LiveText; sharing?: boolean; problem?: string; moveIn?: string[] };
 
 function Page() {
   const [shown, setShown] = useState<Shown>();
   useEffect(() => void start().then(setShown), []);
   if (!shown) return <Opening />;
   if (shown.worker) return <LiveBoard worker={shown.worker} moveIn={shown.moveIn ?? []} />;
-  if (shown.local) return <LocalBoard key={shown.local} storage={shown.local} />;
+  if (shown.link) return <LinkBoard live={shown.link} sharing={shown.sharing} />;
+  if (shown.local) return <LocalBoard key={shown.local} storage={shown.local} onLinked={(link) => setShown({ link, sharing: true })} />;
   return (
     <>
       <div className="alone" role="alert">
@@ -202,11 +324,15 @@ function Page() {
 
 /**
  * The file Alto opened the app on, or the person's home file; signed out, or a file no host has taken yet, a board kept
- * in this browser. Alto moves a file on this device to the person's host as soon as one takes it (the manifest's
+ * in this browser, or the board of the link it is shared by. Alto moves a file on this device to the person's host as soon as one takes it (the manifest's
  * alto.movesIn), and what this browser kept for it moves into the file then.
  */
 async function start(): Promise<Shown> {
   const signedOut = (e: unknown) => e instanceof CloudError && e.code === "signed-out";
+  // A file shared by a link is that link's board, for whoever opens it, signed in or not: asked first, since such a
+  // file has no host behind it and would else pass for one still on this device.
+  const link = await alto.liveText().catch(() => undefined);
+  if (link) return { link };
   let id: string | undefined;
   const moveIn: string[] = [];
   try {
