@@ -19,7 +19,6 @@ import { SelectBar } from "../components/SelectBar";
 import { choosesAll, useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
 import { Icon, IconSwap } from "../components/Icon";
-import { HomeTabs, type HomePage } from "../components/HomeNav";
 import { openApp } from "../lib/files";
 import { getTabInfo, openTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { STARTER, downloadApp, getApp, getHomeLayout, listApps, onAppsChanged, setHomeHidden, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
@@ -139,9 +138,7 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
 /**
  * Home: the person's apps, an icon and a name each, and a dock at the bottom. On a desktop the icons are a grid in
  * rows from the top left, over a dock at the bottom edge whose icons grow under the pointer, with a dot under
- * each one that is open. On a phone it is a phone's home screen: the icons four to a row, over the dock. In the bottom
- * left corner, or on a phone at the left end of the row under the dock, Library and Tips in a bar like the header's (styles.css,
- * components/HomeNav.tsx). The dock starts with DOCKED: the App Store for its members (src/store), and the store's
+ * each one that is open. On a phone it is a phone's home screen: the icons four to a row, over the dock. The dock starts with DOCKED: the App Store for its members (src/store), and the store's
  * Browse and Alto examples; and it ends with Trash, past a line, which no drag moves (it is not in the layout).
  * Agents (agent sessions, signed in) starts among Home's; the Files app is the library's (TUCKED); Developer and
  * Settings have no icon here. A drag moves any other icon among the others, into the dock or
@@ -415,7 +412,7 @@ export function Dashboard() {
   const filesApp = homeApps.find((a) => isFilesApp(a.bundleId));
   // The store's catalog, for the icons Home has of the store's while there is no copy here (Files, and the dock's Browse
   // and Alto examples), and for the header's Store button.
-  // The set Home shows (Library in Home's bar, the header's Store), which takes it over while there is one: the store's only
+  // The set Home shows (the View menu's Library and Store), which takes it over while there is one: the store's only
   // for its members.
   const sets = view.sets.filter((set) => set !== "store" || store);
   const showAs = sets.length ? "sets" : view.show;
@@ -579,7 +576,7 @@ export function Dashboard() {
   const menuDockRoom = menuInDock || layout.dock.length < DOCK_MAX;
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
   const ground = useLongPress();
-  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-tabs, .goo, .ask-ai, .home-invited, .select-bar");
+  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .tips-bar, .goo, .ask-ai, .home-invited, .select-bar");
   const held = ground.handlers((x, y) => setMenu({ kind: "add", x, y }));
   // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but on an icon with a
   // menu of its own (an app's, which takes the key's contextmenu first): under the focused element, or above the dock
@@ -623,13 +620,6 @@ export function Dashboard() {
   }, [sheet]);
 
   const infoApp = sheet?.kind === "info" ? apps?.get(sheet.appId) : undefined;
-  // Home's bar, in the bottom left corner: the library, which shows in Home's place until another press
-  // (lib/home-view.ts), and Home's tips (components/Tips.tsx), a light bulb, lit while they show.
-  const pages: HomePage[] = [
-    { name: "Library", icon: "library", on: showLibrary, turn: () => setHomeView({ sets: showLibrary ? [] : ["library"] }) },
-    { name: "Tips", glyph: <IconSwap name={view.tips ? "idea-01" : "bulb"} />, on: view.tips, turn: () => setHomeView({ tips: !view.tips }) },
-  ];
-
   return (
     <div
       ref={homeRef}
@@ -662,7 +652,7 @@ export function Dashboard() {
           // Home's apps.
           <AppGrid items={iconsAt(layout.grid)} className="home-grid home-swap" drag={drag} listRef={drag.grid} />
         ) : (
-          // With a set on (Library in Home's bar, the header's Store): the library is Home as it is, a drag and all, and
+          // With a set on (the View menu's Library and Store): the library is Home as it is, a drag and all, and
           // after its apps, in the same grid with nothing between them, the dock's apps (which are in the dock too),
           // then what isn't on Home: what Home leaves to the library or the person took off Home. The store's are
           // the store's apps. Only Home's own are the drag's.
@@ -716,14 +706,18 @@ export function Dashboard() {
           <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked([])} />
         </SelectBar>
       )}
-      {/* A tour of how to get around, while the light bulb in Home's bar is lit: a card a tip, beside what it is about. */}
+      {/* A tour of how to get around, while the light bulb in the bottom left corner is lit: a card a tip, beside what it is about. */}
       <Tips on={view.tips} onShows={setTipShows} />
       <div className="dock-area">
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} end={apps ? iconsAt(["trash"]) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
-        {/* Home's bar (Library, Tips) in the bottom left corner and Alto in the right; on a phone, the two ends of a row under the dock. Its face opens the chat, in the shell's sidebar. */}
+        {/* Home's tips (components/Tips.tsx), a light bulb in the bottom left corner, lit while they show, and Alto in the right; on a phone, the two ends of a row under the dock. Alto's face opens the chat, in the shell's sidebar. */}
         <div className="home-bar">
-          <HomeTabs pages={pages} />
+          <div className="float-bar tips-bar">
+            <IconButton label="Tips" tip="Tips" aria-pressed={view.tips} onClick={() => setHomeView({ tips: !view.tips })}>
+              <IconSwap name={view.tips ? "idea-01" : "bulb"} />
+            </IconButton>
+          </div>
           <div className="ask-ai">
             <button type="button" className="ask-ai-trigger" aria-label="Chat with Alto" onClick={toggleChat}>
               <AltoFace size={48} />

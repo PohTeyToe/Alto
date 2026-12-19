@@ -255,7 +255,7 @@ body {
   font-size: 20px;
   line-height: 26px;
 }
-/* On a phone it is as wide as the screen allows, and shorter: the dock, and Home's bar and Alto, are under it. */
+/* On a phone it is as wide as the screen allows, and shorter: the dock, and the light bulb and Alto, are under it. */
 @media (max-width: 760px) {
   .chat-float {
     right: 16px;
@@ -319,17 +319,6 @@ body {
 /* The first bar at the header's end: Create (components/NewApp.tsx). */
 .float-end {
   margin-left: auto;
-}
-/* Home's set (HeaderMenus.tsx ViewSets): the store's button, a picture and a word, the kit's blue while it is on, as
-   the light bulb is (.icon-button[aria-pressed]). */
-@media (min-width: 761px) {
-  .view-sets .bar-button {
-    padding: 0 10px 0 8px;
-  }
-}
-/* On: the light bulb's look (below), and the picture in the button's ink. */
-.view-sets .bar-button[aria-pressed="true"] svg {
-  color: inherit;
 }
 /* Words in a bar's button, as aiellie.apps' bar has them (packages/ui/src/kit/kit.css .pill.is-words): Alto's name by
    its mark, Create, the person's name. A long one is cut short. A phone's bars keep the pictures alone. */
@@ -1130,7 +1119,7 @@ select:disabled {
 
 /* Home (src/pages/Dashboard.tsx). On a desktop: the apps' icons in rows from the top left, and the dock
    at the bottom edge. On a phone, or a window as narrow (760px, Panels.tsx NARROW), a phone's home screen: the icons
-   in rows, in a column 832px wide at most, the dock under them, and Home's bar and Alto in a row under that. */
+   in rows, in a column 832px wide at most, the dock under them, and the light bulb and Alto in a row under that. */
 
 .home {
   /* The whole pane, so a right-click anywhere on the ground opens Add's menu. */
@@ -1164,7 +1153,7 @@ select:disabled {
   pointer-events: none;
 }
 
-/* The dock, with Home's bar and Alto beside it: at the bottom of the pane while Home scrolls behind them. */
+/* The dock, with the tips' light bulb and Alto beside it: at the bottom of the pane while Home scrolls behind them. */
 .dock-area {
   position: sticky;
   bottom: 8px;
@@ -1177,27 +1166,36 @@ select:disabled {
   gap: 12px;
   pointer-events: none;
 }
-/* What is beside the dock (pages/Dashboard.tsx): Home's bar (Library, Tips) and Alto. On a desktop they are in the
-   pane's bottom corners, the bar left and Alto right. */
+/* Beside the dock (pages/Dashboard.tsx): the tips' light bulb, a bar of its own like the header's, and Alto. On a
+   desktop they are in the pane's bottom corners, the bulb left and Alto right, as far in as each other and level. */
 .home-bar {
   display: contents;
+}
+.tips-bar {
+  /* From the dock area's own edges, which are inside the pane's by Home's padding. */
+  position: absolute;
+  left: 4px;
+  bottom: calc(16px + var(--safe-bottom));
+  pointer-events: auto;
 }
 @media (max-width: 760px) {
   .dock-area {
     bottom: 12px;
     padding-top: 32px;
   }
-  /* Under the dock: the bar at the left end, Alto at the right. */
+  /* Under the dock: the bulb at the left end, Alto at the right. */
   .home-bar {
     align-self: stretch;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+  }
+  .tips-bar {
+    position: static;
   }
 }
 
-/* Home's tips (components/Tips.tsx), while the light bulb in Home's bar is lit: a tour, a card a tip, in a pile beside what
+/* Home's tips (components/Tips.tsx), while the light bulb in the bottom left corner is lit: a tour, a card a tip, in a pile beside what
    its top tip is about, which has a ring around it (Tips.tsx places both, over the header too: they are the page's own,
    not Home's). The pile is the kit's CardStack of three (packages/ui/src/kit/motion.css .card-stack): the top card
    straight, one leaning out behind it at each side, the rest under them. The whole pile is one button: a press puts the
@@ -1649,15 +1647,13 @@ select:disabled {
     animation: none !important;
   }
 }
-/* A bar's button that is on (the header's, and Home's own: Library, Tips), and the store's button while its set is (components/HeaderMenus.tsx): the kit's blue
+/* A bar's button that is on (the tips' light bulb, pages/Dashboard.tsx): the kit's blue
    of a control that is on (kit.css .ib[aria-pressed]). */
-.float-bar button.icon-button[aria-pressed="true"]:not(:disabled),
-.view-sets .bar-button[aria-pressed="true"] {
+.float-bar button.icon-button[aria-pressed="true"]:not(:disabled) {
   background: var(--kit-tint);
   color: var(--kit-on-tint);
 }
-.float-bar button.icon-button[aria-pressed="true"]:is(:hover, :focus-visible):not(:disabled),
-.view-sets .bar-button[aria-pressed="true"]:is(:hover, :focus-visible) {
+.float-bar button.icon-button[aria-pressed="true"]:is(:hover, :focus-visible):not(:disabled) {
   background: var(--kit-tint-2);
   color: var(--kit-on-tint);
 }
@@ -1791,21 +1787,6 @@ select:disabled {
   }
 }
 
-/* Home's own bar (components/HomeNav.tsx HomeTabs): Library and Tips, a bar like the header's in the pane's bottom
-   left corner, across from Alto and level with its middle. On a phone it is the left end of the row under the dock
-   (.home-bar, above). */
-.float-bar.home-tabs {
-  /* From the dock area's own edges, which are inside the pane's by Home's padding: as far in as Alto is. */
-  position: absolute;
-  left: 4px;
-  bottom: calc(16px + var(--safe-bottom));
-  pointer-events: auto;
-}
-@media (max-width: 760px) {
-  .float-bar.home-tabs {
-    position: static;
-  }
-}
 /* Home's icons as the library or the store takes Home's place, or gives it back (pages/Dashboard.tsx): they come up into place. */
 .home-swap {
   animation: home-swap 250ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -4975,7 +4956,7 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 /* Alto on Home (pages/Dashboard.tsx): the assistant's face in the pane's bottom right corner, level with the dock.
-   On a phone it is under the dock, at the right end of the row Home's bar starts. It opens the chat, in the shell's sidebar. */
+   On a phone it is under the dock, at the right end of the row the tips' light bulb starts. It opens the chat, in the shell's sidebar. */
 .home .ask-ai {
   right: max(4px, var(--safe-right));
   bottom: 14px;

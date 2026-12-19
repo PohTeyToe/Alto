@@ -137,44 +137,37 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   );
 }
 
-/**
- * The App Store's apps in Home's place (lib/home-view.ts), on Home only and for the store's members: a button in a bar
- * in the header, after Home's own (Layout.tsx), the kit's blue while it is on. Another press puts Home back. In words; a
- * phone's is the picture alone, as its other bars' are. The library and the tips are in Home's bar
- * (components/HomeNav.tsx).
- */
-export function ViewSets() {
-  const { sets } = useHomeView();
-  // The store is for its members: for anyone else it isn't offered, nor shown (pages/Dashboard.tsx).
-  const store = useStoreAccess();
-  const on = sets[0] === "store";
-  if (!store) return null;
-  return (
-    <div className="float-bar view-sets" role="group" aria-label="View">
-      <button type="button" className="bar-button" aria-label="Store" aria-pressed={on} onClick={() => setHomeView({ sets: on ? [] : ["store"] })}>
-        <Icon name="store-01" size={16} />
-        <span className="bar-words">Store</span>
-      </button>
-    </div>
-  );
-}
+const SETS = [
+  { value: "library", label: "Library", icon: "library" },
+  { value: "store", label: "Store", icon: "store-01" },
+] as const;
 
 /**
  * How Home shows its apps (lib/home-view.ts), on Home only, after aiellie.apps' Apps (apps/apps/src/apps.tsx View): one
  * button, a filter, whose menu has a row a setting, each with its choices in a menu beside it: as icons or a list;
- * their order; and their icons' size. While any is other than Home starts with, the button has a dot and the menu ends
- * with Clear filters, which puts them all back. Which set is shown is its button's (ViewSets).
+ * their order; and their icons' size. Before them, Home's sets, a row each, checked while it is on: a press shows the
+ * set in Home's place, and another puts Home back: the library (every app of the person's: Home's, the dock's, and
+ * what they took off Home), and for its members the App Store's apps, one at a time. While any of it is other than
+ * Home starts with, the button has a dot and the menu ends with Clear filters, which puts it all back.
  */
 const SHOWS = [
   { value: "grid", label: "Icons", icon: "grid-view" },
   { value: "list", label: "List", icon: "left-to-right-list-bullet" },
 ] as const;
-/** How Home shows its apps, as a menu's rows, each with its choices in a menu beside it: for the header's View menu, and Home's own on its ground (pages/Dashboard.tsx). */
+/** What Home shows and how, as a menu's rows: its sets, then how its apps show, each with its choices in a menu beside it: for the header's View menu, and Home's own on its ground (pages/Dashboard.tsx). */
 export function ViewRows() {
   const view = useHomeView();
-  const { sort, size } = view;
+  const { sets, sort, size } = view;
+  // The store is for its members: for anyone else it isn't offered, nor shown (pages/Dashboard.tsx).
+  const store = useStoreAccess();
   return (
     <>
+      {SETS.filter((s) => store || s.value !== "store").map((s) => (
+        <MenuItem key={s.value} icon={s.icon} checked={sets[0] === s.value} onClick={() => setHomeView({ sets: sets[0] === s.value ? [] : [s.value] })}>
+          {s.label}
+        </MenuItem>
+      ))}
+      <MenuSeparator />
       <MenuSub label="Show as" icon="grid-view">
         {SHOWS.map((s) => (
           // Home's own: the other views are icons always.
@@ -203,10 +196,10 @@ export function ViewRows() {
 }
 function ViewMenu() {
   const view = useHomeView();
-  const { sort, size } = view;
+  const { sets, sort, size } = view;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   // Other than Home starts with (lib/home-view.ts): what the dot says, and what Clear filters undoes.
-  const changed = view.show !== "grid" || sort !== "manual" || size !== "medium";
+  const changed = sets.length > 0 || view.show !== "grid" || sort !== "manual" || size !== "medium";
   return (
     <div className="float-bar" data-badge={changed ? "" : undefined}>
       <Tooltip side="bottom" trigger={<IconButton label={changed ? "View: filters on" : "View"} icon="filter-horizontal" aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)} />}>
@@ -216,7 +209,7 @@ function ViewMenu() {
         <Menu label="View" anchor={anchor} align="end" width={200} className="header-menu" onClose={() => setAnchor(null)}>
           <ViewRows />
           <MenuSeparator />
-          <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ show: "grid", sort: "manual", size: "medium" })}>
+          <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ sets: [], show: "grid", sort: "manual", size: "medium" })}>
             Clear filters
           </MenuItem>
         </Menu>
