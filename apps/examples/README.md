@@ -105,10 +105,12 @@ bases/               the apps an example's agent starts from: react-vite/ (React
                      --frozen-lockfile"] }: from its committed pnpm-lock.yaml, its package.json naming pnpm); static/
                      has none, as it has nothing to install
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
-  docs/              the Docs pages, after the examples in the sidebar: <nn>-<slug>.md each, then File format, then
-                     each <nn>-<folder>/ as a folder of its own (01-spec/, 02-essays/)
+  docs/              the Concepts pages (selected from the documentation type dropdown): <nn>-<slug>.md each, then
+                     File format, then each <nn>-<folder>/ as a folder of its own (02-essays/)
+  api/               the API Reference pages (selected from the documentation type dropdown): <nn>-<slug>.md and
+                     <nn>-<folder>/ (01-frame-protocol/, verified against code by `pnpm api-coverage`)
   icons/apps/        the app icons a Docs page's ```dock block shows, named for the app (vs-code.png)
-scripts/             build-apps, coverage, shots, trajectory, base
+scripts/             build-apps, coverage, api-coverage, shots, trajectory, base
 tests/               every example in a real embed (Playwright)
 ```
 
@@ -182,6 +184,8 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
   stale. Alto's pre-push hook (`scripts/pre-push.sh`) runs it on every push to main, so a change
   to either package that breaks an example's use of it doesn't land. `pnpm typecheck` (the gallery, then each app and
   host by its own tsconfig.json) is there to run by hand.
+- `pnpm api-coverage` (or `--json`): verifies `gallery/api/` against the live codebase (Frame Protocol wire messages
+  and `/__alto/*` endpoints, plus `> **Sources:**` file citations) and reports coverage across Alto's four API surfaces.
 - `node scripts/shots.ts <dir> <base URL>`: screenshots of every example's App and Code tabs, desktop (Chromium) and
   phone (WebKit).
 

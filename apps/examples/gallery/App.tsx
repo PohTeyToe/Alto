@@ -2,7 +2,7 @@ import { AltoApp } from "@alto-os/host/react";
 import { Component, Fragment, lazy, memo, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Base } from "../scripts/base.ts";
 import { examples, linkHref, type Example, type HostModule, type SourceFile } from "./examples.ts";
-import { DOCS, DOCS_AREA } from "./Docs.tsx";
+import { API_DOCS, CONCEPTS, DOCS, SECTIONS, type DocPage, type DocSection } from "./Docs.tsx";
 import { docPathOf, pathOf, Sidebar } from "./Sidebar.tsx";
 
 // Memoized: switching tabs re-renders the page, and a hidden tab's content must not draw again for it.
@@ -32,10 +32,49 @@ function useRoute(): { slug: string; file?: string } {
 const fileHref = (example: (typeof examples)[number], path: string) =>
   example.codebases.some((c) => c.files.some((f) => f.path === `app/${path}`)) ? `#/${example.slug}/app/${path}` : undefined;
 
+const firstSlugOf = (section: DocSection): string =>
+  section === "concepts" ? (CONCEPTS[0]?.slug ?? "") : section === "api" ? (API_DOCS[0]?.slug ?? "") : examples[0].slug;
+
+function docOptions(pages: readonly DocPage[], label: string) {
+  const top = pages.filter((d) => !d.group);
+  const groups = [...new Set(pages.map((d) => d.group).filter((g): g is string => Boolean(g)))];
+  return (
+    <>
+      {top.length > 0 && (
+        <optgroup label={label}>
+          {top.map((d) => (
+            <option key={d.slug} value={d.slug}>
+              {d.title}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {groups.map((group) => (
+        <optgroup key={group} label={group}>
+          {pages
+            .filter((d) => d.group === group)
+            .map((d) => (
+              <option key={d.slug} value={d.slug}>
+                {d.title}
+              </option>
+            ))}
+        </optgroup>
+      ))}
+    </>
+  );
+}
+
 export function App() {
   const route = useRoute();
   const doc = DOCS.find((d) => d.slug === route.slug);
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
+  const section: DocSection = doc ? doc.section : "examples";
+  const lastSlug = useRef<Partial<Record<DocSection, string>>>({});
+  lastSlug.current[section] = doc ? doc.slug : example.slug;
+  const switchSection = (next: DocSection) => {
+    const slug = lastSlug.current[next] ?? firstSlugOf(next);
+    if (slug) location.hash = `#/${slug}`;
+  };
   const files = example.codebases.flatMap((c) => c.files);
   const current = files.find((f) => f.path === route.file) ?? example.codebases[0].main;
   const open = example.codebases.find((c) => c.files.includes(current))!;
@@ -53,42 +92,61 @@ export function App() {
         <a className="brand" href="#/">
           Alto Documentation
         </a>
-        <select
-          className="picker"
-          aria-label="Example"
-          value={doc ? doc.slug : example.slug}
-          onChange={(e) => (location.hash = `#/${e.target.value}`)}
-        >
-          {[...new Set(examples.map((e) => e.area))].map((area) => (
-            <optgroup key={area} label={area}>
-              {examples
-                .filter((e) => e.area === area)
-                .map((e) => (
-                  <option key={e.slug} value={e.slug}>
-                    {e.title}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-          {[...new Set(DOCS.map((d) => d.group))].map((group) => (
-            <optgroup key={group ?? ""} label={group ? `${DOCS_AREA}: ${group}` : DOCS_AREA}>
-              {DOCS.filter((d) => d.group === group).map((d) => (
-                <option key={d.slug} value={d.slug}>
-                  {d.title}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <div className="top-pickers">
+          <select
+            className="section-picker"
+            aria-label="Documentation type"
+            value={section}
+            onChange={(e) => switchSection(e.target.value as DocSection)}
+          >
+            {SECTIONS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <select
+            className="picker"
+            aria-label="Page"
+            value={doc ? doc.slug : example.slug}
+            onChange={(e) => (location.hash = `#/${e.target.value}`)}
+          >
+            {section === "examples"
+              ? [...new Set(examples.map((e) => e.area))].map((area) => (
+                  <optgroup key={area} label={area}>
+                    {examples
+                      .filter((e) => e.area === area)
+                      .map((e) => (
+                        <option key={e.slug} value={e.slug}>
+                          {e.title}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))
+              : docOptions(section === "concepts" ? CONCEPTS : API_DOCS, section === "concepts" ? "Concepts" : "API Reference")}
+          </select>
+        </div>
       </header>
-      <nav className="side" aria-label="Examples">
+      <nav className="side" aria-label="Documentation">
         <div className="side-inner">
           <div className="side-head">
             <a className="brand" href="#/">
               Alto Documentation
             </a>
+            <select
+              className="section-picker"
+              aria-label="Documentation type"
+              value={section}
+              onChange={(e) => switchSection(e.target.value as DocSection)}
+            >
+              {SECTIONS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
           </div>
-          <Sidebar current={doc ? docPathOf(doc) : pathOf(example)} />
+          <Sidebar key={section} section={section} current={doc ? docPathOf(doc) : pathOf(example)} />
         </div>
       </nav>
       {doc ? (

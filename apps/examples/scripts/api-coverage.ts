@@ -1,0 +1,272 @@
+// Verifies Alto's API Reference (gallery/api/) against the codebase and reports coverage across Alto's four public
+// surfaces: Frame Protocol, App SDK (@alto-os/sdk), Host API (@alto-os/host), and CLI (alto).
+//
+// For the Frame Protocol, this script parses the live implementation files with Vite's AST parser to extract every
+// `alto:*` wire message and `/__alto/*` reserved sandbox endpoint, checks that every one is documented in
+// gallery/api/01-frame-protocol/, flags stale entries not present in code, and verifies every `> **Sources:**` file
+// citation exists on disk.
+//
+//   node scripts/api-coverage.ts          human-readable coverage report (exits 1 on drift in documented surfaces)
+//   node scripts/api-coverage.ts --json   machine-readable report for coding agents
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import { parseSync } from "vite";
+import { packageExports } from "./coverage.ts";
+
+const APP_ROOT = resolve(import.meta.dirname, "..");
+const REPO_ROOT = resolve(APP_ROOT, "../..");
+const API_DIR = join(APP_ROOT, "gallery/api");
+
+const FRAME_PROTOCOL_FILES = [
+  "workers/sandbox/src",
+  "packages/host/src",
+  "packages/sdk/src/index.ts",
+  "packages/sdk/src/language-model.ts",
+  "packages/sdk/src/parent-origin.ts",
+  "packages/sdk/src/next/page.ts",
+  "workers/dashboard/src/lib/sandbox-frame.ts",
+  "workers/dashboard/src/lib/sandbox.ts",
+  "workers/dashboard/src/lib/sdk-requests.ts",
+  "workers/dashboard/src/lib/frame-pinch.ts",
+  "workers/dashboard/src/lib/embeds.ts",
+  "workers/dashboard/src/lib/did-moves.ts",
+  "workers/dashboard/src/lib/updates.ts",
+  "workers/dashboard/src/lib/origins.ts",
+  "workers/dashboard/src/lib/store-boot.ts",
+];
+
+// Internal non-wire strings in the files above (dashboard-only CustomEvents, Web Locks prefix, SDK localStorage key).
+const NON_WIRE_STRINGS = new Set([
+  "alto:open-live-file",
+  "alto:open-share",
+  "alto:open-start",
+  "alto:quick-open",
+  "alto:running:",
+  "alto:version",
+]);
+
+const WIRE_RE = /^alto:[a-z0-9:_-]+$/;
+const ENDPOINT_RE = /^\/__(?:alto|appos)\/[a-z0-9./_-]*$/;
+
+type Node = { type: string; [key: string]: unknown };
+
+function walkFiles(target: string, ext: RegExp): string[] {
+  const full = resolve(REPO_ROOT, target);
+  if (!existsSync(full)) return [];
+  if (!readdirSafe(full)) return ext.test(full) ? [full] : [];
+  const out: string[] = [];
+  for (const entry of readdirSync(full, { withFileTypes: true })) {
+    if (entry.name === "node_modules" || entry.name === "dist" || entry.name.startsWith(".")) continue;
+    const p = join(full, entry.name);
+    if (entry.isDirectory()) out.push(...walkFiles(p, ext));
+    else if (ext.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(p);
+  }
+  return out.sort();
+}
+
+function readdirSafe(dir: string): boolean {
+  try {
+    readdirSync(dir);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function walkAst(node: unknown, visit: (n: Node) => void) {
+  if (Array.isArray(node)) for (const n of node) walkAst(n, visit);
+  else if (node && typeof node === "object") {
+    if (typeof (node as Node).type === "string") visit(node as Node);
+    for (const v of Object.values(node)) if (v && typeof v === "object") walkAst(v, visit);
+  }
+}
+
+function parseFile(file: string): Node[] {
+  const text = readFileSync(file, "utf8");
+  const lang = file.endsWith(".tsx") ? "tsx" : "ts";
+  const { program, errors } = parseSync(file, text, { lang, sourceType: "module" });
+  if (errors.length) throw new Error(`${relative(REPO_ROOT, file)}: ${errors[0].message}`);
+  return program.body as unknown as Node[];
+}
+
+/** Extracts every wire `alto:*` string literal and the repo-relative source files that reference it. */
+function extractFrameMessages(): Map<string, string[]> {
+  const map = new Map<string, Set<string>>();
+  for (const target of FRAME_PROTOCOL_FILES) {
+    for (const file of walkFiles(target, /\.tsx?$/)) {
+      const rel = relative(REPO_ROOT, file);
+      walkAst(parseFile(file), (n) => {
+        if (n.type !== "Literal" || typeof n.value !== "string") return;
+        if (!WIRE_RE.test(n.value) || NON_WIRE_STRINGS.has(n.value)) return;
+        let set = map.get(n.value);
+        if (!set) map.set(n.value, (set = new Set()));
+        set.add(rel);
+      });
+    }
+  }
+  return new Map([...map.entries()].sort().map(([k, s]) => [k, [...s].sort()]));
+}
+
+/** Extracts every reserved `/__alto/*` and `/__appos/*` path exported from workers/sandbox/src/config.ts. */
+function extractSandboxEndpoints(): string[] {
+  const file = resolve(REPO_ROOT, "workers/sandbox/src/config.ts");
+  const constants = new Map<string, string>();
+  const endpoints = new Set<string>();
+  const resolveExpr = (expr: Node | undefined): string | undefined => {
+    if (!expr) return undefined;
+    if (expr.type === "Literal" && typeof expr.value === "string") return expr.value;
+    if (expr.type === "TemplateLiteral") {
+      const quasis = expr.quasis as { value: { cooked?: string; raw: string } }[];
+      const exprs = expr.expressions as Node[];
+      let out = "";
+      for (let i = 0; i < quasis.length; i++) {
+        out += quasis[i].value.cooked ?? quasis[i].value.raw;
+        if (i < exprs.length) {
+          const id = exprs[i];
+          const val = id.type === "Identifier" ? constants.get(String(id.name)) : undefined;
+          if (val === undefined) return undefined;
+          out += val;
+        }
+      }
+      return out;
+    }
+    return undefined;
+  };
+  for (const node of parseFile(file)) {
+    const decl = node.type === "ExportNamedDeclaration" ? (node.declaration as Node | null) : node;
+    if (!decl || decl.type !== "VariableDeclaration") continue;
+    for (const d of decl.declarations as Node[]) {
+      const id = d.id as { type: string; name?: string };
+      if (id.type !== "Identifier" || !id.name) continue;
+      const val = resolveExpr(d.init as Node | undefined);
+      if (val === undefined) continue;
+      constants.set(id.name, val);
+      if (ENDPOINT_RE.test(val)) endpoints.add(val);
+    }
+  }
+  return [...endpoints].sort();
+}
+
+function readMarkdownDir(dir: string): { file: string; text: string }[] {
+  if (!existsSync(dir)) return [];
+  return walkFiles(dir, /\.md$/).map((file) => ({ file: relative(REPO_ROOT, file), text: readFileSync(file, "utf8") }));
+}
+
+function extractBackticked(docs: { text: string }[], re: RegExp): Set<string> {
+  const found = new Set<string>();
+  for (const { text } of docs) {
+    for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+      const token = m[1].trim();
+      if (re.test(token)) found.add(token);
+    }
+  }
+  return found;
+}
+
+function checkSourceCitations(docs: { file: string; text: string }[]): string[] {
+  const broken: string[] = [];
+  for (const { file, text } of docs) {
+    for (const line of text.split("\n")) {
+      if (!/^>\s*\*\*Sources:\*\*/.test(line)) continue;
+      for (const m of line.matchAll(/`([^`\n]+)`/g)) {
+        const cited = m[1].trim();
+        if (!existsSync(resolve(REPO_ROOT, cited))) broken.push(`${file}: missing source ${cited}`);
+      }
+    }
+  }
+  return broken;
+}
+
+function compareSet(actual: Iterable<string>, documented: ReadonlySet<string>) {
+  const actualSet = new Set(actual);
+  const covered = [...actualSet].filter((x) => documented.has(x)).sort();
+  const undocumented = [...actualSet].filter((x) => !documented.has(x)).sort();
+  const stale = [...documented].filter((x) => !actualSet.has(x)).sort();
+  return { covered, undocumented, stale, total: actualSet.size };
+}
+
+function countPackageExports(pkgDir: string, docDir: string) {
+  const { exports } = packageExports(resolve(REPO_ROOT, pkgDir));
+  const all = [...new Set(Object.values(exports).flat())].sort();
+  const docs = readMarkdownDir(join(API_DIR, docDir));
+  const documented = extractBackticked(docs, /^[A-Za-z_$][A-Za-z0-9_$]*$/);
+  const covered = all.filter((n) => documented.has(n));
+  return { status: docs.length ? "documented" : "planned", covered: covered.length, total: all.length };
+}
+
+function main() {
+  const asJson = process.argv.includes("--json");
+  const allApiDocs = readMarkdownDir(API_DIR);
+  const frameDocs = readMarkdownDir(join(API_DIR, "01-frame-protocol"));
+
+  const codeMessages = extractFrameMessages();
+  const docMessages = extractBackticked(frameDocs, WIRE_RE);
+  const messages = compareSet(codeMessages.keys(), docMessages);
+
+  const codeEndpoints = extractSandboxEndpoints();
+  const docEndpoints = extractBackticked(frameDocs, ENDPOINT_RE);
+  const endpoints = compareSet(codeEndpoints, docEndpoints);
+
+  const brokenSources = checkSourceCitations(allApiDocs);
+
+  const appSdk = countPackageExports("packages/sdk", "02-app-sdk");
+  const hostApi = countPackageExports("packages/host", "03-host-api");
+  const cliDocs = readMarkdownDir(join(API_DIR, "04-cli"));
+
+  const ok = messages.undocumented.length === 0 && messages.stale.length === 0 && endpoints.undocumented.length === 0 && endpoints.stale.length === 0 && brokenSources.length === 0;
+
+  const report = {
+    ok,
+    surfaces: {
+      frameProtocol: {
+        status: "documented",
+        messages: {
+          covered: messages.covered.length,
+          total: messages.total,
+          undocumented: messages.undocumented.map((name) => ({ name, sources: codeMessages.get(name) ?? [] })),
+          stale: messages.stale,
+        },
+        endpoints: {
+          covered: endpoints.covered.length,
+          total: endpoints.total,
+          undocumented: endpoints.undocumented,
+          stale: endpoints.stale,
+        },
+      },
+      appSdk,
+      hostApi,
+      cli: { status: cliDocs.length ? "documented" : "planned" },
+    },
+    brokenSources,
+  };
+
+  if (asJson) {
+    console.log(JSON.stringify(report, null, 2));
+    if (!ok) process.exit(1);
+    return;
+  }
+
+  const pct = (c: number, t: number) => (t ? `${Math.round((100 * c) / t)}%` : "100%");
+  console.log(`Frame Protocol:`);
+  console.log(`  wire messages: ${messages.covered.length}/${messages.total} (${pct(messages.covered.length, messages.total)})`);
+  console.log(`  sandbox paths: ${endpoints.covered.length}/${endpoints.total} (${pct(endpoints.covered.length, endpoints.total)})`);
+  if (messages.undocumented.length) {
+    console.error(`  undocumented messages:`);
+    for (const m of messages.undocumented) console.error(`    - ${m} (${(codeMessages.get(m) ?? []).join(", ")})`);
+  }
+  if (messages.stale.length) console.error(`  stale messages in docs: ${messages.stale.join(", ")}`);
+  if (endpoints.undocumented.length) console.error(`  undocumented endpoints: ${endpoints.undocumented.join(", ")}`);
+  if (endpoints.stale.length) console.error(`  stale endpoints in docs: ${endpoints.stale.join(", ")}`);
+  if (brokenSources.length) {
+    console.error(`Broken source citations:`);
+    for (const b of brokenSources) console.error(`  - ${b}`);
+  }
+  console.log(`\nOther planned API Reference surfaces:`);
+  console.log(`  App SDK (@alto-os/sdk):   ${appSdk.covered}/${appSdk.total} exports (${appSdk.status})`);
+  console.log(`  Host API (@alto-os/host): ${hostApi.covered}/${hostApi.total} exports (${hostApi.status})`);
+  console.log(`  CLI (alto):               ${cliDocs.length ? "documented" : "planned"}`);
+
+  if (!ok) process.exit(1);
+}
+
+if (import.meta.main) main();

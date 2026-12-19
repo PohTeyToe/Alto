@@ -94,8 +94,8 @@ export default function FileFormat() {
       <p>
         The app's DID is its manifest's <code>alto.did</code>, and the manifest is the one its primary page links (
         <code>&lt;link rel="manifest"&gt;</code>). The DID decides the origin the app runs on, so it decides whose data
-        the app sees: see <a href="#/signing">Signing and identity</a> for the DIDs Alto takes, the keys each
-        allows, and the checks the app's origin runs.
+        the app sees; see <a href="#/frame-protocol-origins">Frame Protocol: Origins &amp; Policy</a> for how the
+        sandbox derives and checks an app's origin.
       </p>
       <p>
         Signing a bundle whose manifest names no DID writes it in; one with no manifest gets one, named for its page's{" "}

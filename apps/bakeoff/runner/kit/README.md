@@ -53,6 +53,6 @@ manifest, and packs it all into `dist/app.wbn`. `"mcp": true` makes each file an
 
 | | |
 |---|---|
-| `docs/` | Alto's docs for app authors: `01-spec/` (app files, cloud backends, LiveWorkers in `08-live-workers.md`, AI, connections, agents) |
+| `docs/` | Alto's conceptual docs (`01-what-is-alto.md`, `02-web-apps-as-files.md`, `03-embed-an-app.md`) and essays |
 | `examples/baseline/`, `examples/draw/` | two Alto apps from Alto's own repository (their builds and `workspace:` dependencies are that repository's: read them, don't copy them) |
 | `packages/sdk/` | the SDK's guide and types, for reading: install `@alto-os/sdk` from npm |

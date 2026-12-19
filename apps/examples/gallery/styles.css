@@ -65,10 +65,16 @@ code {
 }
 .top {
   display: none;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--border);
+}
+.top-pickers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .brand {
   font-weight: 600;
@@ -78,12 +84,29 @@ code {
 .picker {
   display: none;
 }
+.section-picker {
+  width: 100%;
+  font: 500 13px/1.35 inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+.section-picker:hover {
+  border-color: color-mix(in srgb, var(--fg) 24%, var(--border));
+}
+.section-picker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .side {
   border-right: 1px solid var(--border);
   background: var(--surface);
   min-height: 0;
 }
-/* The sidebar (brand header + tree) sticks to the viewport and scrolls its tree inside. */
+/* The sidebar (brand header + section dropdown + tree) sticks to the viewport and scrolls its tree inside. */
 .side-inner {
   position: sticky;
   top: 0;
@@ -98,6 +121,9 @@ code {
 }
 .side-head {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
 }
@@ -163,6 +189,16 @@ code {
   border: 0;
   border-top: 1px solid var(--border);
   margin: 24px 0 16px;
+}
+.doc blockquote {
+  margin: 10px 0 16px;
+  padding: 6px 12px;
+  border-left: 2px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+}
+.doc blockquote p {
+  margin: 0;
 }
 .diagram {
   margin: 20px 0;
@@ -919,6 +955,10 @@ code {
   }
   .side {
     display: none;
+  }
+  .top .section-picker {
+    width: auto;
+    flex: none;
   }
   .picker,
   .file-picker {
