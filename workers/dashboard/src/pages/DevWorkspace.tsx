@@ -700,11 +700,11 @@ const filesRead = new Map<string, { build: string | undefined; files: ReturnType
 export function AppCode({ app, onRead }: { app: InstalledApp; onRead?: () => void }) {
   const build = app.bundleHash ?? app.hash;
   const kept = filesRead.get(app.id);
-  const [code, setCode] = useState<ReturnType<typeof buildFiles> | Error | undefined>(() => (kept?.build === build ? kept.files : undefined));
+  const [code, setCode] = useState<ReturnType<typeof buildFiles> | Error | undefined>(() => (kept && kept.build === build ? kept.files : undefined));
   useEffect(() => {
     const was = filesRead.get(app.id);
     // Read before, of this build (App info's Code side shown again): as it was, at once.
-    if (was?.build === build) {
+    if (was && was.build === build) {
       setCode(was.files);
       onRead?.();
       return;
