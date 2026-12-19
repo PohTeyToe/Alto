@@ -16,6 +16,13 @@
  *     boardCliSession), so no session runs two streams.
  * `setup.json` in the config folder says it ran, so attach runs it once.
  *
+ * `alto setup --codex [--codex-home <dir>]` and `alto setup --antigravity` put the same plugin in those harnesses
+ * (setupHarness): this package is Codex's marketplace too (`.agents/plugins/marketplace.json`, alto@alto from `plugin/`,
+ * its hooks in `plugin/hooks/codex-hooks.json`), and `antigravity-plugin/` is Antigravity's. Every hook runs
+ * `alto hook <Event> --harness <harness>` through the plugin's `run.sh`, so what a hook does changes with this package
+ * and the hooks themselves never do: Codex asks a person to trust each hook (its hash), and setup trusts them once
+ * (codex.ts installCodex), as Codex's /hooks would.
+ *
  * Before any of it, the first alto command on a machine that ran the Board CLI copies its config folder (migrateConfig).
  * The first after the Alto rename moves its folder from ~/.config/appos to ~/.config/alto, a link staying at the old path.
  */
@@ -26,6 +33,8 @@ import { basename, dirname, join } from "node:path";
 import { onPath } from "./proc.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { CLI_DIR } from "./update.ts";
+import { AntigravityError, installAntigravity } from "./antigravity.ts";
+import { CodexError, installCodex } from "./codex.ts";
 
 const configHome = () => process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
 
@@ -393,3 +402,21 @@ export async function setup(options: { plugin?: boolean; shim?: boolean } = {}):
   writeJson(setupFile(), {});
   return { notes };
 }
+
+/**
+ * `alto setup --codex | --antigravity`: the Alto plugin in that harness, on, its hooks trusted (Codex), from this
+ * package's folder. Its notes, or the harness's refusal as an error.
+ */
+export async function setupHarness(harness: "codex" | "antigravity", options: { codexHome?: string } = {}): Promise<{ notes: string[] }> {
+  const notes: string[] = [];
+  if (harness === "codex") {
+    const done = await installCodex({ root: CLI_DIR, plugin: "alto@alto", ...(options.codexHome && { home: options.codexHome }), note: (line) => notes.push(line) });
+    notes.push(`The Alto plugin is in Codex (${done.codexHome}), on, its ${done.trusted.length} hooks trusted: ${done.trusted.join(", ")}. Codex sessions follow your boards from their start.`);
+    return { notes };
+  }
+  const done = await installAntigravity({ root: join(CLI_DIR, "antigravity-plugin"), plugin: "alto" });
+  notes.push(`The Alto plugin is in Antigravity${done.path ? ` (${done.path})` : ""}, on: its conversations follow your boards from their start.`);
+  return { notes };
+}
+
+export { AntigravityError, CodexError };

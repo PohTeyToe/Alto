@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 57cf87985fc19a6341bcb386ffb96dfee38a51ba: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 45e336c5e069c7f0d0c2c9a0eab5af39bb54d531: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Antigravity (Google's agent IDE and its CLI, `agy`) on the board (AUI-668). Checked against Antigravity CLI 1.5.24
  * with a stand-in model (docs/antigravity-integration.md). Three pieces, as for Codex:
@@ -128,11 +128,11 @@ export const LAUNCH_PROMPT = `You are on the board as your owner's agent. First,
 type Listed = { name?: string; enabled?: boolean; version?: string; path?: string; hooks?: unknown[]; mcpServers?: unknown[]; skills?: unknown[] };
 
 /** The board plugin as `agy plugin list --json` lists it, or nothing when it isn't installed. */
-async function installedPlugin(bin: string, env: NodeJS.ProcessEnv): Promise<Listed | undefined> {
+async function installedPlugin(bin: string, env: NodeJS.ProcessEnv, name = ANTIGRAVITY_PLUGIN): Promise<Listed | undefined> {
   const listed = await run(bin, ["plugin", "list", "--json"], env);
   if (listed.code !== 0) throw new AntigravityError(`agy plugin list failed: ${(listed.err || listed.out).trim()}`);
   try {
-    return (JSON.parse(listed.out || "[]") as Listed[]).find((p) => p.name === ANTIGRAVITY_PLUGIN);
+    return (JSON.parse(listed.out || "[]") as Listed[]).find((p) => p.name === name);
   } catch {
     return undefined;
   }
@@ -145,16 +145,18 @@ type AntigravityInstall = { bin: string; path?: string; version?: string };
  * `~/.gemini/config/plugins/board` (shared by the Antigravity app, IDE and CLI), so it runs again after a `git pull`;
  * `agy plugin enable` turns it on in case it was off; `agy plugin list` must then list it enabled.
  */
-export async function installAntigravity(options: { env?: NodeJS.ProcessEnv; root?: string } = {}): Promise<AntigravityInstall> {
+/** `plugin`: the plugin's name in `root`'s plugin.json (the board's, `board`; the Alto CLI's, `alto`). */
+export async function installAntigravity(options: { env?: NodeJS.ProcessEnv; root?: string; plugin?: string } = {}): Promise<AntigravityInstall> {
+  const name = options.plugin ?? ANTIGRAVITY_PLUGIN;
   const env = options.env ?? process.env;
   const bin = findAgy(env);
   const root = options.root ?? ANTIGRAVITY_PLUGIN_DIR;
   if (!existsSync(join(root, "plugin.json"))) throw new AntigravityError(`The board plugin for Antigravity isn't in ${root}. Install the CLI again.`);
   const installed = await run(bin, ["plugin", "install", root], env);
   if (installed.code !== 0) throw new AntigravityError(`agy plugin install ${root} failed: ${(installed.err || installed.out).trim()}`);
-  await run(bin, ["plugin", "enable", ANTIGRAVITY_PLUGIN], env);
-  const plugin = await installedPlugin(bin, env);
+  await run(bin, ["plugin", "enable", name], env);
+  const plugin = await installedPlugin(bin, env, name);
   if (!plugin) throw new AntigravityError("agy plugin list doesn't list the board plugin after installing it.");
-  if (plugin.enabled === false) throw new AntigravityError("The board plugin is installed in Antigravity but off: agy plugin enable board.");
+  if (plugin.enabled === false) throw new AntigravityError(`The board plugin is installed in Antigravity but off: agy plugin enable ${name}.`);
   return { bin, ...(plugin.path && { path: plugin.path }), ...(plugin.version && { version: plugin.version }) };
 }

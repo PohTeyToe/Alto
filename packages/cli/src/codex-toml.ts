@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex-toml.ts at 57cf87985fc19a6341bcb386ffb96dfee38a51ba: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-toml.ts at 45e336c5e069c7f0d0c2c9a0eab5af39bb54d531: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The edit `board install codex` makes to Codex's `config.toml`: a `trusted_hash` under `hooks.state."<key>"` for each
  * of the board plugin's hooks, which is what Codex's `/hooks` screen writes when a person trusts one. Everything else in
@@ -173,10 +173,10 @@ const same = (a: string[], b: string[]) => a.length === b.length && a.every((p, 
 
 /**
  * `toml` with `trusted_hash` set for each board hook (`hashes`: key → the hash to trust, already cut at its `/`), and
- * no entry left for a board hook that isn't in `hashes`. Only `hooks.state` entries whose key starts with
- * `board@agentbase:` change. Running it again on its own result changes nothing.
+ * no entry left for a board hook that isn't in `hashes`. Only `hooks.state` entries whose key starts with `prefix`
+ * (`board@agentbase:`; the Alto CLI's plugin's `alto@alto:`) change. Running it again on its own result changes nothing.
  */
-export function withTrustedHooks(toml: string, hashes: Record<string, string>): string {
+export function withTrustedHooks(toml: string, hashes: Record<string, string>, prefix = BOARD_HOOK_PREFIX): string {
   const all = statements(toml);
   const inline = all.find((s) => s.kind === "kv" && (same(s.path, ["hooks"]) || same(s.path, ["hooks", "state"])));
   if (inline) throw new TomlError(`config.toml writes ${inline.path.join(".")} as one inline table, which can't take more entries. Write it as [hooks.state."<key>"] tables (as Codex's /hooks does), then run this again.`);
@@ -187,7 +187,7 @@ export function withTrustedHooks(toml: string, hashes: Record<string, string>): 
     edits.push({ start, end: end + (blankBefore && toml[end] === "\n" ? 1 : 0), text: "" });
   };
   const done = new Set<string>();
-  const ours = (s: Statement) => s.path[0] === "hooks" && s.path[1] === "state" && (s.path[2]?.startsWith(BOARD_HOOK_PREFIX) ?? false);
+  const ours = (s: Statement) => s.path[0] === "hooks" && s.path[1] === "state" && (s.path[2]?.startsWith(prefix) ?? false);
   for (let k = 0; k < all.length; k++) {
     const s = all[k]!;
     if (!ours(s)) continue;

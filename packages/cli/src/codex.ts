@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex.ts at 57cf87985fc19a6341bcb386ffb96dfee38a51ba: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex.ts at 45e336c5e069c7f0d0c2c9a0eab5af39bb54d531: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board install codex`: the board plugin in Codex, on and with its hooks trusted, in one command that needs no screen.
  * Codex runs a plugin's hooks only once a person trusts them, and the only place to do that is `/hooks` in its TUI, so a
@@ -20,7 +20,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { executable, onPath, run } from "./proc.ts";
 import { fileURLToPath } from "node:url";
-import { BOARD_HOOK_PREFIX, trustedHash, withTrustedHooks } from "./codex-toml.ts";
+import { trustedHash, withTrustedHooks } from "./codex-toml.ts";
 
 const BOARD_PLUGIN = "board@agentbase";
 const CODEX_APP = "/Applications/Codex.app/Contents/Resources/codex";
@@ -52,7 +52,7 @@ type CodexHook = { key: string; eventName?: string; currentHash: string; trustSt
 type Listed = { codexHome?: string; hooks: CodexHook[]; errors: string[] };
 
 /** One `codex app-server` over stdio: initialize, initialized, then hooks/list for `cwd`. */
-function listHooks(bin: string, env: NodeJS.ProcessEnv, cwd: string, timeoutMs = 30_000): Promise<Listed> {
+function listHooks(bin: string, env: NodeJS.ProcessEnv, cwd: string, plugin: string, timeoutMs = 30_000): Promise<Listed> {
   return new Promise((done, fail) => {
     const child = spawn(bin, ["app-server"], { env, stdio: ["pipe", "pipe", "pipe"] });
     let buffer = "";
@@ -94,7 +94,7 @@ function listHooks(bin: string, env: NodeJS.ProcessEnv, cwd: string, timeoutMs =
         } else if (message.id === 2) {
           if (message.error) return finish(new CodexError(`codex app-server couldn't list the hooks: ${message.error.message ?? "no reason given"}`));
           const data = (message.result?.data ?? []) as { hooks?: CodexHook[]; errors?: { message?: string; path?: string }[] }[];
-          const hooks = data.flatMap((entry) => entry.hooks ?? []).filter((h) => h.pluginId === BOARD_PLUGIN || h.key.startsWith(BOARD_HOOK_PREFIX));
+          const hooks = data.flatMap((entry) => entry.hooks ?? []).filter((h) => h.pluginId === plugin || h.key.startsWith(`${plugin}:`));
           const errors = data.flatMap((entry) => entry.errors ?? []).map((e) => `${e.path ? `${e.path}: ` : ""}${e.message ?? ""}`);
           finish(undefined, { ...(codexHome && { codexHome }), hooks: [...new Map(hooks.map((h) => [h.key, h])).values()], errors });
         }
@@ -118,7 +118,12 @@ const hookName = (h: CodexHook) => h.key.split(":")[2] ?? h.key;
 
 export type CodexInstall = { codexHome: string; config: string; marketplace?: string; hooks: CodexHook[]; trusted: string[]; changed: boolean };
 
-export async function installCodex(options: { home?: string; cwd?: string; env?: NodeJS.ProcessEnv; root?: string; note?: (line: string) => void }): Promise<CodexInstall> {
+/**
+ * `root`: the marketplace's folder (the checkout's; the Alto CLI's package); `plugin`: the plugin's id there
+ * (board@agentbase; the Alto CLI's alto@alto), whose hooks are the ones trusted.
+ */
+export async function installCodex(options: { home?: string; cwd?: string; env?: NodeJS.ProcessEnv; root?: string; plugin?: string; note?: (line: string) => void }): Promise<CodexInstall> {
+  const id = options.plugin ?? BOARD_PLUGIN;
   const env = { ...(options.env ?? process.env), ...(options.home && { CODEX_HOME: resolve(options.home) }) };
   const bin = findCodex(env);
   const root = options.root ?? checkoutRoot();
@@ -130,23 +135,24 @@ export async function installCodex(options: { home?: string; cwd?: string; env?:
     // Added before from somewhere else (another checkout, or GitHub): the plugin is the same, so that source stays.
     if (!/already added from a different source/i.test(added.err + added.out)) throw new CodexError(`codex plugin marketplace add ${root} failed: ${(added.err || added.out).trim()}`);
     marketplace = undefined;
-    options.note?.(`Codex already has the board's marketplace (agentbase) from another source; it stays. To use this checkout's instead: codex plugin marketplace remove agentbase, then run this again.`);
+    const market = id.split("@")[1] ?? id;
+    options.note?.(`Codex already has the ${id === BOARD_PLUGIN ? "board's marketplace (agentbase)" : `${market} marketplace`} from another source; it stays. To use this ${id === BOARD_PLUGIN ? "checkout" : "install"}'s instead: codex plugin marketplace remove ${market}, then run this again.`);
   }
-  const plugin = await run(bin, ["plugin", "add", BOARD_PLUGIN], env);
-  if (plugin.code !== 0) throw new CodexError(`codex plugin add ${BOARD_PLUGIN} failed: ${(plugin.err || plugin.out).trim()}`);
+  const plugin = await run(bin, ["plugin", "add", id], env);
+  if (plugin.code !== 0) throw new CodexError(`codex plugin add ${id} failed: ${(plugin.err || plugin.out).trim()}`);
 
-  const listed = await listHooks(bin, env, cwd);
+  const listed = await listHooks(bin, env, cwd, id);
   const codexHome = listed.codexHome ?? env.CODEX_HOME ?? join(homedir(), ".codex");
   if (!listed.hooks.length) throw new CodexError(`Codex lists none of the board plugin's hooks.${listed.errors.length ? ` Its errors: ${listed.errors.join("; ")}` : ""}`);
   const config = join(codexHome, "config.toml");
   const before = existsSync(config) ? readFileSync(config, "utf8") : "";
-  const after = withTrustedHooks(before, Object.fromEntries(listed.hooks.map((h) => [h.key, trustedHash(h.currentHash)])));
+  const after = withTrustedHooks(before, Object.fromEntries(listed.hooks.map((h) => [h.key, trustedHash(h.currentHash)])), `${id}:`);
   const changed = after !== before;
   if (changed) replaceFile(config, after);
 
   let again: Listed;
   try {
-    again = await listHooks(bin, env, cwd);
+    again = await listHooks(bin, env, cwd, id);
   } catch (error) {
     if (changed) replaceFile(config, before);
     throw new CodexError(`${error instanceof Error ? error.message : String(error)}${changed ? ` ${config} is back as it was.` : ""}`);

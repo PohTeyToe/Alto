@@ -17,7 +17,7 @@ import { runMcp } from "./mcp-app.ts";
 import { ITEM_ID, dismiss, inboxOf, inboxText } from "./agent-inbox.ts";
 import { attached } from "./boards.ts";
 import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
-import { migrateConfig, setup, setupDone } from "./setup.ts";
+import { AntigravityError, CodexError, migrateConfig, setup, setupDone, setupHarness } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
 import { HOST_HELP, Refused, hostCommand, refusedByCaller, type Out } from "./host.ts";
 import { DRIVE_HELP, driveCommand } from "./drive.ts";
@@ -86,6 +86,9 @@ export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Cl
                                   schema, --<arg>-file <path|-> for any text. <tool> --help describes one.
   alto setup [--no-plugin] [--no-shim]
                                   Install the Alto plugin in Claude Code and the board command again.
+  alto setup --codex [--codex-home <dir>] | --antigravity
+                                  Put the Alto plugin in Codex (on, its hooks trusted, as Codex's /hooks would) or
+                                  in Antigravity (on), so their sessions follow your boards too.
   alto board [<tool> …]           The Board's tools, on every board your workspace links: a task key names its board
                                   (alto board show AUI-12), --board <PREFIX> names one, tasks lists them all.
                                   alto board help lists the commands that aren't tools yet too (stream, hook,
@@ -158,6 +161,23 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
       io.out(CLI_VERSION);
       return 0;
     case "setup": {
+      const harness = rest.includes("--codex") ? "codex" : rest.includes("--antigravity") ? "antigravity" : undefined;
+      if (harness) {
+        const parsed = parseArgs(rest, ["codex", "antigravity"]);
+        const home = flag(parsed, "codex-home");
+        if (has(parsed, "codex-home") && !home) {
+          io.err("--codex-home takes the Codex home to set up (its CODEX_HOME).");
+          return 2;
+        }
+        try {
+          for (const note of (await setupHarness(harness, { ...(home && { codexHome: home }) })).notes) io.out(note);
+          return 0;
+        } catch (error) {
+          if (!(error instanceof CodexError || error instanceof AntigravityError)) throw error;
+          io.err(`alto setup --${harness}: ${error.message}`);
+          return 1;
+        }
+      }
       const { notes } = await setup({ plugin: !rest.includes("--no-plugin"), shim: !rest.includes("--no-shim") });
       for (const note of notes) io.out(note);
       return 0;

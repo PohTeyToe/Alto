@@ -48,6 +48,12 @@ is left alone, so none registers twice or runs two streams: a named agent's (`BO
 standing agent registered in) and one the Board CLI's `board agent` started (`src/join.ts` boardCliSession). Named agents stay
 on the Board CLI until they come to alto.
 
+Codex and Antigravity get the same plugin: `alto setup --codex [--codex-home <dir>]` adds this package as Codex's
+marketplace (`.agents/plugins/marketplace.json`), turns alto@alto on and trusts its hooks
+(`plugin/hooks/codex-hooks.json`), as Codex's `/hooks` would; `alto setup --antigravity` installs `antigravity-plugin/`
+in Antigravity, on. Every hook runs `alto hook <Event> --harness <harness>` through the plugin's `run.sh`, so what a hook
+does changes with alto and the hooks themselves don't: Codex asks for each hook's trust once.
+
 ## Other apps
 
 `alto attach <url>` reads the file's `GET <file>/agent`. A board goes to the Board module. A file whose app serves
