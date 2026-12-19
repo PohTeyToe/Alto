@@ -62,8 +62,6 @@ const TREES = {
 };
 // What the build makes that the deploy takes: copied, never run (deploy.mjs's own scripts are the deployer's checkout's).
 const ARTIFACTS = ["workers/dashboard/dist", "workers/sandbox/dist"];
-// Left by the runner before it had two users: the one tree both shared, removed at start.
-const OLD = ["appos", "pnpm-store", "work", "cache"].map((d) => join(DATA, d));
 const STATE_FILE = join(DATA, "state.json");
 const HOST_GIT = process.env.HOST_GIT ?? "/host/alto.git"; // the Mac's clone, read-only (compose.yaml)
 const CONFIRM_MS = 20_000;
@@ -218,7 +216,6 @@ async function rootGit(args, out) {
 
 function setup() {
   for (const d of [DATA, LOGS, join(LOGS, "runs"), join(DATA, "ssh")]) mkdirSync(d, { recursive: true });
-  for (const d of OLD) rmSync(d, { recursive: true, force: true });
   for (const [as, { tree, store, work }] of Object.entries(TREES)) {
     const { uid, home, cache, tmp } = USERS[as];
     for (const d of [tree, store, work, home, cache, tmp]) {

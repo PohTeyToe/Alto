@@ -161,12 +161,9 @@ function parseArgs(argv, cmd) {
 function findToken(flag) {
   if (flag) return flag;
   if (process.env.ALTO_TOKEN) return process.env.ALTO_TOKEN.trim();
-  // .appos-token: its name before the Alto rename.
   for (const dir of [repo, process.cwd()]) {
-    for (const name of [".alto-token", ".appos-token"]) {
-      const f = join(dir, name);
-      if (existsSync(f)) return readFileSync(f, "utf8").trim();
-    }
+    const f = join(dir, ".alto-token");
+    if (existsSync(f)) return readFileSync(f, "utf8").trim();
   }
   die("No token. Pass --token, set ALTO_TOKEN, or put it in .alto-token in this folder (Alto's dev server writes one at its repo's root).");
 }
