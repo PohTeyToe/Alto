@@ -9,6 +9,7 @@
 // (useRemovals). They are kept for the tab (sessionStorage) too: a reload mid-erase still hides the app, and goes on
 // erasing it (resumeRemovals).
 import { useSyncExternalStore } from "react";
+import { appWithBundleId } from "./apps";
 import { fileRemoveFailed, fileShellError, fileShellTiming } from "./error-filing";
 import { removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "./sandbox";
@@ -21,6 +22,8 @@ const KEPT = "alto:removing";
 let pending = new Map<string, string[] | undefined>(readKept());
 /** Removed in this page: still hidden, so a Home that hasn't reread its apps yet doesn't show them again (ids are never reused). */
 const gone = new Set<string>();
+/** Each app being removed, by its id: what resolves once its removal has ended, either way (untilRemoved). */
+const ends = new Map<string, { done: Promise<void>; end: () => void }>();
 /** The first failure since Home last showed one. */
 let failure: unknown;
 let snapshot = { removing: new Set(pending.keys()) as ReadonlySet<string>, failure };
@@ -66,7 +69,11 @@ export function takeRemoveFailure(): void {
  */
 export async function removeApps(apps: { id: string; local: string[] | undefined }[]): Promise<void> {
   const fresh = apps.filter((a) => !pending.has(a.id));
-  for (const a of fresh) pending.set(a.id, a.local);
+  for (const a of fresh) {
+    pending.set(a.id, a.local);
+    let end = () => {};
+    ends.set(a.id, { done: new Promise<void>((resolve) => (end = resolve)), end });
+  }
   changed();
   let next = 0;
   const worker = async () => {
@@ -77,10 +84,22 @@ export async function removeApps(apps: { id: string; local: string[] | undefined
         (e: unknown) => (failure ??= e),
       );
       pending.delete(id);
+      ends.get(id)?.end();
+      ends.delete(id);
       changed();
     }
   };
   await Promise.all(Array.from({ length: Math.min(REMOVE_AT_ONCE, fresh.length) }, worker));
+}
+
+/**
+ * Resolves once the app here with this bundle id (its DID) isn't being removed: at once when none is. An install by that
+ * id (saveHosted) reuses the app's record, which the removal erases and then deletes, so a store app's add waits for it
+ * (catalog.ts storeApp), and then adds it afresh, or takes back the one whose removal failed.
+ */
+export async function untilRemoved(bundleId: string): Promise<void> {
+  const app = await appWithBundleId(bundleId);
+  if (app) await ends.get(app.id)?.done;
 }
 
 /** At start: removals a reload cut short go on, by the files their confirm counted. */

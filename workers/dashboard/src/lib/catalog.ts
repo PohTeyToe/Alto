@@ -20,6 +20,7 @@ import { appBytes, appFileText, installFrom, installHosted, servedFrom } from ".
 import { getSalt } from "./origins";
 import { prioritizeApp } from "./pwa";
 import { DEV_ORIGINS } from "./remote-apps";
+import { untilRemoved } from "./remove-app";
 import { parseDid } from "./swbn/identity";
 import { parseMcpListing, type McpTool } from "./swbn/mcp-listing";
 import { bundleUrl } from "./bundle-url";
@@ -169,6 +170,8 @@ export async function storeTools(c: CatalogApp): Promise<McpTool[] | null> {
  * doesn't serve apps (servedFrom).
  */
 export async function storeApp(c: CatalogApp): Promise<AppSummary> {
+  // Its copy here being removed (Home's Remove) is gone first: installing now would reuse the record that removal erases.
+  await untilRemoved(c.id);
   // A first install can recover its origin salt while the feed and bundle load. newPlacement awaits the same read.
   void getSalt().catch(() => {});
   const hint = c.latest;
@@ -205,6 +208,8 @@ export async function storeBuild(c: CatalogApp): Promise<{ bytes: ArrayBuffer; v
  * (store-boot.ts), and the shell's own offline downloads wait for it (prioritizeApp).
  */
 export async function openStoreApp(c: CatalogApp): Promise<string> {
+  // Not even its sandbox starts while its copy here is still being erased there (storeApp waits for that too).
+  await untilRemoved(c.id);
   const resume = prioritizeApp(c.id);
   const cancelBoot = startStoreBoot(c.id);
   try {

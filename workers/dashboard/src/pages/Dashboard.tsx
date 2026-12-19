@@ -444,7 +444,9 @@ export function Dashboard() {
     notHere.set(STARTER + e.id, e);
     icons.set(STARTER + e.id, { key: STARTER + e.id, name: e.name, icon: e.icon, appKey: e.id, description: e.description, open: () => openFromStore(e) });
   }
-  // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
+  // The Files app: the one here, or for the App Store's members the store's, which the first click adds. A Files app
+  // being removed isn't here (homeApps): the store's stands in, and its add waits until that removal is done
+  // (catalog.ts storeApp), never reaching the record being erased.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
   else if (store && storeFiles) {
     notHere.set("files", storeFiles);
