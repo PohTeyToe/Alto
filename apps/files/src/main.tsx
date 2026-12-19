@@ -32,7 +32,8 @@ import { ArrowUpDown, Cloud, Ellipsis, FilePlus, Folder, FolderPlus, LayoutGrid,
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { daysLeft, fileMeta, findFiles, formatSize, hostMeta, hostTiles, itemsIn, moveTargets, ownsFile, pathTo, where, type SortBy } from "./group";
+import { daysLeft, formatSize, ownsFile, pathTo } from "alto-ui/files";
+import { fileMeta, findFiles, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
 
 type View = { level: "hosts" } | { level: "host"; host: string; folder: string } | { level: "trash"; host: string };

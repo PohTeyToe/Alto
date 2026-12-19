@@ -71,7 +71,9 @@ clipboard, and a request is at most 1 MB. A model call is `alto.LanguageModel`, 
 (`apps/code/src/language-model.ts`). `alto.openExternal` opens `https` links only. The SDK is `packages/sdk/README.md`.
 
 **Code.** Less is more correct: no option nobody asked for, no dependency the repo doesn't have. Match the comments in
-`apps/baseline`. No tests in the repo: write checks in a temporary folder.
+`apps/baseline`. No tests in the repo: write checks in a temporary folder. A helper a second app needs goes in
+`packages/ui` as a module of its own (`alto-ui/find`, `alto-ui/ago`, `alto-ui/files`), imported by both, never
+copied: two copies of a rule drift.
 
 ## 4. Look at it
 

@@ -28,7 +28,8 @@ import { CopyButton } from "alto-ui/kit/code";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, useContext, useEffect, useRef, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { countIn, daysLeft, folderEntries, formatSize, hostLabel, items, ownsFile, pathTo, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
+import { daysLeft, formatSize, ownsFile, pathTo } from "alto-ui/files";
+import { countIn, folderEntries, hostLabel, items, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
 
 export type View = "icons" | "list" | "columns";
 export const SORTS: { value: SortBy; label: string }[] = [

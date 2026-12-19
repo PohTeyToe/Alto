@@ -14,7 +14,8 @@ import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, L
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
-import { entriesIn, findEntries, folderId, hostLabel, items, moveTargets, nearest, ownsFile, pathTo, placeName, placeOf, samePlace, type Entry, type Place, type SortBy } from "./files";
+import { ownsFile, pathTo } from "alto-ui/files";
+import { entriesIn, findEntries, folderId, hostLabel, items, moveTargets, nearest, placeName, placeOf, samePlace, type Entry, type Place, type SortBy } from "./files";
 import { About, BrowseContext, DRAG, dragged, EntryItems, Pane, SortItems, SORTS, touch, useBrowse, type Browse, type Dragged, type View } from "./pane";
 
 const VIEWS: { value: View; label: string; icon: typeof GridViewIcon }[] = [
