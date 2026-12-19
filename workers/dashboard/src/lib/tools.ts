@@ -1,4 +1,4 @@
-import { installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "./apps";
+import { appStillHere, installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "./apps";
 import { askToInstallFrom } from "./install-question";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import type { Template } from "./dev-apps";
@@ -159,8 +159,10 @@ async function promoteOnce(id: string) {
   const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   const source = { kind: "dev", value: dev.name } as const;
   const promoted = promotedApp(dev, new Set((await listApps()).map((a) => a.id)));
-  const updated = !!promoted;
-  const app = promoted ? await replaceBundle(promoted, bundle, source) : await installBundle(bundle, source);
+  // The app it was promoted to, unless Home's Remove took it meanwhile: then it is installed afresh.
+  const here = promoted ? await appStillHere(promoted) : undefined;
+  const updated = !!here;
+  const app = here ? await replaceBundle(here.id, bundle, source) : await installBundle(bundle, source);
   if (dev.promotedAppId !== app.id) await updateDevApp(dev.id, { promotedAppId: app.id });
   return { installedAppId: app.id, name: app.name, size: app.size, updated };
 }

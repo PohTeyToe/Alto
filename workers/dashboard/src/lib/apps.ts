@@ -452,7 +452,7 @@ export async function replaceBundle(
   source?: AppSource,
   staged?: VerifiedBundle,
 ): Promise<AppSummary> {
-  const existing = await getApp(id);
+  const existing = await appStillHere(id);
   if (!existing) throw new Error(`No installed app with id ${id}`);
   const input = new Uint8Array(bytes);
   if (!isSigned(input) && !existing.signedHere) {
@@ -540,7 +540,9 @@ export async function installOrUpdate(
         a.source?.kind === source.kind &&
         a.source.value === source.value,
     );
-  if (match) return { app: await replaceBundle(match.id, bundle, source), updated: true };
+  // One removed meanwhile is installed afresh.
+  const here = match && (await appStillHere(match.id));
+  if (here) return { app: await replaceBundle(here.id, bundle, source), updated: true };
   return { app: await installBundle(bundle, source), updated: false };
 }
 
@@ -595,7 +597,7 @@ export async function appWithBundleId(bundleId: string): Promise<InstalledApp | 
 
 /**
  * The app here with this DID, for an install that goes over it (installBundle, hosted.ts saveHosted, remote-apps.ts
- * openRemoteApp). One being removed (Home's Remove) is erased and then deleted, with whatever is written over it
+ * openRemoteApp); by its id, appStillHere. One being removed (Home's Remove) is erased and then deleted, with whatever is written over it
  * meanwhile: its removal ends first, and the app is looked up again, gone or back where the removal failed.
  */
 export async function appToInstallOver(bundleId: string): Promise<InstalledApp | undefined> {
@@ -702,6 +704,16 @@ export async function setHomeLayout(layout: { order: string[]; dock: string[] })
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
   return app && stored(app);
+}
+
+/**
+ * The app with this id, for a write over it (replaceBundle, and those that pick replace or install by it: an alto push,
+ * Developer's Promote). One being removed (Home's Remove) is erased and then deleted, with whatever is written over it
+ * meanwhile: its removal ends first, and it is read again, undefined if it went.
+ */
+export async function appStillHere(id: string): Promise<InstalledApp | undefined> {
+  await removalOf(id);
+  return getApp(id);
 }
 
 /** What an app record keeps of its build's manifest: every install and update writes these together. */
