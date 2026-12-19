@@ -15,13 +15,13 @@
 //                                                 redacted }
 //     DELETE /api/session?machine&agent&session   deletes it (its machine's importer, or the owner), for good: an
 //                                                 import never brings it back; answers { files }
-//     GET  /api/raw/<key>                         one file, which the page converts to ATIF (packages/atif): for
+//     GET  /api/raw/<key>                         one file, which the page converts to a trajectory (@assistant-ui/trajectory): for
 //                                                 the owner and editors its blob as it is stored (zstd frames,
 //                                                 which the page decompresses); for a viewer its text with secrets
 //                                                 and personal details taken out (redact.ts), text/plain; 403
 //                                                 for an agent's database, which can't be redacted
 //   Agents: the file's address + /mcp, the host's MCP server (alto.mcp), which the platform hands to onMcp(): the
-//           sessions, and one session as ATIF (host.ts).
+//           sessions, and one session as a trajectory (host.ts).
 //
 // Who calls is the person the platform verified, with their role on the file (env.alto.caller()). Anyone on the file
 // reads the session list and the sessions: the owner and editors raw (whatever the agents saw), a viewer redacted

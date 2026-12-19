@@ -1,13 +1,13 @@
-// One session, read as ATIF and drawn with atif-ui: its raw files fetched as the file keeps them (zstd frames),
-// decompressed, converted by packages/atif, and the document handed to atif-ui's transcript (the run as a chat: what
-// was said, each tool call with its response a click away, sub-agents under the call that started them, and the
-// run's totals). The session's own log and its small parts draw first; its sub-agents' logs, which can be most of a
+// One session, read as a trajectory and drawn with @assistant-ui/trajectory's transcript: its raw files fetched as the
+// file keeps them (zstd frames), decompressed, converted by @assistant-ui/trajectory, and the document handed to its
+// transcript (the run as a chat: what was said, each tool call with its response a click away, sub-agents under the
+// call that started them, and the run's totals). The session's own log and its small parts draw first; its sub-agents' logs, which can be most of a
 // long session's bytes, load after and the page draws again with them. Leaving the page stops it all: the downloads
 // are aborted and nothing more is converted. Nothing here reads the raw files. A viewer gets the files with secrets and
 // personal details taken out by the file (backend/src/redact.ts), as text, and the page says so. Its machine's
 // importer or the owner can delete it, after a confirm.
-import type { TrajectoryDocument } from "atif-ui/atif";
-import { TrajectoryTranscript } from "atif-ui/transcript";
+import type { TrajectoryDocument } from "@assistant-ui/trajectory";
+import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
 import { CloudError, type LiveWorker } from "@alto-os/sdk";
 import { Button, confirm } from "alto-ui";
 import { useEffect, useState } from "react";
@@ -42,7 +42,7 @@ async function fetchAll(worker: LiveWorker, parts: Part[], texts: Map<string, st
 }
 
 /**
- * The session's ATIF document, shown twice: from its own log and every part that isn't another log or a database,
+ * The session's trajectory document, shown twice: from its own log and every part that isn't another log or a database,
  * with how many sub-agents' logs are still to come, then from all of them. A sub-agent's log that fails to load leaves
  * the first one shown, with the problem above it. Once `signal` aborts, its downloads stop and nothing more is converted
  * or shown: it rejects with the signal's reason. `says` hears, with the files, whether this person may delete it and

@@ -4,7 +4,7 @@
 // A file arrives as zstd frames, in order, each one request (at most 1 MB, a blob part): the CLI reads only the bytes
 // past what the file already holds, compresses them, and appends. The blob is the frames one after another, which
 // decompress to the file's exact bytes (zstd reads concatenated frames as one stream). Nothing is converted on the
-// way in: the raw file is the truth, and the ATIF view is made from it whenever someone reads it (packages/atif).
+// way in: the raw file is the truth, and the trajectory is made from it whenever someone reads it (@assistant-ui/trajectory).
 //
 //   machines  one row per machine name: who imports it (the Alto user whose append first used the name).
 //   files     one row per file: where it came from (machine, agent, path in the agent's store), the session the
@@ -28,7 +28,7 @@
 // machine and a session are only names the CLI sends, and a session's files are all on its machine). A machine from
 // before machines were kept goes to whoever imported most of its files (their per-file importer); one with none goes
 // to the next import under its name.
-import { agentFiles, emptySummary, isoTime, modelsOf, usageOf, type FileSummary } from "atif";
+import { agentFiles, emptySummary, isoTime, modelsOf, usageOf, type FileSummary } from "@assistant-ui/trajectory/convert";
 import { decompress } from "fzstd";
 
 /** The most raw bytes one frame may hold: the CLI's frames are at most 8 MB, so a frame's summary fits in one call. */

@@ -12,7 +12,7 @@
 #   {"k":<call>,"p":<pid>,"n":<seq>,"t":<epoch s>,"o":<output offset>,"r":"f"|"m"|"l","s":<$?>,"ps":[<PIPESTATUS>],"c":<text>}
 #
 # `s` and `ps` are the status as it stands when the command starts: what the command before it in its process ended
-# with, so a command's own status is read off the next line of its process (packages/atif's bakeoff.ts does). `r` is
+# with, so a command's own status is read off the next line of its process (@assistant-ui/trajectory's addBakeoffCommands does). `r` is
 # its place in a pipeline (first, middle, last), from the pipes bash holds open while it starts one: a pipeline's
 # statuses come together, in PIPESTATUS, once all of it is done. `o` is how far the call's output file (Claude Code's,
 # stdout and stderr together) had grown, so each command's own output is the part between its offset and the next

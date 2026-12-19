@@ -1,6 +1,6 @@
-// A session read as ATIF, the same way for the page (src/viewer.tsx) and for agents (host.ts's session tool): which of
+// A session read as a trajectory, the same way for the page (src/viewer.tsx) and for agents (host.ts's session tool): which of
 // its raw files the agent's converter reads, in what order, and each one's text from the zstd frames its blob holds.
-import { converters, type Converter } from "atif";
+import { converters, type Converter } from "@assistant-ui/trajectory/convert";
 import { decompress } from "fzstd";
 import type { Part } from "./store";
 

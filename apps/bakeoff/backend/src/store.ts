@@ -5,8 +5,8 @@
 // empty repository, so its files are its whole diff: every file is added.
 //
 // A run also keeps its trace: the agent's own session files as the agent wrote them (Claude Code's
-// ~/.claude/projects, Antigravity's brain/), sent as they grow. The page reads them as ATIF with packages/atif, as
-// Tracelake does, and draws them with atif-ui. Runs before build 10 have none.
+// ~/.claude/projects, Antigravity's brain/), sent as they grow. The page reads them as a trajectory with
+// @assistant-ui/trajectory, as Tracelake does, and draws them with its transcript. Runs before build 10 have none.
 //
 // A build run may start from a base instead of an empty repository (RunBase): a public git repository's files (an
 // https URL, a ref and a folder in it), or an ended run's files. The agent gets the prompt on top of them.
@@ -190,7 +190,7 @@ export interface Commit {
 
 /**
  * A piece of one of the trace's files, by its path in the agent's own store (relative to ~/.claude/projects for Claude
- * Code, to ~/.gemini/antigravity-cli for Antigravity: where packages/atif's converters read it from). A file's text is
+ * Code, to ~/.gemini/antigravity-cli for Antigravity: where @assistant-ui/trajectory's converters read it from). A file's text is
  * its pieces in order.
  */
 export interface TraceChunk {
@@ -208,7 +208,7 @@ export type TracePart = TraceChunk & { at: number };
  */
 export const TRACE_RECORD = "bakeoff/";
 
-/** The converter (packages/atif's converters) that reads each agent's trace. */
+/** The converter (@assistant-ui/trajectory's converters) that reads each agent's trace. */
 export const TRACE_CONVERTER: Record<Agent, string> = { "claude-code": "claude-code", antigravity: "antigravity-cli" };
 
 /** What a run's page shows beside its row: the output, the files, the commits and the trace; and a craft run's progress. */

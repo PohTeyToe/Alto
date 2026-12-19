@@ -2,8 +2,8 @@
 // The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport: the runs are its
 // state, and a run's output, files, commits and trace are its keyed document, which open(id) asks for. A runner on a machine
 // of the owner's (runner/runner.ts) takes each queued run. Drawn with alto-ui; code in color with alto-ui/highlight;
-// a run's output is drawn with atif-ui's transcript: its agent's trace, read as ATIF, or for a run without one (a craft run,
-// or one from before build 10), its log made into ATIF (output.tsx). A run's files show against a base (compare.ts): the run
+// a run's output is drawn with @assistant-ui/trajectory's transcript: its agent's trace, read as a trajectory, or for a run
+// without one (a craft run, or one from before build 10), its log made into one (output.tsx). A run's files show against a base (compare.ts): the run
 // it started from or last ran its prompt, or the empty repository (files.tsx). A craft run (Craft Anything rebuilding a
 // web address) shows its steps, questions and checks too (craft.tsx), and opens the app it made. A build run can start
 // from a base (a git repository or a run): the composer's Start from box names it, and the run's page links it.
@@ -29,7 +29,7 @@ import { useCanWrite, Waiting } from "alto-ui/live";
 import { keep, kept } from "alto-ui/kept";
 import { baseLink, baseName, baseOfText, baseText, errorText, hostOf, makerOf, plural, size, titleOf, took } from "./words";
 
-/** A run's output (atif-ui's transcript of its trace or log), loaded when a run's output is first shown. */
+/** A run's output (the transcript of its trace or log), loaded when a run's output is first shown. */
 const Output = lazy(() => import("./output").then((m) => ({ default: m.Output })));
 
 const NAME = manifest.name;

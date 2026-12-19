@@ -1,9 +1,8 @@
 # Tracelake
 
 `apps/tracelake` (did:web:appos.assistant-ui.workers.dev:apps:tracelake) keeps your coding agents' sessions (Claude
-Code, Antigravity CLI) as the agents wrote them, byte for byte, and reads each one as an ATIF v2.0 trajectory (Harbor's
-Agent Trajectory Interchange Format, the RFC 0004 draft). The raw files are the record; ATIF is made from them each time
-a session is read, so a better converter needs no re-import.
+Code, Antigravity CLI) as the agents wrote them, byte for byte, and reads each one as a trajectory (`@assistant-ui/trajectory`'s
+format). The raw files are the record; the trajectory is made from them each time a session is read, so a better converter needs no re-import.
 
 - **The CLI** (`cli/tracelake.ts`, `pnpm exec vite build -c apps/tracelake/cli/vite.config.ts` builds it into one file): the app carries it (manifest
   `alto.cli`), published beside its DID document at `https://appos.assistant-ui.workers.dev/apps/tracelake/tracelake.mjs`.
@@ -22,11 +21,10 @@ a session is read, so a better converter needs no re-import.
   Code sessions is about that, compressed); as it fills, its owner gets Make room on the page (`alto.requestStorage`,
   up to 20 GB in the cloud). The CLI stops cleanly when the file is full, and the next run goes on. Delete on a
   session's page (its machine's importer, or the owner) frees its room for good: imports skip it after.
-- **The converters** (`packages/atif`): Claude Code and Antigravity CLI to ATIF, with Harbor's converters' mappings
-  (Apache-2.0). The page (`src/viewer.tsx`) fetches a session's raw files and converts them in the browser; the MCP
+- **The converters** (`@assistant-ui/trajectory/convert`): Claude Code and Antigravity CLI to trajectories. The page (`src/viewer.tsx`) fetches a session's raw files and converts them in the browser; the MCP
   `session` tool converts them in the file. Both pick and read the files with `backend/src/read.ts`.
 - **Agents** (the file's address + `/mcp`, read-only): `sessions { limit? }` lists the sessions, newest activity
-  first, and `session { machine, agent, session, from?, limit? }` answers one as an ATIF document, steps from `from`,
+  first, and `session { machine, agent, session, from?, limit? }` answers one as a trajectory document, steps from `from`,
   at most `limit` (50 unless given) and about 80 KB of them, with `more` and `next` to continue. Sub-agents' logs are
   read only once the window passes the session's own steps; a session over 16 MB raw is refused. Anyone on the file
   lists the sessions and reads one; a viewer's is redacted.

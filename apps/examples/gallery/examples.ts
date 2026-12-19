@@ -4,12 +4,12 @@
 //   app/       the Alto app, a package of its own, packed into /apps/<slug>.wbn by its own build (scripts/build-apps.ts)
 //   host/      optional: the page that embeds the app, a package of its own: src/host.tsx (a React component as default
 //              export, or host.ts exporting mount(el)), and api/, its backend's routes at /api/<route> (gallery/server.ts)
-//   prompt.md, trajectory.atif.json   optional: what the agent that built it was asked, and its run as ATIF
+//   prompt.md, trajectory.json   optional: what the agent that built it was asked, and its run as a trajectory
 //              (scripts/trajectory.ts writes it from the agent's session log), for the Source tab
 //   base.json  optional: the repository folder the agent started from, and its text of each file it changed
 //              (scripts/base.ts), so its Code tab highlights exactly what the agent changed
 // An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AltoApp src>.
-import type { TrajectoryDocument } from "atif-ui/atif";
+import type { TrajectoryDocument } from "@assistant-ui/trajectory";
 import type { ComponentType } from "react";
 import { version as appVersion } from "../../../packages/sdk/package.json";
 import { version as hostVersion } from "../../../packages/host/package.json";
@@ -59,7 +59,7 @@ export interface Example {
   codebases: Codebase[];
   /** What the agent that built it was asked (prompt.md), when the example keeps it. */
   prompt?: () => Promise<string>;
-  /** The agent's run that built it, as ATIF (trajectory.atif.json), when the example keeps it. */
+  /** The agent's run that built it, as a trajectory (trajectory.json), when the example keeps it. */
   trajectory?: () => Promise<TrajectoryDocument>;
   /** What the agent started from (base.json), when it didn't start from nothing. */
   base?: Base;
@@ -109,7 +109,7 @@ const dotfiles = import.meta.glob<string>("../examples/*/*/{app,host}/.gitignore
 });
 
 const prompts = import.meta.glob<string>("../examples/*/*/prompt.md", { query: "?raw", import: "default" });
-const trajectories = import.meta.glob<TrajectoryDocument>("../examples/*/*/trajectory.atif.json", { import: "default" });
+const trajectories = import.meta.glob<TrajectoryDocument>("../examples/*/*/trajectory.json", { import: "default" });
 const bases = import.meta.glob<Base>("../examples/*/*/base.json", { import: "default", eager: true });
 
 const PREFIX = "../examples/";
@@ -172,7 +172,7 @@ function build(): Example[] {
       host: hostKey ? hosts[hostKey] : undefined,
       codebases: hostKey ? [codebase("host", "Host"), codebase("app", "App")] : [codebase("app", "App")],
       prompt: prompts[`${PREFIX}${folder}/prompt.md`],
-      trajectory: trajectories[`${PREFIX}${folder}/trajectory.atif.json`],
+      trajectory: trajectories[`${PREFIX}${folder}/trajectory.json`],
       base,
     };
   });

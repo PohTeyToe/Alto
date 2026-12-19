@@ -1,24 +1,16 @@
 // The Source tab: where the example came from, as a chat. What the agent was asked (prompt.md) is the person's
-// message; then the agent's run (trajectory.atif.json, scripts/trajectory.ts) as its turns, headed once by the model
+// message; then the agent's run (trajectory.json, scripts/trajectory.ts) as its turns, headed once by the model
 // and effort it ran at: what it said, and its tool calls (Calls), a click on one opening what came back in a popover.
-// No timings per step; the run's totals close it. The run is ATIF, read with atif-ui's reader (packages/atif-ui's atif.ts: its types and how
-// it names a call); its first message is the prompt, so it shows once. Loaded on the first visit to the tab.
-import {
-  trajectoryActionFailed,
-  trajectoryActionLabel,
-  trajectoryCwd,
-  trajectoryTotals,
-  formatCostUsd,
-  type Action,
-  type TrajectoryDocument,
-  type Step,
-} from "atif-ui/atif";
-import { attachBefore, piecesOf, writtenText, type Piece as HeredocPiece } from "atif-ui/heredoc";
-import { statementsOf, statementState, type Role, type Statement } from "atif-ui/statements";
+// No timings per step; the run's totals close it. The run is a trajectory (@assistant-ui/trajectory's types; trajectory.ts names
+// a call and adds up its cost); its first message is the prompt, so it shows once. Loaded on the first visit to the tab.
+import type { Action, Step, TrajectoryDocument } from "@assistant-ui/trajectory";
+import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "@assistant-ui/trajectory/convert";
+import { attachBefore, piecesOf, writtenText, type Piece as HeredocPiece } from "./heredoc.ts";
+import { statementsOf, statementState, type Role, type Statement } from "./statements.ts";
+import { actionFailed, actionLabel, cwdOf, formatCostUsd, runTotals } from "./trajectory.ts";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File, MultiFileDiff } from "@pierre/diffs/react";
 import * as Popover from "@radix-ui/react-popover";
-import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "atif";
 import { fold } from "cmdfold";
 import {
   createContext,
@@ -85,7 +77,7 @@ function turnsOf(document: TrajectoryDocument | undefined, prompt: string | unde
     }
     for (const action of actions.values()) addCall(turn, action);
   }
-  return { turns, cwd: trajectoryCwd(root) };
+  return { turns, cwd: cwdOf(root) };
 }
 
 /** A model's id as people say it ("claude-opus-5-5": "Opus 5.5", "gemini-4-neon": "Gemini 4 Neon"), else as it is. */
@@ -115,7 +107,7 @@ const took = (ms: number) => {
 
 /** The whole run, once, at its end: "Worked for 18s · 7 steps · 140.5k in · 1.5k out · $0.16". */
 function totalsLine(document: TrajectoryDocument): string | undefined {
-  const t = trajectoryTotals(document);
+  const t = runTotals(document);
   const line = [
     t.total_duration_ms !== undefined && `Worked for ${took(t.total_duration_ms)}`,
     t.total_steps !== undefined && `${t.total_steps} steps`,
@@ -153,7 +145,7 @@ const shifted = (p: Piece) => {
 const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } [data-line] { padding-inline-start: 0; hyphens: none !important; word-break: normal !important; overflow-wrap: anywhere !important; } code { overflow-x: hidden; scrollbar-width: none; }`;
 
 /** How a call ended: failed (an error result), done (a result came back), or unknown (none in the trace). */
-const stateOf = (action: Action) => (trajectoryActionFailed(action) ? "failed" : action.output || action.end_time ? "done" : "unknown");
+const stateOf = (action: Action) => (actionFailed(action) ? "failed" : action.output || action.end_time ? "done" : "unknown");
 
 /**
  * What came back from a call, in a popover: Radix's (what shadcn's Popover wraps), drawn with the gallery's own CSS.
@@ -195,7 +187,7 @@ function Response({ action, command, pipedTo, cwd, onClose }: { action: Action; 
 
 /** A call's label, as a screen reader names its button. */
 const callTitle = (action: Action, cwd?: string) => {
-  const { description, subject } = trajectoryActionLabel(action, cwd);
+  const { description, subject } = actionLabel(action, cwd);
   return description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
 };
 
@@ -232,7 +224,7 @@ function CommandResponse({ command: c, pipedTo }: { command: BakeoffCommand; pip
           $
         </span>
         <File
-          file={{ name: "command.sh", contents: fold(c.text.replace(/\n$/, "")), lang: "bash" }}
+          file={{ name: "command.sh", contents: fold(c.text.replace(/\n$/, "")).text, lang: "bash" }}
           options={{ theme: THEMES, disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: COMMAND }}
         />
       </div>
@@ -282,7 +274,7 @@ function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
   }
   return (
     <Block icon={calls.every(touchesFile) ? <FileIcon /> : <ToolIcon />}>
-      <div className="call" data-failed={calls.some(trajectoryActionFailed) || undefined}>
+      <div className="call" data-failed={calls.some(actionFailed) || undefined}>
         <div className="call-head">
           <span className="call-name">{calls[0].name ?? "Tool"}</span>
         </div>
@@ -295,7 +287,7 @@ function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
 }
 
 /**
- * A piece of a command (atif-ui's piecesOf), named for Diffs: bash, or a heredoc's body named for the file it writes
+ * A piece of a command (heredoc.ts's piecesOf), named for Diffs: bash, or a heredoc's body named for the file it writes
  * (`cat > vite.config.ts <<'EOF'`), so Diffs picks its language from the name as the Code tab's does, else plain text.
  */
 type Piece = HeredocPiece & { name: string; lang?: "bash" | "text" };
@@ -306,7 +298,7 @@ const named = (parts: HeredocPiece[]): Piece[] =>
     ...(!p.body ? { name: "command.sh", lang: "bash" as const } : p.target ? { name: p.target.split("/").pop()! } : { name: "heredoc.txt", lang: "text" as const }),
   }));
 
-/** A folded command as pieces to highlight, on one grid of whole columns (atif-ui's piecesOf). */
+/** A folded command as pieces to highlight, on one grid of whole columns (heredoc.ts's piecesOf). */
 const pieces = (command: string): Piece[] => named(piecesOf(command));
 
 /** One row of the agent's turn: an icon in the gutter, centered on the block's first line, and the block beside it. */
@@ -667,7 +659,7 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
   const command = action.canonical!.shell_command!.command;
   const recorded = (action.extensions?.[BAKEOFF_NAMESPACE] as { commands?: BakeoffCommand[] } | undefined)?.commands;
   const { parts, statements, rowRole } = useMemo(() => {
-    const folded = fold(command);
+    const folded = fold(command).text;
     const lines = folded.split("\n");
     const rawParts = piecesOf(folded);
     const statements = recorded && statementsOf(lines, rawParts, recorded);
@@ -940,9 +932,9 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
 }
 
 function Call({ action, cwd }: { action: Action; cwd?: string }) {
-  const { description } = trajectoryActionLabel(action, cwd);
+  const { description } = actionLabel(action, cwd);
   return (
-    <div className="call-one" data-failed={trajectoryActionFailed(action) || undefined}>
+    <div className="call-one" data-failed={actionFailed(action) || undefined}>
       <Popover.Root>
         <Popover.Trigger asChild>
           <button type="button" className="call-open" aria-label={`${callTitle(action, cwd)}: show the response`}>
@@ -988,7 +980,7 @@ function useGrammars(document: TrajectoryDocument | undefined): boolean {
         if (!("calls" in part)) continue;
         for (const action of part.calls) {
           const command = action.canonical?.shell_command?.command;
-          for (const p of command ? pieces(fold(command)) : []) langs.add(p.lang ?? getFiletypeFromFileName(p.name));
+          for (const p of command ? pieces(fold(command).text) : []) langs.add(p.lang ?? getFiletypeFromFileName(p.name));
         }
       }
     }

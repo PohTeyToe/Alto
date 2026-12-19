@@ -1,11 +1,11 @@
 // TraceHub's page: one host's repositories, each repository's traces, and a trace: each of its sessions turned into
-// ATIF (packages/atif) and drawn with atif-ui, as Tracelake draws one. The host is the file's LiveWorker (backend/index.ts); the tracehub CLI uploads to the file's address.
+// a trajectory and drawn with its transcript (@assistant-ui/trajectory), as Tracelake draws one. The host is the file's LiveWorker (backend/index.ts); the tracehub CLI uploads to the file's address.
 // The app serves that CLI (manifest alto.cli, cli/vite.config.ts), and the page shows the line that installs it.
 // Drawn with alto-ui, as nomOS and the Board are. Addresses: #/<owner>/<repo> and #/<owner>/<repo>/<trace id>.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
-import { fromTracehub } from "atif";
-import { TrajectoryTranscript } from "atif-ui/transcript";
+import { fromTracehub } from "@assistant-ui/trajectory/convert";
+import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -216,7 +216,7 @@ async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId:
   return traceDocument({ owner, repo }, traceId, sessions, new Date(latest));
 }
 
-/** One session of a trace: who uploaded it (an Alto person) and when, then its ATIF document as a chat. */
+/** One session of a trace: who uploaded it (an Alto person) and when, then its trajectory as a chat. */
 function SessionView({ session, people }: { session: TraceSession; people: Person[] }) {
   const document = useMemo(() => fromTracehub(session), [session]);
   const person = people.find((p) => p.id === session.uploader.id);

@@ -10,8 +10,8 @@ repository's first commit then holds the base's files, the agent gets the prompt
 the commit it fetched. Whatever it left uncommitted
 is then committed, and the run's page shows its files as a tree beside each file's change, in color (from an empty
 start, that is the whole diff; lockfiles, generated files and long files start collapsed), compared with the empty
-repository or another run, its commits, and its output, drawn with atif-ui's transcript (packages/atif-ui): the agent's
-own trace read as ATIF, or for a run without one, its log made into ATIF.
+repository or another run, its commits, and its output, drawn with `@assistant-ui/trajectory`'s transcript: the agent's
+own trace read as a trajectory, or for a run without one, its log made into one.
 
 - **The file** (`backend/`): the runs live in its SQLite; the page's state is every run's row, and a run's output,
   files, commits and trace are a keyed Statewire document the page asks for when it opens the run (`open(id)`). Runners
@@ -23,7 +23,7 @@ own trace read as ATIF, or for a run without one, its log made into ATIF.
   `pnpm exec vite build -c apps/bakeoff/runner/vite.config.ts` builds it into one file): an agent on the file signed in as the Alto CLI is, which runs each run in a Docker container that sees only
   the run's folder and the internet. Claude Code keeps its thinking's summaries there (`--thinking-display summarized`),
   and each of its Bash calls' commands is recorded as it runs (`runner/commands.bash`, its BASH_ENV): each simple
-  command's text, exit status and own output, which packages/atif's converter puts on the call (`bakeoff.ts`). A firewall set before the agent starts (`runner/firewall.sh`) refuses this
+  command's text, exit status and own output, which `@assistant-ui/trajectory`'s converter puts on the call (its `addBakeoffCommands`). A firewall set before the agent starts (`runner/firewall.sh`) refuses this
   machine, its LAN, its tailnet and host.docker.internal, and the agent runs as an unprivileged user with every
   capability dropped, so it can't undo it. Its only credential is the agent's own. What it built, and its trace, are
   read in a second container with no network (`runner/collect.mjs`); nothing of a run's is read on the machine itself.

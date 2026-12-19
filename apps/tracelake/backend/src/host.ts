@@ -5,8 +5,8 @@
 //
 //   State   { sessions: Session[], stored, blobs }   newest activity first; what the blobs take, and how many
 //   Tools   sessions { limit? }                      anyone on the file: the sessions, newest activity first
-//           session { machine, agent, session,       anyone on the file: one session as the page reads it, an ATIF
-//                     from?, limit? }                document (read.ts) with its steps from `from`, at most `limit`
+//           session { machine, agent, session,       anyone on the file: one session as the page reads it, a
+//                     from?, limit? }                trajectory document (read.ts) with its steps from `from`, at most `limit`
 //                                                    and about STEP_CHARS of them; sub-agents' logs read only when
 //                                                    the window gets past the session's own steps. A viewer's is
 //                                                    redacted (redact.ts), as on the page
@@ -21,7 +21,7 @@ import { tool, useMcpServer } from "statewire/mcp";
 import { rolesOf } from "../../../shared/mcp.ts";
 import { rawText, sessionFiles } from "./read";
 import { redacted } from "./redact";
-import type { Converter } from "atif";
+import type { Converter } from "@assistant-ui/trajectory/convert";
 import type { Blobs, Part, Session, Store } from "./store";
 
 export type State = { sessions: Session[]; stored: number; blobs: number };
@@ -37,8 +37,8 @@ interface TracelakeFile {
 const same = (a: Session, b: Session) => a.machine === b.machine && a.agent === b.agent && a.session === b.session;
 /** A session's last activity as a time, for ordering: rows written before times were stored in UTC may use offsets. */
 const lastTime = (s: Session) => (s.last === undefined ? -Infinity : Date.parse(s.last) || -Infinity);
-/** A session's ATIF document, as its converter makes it. */
-type AtifTrajectoriesDocument = ReturnType<Converter["convert"]>;
+/** A session's trajectory document, as its converter makes it. */
+type TrajectoriesDocument = ReturnType<Converter["convert"]>;
 /** The session tool's window when it names none: a Claude Code step can carry a long tool output. */
 const STEPS = 50;
 /** The steps' JSON one session answer holds at most (past its first step), so it fits an MCP client's result. */
@@ -50,12 +50,12 @@ const MAX_READ = 16 * 1024 * 1024;
  * The steps from `from` on, counted across the document's trajectories in order, until `limit` of them or STEP_CHARS
  * of their JSON (always at least one), and the trajectories they are in. `full` when it stopped on either.
  */
-function windowOf(document: AtifTrajectoriesDocument, from: number, limit: number) {
+function windowOf(document: TrajectoriesDocument, from: number, limit: number) {
   let skip = from;
   let taken = 0;
   let chars = 0;
   let full = false;
-  const trajectories: AtifTrajectoriesDocument["trajectories"] = [];
+  const trajectories: TrajectoriesDocument["trajectories"] = [];
   for (const t of document.trajectories) {
     const steps: typeof t.steps = [];
     for (const step of full ? [] : t.steps.slice(skip)) {
@@ -98,7 +98,7 @@ const TracelakeHost = resource((file: TracelakeFile) => {
   const mcp = useMcpServer({
     name: "tracelake",
     instructions:
-      "Coding agents' sessions (Claude Code, Antigravity CLI), imported raw by the tracelake CLI. sessions lists them, newest activity first: machine, agent, session id, the folder it ran in, title, model, first and last activity, tokens and size. session reads one as an ATIF document, a window of its steps at a time.",
+      "Coding agents' sessions (Claude Code, Antigravity CLI), imported raw by the tracelake CLI. sessions lists them, newest activity first: machine, agent, session id, the folder it ran in, title, model, first and last activity, tokens and size. session reads one as a trajectory document, a window of its steps at a time.",
     tools: {
       sessions: tool({
         description: "The sessions, newest activity first.",
@@ -107,7 +107,7 @@ const TracelakeHost = resource((file: TracelakeFile) => {
         execute: ({ limit }) => ({ sessions: state.sessions.slice(0, typeof limit === "number" ? limit : 100), stored: state.stored, blobs: state.blobs }),
       }),
       session: tool({
-        description: `One session as an ATIF v2.0 document: its own trajectory, then its sub-agents'. Steps are counted across them in that order; the answer holds steps from \`from\` on, at most \`limit\` and about ${STEP_CHARS / 1000} KB of them, and only the trajectories they are in. more: read again from next. total: all its steps, when the answer read every log. redacted: you are a viewer of the file, so secrets and personal details are placeholders ([secret:github-token]).`,
+        description: `One session as a trajectory document (@assistant-ui/trajectory's format): its own trajectory, then its sub-agents'. Steps are counted across them in that order; the answer holds steps from \`from\` on, at most \`limit\` and about ${STEP_CHARS / 1000} KB of them, and only the trajectories they are in. more: read again from next. total: all its steps, when the answer read every log. redacted: you are a viewer of the file, so secrets and personal details are placeholders ([secret:github-token]).`,
         parameters: {
           type: "object",
           properties: {

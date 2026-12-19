@@ -1,8 +1,8 @@
-// Tracelake's page: the file's sessions, live as the tracelake CLI imports them, and each session as its ATIF
+// Tracelake's page: the file's sessions, live as the tracelake CLI imports them, and each session as its
 // trajectory. The list is the file's Statewire state (backend/src/host.ts). Opening a session fetches its raw files
-// (zstd frames, as the file keeps them), decompresses them here and converts them with packages/atif, so what you
+// (zstd frames, as the file keeps them), decompresses them here and converts them with @assistant-ui/trajectory, so what you
 // read is always made by the newest converter from the bytes the agent wrote. Sub-agents' logs load when opened.
-// Drawn with alto-ui; a session (viewer.tsx) with atif-ui.
+// Drawn with alto-ui; a session (viewer.tsx) with @assistant-ui/trajectory's transcript.
 //
 // Where the page is: / the sessions, /s/<machine>/<agent>/<session> one session. Real paths, so Alto's address bar
 // shows them and a reload or a copied link lands on the same session.

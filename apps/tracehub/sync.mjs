@@ -3,7 +3,7 @@
 // apps/tracehub/upstream, at one commit of TraceHub's main, each file with the commit in its first line: the trace
 // format and its parser (src/protocol), the redaction (src/redact/redact.ts), the Worker's trace storage
 // (tracehub/src/storage). The app host stores and redacts traces with TraceHub's own code; its page draws them with
-// atif-ui (packages/atif's fromTracehub), not TraceHub's pages. Change them in TraceHub, then run this.
+// @assistant-ui/trajectory (its fromTracehub and transcript), not TraceHub's pages. Change them in TraceHub, then run this.
 //
 //   pnpm tracehub:sync [<TraceHub commit>]     (TRACEHUB_REPO: a TraceHub checkout, default ~/code/tracehub)
 import { execFileSync } from "node:child_process";

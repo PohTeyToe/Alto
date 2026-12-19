@@ -6,7 +6,7 @@
 //                                         every session's new bytes; prints what it sent
 //
 // It finds the agents' stores (Claude Code: $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects; Antigravity CLI:
-// ~/.gemini/antigravity-cli), groups their files into sessions as packages/atif's converters do, newest activity first
+// ~/.gemini/antigravity-cli), groups their files into sessions as @assistant-ui/trajectory's converters do, newest activity first
 // (--since: only sessions active since then), and for each file asks what the Tracelake file holds of it. A file that
 // grew from what is held (the same last 4 KB at the held length) sends only the bytes past it; one that changed
 // otherwise is sent again whole. A file that isn't a log (a SQLite store, rewritten in place) is sent again whole
@@ -15,7 +15,7 @@
 // fit in a frame), and only up to its last complete line, so a line the agent is still writing waits for the next run. The file refuses a frame at any offset but the end of
 // what it holds, so a run that stopped partway resumes where it stopped, and running it again sends nothing new: it
 // is safe to run on a schedule; a session deleted on the page is skipped. It parses nothing: converting is the app's
-// (packages/atif), so a converter fix needs no reimport. Antigravity's files are skipped while the conversation is
+// (@assistant-ui/trajectory), so a converter fix needs no reimport. Antigravity's files are skipped while the conversation is
 // active (changed in the last 2 minutes).
 //
 // The sign-in is for this one file wherever its host offers that (the Alto cloud: file-grant.ts
@@ -36,7 +36,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, st
 import { homedir, hostname } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { constants, zstdCompressSync } from "node:zlib";
-import { agentFiles, type AgentFiles } from "../../../packages/atif/src/index.ts";
+import { agentFiles, type AgentFiles } from "@assistant-ui/trajectory/convert";
 import { SignedOut, auth, bearer, forgetToken, hostOf, signIn, signInAt, userName } from "../../../packages/cli/src/auth.ts";
 import { FileSignedOut, fileFetch, fileHost, signInToFile, signedInToFile } from "./file-grant.ts";
 import { lookupFile } from "../../../packages/cli/src/surface.ts";

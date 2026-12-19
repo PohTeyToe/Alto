@@ -1,14 +1,14 @@
-// A run's output, drawn with atif-ui's transcript as Tracelake draws a session: the agent's own trace (the run's
-// Detail.trace), read as ATIF by packages/atif's converter for its agent, or for a run without one (a craft run, or one
-// from before build 10) its log (store.ts's entries) made into ATIF here. While the run runs, the page follows the
+// A run's output, drawn with @assistant-ui/trajectory's transcript as Tracelake draws a session: the agent's own trace
+// (the run's Detail.trace), read as a trajectory by the converter for its agent, or for a run without one (a craft run,
+// or one from before build 10) its log (store.ts's entries) made into one here. While the run runs, the page follows the
 // newest step, unless you scrolled up.
-import { converters, traceFiles } from "atif";
-import type { Action, TrajectoryDocument, Step } from "atif-ui/atif";
-import { TrajectoryTranscript } from "atif-ui/transcript";
+import type { Action, TrajectoryDocument, Step } from "@assistant-ui/trajectory";
+import { converters, traceFiles } from "@assistant-ui/trajectory/convert";
+import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AGENTS, TRACE_CONVERTER, type Entry, type Run, type TraceChunk } from "../backend/src/store";
 
-/** The trace as ATIF, or why it can't be read. */
+/** The trace as a trajectory, or why it can't be read. */
 function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: TrajectoryDocument; problem?: undefined } | { document?: undefined; problem: string } {
   try {
     const converter = converters[TRACE_CONVERTER[agent]];
@@ -22,7 +22,7 @@ function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: Tr
 /**
  * The argument a log's tool entry kept (runner.ts's toolText: the first of command, file_path, path, pattern, url or
  * description, or of Antigravity's CommandLine, AbsolutePath, TargetFile and the rest, else the whole input as JSON),
- * by the name the agent's tool takes it under; an Antigravity file's path as atif-ui reads one (path).
+ * by the name the agent's tool takes it under; an Antigravity file's path as the transcript reads one (path).
  */
 const KEPT: Record<string, string> = { Bash: "command", Read: "file_path", Write: "file_path", Edit: "file_path", MultiEdit: "file_path", NotebookEdit: "notebook_path", Glob: "pattern", Grep: "pattern", LS: "path", WebFetch: "url", Task: "description", Agent: "description", run_command: "CommandLine" };
 
@@ -39,7 +39,7 @@ function argumentsOf(name: string, text: string, title: string | undefined): Rec
 
 const iso = (at: number) => new Date(at).toISOString();
 
-/** A run's log as ATIF: the prompt, then the agent's words and calls with what came back, the runner's notes between. */
+/** A run's log as a trajectory: the prompt, then the agent's words and calls with what came back, the runner's notes between. */
 function logDocument(run: Run, log: Entry[]): TrajectoryDocument {
   const steps: Step[] = [{ step_id: 0, source: "user", start_time: iso(run.started ?? run.created), content: [{ type: "text", text: run.prompt }] }];
   let agent: Step | undefined;
@@ -77,7 +77,7 @@ function logDocument(run: Run, log: Entry[]): TrajectoryDocument {
   }
   const status = run.status === "running" ? "running" : run.status === "failed" ? "failed" : "completed";
   return {
-    meta: { schema_version: "1.0", document_type: "trajectories" },
+    meta: { schema_version: "trajectory-v1", document_type: "trajectories" },
     trajectories: [
       {
         type: "trajectory",

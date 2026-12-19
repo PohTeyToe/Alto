@@ -65,7 +65,7 @@ examples/
       README.md        title (the first "# " line) and what the example shows, rendered above it; a "## "
                        section after that (Notes) is for its readers here, not shown
       prompt.md        optional: what the agent that made it was asked (its Source tab)
-      trajectory.atif.json  optional: that agent's run, as ATIF (its Source tab), which
+      trajectory.json  optional: that agent's run, as a trajectory (its Source tab), which
                        `node scripts/trajectory.ts <session log> <area>/<example>` writes from a Claude Code log
       base.json        optional: what the agent started from (one of bases/, or a GitHub folder at a commit), and
                        the base's text of each file it changed, which `node scripts/base.ts <area>/<example>
@@ -135,7 +135,7 @@ and the code [`@pierre/diffs`](https://diffs.com)'s `File`, Pierre's Shiki-based
 Last comes Source (`#/<slug>/source`), where the example came from, as a chat: the prompt it was made from as the
 person's message, then the agent's turns under the model and effort it ran at, its words and its tool calls (shell
 commands as lines after a terminal icon green or red by how they ended, folded by cmdfold; a click opens what came back), and
-the run's totals at the end (`gallery/Transcript.tsx`, reading the run with atif-ui's ATIF reader); an example that
+the run's totals at the end (`gallery/Transcript.tsx`, reading the run with @assistant-ui/trajectory's types); an example that
 keeps neither says so. React and Vite keeps both: `bases/react-vite`, and a Bakeoff run that added Alto to it.
 
 Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another
@@ -170,7 +170,7 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 4. Write it as you'd want people to copy it: no workarounds, no comments that restate the code. If the API makes
    that hard, keep the example honest and write the problem down for vetting.
 5. Name its essential lines in `gallery/essentials.ts`: only the lines that teach the idea. An example an agent made
-   from a base keeps its `prompt.md`, `trajectory.atif.json` and `base.json` instead, and its highlights are what the
+   from a base keeps its `prompt.md`, `trajectory.json` and `base.json` instead, and its highlights are what the
    agent changed.
 6. `pnpm install` (at the root), `pnpm apps <slug>`, look at it in `pnpm dev` doing what its README says, then
    `pnpm coverage`.

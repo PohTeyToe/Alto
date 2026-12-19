@@ -29,7 +29,7 @@ reads at the file's address with the hosted API's own routes (`backend/index.ts`
 - **TraceHub's own code:** the trace format, redaction and storage are copies from assistant-ui/tracehub in
   `apps/tracehub/upstream/` (`pnpm tracehub:sync [<commit>]`; change them there). Storage runs on the file's SQLite
   (gzipped, in 1 MB parts) and redacts on write and read as the hosted Worker does. A trace shows as Tracelake shows a
-  session: each of its sessions turned into ATIF (`packages/atif`, `fromTracehub`) and drawn with atif-ui, under the
+  session: each of its sessions turned into a trajectory (`@assistant-ui/trajectory`'s `fromTracehub`) and drawn with its transcript, under the
   Alto person who uploaded it. Its pages don't match tracehub.aui.dev's.
 - Install: `https://appos.assistant-ui.workers.dev/?install=/apps/tracehub/tracehub.wbn`, or Get in the App Store.
   Release: `pnpm app publish tracehub` signs the next build, with the CLI in it, with
