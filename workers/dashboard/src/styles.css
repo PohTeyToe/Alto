@@ -1166,14 +1166,18 @@ select:disabled {
   gap: 12px;
   pointer-events: none;
 }
-/* Beside the dock (pages/Dashboard.tsx): the tips' light bulb, a bar of its own like the header's, and Alto. On a
-   desktop they are in the pane's bottom corners, the bulb left and Alto right, as far in as each other and level. */
+/* Beside the dock (pages/Dashboard.tsx): Alto, in the pane's bottom right corner on a desktop. */
 .home-bar {
   display: contents;
 }
-/* On the lit bulb: how many tips are left, in the badge's blue with the bar's surface for its edge (as .float-bar[data-badge]'s
+/* Home's tips while they are on (components/Help.tsx): the lit bulb in a bar of its own beside the header's Help, which
+   comes in as its badge does. On it: how many tips are left, in the badge's blue with the bar's surface for its edge (as .float-bar[data-badge]'s
    dot has it). A new number drops in from over the old, as the kit's NumberPop has a number that shrinks
    (packages/ui/src/kit/motion.css number-down). */
+.tips-bar {
+  position: relative;
+  animation: tips-count-in 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
 .tips-count {
   position: absolute;
   top: -5px;
@@ -1214,32 +1218,120 @@ select:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .tips-bar,
   .tips-count,
   .tips-count > span {
     animation: none;
   }
 }
-.tips-bar {
-  /* From the dock area's own edges, which are inside the pane's by Home's padding. */
+/* Alto's video (components/AltoVideo.tsx, from the header's Help): the video alone, to the dialog's edges, as wide as the window and its
+   height let 16:9 be. */
+.dialog.video-dialog {
+  width: min(960px, 100vw - 32px, (var(--vv-height, 100dvh) - 32px - var(--safe-top) - var(--safe-bottom)) * 16 / 9);
+  padding: 0;
+  overflow: hidden;
+}
+.video-player {
+  --video-glass: color-mix(in srgb, var(--kit-surface) 40%, transparent);
+  position: relative;
+  display: grid;
+  background: #000;
+}
+.video-player video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+/* Filling the screen, the picture is whole inside it. */
+.video-player:fullscreen video {
+  height: 100%;
+  aspect-ratio: auto;
+}
+/* Its controls are glass, as Alto's chat is (.chat-float) and clearer: the picture shows through the bar's surface,
+   blurred. Of the two only one is there, and each comes in 150ms and leaves in 80. */
+.video-bar,
+.video-play {
   position: absolute;
-  left: 4px;
-  bottom: calc(16px + var(--safe-bottom));
-  pointer-events: auto;
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  transition:
+    opacity 150ms ease-out,
+    scale 150ms ease-out;
+}
+/* Playing: one bar floating over the picture's foot as the header's bars float over Home, 8px from its edges. It leaves
+   once the pointer has rested or gone off the video (data-resting), with the pointer, unless the pointer is on the bar
+   or the keyboard is in it. */
+.video-bar {
+  --bar-surface: var(--video-glass);
+  inset: auto 8px 8px;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.video-player[data-playing][data-resting]:not(:has(.video-bar:hover, .video-bar :focus-visible)) {
+  cursor: none;
+}
+/* Paused: the bar is gone and Play is in the middle, round, the bar's glass and shadow, its ground the bar's under the
+   pointer or the keyboard. */
+.video-play {
+  inset: 0;
+  width: 64px;
+  height: 64px;
+  margin: auto;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background: var(--video-glass);
+  box-shadow: var(--bar-shadow);
+  color: var(--fg);
+  cursor: pointer;
+}
+.video-play:is(:hover, :focus-visible) {
+  background: linear-gradient(var(--bar-hover), var(--bar-hover)), var(--video-glass);
+}
+.video-play:active {
+  background: linear-gradient(var(--bar-press), var(--bar-press)), var(--video-glass);
+}
+.video-play[inert] {
+  scale: 0.9;
+}
+.video-play[inert],
+.video-bar[inert],
+.video-player[data-resting]:not(:has(.video-bar:hover, .video-bar :focus-visible)) .video-bar {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 80ms;
+}
+/* Where it is and how long it is, either side of the scrubber: the one in ink, the other in the second ink. */
+.video-time {
+  flex: none;
+  padding: 0 6px;
+  color: var(--fg);
+  font-size: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+}
+.video-length {
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .video-bar,
+  .video-play {
+    transition: none;
+  }
 }
 @media (max-width: 760px) {
   .dock-area {
     bottom: 12px;
     padding-top: 32px;
   }
-  /* Under the dock: the bulb at the left end, Alto at the right. */
+  /* Under the dock: Alto at the right end. */
   .home-bar {
     align-self: stretch;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-  }
-  .tips-bar {
-    position: relative;
+    justify-content: flex-end;
   }
 }
 
@@ -4206,7 +4298,8 @@ button.icon-button.ask-ai-send:disabled {
   align-items: center;
   gap: 8px;
 }
-.cropper-zoom {
+.cropper-zoom,
+.video-seek {
   flex: 1;
   min-width: 0;
   height: 20px;
@@ -4218,12 +4311,14 @@ button.icon-button.ask-ai-send:disabled {
   background: none;
   cursor: pointer;
 }
-.cropper-zoom::-webkit-slider-runnable-track {
+.cropper-zoom::-webkit-slider-runnable-track,
+.video-seek::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: var(--radius-full);
   background: var(--input);
 }
-.cropper-zoom::-webkit-slider-thumb {
+.cropper-zoom::-webkit-slider-thumb,
+.video-seek::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 16px;
   height: 16px;
@@ -4234,12 +4329,14 @@ button.icon-button.ask-ai-send:disabled {
     0 0 0 1px #0000001a,
     0 2px 4px #0000001a;
 }
-.cropper-zoom::-moz-range-track {
+.cropper-zoom::-moz-range-track,
+.video-seek::-moz-range-track {
   height: 4px;
   border-radius: var(--radius-full);
   background: var(--input);
 }
-.cropper-zoom::-moz-range-thumb {
+.cropper-zoom::-moz-range-thumb,
+.video-seek::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border: 0;
@@ -4249,16 +4346,31 @@ button.icon-button.ask-ai-send:disabled {
     0 0 0 1px #0000001a,
     0 2px 4px #0000001a;
 }
-.cropper-zoom:focus-visible {
+.cropper-zoom:focus-visible,
+.video-seek:focus-visible {
   outline: none;
 }
-.cropper-zoom:focus-visible::-webkit-slider-thumb {
+.cropper-zoom:focus-visible::-webkit-slider-thumb,
+.video-seek:focus-visible::-webkit-slider-thumb {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-.cropper-zoom:focus-visible::-moz-range-thumb {
+.cropper-zoom:focus-visible::-moz-range-thumb,
+.video-seek:focus-visible::-moz-range-thumb {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+/* The video's scrubber (components/AltoVideo.tsx) is this slider, its track inked up to where the video is (--at). */
+.video-seek {
+  margin: 0 6px;
+}
+.video-seek::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--fg) var(--at), var(--input) var(--at));
+}
+.video-seek::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--fg);
 }
 
 /* Create app (CreateAppDialog.tsx): the icon beside the name, then the kinds of icon and the chosen kind's choices. */
@@ -4879,11 +4991,12 @@ button.icon-button.panel-toggle[data-filled] {
    actions split off it like droplets, 46px apiece. The blobs are the ink, run together by the filter; the buttons
    over them carry the glyphs. Mirrored: the shell's plus is at the right of the page, so they run to the left. */
 .goo {
+  --size: 36px;
   --step: -46px;
   position: relative;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: var(--size);
+  height: var(--size);
 }
 
 .goo-defs {
@@ -4894,8 +5007,8 @@ button.icon-button.panel-toggle[data-filled] {
   position: absolute;
   top: 0;
   right: 0;
-  width: calc(36px - var(--n) * var(--step));
-  height: 36px;
+  width: calc(var(--size) - var(--n) * var(--step));
+  height: var(--size);
   pointer-events: none;
   filter: url(#goo-filter);
 }
@@ -4905,13 +5018,13 @@ button.icon-button.panel-toggle[data-filled] {
   position: absolute;
   top: 0;
   right: 0;
-  width: 36px;
-  height: 36px;
+  width: var(--size);
+  height: var(--size);
   border-radius: 50%;
 }
 
 .goo-blob {
-  background: var(--solid);
+  background: var(--goo-ink, var(--solid));
   transform: scale(0.7);
   transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: calc((var(--n) - var(--i)) * 40ms);
@@ -4935,7 +5048,7 @@ button.icon-button.panel-toggle[data-filled] {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--bg);
+  color: var(--goo-glyph, var(--bg));
   font-weight: var(--weight-medium);
 }
 
@@ -4948,11 +5061,11 @@ button.icon-button.panel-toggle[data-filled] {
   z-index: 1;
 }
 
-.goo-toggle svg {
+.goo-toggle > svg {
   transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.goo[data-open] .goo-toggle svg {
+.goo[data-open] .goo-toggle > svg {
   transform: rotate(45deg);
 }
 
@@ -4996,11 +5109,52 @@ button.icon-button.panel-toggle[data-filled] {
 .goo[data-toward="right"] .goo-blobs {
   left: 0;
   right: auto;
-  width: calc(36px + var(--n) * var(--step));
+  width: calc(var(--size) + var(--n) * var(--step));
 }
 .goo[data-toward="right"] :is(.goo-blob, button) {
   left: 0;
   right: auto;
+}
+/* One in the header (toward="down"): its actions drop down under it, over the page, so none covers a bar beside it. */
+.goo[data-toward="down"] {
+  --step: 46px;
+}
+.goo[data-toward="down"] .goo-blobs {
+  width: var(--size);
+  height: calc(var(--size) + var(--n) * var(--step));
+}
+.goo[data-toward="down"][data-open] :is(.goo-blob:not(.goo-blob-main), .goo-action) {
+  transform: translateY(calc(var(--i) * var(--step)));
+}
+/* The header's Help (components/Help.tsx): a bar's size, surface and ink, so it is one of the header's bars, and its
+   actions as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast after the goo runs
+   them together. */
+.header-goo {
+  --size: 32px;
+  --goo-ink: var(--bar-surface);
+  --goo-glyph: var(--bar-icon);
+  --goo-edge: #0000000d;
+  --goo-shade: #0000000d;
+}
+:root[data-theme="dark"] .header-goo {
+  --goo-edge: #ffffff12;
+  --goo-shade: #00000047;
+}
+.header-goo[data-toward="down"] {
+  --step: 38px;
+}
+.header-goo .goo-blobs {
+  filter: url(#goo-filter) drop-shadow(0 0 1px var(--goo-edge)) drop-shadow(0 4px 8px var(--goo-shade));
+}
+.header-goo button svg {
+  width: 16px;
+  height: 16px;
+}
+.header-goo button:is(:hover, :focus-visible) {
+  background: var(--bar-hover);
+}
+.header-goo button:active {
+  background: var(--bar-press);
 }
 
 /* Alto on Home (pages/Dashboard.tsx): the assistant's face in the pane's bottom right corner, level with the dock.

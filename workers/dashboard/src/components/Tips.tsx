@@ -1,11 +1,11 @@
-// Home's tips, while the light bulb in Home's bottom left corner is lit (pages/Dashboard.tsx, lib/home-view.ts): a tour of how to get around
+// Home's tips, while they are on (Help's Tips in the header, components/Help.tsx; lib/home-view.ts): a tour of how to get around
 // Alto. Each tip is a card, and the cards are a pile laid as the kit's CardStack lays three
 // (packages/ui/src/kit/motion.css .card-stack): the top one straight, one leaning out behind it at each side, the rest
 // under them. The pile sits beside what its top tip is about, which has a ring around it, and the card has a small
 // picture that acts the tip out once: a pointer opens an app, drags an icon into the dock, and so on. A press puts the
 // next card on top, and the pile and the ring go on to its place; after the last tip the press is Done, which turns the
 // tips off. Its look is styles.css .home-tips.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { setHomeView } from "../lib/home-view";
 import { AltoFace } from "./AltoFace";
@@ -175,11 +175,19 @@ const EDGE = 20;
 /** How long the pile and the ring take from one tip's place to the next (styles.css .is-going). */
 const GO_MS = 400;
 
+/** How many tips are left, the top one too: what the badge on the header's lit bulb counts down (components/Help.tsx). */
+let left = 0;
+const leftListeners = new Set<() => void>();
+export const useTipsLeft = () =>
+  useSyncExternalStore(
+    (tell) => (leftListeners.add(tell), () => void leftListeners.delete(tell)),
+    () => left,
+  );
+
 /**
  * `onShows`: told what the top tip has Home put up (a tip's `shows`), and nothing once it is no more the top one or the tips are off.
- * `onLeft`: told how many tips are left, the top one too: what the light bulb's badge counts down.
  */
-export function Tips({ on, onShows, onLeft }: { on: boolean; onShows?: (what: TipShows) => void; onLeft?: (left: number) => void }) {
+export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) => void }) {
   const [list] = useState(() => tips(matchMedia("(pointer: coarse)").matches));
   const [top, setTop] = useState(0);
   const pile = useRef<HTMLButtonElement>(null);
@@ -189,7 +197,10 @@ export function Tips({ on, onShows, onLeft }: { on: boolean; onShows?: (what: Ti
   // Before paint, and before the pile is placed again: what Home puts up is there to point at from the first frame.
   const shows = on ? tip.shows : undefined;
   useLayoutEffect(() => onShows?.(shows), [shows]);
-  useLayoutEffect(() => onLeft?.(n - top), [n, top]);
+  useLayoutEffect(() => {
+    left = n - top;
+    for (const tell of leftListeners) tell();
+  }, [n, top]);
 
   /** Puts the ring around what the top tip is about, and the pile beside it: under it, or over it where there is no room under (or the tip is `above`). With nothing to point at, the pile is in Home's bottom left corner. */
   const place = () => {

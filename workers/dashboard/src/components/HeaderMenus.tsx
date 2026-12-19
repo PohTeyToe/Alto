@@ -18,10 +18,11 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
+import { Help } from "./Help";
 import { Icon } from "./Icon";
 
 /**
- * Search, on Home the tips' light bulb and the View menu, then the person (the first signed-in account's face or letters and its name, or
+ * Search, on Home the View menu and Help (components/Help.tsx), then the person (the first signed-in account's face or letters and its name, or
  * Guest; a phone's has the face alone) and Alto's menu, laid out as aiellie.apps' is (apps/apps/src/me.tsx): Settings and Install Alto (Chromium's install dialog, or the iOS hint); the
  * accounts the shell is signed in to, the default one checked; Manage accounts (in Settings) and Sign in or Sign out of
  * the Alto Cloud (where it has a sign-in); the notifications apps sent; and, beside the version, the theme.
@@ -45,6 +46,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
         </Tooltip>
       </div>
       {onHome && <ViewMenu />}
+      {onHome && <Help />}
       <div className="float-bar">
         <Tooltip
           side="bottom"

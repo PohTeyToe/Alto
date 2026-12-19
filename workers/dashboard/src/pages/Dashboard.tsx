@@ -18,7 +18,7 @@ import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { SelectBar } from "../components/SelectBar";
 import { choosesAll, useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
-import { Icon, IconSwap } from "../components/Icon";
+import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
 import { getTabInfo, openTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { STARTER, downloadApp, getApp, getHomeLayout, listApps, onAppsChanged, setHomeHidden, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
@@ -532,8 +532,6 @@ export function Dashboard() {
   const notOnHome = [...(showLibrary ? iconsAt(tucked) : []), ...inStore];
   /** What the tips' top tip has Home put up (components/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
   const [tipShows, setTipShows] = useState<TipShows>();
-  /** How many of the tips are left, the one on top too: the light bulb's badge, while it is lit. */
-  const [tipsLeft, setTipsLeft] = useState(0);
   /** What the page shows is still being read: the apps here, or with the View menu's Store on, the store's. Its skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
   const waiting = (!apps || (showStore && !catalog)) && !error;
   /** How many icons the page shows, the dock's aside: with none, it says how apps get here (.home-empty). */
@@ -580,7 +578,7 @@ export function Dashboard() {
   const menuDockRoom = menuInDock || layout.dock.length < DOCK_MAX;
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
   const ground = useLongPress();
-  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .tips-bar, .goo, .ask-ai, .home-invited, .select-bar");
+  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .goo, .ask-ai, .home-invited, .select-bar");
   const held = ground.handlers((x, y) => setMenu({ kind: "add", x, y }));
   // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but on an icon with a
   // menu of its own (an app's, which takes the key's contextmenu first): under the focused element, or above the dock
@@ -710,24 +708,13 @@ export function Dashboard() {
           <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked([])} />
         </SelectBar>
       )}
-      {/* A tour of how to get around, while the light bulb in the bottom left corner is lit: a card a tip, beside what it is about. */}
-      <Tips on={view.tips} onShows={setTipShows} onLeft={setTipsLeft} />
+      {/* A tour of how to get around, while Help's Tips are on (components/Help.tsx): a card a tip, beside what it is about. */}
+      <Tips on={view.tips} onShows={setTipShows} />
       <div className="dock-area">
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} end={apps ? iconsAt(["trash"]) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
-        {/* Home's tips (components/Tips.tsx), a light bulb in the bottom left corner, lit while they show, and Alto in the right; on a phone, the two ends of a row under the dock. Alto's face opens the chat, in the shell's sidebar. */}
+        {/* Alto, in the pane's bottom right corner; on a phone, at the right end of a row under the dock. Its face opens the chat, in the shell's sidebar. */}
         <div className="home-bar">
-          <div className="float-bar tips-bar">
-            <IconButton label={view.tips ? `Tips: ${tipsLeft} left` : "Tips"} tip="Tips" aria-pressed={view.tips} onClick={() => setHomeView({ tips: !view.tips })}>
-              <IconSwap name={view.tips ? "idea-01" : "bulb"} />
-            </IconButton>
-            {/* Lit: how many tips are left, one fewer with each card pressed. A new number drops in from over the old. */}
-            {view.tips && tipsLeft > 0 && (
-              <span className="tips-count" aria-hidden>
-                <span key={tipsLeft}>{tipsLeft}</span>
-              </span>
-            )}
-          </div>
           <div className="ask-ai">
             <button type="button" className="ask-ai-trigger" aria-label="Chat with Alto" onClick={toggleChat}>
               <AltoFace size={48} />

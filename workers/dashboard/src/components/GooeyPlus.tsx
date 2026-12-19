@@ -1,8 +1,9 @@
 // The design system's GooeyPlus, as the shell draws it: a plus that splits into its actions like droplets, joined by a
 // liquid neck while they are close: two to four of them, in a row, each with its name in a tooltip. A pick, a press
-// elsewhere or Escape puts them away. Its look and motion are the design system's, in styles.css (.goo).
+// elsewhere or Escape puts them away. Its look and motion are the design system's, in styles.css (.goo). The header's
+// Help (components/Help.tsx) is one with its own glyph, whose actions drop down under it.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Icon, type IconName } from "./Icon";
+import { Icon, IconSwap, type IconName } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
 export interface GooeyAction {
@@ -12,11 +13,13 @@ export interface GooeyAction {
   onClick: (plus: HTMLButtonElement) => void;
 }
 
-export function GooeyPlus({ actions, label, onOpen, toward = "left", className = "" }: {
+export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", className = "" }: {
   /** Nearest the plus first. */
   actions: GooeyAction[];
-  /** Which way the actions run from the plus: left for one at the page's right, right for one at its left. */
-  toward?: "left" | "right";
+  /** A glyph in the plus's place. Open, it gives way to a cross, where the plus turns into one. */
+  icon?: IconName;
+  /** Which way the actions run from the plus: left for one at the page's right, right for one at its left, down for one in the header. */
+  toward?: "left" | "right" | "down";
   /** The plus's accessible name. */
   label: string;
   /** The actions are on their way out: a menu one of them opened from the plus closes. */
@@ -46,6 +49,8 @@ export function GooeyPlus({ actions, label, onOpen, toward = "left", className =
   }, [open]);
 
   const nth = (i: number) => ({ "--i": i + 1 }) as CSSProperties;
+  // Names on the actions' side, where the page's edge is on the other; beside a column of them, toward the page.
+  const side = toward === "down" ? "left" : toward;
   return (
     <div ref={root} className={`goo ${className}`.trim()} data-open={open ? "" : undefined} data-toward={toward} style={{ "--n": actions.length } as CSSProperties}>
       <svg className="goo-defs" width={0} height={0} aria-hidden focusable="false">
@@ -65,11 +70,10 @@ export function GooeyPlus({ actions, label, onOpen, toward = "left", className =
         <span className="goo-blob goo-blob-main" />
       </div>
       <Tooltip
-        // On the actions' side: the page's edge is on the other.
-        side={toward}
+        side={side}
         trigger={
           <button ref={plus} type="button" className="goo-toggle" aria-expanded={open} aria-label={label} onClick={() => (open || onOpen?.(), setOpen(!open))}>
-            <Icon name="add-01" size={18} />
+            {icon ? <IconSwap name={open ? "cancel-01" : icon} size={18} /> : <Icon name="add-01" size={18} />}
           </button>
         }
       >
@@ -78,6 +82,7 @@ export function GooeyPlus({ actions, label, onOpen, toward = "left", className =
       {actions.map((a, i) => (
         <Tooltip
           key={a.label}
+          side={toward === "down" ? side : undefined}
           trigger={
             <button
               type="button"

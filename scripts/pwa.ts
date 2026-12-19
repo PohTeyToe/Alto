@@ -23,10 +23,10 @@ function walk(dir: string): string[] {
 /** The service worker's source for a build: its precache list and version. */
 function serviceWorker(bundle: OutputBundle, publicDir: string): string {
   // workers/dashboard/public/apps/ holds the published apps' DID documents and icons and the
-  // catalog: served, never precached, and no reason for a shell update.
+  // catalog, and media/ Home's video: served, never precached, and no reason for a shell update.
   const publicFiles = walk(publicDir)
     .map((f) => relative(publicDir, f).split(sep).join("/"))
-    .filter((f) => !f.startsWith("apps/"));
+    .filter((f) => !f.startsWith("apps/") && !f.startsWith("media/"));
   const built = Object.keys(bundle).filter((f) => f !== "index.html" && !f.endsWith(".map"));
   // Install what index.html links first. Other chunks, icons, fonts and canvas textures wait for the page to go quiet.
   const index = bundle["index.html"]?.source;
