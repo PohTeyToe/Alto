@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/protocol.ts at 84a8f6edef6c34966da5dba5fbd5583f7e330fb7: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/protocol.ts at 80ddc78e898bba2303f029be1cc0b75dcc7d33e5: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The parts of the `board` protocol this client reads and writes (the target schema: tasks, steps, agents, events,
  * commands, refusals). Only target-schema shapes: nothing here reads the older card shape.
@@ -13,6 +13,12 @@ export const BOARD_PROTOCOL = { name: "board", version: "2026-11-22" } as const;
 export const CLI_CONTRACT = 1;
 
 export const TASK_KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}-\d+$/;
+/**
+ * The commands for one board that name a task, and which positional names it: `show KEY`, `step done KEY 2`. Only
+ * these are sent to the board a key-shaped argument names; any other's arguments are free text (`name Q4-2026`, `add
+ * Q4-2026 plan`), never read as a key. The board reads the same (apps/board/src/actor/cli.ts keyNamed).
+ */
+export const COMMAND_KEY: Readonly<Record<string, 0 | 1>> = { show: 0, log: 0, thread: 0, note: 0, start: 0, finish: 0, claim: 0, release: 0, takeover: 0, assign: 0, ack: 0, watch: 0, unwatch: 0, review: 0, move: 0, edit: 0, ending: 0, snooze: 0, rank: 0, step: 1, run: 1 };
 /** Task keys in running text, for any prefix. */
 export const TASK_KEYS_IN_TEXT = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
 

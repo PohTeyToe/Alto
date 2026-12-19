@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 84a8f6edef6c34966da5dba5fbd5583f7e330fb7: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 80ddc78e898bba2303f029be1cc0b75dcc7d33e5: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -31,7 +31,7 @@ import { STAYS_IN_SESSION, citeQuote, docHeader, sessionName, sessionText, sessi
 import { filePlaces, findAttachment } from "./attachment.ts";
 import { NO_WORKSPACE } from "./places.ts";
 import { readSecret, redact, redactPlaces, redactedText } from "./redact.ts";
-import { TASK_KEY_PATTERN, isOffline, type Agent, type DocumentResponse, type LogEntry, type Message, type Step, type Task } from "./protocol.ts";
+import { COMMAND_KEY, TASK_KEY_PATTERN, isOffline, type Agent, type DocumentResponse, type LogEntry, type Message, type Step, type Task } from "./protocol.ts";
 import { DEFAULT_ROUTING, ROUTING_TEMPLATES, rulesText } from "./routing.ts";
 import { startOf } from "./prompts.ts";
 import { newEvents, stream } from "./stream.ts";
@@ -2273,7 +2273,10 @@ async function onBoard(given: string[], args: Args, io: Out): Promise<number | u
   // `--until <name>`: a named date of the workspace's (dates.ts), sent as its time and its name.
   const argv = has(args, "help") ? given : await withNamedDates(given, () => sessionClient().dates());
   const [command = "help", ...rest] = argv;
-  const key = args._[0] && TASK_KEY_PATTERN.test(args._[0].toUpperCase()) ? args._[0] : undefined;
+  // A task's key names its board, for a command that takes one where it does (COMMAND_KEY): nothing else's argument is
+  // read as a key, so `board name Q4-2026` is a name.
+  const at = Object.hasOwn(COMMAND_KEY, command) ? COMMAND_KEY[command] : undefined;
+  const key = at !== undefined && args._[at] && TASK_KEY_PATTERN.test(args._[at].toUpperCase()) ? args._[at] : undefined;
   const all = attached();
   // An agent's ending that names another board's task is a move: Same as the new card (moved-ending.ts).
   const moved = !has(args, "help") && identityOf().agent ? movedEndingRefusal(command, args, all.map((b) => b.prefix)) : undefined;
