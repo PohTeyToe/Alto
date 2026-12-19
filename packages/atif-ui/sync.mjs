@@ -1,4 +1,4 @@
-// node packages/atif-ui/sync.mjs <registry> [--commit <sha>] [--source <assistant-ui checkout>]
+// node packages/atif-ui/sync.mjs <registry> [--commit <sha>] [--source <assistant-ui checkout> (with --commit)]
 //
 // Copies atif-ui (assistant-ui's ATIF transcript, atif-ui-transcript, and every assistant-ui registry item it depends
 // on) into src/, the way `shadcn add` does: each file as the registry ships it in
@@ -14,10 +14,12 @@
 // a range for stops it before it writes anything: add it with `pnpm add --filter atif-ui <name>`, and run it again.
 //
 // --source copies each dependency that is one of assistant-ui's own packages (cmdfold) from that checkout's
-// packages/<name>/src (at --commit) into src/<name>/, the copied files' imports of it pointed there, instead of
+// packages/<name>/src as --commit has it (git show, never the working tree, which may be on another commit or edited;
+// --source needs --commit) into src/<name>/, the copied files' imports of it pointed there, instead of
 // installing it from npm: for a range the items name that npm doesn't have yet (cmdfold's next release). Run it again
 // without --source once npm has it.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 const ITEMS = ["atif-ui-transcript"];
@@ -33,6 +35,26 @@ if (!registry) {
   process.stderr.write("usage: node packages/atif-ui/sync.mjs <https://r.assistant-ui.com | a registry build's folder> [--commit <sha>] [--source <assistant-ui checkout>]\n");
   process.exit(2);
 }
+if (checkout && !commit) {
+  process.stderr.write("--source copies the checkout's files as --commit has them: name the commit (--commit <sha>).\n");
+  process.exit(2);
+}
+if (checkout) {
+  try {
+    execFileSync("git", ["-C", checkout, "rev-parse", "--verify", "--quiet", `${commit}^{commit}`], { stdio: "ignore" });
+  } catch {
+    process.stderr.write(`${checkout} has no commit ${commit}: fetch it there, and run this again.\n`);
+    process.exit(1);
+  }
+}
+/** A file of the checkout as --commit has it (a path from its root), or undefined when that commit has none. */
+const atCommit = (path) => {
+  try {
+    return execFileSync("git", ["-C", checkout, "show", `${commit}:${path}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
+  } catch {
+    return undefined;
+  }
+};
 
 async function item(name) {
   if (/^https?:\/\//.test(registry)) {
@@ -62,8 +84,8 @@ const nameOf = (spec) => (spec.lastIndexOf("@") > 0 ? spec.slice(0, spec.lastInd
 const all = [...new Set([...items.values()].flatMap((it) => it.dependencies ?? []))].sort();
 // The dependencies copied from the checkout's source (--source), and the rest, installed from npm.
 const own = (name) => {
-  const pkg = join(checkout, "packages", name, "package.json");
-  return existsSync(pkg) && JSON.parse(readFileSync(pkg, "utf8")).name === name && existsSync(join(checkout, "packages", name, "src", "index.ts"));
+  const pkg = atCommit(`packages/${name}/package.json`);
+  return pkg !== undefined && JSON.parse(pkg).name === name && atCommit(`packages/${name}/src/index.ts`) !== undefined;
 };
 const sources = checkout ? all.map(nameOf).filter(own) : [];
 const dependencies = all.filter((spec) => !sources.includes(nameOf(spec)));
@@ -82,6 +104,18 @@ if (unranged.length) {
 }
 pkg.dependencies = Object.fromEntries([["alto-ui", had["alto-ui"] ?? "workspace:*"], ...ranged].sort(([a], [b]) => a.localeCompare(b)));
 
+// Each --source package's index.ts and the files it imports, nothing else (not its CLI), read before src/ goes.
+const sourceFiles = new Map();
+for (const name of sources) {
+  const todo = ["index.ts"];
+  for (const file of todo) {
+    const content = atCommit(`packages/${name}/src/${file}`);
+    if (content === undefined) throw new Error(`${commit} has no packages/${name}/src/${file}, which ${name}'s index.ts imports.`);
+    sourceFiles.set(`${name}/${file}`, content);
+    for (const [, next] of content.matchAll(/from "\.\/([\w.-]+\.ts)"/g)) if (!todo.includes(next)) todo.push(next);
+  }
+}
+
 rmSync(src, { recursive: true, force: true });
 const files = new Set();
 for (const it of items.values()) {
@@ -99,17 +133,10 @@ for (const it of items.values()) {
     files.add(path);
   }
 }
-for (const name of sources) {
-  const from = join(checkout, "packages", name, "src");
-  mkdirSync(join(src, name), { recursive: true });
-  // index.ts and the files it imports, nothing else (not its CLI).
-  const todo = ["index.ts"];
-  for (const file of todo) {
-    const content = readFileSync(join(from, file), "utf8");
-    writeFileSync(join(src, name, file), content);
-    files.add(`${name}/${file}`);
-    for (const [, next] of content.matchAll(/from "\.\/([\w.-]+\.ts)"/g)) if (!todo.includes(next)) todo.push(next);
-  }
+for (const [path, content] of sourceFiles) {
+  mkdirSync(dirname(join(src, path)), { recursive: true });
+  writeFileSync(join(src, path), content);
+  files.add(path);
 }
 mkdirSync(join(src, "lib"), { recursive: true });
 writeFileSync(join(src, "lib/utils.ts"), '// What the copied files import as "@/lib/utils" (sync.mjs points them here): alto-ui\'s cn.\nexport { cn } from "alto-ui";\n');
