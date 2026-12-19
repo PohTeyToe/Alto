@@ -4,7 +4,7 @@
 // the link does before it is made, then shows it, to copy. Adding people by name and choosing what each may do is
 // Alto's own Share sheet, which takes an account: the way to it is here too.
 import { copyText } from "alto-ui/clipboard";
-import { Dialog, TextSwap } from "alto-ui/kit";
+import { Dialog, Notice, TextSwap } from "alto-ui/kit";
 import { useEffect, useState } from "react";
 
 /** `url`: the board's link, once it has one. `onCreate`: makes it. `onPeople`: opens Alto's Share sheet. */
@@ -52,11 +52,7 @@ export function ShareByLink({ open, onOpenChange, url, onCreate, onPeople }: { o
           <input aria-label="Link" readOnly value={url} onFocus={(e) => e.target.select()} />
         </label>
       ) : (
-        problem && (
-          <p className="cv-problem" role="alert">
-            {problem}
-          </p>
-        )
+        problem && <Notice tone="problem" title={problem} />
       )}
     </Dialog>
   );
