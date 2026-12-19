@@ -271,8 +271,6 @@ export function Layout() {
 
 type Reorder = ReturnType<typeof useReorder<string>>;
 
-/** App tabs, after the system tabs. Drag to reorder (touch: hold, then drag);
- * the system tabs never move. */
 /**
  * A phone's Home and tabs, at the header's start. With no app open it is the link to Home, as on a wide screen. With
  * apps open, a row of tabs would run off the screen, so it is one button for where the person is (Home's mark, or the
@@ -341,6 +339,8 @@ function PhoneTab({ id, active, onOpen }: { id: string; active: boolean; onOpen:
   );
 }
 
+/** App tabs, after the system tabs. Drag to reorder (touch: hold, then drag);
+ * the system tabs never move. */
 function AppTabs() {
   const tabs = useTabs();
   const active = activeAppId(useLocation().pathname);
