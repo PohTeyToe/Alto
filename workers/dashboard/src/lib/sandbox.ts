@@ -44,7 +44,7 @@ import { onThemeChanged, theme } from "./theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
-import { bootTarget, newPlacement, runsOn } from "./origins";
+import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
@@ -480,7 +480,12 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
   // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this Alto's copy of the
   // app it names. On its erase page (workers/sandbox/src/erase-page.ts), not its boot page: the service worker never
   // answers that page, so a copy whose worker or boot page is broken still goes.
-  const { url, key } = await bootTarget(app, ERASE_PATH);
+  const { url, key } = await eraseTarget(app, ERASE_PATH);
+  await eraseAt(url, app.bundleId, key, mark);
+}
+
+/** Erases this Alto's copy of the app `id` on the erase page at `url`, with its copy key `key` when salted. */
+async function eraseAt(url: string, id: string, key: string | undefined, mark?: (step: EraseMark) => void): Promise<void> {
   // Its companion origin may take 10 s (workers/sandbox/src/erase-copy.ts), the origin itself 15 s more.
   // Its error keeps the frame's code ("no-sandbox": no answer in time; else the sandbox's refusal), for the remove's
   // report, and with no answer, the step the page last said it was on ("load": it never started erasing).
@@ -489,7 +494,7 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
     if (data.type === "alto:erase-step" && (data.step === "others" || data.step === "origin")) mark?.((step = data.step));
   };
   mark?.("load");
-  await hiddenBootFrame(url, (post) => post({ type: "alto:erase", id: app.bundleId, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 60_000, onOther }).done.catch(
+  await hiddenBootFrame(url, (post) => post({ type: "alto:erase", id, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 60_000, onOther }).done.catch(
     (e: unknown) => {
       throw (e as { code?: unknown } | null)?.code === "no-sandbox" ? Object.assign(e as Error, { step }) : e;
     },
@@ -506,13 +511,13 @@ export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
  * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts.
  * `mark`: called as each step starts.
  */
-export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom">, mark?: (step: EraseMark) => void): Promise<void> {
+export async function eraseAppData(given: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins">, mark?: (step: EraseMark) => void): Promise<void> {
+  // As stored now: a relabel or a DID move in another tab may have changed where it runs since `given` was read.
+  const app = (await getApp(given.id)) ?? given;
   await eraseOrigin(app, mark);
-  // An app that moved to another DID (src/lib/did-moves.ts): its copy on the old one kept the data it carried over.
-  if (app.movedFrom) {
-    const old = { ...app, bundleId: app.movedFrom, ...(await newPlacement({ bundleId: app.movedFrom, remote: app.remote })) };
-    await eraseOrigin(old).catch(() => {});
-  }
+  // The copies it left behind (origins.ts formerOriginsOf: a relabel, a DID move), which kept the data they carried over.
+  const former = await formerOriginsOf(app);
+  await Promise.all(former.map((o) => eraseAt(`${sandboxOrigin(o.runsOn)}${ERASE_PATH}`, o.bundleId, o.key).catch(() => {})));
   mark?.("kept");
   await forgetKept(app.id);
   await updateApp(app.id, { sandbox: undefined });

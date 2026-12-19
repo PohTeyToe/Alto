@@ -129,6 +129,18 @@ export interface InstalledApp {
   moving?: { from: string; to: string; proof?: string; error?: string };
   /** The DID the app moved from (src/lib/did-moves.ts): its copy there keeps the app's old data until the app is removed. */
   movedFrom?: string;
+  /**
+   * Every origin the app's data was carried from (a relabel, a DID move: src/lib/origins.ts), whose copy keeps that data
+   * until the app is removed, which erases each (sandbox.ts eraseAppData): its label, the DID it ran there, and its key.
+   */
+  formerOrigins?: FormerOrigin[];
+}
+
+/** An origin an app ran on before (InstalledApp.formerOrigins): what its erase page needs to erase that copy. */
+export interface FormerOrigin {
+  runsOn: string;
+  bundleId: string;
+  key?: string;
 }
 
 /**
@@ -716,6 +728,7 @@ export async function updateApp(
       | "runsOn"
       | "moving"
       | "movedFrom"
+      | "formerOrigins"
     >
   > & { updates?: Partial<UpdateState> },
   { notify = false, when }: { notify?: boolean; when?: (app: InstalledApp) => boolean } = {},

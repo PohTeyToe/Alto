@@ -658,6 +658,10 @@ async function handle(origin: string, message: unknown) {
       if (typeof to !== "string" || !(await owns(to))) throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
       say("Bringing over this app's data…");
       const carried = await carryIn(origin, to, key, data as { from?: unknown; fromKey?: unknown; proof?: unknown; relabel?: unknown });
+      // This origin is the parent's copy of `to` now, before the app first runs here: a relabel stages nothing, and a
+      // DID move from here before the app opens (carry.ts refusal) reads who this copy is from these records.
+      const db = await openStore();
+      await writeBinding(db, bindingDelta(origin)).finally(() => db.close());
       say("");
       reply(origin, { type: "alto:carried", ...carried });
     } catch (error) {

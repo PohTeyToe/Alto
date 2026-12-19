@@ -4,14 +4,16 @@
 // only shows them (moveStatus).
 //
 // Each committed move whose `from` is an installed app's DID is followed, at most one app at a time per tab and one hop
-// per scan, resumably (InstalledApp.moving says one is under way):
+// per scan, resumably (InstalledApp.moving says one is under way). The old copy is placed first (origins.ts bootTarget),
+// so the carry reads the origin it runs on: one still on its legacy label is carried to its new one (relabel) first, and
+// until that succeeds the move waits for the next scan.
 //   1. the new DID's newest build, from the feed its document names, checked as signed by the new DID (verifySigned);
 //   2. staged on the new DID's origin for this Alto (newPlacement), which checks it again;
 //   3. the app's data carried there from its old origin (the boot page's alto:carry, workers/sandbox/src/carry.ts):
 //      copied, then checked all there, while the old copy keeps it;
 //   4. only then the record switches (replaceBundle: its DID, origin and source; its id, place on Home and live files
-//      stay), with this device's grants, scopes and live files moved to the new DID, and `movedFrom` kept so removing
-//      the app erases the old copy too.
+//      stay), with this device's grants, scopes and live files moved to the new DID, and `movedFrom` and the old copy's
+//      origin (formerOrigins) kept so removing the app erases the old copy too.
 // Anything failing before 4 leaves the app as it was, on its old DID, and the next scan tries again.
 //
 // While a follow runs it holds the Web Lock moveLock(app id), across this Alto's tabs and windows, and every open of the
@@ -24,10 +26,10 @@
 //
 // Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), and one running now (what it
 // writes meanwhile would stay behind).
-import { getApp, listApps, replaceBundle, updateApp, verifySigned, type AppSummary, type InstalledApp } from "./apps";
+import { getApp, listApps, replaceBundle, updateApp, verifySigned, type AppSummary, type FormerOrigin, type InstalledApp } from "./apps";
 import { pinOf } from "./app-source";
 import { runningApps } from "./logs";
-import { bootTarget, copyKeyOf, newPlacement, salts } from "./origins";
+import { bootTarget, newPlacement, onLegacyLabel, runsOn } from "./origins";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { moveDeviceGrants } from "./permissions";
 import { moveLiveFiles } from "./live-files";
@@ -121,14 +123,18 @@ export async function followMoves(): Promise<void> {
 
 /** Follows the app `id` from `from` to `to` (steps 1-4 at the top). Records a failure on the app and returns. */
 async function follow(id: string, from: string, to: string, proof: string | undefined): Promise<void> {
-  const app = await getApp(id);
-  if (!app || from === to) return;
+  const stored = await getApp(id);
+  if (!stored || from === to) return;
   // Switched already, and stopped before what this device keeps by DID moved: that, then done.
-  if (app.bundleId === to) return finish(id, from, to);
-  if (app.bundleId !== from) return updateApp(id, { moving: undefined }, { notify: true });
+  if (stored.bundleId === to) return finish(id, from, to);
+  if (stored.bundleId !== from) return updateApp(id, { moving: undefined }, { notify: true });
   const moving = { from, to, ...(proof ? { proof } : {}) };
   await updateApp(id, { moving }, { when: (a) => a.bundleId === from });
   try {
+    // 0. The old copy, where it runs now: its data and key are there.
+    const old = await bootTarget(stored);
+    const app = old.app;
+    if (await onLegacyLabel(app)) throw new Error("Its data is still on its legacy label: it moves once that's carried to its new one.");
     // 1. The new DID's newest build.
     const doc = await readDidDocument(to);
     if (!doc.reached) throw new Error(`Couldn't read ${to}'s document.`);
@@ -148,7 +154,7 @@ async function follow(id: string, from: string, to: string, proof: string | unde
     const copy = bundle.slice(0);
     await hiddenBootFrame(url, (post) => post({ type: "alto:stage", bundle: copy, apply: true, trust: {}, ...(key ? { key } : {}) }, [copy]), ["alto:staged"], { timeoutMs: 90_000 }).done;
     // 3. The data, from the old copy to the new one: copied, then checked there.
-    const fromKey = salts(app) ? await copyKeyOf(from) : undefined;
+    const fromKey = old.key;
     await hiddenBootFrame(
       url,
       (post) => post({ type: "alto:carry", to, from, ...(key ? { key } : {}), ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}) }),
@@ -157,16 +163,21 @@ async function follow(id: string, from: string, to: string, proof: string | unde
     ).done;
     // 4. The switch: the record, then what this device keeps by DID.
     await replaceBundle(id, bundle, app.source?.kind === "did" ? { kind: "did", value: to } : app.source, verified);
-    await finish(id, from, to);
+    await finish(id, from, to, { runsOn: runsOn(app), bundleId: from, ...(fromKey ? { key: fromKey } : {}) });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await updateApp(id, { moving: { ...moving, error: message } }, { notify: true, when: (a) => a.bundleId === from });
   }
 }
 
-/** Step 4's rest, once the record names `to`: this device's grants and live files follow, and the old copy is noted. */
-async function finish(id: string, from: string, to: string): Promise<void> {
+/**
+ * Step 4's rest, once the record names `to`: this device's grants and live files follow, and the old copy is noted
+ * (`former`: its origin, unless a follow cut short after the switch left that unknown; formerOriginsOf finds it then).
+ */
+async function finish(id: string, from: string, to: string, former?: FormerOrigin): Promise<void> {
   await moveDeviceGrants(from, to);
   await moveLiveFiles(id, to);
-  await updateApp(id, { moving: undefined, movedFrom: from }, { notify: true });
+  const app = await getApp(id);
+  const formerOrigins = former ? [...(app?.formerOrigins ?? []), former] : app?.formerOrigins;
+  await updateApp(id, { moving: undefined, movedFrom: from, formerOrigins }, { notify: true });
 }
