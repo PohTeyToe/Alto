@@ -11,6 +11,7 @@
 @import "./chart.css";
 @import "./panels.css";
 @import "./pieces.css";
+@import "./scroll-fade.css";
 @import "../highlight.css";
 
 /* Geist and Geist Mono for Latin alphabets, from alto-ui's fonts (../../fonts/OFL.txt). Other scripts take the system's. */

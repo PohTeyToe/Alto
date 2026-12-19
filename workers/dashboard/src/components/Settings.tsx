@@ -1,11 +1,17 @@
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { Group, Panel, Separator } from "react-resizable-panels";
+import { findByName } from "alto-ui/find";
+import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { Accounts } from "./Accounts";
 import { Dialog } from "./Dialog";
+import { Menu, MenuItem } from "./Menu";
+import { useIsMobile } from "./Panels";
 import { AiSpendRow } from "./SpendLimit";
 import { useArmed } from "./useArmed";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
 import { useAccount } from "../lib/cloud";
+import { signIn } from "../lib/sign-in";
 import { listApps, movedFromOf, onAppsChanged, type AppSummary } from "../lib/apps";
 import {
   loadAiSettings,
@@ -41,73 +47,196 @@ import { Icon, type IconName } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
 
-const PANES: { id: SettingsPane; title: string; icon: IconName }[] = [
-  { id: "ai", title: "AI & voice", icon: "ai-magic" },
-  { id: "appearance", title: "Appearance", icon: "paint-board" },
-  { id: "roles", title: "Roles", icon: "briefcase-01" },
-  { id: "connections", title: "Connections", icon: "link-01" },
-  ...(PUSH_READY ? [{ id: "notifications" as const, title: "Notifications", icon: "notification-03" as const }] : []),
-  { id: "permissions", title: "App permissions", icon: "square-lock-02" },
-  { id: "accounts", title: "Accounts", icon: "user" },
+/** A pane, and what is in it by the names it shows them under: Search finds those too. */
+const PANES: { id: SettingsPane; title: string; icon: IconName; has: string[] }[] = [
+  { id: "ai", title: "AI & voice", icon: "ai-magic", has: ["Anthropic API key", "Transcription", "ElevenLabs API key"] },
+  { id: "appearance", title: "Appearance", icon: "paint-board", has: ["Theme", "Background", "Motion"] },
+  { id: "roles", title: "Roles", icon: "briefcase-01", has: Object.values(ROLES).map((r) => r.title) },
+  { id: "connections", title: "Connections", icon: "link-01", has: ["GitHub", "Atmosphere", "Servers"] },
+  ...(PUSH_READY ? [{ id: "notifications" as const, title: "Notifications", icon: "notification-03" as const, has: ["This device", "Your devices"] }] : []),
+  { id: "permissions", title: "App permissions", icon: "square-lock-02", has: [] },
+  { id: "accounts", title: "Accounts", icon: "user", has: ["Add account"] },
 ];
+
+/** A row of the list: a pane, or something in one (`within`, the pane's name). */
+type Found = { key: string; pane: SettingsPane; name: string; icon: IconName; within?: string };
+const FINDS: Found[] = PANES.flatMap((p) => [
+  { key: p.id, pane: p.id, name: p.title, icon: p.icon },
+  ...p.has.map((name) => ({ key: `${p.id}:${name}`, pane: p.id, name, icon: p.icon, within: p.title })),
+]);
+const byName = (typed: string) => (typed ? findByName(FINDS, typed, (f) => f.name) : FINDS.filter((f) => !f.within));
 
 /**
  * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how Alto looks, roles, connections, what each app
  * may use, and the accounts Alto is signed in to. Layout opens it at a pane (openSettings, src/lib/sandbox.ts).
+ * Laid out as Search is (QuickOpen.tsx): a field across the top, which finds a pane or a setting by name, over the panes'
+ * names and the pane that shows, with a handle between them to drag. On a phone the names run across, over the pane.
  */
 export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; onPane: (pane: SettingsPane) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
-  // On a phone the panes' names scroll sideways: the one showing stays in view.
-  const tabs = useRef<HTMLDivElement>(null);
+  const narrow = useIsMobile();
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string>();
+  const typed = query.trim();
+  const found = byName(typed);
+  // The row that shows: the top one found until another is picked, and with nothing typed the pane's own.
+  const pick = typed ? Math.max(0, found.findIndex((f) => f.key === picked)) : found.findIndex((f) => f.pane === pane);
+  const go = (f: Found) => {
+    setPicked(f.key);
+    onPane(f.pane);
+  };
+  // A pane starts at its top, and its name stays in view where the names scroll sideways.
   useEffect(() => {
-    const list = tabs.current!;
-    const reveal = () => list.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    const observer = new ResizeObserver(reveal);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [pane]);
+    dialog.current?.querySelector(".settings-pane")?.scrollTo(0, 0);
+    dialog.current?.querySelector(".settings-tabs [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pane, narrow]);
+
+  const names = (
+    <nav className="settings-tabs" aria-label="Settings">
+      {found.map((f, i) => (
+        <button key={f.key} type="button" aria-current={i === pick ? "page" : undefined} onClick={() => go(f)}>
+          <Icon name={f.icon} size={16} />
+          <span>
+            {f.name}
+            {f.within && <span className="find-ext"> in {f.within}</span>}
+          </span>
+        </button>
+      ))}
+      {!found.length && <p className="find-note">No setting is called “{typed}”.</p>}
+    </nav>
+  );
+  const shown = (
+    <Fragment key={pane}>
+      {pane === "ai" && <AiSection />}
+      {pane === "appearance" && <AppearanceSection />}
+      {pane === "roles" && <RolesSection />}
+      {pane === "connections" && <ConnectionsPane />}
+      {pane === "notifications" && PUSH_READY && <NotificationsSection />}
+      {pane === "permissions" && <AppPermissions />}
+      {pane === "accounts" && <Accounts onClose={close} />}
+    </Fragment>
+  );
   return (
-    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="settings-dialog" aria-labelledby="settings-title">
-      <nav aria-labelledby="settings-title">
-        <h2 id="settings-title">Settings</h2>
-        <div ref={tabs} className="settings-tabs">
-          {PANES.map((p) => (
-            <button key={p.id} type="button" aria-current={p.id === pane ? "page" : undefined} onClick={() => onPane(p.id)}>
-              <Icon name={p.icon} size={16} />
-              {p.title}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="ghost settings-close" aria-label="Close" onClick={close}>
+    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="find settings-dialog" aria-label="Settings">
+      <header className="settings-search">
+        <label className="find-field">
+          <Icon name="search-01" />
+          <input
+            type="text"
+            aria-label="Search settings"
+            placeholder="Search settings"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPicked(undefined);
+              // What is found shows as it is typed.
+              const [top] = e.target.value.trim() ? byName(e.target.value.trim()) : [];
+              if (top) onPane(top.pane);
+            }}
+            onKeyDown={(e) => {
+              // While an input method is choosing a word, its keys are its own (QuickOpen.tsx).
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || !found.length) return;
+              if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+              e.preventDefault();
+              go(found[(pick + (e.key === "ArrowDown" ? 1 : -1) + found.length) % found.length]!);
+            }}
+          />
+        </label>
+        {/* A dialog opens with the focus in its first field, which on a phone would bring the keyboard up over Settings: there Close asks for it. */}
+        <button ref={(el) => void el?.toggleAttribute("autofocus", narrow)} type="button" className="ghost settings-close" aria-label="Close" onClick={close}>
           <Icon name="cancel-01" size={14} />
         </button>
-      </nav>
-      <div key={pane} className="settings settings-pane">
-        {pane === "ai" && <AiSection />}
-        {pane === "appearance" && <AppearanceSection />}
-        {pane === "roles" && <RolesSection />}
-        {pane === "connections" && (
-          <section aria-labelledby="connections-pane">
-            <header className="settings-head">
-              <h2 id="connections-pane">Connections</h2>
-              <p className="settings-hint">Connect once. Apps ask before using it, and Alto acts for them as you; they never see your sign-in.</p>
-            </header>
-            <ProviderSection id="github" title="GitHub" hint="Read-only unless you allow an app more." />
-            <ProviderSection
-              id="atproto"
-              title="Atmosphere"
-              hint="For Bluesky and other AT Protocol apps. Apps publish only the records you allow and can't read the account. Reconnect every two weeks."
-              handle
-            />
-            <ConnectionsSection />
-          </section>
-        )}
-        {pane === "notifications" && PUSH_READY && <NotificationsSection />}
-        {pane === "permissions" && <AppPermissions />}
-        {pane === "accounts" && <Accounts onClose={close} />}
-      </div>
+      </header>
+      {narrow ? (
+        <>
+          {names}
+          <div className="settings settings-pane">{shown}</div>
+        </>
+      ) : (
+        <Group className="settings-parts">
+          <Panel id="settings-names" defaultSize="15rem" minSize="10rem" maxSize="24rem" groupResizeBehavior="preserve-pixel-size">
+            {names}
+          </Panel>
+          <Separator className="panel-handle settings-handle" />
+          <Panel id="settings-pane" className="settings settings-pane">
+            {shown}
+          </Panel>
+        </Group>
+      )}
     </Dialog>
+  );
+}
+
+/**
+ * In a pane that needs the Alto account, while signed out: what signing in is for, in the pane's middle, and the way in
+ * where there is one. Nothing until the account is read, so it never shows to someone signed in.
+ */
+function SignedOut({ children }: { children: ReactNode }) {
+  const { status } = useAccount();
+  if (status === "loading" || status === "signed-in") return null;
+  return (
+    <div className="settings-empty">
+      <p>{children}</p>
+      {status === "signed-out" && (
+        <button type="button" onClick={() => void signIn()}>
+          Sign in
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ConnectionsPane() {
+  const signedIn = useAccount().status === "signed-in";
+  return (
+    <section aria-labelledby="connections-pane">
+      <header className="settings-head">
+        <h2 id="connections-pane">Connections</h2>
+        <p className="settings-hint">Connect once. Apps ask before using it, and Alto acts for them as you; they never see your sign-in.</p>
+      </header>
+      {signedIn ? (
+        <>
+          <ProviderSection id="github" title="GitHub" hint="Read-only unless you allow an app more." />
+          <ProviderSection
+            id="atproto"
+            title="Atmosphere"
+            hint="For Bluesky and other AT Protocol apps. Apps publish only the records you allow and can't read the account. Reconnect every two weeks."
+            handle
+          />
+          <ConnectionsSection />
+        </>
+      ) : (
+        <SignedOut>Sign in to connect GitHub, Atmosphere and other servers.</SignedOut>
+      )}
+    </section>
+  );
+}
+
+/** One of a few, by name: a pill that opens the shell's menu, the one chosen checked. Never the system's own list. */
+function Choice<T extends string>({ label, value, choices, disabled, onPick }: { label: string; value: T; choices: { value: T; label: string }[]; disabled?: boolean; onPick: (value: T) => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button ref={trigger} type="button" className="ghost settings-choice" aria-haspopup="menu" aria-expanded={open} aria-label={label} disabled={disabled} onClick={() => setOpen(!open)}>
+        <span>{choices.find((c) => c.value === value)?.label}</span>
+        <Icon name="arrow-down-01" size={14} />
+      </button>
+      {open && (
+        <Menu label={label} anchor={trigger.current} align="end" onClose={() => setOpen(false)}>
+          {choices.map((c) => (
+            <MenuItem key={c.value} checked={c.value === value} onClick={() => c.value !== value && onPick(c.value)}>
+              {c.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </>
   );
 }
 
@@ -149,7 +278,7 @@ function NotificationsSection() {
         <p className="settings-hint">Apps you allow notify each device where this is on, even with Alto closed. They can show on your lock screen. Recent notices also show in the avatar menu.</p>
       </header>
       {!signedIn ? (
-        <p className="settings-hint">Sign in to get notifications.</p>
+        <SignedOut>Sign in to get notifications.</SignedOut>
       ) : (
         <>
           <div className="settings-row">
@@ -196,13 +325,20 @@ function NotificationsSection() {
 /**
  * Appearance (src/lib/theme.ts): the shell's theme, Home's background and whether it moves, kept in this browser. The
  * theme and the background are each a group of radios, so the arrow keys move the choice, and it shows at once behind
- * the dialog. A background's swatch is its colours, still, in the theme's look.
+ * the dialog. The backgrounds are a row that scrolls sideways (the kit's ScrollFade), the chosen one ticked. A
+ * background's swatch is its colours, still, in the theme's look.
  */
 function AppearanceSection() {
   const shown = useSyncExternalStore(onThemeChanged, theme);
   const picked = useSyncExternalStore(onThemeChanged, background);
   const motion = useSyncExternalStore(onThemeChanged, backgroundMotion);
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
+  // The chosen background stays in view in its row, as the pane opens and as the arrow keys move the choice.
+  const chosen = useRef<HTMLLabelElement>(null);
+  useEffect(() => void chosen.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), [picked]);
+  // The arrows move the row by two backgrounds, for a mouse that can't scroll sideways.
+  const row = useRef<HTMLDivElement>(null);
+  const step = (by: number) => row.current?.querySelector(".background-choices")?.scrollBy({ left: by * 280, behavior: "smooth" });
   return (
     <section aria-labelledby="appearance">
       <header className="settings-head">
@@ -221,19 +357,31 @@ function AppearanceSection() {
           ))}
         </div>
       </div>
-      <div className="settings-row background-row">
+      <div ref={row} className="settings-row background-row">
         <span id="background-choice">
           Background <span className="settings-hint">Behind your apps on Home.</span>
         </span>
-        <div className="background-choices" role="radiogroup" aria-labelledby="background-choice">
+        <span className="settings-saved">
+          <button type="button" className="ghost" aria-label="Earlier backgrounds" onClick={() => step(-1)}>
+            <Icon name="arrow-left-01" size={14} />
+          </button>
+          <button type="button" className="ghost" aria-label="More backgrounds" onClick={() => step(1)}>
+            <Icon name="arrow-right-01" size={14} />
+          </button>
+        </span>
+        <ScrollFade x className="background-choices" role="radiogroup" aria-labelledby="background-choice">
           {BACKGROUNDS.map((b) => (
-            <label key={b.value}>
+            <label key={b.value} ref={picked === b.value ? chosen : undefined}>
               <input type="radio" name="background" checked={picked === b.value} onChange={() => setBackground(b.value)} />
-              <span className="background-swatch" style={b.value === "none" ? undefined : { background: bgGradient(bgColors(b.value, dark)) }} />
+              <span className="background-swatch" style={b.value === "none" ? undefined : { background: bgGradient(bgColors(b.value, dark)) }}>
+                <span>
+                  <Icon name="tick-02" size={12} />
+                </span>
+              </span>
               {b.label}
             </label>
           ))}
-        </div>
+        </ScrollFade>
       </div>
       <label className="settings-row">
         <span>
@@ -261,20 +409,10 @@ function AiSection() {
       {ai && (
         <>
           <AiKeyField local={ai.anthropicKey} />
-          <label className="settings-row">
+          <div className="settings-row">
             <span>Transcription</span>
-            <select
-              value={ai.voice ?? "device"}
-              onChange={(e) => void saveAiSettings({ voice: e.target.value as VoiceChoice })}
-              aria-label="Transcription provider"
-            >
-              {VOICE_PROVIDERS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
+            <Choice label="Transcription provider" value={(ai.voice ?? "device") as VoiceChoice} choices={VOICE_PROVIDERS.map((p) => ({ value: p.id, label: p.label }))} onPick={(voice) => void saveAiSettings({ voice })} />
+          </div>
           <KeyField
             label="ElevenLabs API key"
             placeholder="Optional"
@@ -322,7 +460,7 @@ function RolesSection() {
         <p className="settings-hint">Pick the app that does a job for all your apps, like serving AI calls. Only you can change it.</p>
       </header>
       {!signedIn ? (
-        <p className="settings-hint">Sign in to pick one. Until then, Alto does each job.</p>
+        <SignedOut>Sign in to pick one. Until then, Alto does each job.</SignedOut>
       ) : (
         state &&
         (Object.keys(ROLES) as RoleName[]).map((role) => {
@@ -332,18 +470,16 @@ function RolesSection() {
           const shown = holder && !offered.some((a) => a.bundleId === holder) ? (apps.find((a) => a.bundleId === holder)?.name ?? "An app not installed here") : undefined;
           return (
             <Fragment key={role}>
-              <label className="settings-row">
+              <div className="settings-row">
                 <span>{ROLES[role].title}</span>
-                <select value={holder ?? ""} disabled={!armed} aria-label={ROLES[role].title} onChange={(e) => done(setRoleHolder(role, e.target.value || null))}>
-                  <option value="">{ROLES[role].builtIn} (built in)</option>
-                  {offered.map((a) => (
-                    <option key={a.bundleId} value={a.bundleId}>
-                      {a.name}
-                    </option>
-                  ))}
-                  {shown && <option value={holder}>{shown}</option>}
-                </select>
-              </label>
+                <Choice
+                  label={ROLES[role].title}
+                  value={holder ?? ""}
+                  disabled={!armed}
+                  choices={[{ value: "", label: `${ROLES[role].builtIn} (built in)` }, ...offered.map((a) => ({ value: a.bundleId, label: a.name })), ...(shown ? [{ value: holder!, label: shown }] : [])]}
+                  onPick={(to) => done(setRoleHolder(role, to || null))}
+                />
+              </div>
               <p className="settings-hint">
                 {ROLES[role].hint}
                 {role === "ai-gateway" && holder ? " It uses its own keys, so your key and limits here apply only when signed out. Apps still ask before using AI." : ""}
@@ -413,9 +549,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
     <section aria-labelledby={id}>
       <h3 id={id}>{title}</h3>
       <p className="settings-hint">{hint}</p>
-      {!signedIn ? (
-        <p className="settings-hint">Sign in to connect {name}.</p>
-      ) : !p ? null : !p.configured ? (
+      {!p ? null : !p.configured ? (
         <p className="settings-hint">{title} isn't set up on this Alto yet.</p>
       ) : p.connected ? (
         <div className="settings-row">

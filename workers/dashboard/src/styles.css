@@ -1,9 +1,10 @@
 /* Its type: families, weights and sizes. */
 @import "./type.css";
 /* The kit's tokens the header's bars and menus share with apps (--kit-*, packages/ui/src/kit/shared.css), and the
-   kit's toasts, which Home shows (Dashboard.tsx). */
+   kit's toasts, which Home shows (Dashboard.tsx), and its ScrollFade, which Settings' backgrounds scroll in. */
 @import "alto-ui/kit/shared.css";
 @import "alto-ui/kit/toasts.css";
+@import "alto-ui/kit/scroll-fade.css";
 
 :root {
   /* This sheet applied (src/lib/shell-styles.ts checks it as the page starts). */
@@ -7200,75 +7201,11 @@ button.app-row-open {
     animation: none;
   }
 }
-/* Settings: one dialog (src/components/Settings.tsx), its panes named down the side, or across the top on a phone. */
-
-.settings-dialog {
-  --dialog-width: 920px;
-  height: min(720px, var(--vv-height, 100dvh) - 32px - var(--safe-top) - var(--safe-bottom));
-  padding: 0;
-  overflow: hidden;
-}
-
-.settings-dialog[open] {
-  display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
-}
-
-.settings-dialog nav {
-  position: relative;
-  min-height: 0;
-  padding: 20px 12px;
-  border-right: 1px solid var(--dialog-line);
-  background: var(--subtle);
-  overflow-y: auto;
-}
-
-.settings-dialog nav h2 {
-  margin: 0 8px 16px;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  font-weight: var(--weight-bold);
-}
-
-.settings-tabs {
-  display: grid;
-  gap: 1px;
-}
-
-.settings-tabs button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  font-weight: var(--weight-medium);
-  text-align: left;
-  white-space: nowrap;
-  transition:
-    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.settings-tabs button svg {
-  flex: none;
-}
-
-.settings-tabs button:hover,
-.settings-tabs button:focus-visible {
-  outline: none;
-  background: var(--hover);
-}
-
 /* Search (src/components/QuickOpen.tsx, ⌘K), as aiellie.apps' Apps has it (apps/apps/src/app.css .find): a field over
    two parts, what was found at the left and the one that is looked at at the right. Gray like the glass it stands for,
-   and what is looked at stands on a card a shade apart. */
-.find {
+   and what is looked at stands on a card a shade apart. Settings (Settings.tsx) is drawn as it is. */
+.find,
+.settings-dialog {
   --dialog-width: 760px;
   --bg: #e9e7e8;
   --find-edge: #ebebeb;
@@ -7288,7 +7225,7 @@ button.app-row-open {
   font-size: var(--text-ui);
   line-height: var(--leading-ui);
 }
-:root[data-theme="dark"] .find {
+:root[data-theme="dark"] :is(.find, .settings-dialog) {
   --bg: #2b2b2c;
   --find-edge: #ffffff14;
   --find-tile: #ffffff12;
@@ -7297,10 +7234,10 @@ button.app-row-open {
   --find-card-edge: #ffffff0f;
   --find-ink-2: #b0b0b0;
 }
-.find[open] {
+:is(.find, .settings-dialog)[open] {
   display: flex;
 }
-.find::backdrop {
+:is(.find, .settings-dialog)::backdrop {
   background: #0000004d;
 }
 .find p {
@@ -7353,15 +7290,18 @@ button.app-row-open {
   min-height: 0;
   height: 440px;
 }
-.find-list {
-  flex: none;
-  width: 44%;
-  min-width: 232px;
+.find-list,
+.settings-tabs {
   margin: 0;
   padding: 2px 6px 6px;
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.find-list {
+  flex: none;
+  width: 44%;
+  min-width: 232px;
   scroll-padding-block: 32px 6px;
 }
 .find-group {
@@ -7370,7 +7310,8 @@ button.app-row-open {
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
 }
-.find-list button {
+.find-list button,
+.settings-tabs button {
   --icon: 20px;
   display: flex;
   align-items: center;
@@ -7385,10 +7326,12 @@ button.app-row-open {
   font: inherit;
   text-align: start;
 }
-.find-list button[aria-selected="true"] {
+.find-list button[aria-selected="true"],
+.settings-tabs button[aria-current] {
   background: var(--find-tile-2);
 }
-.find-list button > span:last-child {
+.find-list button > span:last-child,
+.settings-tabs button > span:last-child {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7398,16 +7341,19 @@ button.app-row-open {
   color: var(--find-ink-3);
 }
 /* The one that is looked at: larger, in the middle, and under it what Enter does. */
-.find-shown {
-  --icon: 56px;
-  display: flex;
+.find-shown,
+.settings-pane {
   flex: 1;
-  flex-direction: column;
   min-width: 0;
   margin: 0 8px 8px 2px;
   border-radius: 14px;
   background: var(--find-card);
   box-shadow: 0 0 0 1px var(--find-card-edge);
+}
+.find-shown {
+  --icon: 56px;
+  display: flex;
+  flex-direction: column;
 }
 .find-shown > div {
   display: grid;
@@ -7456,6 +7402,7 @@ button.app-row-open {
   text-align: center;
 }
 .find-note {
+  margin: 0;
   padding: 10px;
   color: var(--find-ink-2);
 }
@@ -7463,25 +7410,104 @@ button.app-row-open {
   color: var(--danger);
 }
 
-/* Settings */
-.settings-tabs button[aria-current] {
-  background: var(--fill-selected);
-  color: var(--ink);
+/* Settings (src/components/Settings.tsx): Search's dialog, larger and in the middle. Its field goes across the top with
+   Close at its end; under it the panes' names and the pane on its card, a handle to drag between them
+   (react-resizable-panels). On a phone the names run across, over the pane. */
+.settings-dialog {
+  --dialog-width: 920px;
+  --dialog-line: var(--find-tile-2);
+  height: min(720px, var(--vv-height, 100dvh) - 32px - var(--safe-top) - var(--safe-bottom));
+  max-height: none;
+  margin: auto;
 }
-
-button.settings-close {
-  position: absolute;
-  top: 16px;
-  right: 12px;
+.settings-search {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-right: 12px;
+}
+.settings-search > .find-field {
+  flex: 1;
+  min-width: 0;
+}
+button.settings-close,
+.background-row button.ghost {
+  flex: none;
   width: 28px;
   padding: 0;
   justify-content: center;
 }
+.settings-parts {
+  flex: 1;
+  min-height: 0;
+}
+.settings-tabs button > svg {
+  flex: none;
+}
+.settings-tabs button:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--find-tile);
+}
+/* No line of its own: the card's edge is the line. Its grip still shows under the pointer. */
+.settings-handle {
+  background: none;
+}
+.settings-handle::before {
+  background: var(--find-ink-3);
+}
 
 .settings-pane {
   min-height: 0;
-  padding: 32px;
+  padding: 24px 28px;
   overflow-y: auto;
+}
+/* The kit's sizes: 13 on 18 throughout, and 15 on 20 for the pane's name. */
+.settings-dialog :is(.settings-hint, .settings-row, .grant-list li) {
+  font-size: inherit;
+  line-height: inherit;
+}
+/* A field stands on the card as the kit's does: its surface, one hairline. */
+.settings-dialog .settings-saved input {
+  border-color: var(--dialog-line);
+  background: var(--kit-surface);
+}
+/* A pane that needs the account, signed out (Settings.tsx SignedOut), as the kit's empty page (.alone): a line and the
+   way in, in the middle of what is left of the pane. */
+.settings-pane > section:has(> .settings-empty) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.settings-empty {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.settings-empty > p {
+  max-width: 44ch;
+  margin: 0;
+}
+/* One of a few (Settings.tsx Choice): an outlined pill that opens a menu. */
+button.ghost.settings-choice {
+  flex: none;
+  gap: 4px;
+  max-width: 60%;
+  padding: 0 6px 0 12px;
+  border-color: var(--dialog-line);
+  color: var(--ink);
+  font-size: inherit;
+}
+.settings-choice > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-pane > section:first-child {
@@ -7499,7 +7525,7 @@ button.settings-close {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 16px;
   align-items: center;
-  margin: 0 0 32px;
+  margin: 0 0 20px;
 }
 
 .settings-head > h2 {
@@ -7517,15 +7543,14 @@ button.settings-close {
 
 .settings .settings-head h2 {
   margin: 0;
-  font-size: var(--text-title-lg);
-  font-weight: var(--weight-medium);
-  line-height: 32px;
-  letter-spacing: -0.01em;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
 }
 
 .settings .settings-head .settings-hint {
   max-width: 64ch;
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   text-wrap: pretty;
 }
 
@@ -7538,8 +7563,6 @@ button.settings-close {
 
 .settings-pane section section > h3 {
   margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
   font-weight: var(--weight-bold);
 }
 
@@ -7551,7 +7574,7 @@ button.settings-close {
 /* Rows as a ledger (assistant-cloud's Ledger): hairlines between them, the setting's name left, its control right. */
 .settings-pane .settings-row,
 .settings-pane .grant-list li {
-  min-height: 56px;
+  min-height: 48px;
   margin: 0;
   padding: 12px 0;
   border-top: 1px solid var(--dialog-line);
@@ -7583,7 +7606,6 @@ button.settings-close {
 
 .settings-pane .settings-app h3 {
   margin: 0 0 4px;
-  font-size: var(--text-body);
   font-weight: var(--weight-bold);
   /* An app not on this device with no name known is shown by its DID. */
   overflow-wrap: anywhere;
@@ -7631,20 +7653,27 @@ button.settings-close {
   outline-offset: 1px;
 }
 
-/* Home's backgrounds: a small picture of each over its name, as many across as fit. */
+/* Home's backgrounds: a small picture of each over its name, in a row that scrolls sideways and fades at an edge
+   while there is more past it (the kit's ScrollFade). The chosen one has a tick in its corner. */
 .settings-pane .background-row {
-  flex-direction: column;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .background-choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-column: 1 / -1;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 32px;
+}
+.background-choices > div {
   gap: 12px;
 }
 .background-choices label {
   position: relative;
   display: grid;
+  flex: none;
   gap: 6px;
+  width: 128px;
+  scroll-snap-align: start;
   color: var(--muted);
   font-size: var(--text-ui);
   text-align: center;
@@ -7654,53 +7683,51 @@ button.settings-close {
   color: var(--ink);
 }
 .background-swatch {
+  position: relative;
   background: var(--bg);
   aspect-ratio: 16 / 10;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
-.background-choices :checked + .background-swatch {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+.background-swatch > span {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+  color: var(--kit-ink);
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 150ms var(--kit-ease),
+    scale 150ms var(--kit-ease);
 }
-.background-choices :focus-visible + .background-swatch {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+.background-choices :checked + .background-swatch > span {
+  opacity: 1;
+  scale: 1;
 }
 
-@media (max-width: 600px) {
-  .settings-dialog[open] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .settings-dialog nav {
-    padding: 14px 8px 8px;
-    border-right: none;
-    border-bottom: 1px solid var(--dialog-line);
-    overflow: visible;
-  }
-  .settings-dialog nav h2 {
-    margin: 0 8px 10px;
-    line-height: 24px;
-  }
+/* A phone, or a window as narrow (Panels.tsx NARROW). */
+@media (max-width: 760px) {
   .settings-tabs {
     display: flex;
+    flex: none;
+    padding-top: 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
   .settings-tabs button {
     flex: none;
-    gap: 8px;
-  }
-  button.settings-close {
-    top: 12px;
-    right: 8px;
+    width: auto;
   }
   .settings-pane {
+    margin: 0 6px 6px;
     padding: 20px 16px 24px;
-  }
-  .settings .settings-head h2 {
-    font-size: 17px;
   }
 }
 
