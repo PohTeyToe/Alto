@@ -1,4 +1,4 @@
-// Cloudflare Worker for Alto, for members only (ALTO_MEMBERS_ONLY; workers/dashboard/wrangler.jsonc).
+// Cloudflare Worker for Alto, for members only (ALTO_MEMBERS_ONLY; workers/dashboard/wrangler.jsonc), and a guest at Home.
 // Serves the built dashboard (dist/) from Workers static assets, with SPA
 // fallback, and adds security headers. The dev-only endpoints under
 // /__alto/ (relay, MCP, push, token) don't exist here: they answer 404
@@ -159,7 +159,7 @@ function signInOf(env: Env, request: Request): Auth {
       AUI_ENV: env.AUI_ENV,
       AUI_ISSUER: env.AUI_ISSUER,
     });
-    a = { issuer: where.issuer, clientId: where.clientId, auth: createAuth({ ...where, oidcToken: env.ACCOUNTS_OIDC, errorPath: "/", afterLogoutPath: "/explore" }) };
+    a = { issuer: where.issuer, clientId: where.clientId, auth: createAuth({ ...where, oidcToken: env.ACCOUNTS_OIDC, errorPath: "/", afterLogoutPath: "/" }) };
     auths.set(origin, a);
   }
   return a;
@@ -476,13 +476,14 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
 }
 
 /**
- * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts): a file
- * programs fetch is served to anyone, unless the path named no file and fell back to the shell's page.
+ * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts), and for
+ * a guest, someone signed out, at Home: / is the shell as it is with no account, and its code is served to run it.
+ * Signing in is still a member's, and so are the cloud's routes (cloudRoute). A file programs fetch is served to anyone.
  */
 async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-  const { pathname, search } = new URL(request.url);
+  const { pathname } = new URL(request.url);
   const read = request.method === "GET" || request.method === "HEAD";
-  // / is Home, the shell, and from there the landing page for someone signed out.
+  // / is Home, the shell: for someone signed out too, as a guest.
   const atHome = pathname === "/" && read && isPageLoad(request);
   // /explore is the landing page, for everyone (Open Alto for someone Home lets in), with its pages for Library, Bots
   // and Chats under it; /explore/ is where its files are.
@@ -499,14 +500,15 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
     const member = Boolean(session) && (!env.ALTO_MEMBERS_ONLY || !no);
     return withCookies(await landingPage(request, env, member), setCookies);
   }
-  // Signed out at Home: the landing page, with Sign in, which comes back here with the query (/?install=…).
-  if (atHome && !session) return withCookies(new Response(null, { status: 302, headers: { Location: `/explore${search}`, "Cache-Control": "no-store" } }), setCookies);
+  // A guest: signed out at Home, or fetching what Home runs on (its scripts, styles and fonts). Any other page of the
+  // shell asks a guest to sign in first, and comes back to it.
+  const guest = !session && (atHome || !isPageLoad(request));
   if (no && session) noteRefusedSignIn(request, session, env, ctx);
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
   const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
   const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
-  return withCookies(no ?? (await appFile(request, env)), [...setCookies, ...broker]);
+  return withCookies((guest ? null : no) ?? (await appFile(request, env)), [...setCookies, ...broker]);
 }
 
 /**

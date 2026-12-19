@@ -1,7 +1,9 @@
-// Alto for members only (workers/dashboard/wrangler.jsonc ALTO_MEMBERS_ONLY, set in production for now; AUI-602): the
-// shell's page, its code and the signed-in cloud routes answer only App Store members (workers/dashboard/store.ts). Anyone
-// else gets a page that offers sign-in (signed out at /, the landing page at /explore, which is for everyone), or 401 or 403 for a file. A CLI's sign-in is checked by the cloud, which the
-// dashboard asks to (worker.ts membersOnly): 403 not-a-member.
+// Alto for members only (workers/dashboard/wrangler.jsonc ALTO_MEMBERS_ONLY, set in production for now; AUI-602): signing
+// in and the signed-in cloud routes are for App Store members (workers/dashboard/store.ts). Someone signed out is a
+// guest: Home (/) is the shell as it is with no account, with the code it runs on (worker.ts shellFile), and /explore is
+// for everyone. Any other page of the shell offers a guest sign-in, and someone signed in who is no member gets a page
+// that says so, or 403 for a file. A CLI's sign-in is checked by the cloud, which the dashboard asks to (worker.ts
+// membersOnly): 403 not-a-member.
 //
 // What programs fetch stays as it was, since no session reaches it and each has its own credential or is a signed,
 // public file: sign-in itself (/api/auth/*), CLIs and hosts (/api/cloud/cli/*), webhooks, signed uploads, bundles,
