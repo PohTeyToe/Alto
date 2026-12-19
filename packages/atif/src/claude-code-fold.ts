@@ -151,7 +151,8 @@ const STEP_TYPES = new Set(["user", "assistant", "system"]);
  *
  *   human (or none)        the person's words: a user step
  *   channel                a channel's notification (claude-code-channels.ts): meta, as Claude Code marks its own
- *   task-notification      a background task's end: a system row, `task <status>: <summary>`
+ *   task-notification      a background task's end: a system row, the `<task-notification>` as it came (atif-ui reads
+ *                          its call's id, status, summary and result from it)
  *   peer                   another agent's message: a system row, `<agent>: <message>`
  *   anything else          a system row with the prompt as it came; never the person's words
  *
@@ -163,7 +164,6 @@ const queuedPrompt = (o: Json): string | unknown[] | undefined => {
   return typeof prompt === "string" || Array.isArray(prompt) ? prompt : undefined;
 };
 const isStepLine = (o: Json) => STEP_TYPES.has(o.type) || queuedPrompt(o) !== undefined;
-const TAG = (text: string, tag: string) => new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(text)?.[1]?.trim();
 /** A queued prompt's line as the user line it stands for. */
 function asUser(o: Json): Json {
   const prompt = queuedPrompt(o);
@@ -175,11 +175,7 @@ function asUser(o: Json): Json {
   const meta = { ...o, type: "user", isMeta: true, promptSource: "system", queued };
   const text = typeof prompt === "string" ? prompt : "";
   if (kind === "channel") return { ...meta, message: { role: "user", content: prompt } };
-  if (kind === "task-notification") {
-    const status = TAG(text, "status");
-    const summary = TAG(text, "summary") ?? text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-    return { ...meta, message: { role: "user", content: `task${status ? ` ${status}` : ""}: ${summary}` } };
-  }
+  if (kind === "task-notification") return { ...meta, message: { role: "user", content: text } };
   if (kind === "peer") {
     const from = str(origin?.name) ?? str(origin?.from) ?? "agent";
     const body = str(origin?.body) ?? text.replace(/<\/?agent-message[^>]*>/g, "").trim();
