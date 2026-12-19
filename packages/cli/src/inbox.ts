@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/inbox.ts at b470ffcc39d6e45d7a603e032ce568f0255d0500: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at ff6ae6d7cfd3cd57530cda3a374761e41d0c5532: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -75,6 +75,7 @@ export function followPersonal(entry: BoardEntry, to: { url?: string }): BoardEn
 /** The Inbox over HTTP: the same requests, sign-in and retries as a board's, under `/api/inbox/`. */
 export class InboxClient extends BoardClient {
   protected override readonly area: string = "inbox";
+  protected override readonly mcpArea: string = "workspace";
   protected override followMove(to: { url?: string }) {
     return followPersonal(this.entry, to);
   }

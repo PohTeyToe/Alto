@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at b470ffcc39d6e45d7a603e032ce568f0255d0500: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at ff6ae6d7cfd3cd57530cda3a374761e41d0c5532: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -116,8 +116,20 @@ const signInIn = (refused: Refused, identity: Identity): string | undefined => {
 export type InboxItem = { id: string; kind: "outcome" | "words" | "turn"; task: string; title: string; text: string; command: string; waitedOn?: string; stopped?: { agent?: string; at: string } };
 export type Op = { op: string } & Record<string, unknown>;
 /** Where a connection to a lane starts; asked for (`follow`'s `open`), what already waits on the agent there. */
-type LaneStart = { seq: number; head: number; open?: BoardEvent[]; more?: number };
-type LaneHandlers = { onStart?: (start: LaneStart) => void; onEvent: (event: BoardEvent) => void };
+export type LaneStart = { seq: number; head: number; open?: BoardEvent[]; more?: number };
+export type LaneHandlers = { onStart?: (start: LaneStart) => void; onEvent: (event: BoardEvent) => void };
+
+/**
+ * Another way to follow a lane than its GET events stream, for one connection (`follow`'s): the Alto CLI's follows it
+ * over the lane's MCP events (assistant-ui/alto packages/cli lane-mcp.ts), and registers it as it starts; this CLI
+ * registers none. It gives the handlers what GET events would (the same start and rows), and answers "unserved" before
+ * it starts one where the lane's MCP server can't (a build from before it could): that connection reads GET events.
+ */
+export type LaneFollower = (client: BoardClient, from: number | "now", handlers: LaneHandlers, signal: AbortSignal, open: boolean) => Promise<void | "unserved">;
+let laneFollower: LaneFollower | undefined;
+export const followLanesWith = (follower: LaneFollower | undefined): void => {
+  laneFollower = follower;
+};
 
 /** The most of a file one upload request carries (the board refuses a larger part). */
 const UPLOAD_PART_BYTES = 1024 * 1024;
@@ -206,6 +218,32 @@ export class BoardClient {
 
   /** Where the actor's routes are: `/api/board/` (a person's Inbox: `/api/inbox/`, inbox.ts). */
   protected readonly area: string = "board";
+  /** Where its MCP server is, under `/api/`: the board's (a person's workspace: `workspace`, inbox.ts). */
+  protected readonly mcpArea: string = "board";
+
+  /**
+   * One JSON-RPC request to the actor's MCP server, signed in as every request here, with `headers` beside (the MCP
+   * client's own): its response as it came. A 401: once more with a new token. A refusal before MCP answered (the
+   * board's JSON refusal: not on the board, an agent not yours): Refused, after once more as the sign-in's sub-agent or
+   * at the workspace's new place, as the events lane does.
+   */
+  async mcp(body: unknown, headers: Record<string, string>, signal?: AbortSignal, retried = false): Promise<Response> {
+    const url = `${this.entry.url.replace(/\/$/, "")}/api/${this.mcpArea}/mcp`;
+    const response = await this.fetcher(url, { method: "POST", headers: await this.headers({ "content-type": "application/json", ...headers }), body: JSON.stringify(body), ...(signal && { signal }) });
+    if (response.status === 401 && !retried && this.entry.dev === undefined) {
+      await response.body?.cancel().catch(() => {});
+      forgetToken(this.entry);
+      return this.mcp(body, headers, signal, true);
+    }
+    if (response.ok || !(response.headers.get("content-type") ?? "").includes("json")) return response;
+    const text = await response.text().catch(() => "");
+    const parsed = parseJson(text) as (Partial<Refusal> & { jsonrpc?: unknown }) | undefined;
+    // A JSON-RPC answer (an MCP error) is the caller's to read.
+    if (!parsed || typeof parsed !== "object" || parsed.jsonrpc !== undefined || typeof parsed.code !== "string") return new Response(text, { status: response.status, headers: response.headers });
+    const refused = refusedOf(response.status, parsed, text);
+    if (!retried && this.again(refused)) return this.mcp(body, headers, signal, true);
+    throw refused;
+  }
 
   private url(path: string) {
     return `${this.entry.url.replace(/\/$/, "")}/api/${this.area}/${path}`;
@@ -474,13 +512,22 @@ export class BoardClient {
    * carry them, but those this connection replays, and how many more there are (`more`).
    */
   async follow(from: number | "now", handlers: LaneHandlers, signal?: AbortSignal, maxAgeMs?: number, ask: { open?: boolean; copy?: boolean } = {}): Promise<void> {
+    // A copy (`hears=0`) reads GET events: an MCP subscription is its agent hearing the lane.
+    await this.#aged(signal, maxAgeMs, async (aged) => {
+      if (!ask.copy && laneFollower && (await laneFollower(this, from, handlers, aged, ask.open === true)) !== "unserved") return;
+      await this.#follow(from, handlers, aged, ask.open === true, ask.copy === true);
+    });
+  }
+
+  /** Runs `read` with a signal that ends with `signal` or once it is `maxAgeMs` old. */
+  async #aged(signal: AbortSignal | undefined, maxAgeMs: number | undefined, read: (aged: AbortSignal) => Promise<void>): Promise<void> {
     const aged = new AbortController();
     const old = maxAgeMs ? setTimeout(() => aged.abort(), maxAgeMs) : undefined;
     const stop = () => aged.abort();
     if (signal?.aborted) aged.abort();
     signal?.addEventListener("abort", stop, { once: true });
     try {
-      await this.#follow(from, handlers, aged.signal, ask.open === true, ask.copy === true);
+      await read(aged.signal);
     } finally {
       clearTimeout(old);
       signal?.removeEventListener("abort", stop);
@@ -556,7 +603,8 @@ export class BoardClient {
     // The wait counts from the lane's start: until then the sign-in and the connection have CONNECT_MS of their own.
     let timer = setTimeout(() => controller.abort(), CONNECT_MS + Math.max(0, waitMs));
     try {
-      await this.follow(
+      // GET events, whatever follows the lane otherwise: one short read.
+      await this.#aged(controller.signal, undefined, (aged) => this.#follow(
         from,
         {
           onStart: (start) => {
@@ -576,8 +624,10 @@ export class BoardClient {
             settle = setTimeout(() => controller.abort(), 150);
           },
         },
-        controller.signal,
-      );
+        aged,
+        false,
+        false,
+      ));
     } finally {
       clearTimeout(timer);
       clearTimeout(settle);

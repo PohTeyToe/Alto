@@ -86,6 +86,15 @@ here. An item closes only with a write tied to it: the board's own rule, any com
 in a row with nothing handled; then it lets go, and the board notes that the agent stopped with each
 (`src/agent-inbox.ts`). Claude Code sessions only.
 
+## Events over MCP
+
+The stream (the plugin's monitor, `alto stream`) and the channel (`alto channel`) hear each board and the workspace
+through their MCP servers' events (`src/lane-mcp.ts`), and print the same lines as when they read the Board's events
+lane (`GET events`): the lane's rows, from the position kept in `positions/`, with what already waits first. Each
+subscription open is the agent hearing that board. A board whose build has no events tool with `open` is read the old
+way, and asked again ten minutes later. `ALTO_MCP_LANES=0` reads every lane the old way. A copy (`BOARD_HEARS=off`)
+and the one read of what a restarted stream missed still read `GET events`.
+
 ## Restarts
 
 A session's own stream (the plugin's monitor) keeps the lines it prints, timed, in `replay/<session>.json`. When a

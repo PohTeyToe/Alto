@@ -1,0 +1,278 @@
+/**
+ * A board's or a workspace's events lane over its MCP server, for the Board module's stream (`alto stream`, the plugin's
+ * monitor, `alto channel`, the Codex and Antigravity wakes: stream.ts follows each lane through client.ts `follow`,
+ * which asks this first, registered in alto.ts). It hands the stream what GET events would, so every line an agent reads
+ * is the same as before: the lane's own rows, in their order, from the position the stream keeps (positions/, a seq of
+ * the lane), with what already waits on the agent first (`open`).
+ *
+ * One connection, as `follow` makes one:
+ *   1. It subscribes to each of the lane's MCP events (events/stream, one per type, `owner.words` aside: the stream
+ *      checks the signed words on the rows themselves, trust.ts), from now. Each one open is the agent hearing the lane,
+ *      as its GET events stream was (the Board's presence and the workspace's listeners count them).
+ *   2. Once every one is active, it reads the lane from the position with the server's `events` tool (with `open` when
+ *      the stream asks for what waits): the start, then those rows, as GET events' start and replay (at most REPLAY_MAX).
+ *   3. Then each row the subscriptions bring after the last one read, in the lane's order (a row is one event of one
+ *      type, so rows of two types come on two streams: each is held HOLD_MS and they go out by seq).
+ * Any subscription ending ends the connection (the server restarted, a redaction): the stream reads on from its last seq
+ * on a new one, as when GET events ends. A server without them answers "unserved" first, and the connection reads GET
+ * events (client.ts); it is asked again after UNSERVED_MS.
+ */
+import type { BoardClient, LaneHandlers, LaneStart } from "./client.ts";
+import type { BoardEvent } from "./protocol.ts";
+import { CLI_VERSION } from "./update.ts";
+
+const PROTOCOL_VERSION = "2026-07-28";
+const EVENTS = "io.modelcontextprotocol/events";
+const SUBSCRIPTION_ID = "io.modelcontextprotocol/subscriptionId";
+/** The event beside the rows that carries the owner's signed words alone: the rows carry them too. */
+const OWNER_WORDS = "owner.words";
+/** As many rows as GET events' stream replays from a position. */
+const REPLAY_MAX = 5000;
+/** The `events` tool's page. */
+const PAGE = 500;
+/** How long a row from a subscription waits for rows of other types with a lower seq before it goes out. */
+const HOLD_MS = 30;
+/** How long a server found without the lane's MCP events is read with GET events before it is asked again. */
+const UNSERVED_MS = 10 * 60_000;
+/** How long the lane's event types are kept, per server, before they are listed again. */
+const TYPES_KEPT_MS = 10 * 60_000;
+
+type Message = { id?: unknown; method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { code?: number; message?: string } };
+type LaneRead = { seq: number; head: number; events: BoardEvent[]; open?: BoardEvent[]; more?: number };
+
+/** Why a lane read over MCP failed: said as the stream says a lane's failure (stream.ts failureText). */
+class LaneError extends Error {}
+/** A subscription the server refused (an MCP error, or an HTTP one but 5xx and 429): not a failure of the network. */
+class Refusal extends LaneError {}
+
+/** Per server (its MCP URL and who calls): its event types, or that it serves none, and until when that holds. */
+const known = new Map<string, { types?: string[]; until: number }>();
+const keyOf = (client: BoardClient) => JSON.stringify([client.entry.url, client.constructor.name, client.identity.agent ?? null]);
+
+let nextId = 1;
+const request = (method: string, params: Record<string, unknown>) => ({
+  jsonrpc: "2.0",
+  id: nextId++,
+  method,
+  params: { ...params, _meta: { "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION, "io.modelcontextprotocol/clientInfo": { name: "alto-cli", version: CLI_VERSION }, "io.modelcontextprotocol/clientCapabilities": { extensions: { [EVENTS]: {} } } } },
+});
+const headersFor = (method: string, name?: string): Record<string, string> => ({
+  accept: "application/json, text/event-stream",
+  "mcp-protocol-version": PROTOCOL_VERSION,
+  "mcp-method": method,
+  ...(name && { "mcp-name": name }),
+});
+
+/** Each JSON-RPC message of a response, JSON or an SSE stream, as it comes. */
+async function* messages(response: Response): AsyncGenerator<Message> {
+  if (!(response.headers.get("content-type") ?? "").includes("text/event-stream")) {
+    const text = await response.text();
+    if (!text) return;
+    const parsed = JSON.parse(text) as Message | Message[];
+    yield* Array.isArray(parsed) ? parsed : [parsed];
+    return;
+  }
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+    buffer = (buffer + decoder.decode(chunk, { stream: true })).replace(/\r\n/g, "\n");
+    let end: number;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const data = buffer
+        .slice(0, end)
+        .split("\n")
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).replace(/^ /, ""))
+        .join("\n");
+      buffer = buffer.slice(end + 2);
+      if (data) yield JSON.parse(data) as Message;
+    }
+  }
+}
+
+/** Whether a response says the server has no such method or tool (a build from before): read GET events instead. */
+const missing = (status: number) => status === 404 || status === 405 || status === 501;
+
+/** One request answered with its result; an MCP error throws. `undefined`: the server doesn't serve it. */
+async function call(client: BoardClient, method: string, params: Record<string, unknown>, signal: AbortSignal, name?: string): Promise<Record<string, unknown> | undefined> {
+  const body = request(method, params);
+  const response = await client.mcp(body, headersFor(method, name), signal);
+  if (missing(response.status)) {
+    await response.body?.cancel().catch(() => {});
+    return undefined;
+  }
+  for await (const m of messages(response)) {
+    if (m.id !== body.id) continue;
+    if (m.error) {
+      // No such method (-32601) or event extension: not served.
+      if (m.error.code === -32601) return undefined;
+      throw new LaneError(`${method}: ${m.error.message ?? "error"}`);
+    }
+    return m.result ?? {};
+  }
+  if (!response.ok) throw new LaneError(`${method}: the server answered ${response.status}`);
+  throw new LaneError(`${method}: no answer`);
+}
+
+/** The lane's event types this server streams, or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
+async function typesOf(client: BoardClient, signal: AbortSignal): Promise<string[] | undefined> {
+  const key = keyOf(client);
+  const kept = known.get(key);
+  if (kept && kept.until > Date.now()) return kept.types;
+  const save = (types: string[] | undefined) => (known.set(key, { ...(types && { types }), until: Date.now() + (types ? TYPES_KEPT_MS : UNSERVED_MS) }), types);
+  // Both lists at once: a stream's start waits for them.
+  const [tools, events] = await Promise.all([listed(client, "tools/list", "tools", signal), listed(client, "events/list", "events", signal)]);
+  if (!tools?.some((t) => t.name === "events" && (t.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties?.open)) return save(undefined);
+  const types = (events ?? []).filter((e) => typeof e.name === "string" && e.name !== OWNER_WORDS && Array.isArray(e.delivery) && e.delivery.includes("push")).map((e) => e.name as string);
+  return save(types.length ? types : undefined);
+}
+
+/** Every page of a list (`tools/list`, `events/list`): its items, or undefined when the server doesn't serve it. */
+async function listed(client: BoardClient, method: string, key: string, signal: AbortSignal): Promise<Record<string, unknown>[] | undefined> {
+  const items: Record<string, unknown>[] = [];
+  let cursor: unknown;
+  do {
+    const page = await call(client, method, typeof cursor === "string" ? { cursor } : {}, signal);
+    if (!page) return undefined;
+    items.push(...((page[key] as Record<string, unknown>[] | undefined) ?? []));
+    cursor = page.nextCursor;
+  } while (typeof cursor === "string");
+  return items;
+}
+
+/** The `events` tool's answer: the lane from `from`, and with `open` what waits. */
+async function read(client: BoardClient, from: number | "now", open: boolean, signal: AbortSignal): Promise<LaneRead> {
+  const result = await call(client, "tools/call", { name: "events", arguments: { from, ...(open && { open: true }) } }, signal, "events");
+  if (!result) throw new LaneError("events: not served");
+  const content = result.content as { type?: string; text?: string }[] | undefined;
+  const text = content?.find((c) => c.type === "text")?.text;
+  if (result.isError) throw new LaneError(`events: ${text ?? "refused"}`);
+  const answer = (result.structuredContent ?? (text ? JSON.parse(text) : undefined)) as LaneRead | undefined;
+  if (!answer || typeof answer.seq !== "number" || !Array.isArray(answer.events)) throw new LaneError("events: not a read of the lane");
+  return answer;
+}
+
+/**
+ * Follows the lane over MCP for one connection, until `signal` ends it or a subscription ends (client.ts LaneFollower).
+ * "unserved": the server has no lane over MCP, and nothing was handed over.
+ */
+export async function followOverMcp(client: BoardClient, from: number | "now", handlers: LaneHandlers, signal: AbortSignal, open: boolean): Promise<void | "unserved"> {
+  if (signal.aborted) return;
+  const types = await typesOf(client, signal).catch((error: unknown) => {
+    if (signal.aborted) return [];
+    throw error;
+  });
+  if (!types) return "unserved";
+  if (signal.aborted) return;
+  const connection = new AbortController();
+  const stop = () => connection.abort();
+  signal.addEventListener("abort", stop, { once: true });
+  // Rows the subscriptions brought: held until the read from the position is handed over, then by seq.
+  let held: BoardEvent[] = [];
+  let caughtUp = false;
+  let last = -1;
+  let timer: NodeJS.Timeout | undefined;
+  const release = () => {
+    timer = undefined;
+    const rows = held.sort((a, b) => a.seq - b.seq);
+    held = [];
+    for (const row of rows) {
+      if (row.seq <= last) continue;
+      last = row.seq;
+      handlers.onEvent(row);
+    }
+  };
+  const arrived = (row: BoardEvent) => {
+    if (typeof row?.seq !== "number") return;
+    held.push(row);
+    if (caughtUp) timer ??= setTimeout(release, HOLD_MS);
+  };
+  let ended: Error | undefined;
+  const end = (error?: Error) => {
+    ended ??= error;
+    connection.abort();
+  };
+  try {
+    let pending = types.length;
+    let allActive!: () => void;
+    const active = new Promise<void>((resolve) => (allActive = resolve));
+    const subscribe = async (name: string) => {
+      const body = request("events/stream", { name, arguments: {}, cursor: null });
+      let live = false;
+      try {
+        const response = await client.mcp(body, headersFor("events/stream", name), connection.signal);
+        if (!response.ok) {
+          await response.body?.cancel().catch(() => {});
+          const why = `${name}: the server answered ${response.status}`;
+          throw response.status >= 500 || response.status === 429 ? new LaneError(why) : new Refusal(why);
+        }
+        for await (const m of messages(response)) {
+          if (m.id === body.id) {
+            if (m.error) throw new Refusal(`${name}: ${m.error.message ?? "error"}`);
+            break;
+          }
+          const params = m.params ?? {};
+          const sub = (params._meta as Record<string, unknown> | undefined)?.[SUBSCRIPTION_ID];
+          if (sub !== undefined && sub !== body.id) continue;
+          if (m.method === "notifications/events/active" && !live) {
+            live = true;
+            if (--pending === 0) allActive();
+          } else if (m.method === "notifications/events/event") arrived(params.data as BoardEvent);
+          else if (m.method === "notifications/events/terminated") throw new LaneError(`${name}: ${(params.error as { message?: string } | undefined)?.message ?? "ended"}`);
+        }
+        // The server ended it (restarted, a redaction): the connection ends, and the stream reads on from its last seq.
+        end();
+      } catch (error) {
+        end(connection.signal.aborted ? undefined : error instanceof Error ? error : new Error(String(error)));
+      }
+    };
+    const subscriptions = types.map(subscribe);
+    const gone = new Promise<void>((resolve) => connection.signal.addEventListener("abort", () => resolve(), { once: true }));
+    await Promise.race([active, gone]);
+    if (connection.signal.aborted) {
+      await Promise.allSettled(subscriptions);
+      if (signal.aborted) return;
+      // Refused before it listened, with nothing handed over: this server's lane over MCP isn't one to rely on. Read
+      // GET events, as from a server without it, so a refusal here never leaves the agent deaf.
+      if (ended instanceof Refusal) {
+        known.set(keyOf(client), { until: Date.now() + UNSERVED_MS });
+        return "unserved";
+      }
+      if (ended) throw ended;
+      return;
+    }
+    // Every subscription is listening: the lane from the position now misses nothing they don't bring.
+    const first = await read(client, from, open, connection.signal);
+    const start: LaneStart = { seq: first.seq, head: first.head, ...(first.open?.length && { open: first.open, ...(first.more !== undefined && { more: first.more }) }) };
+    handlers.onStart?.(start);
+    last = first.seq;
+    let page = first;
+    let replayed = 0;
+    for (;;) {
+      for (const row of page.events) {
+        if (replayed >= REPLAY_MAX) break;
+        replayed++;
+        if (row.seq <= last) continue;
+        last = row.seq;
+        handlers.onEvent(row);
+      }
+      if (page.events.length < PAGE || replayed >= REPLAY_MAX || connection.signal.aborted) break;
+      page = await read(client, last, false, connection.signal);
+    }
+    caughtUp = true;
+    release();
+    await gone;
+    clearTimeout(timer);
+    // Rows that came before it ended still go out.
+    release();
+    await Promise.allSettled(subscriptions);
+    if (ended && !signal.aborted) throw ended;
+  } catch (error) {
+    if (signal.aborted) return;
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    connection.abort();
+    signal.removeEventListener("abort", stop);
+  }
+}
