@@ -76,6 +76,12 @@ const DOCK_MAX = 8;
  * The shell's other icons (the Files app, Developer, Agents, Settings) start among Home's.
  */
 const DOCKED = ["trash", STORE_ID, "browse", "examples"];
+/**
+ * Every icon of the shell's own, by its key: each keeps its saved place while it is hidden for now (Agents signed out,
+ * the store's Files while the catalog loads, the App Store offline), so a drag meanwhile doesn't drop it (saveLayout).
+ * DOCKED only says where some of them start.
+ */
+const SHELL_KEYS = new Set(["trash", STORE_ID, "files", "developer", "agents", "settings", "browse", "examples"]);
 /** The store's apps among them, by their DIDs: each is its copy here, or, for the store's members, the store's until the first click adds it. */
 const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
 /**
@@ -370,7 +376,7 @@ export function Dashboard() {
     };
   }, [store, showDeveloper]);
 
-  // Every icon on Home by its key: an app's id, or one of the shell's own (DOCKED).
+  // Every icon on Home by its key: an app's id, or one of the shell's own (SHELL_KEYS).
   const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp && !removing.has(a.id));
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
   // A Home with no apps of its own starts with Draw.
@@ -414,7 +420,7 @@ export function Dashboard() {
   /** Keeps a layout: the shell's own icons, and apps still here, keep their places while hidden. */
   const saveLayout = (next: HomeLayout) => {
     if (view.sort === "name") next = { dock: next.dock, grid: [...own.grid.filter((k) => next.grid.includes(k)), ...next.grid.filter((k) => !own.grid.includes(k))] };
-    const home = withHidden(next, saved, (k) => DOCKED.includes(k) || !apps || apps.has(k));
+    const home = withHidden(next, saved, (k) => SHELL_KEYS.has(k) || !apps || apps.has(k));
     setSaved((was) => ({ ...was, ...home }));
     void setHomeLayout(home).catch(fail);
   };
