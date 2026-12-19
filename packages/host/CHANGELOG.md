@@ -5,8 +5,14 @@ time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths
 for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
 `/__appos/` paths; 0.0.2 renamed them.
 
-## 0.0.3 (unreleased)
+## 0.0.3
 
+- A salted copy's key goes to the boot page in its message (`key` on `alto:load`, `alto:open`, `alto:load-range`,
+  `alto:prepare`, `alto:stage` and `alto:erase`), no longer in the boot URL's fragment, which Alto's sandbox stopped
+  reading (its BOOT_VERSION 3). A host on 0.0.2 can't open, update or erase a salted copy on current Alto: update.
+- A boot page from before that, which an origin's service worker serves from its cache once after the change, refuses
+  the key; the app's frame and the hidden frames that stage and erase copies now open it once more, on the page the
+  worker fetched meanwhile, instead of failing.
 - A `did:plc` app's signing key is the Ed25519 key at `<did>#alto` in its DID document, set with
   `verificationMethods.alto` in a PLC operation. `<did>#appos`, its name before the Alto rename, is still read, so
   apps whose PLC log sets only that keep loading.

@@ -5,7 +5,7 @@
 # whose Alto CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify), or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
-# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside ForkFlow.tsx. No
+# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside ForkFlow.tsx, or changes @alto-os/host's boot messages without a new version. No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
@@ -33,7 +33,7 @@ fi
 cd "$(git rev-parse --show-toplevel)" || exit 1
 status=0
 # stdin: "<local ref> <local sha> <remote ref> <remote sha>" per pushed ref
-while read -r _ local_sha remote_ref _; do
+while read -r _ local_sha remote_ref remote_sha; do
   [ "$remote_ref" = refs/heads/main ] || continue
   case $local_sha in *[!0]*) ;; *) continue ;; esac # a deletion
   if [ ! -d node_modules/vite ]; then
@@ -88,6 +88,16 @@ while read -r _ local_sha remote_ref _; do
     echo "$raw" >&2
     status=1
   fi
+  # What @alto-os/host sends the sandbox's boot page (its alto:* messages, in packages/host/src and the dashboard's
+  # sandbox-frame.ts it bundles) changes only with a new version of the package: an installed host keeps sending the
+  # old shape until it is updated, so a change to it is a release (h_oRkx5fZAQ-hY: 0.0.2 kept the copy key in the URL).
+  case $remote_sha in *[!0]*)
+    if git diff "$remote_sha" "$local_sha" -- packages/host/src workers/dashboard/src/lib/sandbox-frame.ts | grep -qE '^[+-].*type: "alto:(ready|load|load-url|load-range|open|prepare|remote|stage|staged|erase|erased|keep-salt|salt|error)"' &&
+      ! git diff "$remote_sha" "$local_sha" -- packages/host/package.json | grep -qE '^\+\s*"version":'; then
+      echo "pre-push: the boot or erase messages @alto-os/host sends changed; bump packages/host/package.json's version (and its CHANGELOG.md) in the same push, so a host gets the new shape as a release." >&2
+      status=1
+    fi ;;
+  esac
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
   raw=$(grep -rnE 'keptDid\((app\)|[^)]*(\.did\b|\b(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest)\b))' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:')
   if [ -n "$raw" ]; then
