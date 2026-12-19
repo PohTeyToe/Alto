@@ -479,25 +479,18 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
  * A video's bytes by the range asked for (public/static/, Home's Video: src/components/AltoVideo.tsx). The assets binding
  * answers a Range request with the whole file, and Safari plays no video it can't have in parts, so the part is cut
  * from the file's stream here: never the whole file in memory, which a few requests at once would use up. Its length
- * is the answer's Content-Length, or, without one, counted by reading the file through once first. "static" is a
+ * is the answer's Content-Length; without one, the whole file goes back as for a request with no Range. "static" is a
  * reserved handle (src/lib/handles.ts), so no file's address is under it: at another first segment the path would be a
  * person's file.
  */
-async function ranged(request: Request, res: Response, env: Env): Promise<Response> {
+async function ranged(request: Request, res: Response): Promise<Response> {
   if (res.status !== 200 || !res.body) return res;
   const headers = new Headers(res.headers);
   headers.set("Accept-Ranges", "bytes");
   const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") ?? "");
-  if (!m || (!m[1] && !m[2])) return new Response(res.body, { headers });
-  let body: ReadableStream<Uint8Array> = res.body;
-  let size = Number(res.headers.get("Content-Length") ?? NaN);
-  if (!Number.isSafeInteger(size)) {
-    size = 0;
-    for await (const chunk of body) size += chunk.length;
-    const again = await env.ASSETS.fetch(new Request(request.url));
-    if (!again.ok || !again.body) return again;
-    body = again.body;
-  }
+  const size = Number(res.headers.get("Content-Length") ?? NaN);
+  if (!m || (!m[1] && !m[2]) || !Number.isSafeInteger(size)) return new Response(res.body, { headers });
+  const body = res.body;
   // "-n" is the last n bytes; "n-" runs to the end.
   const start = m[1] ? Number(m[1]) : Math.max(size - Number(m[2]), 0);
   const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
@@ -1155,7 +1148,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (pathname.startsWith("/assets/") && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
       res = new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     }
-    if (pathname.startsWith("/static/")) res = await ranged(request, res, env);
+    if (pathname.startsWith("/static/")) res = await ranged(request, res);
   }
   const out = new Response(res.body, res);
   const h = out.headers;
