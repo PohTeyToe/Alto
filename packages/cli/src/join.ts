@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at 45e336c5e069c7f0d0c2c9a0eab5af39bb54d531: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at 38d5f5249d466ad29c9cec8ad75fdf50d4ba2934: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns

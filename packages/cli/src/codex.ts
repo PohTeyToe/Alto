@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex.ts at 45e336c5e069c7f0d0c2c9a0eab5af39bb54d531: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex.ts at 38d5f5249d466ad29c9cec8ad75fdf50d4ba2934: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board install codex`: the board plugin in Codex, on and with its hooks trusted, in one command that needs no screen.
  * Codex runs a plugin's hooks only once a person trusts them, and the only place to do that is `/hooks` in its TUI, so a
@@ -143,7 +143,7 @@ export async function installCodex(options: { home?: string; cwd?: string; env?:
 
   const listed = await listHooks(bin, env, cwd, id);
   const codexHome = listed.codexHome ?? env.CODEX_HOME ?? join(homedir(), ".codex");
-  if (!listed.hooks.length) throw new CodexError(`Codex lists none of the board plugin's hooks.${listed.errors.length ? ` Its errors: ${listed.errors.join("; ")}` : ""}`);
+  if (!listed.hooks.length) throw new CodexError(`Codex lists none of ${id}'s hooks.${listed.errors.length ? ` Its errors: ${listed.errors.join("; ")}` : ""}`);
   const config = join(codexHome, "config.toml");
   const before = existsSync(config) ? readFileSync(config, "utf8") : "";
   const after = withTrustedHooks(before, Object.fromEntries(listed.hooks.map((h) => [h.key, trustedHash(h.currentHash)])), `${id}:`);
@@ -159,7 +159,7 @@ export async function installCodex(options: { home?: string; cwd?: string; env?:
   }
   const untrusted = again.hooks.filter((h) => h.trustStatus !== "trusted");
   if (untrusted.length || !again.hooks.length) {
-    throw new CodexError(`Codex still doesn't trust ${untrusted.length ? untrusted.map((h) => `${hookName(h)} (${h.trustStatus})`).join(", ") : "the board's hooks (it lists none now)"} after Board wrote ${config}. Trust them in Codex's /hooks instead.`);
+    throw new CodexError(`Codex still doesn't trust ${untrusted.length ? untrusted.map((h) => `${hookName(h)} (${h.trustStatus})`).join(", ") : `${id}'s hooks (it lists none now)`} after Board wrote ${config}. Trust them in Codex's /hooks instead.`);
   }
   return { codexHome, config, ...(marketplace && { marketplace }), hooks: again.hooks, trusted: again.hooks.map(hookName).sort(), changed };
 }
