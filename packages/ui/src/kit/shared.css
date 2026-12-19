@@ -34,8 +34,7 @@
     --kit-shadow-pill: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
     --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
     --kit-ink: #f3f3f3;
-    --kit-ink: #f3f3f3;
-  --kit-ink-2: #b0b0b0;
+    --kit-ink-2: #b0b0b0;
     --kit-danger-soft: #ff63691f;
     --kit-danger-ink: #ffb4ab;
     --kit-problem-ground: #3b2423;
@@ -49,6 +48,7 @@
   --kit-press: #ffffff21;
   --kit-shadow-pill: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
   --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
+  --kit-ink: #f3f3f3;
   --kit-ink-2: #b0b0b0;
   --kit-danger-soft: #ff63691f;
   --kit-danger-ink: #ffb4ab;

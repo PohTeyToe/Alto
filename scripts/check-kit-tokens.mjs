@@ -36,4 +36,35 @@ for (const name of used)
     bad++;
     console.error(`packages/ui/src/kit/toasts.tsx: class ${name} isn't in toasts.css, which alone draws the toasts`);
   }
+// Dark comes two ways (the device, for an app; the shell's own choice, data-theme): both of shared.css's dark blocks
+// set the same --kit-* tokens to the same values, each once.
+const darkBlock = (re) => {
+  const m = re.exec(shared);
+  if (!m) return undefined;
+  const names = [...m[1].matchAll(/(--kit-[\w-]+):\s*([^;]+);/g)].map((d) => [d[1], d[2].trim()]);
+  return names;
+};
+const device = darkBlock(/:root:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}/);
+const chosen = darkBlock(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/);
+if (!device || !chosen) {
+  bad++;
+  console.error("packages/ui/src/kit/shared.css: its two dark blocks (device, data-theme) aren't both there");
+} else {
+  for (const [label, block] of [["device dark", device], ["data-theme dark", chosen]]) {
+    const seen = new Set();
+    for (const [name] of block) {
+      if (seen.has(name)) {
+        bad++;
+        console.error(`packages/ui/src/kit/shared.css: ${name} is set twice in its ${label} block`);
+      }
+      seen.add(name);
+    }
+  }
+  const a = new Map(device), b = new Map(chosen);
+  for (const name of new Set([...a.keys(), ...b.keys()]))
+    if (a.get(name) !== b.get(name)) {
+      bad++;
+      console.error(`packages/ui/src/kit/shared.css: ${name} is ${a.get(name) ?? "not set"} for a dark device but ${b.get(name) ?? "not set"} for the shell's dark: set it the same in both`);
+    }
+}
 process.exit(bad ? 1 : 0);
