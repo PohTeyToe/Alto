@@ -16,6 +16,7 @@ import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../compon
 import { FileWidgets, type FileWidget, type WidgetState } from "../components/FileWidgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
+import { usePullToRefresh } from "../components/usePullToRefresh";
 import { SelectBar } from "../components/SelectBar";
 import { choosesAll, useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
@@ -176,6 +177,10 @@ export function Dashboard() {
   /** Apps being removed (lib/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
   const { removing, failure: removeFailure } = useRemovals();
   const [relist, setRelist] = useState(0);
+  /** A pull down from the top, on a phone, is loading Home again: its skeleton stands for it meanwhile. */
+  const [reloading, setReloading] = useState(false);
+  /** Reads this device's apps and files again (the effect below has it). */
+  const readHome = useRef<() => Promise<void>>(async () => {});
   /**
    * What went wrong, as the kit's card toast (alto-ui/kit/toasts): what happened over what it is about, and the way
    * on, under the header. It has no picture: none says anything here. It goes by itself after a while, with a swipe
@@ -238,7 +243,7 @@ export function Dashboard() {
   useEffect(() => {
     let stale = false;
     const refresh = () =>
-      void Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers(), getHomeLayout(), getHomePins()]).then(
+      Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers(), getHomeLayout(), getHomePins()]).then(
         ([list, all, hide, home, pinned]) => {
           if (stale) return;
           setSaved(home);
@@ -249,9 +254,10 @@ export function Dashboard() {
         },
         (e: Error) => setError({ title: e.message }),
       );
-    refresh();
-    const offApps = onAppsChanged(refresh);
-    const offLiveFiles = onLiveFilesChanged(refresh);
+    readHome.current = refresh;
+    void refresh();
+    const offApps = onAppsChanged(() => void refresh());
+    const offLiveFiles = onLiveFilesChanged(() => void refresh());
     return () => {
       stale = true;
       offApps();
@@ -641,7 +647,16 @@ export function Dashboard() {
   /** What the tips' top tip has Home put up (components/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
   const [tipShows, setTipShows] = useState<TipShows>();
   /** What the page shows is still being read: the apps here, or with the View menu's Store on, the store's. Its skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
-  const waiting = (!apps || (showStore && !catalog)) && !error;
+  const waiting = (!apps || (showStore && !catalog) || reloading) && !error;
+  // A pull from Home's top loads it again in place, the whole of it: its apps and files, every host's, and with them
+  // its widgets, which go while it waits. The skeleton stays long enough to be seen (SkeletonReveal shows it after
+  // 300 ms), so the pull always says it did something.
+  usePullToRefresh(homeRef, () => {
+    if (reloading) return;
+    setReloading(true);
+    setRelist((n) => n + 1);
+    void Promise.all([readHome.current(), new Promise((r) => setTimeout(r, 700))]).finally(() => setReloading(false));
+  });
   /** How many icons the page shows, the dock's aside: with none, it says how apps get here (.home-empty). */
   const onPage = showAs === "sets" ? (showLibrary ? layout.grid.length + layout.dock.length : 0) + notOnHome.length : layout.grid.length;
 
@@ -737,6 +752,8 @@ export function Dashboard() {
   }, [sheet]);
 
   const infoApp = sheet?.kind === "info" ? apps?.get(sheet.appId) : undefined;
+  const dockItems = apps ? iconsAt(layout.dock) : [];
+  const dockEnd: AppsItem[] = apps ? [...iconsAt(["trash"]), { key: "chat", name: "Ask Alto", appKey: "chat", face: true as const, open: toggleChat }] : [];
   return (
     <div
       ref={homeRef}
@@ -760,7 +777,11 @@ export function Dashboard() {
     >
       <Toasts toasts={error ? [error] : []} top="calc(var(--header-h) + 8px)" onClose={() => setError(null)} />
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
-      <SkeletonReveal loading={waiting} skeleton={<AppsSkeleton view={showAs === "list" ? "list" : "grid"} />}>
+      {/* Home's own shape once it is known, loading again (a pull): its icons and widgets where they are; until then, any. */}
+      <SkeletonReveal
+        loading={waiting}
+        skeleton={apps && showAs === "grid" ? <AppGrid items={iconsAt(layout.grid)} className="home-grid" skeleton /> : <AppsSkeleton view={showAs === "list" ? "list" : "grid"} />}
+      >
         {!apps || waiting ? null : showAs === "list" ? (
           // The same apps as rows in a card, each with what it does.
           <div className="home-column">
@@ -831,14 +852,10 @@ export function Dashboard() {
       <div className="dock-area">
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         {/* Ask Alto, the dock's last icon, past Trash: Alto's face, which opens the chat (components/Sidebar.tsx). */}
-        <AppGrid
-          items={apps ? iconsAt(layout.dock) : []}
-          end={apps ? [...iconsAt(["trash"]), { key: "chat", name: "Ask Alto", appKey: "chat", face: true as const, open: toggleChat }] : []}
-          className="dock"
-          label="Dock"
-          drag={drag}
-          listRef={drag.dock}
-        />
+        {/* Loading again (a pull), it is its skeleton, as the rest of Home is. */}
+        <SkeletonReveal loading={reloading} skeleton={<AppGrid items={dockItems} end={dockEnd} className="dock" skeleton />}>
+          <AppGrid items={dockItems} end={dockEnd} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
+        </SkeletonReveal>
       </div>
       {add.dialogs}
 

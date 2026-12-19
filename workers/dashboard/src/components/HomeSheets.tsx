@@ -144,25 +144,28 @@ export function useLongPress() {
  * app (src/lib/files.ts, openApp). With `drag` (useHomeDrag), a drag moves an icon, and a touch held still opens
  * its menu through it (its onLift) in place of the long press here. `listRef`: the list, which the drag measures.
  * `end`: icons that stay at the list's end, past a line (the dock's Trash): no drag takes them, or lands after them.
+ * `skeleton`: the same grid as its skeleton, each icon, widget card and name a placeholder where it is, while the page
+ * loads again (pages/Dashboard.tsx): nothing in it can be pressed.
  */
-export function AppGrid({ items, end = [], className = "", label = "Apps", drag: listDrag, listRef }: {
+export function AppGrid({ items, end = [], className = "", label = "Apps", drag: listDrag, listRef, skeleton }: {
   items: AppsItem[];
   end?: AppsItem[];
   className?: string;
   label?: string;
   drag?: HomeDrag;
   listRef?: React.Ref<HTMLUListElement>;
+  skeleton?: boolean;
 }) {
   const longPress = useLongPress();
   // In the dock, an icon's name is its Tooltip, at once, 32px above the icon: clear of it as it is grown under the
   // pointer (19px, styles.css .dock).
   const dock = className === "dock";
   return (
-    <ul className={`app-grid ${className}`.trim()} aria-label={label} ref={listRef}>
+    <ul className={`app-grid ${className}`.trim()} aria-label={skeleton ? undefined : label} ref={skeleton ? undefined : listRef} inert={skeleton || undefined} aria-hidden={skeleton || undefined}>
       {[...items, ...end].map((a, at) => {
         // One at the end is not the drag's: it has no data-id, which is how useHomeDrag knows its cells.
         const fixed = at >= items.length;
-        const drag = fixed ? undefined : listDrag;
+        const drag = fixed || skeleton ? undefined : listDrag;
         const handlers = openHandlers(drag ? { ...a, menu: undefined } : a, longPress);
         // The dock holds icons only.
         const widget = dock ? undefined : a.widget;
@@ -189,7 +192,22 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
             }}
             onContextMenu={openHandlers(a, longPress).onContextMenu}
           >
-            {widget ? (
+            {skeleton ? (
+              <>
+                {widget ? (
+                  <span className="widget-card">
+                    <Skeleton width="100%" height="100%" radius={0} />
+                  </span>
+                ) : (
+                  <span className="icon-tile skeleton" />
+                )}
+                {!dock && (
+                  <span className="app-label">
+                    <Skeleton width={Math.min(64, 12 + a.name.length * 5)} />
+                  </span>
+                )}
+              </>
+            ) : widget ? (
               // A widget: its card, and its name under it. Its own picture is the drag's, for what is in hand.
               <>
                 <Tile a={a} />

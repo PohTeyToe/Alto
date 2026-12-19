@@ -139,16 +139,12 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
 }
-/* On a phone, Home pulls down to load again, as its browser does for any page: there a pull from Home's top goes on
-   to the page (and .main lets it, below). Only on Home (.home-dashboard, pages/Dashboard.tsx), not every .home: inside
-   an app, or on an agent's session (pages/Agents.tsx, a .home too), a pull is the page's, and loading Alto again would
-   end what it was doing and lose what was being written. */
-@media (pointer: coarse) {
-  html:has(.shell:not(.in-app) .home-dashboard),
-  html:has(.shell:not(.in-app) .home-dashboard) body,
-  .shell:not(.in-app) .main:has(.home-dashboard) {
-    overscroll-behavior-y: auto;
-  }
+/* On a phone, Home pulls down to load again, drawn by Home itself (components/usePullToRefresh.ts), so it works where
+   the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces anywhere. .main doesn't
+   bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard, pages/Dashboard.tsx), not every
+   .home: an agent's session (pages/Agents.tsx) is a .home too, and a pull there is its own. */
+.main:has(.home-dashboard) {
+  overscroll-behavior-y: none;
 }
 
 body {
@@ -7083,6 +7079,18 @@ button.file-row-open {
 }
 .skeleton-lines {
   gap: 8px;
+}
+/* Home's grid and dock as their skeleton (HomeSheets.tsx AppGrid skeleton): an icon's tile its size, a name's line
+   under its middle. */
+.icon-tile.skeleton {
+  height: var(--icon, 72px);
+  border-radius: 22.5%;
+}
+.dock-chat .icon-tile.skeleton {
+  border-radius: 50%;
+}
+.app-label > .skeleton {
+  margin: 3px auto;
 }
 @keyframes skeleton-pulse {
   to {
