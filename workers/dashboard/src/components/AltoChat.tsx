@@ -1,16 +1,21 @@
-// Alto on Home: the shell's mascot in the corner, which opens the assistant in a floating panel (AskAI). It is the
+// Alto's chat in the shell (Sidebar.tsx): the assistant, docked in the pane `slot` (a floating panel, a sheet or the sidebar) while there is one. It is the
 // Developer page's assistant (pages/DevAsk.tsx useDevAssistant), with the same
 // conversations (lib/chats.ts). An app it makes or opens doesn't take the page: it is in Developer, with the person's drafts.
-// A module of its own, loaded after Home, as it brings the assistant's runtime.
+// Its runtime outlasts the pane, so an answer goes on while the sidebar is away.
+// A module of its own, loaded when the sidebar first opens, as it brings the assistant's runtime.
+import { createPortal } from "react-dom";
 import { AssistantRuntimeProvider } from "@assistant-ui/react";
 import { DevAsk, useDevAssistant } from "../pages/DevAsk";
+import { ChatComposer } from "../pages/DevChat";
 import { AltoFace } from "./AltoFace";
 
-export default function AltoChat() {
+export default function AltoChat({ slot, ...docked }: { slot: HTMLElement | null; open: boolean; onClose: () => void; closeIcon: "sidebar-right" | "cancel-01"; onDock?: () => void }) {
   const assistant = useDevAssistant(true);
+  // The Chat page's composer: attach, the model, dictate and send.
+  const composer = <ChatComposer placeholder="Describe an app" model={assistant.model} onModel={assistant.setModel} gateway={assistant.gateway} />;
   return (
     <AssistantRuntimeProvider runtime={assistant.runtime}>
-      <DevAsk title="Alto" face={(size) => <AltoFace size={size} />} onNew={assistant.startNew} />
+      {slot && createPortal(<DevAsk title="Alto" face={(size) => <AltoFace size={size} />} onNew={assistant.startNew} docked={{ ...docked, composer }} />, slot)}
     </AssistantRuntimeProvider>
   );
 }

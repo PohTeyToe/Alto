@@ -49,6 +49,8 @@ import { openSettings } from "../lib/sandbox";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { hover, press, unhover, unpress } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
+import { AltoFace } from "../components/AltoFace";
+import { toggleChat } from "../components/Sidebar";
 
 /** A menu at a point: Add's, from the ground; an app's, from its icon. */
 type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "draw"; x: number; y: number } | { kind: "app"; appId: string; x: number; y: number };
@@ -63,7 +65,6 @@ let sheetCount = 0;
 const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
-const AltoChat = lazy(() => import("../components/AltoChat"));
 
 /** The most the dock holds: its own icons and two more. On a phone its icons shrink to fit (styles.css .dock). */
 const DOCK_MAX = 8;
@@ -491,12 +492,14 @@ export function Dashboard() {
         </SelectBar>
       )}
       <div className="dock-area">
-        {/* Over the dock on a phone: Home's pages, and Alto. On a desktop Alto is in the corner. */}
+        {/* Over the dock on a phone: Home's pages, and Alto. On a desktop Alto is in the corner. Its face opens the chat, in the shell's sidebar. */}
         <div className="home-bar">
           {phone && <HomeTabs pages={pages} />}
-          <Suspense fallback={<span className="home-alto-wait" />}>
-            <AltoChat />
-          </Suspense>
+          <div className="ask-ai">
+            <button type="button" className="ask-ai-trigger" aria-label="Chat with Alto" onClick={toggleChat}>
+              <AltoFace size={48} />
+            </button>
+          </div>
         </div>
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />

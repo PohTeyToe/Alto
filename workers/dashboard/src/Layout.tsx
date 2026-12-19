@@ -12,7 +12,7 @@ import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIs
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { TabTools } from "./components/TabTools";
-import { SidebarToggle, WithSidebar, useSidebar } from "./components/Sidebar";
+import { WithSidebar, useSidebar } from "./components/Sidebar";
 import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
@@ -56,7 +56,10 @@ export function Layout() {
   const windows = useWindows();
   const tabs = useTabs();
   const active = activeAppId(location.pathname);
-  const sidebar = useSidebar();
+  // The sidebar is the chat with Alto, which Alto's face on Home opens. Developer has that assistant in its own page, so there it is away.
+  const chatBar = useSidebar();
+  const chat = !/^\/dev(\/|$)/.test(location.pathname);
+  const sidebar = chat ? chatBar : { ...chatBar, open: false, panel: false, popup: false };
   const [wide, setWide] = useState(isWide);
   useEffect(() => {
     const resize = () => setWide(isWide());
@@ -180,12 +183,11 @@ export function Layout() {
     return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
   return (
-    <div className={`shell${inApp ? " in-app" : ""}`}>
-      {/* The shell in panels: the sidebar, and beside it the header and the page. */}
+    <div className={`shell${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
+      {/* The shell in panels: the header and the page, and beside them the sidebar, which is the chat. */}
       <WithSidebar sidebar={sidebar}>
         {onHome && <Wallpaper />}
         <header className="header">
-          {!sidebar.open && <SidebarToggle onOpen={sidebar.toggle} />}
           {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs, then New app, Search and the account (HeaderMenus). */}
           <HistoryButtons />
           <div className="float-bar">

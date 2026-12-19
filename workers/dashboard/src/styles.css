@@ -187,9 +187,9 @@ body {
   pointer-events: auto;
 }
 
-/* The sidebar (components/Sidebar.tsx): the shell is in panels (Panels.tsx Split), the sidebar along its start and
-   the header and the page beside it. Its header is as tall as the shell's, so its title and the button that closes it
-   are level with the header's bars. */
+/* The sidebar (components/Sidebar.tsx): the shell is in panels (Panels.tsx Split), the header and the page, and the
+   sidebar along their end. It is the chat with Alto (.ask-ai-dock). Its header is as tall as the shell's, so its
+   buttons are level with the header's bars; on a phone it is in a sheet, which has the insets itself. */
 .shell > .panels-split {
   flex: 1;
   min-height: 0;
@@ -200,9 +200,70 @@ body {
   display: flex;
   flex-direction: column;
 }
-.sidebar > .panel-header {
+.sidebar .ask-ai-head {
+  border-bottom: 0;
+}
+/* The chat before it is docked: a panel floating over the page's bottom right corner, above Alto's face on Home
+   (36px, 14px up, 12px under the panel). It is glass, as the dock is: the wallpaper shows through it, blurred, under
+   a fine edge, and what is in it is a tint of the ink over that. Its 520px is cut to what fits under the header. */
+.chat-float {
+  position: fixed;
+  right: max(4px, var(--safe-right));
+  bottom: calc(62px + var(--safe-bottom));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 32px));
+  height: 520px;
+  max-height: calc(100dvh - var(--header-h) - 100px - var(--safe-bottom));
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.12);
+  animation: chat-float-in 150ms ease-out;
+}
+@keyframes chat-float-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.chat-float .ask-ai-head {
+  border-bottom-color: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.chat-float :is(.chat-suggest, .ask-ai-user) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.chat-float .chat-composer {
+  margin: 0 12px 12px;
+  border-color: color-mix(in srgb, var(--fg) 12%, transparent);
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+}
+.chat-float .chat-hello {
+  margin-bottom: 8px;
+}
+.chat-float .chat-hello h2 {
+  font-size: 20px;
+  line-height: 26px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-float {
+    animation: none;
+  }
+}
+.panel .sidebar .ask-ai-head {
   height: var(--header-h);
-  padding: var(--safe-top) 10px 0 max(12px, var(--safe-left));
+  padding: var(--safe-top) max(8px, var(--safe-right)) 0 12px;
+}
+.panel .sidebar .chat-composer {
+  margin-right: max(16px, var(--safe-right));
+}
+.panel .sidebar .chat-composer {
+  margin-bottom: calc(16px + var(--safe-bottom));
 }
 
 /* One of the header's bars: the app kit's pill (packages/ui/src/kit/kit.css .pill, as Decks' bar has them), with its
@@ -1014,8 +1075,7 @@ select:disabled {
   .home-bar > .home-tabs {
     grid-column: 2;
   }
-  .home-bar > .ask-ai,
-  .home-bar > .home-alto-wait {
+  .home-bar > .ask-ai {
     grid-column: 3;
     justify-self: end;
   }
@@ -3026,7 +3086,28 @@ button.ghost.danger:hover {
   }
 }
 
-/* Ask AI (AskAI.tsx): a critter in the corner of its positioned parent, and the panel it opens above itself. */
+/* Ask AI (AskAI.tsx): a critter in the corner of its positioned parent, and the panel it opens above itself. Docked
+   (.ask-ai-dock), what's in the panel fills its pane instead. */
+.ask-ai-dock {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+/* Its greeting and pills are the Chat page's (.chat-hello, .chat-suggest), in the middle of what is over the composer.
+   The composer is the Chat page's card (.chat-composer), at the pane's foot, without the card's shadow. */
+.ask-ai-dock .chat-composer {
+  flex: none;
+  width: auto;
+  margin: 0 16px 16px;
+  box-shadow: none;
+}
+.ask-ai-dock[data-empty] .ask-ai-body {
+  justify-content: center;
+}
 .ask-ai {
   position: absolute;
   right: 16px;
@@ -4141,9 +4222,8 @@ button.icon-button.panel-toggle[data-filled] {
   right: auto;
 }
 
-/* Alto on Home (components/AltoChat.tsx): the assistant's face in the pane's bottom right corner, level
-   with the dock, with its panel over it. On a phone it is over the dock, after Home's pages. Until
-   it has loaded, its place is kept (.home-alto-wait). */
+/* Alto on Home (pages/Dashboard.tsx): the assistant's face in the pane's bottom right corner, level with the dock.
+   On a phone it is over the dock, after Home's pages. It opens the chat, in the shell's sidebar. */
 .home .ask-ai {
   right: max(4px, var(--safe-right));
   bottom: 14px;
@@ -4157,66 +4237,16 @@ button.icon-button.panel-toggle[data-filled] {
 .home .ask-ai-trigger {
   border-radius: 50%;
 }
-/* Its 520px panel is cut to what fits under the header: the trigger, the gap and the dock area's own inset are below it. */
-@media (min-width: 761px) {
-  .home .ask-ai-panel {
-    max-height: calc(100dvh - var(--header-h) - 100px - var(--safe-bottom));
-  }
-}
-/* Where the window is too narrow for the panel to sit beside the dock, it sits over the dock's top instead. */
-@media (min-width: 761px) and (max-width: 1130px) {
-  .home .ask-ai {
-    gap: 32px;
-  }
-}
-/* Over its greeting it is a little smaller than a critter is. */
-.home .ask-ai-empty .alto-face {
-  width: 44px;
-  height: 44px;
-}
-/* Its panel is glass, as the dock is: the wallpaper shows through it, blurred, under a fine edge. What is in it is a
-   tint of the ink over that, not a ground of its own. */
-.home .ask-ai-panel {
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  background: color-mix(in srgb, var(--bg) 58%, transparent);
-  -webkit-backdrop-filter: blur(28px) saturate(1.8);
-  backdrop-filter: blur(28px) saturate(1.8);
-}
-.home .ask-ai-head {
-  border-bottom-color: color-mix(in srgb, var(--fg) 8%, transparent);
-}
-.home .ask-ai-suggestions > button,
-.home .ask-ai-body > .ask-ai-user {
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
-}
-.home .ask-ai-suggestions > button:hover {
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
-}
-.home .ask-ai-foot {
-  border-color: color-mix(in srgb, var(--fg) 12%, transparent);
-  background: color-mix(in srgb, var(--bg) 45%, transparent);
-}
-.home-alto-wait {
-  display: none;
+/* While the chat is docked in the side panel, its own header closes it: the face is away, its place kept. Over the
+   floating panel it stays, and closes it. */
+.chat-docked .home .ask-ai {
+  visibility: hidden;
 }
 @media (max-width: 760px) {
   .home .ask-ai {
     position: relative;
     right: auto;
     bottom: auto;
-    flex: none;
-    width: 36px;
-    height: 36px;
-  }
-  /* The panel is over the corner, as wide as the screen allows, whether it is open or not. */
-  .home .ask-ai .ask-ai-panel {
-    position: absolute;
-    right: 0;
-    bottom: 48px;
-    max-height: calc(100dvh - var(--header-h) - 200px);
-  }
-  .home-alto-wait {
-    display: block;
     flex: none;
     width: 36px;
     height: 36px;
@@ -4347,7 +4377,7 @@ button.icon-button.panel-toggle[data-filled] {
   align-items: center;
   width: 100%;
 }
-.chat .chat-ghost {
+:is(.chat, .ask-ai-dock) .chat-ghost {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -4370,8 +4400,8 @@ button.icon-button.panel-toggle[data-filled] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.chat .chat-ghost:hover,
-.chat .chat-ghost[aria-expanded="true"] {
+:is(.chat, .ask-ai-dock) .chat-ghost:hover,
+:is(.chat, .ask-ai-dock) .chat-ghost[aria-expanded="true"] {
   background: var(--hover);
 }
 .chat-ghost:focus-visible {
@@ -8354,7 +8384,7 @@ a.agents-row:hover {
   gap: 8px;
 }
 /* The composer's model: the picked one's name over a menu of them. */
-.chat .chat-model {
+:is(.chat, .ask-ai-dock) .chat-model {
   color: var(--muted);
   font-weight: var(--weight-medium);
 }

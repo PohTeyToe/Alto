@@ -156,14 +156,17 @@ function CollapsiblePanel({ id, side, size, open, children }: {
   );
 }
 
-/** A side panel on a phone: a modal sheet from its edge. What's in it is there only while the sheet is. */
+/**
+ * A side panel on a phone: a modal sheet from its edge. What's in it is there only while the sheet is. Without a
+ * `close`, what's in it brings its own header.
+ */
 export function PanelSheet({ side, label, header, close, open, onClose, children }: {
   side: "left" | "right";
   /** What the sheet is called. */
   label: string;
-  header: ReactNode;
+  header?: ReactNode;
   /** The button at its header's end that closes it. */
-  close: ReactNode;
+  close?: ReactNode;
   open: boolean;
   onClose: () => void;
   children?: ReactNode;
@@ -197,12 +200,15 @@ export function PanelSheet({ side, label, header, close, open, onClose, children
         if (e.clientX < left || e.clientX > right) onClose();
       }}
     >
-      {shown && (
-        <>
-          <PanelHeader title={header} end={close} />
-          <PanelBody>{children}</PanelBody>
-        </>
-      )}
+      {shown &&
+        (close === undefined ? (
+          children
+        ) : (
+          <>
+            <PanelHeader title={header} end={close} />
+            <PanelBody>{children}</PanelBody>
+          </>
+        ))}
     </dialog>
   );
 }
@@ -239,10 +245,12 @@ function useSnapAnimation(skip: RefObject<boolean>) {
  * Two panes with a panel's handle between them: `side`, which opens and closes as a panel does (a change of `open` is
  * eased, a drag past its smallest snaps it shut), and the rest beside it.
  */
-export function Split({ id, side, size, open, onOpenChange, children }: {
+export function Split({ id, side, at = "left", size, open, onOpenChange, children }: {
   /** Names its panes, apart from any other group's: `<id>-side` and `<id>-main`. */
   id: string;
   side: ReactNode;
+  /** The edge `side` is along. */
+  at?: "left" | "right";
   size: Size;
   open: boolean;
   /** A drag closed it, or opened it again. */
@@ -264,6 +272,11 @@ export function Split({ id, side, size, open, onOpenChange, children }: {
     return () => clearTimeout(done);
   }, [animating, open]);
   const snap = useSnapAnimation(animatingRef);
+  const pane = (
+    <CollapsiblePanel id={`${id}-side`} side={at} size={size} open={open}>
+      {side}
+    </CollapsiblePanel>
+  );
 
   return (
     <Group
@@ -274,12 +287,11 @@ export function Split({ id, side, size, open, onOpenChange, children }: {
         if (isUserInteraction) onOpenChange((layout[`${id}-side`] ?? 0) > 0);
       }}
     >
-      <CollapsiblePanel id={`${id}-side`} side="left" size={size} open={open}>
-        {side}
-      </CollapsiblePanel>
+      {at === "left" && pane}
       <Panel id={`${id}-main`} className="panel" style={{ overflow: "hidden" }}>
         {children}
       </Panel>
+      {at === "right" && pane}
     </Group>
   );
 }

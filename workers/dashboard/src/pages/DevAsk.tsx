@@ -333,7 +333,7 @@ export function useChatAddress(runtime: AssistantRuntime, inChat: boolean, slug:
 
 /** A message as the lines the critter's panel draws: what was said, each tool call once it ran, and why an answer stopped. */
 function lines(message: ThreadMessage): AskItem[] {
-  if (message.role !== "assistant") return [{ kind: "user", text: said(message) }];
+  if (message.role !== "assistant") return [{ kind: "user", text: [said(message), ...(message.attachments ?? []).map((a) => a.name)].filter(Boolean).join("\n") }];
   const items = message.content.flatMap((p): AskItem[] => {
     if (p.type === "text") return [{ kind: "assistant", text: p.text }];
     if (p.type !== "tool-call" || p.result === undefined) return [];
@@ -347,9 +347,9 @@ function lines(message: ThreadMessage): AskItem[] {
 
 /**
  * The Developer page's assistant as a critter in its bottom right corner: the current thread (useDevAssistant), small,
- * beside an app. On Home it is Alto (components/AltoChat.tsx), by that name and with that face.
+ * beside an app. In the shell's sidebar it is Alto (components/AltoChat.tsx), by that name and with that face, `docked` there.
  */
-export function DevAsk({ app, onNew, title = "Assistant", face }: { app?: { id: string; name: string }; onNew: () => void; title?: string; face?: (size: number) => ReactNode }) {
+export function DevAsk({ app, onNew, title = "Assistant", face, docked }: { app?: { id: string; name: string }; onNew: () => void; title?: string; face?: (size: number) => ReactNode; docked?: Parameters<typeof AskAI>[0]["docked"] }) {
   const aui = useAui();
   const messages = useAuiState((s) => s.thread.messages);
   const busy = useAuiState((s) => s.thread.isRunning);
@@ -361,6 +361,7 @@ export function DevAsk({ app, onNew, title = "Assistant", face }: { app?: { id: 
     <AskAI
       title={title}
       face={face}
+      docked={docked}
       greeting={app ? `What should ${app.name} do next?` : "Ask Alto"}
       suggestions={app ? ["Explain how this app works", "Add a dark mode", "Fix the errors in the logs"] : ideas.map((i) => i.label)}
       placeholder={app ? "Ask for a change" : "Describe an app"}

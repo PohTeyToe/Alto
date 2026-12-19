@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   AttachmentPrimitive,
   AuiIf,
@@ -63,8 +63,6 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
   const empty = useAuiState((s) => s.thread.isEmpty);
   // A few apps to ask for (lib/dev-ideas.ts), others on each visit: a pill sends what its short name stands for.
   const [ideas] = useState(() => someIdeas(4));
-  const running = useAuiState((s) => s.thread.isRunning);
-  const listening = useAuiState((s) => s.composer.dictation != null);
   const thread = useAuiState((s) => s.threads.mainThreadId);
   const { isOpen, toggle } = usePanels();
   /** The tray's menu that is open, under its button. */
@@ -105,50 +103,17 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
         <ThreadPrimitive.ViewportFooter className="chat-foot">
           <div className="chat-composer-wrap">
           {status && <p className="chat-status" role="status">{status}</p>}
-          <ComposerPrimitive.Root className="chat-composer">
-            <div className="chat-attachments">
-              <ComposerPrimitive.Attachments>{() => <Attached remove />}</ComposerPrimitive.Attachments>
-            </div>
-            <ComposerPrimitive.Input className="chat-input" rows={1} maxRows={10} autoFocus placeholder={empty ? "Describe an app" : "Ask for a change"} aria-label="Message" />
-            <div className="chat-composer-bar">
-              <IconButton icon="add-01" label="Add" tip="Add" className="chat-add" aria-haspopup="menu" aria-expanded={menu?.kind === "add"} onClick={(e) => toggleMenu("add", e.currentTarget)} />
-              {/* The device's file picker, which Files' first row opens. */}
-              <ComposerPrimitive.AddAttachment ref={upload} hidden tabIndex={-1} aria-hidden />
-              <span className="chat-composer-space" />
-              <button type="button" className="chat-ghost chat-model" aria-label={`Model: ${chatModel(model).name}`} aria-haspopup="menu" aria-expanded={menu?.kind === "model"} onClick={(e) => toggleMenu("model", e.currentTarget)}>
-                <span>{chatModel(model).name}</span>
-                <Icon name="arrow-down-01" />
-              </button>
-              <AuiIf condition={(s) => s.thread.capabilities.dictation}>
-                {listening ? (
-                  <ComposerPrimitive.StopDictation asChild>
-                    <IconButton label="Stop dictating" tip="Stop dictating" className="chat-stop chat-mic">
-                      <span className="chat-stop-glyph" />
-                    </IconButton>
-                  </ComposerPrimitive.StopDictation>
-                ) : (
-                  <ComposerPrimitive.Dictate asChild>
-                    <IconButton icon="mic-01" label="Dictate" tip="Dictate" className="chat-mic" />
-                  </ComposerPrimitive.Dictate>
-                )}
-              </AuiIf>
-              {running ? (
-                <ComposerPrimitive.Cancel asChild>
-                  <IconButton label="Stop" className="chat-stop chat-primary">
-                    <span className="chat-stop-glyph" />
-                  </IconButton>
-                </ComposerPrimitive.Cancel>
-              ) : (
-                <ComposerPrimitive.Send asChild>
-                  <IconButton icon="arrow-up-02" label="Send" className="chat-send chat-primary" />
-                </ComposerPrimitive.Send>
-              )}
-            </div>
-          </ComposerPrimitive.Root>
+          <ChatComposer
+            placeholder={empty ? "Describe an app" : "Ask for a change"}
+            autoFocus
+            model={model}
+            onModel={onModel}
+            gateway={gateway}
+            add={{ open: menu?.kind === "add", onPress: (anchor) => toggleMenu("add", anchor), upload }}
+          />
           </div>
         </ThreadPrimitive.ViewportFooter>
       </ThreadPrimitive.Viewport>
-      {menu?.kind === "model" && <ModelMenu anchor={menu.anchor} onClose={() => setMenu(null)} model={model} onModel={onModel} gateway={gateway} />}
       {menu?.kind === "add" && (
         <Menu label="Add" anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuItem icon="grid-view" keepOpen onClick={() => show("apps")}>Apps</MenuItem>
@@ -176,6 +141,77 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
       {menu?.kind === "files" && <FilesMenu anchor={menu.anchor} onClose={() => setMenu(null)} onUpload={() => upload.current?.click()} onFile={onFile} />}
       {menu?.kind === "store" && store && <StoreMenu anchor={menu.anchor} onClose={() => setMenu(null)} store={store} opening={opening} />}
     </ThreadPrimitive.Root>
+  );
+}
+
+/**
+ * The design system's Composer over the thread on screen: what is attached, the text, and its bar: the plus, the model
+ * the assistant asks over a menu of them, Dictate where the browser can, and Send, or Stop while an answer is on its
+ * way. The plus opens the device's file picker, unless the page has a menu for it (`add`), which then presses `upload`.
+ * The Chat page's, and the shell sidebar's (components/AltoChat.tsx).
+ */
+export function ChatComposer({ placeholder, autoFocus, model, onModel, gateway, add }: {
+  placeholder: string;
+  autoFocus?: boolean;
+  model: string;
+  onModel: (model: string) => void;
+  gateway: boolean;
+  add?: { open: boolean; onPress: (anchor: HTMLElement) => void; upload: RefObject<HTMLButtonElement | null> };
+}) {
+  const running = useAuiState((s) => s.thread.isRunning);
+  const listening = useAuiState((s) => s.composer.dictation != null);
+  /** The model menu's button, while it is open. */
+  const [models, setModels] = useState<HTMLElement | null>(null);
+  return (
+    <ComposerPrimitive.Root className="chat-composer">
+      <div className="chat-attachments">
+        <ComposerPrimitive.Attachments>{() => <Attached remove />}</ComposerPrimitive.Attachments>
+      </div>
+      <ComposerPrimitive.Input className="chat-input" rows={1} maxRows={10} autoFocus={autoFocus} placeholder={placeholder} aria-label="Message" />
+      <div className="chat-composer-bar">
+        {add ? (
+          <>
+            <IconButton icon="add-01" label="Add" tip="Add" className="chat-add" aria-haspopup="menu" aria-expanded={add.open} onClick={(e) => add.onPress(e.currentTarget)} />
+            {/* The device's file picker, which Files' first row opens. */}
+            <ComposerPrimitive.AddAttachment ref={add.upload} hidden tabIndex={-1} aria-hidden />
+          </>
+        ) : (
+          <ComposerPrimitive.AddAttachment asChild>
+            <IconButton icon="add-01" label="Attach" tip="Attach" className="chat-add" />
+          </ComposerPrimitive.AddAttachment>
+        )}
+        <span className="chat-composer-space" />
+        <button type="button" className="chat-ghost chat-model" aria-label={`Model: ${chatModel(model).name}`} aria-haspopup="menu" aria-expanded={!!models} onClick={(e) => setModels((m) => (m ? null : e.currentTarget))}>
+          <span>{chatModel(model).name}</span>
+          <Icon name="arrow-down-01" />
+        </button>
+        <AuiIf condition={(s) => s.thread.capabilities.dictation}>
+          {listening ? (
+            <ComposerPrimitive.StopDictation asChild>
+              <IconButton label="Stop dictating" tip="Stop dictating" className="chat-stop chat-mic">
+                <span className="chat-stop-glyph" />
+              </IconButton>
+            </ComposerPrimitive.StopDictation>
+          ) : (
+            <ComposerPrimitive.Dictate asChild>
+              <IconButton icon="mic-01" label="Dictate" tip="Dictate" className="chat-mic" />
+            </ComposerPrimitive.Dictate>
+          )}
+        </AuiIf>
+        {running ? (
+          <ComposerPrimitive.Cancel asChild>
+            <IconButton label="Stop" className="chat-stop chat-primary">
+              <span className="chat-stop-glyph" />
+            </IconButton>
+          </ComposerPrimitive.Cancel>
+        ) : (
+          <ComposerPrimitive.Send asChild>
+            <IconButton icon="arrow-up-02" label="Send" className="chat-send chat-primary" />
+          </ComposerPrimitive.Send>
+        )}
+      </div>
+      {models && <ModelMenu anchor={models} onClose={() => setModels(null)} model={model} onModel={onModel} gateway={gateway} />}
+    </ComposerPrimitive.Root>
   );
 }
 
@@ -255,7 +291,7 @@ function Answer() {
 const Plain = ({ text }: TextMessagePartProps) => <>{text}</>;
 const Said = ({ text }: TextMessagePartProps) => <p>{text}</p>;
 
-type MenuKind = "add" | "apps" | "files" | "store" | "model";
+type MenuKind = "add" | "apps" | "files" | "store";
 
 /** What is read when a list opens: undefined until it is in, an Error when it couldn't be. */
 function useRead<T>(read: () => Promise<T>): T | Error | undefined {
