@@ -476,9 +476,10 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
 }
 
 /**
- * A video's bytes by the range asked for (public/media/, Home's Video: src/components/AltoVideo.tsx). The assets binding
+ * A video's bytes by the range asked for (public/static/, Home's Video: src/components/AltoVideo.tsx). The assets binding
  * answers a Range request with the whole file, and Safari plays no video it can't have in parts. It doesn't say how
- * long the file is either, so a part is cut from the whole of it, read here.
+ * long the file is either, so a part is cut from the whole of it, read here. "static" is a reserved handle
+ * (src/lib/handles.ts), so no file's address is under it: at another first segment the path would be a person's file.
  */
 async function ranged(request: Request, res: Response): Promise<Response> {
   if (res.status !== 200 || !res.body) return res;
@@ -1116,7 +1117,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (pathname.startsWith("/assets/") && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
       res = new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     }
-    if (pathname.startsWith("/media/")) res = await ranged(request, res);
+    if (pathname.startsWith("/static/")) res = await ranged(request, res);
   }
   const out = new Response(res.body, res);
   const h = out.headers;

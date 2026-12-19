@@ -4,8 +4,8 @@ import { Dialog } from "./Dialog";
 import { Icon, IconSwap } from "./Icon";
 import { Skeleton, SkeletonReveal } from "./SkeletonReveal";
 
-/** Alto in under a minute (public/media/alto.mp4; the worker answers it by the byte range, worker.ts `ranged`). */
-const VIDEO = "/media/alto.mp4";
+/** Alto in under a minute (public/static/alto.mp4; the worker answers it by the byte range, worker.ts `ranged`). */
+const VIDEO = "/static/alto.mp4";
 /** How long the pointer rests on a playing video before its bar leaves. A mouse that goes off the video takes it at once. */
 const REST_MS = 1200;
 
