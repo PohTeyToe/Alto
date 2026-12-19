@@ -49,7 +49,16 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
       {onHome && <ViewMenu />}
       {onHome && <TipsBar />}
       <div className="float-bar account-bar">
-        {onHome && <HelpGoo open={help} onClose={() => setHelp(false)} />}
+        {onHome && (
+          <HelpGoo
+            open={help}
+            onClose={(refocus) => {
+              setHelp(false);
+              // Escape or a pick: the keyboard goes back to the account's button, as from its menu.
+              if (refocus) button.current?.focus();
+            }}
+          />
+        )}
         <Tooltip
           side="bottom"
           trigger={

@@ -15,7 +15,7 @@ import { useTipsLeft } from "./Tips";
  * this browser can install Alto as an app of its own, Install does: Chromium's install dialog, or on an iPhone the hint
  * that says how. While the tips are on, Tips is not among them: it is out in the header (TipsBar).
  */
-export function HelpGoo({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function HelpGoo({ open, onClose }: { open: boolean; onClose: (refocus: boolean) => void }) {
   const view = useHomeView();
   const { canInstall } = usePwa();
   const [video, setVideo] = useState(false);

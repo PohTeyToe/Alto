@@ -584,7 +584,7 @@ function DevGoo({ onOpen, onAdd }: {
   const { isOpen } = usePanels();
   if (isOpen("left")) return null;
   const actions: GooeyAction[] = [
-    { icon: "add-01", label: "Add", onClick: onAdd },
+    { icon: "add-01", label: "Add", onClick: (plus) => plus && onAdd(plus) },
     { icon: "search-01", label: "Search", onClick: openQuickOpen },
   ];
   return <GooeyPlus className="dev-goo" label="Developer menu" actions={actions} onOpen={onOpen} />;

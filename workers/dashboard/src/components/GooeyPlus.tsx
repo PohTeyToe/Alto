@@ -2,7 +2,8 @@
 // liquid neck while they are close: two to four of them, in a row, each with its name in a tooltip. A pick, a press
 // elsewhere or Escape puts them away. Its look and motion are the design system's, in styles.css (.goo). The account
 // menu's Help (components/Help.tsx) is one with no plus of its own: the menu's item opens it, and its actions drop down
-// from under the account's bar.
+// from under the account's bar. With no plus to go back to, Escape and a pick hand the keyboard back to the opener
+// (`onClose(true)`: the account's button); a press elsewhere leaves it where that press put it.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon, IconSwap, type IconName } from "./Icon";
 import { Tooltip } from "./Tooltip";
@@ -10,8 +11,8 @@ import { Tooltip } from "./Tooltip";
 export interface GooeyAction {
   icon: IconName;
   label: string;
-  /** Given the plus, for a menu to open from: the action's own droplet is on its way back by then. */
-  onClick: (plus: HTMLButtonElement) => void;
+  /** Given the plus, for a menu to open from: the action's own droplet is on its way back by then. Null opened from elsewhere, with no plus. */
+  onClick: (plus: HTMLButtonElement | null) => void;
 }
 
 export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", className = "", open: held, onClose }: {
@@ -26,13 +27,14 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
   /** The actions are on their way out: a menu one of them opened from the plus closes. */
   onOpen?: () => void;
   className?: string;
-  /** Opened from elsewhere (a menu's item): there is no plus, and `onClose` is told when the actions are put away. */
+  /** Opened from elsewhere (a menu's item): there is no plus, and `onClose` is told when the actions are put away, with
+   * `refocus` true for Escape and a pick, after which the opener takes the keyboard back. */
   open?: boolean;
-  onClose?: () => void;
+  onClose?: (refocus: boolean) => void;
 }) {
   const [own, setOwn] = useState(false);
   const open = held ?? own;
-  const setOpen = (next: boolean) => (held === undefined ? setOwn(next) : next || onClose?.());
+  const setOpen = (next: boolean, refocus = false) => (held === undefined ? setOwn(next) : next || onClose?.(refocus));
   const root = useRef<HTMLDivElement>(null);
   const plus = useRef<HTMLButtonElement>(null);
 
@@ -43,7 +45,7 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
     };
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      setOpen(false);
+      setOpen(false, true);
       plus.current?.focus();
     };
     document.addEventListener("pointerdown", away, true);
@@ -113,8 +115,8 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
               aria-label={a.label}
               tabIndex={open ? 0 : -1}
               onClick={() => {
-                setOpen(false);
-                a.onClick(plus.current!);
+                setOpen(false, true);
+                a.onClick(plus.current);
               }}
             >
               <Icon name={a.icon} />
