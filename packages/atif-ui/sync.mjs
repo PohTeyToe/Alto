@@ -1,4 +1,4 @@
-// node packages/atif-ui/sync.mjs <registry> [--commit <sha>]
+// node packages/atif-ui/sync.mjs <registry> [--commit <sha>] [--source <assistant-ui checkout>]
 //
 // Copies atif-ui (assistant-ui's ATIF transcript, atif-ui-transcript, and every assistant-ui registry item it depends
 // on) into src/, the way `shadcn add` does: each file as the registry ships it in
@@ -12,7 +12,12 @@
 // names the assistant-ui commit that build is of. The script never edits a copied file by hand, so running it again
 // with a newer registry is the whole update; check the diff and run `pnpm install` after. A new dependency no item gives
 // a range for stops it before it writes anything: add it with `pnpm add --filter atif-ui <name>`, and run it again.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+//
+// --source copies each dependency that is one of assistant-ui's own packages (cmdfold) from that checkout's
+// packages/<name>/src (at --commit) into src/<name>/, the copied files' imports of it pointed there, instead of
+// installing it from npm: for a range the items name that npm doesn't have yet (cmdfold's next release). Run it again
+// without --source once npm has it.
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 const ITEMS = ["atif-ui-transcript"];
@@ -23,8 +28,9 @@ const src = join(root, "src");
 const args = process.argv.slice(2);
 const registry = args[0];
 const commit = args.includes("--commit") ? args[args.indexOf("--commit") + 1] : undefined;
+const checkout = args.includes("--source") ? args[args.indexOf("--source") + 1] : undefined;
 if (!registry) {
-  process.stderr.write("usage: node packages/atif-ui/sync.mjs <https://r.assistant-ui.com | a registry build's folder> [--commit <sha>]\n");
+  process.stderr.write("usage: node packages/atif-ui/sync.mjs <https://r.assistant-ui.com | a registry build's folder> [--commit <sha>] [--source <assistant-ui checkout>]\n");
   process.exit(2);
 }
 
@@ -52,7 +58,15 @@ while (todo.length) {
   }
 }
 
-const dependencies = [...new Set([...items.values()].flatMap((it) => it.dependencies ?? []))].sort();
+const nameOf = (spec) => (spec.lastIndexOf("@") > 0 ? spec.slice(0, spec.lastIndexOf("@")) : spec);
+const all = [...new Set([...items.values()].flatMap((it) => it.dependencies ?? []))].sort();
+// The dependencies copied from the checkout's source (--source), and the rest, installed from npm.
+const own = (name) => {
+  const pkg = join(checkout, "packages", name, "package.json");
+  return existsSync(pkg) && JSON.parse(readFileSync(pkg, "utf8")).name === name && existsSync(join(checkout, "packages", name, "src", "index.ts"));
+};
+const sources = checkout ? all.map(nameOf).filter(own) : [];
+const dependencies = all.filter((spec) => !sources.includes(nameOf(spec)));
 // package.json's dependencies: alto-ui and the items', each at the range the item names, else package.json's own.
 const pkgPath = join(root, "package.json");
 const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
@@ -76,8 +90,25 @@ for (const it of items.values()) {
     const to = join(src, path);
     const utils = relative(dirname(to), join(src, "lib/utils"));
     mkdirSync(dirname(to), { recursive: true });
-    writeFileSync(to, f.content.replaceAll('"@/lib/utils"', JSON.stringify(utils.startsWith(".") ? utils : `./${utils}`)));
+    let content = f.content.replaceAll('"@/lib/utils"', JSON.stringify(utils.startsWith(".") ? utils : `./${utils}`));
+    for (const name of sources) {
+      const index = relative(dirname(to), join(src, name, "index.ts"));
+      content = content.replaceAll(`from "${name}"`, `from ${JSON.stringify(index.startsWith(".") ? index : `./${index}`)}`);
+    }
+    writeFileSync(to, content);
     files.add(path);
+  }
+}
+for (const name of sources) {
+  const from = join(checkout, "packages", name, "src");
+  mkdirSync(join(src, name), { recursive: true });
+  // index.ts and the files it imports, nothing else (not its CLI).
+  const todo = ["index.ts"];
+  for (const file of todo) {
+    const content = readFileSync(join(from, file), "utf8");
+    writeFileSync(join(src, name, file), content);
+    files.add(`${name}/${file}`);
+    for (const [, next] of content.matchAll(/from "\.\/([\w.-]+\.ts)"/g)) if (!todo.includes(next)) todo.push(next);
   }
 }
 mkdirSync(join(src, "lib"), { recursive: true });
@@ -101,7 +132,7 @@ writeFileSync(
 
 writeFileSync(
   join(root, "source.json"),
-  `${JSON.stringify({ registry: /^https?:\/\//.test(registry) ? registry : "a local registry build", ...(commit && { commit }), synced: new Date().toISOString().slice(0, 10), items: [...items.keys()].sort(), dependencies, files: [...files].sort() }, null, 2)}\n`,
+  `${JSON.stringify({ registry: /^https?:\/\//.test(registry) ? registry : "a local registry build", ...(commit && { commit }), ...(sources.length && { sources }), synced: new Date().toISOString().slice(0, 10), items: [...items.keys()].sort(), dependencies, files: [...files].sort() }, null, 2)}\n`,
 );
 writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
 process.stdout.write(`Copied ${files.size} files of ${items.size} items. Their npm dependencies, in package.json: ${dependencies.join(", ")}. Run pnpm install.\n`);

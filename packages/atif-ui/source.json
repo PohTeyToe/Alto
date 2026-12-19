@@ -1,7 +1,10 @@
 {
   "registry": "a local registry build",
-  "commit": "0ec3d23ed",
-  "synced": "2026-12-18",
+  "commit": "c6321eb354",
+  "sources": [
+    "cmdfold"
+  ],
+  "synced": "2026-12-19",
   "items": [
     "atif-ui-core",
     "atif-ui-transcript",
@@ -11,7 +14,6 @@
     "elements-tokens"
   ],
   "dependencies": [
-    "cmdfold@^0.1.2",
     "lucide-react",
     "radix-ui",
     "react-markdown",
@@ -21,10 +23,16 @@
   ],
   "files": [
     "atif-ui/atif.ts",
+    "atif-ui/command-text.ts",
     "atif-ui/heredoc.ts",
     "atif-ui/response-popover.tsx",
     "atif-ui/statements.ts",
     "atif-ui/transcript.tsx",
+    "cmdfold/fold.ts",
+    "cmdfold/index.ts",
+    "cmdfold/layout.ts",
+    "cmdfold/parts.ts",
+    "cmdfold/roles.ts",
     "elements/shiki-highlighter.tsx",
     "utils/duration.ts",
     "utils/range.shared.ts",

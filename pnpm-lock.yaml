@@ -1424,9 +1424,6 @@ importers:
       alto-ui:
         specifier: workspace:*
         version: link:../ui
-      cmdfold:
-        specifier: ^0.1.2
-        version: 0.1.2
       lucide-react:
         specifier: ^1.89.0
         version: 1.89.0(@types/react@19.3.3)(react@19.3.1)

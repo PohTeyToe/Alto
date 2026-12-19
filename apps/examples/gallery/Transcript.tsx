@@ -14,7 +14,7 @@ import {
   type Step,
 } from "atif-ui/atif";
 import { attachBefore, piecesOf, writtenText, type Piece as HeredocPiece } from "atif-ui/heredoc";
-import { NOT_A_COMMAND, statementRole, statementsOf, statementState, type Role, type Statement } from "atif-ui/statements";
+import { statementsOf, statementState, type Role, type Statement } from "atif-ui/statements";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File, MultiFileDiff } from "@pierre/diffs/react";
 import * as Popover from "@radix-ui/react-popover";
@@ -672,11 +672,8 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
     const rawParts = piecesOf(folded);
     const statements = recorded && statementsOf(lines, rawParts, recorded);
     const parts = named(attachBefore(rawParts, statements));
-    const roles: Role[] = statements?.length
-      ? statements.map((s) => s.role)
-      : lines
-          .filter((l) => l.trim() && !NOT_A_COMMAND.test(l.trim()))
-          .map((l) => statementRole(l));
+    // No record of what ran: the statements as the command reads.
+    const roles: Role[] = (statements?.length ? statements : statementsOf(lines, rawParts, [])).map((s) => s.role);
     const rowRole: Role = roles.includes("edit") ? "edit" : roles.length > 0 && roles.every((r) => r === "read") ? "read" : "neutral";
     return { parts, statements, rowRole };
   }, [command, recorded]);

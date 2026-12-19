@@ -1,3 +1,4 @@
+import { fold, type Part } from "../cmdfold/index.ts";
 /** `<<EOF`, `<<-EOF`, `<<'EOF'`, `<<"EOF"` or `<<\EOF`, not a `<<<` here-string. */
 const HEREDOC =
   /(?<!<)<<(?!<)(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|(\\?)([^\s;&|()<>'"\\]+))/g;
@@ -84,7 +85,7 @@ function heredocScanner() {
 }
 
 /** A line with what its quotes hold replaced by spaces, columns kept. */
-function blankQuotes(line: string): string {
+export function blankQuotes(line: string): string {
   let out = "";
   let quote = "";
   for (let i = 0; i < line.length; i++) {
@@ -166,6 +167,18 @@ export interface Piece {
   closes?: true;
   /** Its first line's index in the folded command. */
   from: number;
+  /** A bash piece's plumbing and inline code, by offsets into `text`. */
+  parts?: Part[];
+  /**
+   * A heredoc's body or closing word, or an inline script's body or the line
+   * its quote closes on: the indentation of the command that opens it.
+   */
+  under?: number;
+  /**
+   * The line an inline script's quote closes on: where its quote is. With
+   * code before the quote, the line is drawn in its body's block.
+   */
+  quote?: number;
 }
 
 const LANGUAGES: Record<string, string> = {
@@ -224,11 +237,29 @@ interface Opened {
 
 /**
  * A folded command in pieces: bash, and each heredoc's body and closing word
- * as written, since cmdfold leaves them verbatim (`shift` 0).
+ * as written, since cmdfold leaves them verbatim (`shift` 0). `parts` are
+ * its fold's (offsets into `command`): each bash piece takes those inside
+ * it, and a heredoc body a program reads as code takes its language.
  */
-export function piecesOf(command: string): Piece[] {
+export function piecesOf(
+  command: string,
+  parts: readonly Part[] = fold(command).parts,
+): Piece[] {
   const out: Piece[] = [];
   const lines = command.split("\n");
+  const starts: number[] = [];
+  lines.reduce((at, line) => {
+    starts.push(at);
+    return at + line.length + 1;
+  }, 0);
+  /** The language of the code a line starts in, if it is in code. */
+  const languageAt = (line: number) => {
+    const at = starts[line]!;
+    for (const part of parts)
+      if (part.kind === "code" && part.start <= at && at < part.end)
+        return part.language;
+    return undefined;
+  };
   let bash: string[] = [];
   let from = 0;
   const scan = heredocScanner();
@@ -290,11 +321,13 @@ export function piecesOf(command: string): Piece[] {
       if (end > body) {
         out.push({
           text: lines.slice(body, end).join("\n"),
-          language: languageOf(target),
+          // A file's language by its name; else what the command reads its stdin as (`python3 - <<'EOF'`).
+          language: target ? languageOf(target) : (languageAt(body) ?? "text"),
           shift: 0,
           body: true,
           ...(target && { target }),
           openLine: i,
+          under: /^ */.exec(line)![0].length,
           quoted: open[5] === undefined || open[4] === "\\",
           stripTabs,
           from: body,
@@ -306,6 +339,7 @@ export function piecesOf(command: string): Piece[] {
         shift: 0,
         closes: true,
         from: end,
+        under: /^ */.exec(line)![0].length,
       });
     });
     i = next - 1;
@@ -313,10 +347,86 @@ export function piecesOf(command: string): Piece[] {
   if (bash.length) {
     out.push({ text: bash.join("\n"), language: "bash", shift: 0, from });
   }
-  return out.filter(
+  const pieces = out.flatMap((piece) =>
+    piece.body || piece.closes
+      ? [piece]
+      : inlineBodies(piece, lines, starts, parts),
+  );
+  for (const piece of pieces) {
+    if (piece.language !== "bash" || piece.body || piece.closes) continue;
+    const start = starts[piece.from]!;
+    const end = start + piece.text.length;
+    // A script whose body is a piece of its own leaves its first and last lines' code here, cut to them.
+    const inside = parts
+      .filter(
+        (part) => part.start < end && part.end > start && part.end > part.start,
+      )
+      .map((part) => ({
+        ...part,
+        start: Math.max(part.start, start) - start,
+        end: Math.min(part.end, end) - start,
+      }))
+      .filter((part) => part.end > part.start);
+    if (inside.length) piece.parts = inside;
+  }
+  return pieces.filter(
     (piece) =>
       piece.language !== "bash" || piece.text !== "" || out.length === 1,
   );
+}
+
+/**
+ * A bash piece with each multi-line inline script (`node -e '…'`) it holds
+ * drawn as a heredoc's body is: the lines wholly inside its quotes a body in
+ * the script's language under its command, and the line its quote closes on
+ * after it, in the body's block when code comes before the quote. The first
+ * line keeps its command and any code after the quote.
+ */
+function inlineBodies(
+  piece: Piece,
+  lines: readonly string[],
+  starts: readonly number[],
+  parts: readonly Part[],
+): Piece[] {
+  const last = piece.from + piece.text.split("\n").length - 1;
+  const lineOf = (at: number) => starts.findLastIndex((start) => start <= at);
+  const out: Piece[] = [];
+  let from = piece.from;
+  const bash = (to: number, extra?: Partial<Piece>) => {
+    if (to < from) return;
+    out.push({
+      text: lines.slice(from, to + 1).join("\n"),
+      language: "bash",
+      shift: piece.shift,
+      from,
+      ...extra,
+      ...(to === last && piece.opens && { opens: piece.opens }),
+    });
+    from = to + 1;
+  };
+  for (const part of parts) {
+    if (part.kind !== "code") continue;
+    const open = lineOf(part.start);
+    const close = lineOf(part.end);
+    if (open < from || close > last || close === open) continue;
+    const under = /^ */.exec(lines[open]!)![0].length;
+    bash(open);
+    if (close > open + 1) {
+      out.push({
+        text: lines.slice(open + 1, close).join("\n"),
+        language: part.language,
+        shift: 0,
+        body: true,
+        under,
+        from: open + 1,
+      });
+      from = close;
+    }
+    bash(close, { under, quote: part.end - starts[close]! });
+  }
+  if (!out.length) return [piece];
+  bash(last);
+  return out;
 }
 
 /**
