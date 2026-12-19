@@ -147,32 +147,20 @@ export class KeptSource implements RangeSource {
   }
 }
 
-/** A live GET stream detached from HttpRangeSource for handoff to the service worker. */
-export interface DetachedStream {
-  stream: ReadableStream<Uint8Array>;
-  /** Byte offset in the bundle where `leftover` (or the next chunk of `stream`) begins. */
-  offset: number;
-  leftover: Uint8Array;
-}
-
 /** The start of an ordinary GET. Offsets count bytes after the browser's HTTP decompression. */
 class Download {
-  readonly #body: ReadableStream<Uint8Array>;
   readonly #reader: ReadableStreamDefaultReader<Uint8Array>;
   #left: Uint8Array = new Uint8Array();
   #pending = Promise.resolve<Uint8Array>(this.#left);
   #next = 0;
-  #done = false;
-  #detached = false;
 
   constructor(body: ReadableStream<Uint8Array>) {
-    this.#body = body;
     this.#reader = body.getReader();
   }
 
   /** Reserve consecutive reads in order. Leave gaps and unbounded reads to HTTP Range. */
   read(start: number, end: number): Promise<Uint8Array> | undefined {
-    if (this.#detached || start !== this.#next || end - start > MAX_HEAD) return;
+    if (start !== this.#next || end - start > MAX_HEAD) return;
     this.#next = end;
     this.#pending = this.#pending.then(() => this.#take(end - start));
     return this.#pending;
@@ -184,10 +172,7 @@ class Download {
     while (at < length) {
       if (!this.#left.length) {
         const { done, value } = await this.#reader.read();
-        if (done) {
-          this.#done = true;
-          return bytes.slice(0, at);
-        }
+        if (done) return bytes.slice(0, at);
         this.#left = value;
       }
       const take = Math.min(this.#left.length, length - at);
@@ -198,23 +183,8 @@ class Download {
     return bytes;
   }
 
-  /** Releases the reader lock without cancelling so the service worker can drain the rest of the response. */
-  async detach(): Promise<DetachedStream | undefined> {
-    if (this.#detached) return undefined;
-    this.#detached = true;
-    await this.#pending.catch(() => {});
-    try {
-      this.#reader.releaseLock();
-    } catch {
-      return undefined;
-    }
-    if (this.#done) return undefined;
-    return { stream: this.#body, offset: this.#next, leftover: this.#left };
-  }
-
   /** A parallel seek must leave the first span's in-flight read intact. */
   stop() {
-    if (this.#detached) return;
     void this.#pending.then(() => {
       // Give a completed response a chance to report EOF before cancelling the unused tail.
       void this.#reader.read().catch(() => {});
@@ -260,13 +230,6 @@ export class HttpRangeSource implements RangeSource {
   /** A whole response is still open, including when the server ignored a Range for the head. */
   get streaming(): boolean {
     return !!this.#download;
-  }
-
-  /** Detaches the open GET stream for handoff to the service worker without cancelling it. */
-  async detach(): Promise<DetachedStream | undefined> {
-    const download = this.#download;
-    this.#download = undefined;
-    return download?.detach();
   }
 
   stop() {
@@ -598,9 +561,8 @@ export function keptParts(raw: unknown): KeptPart[] {
 }
 
 /** Input to stream a bundle's files to EOF into Cache Storage while answering requests as bytes arrive. */
-export type BackgroundStream =
-  | { stream: ReadableStream<Uint8Array>; offset: number; leftover?: Uint8Array; parts?: KeptPart[] }
-  | { url: string; parts?: KeptPart[] };
+/** The bundle's URL, which the service worker GETs whole itself (the files it holds already it skips past). */
+export type BackgroundStream = { url: string };
 
 interface StreamWaiter {
   promise: Promise<Uint8Array>;
@@ -772,28 +734,22 @@ export class RangeBundle {
    * Drains a single compressed GET of the bundle to EOF in the background, verifying each file against its signed
    * hash, waking any fetch waiting on it in `#streaming`, and persisting it to `this.cache` for offline use.
    * Registers upcoming entries in `#streaming` synchronously before returning so navigations that follow immediately
-   * join the stream instead of issuing duplicate Range requests.
+   * join the stream instead of issuing duplicate Range requests. Resolves with how many files it didn't reach (the GET
+   * failed or ended early): those are read on demand, one by one, and the app doesn't open offline until they are.
    */
-  streamInBackground(input: BackgroundStream): Promise<void> {
-    if (this.#streaming.size > 0) {
-      if ("stream" in input) void input.stream.cancel().catch(() => {});
-      return Promise.resolve();
-    }
+  streamInBackground(input: BackgroundStream): Promise<number> {
+    if (this.#streaming.size > 0) return Promise.resolve(0);
     const base = this.#base();
-    const startOffset = "stream" in input ? input.offset : 0;
     const seen = new Set<number>();
     const upcoming: FileEntry[] = [];
     for (const e of this.head.list.files.values()) {
       if (seen.has(e.offset)) continue;
       seen.add(e.offset);
-      if (base + e.offset + e.length > startOffset && !this.#memo.has(e.offset)) upcoming.push(e);
+      if (!this.#memo.has(e.offset)) upcoming.push(e);
     }
     upcoming.sort((a, b) => a.offset - b.offset);
-    if (!upcoming.length) {
-      if ("stream" in input) void input.stream.cancel().catch(() => {});
-      return Promise.resolve();
-    }
-    this.#streamCursor = startOffset;
+    if (!upcoming.length) return Promise.resolve(0);
+    this.#streamCursor = 0;
     for (const e of upcoming) {
       let resolve!: (bytes: Uint8Array) => void;
       let reject!: (error: unknown) => void;
@@ -804,11 +760,11 @@ export class RangeBundle {
       promise.catch(() => {});
       this.#streaming.set(e.offset, { promise, resolve, reject, settled: false });
     }
-    const kept = input.parts?.length ? new KeptSource(undefined, input.parts) : undefined;
     return (async () => {
       let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-      let left: Uint8Array = "stream" in input && input.leftover ? input.leftover : new Uint8Array(0);
-      let cursor = startOffset;
+      let left: Uint8Array = new Uint8Array(0);
+      let unreached = 0;
+      let cursor = 0;
       const pendingWrites = new Set<Promise<void>>();
       let writeBytes = 0;
 
@@ -862,19 +818,15 @@ export class RangeBundle {
       };
 
       try {
-        if ("stream" in input) {
-          reader = input.stream.getReader();
-        } else {
-          const res = await fetch(input.url, { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
-          if (!res.ok || !res.body) throw new BundleRangeError(`${input.url} answered ${res.status}.`, "fetch");
-          reader = res.body.getReader();
-        }
+        const res = await fetch(input.url, { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+        if (!res.ok || !res.body) throw new BundleRangeError(`${input.url} answered ${res.status}.`, "fetch");
+        reader = res.body.getReader();
 
         for (const e of upcoming) {
           const absStart = base + e.offset;
-          const absEnd = absStart + e.length;
           const waiter = this.#streaming.get(e.offset);
-          if (absEnd <= cursor) {
+          // One that starts before the stream's place (it overlaps the one before): read on demand instead.
+          if (absStart < cursor) {
             if (waiter && !waiter.settled) {
               waiter.settled = true;
               waiter.reject(new BundleRangeError("Skipped in stream", "fetch"));
@@ -883,26 +835,8 @@ export class RangeBundle {
             continue;
           }
           const buf = new Uint8Array(e.length);
-          let fillAt = 0;
-          if (absStart < cursor) {
-            // The handoff boundary split this entry: splice the prefix from `parts` with the tail from the stream.
-            const prefixLen = cursor - absStart;
-            const prefix = kept ? await kept.read(absStart, cursor).catch(() => undefined) : undefined;
-            if (!prefix || prefix.length !== prefixLen) {
-              if (waiter && !waiter.settled) {
-                waiter.settled = true;
-                waiter.reject(new BundleRangeError("Missing stream prefix", "fetch"));
-                this.#streaming.delete(e.offset);
-              }
-              if (!(await skip(absEnd - cursor))) break;
-              continue;
-            }
-            buf.set(prefix, 0);
-            fillAt = prefixLen;
-          } else if (absStart > cursor) {
-            if (!(await skip(absStart - cursor))) break;
-          }
-          if (!(await readInto(buf, fillAt, absEnd - cursor))) break;
+          if (absStart > cursor && !(await skip(absStart - cursor))) break;
+          if (!(await readInto(buf, 0, e.length))) break;
           if (equal(await sha256(buf), e.sha256)) {
             this.#remember(e.offset, buf);
             if (waiter && !waiter.settled) {
@@ -925,11 +859,13 @@ export class RangeBundle {
         for (const [offset, waiter] of this.#streaming) {
           if (!waiter.settled) {
             waiter.settled = true;
+            unreached++;
             waiter.reject(new BundleRangeError("Background stream ended", "fetch"));
           }
           this.#streaming.delete(offset);
         }
       }
+      return unreached;
     })();
   }
 

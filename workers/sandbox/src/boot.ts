@@ -27,7 +27,7 @@ import {
 import { asRelease, ranAfter, ranRefuses, withFloor, type RanBuilds, type Release } from "../../dashboard/src/lib/swbn/release";
 import { keepFloor } from "./floor";
 import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
-import { HEAD_READ, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, type DetachedStream, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { HEAD_READ, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScripts } from "./range";
@@ -155,9 +155,14 @@ interface Loaded {
   trust?: Trust;
 }
 
+/**
+ * What the service worker gets from this page's reads: the parts it read (head, primary page, manifest), and on a cold
+ * open (`fetch`) the word to GET the whole bundle itself and stream it to its end. Its own GET, never this page's: a
+ * fetch is the document's, and the navigation to the app would end it mid-stream.
+ */
 interface StreamHandoff {
   parts: KeptPart[];
-  detached?: DetachedStream;
+  fetch: boolean;
 }
 
 function bindingDelta(origin: string, known?: OriginBinding): OriginBinding {
@@ -178,10 +183,7 @@ function appliedBinding(origin: string, known?: OriginBinding): OriginBinding {
 
 async function handoffStream(reg: ServiceWorkerRegistration, hash: string, handoff: StreamHandoff): Promise<void> {
   const sw = reg.active;
-  if (!sw) {
-    void handoff.detached?.stream.cancel().catch(() => {});
-    return;
-  }
+  if (!sw) return;
   const send = (msg: Record<string, unknown>, transfer: Transferable[]) =>
     new Promise<boolean>((resolve, reject) => {
       const { port1, port2 } = new MessageChannel();
@@ -203,22 +205,8 @@ async function handoffStream(reg: ServiceWorkerRegistration, hash: string, hando
         resolve(e.data === true);
       };
     });
-  const { parts, detached } = handoff;
-  if (detached) {
-    try {
-      await send(
-        { type: "alto:stream-range", hash, parts, stream: detached.stream, offset: detached.offset, leftover: detached.leftover },
-        [detached.stream],
-      );
-      return;
-    } catch {
-      // Browsers without transferable ReadableStream (Firefox): cancel ours and let the service worker open its own GET.
-      void detached.stream.cancel().catch(() => {});
-      await send({ type: "alto:stream-range", hash, parts, fetch: true }, []);
-      return;
-    }
-  }
-  if (parts.length > 0) await send({ type: "alto:stream-range", hash, parts }, []);
+  const { parts, fetch } = handoff;
+  if (fetch || parts.length > 0) await send({ type: "alto:stream-range", hash, parts, ...(fetch ? { fetch: true } : {}) }, []).catch(() => false);
 }
 
 /**
@@ -243,23 +231,17 @@ async function navigate(
         // (inject.ts). It has no key: on a salted origin it serves the app this page checked (writeBinding).
         openStore().then((db) => writeBinding(db, delta).finally(() => db.close()))
       : Promise.resolve();
-  let handedOff = false;
-  try {
-    const [, reg] = await Promise.all([writeMeta, workerReady(), pageLoaded]);
-    const taken = new Promise<void>((r) => {
-      loadedTaken = r;
-      setTimeout(r, LOADED_WAIT_MS);
-    });
-    reply(origin, { type: "alto:loaded", ...loaded });
-    handedOff = true;
-    await Promise.all([taken, handoff ? handoffStream(reg, loaded.hash, handoff) : undefined]);
-    // Only local requests: the service worker answers each from what it keeps.
-    if (head) await primeScripts(head).catch(() => {});
-    markFrame(origin);
-    location.replace(checkedOpen(loaded, path ?? loaded.primaryPath));
-  } finally {
-    if (!handedOff) void handoff?.detached?.stream.cancel().catch(() => {});
-  }
+  const [, reg] = await Promise.all([writeMeta, workerReady(), pageLoaded]);
+  const taken = new Promise<void>((r) => {
+    loadedTaken = r;
+    setTimeout(r, LOADED_WAIT_MS);
+  });
+  reply(origin, { type: "alto:loaded", ...loaded });
+  await Promise.all([taken, handoff ? handoffStream(reg, loaded.hash, handoff) : undefined]);
+  // Only local requests: the service worker answers each from what it keeps.
+  if (head) await primeScripts(head).catch(() => {});
+  markFrame(origin);
+  location.replace(checkedOpen(loaded, path ?? loaded.primaryPath));
 }
 
 /**
@@ -563,12 +545,13 @@ async function loadRange(
     ran = withFloor(ran, verified.identity.floor);
     checkRan(ran, release, verified.bundleHash);
     await storeVerified(db, ran, verified, hash, url, bindingDelta(origin, known));
-    const detached = await http.detach();
+    // A GET was open (a cold open): the service worker streams the whole bundle with one of its own.
+    const fetch = http.streaming;
     const loaded = { hash, primaryPath: head.list.primary, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
     return {
       loaded: { ...loaded, ...(trust ? { trust: nextTrust(verified.identity, release) } : {}) },
       known: appliedBinding(origin, known),
-      handoff: { parts: source.parts, detached },
+      handoff: { parts: source.parts, fetch },
       head,
     };
   } finally {

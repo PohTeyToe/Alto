@@ -302,7 +302,12 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   }
   // The service worker found this build gone from its host (sw.ts tellingGone): the shell moves the app to its newest.
   navigator.serviceWorker?.addEventListener("message", (e) => {
-    if ((e.data as { type?: unknown } | null)?.type === "alto:gone") post({ type: "alto:gone" });
+    const type = (e.data as { type?: unknown } | null)?.type;
+    if (type === "alto:gone") post({ type: "alto:gone" });
+    // The service worker's stream of a cold open's bundle ended before its last file (sw.ts): a report with a fixed
+    // code and words, so its count is how many opens it happened in.
+    if (type === "alto:stream-ended")
+      post({ type: "alto:error-report", report: { code: "bundle-stream-incomplete", message: "The app's bundle stopped streaming before its end; the rest is read file by file.", route: location.pathname } });
   });
 
   // The shell takes the app to a route after boot: { type: "alto:navigate",

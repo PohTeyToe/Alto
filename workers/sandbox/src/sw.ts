@@ -961,40 +961,35 @@ self.addEventListener("message", (event) => {
     if (!(event.source && "type" in event.source && event.source.type === "window")) return;
     const hash = data.hash;
     const parts = keptParts(data.parts);
-    const stream = data.stream instanceof ReadableStream ? (data.stream as ReadableStream<Uint8Array>) : undefined;
-    const offset = typeof data.offset === "number" && Number.isSafeInteger(data.offset) && data.offset >= 0 ? data.offset : 0;
-    const leftover = data.leftover instanceof Uint8Array ? data.leftover : undefined;
     const fetchStream = data.fetch === true;
     const port = event.ports[0];
     event.waitUntil(
       (async () => {
-        let streaming: Promise<void> | undefined;
+        let streaming: Promise<number> | undefined;
         try {
           const database = await getDb();
           const meta = await servedMeta(database, true);
           if (meta.range?.hash !== hash) {
-            void stream?.cancel().catch(() => {});
             port?.postMessage(false);
             return;
           }
           // A new build the boot page just stored: read again, so the scripts it puts in are this build's (primeScripts).
           const bundle = await rangeApp(database, true, meta);
           if (!bundle || ranged?.hash !== hash) {
-            void stream?.cancel().catch(() => {});
             port?.postMessage(false);
             return;
           }
           const persist = await bundle.warmFromParts(parts);
-          if (stream) {
-            streaming = bundle.streamInBackground({ stream, offset, leftover, parts });
-          } else if (fetchStream && meta.range?.url) {
-            streaming = bundle.streamInBackground({ url: checkedBundleUrl(meta.range.url), parts });
-          }
+          // A cold open: this worker GETs the whole bundle and streams it to its end, keeping every file it checks (the
+          // boot page's own GET is its document's, which its navigation to the app ends).
+          if (fetchStream && meta.range?.url) streaming = bundle.streamInBackground({ url: checkedBundleUrl(meta.range.url) });
           void routesOf(database).catch(() => {});
           port?.postMessage(true);
-          await Promise.all([persist(), streaming]);
+          const [, unreached] = await Promise.all([persist(), streaming]);
+          // Not to its end: the rest is read file by file, and the app doesn't open offline yet. Its pages say so to the
+          // shell (inject.ts), once per open, as a count with a fixed code.
+          if (unreached) for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ type: "alto:stream-ended", unreached });
         } catch {
-          if (!streaming) void stream?.cancel().catch(() => {});
           port?.postMessage(false);
         }
       })(),
