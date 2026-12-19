@@ -14,9 +14,9 @@ import { prefetchDid } from "./swbn/did-fetch";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { checkUpdateUrl } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
-import { readManifest, type ManifestInfo } from "./swbn/manifest";
+import { manifestInfo, readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, verifyHead } from "./swbn/range";
+import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead } from "./swbn/range";
 import { readWbn } from "./swbn/wbn";
 import { hex } from "./swbn/digest";
 import { readBundleAt, type BundleAt } from "./read-hosted";
@@ -87,10 +87,13 @@ export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bun
 /**
  * One file of the app's build as text ("/mcp.json"): from its stored bundle, else read alone by range from its host,
  * checked against the build's signed file list (the build this app runs). Undefined when the build has no such file.
+ * `path` may be found from the build's own manifest (the listing alto.mcpListing names): undefined from it, no file.
  */
-export async function appFileText(app: Pick<InstalledApp, "bundle" | "bundleUrl" | "bundleHash">, path: string): Promise<string | undefined> {
+export async function appFileText(app: Pick<InstalledApp, "bundle" | "bundleUrl" | "bundleHash">, at: string | ((manifest: ManifestInfo) => string | undefined)): Promise<string | undefined> {
   if (app.bundle.byteLength) {
-    const res = readWbn(innerBundle(new Uint8Array(app.bundle))).byPath.get(path);
+    const wbn = innerBundle(new Uint8Array(app.bundle));
+    const path = typeof at === "string" ? at : at(readManifest(wbn));
+    const res = path ? readWbn(wbn).byPath.get(path) : undefined;
     return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
   }
   if (!app.bundleUrl) return undefined;
@@ -100,6 +103,8 @@ export async function appFileText(app: Pick<InstalledApp, "bundle" | "bundleUrl"
     const head = await readHead(source);
     if (app.bundleHash && hex(head.list.hash) !== app.bundleHash) throw new Error(`${app.bundleUrl} isn't the build this app runs.`);
     await verifyHead(head);
+    const path = typeof at === "string" ? at : at(manifestInfo(await rangeManifest(new RangeBundle(source, head))));
+    if (!path) return undefined;
     const entry = head.list.files.get(path);
     if (entry?.status !== 200) return undefined;
     return new TextDecoder().decode(await new RangeBundle(source, head).file(entry));

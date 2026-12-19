@@ -145,14 +145,19 @@ async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
 }
 
 /**
- * The tools a store app's files serve agents, before it is added: the listing its newest build carries
- * (alto.mcpListing, under the name Alto's builds give it, mcp.json), read alone by range from where the build is, and
- * checked against the build's signed file list. Null when the build has none, or it can't be read. Nothing is installed.
+ * The tools a store app's files serve agents, before it is added: the listing its newest build carries, at the path
+ * its manifest's alto.mcpListing names (mcpListingPath, as the build and App info read it), read alone by range from
+ * where the build is, and checked against the build's signed file list. Null when the build has none, or it can't be
+ * read. Nothing is installed.
  */
 export async function storeTools(c: CatalogApp): Promise<McpTool[] | null> {
   const build = c.latest ?? (await newestBuild(c));
-  const text = await appFileText({ bundle: new ArrayBuffer(0), bundleUrl: build?.entry.src ?? c.bundle, bundleHash: build?.entry.hash }, "/mcp.json");
-  const listing = text === undefined ? null : parseMcpListing(text, "mcp.json");
+  let path: string | undefined;
+  const text = await appFileText({ bundle: new ArrayBuffer(0), bundleUrl: build?.entry.src ?? c.bundle, bundleHash: build?.entry.hash }, (m) => {
+    path = m.mcpListing;
+    return path && `/${path}`;
+  });
+  const listing = text === undefined || !path ? null : parseMcpListing(text, path);
   return listing && !("error" in listing) ? listing.tools : null;
 }
 

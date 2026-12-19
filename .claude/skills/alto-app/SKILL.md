@@ -55,7 +55,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
 - People and agents share the commands. A tool's description says what it does and what it answers, so an agent needs
   nothing else.
 - `"mcpListing": "mcp.json"` in the manifest lets App info show the MCP tools and events of an app with no file yet.
-  The build writes that file from the app's own server (`scripts/mcp-listing.mjs`): never write it by hand.
+  The build writes that file from the app's own server (`scripts/mcp-listing.mjs`): never write it by hand. Code that
+  reads the listing takes its path from the manifest with `mcpListingPath`, never a fixed `/mcp.json`.
 
 **What every page handles.** The kit has a piece for each.
 - Opening, and a file that won't open: `Waiting`.
