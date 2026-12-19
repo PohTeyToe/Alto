@@ -12,6 +12,16 @@
       "bundle": "draw/draw.wbn"
     },
     {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:canvas",
+      "name": "Canvas",
+      "category": "create",
+      "description": "Boards without edges. Draw, write, drop in shapes, stickies and pictures, and connect them, live for everyone on the board and for their agents.",
+      "icon": "canvas/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "canvas/updates.json",
+      "bundle": "canvas/canvas.wbn"
+    },
+    {
       "id": "did:key:z6MkvtRyWNF8kyho8pikh4n4vaAnPxyFMHjymGKNYgdYjXFx",
       "name": "Riff",
       "category": "voice",

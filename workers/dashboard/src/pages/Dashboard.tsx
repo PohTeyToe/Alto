@@ -93,7 +93,7 @@ const SHELL_KEYS = new Set([STORE_ID, "files", "agents", "browse", "examples"]);
 /** The store's apps among them, by their DIDs: each is its copy here, or, for the store's members, the store's until the first click adds it. */
 const DOCKED_APPS: Record<string, string> = { browse: BROWSE_APP_DID, examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
 /**
- * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies and Draw): their folders
+ * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies and Canvas): their folders
  * here are public, so they are for everyone, not only the App Store's members, and each entry is the catalog's. One is
  * there until the person has the app, which the first click adds. Removed, it is off Home, and the library has it.
  */

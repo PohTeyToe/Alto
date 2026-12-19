@@ -26,8 +26,20 @@ export const DRAW_ENTRY = {
   bundle: "draw/draw.wbn",
 };
 
+/** Canvas: its folder is public, as Stickies' is. */
+export const CANVAS_ENTRY = {
+  id: "did:web:appos.assistant-ui.workers.dev:apps:canvas",
+  name: "Canvas",
+  category: "create",
+  description: "Boards without edges. Draw, write, drop in shapes, stickies and pictures, and connect them, live for everyone on the board and for their agents.",
+  icon: "canvas/icon.svg",
+  publisher: "appos.assistant-ui.workers.dev",
+  feed: "canvas/updates.json",
+  bundle: "canvas/canvas.wbn",
+};
+
 /**
- * What a signed-out Home starts with on its desktop, in this order (pages/Dashboard.tsx). Stickies works with no
- * account, on a board kept on this device; Draw's boards are shared, so it asks for one.
+ * What a signed-out Home starts with on its desktop, in this order (pages/Dashboard.tsx). Both work with no account,
+ * on a board kept on this device. Draw was the second until Canvas took its place: it is still in the App Store.
  */
-export const STARTERS = [STICKIES_ENTRY, DRAW_ENTRY];
+export const STARTERS = [STICKIES_ENTRY, CANVAS_ENTRY];
