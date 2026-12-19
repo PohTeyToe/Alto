@@ -45,13 +45,13 @@ type LaneRead = { seq: number; head: number; events: BoardEvent[]; open?: BoardE
 /** Why a lane read over MCP failed: said as the stream says a lane's failure (stream.ts failureText). */
 class LaneError extends Error {}
 /** A subscription the server refused (an MCP error, or an HTTP one but 5xx and 429): not a failure of the network. */
-class Refusal extends LaneError {}
+class SubscriptionRefused extends LaneError {}
 
 /**
- * Per server (its MCP URL and who calls): its tools by name (each one's arguments), its lane's event types where it
- * streams the lane (none: it doesn't), and until when that holds. None at all: it serves no MCP.
+ * Per server (its MCP URL and who calls): its tools' names, its lane's event types where it streams the lane (none: it
+ * doesn't), and until when that holds. No tools: it serves no MCP.
  */
-const known = new Map<string, { tools?: Map<string, Record<string, unknown>>; types?: string[]; until: number }>();
+const known = new Map<string, { tools?: Set<string>; types?: string[]; until: number }>();
 const keyOf = (client: BoardClient) => JSON.stringify([client.entry.url, client.constructor.name, client.identity.agent ?? null]);
 
 let nextId = 1;
@@ -120,7 +120,7 @@ async function call(client: BoardClient, method: string, params: Record<string, 
 }
 
 /** What a server serves: its tools and lane event types (served), kept a while; undefined when it serves no MCP. */
-async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ tools: Map<string, Record<string, unknown>>; types?: string[] } | undefined> {
+async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ tools: Set<string>; types?: string[] } | undefined> {
   const key = keyOf(client);
   const kept = known.get(key);
   if (kept && kept.until > Date.now()) return kept.tools && { tools: kept.tools, ...(kept.types && { types: kept.types }) };
@@ -130,10 +130,11 @@ async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ too
     known.set(key, { until: Date.now() + UNSERVED_MS });
     return undefined;
   }
-  const tools = new Map(listedTools.filter((t) => typeof t.name === "string").map((t) => [t.name as string, ((t.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties ?? {})]));
+  const tools = new Set(listedTools.flatMap((t) => (typeof t.name === "string" ? [t.name] : [])));
   // The lane over MCP needs the `events` tool's `open` (what waits, as GET events gives it) beside the events.
+  const open = !!(listedTools.find((t) => t.name === "events")?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties?.open;
   const names = (events ?? []).filter((e) => typeof e.name === "string" && e.name !== OWNER_WORDS && Array.isArray(e.delivery) && e.delivery.includes("push")).map((e) => e.name as string);
-  const types = tools.get("events")?.open && names.length ? names : undefined;
+  const types = open && names.length ? names : undefined;
   known.set(key, { tools, ...(types && { types }), until: Date.now() + (types ? TYPES_KEPT_MS : UNSERVED_MS) });
   return { tools, ...(types && { types }) };
 }
@@ -247,11 +248,11 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
         if (!response.ok) {
           await response.body?.cancel().catch(() => {});
           const why = `${name}: the server answered ${response.status}`;
-          throw response.status >= 500 || response.status === 429 ? new LaneError(why) : new Refusal(why);
+          throw response.status >= 500 || response.status === 429 ? new LaneError(why) : new SubscriptionRefused(why);
         }
         for await (const m of messages(response)) {
           if (m.id === body.id) {
-            if (m.error) throw new Refusal(`${name}: ${m.error.message ?? "error"}`);
+            if (m.error) throw new SubscriptionRefused(`${name}: ${m.error.message ?? "error"}`);
             break;
           }
           const params = m.params ?? {};
@@ -277,7 +278,7 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
       if (signal.aborted) return;
       // Refused before it listened, with nothing handed over: this server's lane over MCP isn't one to rely on. Read
       // GET events, as from a server without it, so a refusal here never leaves the agent deaf.
-      if (ended instanceof Refusal) {
+      if (ended instanceof SubscriptionRefused) {
         known.set(keyOf(client), { until: Date.now() + UNSERVED_MS });
         return "unserved";
       }
