@@ -1,5 +1,6 @@
 // The Files app: a real app from
-// the App Store, and the only one that may list the user's files across
+// the App Store, and with Browse (apps/browse, the same files as a file manager
+// with a sidebar shows them) the only one that may list the user's files across
 // apps. It sees where each file is (host, folder, app, name, size, when),
 // never its data, and can ask the shell to open one in its own app, rename,
 // move, share or delete it, and keep its host's folders and Trash. The
@@ -19,21 +20,29 @@ import { createAnyFile } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 
-/** The Files app's DIDs (old and moved): the one app the shell gives alto.files to, and Home's dock keeps. */
+/** The Files app's DIDs (old and moved): the app Home's dock keeps. */
 export const FILES_APP_DIDS = new Set([
   "did:web:appos.assistant-ui.workers.dev:apps:files",
   "did:web:alto-os.com:apps:files",
 ]);
 
-/** Whether the app with this DID may list every file (alto.files.all) and open one in its app. */
-export function mayListFiles(did: string | undefined): boolean {
+/** Browse (apps/browse): the same files, as a file manager with a sidebar shows them. */
+const BROWSE_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:browse";
+
+/** Whether the app with this DID is the Files app, which Home's dock keeps and the store's list leaves out. */
+export function isFilesApp(did: string | undefined): boolean {
   return did !== undefined && FILES_APP_DIDS.has(did);
 }
 
-/** alto.files.all(): every file on every host and the hosts' folders, read-only; not the Files app's own (`self`, its DID). */
+/** Whether the app with this DID may list every file (alto.files.all) and open one in its app: Files and Browse. */
+export function mayListFiles(did: string | undefined): boolean {
+  return isFilesApp(did) || did === BROWSE_APP_DID;
+}
+
+/** alto.files.all(): every file on every host and the hosts' folders, read-only; not the file apps' own (the caller's, `self`, and the other's). */
 export async function allFiles(self: string): Promise<FileIndex> {
   const [t, apps] = await Promise.all([loadFileTree(), listApps()]);
-  return fileIndex(t.files.filter((f) => f.app.bundleId !== self), liveWorkerHosts().map((h) => h.id), t.folders, apps);
+  return fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps);
 }
 
 /** alto.files.openInApp(key): the live file to open, for a file alto.files.all() listed. */

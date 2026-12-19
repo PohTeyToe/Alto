@@ -1852,7 +1852,8 @@ export const alto = {
       }
     },
     /**
-     * The Files app only (did:web:appos.assistant-ui.workers.dev:apps:files):
+     * The Files app only (did:web:appos.assistant-ui.workers.dev:apps:files), and Browse (…:apps:browse), which may
+     * call whatever is the Files app's below:
      * every file of every app, on this device and every host, read-only:
      * where each is, never its data. Other apps get CloudError "forbidden".
      */

@@ -1,0 +1,397 @@
+/* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Browse's own. */
+@import "alto-ui/kit.css";
+
+/* The bar: back and forward, where this is, then what is new, how it is shown and Search. */
+.bar-title {
+  flex: 1;
+}
+.bar-views {
+  flex: none;
+  width: 96px;
+}
+.search {
+  flex: none;
+  width: 184px;
+  padding-right: 2px;
+}
+.search > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.search > .ib {
+  color: var(--ink-3);
+}
+/* On a narrow page it is the whole bar while it is open. */
+.search.is-all {
+  flex: 1;
+  width: auto;
+}
+
+/* The sidebar's hosts, before they are known. */
+.places-wait {
+  display: grid;
+  gap: 22px;
+  padding: 10px;
+}
+
+/* The pane fills what the bar and the path leave. What it shows and its skeleton share that room. */
+.pane-frame,
+.pane-frame > .skeleton-reveal,
+.pane-frame .skeleton-reveal-now,
+.columns {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}
+.pane-frame {
+  flex: 1;
+  container-type: inline-size;
+}
+.pane-frame .skeleton-reveal-was {
+  overflow: hidden;
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.pane-scroll,
+.columns {
+  flex: 1;
+}
+
+/* One thing: gray under the pointer and the keyboard, the selected one on the pick ground. */
+.tile,
+.row,
+.column-row {
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 80ms ease-out;
+}
+:is(.tile, .row, .column-row):is(:hover, :focus-visible),
+.column-row[data-open] {
+  background: var(--hover);
+}
+:is(.tile, .row, .column-row)[aria-selected="true"] {
+  background: var(--pick);
+}
+/* What a dragged file would go into has the outline of what is selected. */
+:is(.tile, .row, .column-row, .column, .pane, .path-crumb > *)[data-over] {
+  box-shadow: inset 0 0 0 1.5px var(--navy);
+}
+
+/* A folder is drawn in line; a file is its app's icon, or its first letter. */
+.glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--ink-2);
+  object-fit: contain;
+}
+.glyph.is-letter {
+  background: var(--track);
+  font-weight: 500;
+  line-height: 1;
+}
+.ext,
+.shared-mark {
+  color: var(--ink-3);
+}
+.shared-mark {
+  flex: none;
+}
+
+/* Icons */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  align-content: start;
+  gap: 2px;
+  padding: 8px 12px 24px;
+}
+.tile {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 6px 10px;
+  border-radius: 12px;
+  text-align: center;
+}
+.tile-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.tile-meta {
+  max-width: 100%;
+  margin-top: -4px;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A list: a name, then what it is, how large and when it was opened. Its head stays while the rows scroll. */
+.rows {
+  --cols: minmax(0, 1fr) 132px 84px 128px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+/* What Search found says where each is, which takes more room than what it is. */
+.rows[data-found] {
+  --cols: minmax(0, 1fr) minmax(0, 0.8fr) 84px 128px;
+}
+.rows-head,
+.row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+}
+.rows-head {
+  flex: none;
+  height: 32px;
+  margin: 0 8px;
+  box-shadow: inset 0 -1px var(--line);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.rows-head > button {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+.rows-head > button:is(:hover, :focus-visible),
+.rows-head > :is([aria-pressed="true"], [data-on]) {
+  color: var(--ink);
+}
+.rows-body {
+  padding: 4px 8px 24px;
+}
+.row {
+  height: 32px;
+  border-radius: 10px;
+}
+.row + .row {
+  margin-top: 2px;
+}
+.row-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.row-words {
+  display: grid;
+  min-width: 0;
+}
+.row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.row-title > span:first-child,
+.row-meta,
+.row-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-meta,
+.row-cell {
+  color: var(--ink-2);
+}
+.row-cell {
+  font-variant-numeric: tabular-nums;
+}
+.row-meta {
+  display: none;
+  font-size: 12px;
+  line-height: 16px;
+}
+/* With no room for columns, what they said is a line under the name. */
+@container (max-width: 560px) {
+  .rows,
+  .rows[data-found] {
+    --cols: minmax(0, 1fr);
+  }
+  .rows-head,
+  .row-cell {
+    display: none;
+  }
+  .row {
+    height: 48px;
+  }
+  .row-meta {
+    display: block;
+  }
+}
+
+/* Columns: each a folder deeper, a hairline between them. */
+.columns > .scroll-fade > div {
+  height: 100%;
+}
+.column {
+  flex: none;
+  width: 224px;
+  height: 100%;
+  padding: 6px;
+  overflow-y: auto;
+  box-shadow: inset -1px 0 var(--line);
+  scrollbar-width: none;
+}
+.column-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 6px 0 8px;
+  border-radius: 12px;
+}
+.column-row + .column-row {
+  margin-top: 2px;
+}
+.column-row > span:not(.glyph) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.column-row > svg:last-child {
+  flex: none;
+  color: var(--ink-3);
+}
+.column-none {
+  padding: 7px 8px;
+  color: var(--ink-3);
+}
+.column.is-about {
+  width: 288px;
+  padding: 16px;
+  box-shadow: none;
+}
+
+/* What there is to say about a thing: in the Info panel, and in the last column. */
+.info {
+  padding: 8px 16px 24px;
+}
+.about {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.about > .glyph {
+  margin-bottom: 8px;
+}
+.about > h3 {
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.about > p {
+  color: var(--ink-2);
+}
+.about > button {
+  margin-top: 12px;
+}
+.about > dl {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 16px 0 0;
+  padding-top: 16px;
+  box-shadow: inset 0 1px var(--line);
+}
+.about dl > div {
+  display: flex;
+  gap: 12px;
+}
+.about dt {
+  flex: none;
+  width: 64px;
+  color: var(--ink-2);
+}
+.about dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.about-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.about-link > span {
+  flex: 1;
+  min-width: 0;
+}
+.about-link > .ib {
+  margin: -5px -6px -5px 0;
+  color: var(--ink-3);
+}
+
+/* The path, under the pane: each folder on the way here, and how many things this one holds. */
+.path {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 12px;
+  height: 32px;
+  padding: 0 12px 0 6px;
+  box-shadow: inset 0 1px var(--line);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.path-crumbs {
+  flex: 1;
+}
+.path-crumb {
+  display: flex;
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+}
+.path-crumb > svg {
+  flex: none;
+  color: var(--ink-4);
+}
+.path-crumb > :is(button, span) {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+}
+.path-crumb > button:is(:hover, :focus-visible),
+.path-crumb > [aria-current] {
+  color: var(--ink);
+}
+.path-crumb > button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.path-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}

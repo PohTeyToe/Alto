@@ -1,5 +1,5 @@
-// What Alto's shell gives the Files app alone (alto.files.all() and the calls that change what it lists), for
-// scripts/app-stub-client.ts: a small index in memory, so Files' hosts, folders, menus and Trash can be seen under
+// What Alto's shell gives the Files app and Browse alone (alto.files.all() and the calls that change what it lists), for
+// scripts/app-stub-client.ts: a small index in memory, so their hosts, folders, menus and Trash can be seen under
 // app:stub. The calls change it as the shell would (workers/dashboard/src/lib/files-app.ts), and a reload starts it
 // over. It holds this device, the Alto cloud with two folders and a file in Trash, a file shared with the person as
 // editor, and one of theirs whose app isn't here (install). Open in its app, Share and New are the shell's own windows:
