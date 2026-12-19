@@ -97,8 +97,8 @@ const BOOT_STATES: Record<string, readonly DocState[]> = {
 export interface SandboxFrameOptions {
   /** Initial color scheme preference for the frame's CSS color-scheme. Default "system". */
   colorScheme?: ColorSchemePreference;
-  /** Boot page has loaded and announced alto:ready; send the open/load command now. `boot`: its BOOT_VERSION, 0 if none. */
-  onBootReady: (post: FramePost, boot: number) => void;
+  /** Boot page has loaded and announced alto:ready; send the open/load command now. */
+  onBootReady: (post: FramePost) => void;
   /** Boot page asked for the whole bundle bytes (alto:need-bundle). */
   onNeedBundle?: (post: FramePost) => void;
   /** Boot page verified the bundle and is navigating to the app (alto:loaded:reply is sent automatically). */
@@ -208,7 +208,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       doc = "boot";
       if (readyWaits) {
         readyWaits = false;
-        options.onBootReady(post, readyBoot);
+        options.onBootReady(post);
       }
     }
     if (expectAppLoad) {
@@ -230,7 +230,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
         case "alto:ready":
           readyBoot = typeof data.boot === "number" ? data.boot : 0;
           if (doc === "navigating") readyWaits = true;
-          else options.onBootReady(post, readyBoot);
+          else options.onBootReady(post);
           return;
         case "alto:need-bundle":
           options.onNeedBundle?.(post);

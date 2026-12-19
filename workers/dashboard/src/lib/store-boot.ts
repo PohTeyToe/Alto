@@ -40,13 +40,11 @@ export function startStoreBoot(did: string): () => void {
     const iframe = document.createElement("iframe");
     iframe.hidden = true;
     let ready = false;
-    let bootVersion = 0;
     let failed = false;
     const fail = () => { failed = true; cancel(); };
     const handlers: SandboxFrameOptions = {
-      onBootReady: (post, version) => {
+      onBootReady: (post) => {
         ready = true;
-        bootVersion = version;
         post({ type: "alto:prepare", did, key });
       },
       onBootLoaded: fail,
@@ -59,7 +57,7 @@ export function startStoreBoot(did: string): () => void {
         clearTimeout(expiry);
         Object.assign(handlers, options);
         if (failed || !sameOrigin) return false;
-        if (ready) options.onBootReady(frame.post, bootVersion);
+        if (ready) options.onBootReady(frame.post);
         return true;
       },
     };
