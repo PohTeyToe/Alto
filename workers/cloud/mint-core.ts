@@ -106,12 +106,7 @@ export function parseMintPath(pathname: string): { store: string; app?: string; 
 }
 
 /** The DID document: the signing key(s) Mint holds for the app, and its production feed. */
-export function didDocument(did: string, input: PublicKey | PublicKey[] | Uint8Array, feed: string) {
-  const keys: PublicKey[] = Array.isArray(input)
-    ? input
-    : input instanceof Uint8Array
-      ? [{ type: input.length === 49 ? "p384" : "ed25519", raw: input }]
-      : [input];
+export function didDocument(did: string, keys: PublicKey[], feed: string) {
   const verificationMethod = keys.map((k, i) => ({
     id: i === 0 ? `${did}#mint` : `${did}#mint-${i}`,
     type: "Multikey",

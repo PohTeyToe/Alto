@@ -327,10 +327,10 @@ function readKey(file) {
   return key;
 }
 
-function writeKey(file, overwrite = false) {
+function writeKey(file) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const { privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "secp384r1" });
-  writeFileSync(file, privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600, flag: overwrite ? "w" : "wx" });
+  writeFileSync(file, privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600, flag: "wx" });
   return privateKey;
 }
 
@@ -363,12 +363,7 @@ function resolveDid(flag, privateKey, declared) {
     die(`The manifest's alto.did is ${declared} but --did is ${flag}; Alto refuses bundles where they differ.`);
   }
   const did = flag ?? declared ?? own;
-  if (!parseDid(did)) {
-    if (did.startsWith("did:key:") && pub.type !== "p384") {
-      die(`did:key requires a P-384 key (Ed25519 did:key is not accepted). Generate one with: alto keygen`);
-    }
-    die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
-  }
+  if (!parseDid(did)) die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
   if (did.startsWith("did:key:") && did !== own) die(`${did} is a different key; this key signs as ${own}.`);
   return did;
 }
@@ -392,12 +387,9 @@ function devKeyFile(path, variant = "") {
 
 function devKey(path, variant) {
   const file = devKeyFile(path, variant);
-  if (existsSync(file)) {
-    const existing = readKey(file);
-    if (publicKeyOf(existing).type === "p384") return existing;
-    console.error(`Replacing legacy Ed25519 dev key for ${basename(path)} with P-384: ${file}`);
-    return writeKey(file, true);
-  }
+  // An Ed25519 key made before Dec 19, 2026 stays: it is the app's did:key, so a new key would be another app, with
+  // none of its data. New keys are P-384 (writeKey).
+  if (existsSync(file)) return readKey(file);
   console.error(`New signing key for ${basename(path)}: ${file}`);
   return writeKey(file);
 }

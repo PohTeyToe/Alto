@@ -3,7 +3,10 @@
 // one runs on, and which keys may sign for it.
 //
 // DIDs (canonical forms only; anything else is refused before hashing)
-//   did:key:z6Mk…               an Ed25519 key (multicodec 0xed01, base58btc).
+//   did:key:z82L…               a P-384 key (multicodec 0x1201, compressed,
+//                               base58btc): every new did:key.
+//   did:key:z6Mk…               an Ed25519 key (multicodec 0xed01): made
+//                               before Dec 19, 2026, still read and verified.
 //                               Needs no network: only that key may sign.
 //                               Apps made on this device and anonymous apps.
 //   did:web:<host>[:<path>…]    keys from https://<host>/.well-known/did.json
@@ -12,11 +15,11 @@
 //                               names; %XX in paths uppercase and only where
 //                               needed; no query or fragment.
 //   did:plc:<24 base32>         keys from https://plc.directory/<did>.
-//   The keys allowed to sign a did:web are the Ed25519 keys in the DID
+//   The keys allowed to sign a did:web are the P-384 or Ed25519 keys in the DID
 //   document's assertionMethod: embedded, or a "<did>#fragment" into this
 //   same document's verificationMethod, with controller === the DID. Nothing
 //   is fetched to dereference a key. plc.directory writes no assertionMethod:
-//   a did:plc's key is the Ed25519 "<did>#alto" in verificationMethod (or
+//   a did:plc's key is the P-384 or Ed25519 "<did>#alto" in verificationMethod (or
 //   "<did>#appos", its name before the Alto rename), with controller === the
 //   DID (only rotation keys can change it).
 //
@@ -120,12 +123,16 @@ function parseDidWeb(id: string): AppIdentity | undefined {
   return { method: "web", id, host, path, url };
 }
 
-/** Parses a DID this sandbox can run, or returns undefined. did:key accepts P-384 only (Ed25519 and P-256 are refused). */
+/** Parses a DID this sandbox can run, or returns undefined. A did:key is a P-384 or an Ed25519 key. */
 export function parseDid(id: unknown): AppIdentity | undefined {
   if (typeof id !== "string" || id.length > 2048) return undefined;
   if (id.startsWith("did:key:")) {
+    // New did:keys are P-384 (signing.ts, the CLI's keygen). Ed25519 ones (z6Mk…) are still read and verified: a
+    // did:key is its key and can't rotate, so refusing them would strand the apps already made with one (Riff,
+    // Indexical, PR Summaries, the Board before its did:web, every app made on a device before Dec 19, 2026) and
+    // their data. Parsing goes through parseMultikey, which yields only these two types.
     const key = parseMultikey(id.slice("did:key:".length));
-    if (key?.type !== "p384" || didKeyFor(key) !== id) return undefined;
+    if (!key || didKeyFor(key) !== id) return undefined;
     return { method: "key", id, key };
   }
   if (id.startsWith("did:web:")) return parseDidWeb(id);
@@ -319,12 +326,12 @@ export function isPlatformHost(host: string): boolean {
 // --- DID documents
 
 /**
- * The keys a DID document lets sign bundles. A did:web's: Ed25519 keys in
+ * The keys a DID document lets sign bundles. A did:web's: P-384 or Ed25519 keys in
  * assertionMethod, each embedded or a "<did>#fragment" reference into this
  * document's verificationMethod, with controller === the DID. Keys
  * elsewhere (authentication, other documents) don't count. Other key types (P-256,
  * secp256k1) are skipped. A did:plc's (plc.directory writes no assertionMethod):
- * the Ed25519 verificationMethod "<did>#alto", and "<did>#appos" (its name before
+ * the P-384 or Ed25519 verificationMethod "<did>#alto", and "<did>#appos" (its name before
  * the Alto rename), each when it is the only one with its id and its controller
  * is the DID; every other key, the secp256k1 atproto key among them, is skipped.
  */
@@ -561,9 +568,9 @@ export async function checkIdentity(
         ? `This bundle is not signed by the key its DID (${id}) names.`
         : keys.length === 0
           ? did.method === "plc"
-            ? `No signing key for ${id} at ${did.url}: the document is missing, names another id, or has no Ed25519 key at #alto. ` +
+            ? `No signing key for ${id} at ${did.url}: the document is missing, names another id, or has no P-384 or Ed25519 key at #alto. ` +
               "Its publisher adds one with a PLC operation that sets verificationMethods.alto to the signing key's did:key."
-            : `No signing key for ${id} at ${did.url}: the document is missing, names another id, or lists no Ed25519 key under assertionMethod.`
+            : `No signing key for ${id} at ${did.url}: the document is missing, names another id, or lists no P-384 or Ed25519 key under assertionMethod.`
           : `${id} does not list the key that signed this bundle (${signers.join(", ")}).`,
     );
   }
@@ -587,7 +594,7 @@ export async function checkIdentity(
 //   { "id": "<new>#moved-from", "type": "AltoMovedFrom", "serviceEndpoint": "<old DID>" }
 // Alto's host (workers/cloud/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
 // committed one (workers/dashboard/src/lib/did-moves.ts), carrying each copy's data to the new DID's origin
-// (workers/sandbox/src/carry.ts). `proof`, an Ed25519 signature by one of the old DID's assertion keys over
+// (workers/sandbox/src/carry.ts). `proof`, a P-384 or Ed25519 signature by one of the old DID's assertion keys over
 // moveStatement(old, new), is required (checkMove): it is the old publisher's own word for the new one, which the app's
 // data and what people allowed it follow, and it lets an old copy check the move after its document is gone, against
 // the keys it last verified (the sandbox trusts no page, so it never takes the host's word for it). So every install

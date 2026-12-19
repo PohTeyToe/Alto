@@ -1,6 +1,7 @@
 // Public keys as Alto writes them: "p384:<base64url>" (49-byte compressed SEC1 point) or "ed25519:<base64url>"
 // (32-byte raw key), unpadded. Publishers' keys come from their DID documents (Multikey or JWK) and are written so.
-// P-256 and other 256-bit NIST curves are rejected; did:key accepts P-384 only (identity.ts).
+// P-256 and other 256-bit NIST curves are rejected. New keys are P-384; Ed25519 is read and verified so the apps
+// and did:keys made with it keep opening (identity.ts parseDid).
 
 export type KeyType = "p384" | "ed25519";
 

@@ -8,7 +8,7 @@ Alto accepts canonical DIDs across three methods. Anything outside these canonic
 
 | Method | Format | Key source | Typical use |
 |---|---|---|---|
-| **`did:key`** | `did:key:z82L…` | The DID itself (**ECDSA P-384**, multicodec `0x1201`, compressed 49-byte point, base58btc). Needs no network. Ed25519 and P-256 `did:key`s are rejected. | Local apps, dev builds, and anonymous or key-pinned apps. |
+| **`did:key`** | `did:key:z82L…` | The DID itself (**ECDSA P-384**, multicodec `0x1201`, compressed 49-byte point, base58btc). Needs no network. Ed25519 `did:key`s (`z6Mk…`, multicodec `0xed01`) made before the switch still open; P-256 `did:key`s are rejected. | Local apps, dev builds, and anonymous or key-pinned apps. |
 | **`did:web`** | `did:web:<host>[:<path>…]` | `https://<host>/.well-known/did.json` (or `/<path>/did.json`). Public hostnames only; no ports or private/local hosts. | Published apps anchored to a domain name. |
 | **`did:plc`** | `did:plc:<24 base32 chars>` | `https://plc.directory/<did>` | Domain-independent apps with cryptographic key rotation via PLC. |
 
@@ -16,7 +16,7 @@ Alto accepts canonical DIDs across three methods. Anything outside these canonic
 
 Alto signs new bundles with **ECDSA P-384 (`ES384`, SHA-384)**. Other 256-bit NIST curves (such as P-256) and secp256k1 are rejected:
 
-- For **`did:key`**, **P-384 only** (`z82L…`) is accepted—because a `did:key` can never rotate keys, Ed25519 `did:key`s are refused.
+- For **`did:key`**, new keys are **P-384** (`z82L…`). Ed25519 `did:key`s (`z6Mk…`) are still accepted and verified: a `did:key` can never rotate its key, so refusing them would strand the apps already made with one and their data.
 - For **`did:web`**, valid signing keys are P-384 (or legacy Ed25519) keys listed in the document's `assertionMethod` (embedded or referenced via `<did>#fragment` in the same document's `verificationMethod`), with `controller === did`.
 - For **`did:plc`**, valid signing keys are the P-384 (or legacy Ed25519) `verificationMethod` entry `<did>#alto` (or legacy `<did>#appos`) with `controller === did`.
 

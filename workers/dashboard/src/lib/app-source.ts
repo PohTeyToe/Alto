@@ -96,7 +96,7 @@ export function pinnableKey(app: Pinnable): string | undefined {
   if (!did || did.method === "key" || app.followsUrl || app.sandbox?.identity?.id !== did.id) return undefined;
   const listed = app.trust?.identity?.id === did.id ? app.trust.identity.keys : undefined;
   const key = parseKey(app.sandbox.identity.signers.find((s) => !listed || listed.includes(s)));
-  return key?.type === "p384" ? didKeyFor(key) : undefined;
+  return key && didKeyFor(key);
 }
 
 /**

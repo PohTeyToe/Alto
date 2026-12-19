@@ -7,7 +7,8 @@
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
 # a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside ForkFlow.tsx, or changes @alto-os/host's boot messages without a new version, or pastes a kit token's value into the shell's
 # styles.css, gives a toast a class toasts.css lacks, or sets the kit's dark tokens apart for a dark device and the
-# shell's dark (scripts/check-kit-tokens.mjs). No
+# shell's dark (scripts/check-kit-tokens.mjs), or lists an app (catalog.json, store-uploads.ts) whose DID no longer
+# parses. No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
@@ -103,6 +104,15 @@ while read -r _ local_sha remote_ref remote_sha; do
   # The kit's tokens and toasts as the shell shares them: named, never pasted as values; every toast class in
   # toasts.css; both dark blocks of shared.css alike.
   node scripts/check-kit-tokens.mjs || status=1
+  # Every app the catalog and store-uploads.ts list (the Board before its did:web among them) still parses as a DID:
+  # an app whose DID stops parsing leaves the catalog and stops opening for everyone who has it.
+  node --input-type=module -e '
+    import { readFileSync } from "node:fs";
+    import { parseDid } from "./workers/dashboard/src/lib/swbn/identity.ts";
+    const ids = [...JSON.parse(readFileSync("workers/dashboard/public/apps/catalog.json", "utf8")).apps.map((a) => a.id), ...readFileSync("workers/dashboard/store-uploads.ts", "utf8").match(/did:key:z[1-9A-HJ-NP-Za-km-z]+/g) ?? []];
+    const bad = ids.filter((id) => !parseDid(id));
+    if (bad.length) { console.error(`pre-push: these listed apps no longer parse as DIDs (identity.ts parseDid), so they would stop opening: ${bad.join(", ")}`); process.exit(1); }
+  ' || status=1
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
   raw=$(grep -rnE 'keptDid\((app\)|[^)]*(\.did\b|\b(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest)\b))' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:')
   if [ -n "$raw" ]; then
