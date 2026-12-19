@@ -301,13 +301,25 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     });
   }
   // The service worker found this build gone from its host (sw.ts tellingGone): the shell moves the app to its newest.
+  // Whether this build's cold open streamed short (sw.ts keeps it till a page takes it): asked on load, and when the
+  // worker says it just did. The page that takes it reports it, with a fixed code and words, so the count is how many
+  // opens it happened in; the others get 0.
+  const streamReport = () =>
+    void navigator.serviceWorker?.ready.then((reg) => {
+      if (!reg.active) return;
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = (m) => {
+        port1.close();
+        if (typeof m.data === "number" && m.data > 0)
+          post({ type: "alto:error-report", report: { code: "bundle-stream-incomplete", message: "The app's bundle stopped streaming before its end; the rest is read file by file.", route: location.pathname } });
+      };
+      reg.active.postMessage({ type: "alto:stream-report" }, [port2]);
+    });
+  streamReport();
   navigator.serviceWorker?.addEventListener("message", (e) => {
     const type = (e.data as { type?: unknown } | null)?.type;
     if (type === "alto:gone") post({ type: "alto:gone" });
-    // The service worker's stream of a cold open's bundle ended before its last file (sw.ts): a report with a fixed
-    // code and words, so its count is how many opens it happened in.
-    if (type === "alto:stream-ended")
-      post({ type: "alto:error-report", report: { code: "bundle-stream-incomplete", message: "The app's bundle stopped streaming before its end; the rest is read file by file.", route: location.pathname } });
+    if (type === "alto:stream-ended") streamReport();
   });
 
   // The shell takes the app to a route after boot: { type: "alto:navigate",

@@ -394,6 +394,29 @@ export async function writeKeptSalt(db: IDBDatabase, owner: string, salt: string
   return commit(db, tx);
 }
 
+/**
+ * A cold open whose stream ended before the bundle's end (sw.ts): how many files it didn't reach, under its build's
+ * hash, until the first app page of that build takes it to report it (inject.ts): once per open, whatever pages are
+ * open or opened later, and kept across a restart of the worker.
+ */
+const STREAM_ENDED_KEY = "stream-ended";
+
+export async function noteStreamEnded(db: IDBDatabase, hash: string, unreached: number): Promise<void> {
+  const tx = db.transaction(META, "readwrite");
+  tx.objectStore(META).put({ hash, unreached }, STREAM_ENDED_KEY);
+  await done(tx);
+}
+
+/** The noted count for build `hash`, taken (cleared) in one transaction, so two pages asking at once get it once; 0 when none. */
+export async function takeStreamEnded(db: IDBDatabase, hash: string): Promise<number> {
+  const tx = db.transaction(META, "readwrite");
+  const store = tx.objectStore(META);
+  const noted = (await req(store.get(STREAM_ENDED_KEY))) as { hash?: unknown; unreached?: unknown } | undefined;
+  if (noted) store.delete(STREAM_ENDED_KEY);
+  await done(tx);
+  return noted?.hash === hash && typeof noted.unreached === "number" ? noted.unreached : 0;
+}
+
 /** A slow publisher's answer must not replace a newer read or apply to a different build. */
 function stillChecking(range: RangeMeta | undefined, checked: RangeMeta): range is RangeMeta {
   return !!range && range.hash === checked.hash && range.bundleHash === checked.bundleHash && range.identity.verifiedAt === checked.identity.verifiedAt;

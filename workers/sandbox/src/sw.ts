@@ -7,11 +7,13 @@ import {
   forgetRangeHash,
   lookup,
   matchesBundle,
+  noteStreamEnded,
   openStore,
   parseBundle,
   raiseFloor,
   readOriginMeta,
   readBundleBytes,
+  takeStreamEnded,
   toResponse,
   writeIdentity,
   type CompanionBundle,
@@ -939,9 +941,6 @@ self.addEventListener("message", (event) => {
     bundleHash?: unknown;
     hash?: unknown;
     parts?: unknown;
-    stream?: unknown;
-    offset?: unknown;
-    leftover?: unknown;
     fetch?: unknown;
   } | null;
   // The carry page (carry.ts): how many other pages of this origin are open, the app's own or a boot page about to run
@@ -954,6 +953,19 @@ self.addEventListener("message", (event) => {
         (list) => port?.postMessage(list.filter((c) => c.id !== asker).length),
         () => port?.postMessage(-1),
       ),
+    );
+    return;
+  }
+  // An app page asks whether this build's cold open streamed short (inject.ts), on load and when told: the count, taken
+  // so no other page reports it again; 0 when it didn't.
+  if (!APP_ORIGIN && data?.type === "alto:stream-report") {
+    const port = event.ports[0];
+    event.waitUntil(
+      (async () => {
+        const database = await getDb();
+        const hash = (await servedMeta(database, false)).range?.hash;
+        port?.postMessage(hash ? await takeStreamEnded(database, hash) : 0);
+      })().catch(() => port?.postMessage(0)),
     );
     return;
   }
@@ -986,9 +998,12 @@ self.addEventListener("message", (event) => {
           void routesOf(database).catch(() => {});
           port?.postMessage(true);
           const [, unreached] = await Promise.all([persist(), streaming]);
-          // Not to its end: the rest is read file by file, and the app doesn't open offline yet. Its pages say so to the
-          // shell (inject.ts), once per open, as a count with a fixed code.
-          if (unreached) for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ type: "alto:stream-ended", unreached });
+          // Not to its end: the rest is read file by file, and the app doesn't open offline yet. Kept for the first app
+          // page of this build to take and report (alto:stream-report), once per open; the ones open now are told to ask.
+          if (unreached) {
+            await noteStreamEnded(database, hash, unreached);
+            for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ type: "alto:stream-ended" });
+          }
         } catch {
           port?.postMessage(false);
         }
