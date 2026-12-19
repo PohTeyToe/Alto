@@ -23,5 +23,6 @@ export const FILES_CALLS = [
   "purge",
   "newFile",
   "emptyTrash",
+  "addToHome",
   "folders",
 ] as const;

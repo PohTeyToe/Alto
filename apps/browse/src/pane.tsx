@@ -12,6 +12,7 @@ import {
   FolderAddIcon,
   FolderExportIcon,
   GitForkIcon,
+  Home01Icon,
   InformationCircleIcon,
   Link01Icon,
   SortByDown02Icon,
@@ -81,6 +82,8 @@ export interface Browse {
   fork: (file: IndexedFile, into?: string) => void;
   closeWeb: (file: IndexedFile) => void;
   putBack: (file: TrashedFile) => void;
+  /** Puts a file or a folder on Alto's Home, as an icon among the apps' that opens it. */
+  addToHome: (entry: Entry) => void;
   emptyTrash: () => void;
   /** New folder and New file, where this place takes them. */
   newFolder: (() => void) | undefined;
@@ -197,6 +200,7 @@ export function EntryItems({ entry }: { entry: Entry }) {
       <>
         <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
         <InfoItem select={entry.id} />
+        <Item icon={Home01Icon} onSelect={() => b.addToHome(entry)}>Add to Home</Item>
         <Line />
         <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>Rename…</Item>
         <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>
@@ -213,6 +217,7 @@ export function EntryItems({ entry }: { entry: Entry }) {
       <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open in {f.app.name}</Item>
       {elsewhere && <Item icon={Folder01Icon} onSelect={() => b.go(placeOf(index, f), entry.id)}>Show in folder</Item>}
       <InfoItem select={entry.id} />
+      <Item icon={Home01Icon} onSelect={() => b.addToHome(entry)}>Add to Home</Item>
       <Line />
       {b.canRename(entry) && <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>Rename…</Item>}
       {owner && index.folders.some((d) => d.host === f.host) && <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>}

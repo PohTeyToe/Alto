@@ -1953,8 +1953,19 @@ export const alto = {
     async emptyTrash(files?: Pick<TrashedFile, "key" | "deleted">[]): Promise<void> {
       await ask("alto:files-do", { op: "empty", ...(files ? { files: files.map(({ key, deleted }) => ({ key, deleted })) } : {}) }, 300_000);
     },
+    /**
+     * The Files app only: puts a file on Home, as an icon among the apps' that opens it. Home keeps its name and where
+     * it is, never its data; taking it off Home is Home's own. False when it was there already.
+     */
+    async addToHome(key: string): Promise<boolean> {
+      return (await ask<{ added: boolean }>("alto:files-do", { op: "home", key }, 60_000)).added;
+    },
     /** The Files app only: a host's folders. Folders only organize; sharing is per file. */
     folders: {
+      /** Puts a folder on Home, as addToHome puts a file: its icon there opens the folder. False when it was there already. */
+      async addToHome(host: string, id: string): Promise<boolean> {
+        return (await ask<{ added: boolean }>("alto:files-do", { op: "home", host, id }, 60_000)).added;
+      },
       async create(host: string, name: string, parent = ""): Promise<IndexedFolder> {
         return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "mkdir", host, name, parent }, 60_000)).folder;
       },

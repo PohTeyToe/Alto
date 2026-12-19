@@ -92,6 +92,8 @@ type NewLiveFile = {
   live?: { id: string; key: string };
   from: LiveFile["from"];
   title?: string;
+  /** The id it takes, for a file Home knows before it is made (apps.ts WELCOME_FILE): never the app's first, which takes the app's id. */
+  id?: string;
 };
 
 /** Makes a live file of `app`. The first live file of an app takes the app's id. */
@@ -114,10 +116,10 @@ export async function findOrCreateLiveFile(
   const existing = sortRecent(all.filter((g) => g.app === app.id));
   const found = pick(existing);
   if (found) return found;
-  const first = existing.length === 0 && !all.some((g) => g.id === app.id);
+  const first = !opts.id && existing.length === 0 && !all.some((g) => g.id === app.id);
   const kind = opts.kind ?? "local";
   const liveFile: LiveFile = {
-    id: first ? app.id : crypto.randomUUID(),
+    id: opts.id ?? (first ? app.id : crypto.randomUUID()),
     app: app.id,
     did: app.bundleId,
     kind,

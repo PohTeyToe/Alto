@@ -455,3 +455,9 @@
 .cv-dot:disabled > span {
   opacity: 0.3;
 }
+
+/* Shown inside another page (main.tsx): the board alone. Its bars, its tools and what an empty board says to do are for
+   the board opened in its own tab. */
+:root[data-shown] :is(.bar, .cv-tools, .cv-blank) {
+  display: none;
+}

@@ -7,6 +7,7 @@ import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
 import { Tooltip } from "./Tooltip";
+import { WIDGET_SLOT } from "./FileWidgets";
 import type { HomeDrag } from "./useHomeDrag";
 import { chooses } from "./useMarquee";
 import { listApps } from "../lib/apps";
@@ -48,6 +49,36 @@ export interface AppsItem {
   unhover?: () => void;
   /** The app's menu at (x, y). */
   menu?: (x: number, y: number) => void;
+  /** A folder on Home: its picture is a folder on a tile, where an app's is its icon. */
+  folder?: true;
+  /** A file on Home: its picture is its app's icon, small on a sheet, so it isn't taken for the app. */
+  file?: true;
+  /**
+   * A file or a folder shown as a widget (lib/apps.ts HomePin), as a phone's home screen has one: in Home's grid, a
+   * card over several cells (`size`) with its name under it. A file's card is the file itself: its frame is laid over
+   * the card (components/FileWidgets.tsx finds it by its key), and until that shows the card is its skeleton, or says
+   * it can't be shown (`state`). A folder's card lists what it holds (`rows`, the first few). The dock and the list
+   * show it as any icon.
+   */
+  widget?: { size: "small" | "medium" | "large"; state?: "shown" | "failed"; rows?: Pick<AppsItem, "key" | "name" | "icon" | "appKey" | "folder" | "file">[] };
+}
+
+/** An item's picture: its app's icon; a folder's tile; or for a file, its app's icon on a sheet. */
+function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" | "file"> }) {
+  if (a.folder)
+    return (
+      <span className="icon-tile folder-tile" aria-hidden>
+        <Icon name="folder-01" size={24} />
+      </span>
+    );
+  const icon = <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />;
+  return a.file ? (
+    <span className="icon-tile file-tile" aria-hidden>
+      {icon}
+    </span>
+  ) : (
+    icon
+  );
 }
 
 /** What a screen reader hears after an app's name: its waiting update, or whether a store app is in your apps. */
@@ -124,10 +155,12 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
         const fixed = at >= items.length;
         const drag = fixed ? undefined : listDrag;
         const handlers = openHandlers(drag ? { ...a, menu: undefined } : a, longPress);
+        // The dock holds icons only.
+        const widget = dock ? undefined : a.widget;
         const button = (
           <button
             type="button"
-            className="app-icon"
+            className={widget ? "app-icon app-widget" : "app-icon"}
             aria-label={dock ? a.name : undefined}
             aria-description={[note(a), a.running && "Open"].filter(Boolean).join(", ") || undefined}
             aria-pressed={a.selected || undefined}
@@ -147,15 +180,43 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
             }}
             onContextMenu={openHandlers(a, longPress).onContextMenu}
           >
-            <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
-            <AddedMark added={a.added} size={12} />
-            {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
-            {!dock && <span className="app-label">{a.name}</span>}
-            {a.status && <span className="status-badge">{a.status}</span>}
+            {widget ? (
+              // A widget: its card, and its name under it. Its own picture is the drag's, for what is in hand.
+              <>
+                <Tile a={a} />
+                <span className={widget.rows ? "widget-card widget-list" : "widget-card"} {...{ [WIDGET_SLOT]: a.key }}>
+                  {widget.rows ? (
+                    widget.rows.length ? (
+                      widget.rows.map((row) => (
+                        <span key={row.key} className="widget-row">
+                          <Tile a={row} />
+                          <span>{row.name}</span>
+                        </span>
+                      ))
+                    ) : (
+                      <span className="widget-says">Nothing in it</span>
+                    )
+                  ) : widget.state === "failed" ? (
+                    <span className="widget-says">Can't show this file</span>
+                  ) : (
+                    widget.state !== "shown" && <Skeleton width="100%" height="100%" radius={0} />
+                  )}
+                </span>
+                <span className="app-label">{a.name}</span>
+              </>
+            ) : (
+              <>
+                <Tile a={a} />
+                <AddedMark added={a.added} size={12} />
+                {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
+                {!dock && <span className="app-label">{a.name}</span>}
+                {a.status && <span className="status-badge">{a.status}</span>}
+              </>
+            )}
           </button>
         );
         return (
-          <li key={a.key} data-id={fixed ? undefined : a.key} className={[fixed && "dock-end", a.selected && "is-selected", a.running && "is-running"].filter(Boolean).join(" ") || undefined}>
+          <li key={a.key} data-id={fixed ? undefined : a.key} data-widget={widget?.size} className={[fixed && "dock-end", a.selected && "is-selected", a.running && "is-running", widget && "is-widget"].filter(Boolean).join(" ") || undefined}>
             {dock ? <Tooltip trigger={button} offset={32} delay={0}>{a.name}</Tooltip> : button}
           </li>
         );
@@ -178,7 +239,7 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
         <li key={a.key} className={a.selected ? "app-row is-selected" : "app-row"}>
           <button type="button" className="app-row-open" aria-description={note(a)} aria-pressed={a.details ? Boolean(a.selected) : undefined} {...openHandlers(a.details ? { ...a, open: a.details } : a, longPress)}>
             <span className="app-row-media">
-              <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
+              <Tile a={a} />
             </span>
             <span className="app-row-text">
               <span className="app-row-title">{a.name}</span>

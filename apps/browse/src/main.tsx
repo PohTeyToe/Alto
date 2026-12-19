@@ -50,6 +50,16 @@ function useKept<T extends string>(key: string, all: readonly T[], first: T) {
   return [value, keep] as const;
 }
 
+/**
+ * Where Browse starts: Recents, or the folder its address names (/?host=<host>&folder=<id>), which is how a folder on
+ * Alto's Home opens here. One that is gone by then is its host's top, or Recents (files.ts nearest).
+ */
+function startPlace(): Place {
+  const at = new URLSearchParams(location.search);
+  const host = at.get("host");
+  return host ? { at: "folder", host, folder: at.get("folder") ?? "" } : { at: "recents" };
+}
+
 /** A question over the page: a name to type, a folder to pick, or a yes before something is gone. */
 type Ask = { n: number } & (
   | { kind: "name"; title: string; value: string; action: string; done: (name: string) => Promise<string | undefined> }
@@ -334,7 +344,7 @@ function App() {
   const [trash, setTrash] = useState<TrashedFile[]>([]);
   const [failed, setFailed] = useState<string>();
   /** Where the person has been, for Back and Forward. */
-  const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: [{ at: "recents" }], at: 0 });
+  const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: [startPlace()], at: 0 });
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -513,6 +523,13 @@ function App() {
     },
     closeWeb: (f) => void run(() => alto.files.closeOpenWeb(f.key), `Couldn't close ${f.title} to the web.`),
     putBack: (t) => void run(() => alto.files.restore(t.key), `Couldn't put ${t.title} back.`),
+    addToHome(entry) {
+      if (entry.kind === "trashed") return;
+      (entry.kind === "file" ? alto.files.addToHome(entry.file.key) : alto.files.folders.addToHome(entry.folder.host, entry.folder.id)).then(
+        (added) => say(added ? `${entry.name} is on Home.` : `${entry.name} is on Home already.`),
+        (e: unknown) => say(`Couldn't add ${entry.name} to Home. ${why(e)}`, true),
+      );
+    },
     emptyTrash() {
       // Only what the person was shown goes.
       const shown = trash;

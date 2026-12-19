@@ -7165,6 +7165,167 @@ button.app-row-more {
   font-weight: 400;
   line-height: 18px;
 }
+/* A folder on Home (lib/apps.ts HomePin): a folder on a quiet tile, where an app has its icon. */
+.icon-tile.folder-tile {
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--tile-edge);
+  color: var(--muted);
+}
+.icon-tile.folder-tile svg {
+  width: 50%;
+  height: 50%;
+}
+/* A file on Home: its app's icon, small on a sheet, so it isn't taken for the app beside it. */
+.icon-tile.file-tile {
+  --sheet: var(--icon, 72px);
+  background: var(--popover);
+  box-shadow: inset 0 0 0 1px var(--tile-edge);
+}
+.icon-tile.file-tile > .icon-tile {
+  --icon: calc(var(--sheet) * 0.56);
+}
+/* In the dock the sheet is what grows under the pointer: the icon on it keeps its part of it. */
+.dock li .icon-tile.file-tile > .icon-tile {
+  width: 56%;
+  scale: none;
+  translate: none;
+}
+/* A file or a folder as a widget (HomeSheets.tsx AppGrid), as a phone's home screen has one: a card over several of
+   the grid's cells, its name under it as an icon's is. Small is two cells by two, medium four by two, large four by
+   four. A drag moves it as it moves an icon. */
+.home-grid > li[data-widget] {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+.home-grid > li[data-widget="medium"] {
+  grid-column: span 4;
+}
+.home-grid > li[data-widget="large"] {
+  grid-column: span 4;
+  grid-row: span 4;
+}
+.home-grid .app-icon.app-widget {
+  width: 100%;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: stretch;
+  align-items: stretch;
+  align-content: stretch;
+  padding: 8px 8px 12px;
+}
+.home-grid .app-widget .app-label {
+  justify-self: center;
+}
+/* Its own picture is only what a drag has in hand (useHomeDrag's pile): where the card's middle is, unseen. */
+.app-widget > .icon-tile {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  visibility: hidden;
+}
+/* The card: a file's is the file itself, whose frame is laid over it (.widget-frame); a folder's lists what it holds. */
+.widget-card,
+.widget-frame {
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--popover);
+}
+.widget-card {
+  display: grid;
+  min-height: 0;
+  box-shadow: var(--menu-shadow);
+  text-align: left;
+}
+.widget-card > .skeleton {
+  display: block;
+}
+.widget-list {
+  --icon: 18px;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(5, auto);
+  grid-auto-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px 16px;
+  padding: 16px;
+}
+.home-grid > li[data-widget="large"] .widget-list {
+  grid-template-rows: repeat(12, auto);
+}
+.widget-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+.widget-row > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.widget-says {
+  place-self: center;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+/* The files shown as widgets (components/FileWidgets.tsx): each frame over its widget's card, and nothing in it takes
+   a press, so the widget under it opens and moves. The file is drawn small, to be seen whole: its frame is larger than
+   the card by as much as it is scaled down. It comes in over the card's skeleton as a skeleton gives way (.reveal). */
+.widget-frames {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.widget-frame {
+  --k: 0.34;
+  position: absolute;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+.widget-frame[data-size="medium"] {
+  --k: 0.42;
+}
+.widget-frame[data-size="large"] {
+  --k: 0.5;
+}
+.widget-frame[data-shown] {
+  opacity: 1;
+}
+.widget-frame iframe {
+  display: block;
+  width: calc(100% / var(--k));
+  height: calc(100% / var(--k));
+  border: 0;
+  transform: scale(var(--k));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* A menu's row of choices across its top (Menu.tsx MenuChoices): a widget's sizes. The one in effect is filled. */
+.menu-choices {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+}
+.menu-choice {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border: none;
+  border-radius: calc(var(--radius-lg) - 4px);
+  background: transparent;
+  color: var(--menu-subtle);
+  transition: background-color 150ms ease-in-out;
+}
+.menu-choice:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--hover);
+}
+.menu-choice[aria-checked="true"] {
+  background: color-mix(in srgb, var(--kit-blue) 14%, transparent);
+  color: var(--kit-blue);
+}
 /* What is on an icon's corner is in from the cell's top by as much as the icon is. */
 .home-grid .status-badge {
   top: calc(var(--icon) + 3px);

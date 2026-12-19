@@ -91,6 +91,11 @@ alto.files.emptyTrash = async (shown) => {
   if (shown?.some((s) => !trash.some((t) => t.key === s.key && t.deleted === s.deleted))) throw new CloudError("changed", "Trash changed since it was listed. Nothing was deleted.");
   trash = shown ? trash.filter((t) => !shown.some((s) => s.key === t.key)) : [];
 };
+/** What the stub's Home has: the first Add to Home of a file or folder answers true, the next false. */
+const onHome = new Set<string>();
+const addHome = (id: string) => !onHome.has(id) && !!onHome.add(id);
+alto.files.addToHome = async (key) => addHome(`file:${fileOf(key).key}`);
+alto.files.folders.addToHome = async (host, id) => addHome(`folder:${host}:${folderOf(host, id).id}`);
 alto.files.fork = async (key, { into, from } = {}) => {
   const f = fileOf(key, from);
   if (into) throw new CloudError("unsupported", "The stub has no forks of apps.");

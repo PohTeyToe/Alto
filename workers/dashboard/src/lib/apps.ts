@@ -701,6 +701,94 @@ export async function setHomeLayout(layout: { order: string[]; dock: string[] })
   notifyAppsChanged();
 }
 
+/**
+ * A file or a folder on Home (Browse's Add to Home, files-app.ts): an icon among the apps', which a drag moves and the
+ * dock takes as any other. It names what it stands for and never holds it: a file gone from its host opens nothing.
+ */
+export interface HomePin {
+  /** Its icon's key on Home (pinKey). */
+  key: string;
+  kind: "file" | "folder";
+  /** A file: its key among the person's files (files.ts HomeFile), or its live file's id here. A folder: its id on `host`. */
+  id: string;
+  /** A folder's host. */
+  host?: string;
+  /** Its name when it was put here: shown until its host says. */
+  name: string;
+  /** A file's app, by its DID. */
+  app?: string;
+  /**
+   * How Home shows it: as an icon (when absent), or as a widget of this size, which is the file itself, live, or what a
+   * folder holds: small (two of Home's cells by two), medium (four by two) or large (four by four).
+   */
+  view?: "small" | "medium" | "large";
+}
+
+const PINS_KEY = "home-pins";
+const WELCOMED_KEY = "home-welcomed";
+/** What the key of a file's or a folder's icon on Home begins with. */
+export const PIN = "pin:";
+export const pinKey = (pin: Pick<HomePin, "kind" | "id" | "host">) => (pin.kind === "file" ? `${PIN}file:${pin.id}` : `${PIN}folder:${pin.host}:${pin.id}`);
+/**
+ * The Welcome board a signed-out Home starts with (welcomeHome): a Canvas file on this device under this id, which
+ * Canvas draws the first time it opens (apps/canvas/src/welcome.ts names the same id). No file is made until then.
+ */
+export const WELCOME_FILE = "welcome";
+
+const pinsOf = (kept: unknown): HomePin[] => (Array.isArray(kept) ? (kept as HomePin[]) : []);
+
+export async function getHomePins(): Promise<HomePin[]> {
+  return pinsOf(await req((await transaction(META, "readonly")).objectStore(META).get(PINS_KEY)));
+}
+
+/** Puts a file or a folder on Home, at the end of its icons. False when it is there already: then it is only back on Home, if it was taken off. */
+export async function addHomePin(pin: Omit<HomePin, "key">): Promise<boolean> {
+  const key = pinKey(pin);
+  const tx = await transaction(META, "readwrite");
+  const meta = tx.objectStore(META);
+  const pins = pinsOf(await req(meta.get(PINS_KEY)));
+  const hidden = await req(meta.get(HIDDEN_KEY));
+  const there = pins.some((p) => p.key === key);
+  if (!there) meta.put([...pins, { ...pin, key }], PINS_KEY);
+  if (Array.isArray(hidden) && hidden.includes(key)) meta.put((hidden as string[]).filter((k) => k !== key), HIDDEN_KEY);
+  await done(tx);
+  notifyAppsChanged();
+  return !there || (Array.isArray(hidden) && hidden.includes(key));
+}
+
+/** Changes the pins Home keeps: `change` answers the new list. */
+async function changePins(change: (pins: HomePin[]) => HomePin[]): Promise<void> {
+  const tx = await transaction(META, "readwrite");
+  const meta = tx.objectStore(META);
+  meta.put(change(pinsOf(await req(meta.get(PINS_KEY)))), PINS_KEY);
+  await done(tx);
+  notifyAppsChanged();
+}
+
+/** Takes files and folders off Home, by their icons' keys. What they stand for stays where it is. */
+export const removeHomePins = (keys: string[]) => changePins((pins) => pins.filter((p) => !keys.includes(p.key)));
+
+/** How Home shows one: as an icon (no `view`), or as a widget of a size. */
+export const setHomePinView = (key: string, view: HomePin["view"]) =>
+  changePins((pins) => pins.map((p) => (p.key === key ? { ...p, view } : p)));
+
+/**
+ * A signed-out Home starts with Welcome, first among its icons: once per browser, so one taken off Home stays off.
+ * `app`: Canvas's DID, whose file it is.
+ */
+export async function welcomeHome(app: string): Promise<void> {
+  const tx = await transaction(META, "readwrite");
+  const meta = tx.objectStore(META);
+  if (await req(meta.get(WELCOMED_KEY))) return;
+  const pin: HomePin = { key: pinKey({ kind: "file", id: WELCOME_FILE }), kind: "file", id: WELCOME_FILE, name: "Welcome", app };
+  const order = await req(meta.get(ORDER_KEY));
+  meta.put([...pinsOf(await req(meta.get(PINS_KEY))).filter((p) => p.key !== pin.key), pin], PINS_KEY);
+  meta.put([pin.key, ...(Array.isArray(order) ? (order as string[]).filter((k) => k !== pin.key) : [])], ORDER_KEY);
+  meta.put(true, WELCOMED_KEY);
+  await done(tx);
+  notifyAppsChanged();
+}
+
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
   return app && stored(app);

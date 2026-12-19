@@ -20,6 +20,11 @@ import { Board, type Send } from "./board";
 import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
 import { batches } from "./ops";
 import { ShareByLink } from "./share";
+import { welcome, WELCOME_FILE } from "./welcome";
+
+// Shown inside another page (Alto's Home shows a file as a widget; another app shows one with alto.embedFile): the
+// board alone, with none of its bars or tools (styles.css :root[data-shown]). Nothing there changes it.
+alto.onSelection(() => document.documentElement.setAttribute("data-shown", ""));
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 /** A board in this browser has no connection to lose. */
@@ -152,8 +157,20 @@ const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures
  * it a link anyone can open with no account (ShareByLink): the board goes to the cloud as that link's text, this page
  * goes on as one of the link's (`onLinked`, LinkBoard), and what this browser kept of it goes, since the link has it.
  */
-function LocalBoard({ storage, onLinked }: { storage: string; onLinked: (live: LiveText) => void }) {
-  const [state, setState] = useState<State>(() => kept(storage) ?? { items: [], settings: DEFAULTS });
+function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () => State; onLinked: (live: LiveText) => void }) {
+  const [state, setState] = useState<State>(() => {
+    const was = kept(storage);
+    if (was || !first) return was ?? { items: [], settings: DEFAULTS };
+    // Nothing kept for it yet, and it starts as something (Welcome): kept at once, so it moves into the person's file
+    // as it is when they sign in, though they never touched it.
+    const drawn = first();
+    try {
+      localStorage.setItem(storage, JSON.stringify(drawn));
+    } catch {
+      // This browser's storage is full: the board goes on in this page.
+    }
+    return drawn;
+  });
   const memory = useRef(new Map<string, string>());
   const [sharing, setSharing] = useState(false);
   const [send] = useState<Send>(() => {
@@ -302,8 +319,8 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
   );
 }
 
-/** `link`: the board is shared by a link; `sharing`: one just made on this page. */
-type Shown = { worker?: LiveWorker; local?: string; link?: LiveText; sharing?: boolean; problem?: string; moveIn?: string[] };
+/** `link`: the board is shared by a link; `sharing`: one just made on this page. `welcome`: the board in this browser is Home's Welcome file, which starts as the Welcome board (welcome.ts). */
+type Shown = { worker?: LiveWorker; local?: string; welcome?: boolean; link?: LiveText; sharing?: boolean; problem?: string; moveIn?: string[] };
 
 function Page() {
   const [shown, setShown] = useState<Shown>();
@@ -311,7 +328,7 @@ function Page() {
   if (!shown) return <Opening />;
   if (shown.worker) return <LiveBoard worker={shown.worker} moveIn={shown.moveIn ?? []} />;
   if (shown.link) return <LinkBoard live={shown.link} sharing={shown.sharing} />;
-  if (shown.local) return <LocalBoard key={shown.local} storage={shown.local} onLinked={(link) => setShown({ link, sharing: true })} />;
+  if (shown.local) return <LocalBoard key={shown.local} storage={shown.local} first={shown.welcome ? welcome : undefined} onLinked={(link) => setShown({ link, sharing: true })} />;
   return (
     <>
       <div className="alone" role="alert">
@@ -339,7 +356,7 @@ async function start(): Promise<Shown> {
     const file = await alto.liveFile();
     // A file on this device has no LiveWorker behind it yet: its board stays in this browser until it does. Signed in
     // too, while no host can take it.
-    if (file && !file.actor) return { local: localKey(file.id) };
+    if (file && !file.actor) return { local: localKey(file.id), welcome: file.id === WELCOME_FILE };
     id = file?.actor ?? (await alto.files.open({ kind: "Canvas" }))?.ids[0];
     if (file) moveIn.push(localKey(file.id));
   } catch (e) {

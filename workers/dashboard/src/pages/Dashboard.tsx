@@ -12,7 +12,8 @@ import {
   type AppsItem,
 } from "../components/HomeSheets";
 import { ViewRows } from "../components/HeaderMenus";
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
+import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
+import { FileWidgets, type FileWidget, type WidgetState } from "../components/FileWidgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { SelectBar } from "../components/SelectBar";
@@ -20,12 +21,12 @@ import { choosesAll, useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
-import { getTabInfo, openTab, useTabInfoVersion, useTabs } from "../lib/tabs";
-import { STARTER, downloadApp, getApp, getHomeLayout, listApps, onAppsChanged, setHomeHidden, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
+import { closeTab, getTabInfo, getTabs, openTab, setStartPath, useTabInfoVersion, useTabs } from "../lib/tabs";
+import { PIN, STARTER, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { useForkFlow } from "../components/ForkFlow";
 import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { STARTERS } from "../lib/public-apps";
+import { BROWSE_ENTRY, CANVAS_ENTRY, STARTERS } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { BROWSE_APP_DID, isFilesApp } from "../lib/files-app";
 import { CloudError, useAccount, type CloudTrashed } from "../lib/cloud";
@@ -35,15 +36,21 @@ import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
 import type { TrashEntry } from "../lib/backend";
 import {
+  fileLocation,
   homeFiles,
+  hostLabel,
+  installRef,
   listAllLiveWorkers,
+  loadAllFiles,
   newFile,
   findOpen,
   openHomeFile,
   trashFiles,
+  type HomeFile,
+  type HostFolder,
   type HostName,
 } from "../lib/files";
-import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
+import { findOrCreateLiveFile, hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
@@ -72,6 +79,7 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 const DOCK_MAX = 7;
 /**
  * What the dock starts with, in this order: the App Store, and two of the store's apps, Browse and Alto examples.
+ * Browse is for everyone, signed in or not (lib/public-apps.ts BROWSE_ENTRY); the other two are the store's members'.
  * Trash is after them, always: at the dock's end, past a line, and no drag moves it (it is not in the layout): the
  * dock is the one place it is, never among the library's icons. Agents starts among Home's. Developer and Settings
  * have no icon on Home, in any view: Developer is Create's and Quick Open's, Settings is in the account's menu.
@@ -159,6 +167,12 @@ export function Dashboard() {
   const [trashElsewhere, setTrashElsewhere] = useState<CloudTrashed[]>([]);
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
+  /** The files and folders on Home (lib/apps.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
+  const [pins, setPins] = useState<HomePin[]>([]);
+  const [folders, setFolders] = useState<HostFolder[]>([]);
+  /** What each file shown as a widget has to say under its frame (components/FileWidgets.tsx): shown, or can't be. */
+  const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
+  const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   /** Apps being removed (lib/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
   const { removing, failure: removeFailure } = useRemovals();
@@ -211,6 +225,10 @@ export function Dashboard() {
     if (wantsStore) navigate(`/apps/${STORE_ID}`, { replace: true });
   }, [wantsStore]);
   const account = useAccount().status;
+  // A signed-out Home starts with Welcome, a Canvas board that says what Alto is: once (lib/apps.ts welcomeHome).
+  useEffect(() => {
+    if (account === "signed-out" || account === "unavailable") void welcomeHome(CANVAS_ENTRY.id).catch(() => {});
+  }, [account]);
   const homeRef = useRef<HTMLDivElement>(null);
   // The apps with a tab open, by their keys: each has a dot under it in the dock.
   const tabs = useTabs();
@@ -221,10 +239,11 @@ export function Dashboard() {
   useEffect(() => {
     let stale = false;
     const refresh = () =>
-      void Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers(), getHomeLayout()]).then(
-        ([list, all, hide, home]) => {
+      void Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers(), getHomeLayout(), getHomePins()]).then(
+        ([list, all, hide, home, pinned]) => {
           if (stale) return;
           setSaved(home);
+          setPins(pinned);
           setApps(new Map(list.map((a) => [a.id, a])));
           setLiveFiles(all);
           setHidden(hide);
@@ -285,6 +304,7 @@ export function Dashboard() {
         setTrashElsewhere(m.trashElsewhere);
         setOthers(m.others);
         setNamed(m.named);
+        setFolders(m.folders);
       }, () => {});
     };
     refresh();
@@ -352,6 +372,7 @@ export function Dashboard() {
       const entry = notHere.get(id);
       if (entry) openTab((last = await openStoreApp(entry)));
       else if (appOf(id)) openTab((last = await openApp(appOf(id)!.id)));
+      else if (pinOf(id)) openTab((last = await pinTab(pinOf(id)!)));
     }
     if (last) open(last);
     else icons.get(ids[0]!)?.open();
@@ -444,6 +465,86 @@ export function Dashboard() {
     notHere.set(STARTER + e.id, e);
     icons.set(STARTER + e.id, { key: STARTER + e.id, name: e.name, icon: e.icon, appKey: e.id, description: e.description, open: () => openFromStore(e) });
   }
+  // Files and folders on Home (Browse's Add to Home; lib/apps.ts HomePin), each an icon as an app's: a file's is its
+  // app's under the file's name, a folder's is a folder. Shown as a widget (its menu's View as), one says more: where a
+  // file is and when it was opened, or what a folder holds (HomeSheets.tsx AppGrid).
+  const pinOf = (key: string) => (key.startsWith(PIN) ? pins.find((p) => p.key === key) : undefined);
+  const isPinned = (pin: HomePin) => (f: HomeFile) => f.key === pin.id || f.liveFile?.id === pin.id;
+  /**
+   * The tab a file or a folder on Home opens. A file's is its own, in its app; Welcome isn't made until its first open,
+   * which adds Canvas as Canvas's own first open does, and Canvas draws the board (apps/canvas/src/welcome.ts). A
+   * folder's is Browse's, which starts in the folder its address names (apps/browse/src/main.tsx startPlace): one
+   * open already starts over there.
+   */
+  async function pinTab(pin: HomePin): Promise<string> {
+    if (pin.kind === "folder") {
+      const id = await openApp((await appFor(BROWSE_ENTRY)).id);
+      if (getTabs().includes(id)) closeTab(id);
+      setStartPath(id, `/?host=${encodeURIComponent(pin.host ?? "")}&folder=${encodeURIComponent(pin.id)}`);
+      return id;
+    }
+    const f = await pinnedFile(pin);
+    return f ? openHomeFile(f) : (await welcomeFile(pin)).id;
+  }
+  /** One of the store's apps everyone gets (lib/public-apps.ts): its copy here, or added as its first open adds it. */
+  const appFor = async (entry: { id: string }) => homeApps.find((a) => a.bundleId === entry.id) ?? (await storeApp(catalogEntry(entry)!));
+  /** The file a pin stands for, among the person's files as Home has them, or as their hosts list them now. None: it is gone, or it is Welcome before its first open. */
+  const pinnedFile = async (pin: HomePin) => files.find(isPinned(pin)) ?? (await loadAllFiles()).find(isPinned(pin));
+  /** Welcome's file, made when it isn't yet: only Welcome is on Home before its file is. Any other pin whose file is gone says so. */
+  async function welcomeFile(pin: HomePin): Promise<LiveFile> {
+    if (pin.id !== WELCOME_FILE) throw new Error(`${pin.name} is gone. Its menu takes it off Home.`);
+    return findOrCreateLiveFile(await appFor(CANVAS_ENTRY), (all) => all.find((g) => g.id === WELCOME_FILE), { id: WELCOME_FILE, from: "new", title: pin.name });
+  }
+  /**
+   * What a file runs as when Home shows it itself, as a widget (components/FileWidgets.tsx): its app here, and this
+   * device's live file for it. One never opened here runs on a live file of the frame's own, kept nowhere, so showing
+   * a file doesn't open it (it isn't in Recents), as a file another app shows doesn't (lib/sandbox.ts embedShell).
+   */
+  async function pinShown(pin: HomePin): Promise<{ appId: string; liveFile: LiveFile }> {
+    const f = await pinnedFile(pin);
+    if (!f) {
+      const liveFile = await welcomeFile(pin);
+      return { appId: liveFile.app, liveFile };
+    }
+    const app = f.install ? await installRef(f.install) : f.app;
+    return { appId: app.id, liveFile: f.liveFile ?? { id: crypto.randomUUID(), app: app.id, did: app.bundleId, kind: "cloud", actor: f.liveWorker!, from: "file", createdAt: Date.now() } };
+  }
+  const openPin = (pin: HomePin) => void pinTab(pin).then(goFromHere(), fail);
+  for (const pin of pins) {
+    if (pin.kind === "folder") {
+      const inside = [
+        ...folders.filter((d) => d.host === pin.host && d.parent === pin.id).map((d) => ({ key: d.id, name: d.name, appKey: d.id, folder: true as const })),
+        ...files.filter((f) => f.host === pin.host && f.folder === pin.id).map((f) => ({ key: f.key, name: f.title, icon: f.app.icon, appKey: f.app.key, file: true as const })),
+      ];
+      icons.set(pin.key, {
+        key: pin.key,
+        name: folders.find((d) => d.host === pin.host && d.id === pin.id)?.name ?? pin.name,
+        appKey: pin.key,
+        folder: true,
+        running: false,
+        description: `Folder · ${hostLabel(pin.host ?? "")}`,
+        open: () => openPin(pin),
+        // As many as its card has room for: five down, and from medium up two across.
+        ...(pin.view && { widget: { size: pin.view, rows: inside.slice(0, pin.view === "small" ? 5 : pin.view === "medium" ? 10 : 24) } }),
+      });
+      continue;
+    }
+    const f = files.find(isPinned(pin));
+    // Its app: the file's, or before the file is made (Welcome) the one here or the store's entry, for its icon and name.
+    const app = f?.app ?? homeApps.find((a) => a.bundleId === pin.app) ?? starters().find((e) => e.id === pin.app);
+    const what = app ? `${app.name} file` : "File";
+    icons.set(pin.key, {
+      key: pin.key,
+      name: f?.title ?? pin.name,
+      icon: app?.icon,
+      appKey: pin.app ?? pin.key,
+      file: true,
+      running: !!f?.liveFile && tabs.includes(f.liveFile.id),
+      description: f ? `${what} · ${fileLocation(f)}` : what,
+      open: () => openPin(pin),
+      ...(pin.view && { widget: { size: pin.view, state: widgetStates[pin.key] } }),
+    });
+  }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds. A Files app
   // being removed isn't here (homeApps): the store's stands in, and its add waits until that removal is done
   // (apps.ts appToInstallOver), never reaching the record being erased.
@@ -464,7 +565,8 @@ export function Dashboard() {
     const did = DOCKED_APPS[key];
     const here = did && shown.find((a) => a.bundleId === did);
     if (here) return here.id;
-    const entry = did && store ? catalog?.find((c) => c.id === did) : undefined;
+    // The store's entry, for its members; Browse's is everyone's (lib/public-apps.ts), signed in or not.
+    const entry = (did && store ? catalog?.find((c) => c.id === did) : undefined) ?? (did === BROWSE_ENTRY.id ? catalogEntry(BROWSE_ENTRY) : undefined);
     if (entry) {
       notHere.set(key, entry);
       icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, open: () => openFromStore(entry) });
@@ -495,7 +597,7 @@ export function Dashboard() {
   /** Keeps a layout: the shell's own icons, and apps still here, keep their places while hidden. */
   const saveLayout = (next: HomeLayout) => {
     if (view.sort === "name") next = { dock: next.dock, grid: [...own.grid.filter((k) => next.grid.includes(k)), ...next.grid.filter((k) => !own.grid.includes(k))] };
-    const home = withHidden(next, saved, (k) => SHELL_KEYS.has(k) || !apps || apps.has(k));
+    const home = withHidden(next, saved, (k) => SHELL_KEYS.has(k) || !apps || apps.has(k) || !!pinOf(k));
     setSaved((was) => ({ ...was, ...home }));
     void setHomeLayout(home).catch(fail);
   };
@@ -510,10 +612,17 @@ export function Dashboard() {
    * every.hide): the library has them, and a toast says so with the way back. Or puts them back on it.
    */
   const hideIcons = (ids: string[], hide: boolean) => {
-    const count = ids.length === 1 ? "1 app" : `${ids.length} apps`;
+    const what = ids.some((id) => pinOf(id)) ? "item" : "app";
+    const count = ids.length === 1 ? `1 ${what}` : `${ids.length} ${what}s`;
     setOff(ids, hide);
     if (hide && !showLibrary) setPicked([]);
     setAlert({ id: Date.now(), text: hide ? `${count} hidden from Home` : `${count} on Home`, ...(hide && { action: { label: "Undo", run: () => setOff(ids, false) } }) });
+  };
+  /** Takes a file or a folder off Home: it stays where it is, Browse puts it back, and so does the toast. */
+  const unpin = ({ key, ...pin }: HomePin) => {
+    setPicked((was) => was.filter((id) => id !== key));
+    void removeHomePins([key]).catch(fail);
+    setAlert({ id: Date.now(), text: `${icons.get(key)?.name ?? pin.name} removed from Home`, action: { label: "Undo", run: () => void addHomePin(pin).catch(fail) } });
   };
   // The App Store's apps, for its members (the View menu's Store): a press opens the one here, or adds it first.
   const inStore: AppsItem[] =
@@ -527,7 +636,7 @@ export function Dashboard() {
     keys.flatMap((k) => {
       if (!icons.has(k)) return [];
       const choose = pickable.current.includes(k) ? () => setPicked((was) => (was.includes(k) ? was.filter((id) => id !== k) : [...was, k])) : undefined;
-      return [{ ...icons.get(k)!, selected: selected.includes(k), running: running.has(icons.get(k)!.appKey), choose, menu: (x: number, y: number) => setMenu({ kind: "icon", key: k, x, y }) }];
+      return [{ ...icons.get(k)!, selected: selected.includes(k), running: icons.get(k)!.running ?? running.has(icons.get(k)!.appKey), choose, menu: (x: number, y: number) => setMenu({ kind: "icon", key: k, x, y }) }];
     });
   const notOnHome = [...(showLibrary ? iconsAt(tucked) : []), ...inStore];
   /** What the tips' top tip has Home put up (components/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
@@ -537,6 +646,11 @@ export function Dashboard() {
   /** How many icons the page shows, the dock's aside: with none, it says how apps get here (.home-empty). */
   const onPage = showAs === "sets" ? (showLibrary ? layout.grid.length + layout.dock.length : 0) + notOnHome.length : layout.grid.length;
 
+  // The files shown as widgets where Home's grid has them now: not in the dock or the list, which show icons.
+  const fileWidgets: FileWidget[] =
+    apps && !waiting && (showAs === "grid" || showLibrary)
+      ? pins.flatMap((pin) => (pin.kind === "file" && pin.view && layout.grid.includes(pin.key) ? [{ key: pin.key, size: pin.view, show: () => pinShown(pin) }] : []))
+      : [];
   // A drag moves an icon, or all the picked ones when it is one of them; a touch held still on an app opens its menu.
   const drag = useHomeDrag({
     layout,
@@ -570,6 +684,8 @@ export function Dashboard() {
   const menuApp = menuKey ? appOf(menuKey) : undefined;
   /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the App Store, Agents, Trash) are not. */
   const menuIsApp = !!menuApp || (!!menuKey && notHere.has(menuKey));
+  /** The file or folder it is, when it is one put on Home (lib/apps.ts HomePin). */
+  const menuPin = menuKey ? pinOf(menuKey) : undefined;
   const menuSeveral = !!menuKey && selected.length > 1 && selected.includes(menuKey);
   const menuOff = !!menuKey && off.includes(menuKey);
   const menuInDock = !!menuKey && layout.dock.includes(menuKey);
@@ -665,6 +781,8 @@ export function Dashboard() {
           </div>
         )}
       </SkeletonReveal>
+      {/* The files shown as widgets, themselves: each frame over its widget's card (components/FileWidgets.tsx). */}
+      <FileWidgets widgets={fileWidgets} paused={dragging || !!dragged} onState={onWidgetState} />
       {/* Only with no icon on the page, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets
           here, what makes one, and the library, which has the dock's and what was taken off Home. It says an app file
           can be dropped here: the tips' Drop an app file points at it, so it is there for that tip too. */}
@@ -762,7 +880,25 @@ export function Dashboard() {
           first (appHere). Trash only opens. */}
       {menuKey && menuIcon && !menuSeveral && (
         <Menu label={menuIcon.name} x={menu!.x} y={menu!.y} onClose={closeMenu}>
-          <MenuItem icon="arrow-up-right-01" onClick={menuIcon.open}>Open</MenuItem>
+          {/* A file or a folder on Home: how it shows among the icons, as a phone's home screen has a widget's sizes
+              across its menu's top. The dock holds icons only. */}
+          {menuPin && !menuInDock && !menuOff && (
+            <>
+              <MenuChoices
+                label="Show as"
+                value={menuPin.view ?? "icon"}
+                options={[
+                  { value: "icon", label: "Icon", icon: "grid-view" },
+                  { value: "small", label: "Small widget", icon: "square" },
+                  { value: "medium", label: "Medium widget", icon: "rectangular" },
+                  { value: "large", label: "Large widget", icon: "layout-bottom" },
+                ]}
+                onChange={(view) => void setHomePinView(menuPin.key, view === "icon" ? undefined : view).catch(fail)}
+              />
+              <MenuSeparator />
+            </>
+          )}
+          <MenuItem icon="arrow-up-right-01" onClick={menuIcon.open}>{menuPin?.kind === "folder" ? "Open in Browse" : "Open"}</MenuItem>
           {menuApp && <MenuItem icon="add-01" onClick={() => void makeNew(menuApp.id).catch(fail)}>New file</MenuItem>}
           {menuKey !== "trash" && (
             <>
@@ -772,7 +908,7 @@ export function Dashboard() {
                 <MenuItem icon="pin" onClick={() => dockIcons([menuKey], !menuInDock)}>{menuInDock ? "Remove from Dock" : "Add to Dock"}</MenuItem>
               )}
               {/* One Home starts with keeps nothing: off Home it is removed, which is its Remove below. */}
-              {!TUCKED.has(menuKey) && (menuOff || !menuKey.startsWith(STARTER)) && (
+              {!TUCKED.has(menuKey) && (menuOff || (!menuKey.startsWith(STARTER) && !menuPin)) && (
                 <MenuItem icon={menuOff ? "view" : "view-off"} onClick={() => hideIcons([menuKey], !menuOff)}>{menuOff ? "Add to Home" : "Hide from Home"}</MenuItem>
               )}
               {pickable.current.includes(menuKey) && (
@@ -792,6 +928,15 @@ export function Dashboard() {
                   </MenuItem>
                   <MenuItem icon="git-fork" onClick={() => void appHere(menuKey).then((a) => fork.start(a)).catch(fail)}>
                     Fork…
+                  </MenuItem>
+                </>
+              )}
+              {/* A file or a folder keeps nothing here: off Home it is where it was, and Browse puts it back. */}
+              {menuPin && !menuOff && (
+                <>
+                  <MenuSeparator />
+                  <MenuItem icon="remove-circle" danger onClick={() => unpin(menuPin)}>
+                    {menuPin.view ? "Remove widget" : "Remove from Home"}
                   </MenuItem>
                 </>
               )}

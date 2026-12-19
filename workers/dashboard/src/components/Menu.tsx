@@ -152,6 +152,36 @@ export function MenuItem({
 }
 
 /**
+ * A row of choices across a menu's top, each an icon with its name for a tip, as a phone's home screen has a widget's
+ * sizes: the one in effect is filled. A pick closes the menu.
+ */
+export function MenuChoices<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; icon: IconName }[]; onChange: (value: T) => void }) {
+  const dismiss = useContext(DismissMenu);
+  return (
+    <div className="menu-choices" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          className="menu-choice"
+          role="menuitemradio"
+          aria-checked={value === o.value}
+          aria-label={o.label}
+          title={o.label}
+          tabIndex={-1}
+          onClick={() => {
+            dismiss();
+            onChange(o.value);
+          }}
+        >
+          <Icon name={o.icon} size={18} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
  * A row that opens a menu of its own beside the menu it is in (on the other side where there's no room, or under
  * the row where neither has any): on a press,
  * a hover, Enter or the right arrow. The left arrow or Escape goes back to the row; a pick in it closes both, unless

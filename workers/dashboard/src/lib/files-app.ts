@@ -7,7 +7,7 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { listApps, type AppSummary } from "./apps";
+import { addHomePin, listApps, type AppSummary } from "./apps";
 import { forkPlan } from "./file-fork";
 import { forkFile } from "./fork";
 import { callByDid } from "./backend";
@@ -86,8 +86,8 @@ function owned(f: HomeFile, what: string): string {
 }
 
 /**
- * alto.files.rename / move / delete / share / fork / trash / restore / purge, and folders (mkdir, folder, rmdir), for the
- * Files app only. A file is named by the key alto.files.all() gave it. Throws a CloudError the app shows.
+ * alto.files.rename / move / delete / share / fork / trash / restore / purge / addToHome, and folders (mkdir, folder,
+ * rmdir), for the Files app only. A file is named by the key alto.files.all() gave it. Throws a CloudError the app shows.
  * `own`: any other app, on one of its own files (src/lib/sandbox.ts gives its key): rename, move, delete and share alone.
  */
 export async function filesChange(self: string, msg: Record<string, unknown>, ops: FilesOps, own = false): Promise<Record<string, unknown>> {
@@ -133,6 +133,19 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
           : { op, id: msg.id },
     );
     return r.folder ? { folder: { ...r.folder, host: CLOUD } } : {};
+  }
+  if (op === "home") {
+    // Add to Home: an icon there for a file (by its key) or a folder (by its host and id), which opens it (apps.ts
+    // HomePin). Home keeps its name and where it is, nothing of what is in it. `added`: false when it was there already.
+    if (typeof msg.id === "string") {
+      const host = str(msg.host) ?? CLOUD;
+      const folder = (await loadFileTree()).folders.find((d) => d.host === host && d.id === msg.id);
+      if (!folder) throw new CloudError("no-folder", "That folder is gone.");
+      return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name }) };
+    }
+    const f = (await loadAllFiles()).find((x) => x.key === msg.key && x.app.bundleId !== self);
+    if (!f) throw gone();
+    return { added: await addHomePin({ kind: "file", id: f.key, name: f.title, app: f.app.bundleId }) };
   }
   if (op === "new") {
     // The shell's New dialog, at the Files app's host and folder; the user picks the app. Opens it in that app.

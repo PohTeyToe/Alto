@@ -31,6 +31,7 @@ import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, holdBuild, updateNow } from "./updates";
+import { PRODUCT_NAME } from "../name";
 import { appVisible } from "./pwa";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "./permissions";
@@ -678,6 +679,35 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
       return frameIn(box, target, embed, on, { liveFile });
     },
     report: (text) => pushLog(app.id, { level: "error", text, time: Date.now() }),
+  };
+}
+
+/**
+ * A file on Home, itself (a file shown as a widget, components/FileWidgets.tsx): the file in its own app, in a frame of
+ * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
+ * to a host, and without the clipboard. Home is Alto's own page, so it asks the file's app nothing: alto.embeddableFiles
+ * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame
+ * alone, kept nowhere, so showing a file doesn't open it. Answers what takes the frame away.
+ */
+export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void }): Promise<() => void> {
+  const target = await appForLaunch(appId);
+  if (!target) {
+    on.fail("Its app is gone.");
+    return () => {};
+  }
+  const grants = await grantsOf(target.bundleId);
+  const frame = document.createElement("iframe");
+  frame.referrerPolicy = "no-referrer";
+  frame.title = liveFile.title ?? target.name;
+  // Nothing in it takes focus or a press: Home's own widget under it opens the file.
+  frame.tabIndex = -1;
+  frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
+  box.append(frame);
+  const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
+  const stop = launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { liveFile, embed, persist: false });
+  return () => {
+    stop();
+    frame.remove();
   };
 }
 
