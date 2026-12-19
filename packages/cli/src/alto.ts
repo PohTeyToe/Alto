@@ -1,14 +1,19 @@
 /**
  * `alto`: the Alto CLI's front door (README.md). The commands every app shares are the CLI's own; an app's
- * commands go by the app's command name: `alto board …` is the Board's, its built-in module (cli.ts, the Board CLI's
- * commands as they were), which the `board` shim also runs (setup.ts); `alto <command> …` of a file attached here on
- * MCP calls its tools (surface.ts, mcp-app.ts).
+ * commands go by the app's command name: `alto board …` is the Board's tools over MCP through your workspace
+ * (board-app.ts), and what isn't a tool yet runs in its built-in module (cli.ts, the Board CLI's commands as they were),
+ * which the `board` shim also runs (setup.ts); `alto <command> …` of a file attached here on MCP calls its tools
+ * (surface.ts, mcp-app.ts).
  *
  * The first command on a machine that ran the Board CLI copies its config folder (setup.ts migrateConfig).
  */
 import { Usage, flag, has, parseArgs } from "./args.ts";
-import { SignedOut } from "./auth.ts";
+import { SignedOut, bearer } from "./auth.ts";
+import { agentAt } from "./client.ts";
+import { boards, type BoardEntry } from "./config.ts";
+import { personalInbox } from "./inbox.ts";
 import { main as board } from "./cli.ts";
+import { boardCommand } from "./board-app.ts";
 import { runMcp } from "./mcp-app.ts";
 import { ITEM_ID, dismiss, inboxOf, inboxText } from "./agent-inbox.ts";
 import { attached } from "./boards.ts";
@@ -60,17 +65,24 @@ export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Cl
                                   The first time, it installs the Alto plugin in Claude Code for every session, and
                                   a board command (when the name is free).
   alto files [--json]             The files attached here that aren't boards (alto board boards lists those).
+  alto headers <name> [--board <PREFIX>]
+                                  The headers that sign a program on this machine in to that file's MCP server, as
+                                  one JSON object (harness-launcher's headersCommand). board: your workspace, or
+                                  the board --board names.
   alto inbox [--json]             What waits on this agent on its boards, each with the command that handles it.
   alto dismiss <item> '<why>'     An item that needs nothing: closed, and its owner sees why.
   … --re <item>                   On any command: the write handles that item (the board marks it handled).
   alto detach <name>              Let a file go (a board: alto board detach <PREFIX>).
   alto <name> [--help]            The tools of the file attached as <name>, with their arguments.
-  alto <name> <tool> --<arg> <value> … [--json]
-                                  Call one: a number, a boolean or JSON where its schema says so, else the text.
+  alto <name> <tool words> [<args>] [--<arg> <value>] … [--json]
+                                  Call one (step.done is alto <name> step done): positionals and flags from its
+                                  schema, --<arg>-file <path|-> for any text. <tool> --help describes one.
   alto setup [--no-plugin] [--no-shim]
                                   Install the Alto plugin in Claude Code and the board command again.
-  alto board <command> …          The Board's commands (alto board help lists them). board <command> runs the same
-                                  where setup added it.
+  alto board [<tool> …]           The Board's tools, on every board your workspace links: a task key names its board
+                                  (alto board show AUI-12), --board <PREFIX> names one, tasks lists them all.
+                                  alto board help lists the commands that aren't tools yet too (stream, hook,
+                                  session, thread, reply, …). board <command> runs the same where setup added it.
   alto login [<url>] | logout [<url>] | whoami [<url>]
                                   Sign in with a file's host (without a URL: each attached board's). Without a URL,
                                   logout and whoami cover every app sign-in kept here; alto host logout ends the
@@ -149,8 +161,9 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
     if (command === "drive") return await driveCommand(rest, io);
     if (command === "session") return await sessionCommand(rest, io);
     if (DEV_COMMANDS.has(command)) return await runDevTool(argv, io);
-    if (APPS.has(command)) return await board(rest, io);
+    if (APPS.has(command)) return await boardCommand(rest, io);
     if (command === "files") return listFiles(rest, io);
+    if (command === "headers") return await headersCommand(rest, io);
     if (command === "inbox") {
       const { found, more } = await inboxOf(attached());
       io.out(rest.includes("--json") ? JSON.stringify({ items: found.map(({ board, item }) => ({ board: board.prefix, ...item })), more }) : inboxText(found, more));
@@ -206,7 +219,7 @@ async function afterAttach(code: number, io: Out, command = "attach"): Promise<n
 }
 
 /** Names the CLI keeps for itself: never a file's command. */
-const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS, "host", "hosts", "drive", "session", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair"]);
+const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS, "host", "hosts", "drive", "session", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair", "headers"]);
 
 /**
  * `alto attach <url>` for a file that isn't a board: its surface (GET <file>/agent), kept in files.json by its
@@ -257,6 +270,31 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
   };
   saveFiles({ ...all, [command]: entry });
   io.out(`Attached it as ${command}. Its tools: alto ${command} --help`);
+  return 0;
+}
+
+/**
+ * `alto headers <name>`: what signs another program here in to a file's MCP server (its app token, and this agent under
+ * the host's sign-in agent where it has one), as one JSON object. `board`: the workspace, or `--board <PREFIX>`'s board.
+ */
+async function headersCommand(argv: string[], io: Out): Promise<number> {
+  const parsed = parseArgs(argv);
+  const name = parsed._[0];
+  if (!name) throw new Usage("Usage: alto headers <name> [--board <PREFIX>] (alto files lists the names; board: your boards).");
+  let entry: BoardEntry | undefined;
+  if (APPS.has(name)) {
+    const named = flag(parsed, "board");
+    entry = named ? boards()[named.toUpperCase()] : personalInbox();
+    if (!entry) throw new Usage(named ? `No board ${named} is attached here (alto board boards lists them).` : "No workspace of yours is attached here: alto board workspace attach attaches it, or --board names a board.");
+  } else {
+    const file = files()[name];
+    if (!file) throw new Usage(`Nothing is attached here as ${name} (alto files lists them).`);
+    entry = { url: file.url, name };
+  }
+  // A harness names its agent (BOARD_AGENT) on its own connection; on a host whose sign-in is an agent's, under it.
+  const agent = process.env.ALTO_AGENT ?? process.env.BOARD_AGENT;
+  const there = agent ? agentAt(entry, agent) : undefined;
+  io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}`, ...(there && there !== agent && { "x-board-agent": there }) }));
   return 0;
 }
 

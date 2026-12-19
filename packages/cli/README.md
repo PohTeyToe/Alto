@@ -5,7 +5,7 @@ Claude Code, Codex and Antigravity's CLI (`alto agent [--claude | --codex | --an
 `alto board antigravity`). Only Claude Code gets the plugin, so only it gets permission prompts on the Board and the
 inbox check before a session stops.
 
-Its Board module's commands are `alto board <command>`, and the `board` shim runs the same (below, "The Board
+Its Board commands are `alto board <command>`: the Board's tools over MCP (below, "Other apps"), and the Board module for what isn't a tool yet; the `board` shim runs the same (below, "The Board
 module"). The commands every app shares (sign-in, attach, the
 stream, the hooks, pairing, presence, names, updates) are `alto <command>`, and each runs in the Board module, since
 the Board is the one app with events and hooks here (`src/edition.ts` says which CLI the code runs in).
@@ -51,8 +51,22 @@ on the Board CLI until they come to alto.
 ## Other apps
 
 `alto attach <url>` reads the file's `GET <file>/agent`. A board goes to the Board module. A file whose app serves
-MCP runs as its app's name (`--as` picks another): `alto harvest --help` lists its tools, `alto harvest <tool>
---<arg> <value>` calls one (`src/surface.ts`, `src/mcp-app.ts`). `alto files` lists them.
+MCP runs as its app's name (`--as` picks another): `alto harvest` lists its tools, `alto harvest <tool> --help`
+describes one, `alto harvest <tool> …` calls one, with toolport's CLI over its schema: dotted names as words
+(`step.done` is `step done`), positionals from `_meta["toolport/args"]`, `--<arg>-file <path|->` for any text, `--json`
+(`src/surface.ts`, `src/mcp-app.ts`). `alto files` lists them. `alto headers <name>` prints what signs another program
+in to one (harness-launcher's `headersCommand`).
+
+A command can span several files of one app: a root file whose MCP server lists the others with a tool marked
+`_meta["alto/files"]` (its value is the flag that names one). A tool goes to the file that flag names, to the root
+when only the root has it, by `_meta["alto/routeBy"]` (the file whose name prefixes that argument: `AUI-12` is AUI),
+to every file by `_meta["alto/across"]` (`merge`, `lines`, or `first` until one answers), else to the only one. A result
+with a file's bytes (an embedded resource) is written to disk (`--out`, `--force`), never printed.
+
+`alto board` is the Board's tools this way: your workspace (attached by `alto board workspace attach`, or found by
+`alto attach`) at `<workspace>/mcp`, and each board it links at `<board>/mcp`; with no workspace, the boards attached
+here (`src/board-app.ts`). A command that isn't a tool yet, and every command while the boards serve no MCP, runs in the
+Board module as before.
 
 ## Your files
 
