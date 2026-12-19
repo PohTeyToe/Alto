@@ -26,9 +26,9 @@ import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
 import { followLanesWith } from "./client.ts";
 import { followOverMcp } from "./lane-mcp.ts";
 
-// The boards' and the workspace's events lanes over their MCP servers (lane-mcp.ts), where they serve them; GET events
-// elsewhere. ALTO_MCP_LANES=0: GET events everywhere, as before.
-if (process.env.ALTO_MCP_LANES !== "0") followLanesWith(followOverMcp);
+// The boards' and the workspace's events lanes over their MCP servers (lane-mcp.ts), where they serve them; as before
+// elsewhere.
+followLanesWith(followOverMcp);
 
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
 

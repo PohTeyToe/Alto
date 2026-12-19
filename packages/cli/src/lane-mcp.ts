@@ -11,8 +11,10 @@
  *      as its GET events stream was (the Board's presence and the workspace's listeners count them).
  *   2. Once every one is active, it reads the lane from the position with the server's `events` tool (with `open` when
  *      the stream asks for what waits): the start, then those rows, as GET events' start and replay (at most REPLAY_MAX).
- *   3. Then each row the subscriptions bring after the last one read, in the lane's order (a row is one event of one
- *      type, so rows of two types come on two streams: each is held HOLD_MS and they go out by seq).
+ *   3. Then each row the subscriptions bring that the read didn't, in the lane's order where they can say it. A row is
+ *      one event of one type, so rows of two types come on two streams with no order between them: each is held
+ *      HOLD_MS and they go out by seq, and one that comes later than that still goes out, after the later rows. None
+ *      is dropped, and none goes out twice.
  * Any subscription ending ends the connection (the server restarted, a redaction): the stream reads on from its last seq
  * on a new one, as when GET events ends. A server without them answers "unserved" first, and the connection reads GET
  * events (client.ts); it is asked again after UNSERVED_MS.
@@ -45,8 +47,11 @@ class LaneError extends Error {}
 /** A subscription the server refused (an MCP error, or an HTTP one but 5xx and 429): not a failure of the network. */
 class Refusal extends LaneError {}
 
-/** Per server (its MCP URL and who calls): its event types, or that it serves none, and until when that holds. */
-const known = new Map<string, { types?: string[]; until: number }>();
+/**
+ * Per server (its MCP URL and who calls): its tools by name (each one's arguments), its lane's event types where it
+ * streams the lane (none: it doesn't), and until when that holds. None at all: it serves no MCP.
+ */
+const known = new Map<string, { tools?: Map<string, Record<string, unknown>>; types?: string[]; until: number }>();
 const keyOf = (client: BoardClient) => JSON.stringify([client.entry.url, client.constructor.name, client.identity.agent ?? null]);
 
 let nextId = 1;
@@ -114,18 +119,27 @@ async function call(client: BoardClient, method: string, params: Record<string, 
   throw new LaneError(`${method}: no answer`);
 }
 
-/** The lane's event types this server streams, or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
-async function typesOf(client: BoardClient, signal: AbortSignal): Promise<string[] | undefined> {
+/** What a server serves: its tools and lane event types (served), kept a while; undefined when it serves no MCP. */
+async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ tools: Map<string, Record<string, unknown>>; types?: string[] } | undefined> {
   const key = keyOf(client);
   const kept = known.get(key);
-  if (kept && kept.until > Date.now()) return kept.types;
-  const save = (types: string[] | undefined) => (known.set(key, { ...(types && { types }), until: Date.now() + (types ? TYPES_KEPT_MS : UNSERVED_MS) }), types);
+  if (kept && kept.until > Date.now()) return kept.tools && { tools: kept.tools, ...(kept.types && { types: kept.types }) };
   // Both lists at once: a stream's start waits for them.
-  const [tools, events] = await Promise.all([listed(client, "tools/list", "tools", signal), listed(client, "events/list", "events", signal)]);
-  if (!tools?.some((t) => t.name === "events" && (t.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties?.open)) return save(undefined);
-  const types = (events ?? []).filter((e) => typeof e.name === "string" && e.name !== OWNER_WORDS && Array.isArray(e.delivery) && e.delivery.includes("push")).map((e) => e.name as string);
-  return save(types.length ? types : undefined);
+  const [listedTools, events] = await Promise.all([listed(client, "tools/list", "tools", signal), listed(client, "events/list", "events", signal)]);
+  if (!listedTools) {
+    known.set(key, { until: Date.now() + UNSERVED_MS });
+    return undefined;
+  }
+  const tools = new Map(listedTools.filter((t) => typeof t.name === "string").map((t) => [t.name as string, ((t.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties ?? {})]));
+  // The lane over MCP needs the `events` tool's `open` (what waits, as GET events gives it) beside the events.
+  const names = (events ?? []).filter((e) => typeof e.name === "string" && e.name !== OWNER_WORDS && Array.isArray(e.delivery) && e.delivery.includes("push")).map((e) => e.name as string);
+  const types = tools.get("events")?.open && names.length ? names : undefined;
+  known.set(key, { tools, ...(types && { types }), until: Date.now() + (types ? TYPES_KEPT_MS : UNSERVED_MS) });
+  return { tools, ...(types && { types }) };
 }
+
+/** The lane's event types this server streams, or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
+const typesOf = async (client: BoardClient, signal: AbortSignal) => (await servedBy(client, signal))?.types;
 
 /** Every page of a list (`tools/list`, `events/list`): its items, or undefined when the server doesn't serve it. */
 async function listed(client: BoardClient, method: string, key: string, signal: AbortSignal): Promise<Record<string, unknown>[] | undefined> {
@@ -167,20 +181,24 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
   const connection = new AbortController();
   const stop = () => connection.abort();
   signal.addEventListener("abort", stop, { once: true });
-  // Rows the subscriptions brought: held until the read from the position is handed over, then by seq.
+  // Rows the subscriptions brought: held until the read from the position is handed over, then by seq. The streams of
+  // two types share no order, so a row may come after a later one of another type went out: it goes out then, late,
+  // never dropped. Each row goes out once (`sent`), and none at or before the position (`floor`).
   let held: BoardEvent[] = [];
   let caughtUp = false;
-  let last = -1;
+  let floor = Infinity;
+  const sent = new Set<number>();
   let timer: NodeJS.Timeout | undefined;
+  const send = (row: BoardEvent) => {
+    if (row.seq <= floor || sent.has(row.seq)) return;
+    sent.add(row.seq);
+    handlers.onEvent(row);
+  };
   const release = () => {
     timer = undefined;
     const rows = held.sort((a, b) => a.seq - b.seq);
     held = [];
-    for (const row of rows) {
-      if (row.seq <= last) continue;
-      last = row.seq;
-      handlers.onEvent(row);
-    }
+    for (const row of rows) send(row);
   };
   const arrived = (row: BoardEvent) => {
     if (typeof row?.seq !== "number") return;
@@ -245,19 +263,17 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
     const first = await read(client, from, open, connection.signal);
     const start: LaneStart = { seq: first.seq, head: first.head, ...(first.open?.length && { open: first.open, ...(first.more !== undefined && { more: first.more }) }) };
     handlers.onStart?.(start);
-    last = first.seq;
+    floor = first.seq;
     let page = first;
     let replayed = 0;
     for (;;) {
       for (const row of page.events) {
         if (replayed >= REPLAY_MAX) break;
         replayed++;
-        if (row.seq <= last) continue;
-        last = row.seq;
-        handlers.onEvent(row);
+        send(row);
       }
       if (page.events.length < PAGE || replayed >= REPLAY_MAX || connection.signal.aborted) break;
-      page = await read(client, last, false, connection.signal);
+      page = await read(client, page.events.at(-1)!.seq, false, connection.signal);
     }
     caughtUp = true;
     release();
