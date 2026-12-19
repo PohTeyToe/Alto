@@ -17,6 +17,9 @@ look. Its modules without one (`alto-ui/live`'s `useCanWrite`, `keys`, `clipboar
 When a kit component doesn't fit somewhere, Alto's shell included, change the component (an option, a module of its
 own the shell can load, as `alto-ui/kit/toasts` is); never copy its look.
 
+When a style should match another one, add your selector to that rule's selector list rather than copying its lines,
+and keep only what differs in a rule of its own.
+
 ## The page
 
 - **Ground.** The page is `--ground`. What the app is about stands on it: a canvas that fills the window, or one column up

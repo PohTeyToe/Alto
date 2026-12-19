@@ -326,15 +326,9 @@ body {
     padding: 0 10px 0 8px;
   }
 }
-.view-sets .bar-button[aria-pressed="true"] {
-  background: var(--kit-tint);
-  color: var(--kit-on-tint);
-}
+/* On: the light bulb's look (below), and the picture in the button's ink. */
 .view-sets .bar-button[aria-pressed="true"] svg {
   color: inherit;
-}
-.view-sets .bar-button[aria-pressed="true"]:is(:hover, :focus-visible) {
-  background: var(--kit-tint-2);
 }
 /* Words in a bar's button, as aiellie.apps' bar has them (packages/ui/src/kit/kit.css .pill.is-words): Alto's name by
    its mark, Create, the person's name. A long one is cut short. A phone's bars keep the pictures alone. */
@@ -1661,12 +1655,15 @@ select:disabled {
     animation: none !important;
   }
 }
-/* The header's light bulb (components/HeaderMenus.tsx), lit: the kit's blue of a control that is on (kit.css .ib[aria-pressed]). */
-.float-bar button.icon-button[aria-pressed="true"]:not(:disabled) {
+/* The header's light bulb (components/HeaderMenus.tsx), lit, and Home's sets that are on (Library, Store): the kit's blue
+   of a control that is on (kit.css .ib[aria-pressed]). */
+.float-bar button.icon-button[aria-pressed="true"]:not(:disabled),
+.view-sets .bar-button[aria-pressed="true"] {
   background: var(--kit-tint);
   color: var(--kit-on-tint);
 }
-.float-bar button.icon-button[aria-pressed="true"]:is(:hover, :focus-visible):not(:disabled) {
+.float-bar button.icon-button[aria-pressed="true"]:is(:hover, :focus-visible):not(:disabled),
+.view-sets .bar-button[aria-pressed="true"]:is(:hover, :focus-visible) {
   background: var(--kit-tint-2);
   color: var(--kit-on-tint);
 }

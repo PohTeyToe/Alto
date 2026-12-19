@@ -402,7 +402,7 @@ export function Dashboard() {
   // the store's, which the first click adds.
   const filesApp = [...(apps?.values() ?? [])].find((a) => isFilesApp(a.bundleId));
   // The store's catalog, for the icons Home has of the store's while there is no copy here (Files, and the dock's Browse
-  // and Alto examples), and for the header's Store tab.
+  // and Alto examples), and for the header's Store button.
   // The set Home shows (the header's buttons: Library, Store), which takes it over while there is one: the store's only
   // for its members.
   const sets = view.sets.filter((set) => set !== "store" || store);
@@ -412,7 +412,7 @@ export function Dashboard() {
   useEffect(() => {
     if (!store) return;
     let stale = false;
-    // One that can't be read is a store with nothing in it: its tab stops waiting for it.
+    // One that can't be read is a store with nothing in it: the Store button's page stops waiting for it.
     void loadCatalog().then((list) => !stale && setCatalog(list), () => !stale && setCatalog((was) => was ?? []));
     return () => {
       stale = true;
@@ -498,7 +498,7 @@ export function Dashboard() {
     if (hide && !showLibrary) setPicked([]);
     setAlert({ id: Date.now(), text: hide ? `${count} hidden from Home` : `${count} on Home`, ...(hide && { action: { label: "Undo", run: () => setOff(ids, false) } }) });
   };
-  // The App Store's apps, for its members (the header's Store tab): a press opens the one here, or adds it first.
+  // The App Store's apps, for its members (the header's Store button): a press opens the one here, or adds it first.
   const inStore: AppsItem[] =
     showStore && catalog
       ? storeList(catalog, apps?.values() ?? [], "", true)
@@ -515,7 +515,7 @@ export function Dashboard() {
   const notOnHome = [...(showLibrary ? iconsAt(tucked) : []), ...inStore];
   /** What the tips' top tip has Home put up (components/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
   const [tipShows, setTipShows] = useState<TipShows>();
-  /** What the page shows is still being read: the apps here, or on the Store tab the store's. Its skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
+  /** What the page shows is still being read: the apps here, or with the Store button on the store's. Its skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
   const waiting = (!apps || (showStore && !catalog)) && !error;
   /** How many icons the page shows, the dock's aside: with none, it says how apps get here (.home-empty). */
   const onPage = showAs === "sets" ? (showLibrary ? layout.grid.length + layout.dock.length : 0) + notOnHome.length : layout.grid.length;
