@@ -152,7 +152,7 @@ const CanvasHost = resource((file: CanvasFile) => {
         if (typeof item === "string") throw new StatewireReject(item, { code: "bad-item" });
         // One already there answers as added: a retry, or an undo done again, adds nothing.
         if (there.has(item.id)) continue;
-        if (item.kind === "image" && !pictures.has(item.image)) throw new StatewireReject("That picture's data isn't on the board. Send it first, with image.", { code: "no-image" });
+        if (item.kind === "image" && !pictures.has(item.image)) throw new StatewireReject("That picture isn't on the board. An image item can only show a picture a person has already put there.", { code: "no-image" });
         item.z ??= ++top;
         points += pointsOf(item);
         fresh.push(item);
@@ -226,16 +226,7 @@ const CanvasHost = resource((file: CanvasFile) => {
         parameters: { type: "object", properties: { items: { type: "array", items: ITEM } }, required: ["items"] },
         execute: async ({ items }, { caller }) => {
           const named = (Array.isArray(items) ? items : []).map((item) => ({ ...(item as object), id: (item as { id?: string } | null)?.id ?? crypto.randomUUID() }));
-          // The page sends a picture's data (the image command) before its item; an agent has no image tool, so the page's
-          // "Send it first" is no help to it.
-          await commands
-            .as(caller)
-            .add(named as Item[])
-            .catch((e: unknown) => {
-              // A refused command comes back as a StatewireSendError, its code on failure.
-              if ((e as { failure?: { code?: string } } | null)?.failure?.code !== "no-image") throw e;
-              throw new StatewireReject("That picture isn't on the board. An image item can only show a picture a person has already put there.", { code: "no-image" });
-            });
+          await commands.as(caller).add(named as Item[]);
           return { ids: named.map((i) => i.id) };
         },
       }),
