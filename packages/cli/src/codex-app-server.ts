@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex-app-server.ts at 1d0da674e0f01cc47ed74350980991944ec050ae: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-app-server.ts at 3343376a0a0935624e9d2ba9f5f9b8b48c83d2f5: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A client of `codex app-server` over its WebSocket (JSON-RPC 2.0 without the "jsonrpc" field, one message per frame),
  * the protocol Codex's own TUI speaks to it with `--remote`. Board uses it for one thing: to put the board's events into

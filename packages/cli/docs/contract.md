@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at 1d0da674e0f01cc47ed74350980991944ec050ae: change it there, then pnpm -C packages/cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at 3343376a0a0935624e9d2ba9f5f9b8b48c83d2f5: change it there, then pnpm -C packages/cli sync:board. -->
 # What the `board` CLI needs from a board actor
 
 It is the one contract for both CLIs that run this code: the Board CLI, and the Alto CLI's Board module (`alto board …`), a copy of `src/` that assistant-ui/alto takes with its `pnpm sync:board` (`src/edition.ts` says where the two differ). The board app (`apps/board`, its routes listed in `src/actor/handler.ts`) serves this; `board dev-server` runs that same engine on this machine, and the CLI's tests run against it. The shapes are the `board` protocol's (`packages/board-engine/src/nomos/packages/domain/src/protocol/board.ts`, the one copy; the Docs app's build writes its page, `apps/docs/scripts/protocol-page.mjs`): `DocumentResponse`, `BoardDocument`, `Task`, `LogEntry`, `Command`, `CommandResult`, `Refusal`, `Event`, `Presence`, `Conversation`.
@@ -72,9 +72,9 @@ One actor of class `Workspace` per person (an older one of class `Inbox` is the 
 
 | Route | Answer |
 |---|---|
-| `GET info` | `{ kind: "workspace", protocol, boards, head, unplaced, writeFirst }` |
-| `GET boards` | `{ boards }`: `{ prefix, name, url, actor?, linkedAt }` each, in the order linked |
-| `POST commands` with `{ command, args }` | `{ board?, changed }`: `workspace.link { prefix, url, actor?, name? }` (a taken prefix: 409; `name` only kept for a reader that can't reach the board, which shows its own), `workspace.unlink { prefix }`; each idempotent |
+| `GET info` | `{ kind: "workspace", protocol, boards, head, unplaced, writeFirst }`: `boards` as `GET boards` has them |
+| `GET boards` | `{ boards }`: `{ prefix, url, actor?, name?, linkedAt }` each, in the order linked. `name` is only a fallback: the board's name as its owner's page or CLI last saw it (they send it on `workspace.link` where it differs), absent on a link none has seen; a reader that can reach the board shows the board's own |
+| `POST commands` with `{ command, args }` | `{ board?, changed }`: `workspace.link { prefix, url, actor?, name? }` (a taken prefix: 409; `name`: the board's name as the caller sees it, kept as the fallback above), `workspace.unlink { prefix }`; each idempotent |
 | `GET me` | its owner's own settings: `{ github?, agentName? }` (`github` absent until given, null once cleared; `agentName`, what they call their own agent, absent until named) |
 | `PUT me` with `{ github?, agentName? }` | the settings as they are now: each field given replaces its own (null or empty clears it), one not given stays; neither given: 400. `agentName` at most 40 characters |
 | `GET export` | its move to another host (apps/board/src/actor/workspace-move.ts): `{ kind: "workspace-export", version, tables: [{ name, sql?, columns, rows, hash }], files: [{ blob, size, type }], head, moved? }`, each table counted and hashed now. `GET export/table/<name>?after=<rowid>&limit=` `{ table, columns, rows: [[rowid, …cells]], next? }`; `GET export/files[?hash=1]` `{ files }` (`sha256` each with `hash=1`); `GET export/file/<blob>` the bytes. `board workspace export` reads them |

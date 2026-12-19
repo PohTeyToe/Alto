@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 1d0da674e0f01cc47ed74350980991944ec050ae: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 3343376a0a0935624e9d2ba9f5f9b8b48c83d2f5: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -835,14 +835,17 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     throw error;
   });
   // Each board by its own name now (a rename anywhere shows), read from the board where it is attached here; the
-  // link's kept name, else its prefix, where it can't be read.
+  // link's kept name, else its prefix, where it can't be read. A name read that the link lacks goes to it.
   const attachedHere = boards();
   const named = await Promise.all(
     info.boards.map(async (b) => {
       const here = attachedHere[b.prefix];
       if (!here || !sameBoardUrl(here.url, b.url)) return b;
       const name = (await new BoardClient(here, identityOf()).document().catch(() => undefined))?.board?.name;
-      return name ? { ...b, name } : b;
+      if (!name) return b;
+      // The link keeps it, for what can't read the board (Alto's Open sheet, the workspace's title()).
+      if (name !== b.name) await client.workspaceCommand("workspace.link", { prefix: b.prefix, url: b.url, ...(b.actor && { actor: b.actor }), name }).catch(() => {});
+      return { ...b, name };
     }),
   );
   const shown = { ...info, boards: named };
