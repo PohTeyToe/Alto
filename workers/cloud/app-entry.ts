@@ -6,7 +6,7 @@ import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { labelForId, parseDid } from "../dashboard/src/lib/swbn/identity";
 import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
-import { DBAT_TOKEN_TYPES, dbatVerifyingKey, verifyDbatToken } from "./dbat";
+import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./dbat";
 import { type Deployed } from "./deploy";
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, SHELL_CALL_HEADER } from "../dashboard/src/lib/cloud-headers";
@@ -24,7 +24,7 @@ import { ROOT, baseName, fileAt } from "./drive";
 import { parseGitAddress } from "../dashboard/src/lib/address";
 import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./signed-url";
 import { withoutCookies } from "./cookies";
-import { FILE_TOKEN_TYPE, TOKEN_ISSUERS, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./token";
+import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./token";
 import { NO_STORE, fail, json } from "./answers";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
@@ -122,9 +122,9 @@ function carriesPlatformElsewhere(request: Request, url: URL, issuers: ReadonlyS
   return false;
 }
 
-/** Whose JWTs are the platform's (isPlatformJwt): app tokens' issuers, this deployment's origins, and accounts. */
+/** Whose JWTs are the platform's (isPlatformJwt): app tokens' issuer, this deployment's origins, and accounts. */
 function platformIssuers(env: Env): ReadonlySet<string> {
-  return new Set([...TOKEN_ISSUERS, ...shellOrigins(env), ...(env.AUI_ISSUER ? [env.AUI_ISSUER] : [])].map((i) => i.replace(/\/+$/, "")));
+  return new Set([TOKEN_ISSUER, ...shellOrigins(env), ...(env.AUI_ISSUER ? [env.AUI_ISSUER] : [])].map((i) => i.replace(/\/+$/, "")));
 }
 
 /** Headers from the frame that reach app code: appHeaders, without the token's proof or the subprotocols that carry either. */
@@ -158,7 +158,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (!token) return signedOut();
     // An app's own DBAT token (workers/cloud/dbat.ts), from the app's origin: its call never passed through the shell.
     // Else the app token the shell adds to what an app sends through it, from the shell's origin (or a CLI's).
-    const direct = DBAT_TOKEN_TYPES.includes(peekTokenType(token) ?? "");
+    const direct = peekTokenType(token) === DBAT_TOKEN_TYPE;
     let claims: { sub: string; aud: string; lbl: string; name?: string; img?: string; via?: "cli"; cnf?: { jkt: string } };
     if (direct) {
       try {

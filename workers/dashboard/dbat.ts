@@ -22,7 +22,7 @@ import { fetchCimd } from "./src/lib/cimd";
 import { CLICK_ARMING_SCRIPT } from "./src/lib/click-arming";
 import { isChain, parseDid, provesOrigin } from "./src/lib/swbn/identity";
 import { loopback, webOrigin } from "./src/lib/web-origin";
-import { BROKER_RENEW_MS, parseBrokerCookie, parseRefreshCookie, isSidTag, type MintResult, type Requester } from "../cloud/dbat-record";
+import { BROKER_RENEW_MS, parseBrokerCookie, parseRefreshCookie, sidTag, type MintResult, type Requester } from "../cloud/dbat-record";
 
 export const BROKER_COOKIE = "__Host-dbat_session";
 export const REFRESH_COOKIE = "__Host-dbat_refresh";
@@ -104,7 +104,7 @@ export async function syncBrokerCookie(request: Request, session: DbatSession | 
     if (held) await cloud.dbatClose(value!).catch(() => {});
     return [brokerCookie("", 0)];
   }
-  if (held && (await isSidTag(held.tag, session.sid)) && Date.now() - held.iat * 1000 < BROKER_RENEW_MS) {
+  if (held && held.tag === (await sidTag(session.sid)) && Date.now() - held.iat * 1000 < BROKER_RENEW_MS) {
     // The sign-in proved live by this visit: brokers in other sites' shells go on (workers/cloud/dbat-sessions.ts).
     await cloud.dbatSeen?.(session.accessToken, session.sid, members).catch(() => {});
     return [];
