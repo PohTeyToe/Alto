@@ -21,7 +21,8 @@
  * its hooks in `plugin/hooks/codex-hooks.json`), and `antigravity-plugin/` is Antigravity's. Every hook runs
  * `alto hook <Event> --harness <harness>` through the plugin's `run.sh`, so what a hook does changes with this package
  * and the hooks themselves never do: Codex asks a person to trust each hook (its hash), and setup trusts them once
- * (codex.ts installCodex), as Codex's /hooks would.
+ * (codex.ts installCodex), as Codex's /hooks would, and only from this package: Codex holding an `alto` marketplace
+ * from another source is refused, with the command that removes it.
  *
  * Before any of it, the first alto command on a machine that ran the Board CLI copies its config folder (migrateConfig).
  * The first after the Alto rename moves its folder from ~/.config/appos to ~/.config/alto, a link staying at the old path.
@@ -410,7 +411,7 @@ export async function setup(options: { plugin?: boolean; shim?: boolean } = {}):
 export async function setupHarness(harness: "codex" | "antigravity", options: { codexHome?: string } = {}): Promise<{ notes: string[] }> {
   const notes: string[] = [];
   if (harness === "codex") {
-    const done = await installCodex({ root: CLI_DIR, plugin: "alto@alto", ...(options.codexHome && { home: options.codexHome }), note: (line) => notes.push(line) });
+    const done = await installCodex({ root: CLI_DIR, plugin: "alto@alto", ...(options.codexHome && { home: options.codexHome }) });
     notes.push(`The Alto plugin is in Codex (${done.codexHome}), on, its ${done.trusted.length} hooks trusted: ${done.trusted.join(", ")}. Codex sessions follow your boards from their start.`);
     return { notes };
   }

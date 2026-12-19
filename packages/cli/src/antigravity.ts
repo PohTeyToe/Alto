@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 38d5f5249d466ad29c9cec8ad75fdf50d4ba2934: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 096fafad77d368aef617322780de712da79dd6e6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Antigravity (Google's agent IDE and its CLI, `agy`) on the board (AUI-668). Checked against Antigravity CLI 1.5.24
  * with a stand-in model (docs/antigravity-integration.md). Three pieces, as for Codex:
@@ -18,7 +18,7 @@
  *
  * The agent registers with harness "antigravity".
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { executable, onPath, run } from "./proc.ts";
@@ -139,12 +139,15 @@ async function installedPlugin(bin: string, env: NodeJS.ProcessEnv, name = ANTIG
 }
 
 type AntigravityInstall = { bin: string; path?: string; version?: string };
+/** A plugin's files that say what its hooks run. */
+const HOOK_FILES = ["hooks.json", "run.sh"];
 
 /**
  * `board install antigravity`: the board plugin in Antigravity, on. `agy plugin install <folder>` copies the plugin into
  * `~/.gemini/config/plugins/board` (shared by the Antigravity app, IDE and CLI), so it runs again after a `git pull`;
- * `agy plugin enable` turns it on in case it was off; `agy plugin list` must then list it enabled. `plugin`: the
- * plugin's name in `root`'s plugin.json (the board's, `board`; the Alto CLI's, `alto`).
+ * `agy plugin enable` turns it on in case it was off; `agy plugin list` must then list it enabled, its hooks the ones in
+ * `root` (Antigravity asks no one to trust a hook: a plugin of that name from elsewhere whose hooks differ is turned off
+ * and refused). `plugin`: the plugin's name in `root`'s plugin.json (the board's, `board`; the Alto CLI's, `alto`).
  */
 export async function installAntigravity(options: { env?: NodeJS.ProcessEnv; root?: string; plugin?: string } = {}): Promise<AntigravityInstall> {
   const name = options.plugin ?? ANTIGRAVITY_PLUGIN;
@@ -158,5 +161,10 @@ export async function installAntigravity(options: { env?: NodeJS.ProcessEnv; roo
   const plugin = await installedPlugin(bin, env, name);
   if (!plugin) throw new AntigravityError(`agy plugin list doesn't list the ${name} plugin after installing it.`);
   if (plugin.enabled === false) throw new AntigravityError(`The ${name} plugin is installed in Antigravity but off: agy plugin enable ${name}.`);
+  const theirs = HOOK_FILES.filter((f) => existsSync(join(root, f))).find((f) => !plugin.path || !existsSync(join(plugin.path, f)) || readFileSync(join(plugin.path, f), "utf8") !== readFileSync(join(root, f), "utf8"));
+  if (theirs) {
+    await run(bin, ["plugin", "disable", name], env);
+    throw new AntigravityError(`Antigravity's ${name} plugin${plugin.path ? ` (${plugin.path})` : ""} isn't the one in ${root}: its ${theirs} differs, so it is off now. Remove it (agy plugin uninstall ${name}), then run this again.`);
+  }
   return { bin, ...(plugin.path && { path: plugin.path }), ...(plugin.version && { version: plugin.version }) };
 }

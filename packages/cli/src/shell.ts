@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/shell.ts at 38d5f5249d466ad29c9cec8ad75fdf50d4ba2934: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/shell.ts at 096fafad77d368aef617322780de712da79dd6e6: change it there, then pnpm -C packages/cli sync:board.
 /** Shell words, as a POSIX shell reads them back. No Node imports: a page's code may use it too. */
 
 /** A word bare when it is plain, else single-quoted. */

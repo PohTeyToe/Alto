@@ -1,11 +1,14 @@
-// A copy of assistant-ui/board packages/cli/src/codex.ts at 38d5f5249d466ad29c9cec8ad75fdf50d4ba2934: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex.ts at 096fafad77d368aef617322780de712da79dd6e6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board install codex`: the board plugin in Codex, on and with its hooks trusted, in one command that needs no screen.
  * Codex runs a plugin's hooks only once a person trusts them, and the only place to do that is `/hooks` in its TUI, so a
  * harness that drives Codex headless (`codex app-server`) never ran them. This does what `/hooks` does:
  *
  * 1. `codex plugin marketplace add <checkout>` and `codex plugin add board@agentbase`: the marketplace, and the plugin
- *    copied into Codex's cache and turned on. Again on a later run, so the cache takes a `git pull`'s new hooks.
+ *    copied into Codex's cache and turned on. Again on a later run, so the cache takes a `git pull`'s new hooks. Trust
+ *    only follows a marketplace this call added from `root`: one of the same name Codex has from another source (another
+ *    checkout, GitHub, anything) is refused, with the command that removes it, and nothing is trusted. Its hooks are
+ *    code nobody here looked at, and Codex's own per-hook trust is what would catch them.
  * 2. `codex app-server` (JSON-RPC over stdio: initialize, initialized, hooks/list) lists the plugin's hooks with their
  *    hashes, and `config.toml` in Codex's home gets `[hooks.state."<key>"] trusted_hash` for each (./codex-toml.ts).
  * 3. A second app-server lists them again: every one must say `trusted`. One that Codex can't read the file for puts
@@ -116,13 +119,13 @@ function replaceFile(file: string, text: string): void {
 
 const hookName = (h: CodexHook) => h.key.split(":")[2] ?? h.key;
 
-export type CodexInstall = { codexHome: string; config: string; marketplace?: string; hooks: CodexHook[]; trusted: string[]; changed: boolean };
+export type CodexInstall = { codexHome: string; config: string; marketplace: string; hooks: CodexHook[]; trusted: string[]; changed: boolean };
 
 /**
  * `root`: the marketplace's folder (the checkout's; the Alto CLI's package); `plugin`: the plugin's id there
  * (board@agentbase; the Alto CLI's alto@alto), whose hooks are the ones trusted.
  */
-export async function installCodex(options: { home?: string; cwd?: string; env?: NodeJS.ProcessEnv; root?: string; plugin?: string; note?: (line: string) => void }): Promise<CodexInstall> {
+export async function installCodex(options: { home?: string; cwd?: string; env?: NodeJS.ProcessEnv; root?: string; plugin?: string }): Promise<CodexInstall> {
   const id = options.plugin ?? BOARD_PLUGIN;
   const env = { ...(options.env ?? process.env), ...(options.home && { CODEX_HOME: resolve(options.home) }) };
   const bin = findCodex(env);
@@ -130,13 +133,12 @@ export async function installCodex(options: { home?: string; cwd?: string; env?:
   const cwd = options.cwd ?? process.cwd();
 
   const added = await run(bin, ["plugin", "marketplace", "add", root], env);
-  let marketplace: string | undefined = root;
   if (added.code !== 0) {
-    // Added before from somewhere else (another checkout, or GitHub): the plugin is the same, so that source stays.
-    if (!/already added from a different source/i.test(added.err + added.out)) throw new CodexError(`codex plugin marketplace add ${root} failed: ${(added.err || added.out).trim()}`);
-    marketplace = undefined;
+    // Added before from somewhere else: its hooks aren't root's, and none of them is trusted for it (see above).
     const market = id.split("@")[1] ?? id;
-    options.note?.(`Codex already has the ${id === BOARD_PLUGIN ? "board's marketplace (agentbase)" : `${market} marketplace`} from another source; it stays. To use this ${id === BOARD_PLUGIN ? "checkout" : "install"}'s instead: codex plugin marketplace remove ${market}, then run this again.`);
+    if (/already added from a different source/i.test(added.err + added.out))
+      throw new CodexError(`Codex already has a marketplace named ${market} from another source, so its ${id} isn't this one's and none of its hooks is trusted. To use this one: codex plugin marketplace remove ${market}, then run this again. Or trust that one's hooks yourself in Codex's /hooks.`);
+    throw new CodexError(`codex plugin marketplace add ${root} failed: ${(added.err || added.out).trim()}`);
   }
   const plugin = await run(bin, ["plugin", "add", id], env);
   if (plugin.code !== 0) throw new CodexError(`codex plugin add ${id} failed: ${(plugin.err || plugin.out).trim()}`);
@@ -161,5 +163,5 @@ export async function installCodex(options: { home?: string; cwd?: string; env?:
   if (untrusted.length || !again.hooks.length) {
     throw new CodexError(`Codex still doesn't trust ${untrusted.length ? untrusted.map((h) => `${hookName(h)} (${h.trustStatus})`).join(", ") : `${id}'s hooks (it lists none now)`} after Board wrote ${config}. Trust them in Codex's /hooks instead.`);
   }
-  return { codexHome, config, ...(marketplace && { marketplace }), hooks: again.hooks, trusted: again.hooks.map(hookName).sort(), changed };
+  return { codexHome, config, marketplace: root, hooks: again.hooks, trusted: again.hooks.map(hookName).sort(), changed };
 }

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 38d5f5249d466ad29c9cec8ad75fdf50d4ba2934: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 096fafad77d368aef617322780de712da79dd6e6: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -2874,7 +2874,7 @@ async function installCommand(io: Out, args: Args): Promise<number> {
   if (home === true) throw new Usage("--codex-home <dir>: the Codex home the harness uses (its CODEX_HOME).");
   let result: CodexInstall;
   try {
-    result = await installCodex({ ...(home && { home }), note: (line) => io.err(line) });
+    result = await installCodex({ ...(home && { home }) });
   } catch (error) {
     if (!(error instanceof CodexError || error instanceof TomlError)) throw error;
     if (has(args, "json")) io.out(JSON.stringify({ ok: false, message: error.message }));
