@@ -1681,7 +1681,6 @@ select:disabled {
   font-size: 11px;
   line-height: 18px;
 }
-/* Ask Alto: its face, and what it asks. */
 /* Keep files on Home: a file's icon, and the widget it opens out into beside it. */
 .tip-pin {
   gap: 10px;
@@ -1730,6 +1729,7 @@ select:disabled {
   box-shadow: var(--kit-shadow-pill);
   color: var(--kit-ink-2);
 }
+/* Ask Alto: its face, and what it asks. */
 .tip-alto {
   gap: 8px;
 }
