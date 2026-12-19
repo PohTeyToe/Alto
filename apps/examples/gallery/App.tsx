@@ -2,7 +2,8 @@ import { AltoApp } from "@alto-os/host/react";
 import { Component, Fragment, lazy, memo, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Base } from "../scripts/base.ts";
 import { examples, linkHref, type Example, type HostModule, type SourceFile } from "./examples.ts";
-import { API_DOCS, CONCEPTS, DOCS, SECTIONS, type DocPage, type DocSection } from "./Docs.tsx";
+import { CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocPage, type DocSection } from "./Docs.tsx";
+import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAgenda } from "./Reference.tsx";
 import { docPathOf, pathOf, Sidebar } from "./Sidebar.tsx";
 
 // Memoized: switching tabs re-renders the page, and a hidden tab's content must not draw again for it.
@@ -33,7 +34,7 @@ const fileHref = (example: (typeof examples)[number], path: string) =>
   example.codebases.some((c) => c.files.some((f) => f.path === `app/${path}`)) ? `#/${example.slug}/app/${path}` : undefined;
 
 const firstSlugOf = (section: DocSection): string =>
-  section === "concepts" ? (CONCEPTS[0]?.slug ?? "") : section === "api" ? (API_DOCS[0]?.slug ?? "") : examples[0].slug;
+  section === "concepts" ? (CONCEPTS[0]?.slug ?? "") : section === "api" ? REFERENCE_SLUG : examples[0].slug;
 
 function docOptions(pages: readonly DocPage[], label: string) {
   const top = pages.filter((d) => !d.group);
@@ -66,11 +67,14 @@ function docOptions(pages: readonly DocPage[], label: string) {
 
 export function App() {
   const route = useRoute();
-  const doc = DOCS.find((d) => d.slug === route.slug);
+  const legacyRefSection = route.slug in REFERENCE_LEGACY_SLUGS ? REFERENCE_LEGACY_SLUGS[route.slug] : undefined;
+  const doc = legacyRefSection !== undefined ? REFERENCE_DOC : DOCS.find((d) => d.slug === route.slug);
+  const docSection = legacyRefSection !== undefined ? (route.file || legacyRefSection || undefined) : route.file;
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
   const section: DocSection = doc ? doc.section : "examples";
   const lastSlug = useRef<Partial<Record<DocSection, string>>>({});
-  lastSlug.current[section] = doc ? doc.slug : example.slug;
+  lastSlug.current[section] =
+    section === "api" ? (docSection ? `${REFERENCE_SLUG}/${docSection}` : REFERENCE_SLUG) : doc ? doc.slug : example.slug;
   const switchSection = (next: DocSection) => {
     const slug = lastSlug.current[next] ?? firstSlugOf(next);
     if (slug) location.hash = `#/${slug}`;
@@ -107,8 +111,16 @@ export function App() {
           </select>
           <select
             className="picker"
-            aria-label="Page"
-            value={doc ? doc.slug : example.slug}
+            aria-label={section === "api" ? "Section" : "Page"}
+            value={
+              section === "api"
+                ? docSection
+                  ? `${REFERENCE_SLUG}/${docSection}`
+                  : `${REFERENCE_SLUG}/${REFERENCE_OUTLINE[0].id}`
+                : doc
+                  ? doc.slug
+                  : example.slug
+            }
             onChange={(e) => (location.hash = `#/${e.target.value}`)}
           >
             {section === "examples"
@@ -123,7 +135,18 @@ export function App() {
                       ))}
                   </optgroup>
                 ))
-              : docOptions(section === "concepts" ? CONCEPTS : API_DOCS, section === "concepts" ? "Concepts" : "API Reference")}
+              : section === "api"
+                ? REFERENCE_OUTLINE.map((chapter) => (
+                    <optgroup key={chapter.id} label={chapter.title}>
+                      <option value={`${REFERENCE_SLUG}/${chapter.id}`}>{chapter.title}</option>
+                      {chapter.items.map((item) => (
+                        <option key={item.id} value={`${REFERENCE_SLUG}/${item.id}`}>
+                          {item.title}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))
+                : docOptions(CONCEPTS, "Concepts")}
           </select>
         </div>
       </header>
@@ -146,12 +169,16 @@ export function App() {
               ))}
             </select>
           </div>
-          <Sidebar key={section} section={section} current={doc ? docPathOf(doc) : pathOf(example)} />
+          {section === "api" ? (
+            <ReferenceAgenda section={docSection} />
+          ) : (
+            <Sidebar key={section} section={section} current={doc ? docPathOf(doc) : pathOf(example)} />
+          )}
         </div>
       </nav>
       {doc ? (
         <main className="content" key={doc.slug}>
-          <doc.Page section={route.file} />
+          <doc.Page section={docSection} />
         </main>
       ) : (
         <main className="content example-content" key={example.slug}>

@@ -1,30 +1,29 @@
-// Documentation pages for Concepts (gallery/docs/) and API Reference (gallery/api/), as the gallery shows them: how
-// they are found and made into HTML is doc-pages.ts, which Explore's docs use too.
+// Documentation pages for Concepts (gallery/docs/) and the single-page Specification (Reference.tsx): how Concepts
+// pages are found and made into HTML is doc-pages.ts, which Explore's docs use too.
 import { useEffect, type ComponentType } from "react";
 import { docPages, iconName, type DocAssets } from "./doc-pages.ts";
 import { examples } from "./examples.ts";
-import FileFormat, { FILE_FORMAT } from "./FileFormat.tsx";
+import { REFERENCE_SLUG, ReferencePage } from "./Reference.tsx";
 
 export type DocSection = "concepts" | "examples" | "api";
 
 export const SECTIONS: readonly { id: DocSection; label: string }[] = [
   { id: "concepts", label: "Concepts" },
   { id: "examples", label: "Examples" },
-  { id: "api", label: "API Reference" },
+  { id: "api", label: "Specification" },
 ];
 
 export interface DocPage {
   slug: string;
   title: string;
   section: "concepts" | "api";
-  /** Its folder in the sidebar ("Essays", "Frame Protocol"), or none for a top-level page. */
+  /** Its folder in the sidebar ("Essays"), or none for a top-level page. */
   group?: string;
   /** `section`: the id of the heading the route names, scrolled to. */
   Page: ComponentType<{ section?: string }>;
 }
 
 const conceptSources = import.meta.glob<string>("./docs/**/*.md", { query: "?raw", import: "default", eager: true });
-const apiSources = import.meta.glob<string>("./api/**/*.md", { query: "?raw", import: "default", eager: true });
 const diagrams = import.meta.glob<string>("./docs/*.svg", { query: "?raw", import: "default", eager: true });
 const icons = import.meta.glob<string>("./icons/apps/*", { query: "?url", import: "default", eager: true });
 
@@ -60,10 +59,14 @@ function loadMarkdownPages(sources: Record<string, string>, prefix: string, sect
 const concepts = loadMarkdownPages(conceptSources, "./docs/", "concepts");
 export const CONCEPTS: DocPage[] = [...concepts.top, ...concepts.grouped];
 
-const api = loadMarkdownPages(apiSources, "./api/", "api");
-export const API_DOCS: DocPage[] = [...api.top, { ...FILE_FORMAT, section: "api", Page: FileFormat }, ...api.grouped];
+export const REFERENCE_DOC: DocPage = {
+  slug: REFERENCE_SLUG,
+  title: "Specification",
+  section: "api",
+  Page: ReferencePage,
+};
 
-export const DOCS: DocPage[] = [...CONCEPTS, ...API_DOCS];
+export const DOCS: DocPage[] = [...CONCEPTS, REFERENCE_DOC];
 
 // A route names one page: no two docs pages, or a doc page and an example, share a slug.
 const taken = new Set<string>(examples.map((e) => e.slug));

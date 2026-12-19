@@ -1,10 +1,18 @@
-// The File format page: the specification of the file an Alto app ships as, a Web Bundle (.wbn, version b2) with an
-// integrity and a signature section. What it says is what the code does: workers/dashboard/src/lib/swbn/sections.ts
-// writes and parses it, integrity.ts signs it, range.ts reads it by range, verify.ts checks it whole.
+// The File format chapter of Reference: the specification of the file an Alto app ships as, a Web Bundle (.wbn,
+// version b2) with an integrity and a signature section. What it says is what the code does:
+// workers/dashboard/src/lib/swbn/sections.ts writes and parses it, integrity.ts signs it, range.ts reads it by range,
+// verify.ts checks it whole.
 import { useState, type ReactNode } from "react";
 
-/** The route (#/file-format) and its title, in API Reference (gallery/Docs.tsx). */
-export const FILE_FORMAT = { slug: "file-format", title: "File format" } as const;
+export const FILE_FORMAT_HEADINGS = [
+  { id: "the-envelope", title: "The envelope" },
+  { id: "the-integrity-section", title: "The integrity section" },
+  { id: "files-and-startup-layout", title: "Files & startup layout" },
+  { id: "the-signature-section", title: "The signature section" },
+  { id: "identity", title: "Identity" },
+  { id: "verification-order", title: "Verification order" },
+  { id: "delivery-and-authoring", title: "Delivery & authoring" },
+] as const;
 
 type BlockId = "header" | "table" | "primary" | "index" | "integrity" | "signature" | "responses" | "length";
 
@@ -219,18 +227,10 @@ const SAMPLE_RESPONSES = [
   { path: "/assets/lazy.wasm", tag: "range", note: "streamed in background" },
 ] as const;
 
-export default function FileFormat() {
+export function FileFormatSection() {
   return (
-    <article className="doc">
-      <h1>{FILE_FORMAT.title}</h1>
-      <blockquote>
-        <p>
-          <strong>Sources:</strong> <code>workers/dashboard/src/lib/swbn/sections.ts</code>,{" "}
-          <code>workers/dashboard/src/lib/swbn/integrity.ts</code>,{" "}
-          <code>workers/dashboard/src/lib/swbn/range.ts</code>,{" "}
-          <code>workers/dashboard/src/lib/swbn/verify.ts</code>
-        </p>
-      </blockquote>
+    <section className="ref-chapter">
+      <h2 id="file-format">File Format (.wbn)</h2>
       <p>
         An Alto app is one file: a{" "}
         <a href="https://wpack-wg.github.io/bundled-responses/draft-ietf-wpack-bundled-responses.html">Web Bundle</a>{" "}
@@ -248,7 +248,7 @@ export default function FileFormat() {
       <BundleExplorer />
       <TrustChain />
 
-      <h2>The envelope</h2>
+      <h3 id="the-envelope">The envelope</h3>
       <p>
         A <code>b2</code> Web Bundle is one CBOR array of five items: magic <code>"🌐📦"</code> (8 bytes), version{" "}
         <code>"b2\0\0"</code> (4 bytes), section table (names and byte lengths), the sections themselves, and total
@@ -271,7 +271,7 @@ export default function FileFormat() {
         (section table, signature, and total length) can only make a hash fail, never let forged bytes pass.
       </p>
 
-      <h2>The integrity section</h2>
+      <h3 id="the-integrity-section">The integrity section</h3>
       <Code>{`integrity = [
   sections:  { + tstr => bstr .size 32 }, ; SHA-256 of "index" (and "primary")
   responses: bstr                         ; 32 B SHA-256 per index entry, in order
@@ -289,7 +289,7 @@ export default function FileFormat() {
         that do not round-trip identically, ensuring the hashed bytes are the exact bytes decoded.
       </p>
 
-      <h2>Files &amp; startup layout</h2>
+      <h3 id="files-and-startup-layout">Files &amp; startup layout</h3>
       <p>
         A response is <code>[headers, body]</code>: a byte string holding a CBOR map of header names to values (both
         byte strings, including <code>:status</code>), followed by the body byte string. Response headers come solely
@@ -303,7 +303,7 @@ export default function FileFormat() {
         compressed stream.
       </p>
 
-      <h2>The signature section</h2>
+      <h3 id="the-signature-section">The signature section</h3>
       <Code>{`signature = [ + [ key: tstr, sig: bstr ] ] ; 1 to 8 pairs`}</Code>
       <p>
         <code>key</code> is a multikey (<code>z6Mk…</code> for Ed25519, the key type Alto verifies). <code>sig</code>{" "}
@@ -313,19 +313,18 @@ export default function FileFormat() {
         A signature counts only if the app's DID document currently lists that key.
       </p>
 
-      <h2>Identity</h2>
+      <h3 id="identity">Identity</h3>
       <p>
         The app's DID is <code>alto.did</code> in the manifest linked by its primary document (
         <code>&lt;link rel="manifest"&gt;</code>). The DID determines the app's sandbox origin; see{" "}
-        <a href="#/web-shim-origins">Web Sandbox Shim: Origins &amp; Endpoints</a> for how origins are derived and
-        checked.
+        <a href="#/reference/origins">Web Sandbox: Origins</a> for how origins are derived and checked.
       </p>
       <p>
         Signing a bundle without a DID writes <code>alto.did</code> into its manifest (creating one from{" "}
         <code>&lt;title&gt;</code> if absent). Signing a bundle whose manifest names a different DID is refused.
       </p>
 
-      <h2>Verification order</h2>
+      <h3 id="verification-order">Verification order</h3>
       <p>Before storing or serving a single byte, a reader verifies in order:</p>
       <ol>
         <li>Envelope prefix and section table: fixed section order, <code>responses</code> last.</li>
@@ -339,19 +338,19 @@ export default function FileFormat() {
         verify each response as it is fetched and never fall back to unchecked bytes.
       </p>
 
-      <h2>Delivery &amp; authoring</h2>
+      <h3 id="delivery-and-authoring">Delivery &amp; authoring</h3>
       <p>
         A <code>.wbn</code> works offline as a single file or online from any host supporting HTTP Range requests and{" "}
         <code>Access-Control-Allow-Origin: *</code>. Cold opens verify the head and manifest, navigate immediately, and
-        hand the live compressed <code>GET</code> stream to the Service Worker, which serves requested files as bytes
-        arrive and caches the whole bundle to EOF in the background; warm opens and updates re-read only the head and
+        let the Service Worker stream one compressed <code>GET</code> to EOF in the background—serving requested files
+        as bytes arrive and caching the full bundle for offline use; warm opens and updates re-read only the head and
         missing files. Hosts without Range support fall back to a single whole download.
       </p>
       <p>
         <code>alto pack</code> writes an unsigned bundle, <code>alto sign</code> signs it locally, and Mint signs with
         a managed key—adding or replacing signatures rewrites only the head and 8-byte length trailer.
       </p>
-    </article>
+    </section>
   );
 }
 

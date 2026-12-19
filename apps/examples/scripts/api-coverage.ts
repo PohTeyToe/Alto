@@ -1,11 +1,10 @@
-// Verifies Alto's API Reference (gallery/api/) against the codebase and reports coverage across Alto's public
-// boundaries: Frame Protocol, Web Sandbox Shim, App SDK (@alto-os/sdk), Host API (@alto-os/host), and CLI (alto).
+// Verifies Alto's Reference (gallery/api/) against the codebase and reports coverage across Alto's public
+// boundaries: Frame Protocol, Web Sandbox, App SDK (@alto-os/sdk), Host API (@alto-os/host), and CLI (alto).
 //
 // Parses the live implementation files with Vite's AST parser to extract every `alto:*` wire message and `/__alto/*`
-// reserved sandbox endpoint, checks coverage across gallery/api/01-frame-protocol/ and
-// gallery/api/02-web-sandbox-shim/, flags undocumented or stale entries, and verifies every `> **Sources:**` file
-// citation exists on disk. Alto's code outside the examples app links only to its pages and files that are there
-// (checkGalleryLinks).
+// reserved sandbox endpoint, checks coverage across gallery/api/frame-protocol.md and gallery/api/web-sandbox.md,
+// and flags undocumented or stale entries. Alto's code outside the examples app links only to its pages and files
+// that are there (checkGalleryLinks).
 //
 //   node scripts/api-coverage.ts          human-readable coverage report (exits 1 on drift in documented surfaces)
 //   node scripts/api-coverage.ts --json   machine-readable report for coding agents
@@ -128,6 +127,11 @@ function extractSandboxEndpoints(): string[] {
   return [...endpoints].sort();
 }
 
+function readMarkdownFile(file: string): { file: string; text: string }[] {
+  if (!existsSync(file)) return [];
+  return [{ file: relative(REPO_ROOT, file), text: readFileSync(file, "utf8") }];
+}
+
 function readMarkdownDir(dir: string): { file: string; text: string }[] {
   if (!existsSync(dir)) return [];
   return walkFiles(dir, /\.md$/).map((file) => ({ file: relative(REPO_ROOT, file), text: readFileSync(file, "utf8") }));
@@ -144,34 +148,27 @@ function extractBackticked(docs: { text: string }[], re: RegExp): Set<string> {
   return found;
 }
 
-function checkSourceCitations(docs: { file: string; text: string }[]): string[] {
-  const broken: string[] = [];
-  for (const { file, text } of docs) {
-    for (const line of text.split("\n")) {
-      if (!/^>\s*\*\*Sources:\*\*/.test(line)) continue;
-      for (const m of line.matchAll(/`([^`\n]+)`/g)) {
-        const cited = m[1].trim();
-        if (!existsSync(resolve(REPO_ROOT, cited))) broken.push(`${file}: missing source ${cited}`);
-      }
-    }
-  }
-  return broken;
-}
-
-
 /** Every route of the examples app (#/<slug>): a Docs page's, with its headings' ids, or an example's (no ids checked). */
 function galleryRoutes(): Map<string, Set<string> | undefined> {
   const inline = new Marked();
   const routes = new Map<string, Set<string> | undefined>();
-  for (const dir of ["gallery/docs", "gallery/api"]) {
-    const root = join(APP_ROOT, dir);
-    for (const file of walkFiles(root, /\.md$/)) {
-      const m = PAGE_FILE.exec(relative(root, file));
-      if (!m) continue;
-      // Each heading as the page renders it (gallery/Docs.tsx: its inline Markdown through marked), then its id.
-      const ids = new Set([...readFileSync(file, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((h) => headingId(inline.parseInline(h[1]) as string)));
-      routes.set(m[2], ids);
-    }
+  const docsRoot = join(APP_ROOT, "gallery/docs");
+  for (const file of walkFiles(docsRoot, /\.md$/)) {
+    const m = PAGE_FILE.exec(relative(docsRoot, file));
+    if (!m) continue;
+    // Each heading as the page renders it (gallery/Docs.tsx: its inline Markdown through marked), then its id.
+    const ids = new Set([...readFileSync(file, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((h) => headingId(inline.parseInline(h[1]) as string)));
+    routes.set(m[2], ids);
+  }
+  const refIds = new Set<string>(["file-format", "planned-surfaces"]);
+  const ff = readFileSync(join(APP_ROOT, "gallery/FileFormat.tsx"), "utf8");
+  for (const m of ff.matchAll(/<h[23]\s+id="([a-z0-9-]+)"/g)) refIds.add(m[1]);
+  for (const file of walkFiles(API_DIR, /\.md$/)) {
+    for (const h of readFileSync(file, "utf8").matchAll(/^#{2,6} (.+)$/gm)) refIds.add(headingId(inline.parseInline(h[1]) as string));
+  }
+  routes.set("reference", refIds);
+  for (const legacy of ["api-reference", "file-format", "frame-protocol-runtime", "frame-protocol-requests", "web-shim-origins", "web-shim-boot", "web-shim-maintenance"]) {
+    routes.set(legacy, refIds);
   }
   const examples = join(APP_ROOT, "examples");
   for (const area of readdirSync(examples).filter((a) => NUMBERED.test(a)))
@@ -232,9 +229,8 @@ function main() {
     return;
   }
   const asJson = process.argv.includes("--json");
-  const allApiDocs = readMarkdownDir(API_DIR);
-  const frameDocs = readMarkdownDir(join(API_DIR, "01-frame-protocol"));
-  const shimDocs = readMarkdownDir(join(API_DIR, "02-web-sandbox-shim"));
+  const frameDocs = readMarkdownFile(join(API_DIR, "frame-protocol.md"));
+  const shimDocs = readMarkdownFile(join(API_DIR, "web-sandbox.md"));
 
   const codeMessages = extractWireMessages();
   const frameMessages = extractBackticked(frameDocs, WIRE_RE);
@@ -246,7 +242,6 @@ function main() {
   const shimEndpoints = extractBackticked(shimDocs, ENDPOINT_RE);
   const endpoints = compareSet(codeEndpoints, shimEndpoints);
 
-  const brokenSources = checkSourceCitations(allApiDocs);
   const brokenLinks = checkGalleryLinks();
 
   const appSdk = countPackageExports("packages/sdk", "03-app-sdk");
@@ -258,7 +253,6 @@ function main() {
     messages.stale.length === 0 &&
     endpoints.undocumented.length === 0 &&
     endpoints.stale.length === 0 &&
-    brokenSources.length === 0 &&
     brokenLinks.length === 0;
 
   const report = {
@@ -288,7 +282,6 @@ function main() {
       hostApi,
       cli: { status: cliDocs.length ? "documented" : "planned" },
     },
-    brokenSources,
     brokenLinks,
   };
 
@@ -299,10 +292,10 @@ function main() {
   }
 
   const pct = (c: number, t: number) => (t ? `${Math.round((100 * c) / t)}%` : "100%");
-  console.log(`Frame Protocol + Web Sandbox Shim:`);
+  console.log(`Frame Protocol + Web Sandbox:`);
   console.log(`  wire messages:   ${messages.covered.length}/${messages.total} (${pct(messages.covered.length, messages.total)})`);
-  console.log(`    Frame Protocol:   ${report.surfaces.frameProtocol.messages} messages`);
-  console.log(`    Web Sandbox Shim: ${report.surfaces.webSandboxShim.messages} messages`);
+  console.log(`    Frame Protocol: ${report.surfaces.frameProtocol.messages} messages`);
+  console.log(`    Web Sandbox:    ${report.surfaces.webSandboxShim.messages} messages`);
   console.log(`  sandbox paths:   ${endpoints.covered.length}/${endpoints.total} (${pct(endpoints.covered.length, endpoints.total)})`);
   if (messages.undocumented.length) {
     console.error(`  undocumented messages:`);
@@ -311,10 +304,6 @@ function main() {
   if (messages.stale.length) console.error(`  stale messages in docs: ${messages.stale.join(", ")}`);
   if (endpoints.undocumented.length) console.error(`  undocumented endpoints: ${endpoints.undocumented.join(", ")}`);
   if (endpoints.stale.length) console.error(`  stale endpoints in docs: ${endpoints.stale.join(", ")}`);
-  if (brokenSources.length) {
-    console.error(`Broken source citations:`);
-    for (const b of brokenSources) console.error(`  - ${b}`);
-  }
   if (brokenLinks.length) {
     console.error(`Broken links into the examples app:`);
     for (const b of brokenLinks) console.error(`  - ${b}`);

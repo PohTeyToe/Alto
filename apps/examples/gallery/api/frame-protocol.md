@@ -1,23 +1,58 @@
-# Capabilities & Requests
+## Frame Protocol
 
-> **Sources:** `packages/sdk/src/index.ts`, `packages/sdk/src/language-model.ts`, `packages/host/src/embed.ts`, `workers/dashboard/src/lib/sandbox.ts`, `workers/dashboard/src/lib/sdk-requests.ts`, `workers/dashboard/src/lib/embeds.ts`
+Once an app document is running inside a host or shell frame, it communicates with its parent over `window.parent.postMessage` using `alto:*` messages. This layer is browser-agnostic and independent of how the app bundle was loaded or isolated; see [Web Sandbox](#/reference/web-sandbox) for the browser-side origin, Service Worker, and boot mechanics.
 
-Apps call host capabilities and Alto shell services over `window.parent.postMessage` using three wire patterns.
+### Session & lifecycle
 
-## Wire conventions
+The host keeps a freshly loaded frame hidden until it paints and releases any startup holds.
+
+| Message | Direction | Payload | Description |
+|---|---|---|---|
+| `alto:hello` | `app → parent` | `{ type, id: string, preflight?: boolean, acks?: boolean }` | Identifies the frame to its parent and queries the runtime context. `acks: true` signals that the app acknowledges deleted local files via `alto:removed-done`. (In web browsers, the sandbox may also send a `<head>` preflight; see [Injected agent](#/reference/injected-agent).) |
+| `alto:hello:reply` | `parent → app` | `{ type, id: string, did: string, name?: string, version: string, build?: number, grain?: LiveFile, removed?: string[], markSpace?: number, embedded?: { app: { did, name }, role?: "viewer" }, selection?: EmbeddedSelection \| null, site?: true, dbat?: BrokerInfo, preflightSkipped?: true }` | Returns app identity, host environment (`site: true` for `@alto-os/host` embeds), active live file (`grain`), deleted local files (`removed`), shell chrome inset (`markSpace`), nested embed context, and optional DBAT broker. |
+| `alto:painted` | `frame → parent` | `{ type }` | Posted once after `DOMContentLoaded` and first contentful paint. Parent reveals the frame once all holds are released (with a `1500 ms` fallback after `load`). |
+| `alto:hold` | `app → parent` | `{ type, hold: string }` | Registers a named reveal hold (`alto.delayShow()`) before the frame is shown. Capped at `5000 ms` after `load`. |
+| `alto:release` | `app → parent` | `{ type, hold: string }` | Releases a previously registered reveal hold. When the last hold clears and the page has painted, the parent reveals the frame. |
+| `alto:restart` | `app → parent` | `{ type, id: string }` | Asks the parent to reload the frame at its current path (e.g., after a `clipboard` or `local-network` permission change updates `iframe.allow`). On success the frame unloads with no reply. |
+| `alto:restart:reply` | `parent → app` | `{ type, id: string, error: "unavailable", message: string }` | Returned only when the parent cannot restart the frame (e.g., an embedded child page). |
+
+### Navigation, history & input
+
+| Message | Direction | Payload | Description |
+|---|---|---|---|
+| `alto:location` | `frame → parent` | `{ type, path: string, owned: boolean, state?: unknown, push?: boolean }` | Sent on load and on every `history.pushState`, `history.replaceState`, `popstate`, and `hashchange`. When `owned` is `true`, `pushState` is rewritten to `replaceState` so the shell owns browser history entries. |
+| `alto:own-history` | `parent → frame` | `{ type, own: boolean }` | Toggles shell-owned history mode inside the frame; triggers an immediate `alto:location` report. |
+| `alto:navigate` | `parent → frame` | `{ type, path: string, state?: unknown }` | Navigates the running app to a same-origin path (`/a?b#c`; rejects external URLs and reserved paths). Updates `history` and dispatches `popstate` (and `hashchange` if the hash changed). |
+| `alto:pinch-in` | `parent → frame` | `{ type, x: number, y: number, deltaY: number, deltaMode?: number }` | Forwards a trackpad pinch gesture captured by the parent over the iframe as a synthetic `ctrlKey` `WheelEvent` at `(x, y)` inside the app. |
+| `alto:open-external` | `app → parent` | `{ type, id: string, url: unknown }` | Requests opening an external `https:` URL off the parent's origin in a new top-level window. Handled synchronously in `sandbox-frame.ts` to preserve user activation. |
+| `alto:open-external:reply` | `parent → app` | `{ type, id: string, error?: "rate-limited" \| "bad-request", message?: string }` | Confirms the link opened or reports refusal. |
+
+### Console & telemetry
+
+| Message | Direction | Payload | Description |
+|---|---|---|---|
+| `alto:log` | `frame → parent` | `{ type, level: "log" \| "info" \| "warn" \| "error" \| "debug", text: string, time: number, path: string }` | Forwards console output, uncaught errors, resource load failures, and unhandled rejections (clipped to 4000 chars). |
+| `alto:error-report` | `frame / app → parent` | `{ type, report: { code: string, message: string, route: string } }` | Deduplicated runtime error reports (uncaught errors, rejections, `console.error`/`warn`, CSP violations, failed resources, nested embed load failures as `"embed-load-failed"`, plus manual `alto.reportError()`). Capped at 50 unique reports per page (`message` clipped to 300 chars). `@alto-os/host` forwards these to `forwardErrors` when configured. |
+| `alto:perf-report` | `frame → parent` | `{ type, report: object }` | Web Vitals and slow-spot telemetry (`slow-spots.ts`), filed by Alto's shell under the frame's app. |
+
+### Wire conventions & gating
+
+Apps call host capabilities and Alto shell services using three patterns:
 
 1. **Request / Reply (`ask`):** App posts `{ type, id, ...payload }` (optionally transferring `ArrayBuffer` or `MessagePort`). Parent responds with `{ type: "${type}:reply", id, ...result }` or `{ type: "${type}:reply", id, error: string, message?: string, ...details }`.
 2. **One-way notification (`tell`):** App or parent posts `{ type, ...payload }` with no `id` and no reply.
 3. **Streamed `MessagePort` channel (`shellPort`):** App creates a `MessageChannel`, posts `{ type }` with `[port2]`, and exchanges framed request/stream/abort messages over `port1`.
 
-### Gating & embed fallback
+Gating rules enforced by the parent:
 
 - **Manifest APIs (`alto.apis`):** Requests mapped in `API_OF` (files, install, sign-in, AI, microphone) fail immediately with `error: "not-declared"` if the app's signed manifest omits that API.
 - **User activation:** `alto:open-settings`, `alto:share-sheet`, and `alto:sign-in-redirect` require recent user activation inside the iframe (`error: "needs-user-gesture"`).
 - **Read-only embeds:** Frames embedded with `role: "viewer"` (`alto.embedFile`) reject mutating requests with `error: "read-only"`.
 - **Site embeds (`@alto-os/host`):** An embedding website answers `alto:hello`, `alto:ai`, `alto:permission`, `alto:open-settings`, `alto:voice`, `alto:log`, and `alto:error-report` (and forwards `alto:ai` / `alto:permission` upward when itself nested inside an app). Any other `alto:*` message carrying a `MessagePort` or `id` receives `error: "unavailable"` immediately so the app never waits out its timeout.
 
-## Capabilities (Alto shell & `@alto-os/host`)
+### Capabilities
+
+Handled by both Alto's shell and `@alto-os/host`.
 
 | Message | Pattern | Payload / Reply | Description |
 |---|---|---|---|
@@ -26,7 +61,9 @@ Apps call host capabilities and Alto shell services over `window.parent.postMess
 | `alto:permission` / `alto:permission:reply` | `app ↔ parent` (`ask`) | `{ cap, request?: boolean }` → `{ state: "granted" \| "denied" \| "prompt" }` | Queries or prompts for a capability (`"ai"`, `"clipboard"`, `"microphone"`, `"local-network"`, or a connection provider such as `"github"` / `"atproto"`). |
 | `alto:open-settings` / `alto:open-settings:reply` | `app ↔ parent` (`ask`) | `{}` → `{}` | Opens Alto's Settings dialog (requires user gesture; no-op reply on `@alto-os/host`). |
 
-## Backend & live files (Alto shell)
+### Backend & live files
+
+Handled by Alto's shell.
 
 | Message | Pattern | Payload / Reply | Description |
 |---|---|---|---|
@@ -40,7 +77,9 @@ Apps call host capabilities and Alto shell services over `window.parent.postMess
 | `alto:move-file` | `app ↔ shell` (`ask`) | `{}` → `{ actor?: string }` | Compatibility query returning the file's `actor` after `alto:hello` migrated a local file to a host. |
 | `alto:removed-done` | `app → shell` (`tell`) | `{ ids: string[] }` | Acknowledges that the app deleted local data for the removed file IDs reported in `alto:hello`. |
 
-## Files & storage (Alto shell)
+### Files & storage
+
+Handled by Alto's shell.
 
 | Message | Pattern | Payload / Reply | Description |
 |---|---|---|---|
@@ -56,7 +95,9 @@ Apps call host capabilities and Alto shell services over `window.parent.postMess
 | `alto:open-web` | `app ↔ shell` (`ask`) | `{}` → `{ url?: string, ... }` | Prompts the user to open the current cloud file to the open web. |
 | `alto:storage` | `app ↔ shell` (`ask`) | `{ bytes: number }` → `{ ... }` | Prompts the file's owner to grant additional blob storage quota on its host. |
 
-## Connections, sign-in & DBAT (Alto shell)
+### Connections, sign-in & DBAT
+
+Handled by Alto's shell.
 
 | Message | Pattern | Payload / Reply | Description |
 |---|---|---|---|
@@ -67,19 +108,16 @@ Apps call host capabilities and Alto shell services over `window.parent.postMess
 | `alto:dbat-build` | `app ↔ shell` (`ask`) | `{ host?: string, actor?: string, again?: boolean }` → `{ hash: string }` | Requests the current app build hash deployed on a DBAT host. |
 | `alto:dbat-connect` | `app ↔ shell` (`ask`) | `{ host?: string, actor?: string }` → `{ connected?: boolean, offline?: boolean }` | Prompts the user to connect an external host so it can issue DBAT tokens. |
 
-## Nested embeds & selection (Alto shell)
+### Embeds, shell UI & install
 
-| Message | Pattern | Payload | Description |
+Handled by Alto's shell.
+
+| Message | Pattern | Payload / Reply | Description |
 |---|---|---|---|
 | `alto:embed` | `app → shell` (`tell`) | `{ id: string, rect: DOMRect, ...target }` | Asks the shell to mount another app's page or file (`alto.embed` / `alto.embedFile`) overlaid at `rect` (one level deep). |
 | `alto:embed-end` | `app → shell` (`tell`) | `{ id: string }` | Unmounts an embedded child frame by `id`. |
 | `alto:embed-size` | `child ↔ shell ↔ parent` (`tell`) | `{ height: number }` (child → shell) / `{ id: string, height: number }` (shell → parent) | Reports an embedded page's content height (clamped `0..100000`) to its parent slot. |
 | `alto:selection` | `parent ↔ shell ↔ child` (`tell`) | `{ selection: Selection \| null }` | Syncs the active text/address selection from an embedding app down to its embedded child frames. |
-
-## Shell UI & app install (Alto shell)
-
-| Message | Pattern | Payload / Reply | Description |
-|---|---|---|---|
 | `alto:set-title` | `app ↔ shell` (`ask`) | `{ title: string }` → `{}` | Sets the current tab or file title shown by the shell. |
 | `alto:badge` | `app → shell` (`tell`) | `{ count: number }` | Updates the app's numeric badge count in the shell UI. |
 | `alto:check-update` | `app ↔ shell` (`ask`) | `{}` → `{ status: string, version?: string, build?: number, error?: string }` | Checks for and reports available app updates. |

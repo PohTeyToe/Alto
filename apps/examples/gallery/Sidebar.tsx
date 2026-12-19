@@ -1,19 +1,18 @@
-// The sidebar: the active documentation section (Concepts, Examples, or API Reference) as a file tree (@pierre/trees).
+// The sidebar: the active documentation section (Concepts or Examples) as a file tree (@pierre/trees).
 // Folders collapse; the open page is selected, and picking one opens it in the URL.
 import { FileTree, useFileTree } from "@pierre/trees/react";
 import { useEffect, useState } from "react";
-import { API_DOCS, CONCEPTS, type DocPage, type DocSection } from "./Docs.tsx";
+import { CONCEPTS, type DocPage } from "./Docs.tsx";
 import { examples, type Example } from "./examples.ts";
 
 /** An example's row in the Examples tree. */
 export const pathOf = (e: Example) => `${e.area}/${e.title}`;
-/** A doc page's row in the Concepts or API Reference tree. */
+/** A doc page's row in the Concepts tree. */
 export const docPathOf = (d: DocPage) => `${d.group ? `${d.group}/` : ""}${d.title}`;
 
-const sectionRows: Record<DocSection, { path: string; slug: string }[]> = {
+const sectionRows: Record<"concepts" | "examples", { path: string; slug: string }[]> = {
   concepts: CONCEPTS.map((d) => ({ path: docPathOf(d), slug: d.slug })),
   examples: examples.map((e) => ({ path: pathOf(e), slug: e.slug })),
-  api: API_DOCS.map((d) => ({ path: docPathOf(d), slug: d.slug })),
 };
 
 /** A row's place in its section: a folder by its first page, a page by itself. */
@@ -23,7 +22,7 @@ function order(rows: readonly { path: string }[], row: string): number {
 }
 
 /** `section`: the selected doc type; `current`: the open page's row within that section. */
-export function Sidebar({ section, current }: { section: DocSection; current: string }) {
+export function Sidebar({ section, current }: { section: "concepts" | "examples"; current: string }) {
   const rows = sectionRows[section];
   const [bySlug] = useState(() => new Map(rows.map((r) => [r.path, r.slug] as const)));
   const { model } = useFileTree({

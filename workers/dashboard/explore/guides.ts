@@ -60,13 +60,17 @@ type Page = { slug: string; category: "concepts" | "api" | "examples"; group?: s
  * the web opens a new tab, and one to anything else (a file of an example's code) is left as its words.
  */
 function pages(read: (file: string) => string): Page[] {
-  // The api pages open with a Sources line (the repository's files, for whoever checks the page against them).
-  const api = docPages(markdownIn(join(gallery, "api"), (f) => read(f).replace(/^> \*\*Sources:\*\*.*\n(?:>.*\n)*/m, "")), assets);
   const page = (category: Page["category"]) => (p: DocHtml): Page => ({ slug: p.slug, category, ...(p.group && { group: p.group }), title: p.title, html: p.html });
+  const specSource = `# Web Sandbox\n\n${read(join(gallery, "api", "web-sandbox.md"))}`;
+  const specPage: Page = {
+    slug: "spec",
+    category: "api",
+    title: "Web Sandbox",
+    html: render(specSource, new Map([["web-sandbox.md", "spec"]]), "web-sandbox.md", assets),
+  };
   const all: Page[] = [
     ...docPages(markdownIn(join(gallery, "docs"), read), assets).top.map(page("concepts")),
-    ...api.top.map(page("api")),
-    ...api.grouped.map(page("api")),
+    specPage,
     ...numbered(examples, NUMBERED).flatMap((area) => {
       const group = readme(read(join(examples, area, "README.md"))).title;
       return numbered(join(examples, area), NUMBERED)
