@@ -107,7 +107,14 @@ export async function upload(did, file, key) {
     const hash = hex((await readHead({ read })).list.hash);
     const at = Date.now();
     const proof =
-      typeof key === "object" ? key.proof : `at=${at}&sig=${crypto.sign(null, Buffer.from(partsProof(did, size, hash, at)), crypto.createPrivateKey(readFileSync(key))).toString("base64url")}`;
+      typeof key === "object"
+        ? key.proof
+        : (() => {
+            const k = crypto.createPrivateKey(readFileSync(key));
+            const payload = Buffer.from(partsProof(did, size, hash, at));
+            const sig = k.asymmetricKeyType === "ec" ? crypto.sign("sha384", payload, { key: k, dsaEncoding: "ieee-p1363" }) : crypto.sign(null, payload, k);
+            return `at=${at}&sig=${sig.toString("base64url")}`;
+          })();
     if (size <= BUNDLE_MAX_BYTES) return answer(await fetch(`${url}?${proof}`, { method: "POST", body: readFileSync(file) }));
     return await uploadParts(async (method, query, body) => answer(await fetch(`${url}/parts?${query}`, { method, body })), read, size, proof);
   } finally {

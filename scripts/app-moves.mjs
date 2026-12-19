@@ -46,7 +46,11 @@ if (command === "prove") {
     const from = oldDid(app);
     const pem = keyPem(app);
     let proof;
-    if (pem) proof = sign(null, moveStatement(from, newDid(app)), createPrivateKey(pem)).toString("base64url");
+    if (pem) {
+      const k = createPrivateKey(pem);
+      const data = moveStatement(from, newDid(app));
+      proof = (k.asymmetricKeyType === "ec" ? sign("sha384", data, { key: k, dsaEncoding: "ieee-p1363" }) : sign(null, data, k)).toString("base64url");
+    }
     else proof = await mintProof(from, newDid(app)).catch((e) => console.error(`${app}: no key here, and Mint: ${e.message}`));
     // The proof counts only if a key the old document lists signed it.
     if (!proof || !(await verifyMoveProof(from, newDid(app), proof, keysFromDidDocument(doc, from)))) {

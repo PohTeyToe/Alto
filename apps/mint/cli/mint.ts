@@ -303,9 +303,15 @@ async function main() {
       }
       if (sub === "create") {
         const signer = keyFile();
+        const isP384 = signer.asymmetricKeyType === "ec" && signer.asymmetricKeyDetails?.namedCurve === "secp384r1";
+        if (!isP384 && signer.asymmetricKeyType !== "ed25519") die(`${flags.key} isn't a P-384 or Ed25519 private key.`);
         // Proof of control: Mint's challenge for this DID and account, signed here; only the signature goes.
         const { challenge } = await call("key-challenge", { did });
-        const sig = cryptoSign(null, Buffer.from(challenge), signer).toString("base64url");
+        const sig = (
+          isP384
+            ? cryptoSign("sha384", Buffer.from(challenge), { key: signer, dsaEncoding: "ieee-p1363" })
+            : cryptoSign(null, Buffer.from(challenge), signer)
+        ).toString("base64url");
         const answer = await call("key-create", { did, challenge, sig });
         return out(answer, () => {
           say(`Mint made a key for ${did}: ${answer.key}`);

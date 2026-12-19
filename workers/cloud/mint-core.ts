@@ -2,7 +2,7 @@
 // workers/cloud/mint.ts is the Durable Object that keeps a store.
 //
 // One app is one identity from its first deploy to production: did:web:<Mint's host>:mint:<store>:<app>. Mint holds
-// the app's Ed25519 signing key (made inside its Durable Object, never sent anywhere) and serves its DID document, so
+// the app's P-384 signing key (made inside its Durable Object, never sent anywhere) and serves its DID document, so
 // the author never handles a key. Every deploy is the same app at another build:
 //
 //   deploy    the author's .wbn (signed or not: only its contents count) with its manifest
@@ -17,7 +17,7 @@
 //   relist    the catalog and the feed offer it again, at production as it is then.
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
-import { toMultikey } from "../dashboard/src/lib/swbn/keys";
+import { toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
 import { platformFields, UPDATES_TYPE, withPlatformFields } from "../dashboard/src/lib/swbn/platform-key.ts";
@@ -105,14 +105,24 @@ export function parseMintPath(pathname: string): { store: string; app?: string; 
   return { store: m[1]!, ...(m[2] ? { app: m[2] } : {}), file: m[3]! };
 }
 
-/** The DID document: the one key Mint holds for the app, and its production feed. */
-export function didDocument(did: string, publicRaw: Uint8Array, feed: string) {
-  const vm = `${did}#mint`;
+/** The DID document: the signing key(s) Mint holds for the app, and its production feed. */
+export function didDocument(did: string, input: PublicKey | PublicKey[] | Uint8Array, feed: string) {
+  const keys: PublicKey[] = Array.isArray(input)
+    ? input
+    : input instanceof Uint8Array
+      ? [{ type: input.length === 49 ? "p384" : "ed25519", raw: input }]
+      : [input];
+  const verificationMethod = keys.map((k, i) => ({
+    id: i === 0 ? `${did}#mint` : `${did}#mint-${i}`,
+    type: "Multikey",
+    controller: did,
+    publicKeyMultibase: toMultikey(k),
+  }));
   return {
     "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
     id: did,
-    verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: toMultikey({ type: "ed25519", raw: publicRaw }) }],
-    assertionMethod: [vm],
+    verificationMethod,
+    assertionMethod: verificationMethod.map((m) => m.id),
     service: [{ id: `${did}#updates`, type: UPDATES_TYPE, serviceEndpoint: feed }],
   };
 }

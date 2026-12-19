@@ -1,10 +1,11 @@
-// Local signing for apps made on this device. Each app gets its own Ed25519
+// Local signing for apps made on this device. Each app gets its own ECDSA P-384
 // key, generated with WebCrypto and stored non-extractable in IndexedDB. The
 // app's identity is that key's did:key, so re-signing with the same key
 // keeps its origin and its data.
 import { KEYS, committed, req, store } from "./db";
 import { didKeyFor } from "./swbn/identity";
 import { signBundle, webCryptoSigner, type Signer } from "./swbn/integrity";
+import { compressP384 } from "./swbn/keys";
 import { MAX_BUILD } from "./swbn/release";
 
 interface StoredKey {
@@ -15,11 +16,11 @@ interface StoredKey {
   build?: number;
 }
 
-/** Makes a new signing key. Returns its did:key. */
+/** Makes a new P-384 signing key. Returns its did:key (z82L…). */
 export async function createSigningKey(): Promise<string> {
-  const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"])) as CryptoKeyPair;
-  const publicRaw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
-  const did = didKeyFor(publicRaw);
+  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-384" }, false, ["sign", "verify"])) as CryptoKeyPair;
+  const publicRaw = compressP384(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)));
+  const did = didKeyFor({ type: "p384", raw: publicRaw });
   const record: StoredKey = { did, privateKey: pair.privateKey, publicRaw };
   await committed((await store("readwrite", KEYS)).put(record));
   return did;

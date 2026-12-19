@@ -1,7 +1,7 @@
 // Signing and reading signed Alto bundles (sections.ts has the format, AUI-846): a .wbn whose signature section
 // signs its build hash. Verification uses only WebCrypto, so the sandbox runs it in the browser.
 import { equal, hex, sha512 } from "./digest.ts";
-import { formatKey, parseMultikey, toMultikey, type PublicKey } from "./keys.ts";
+import { compressP384, formatKey, parseMultikey, toMultikey, verifySignature, type PublicKey } from "./keys.ts";
 import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, SIGNED_LINES, signedText, withSignatures, writeAppBundle, type AppBundleHead, type DecodedResponse, type Exchange } from "./sections.ts";
 import { sha256Sync } from "./sha256.ts";
 import { bootManifestInfo, findManifestAt, liveHtml, type ManifestJson } from "./boot-manifest.ts";
@@ -111,19 +111,14 @@ export function innerBundle(bytes: Uint8Array): Uint8Array {
   return isSigned(bytes) ? withSignatures(bytes, []) : bytes;
 }
 
-/** Whether `signature` is `key`'s Ed25519 signature over `data`. */
-export async function verifyOne(key: PublicKey, signature: Uint8Array, data: Uint8Array): Promise<boolean> {
-  try {
-    const k = await crypto.subtle.importKey("raw", key.raw as BufferSource, { name: "Ed25519" }, false, ["verify"]);
-    return await crypto.subtle.verify({ name: "Ed25519" }, k, signature as BufferSource, data as BufferSource);
-  } catch {
-    return false;
-  }
+/** Whether `signature` is `key`'s valid signature over `data` (ECDSA P-384/SHA-384 or Ed25519). */
+export function verifyOne(key: PublicKey, signature: Uint8Array, data: Uint8Array): Promise<boolean> {
+  return verifySignature(key, signature, data);
 }
 
 /**
  * Checks every signature against the bundle's build hash. Throws unless all of them are valid. Returns the signing
- * keys as "ed25519:<base64url>" strings. Says nothing about whether the keys may sign for the bundle's id.
+ * keys as "<type>:<base64url>" strings. Says nothing about whether the keys may sign for the bundle's id.
  */
 export async function verifySignatures(signed: SignedBundle): Promise<string[]> {
   const data = SIGNED_LINES.map((line) => signedText(signed.app.buildHash, line));
@@ -145,8 +140,16 @@ export interface Signer {
   sign(data: Uint8Array): Promise<Uint8Array>;
 }
 
-/** Wraps an Ed25519 WebCrypto private key (extractable or not). */
+/** Wraps an ECDSA P-384 or Ed25519 WebCrypto private key (extractable or not). */
 export function webCryptoSigner(privateKey: CryptoKey, publicRaw: Uint8Array): Signer {
+  if (privateKey.algorithm.name === "ECDSA") {
+    const raw = publicRaw.length === 97 ? compressP384(publicRaw) : publicRaw;
+    return {
+      key: { type: "p384", raw },
+      sign: async (data) =>
+        new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-384" }, privateKey, data as BufferSource)),
+    };
+  }
   return {
     key: { type: "ed25519", raw: publicRaw },
     sign: async (data) =>

@@ -33,7 +33,7 @@ import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/boot-manif
 import { readWbn, wbnText } from "../../../workers/dashboard/src/lib/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
-import { toMultikey } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
+import { compressP384, toMultikey } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
 import { MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
@@ -301,24 +301,36 @@ function declaredDid(manifest) {
 // --- Signed bundles: workers/dashboard/src/lib/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
 // (imported above)
 
-/** Ed25519 Multikey ("z6Mk…") of a raw public key. */
-const multikey = (raw) => toMultikey({ type: "ed25519", raw });
-
-function rawPublicKey(privateKey) {
-  return Buffer.from(crypto.createPublicKey(privateKey).export({ format: "jwk" }).x, "base64url");
+/** Extracts Alto's PublicKey ({ type: "p384" | "ed25519", raw }) from a Node private key. */
+function publicKeyOf(privateKey) {
+  if (privateKey.asymmetricKeyType === "ec") {
+    const jwk = crypto.createPublicKey(privateKey).export({ format: "jwk" });
+    if (jwk.crv !== "P-384") die(`Unsupported EC curve "${jwk.crv}"; use P-384.`);
+    const uncompressed = new Uint8Array(97);
+    uncompressed[0] = 0x04;
+    uncompressed.set(Buffer.from(jwk.x, "base64url"), 1);
+    uncompressed.set(Buffer.from(jwk.y, "base64url"), 49);
+    return { type: "p384", raw: compressP384(uncompressed) };
+  }
+  if (privateKey.asymmetricKeyType === "ed25519") {
+    return { type: "ed25519", raw: new Uint8Array(Buffer.from(crypto.createPublicKey(privateKey).export({ format: "jwk" }).x, "base64url")) };
+  }
+  die(`Unsupported key type "${privateKey.asymmetricKeyType}"; use a P-384 private key.`);
 }
+
+const multikey = (pub) => toMultikey(pub);
 
 function readKey(file) {
   if (!existsSync(file)) die(`No key file at ${file}. Make one with: alto keygen ${file}`);
   const key = crypto.createPrivateKey(readFileSync(file));
-  if (key.asymmetricKeyType !== "ed25519") die(`${file} is not an Ed25519 private key.`);
+  publicKeyOf(key);
   return key;
 }
 
-function writeKey(file) {
+function writeKey(file, overwrite = false) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const { privateKey } = crypto.generateKeyPairSync("ed25519");
-  writeFileSync(file, privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600, flag: "wx" });
+  const { privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "secp384r1" });
+  writeFileSync(file, privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600, flag: overwrite ? "w" : "wx" });
   return privateKey;
 }
 
@@ -328,7 +340,14 @@ function writeKey(file) {
  */
 async function signBundle(wbn, privateKey, id) {
   if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");
-  const signer = { key: { type: "ed25519", raw: rawPublicKey(privateKey) }, sign: async (data) => crypto.sign(null, data, privateKey) };
+  const key = publicKeyOf(privateKey);
+  const signer = {
+    key,
+    sign: async (data) =>
+      key.type === "p384"
+        ? new Uint8Array(crypto.sign("sha384", data, { key: privateKey, dsaEncoding: "ieee-p1363" }))
+        : new Uint8Array(crypto.sign(null, data, privateKey)),
+  };
   try {
     return Buffer.from(await signApp(wbn, id, [signer]));
   } catch (error) {
@@ -338,12 +357,18 @@ async function signBundle(wbn, privateKey, id) {
 
 /** --did, else the manifest's alto.did, else the key's own did:key. */
 function resolveDid(flag, privateKey, declared) {
-  const own = didKeyFor(rawPublicKey(privateKey));
+  const pub = publicKeyOf(privateKey);
+  const own = didKeyFor(pub);
   if (flag && declared && flag !== declared) {
     die(`The manifest's alto.did is ${declared} but --did is ${flag}; Alto refuses bundles where they differ.`);
   }
   const did = flag ?? declared ?? own;
-  if (!parseDid(did)) die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
+  if (!parseDid(did)) {
+    if (did.startsWith("did:key:") && pub.type !== "p384") {
+      die(`did:key requires a P-384 key (Ed25519 did:key is not accepted). Generate one with: alto keygen`);
+    }
+    die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
+  }
   if (did.startsWith("did:key:") && did !== own) die(`${did} is a different key; this key signs as ${own}.`);
   return did;
 }
@@ -367,7 +392,12 @@ function devKeyFile(path, variant = "") {
 
 function devKey(path, variant) {
   const file = devKeyFile(path, variant);
-  if (existsSync(file)) return readKey(file);
+  if (existsSync(file)) {
+    const existing = readKey(file);
+    if (publicKeyOf(existing).type === "p384") return existing;
+    console.error(`Replacing legacy Ed25519 dev key for ${basename(path)} with P-384: ${file}`);
+    return writeKey(file, true);
+  }
   console.error(`New signing key for ${basename(path)}: ${file}`);
   return writeKey(file);
 }
@@ -536,10 +566,12 @@ async function sign(target, opts) {
   const out = opts.out ? pathArg(opts.out) : `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.wbn`;
   writeFileSync(out, signed);
   console.log(`Signed as ${did} → ${relative(typedIn, out) || out}`);
+  const pub = publicKeyOf(key);
+  const label = pub.type === "p384" ? "P-384 Multikey" : "Ed25519 Multikey";
   if (did.startsWith("did:plc:")) {
-    console.log(`The DID document must list ${multikey(rawPublicKey(key))} (Ed25519 Multikey) at ${did}#alto: set verificationMethods.alto to ${didKeyFor(rawPublicKey(key))} in a PLC operation.`);
+    console.log(`The DID document must list ${multikey(pub)} (${label}) at ${did}#alto: set verificationMethods.alto to ${didKeyFor(pub)} in a PLC operation.`);
   } else if (!did.startsWith("did:key:")) {
-    console.log(`The DID document must list ${multikey(rawPublicKey(key))} (Ed25519 Multikey) in its assertionMethod.`);
+    console.log(`The DID document must list ${multikey(pub)} (${label}) in its assertionMethod.`);
   }
 }
 
@@ -829,10 +861,10 @@ function keygen(target, opts) {
   const web = parseDid(did);
   if (web?.method !== "web") die(`"${did}" is not a did:web like did:web:example.com:apps:todo.`);
   const key = writeKey(file);
-  const raw = rawPublicKey(key);
+  const pub = publicKeyOf(key);
   console.log(`Private key: ${file} (mode 600). Keep it secret.`);
-  console.log(`did:key:     ${didKeyFor(raw)}`);
-  console.log(`Multikey:    ${multikey(raw)}`);
+  console.log(`did:key:     ${didKeyFor(pub)}`);
+  console.log(`Multikey:    ${multikey(pub)}`);
   console.log(`\nSigned as its did:key (the default), the app needs nothing published.`);
   console.log(`To publish it as ${did}, serve this at ${web.url}`);
   console.log(`(HTTPS, no redirects to other hosts):\n`);
@@ -842,7 +874,7 @@ function keygen(target, opts) {
       {
         "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
         id: did,
-        verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: multikey(raw) }],
+        verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: multikey(pub) }],
         assertionMethod: [vm],
       },
       null,
@@ -1166,7 +1198,7 @@ async function dev(target, opts) {
       // A dev build is an app of its own under the dev key, which no published DID's document lists: a manifest that
       // names one (did:web, did:plc) runs as the key's did:key.
       if (declared && !declared.startsWith("did:key:")) {
-        const did = didKeyFor(rawPublicKey(devKey(dir, "-dev")));
+        const did = didKeyFor(publicKeyOf(devKey(dir, "-dev")));
         const rewrite = manifestRewriter(wbn);
         if (!rewrite) die(`The manifest names ${declared}, which the dev key can't sign as, and it can't be changed in this bundle.`);
         wbn = Buffer.from(rewrite((manifest) => withPlatformFields(manifest, { ...platformFields(manifest), did })));
@@ -1285,7 +1317,9 @@ async function secrets(target, opts) {
   const b64 = (b) => Buffer.from(b).toString("base64url");
   const text = Buffer.from(JSON.stringify(values));
   const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), sha256: crypto.createHash("sha256").update(text).digest("hex") }));
-  const sig = key ? b64(crypto.sign(null, payload, key)) : await mintSecretsSig(payload, mint);
+  const sig = key
+    ? b64(key.asymmetricKeyType === "ec" ? crypto.sign("sha384", payload, { key, dsaEncoding: "ieee-p1363" }) : crypto.sign(null, payload, key))
+    : await mintSecretsSig(payload, mint);
   const res = await fetch(`${cloud}/api/cloud/secrets/${encodeURIComponent(did)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },

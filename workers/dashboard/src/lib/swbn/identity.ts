@@ -46,6 +46,7 @@
 //   which builds it installs: it only narrows, and no origin hears of it.
 import {
   base32,
+  compressP384,
   fromBase64,
   formatKey,
   parseJwk,
@@ -53,6 +54,7 @@ import {
   parseMultikey,
   toBase64Url,
   toMultikey,
+  verifySignature,
   type PublicKey,
 } from "./keys.ts";
 import { browserDidFetch } from "./did-fetch.ts";
@@ -89,9 +91,17 @@ export function isPublicHost(host: string): boolean {
   return isPublicHostname(host) && !SPECIAL_HOST.test(host);
 }
 
-/** The did:key for an Ed25519 public key. */
-export function didKeyFor(raw: Uint8Array): string {
-  return `did:key:${toMultikey({ type: "ed25519", raw })}`;
+/** The did:key for a public key (P-384 compressed 49B, uncompressed 97B, or PublicKey). */
+export function didKeyFor(input: Uint8Array | PublicKey): string {
+  const key: PublicKey =
+    input instanceof Uint8Array
+      ? input.length === 97
+        ? { type: "p384", raw: compressP384(input) }
+        : input.length === 49
+          ? { type: "p384", raw: input }
+          : { type: "ed25519", raw: input }
+      : input;
+  return `did:key:${toMultikey(key)}`;
 }
 
 function parseDidWeb(id: string): AppIdentity | undefined {
@@ -110,12 +120,12 @@ function parseDidWeb(id: string): AppIdentity | undefined {
   return { method: "web", id, host, path, url };
 }
 
-/** Parses a DID this sandbox can run, or returns undefined. */
+/** Parses a DID this sandbox can run, or returns undefined. did:key accepts P-384 only (Ed25519 and P-256 are refused). */
 export function parseDid(id: unknown): AppIdentity | undefined {
   if (typeof id !== "string" || id.length > 2048) return undefined;
   if (id.startsWith("did:key:")) {
     const key = parseMultikey(id.slice("did:key:".length));
-    if (key?.type !== "ed25519" || didKeyFor(key.raw) !== id) return undefined;
+    if (key?.type !== "p384" || didKeyFor(key) !== id) return undefined;
     return { method: "key", id, key };
   }
   if (id.startsWith("did:web:")) return parseDidWeb(id);
@@ -332,7 +342,7 @@ export function keysFromDidDocument(doc: unknown, did: string): string[] {
     for (const fragment of PLC_KEY_FRAGMENTS) {
       const named = methods.filter((m) => m.id === `${did}#${fragment}`);
       const key = named.length === 1 && named[0].controller === did ? keyOf(named[0]) : undefined;
-      if (key?.type === "ed25519") keys.push(formatKey(key));
+      if (key) keys.push(formatKey(key));
     }
     return [...new Set(keys)];
   }
@@ -605,7 +615,7 @@ function servicesOf(doc: unknown, did: string, type: string): ServiceEntry[] {
   });
 }
 
-const PROOF_RE = /^[A-Za-z0-9_-]{86}$/;
+const PROOF_RE = /^(?:[A-Za-z0-9_-]{86}|[A-Za-z0-9_-]{128})$/;
 
 /** Where `did`'s document says the app moved, with its proof when it carries one; undefined for none, or for two or more. */
 export function movedToFromDidDocument(doc: unknown, did: string): { to: string; proof?: string } | undefined {
@@ -636,12 +646,7 @@ export async function verifyMoveProof(from: string, to: string, proof: unknown, 
   for (const text of keys) {
     const key = parseKey(text);
     if (!key) continue;
-    try {
-      const k = await crypto.subtle.importKey("raw", key.raw as BufferSource, { name: "Ed25519" }, false, ["verify"]);
-      if (await crypto.subtle.verify({ name: "Ed25519" }, k, signature as BufferSource, data as BufferSource)) return true;
-    } catch {
-      // A key this runtime can't use: the next.
-    }
+    if (await verifySignature(key, signature, data)) return true;
   }
   return false;
 }

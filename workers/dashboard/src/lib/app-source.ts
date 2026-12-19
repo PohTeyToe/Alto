@@ -96,7 +96,7 @@ export function pinnableKey(app: Pinnable): string | undefined {
   if (!did || did.method === "key" || app.followsUrl || app.sandbox?.identity?.id !== did.id) return undefined;
   const listed = app.trust?.identity?.id === did.id ? app.trust.identity.keys : undefined;
   const key = parseKey(app.sandbox.identity.signers.find((s) => !listed || listed.includes(s)));
-  return key && didKeyFor(key.raw);
+  return key?.type === "p384" ? didKeyFor(key) : undefined;
 }
 
 /**
@@ -105,7 +105,7 @@ export function pinnableKey(app: Pinnable): string | undefined {
  */
 export function pinRefuses(app: { name: string; bundleId: string; source?: AppSource }, signed: Pick<SignedBundle, "signatures">): string | undefined {
   const pin = pinOf(app.source);
-  if (!pin || pin.follows !== app.bundleId || signed.signatures.some((s) => didKeyFor(s.key.raw) === pin.key)) return undefined;
+  if (!pin || pin.follows !== app.bundleId || signed.signatures.some((s) => didKeyFor(s.key) === pin.key)) return undefined;
   const who = parseDid(pin.follows);
   return `${app.name} is pinned to the key ${pin.key}, and this build is signed by another. To take it, choose "Follow ${who?.method === "web" ? who.host : pin.follows}" in App info.`;
 }

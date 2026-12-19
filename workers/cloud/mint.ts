@@ -2,8 +2,9 @@
 // the Durable Object that keeps them, one per store, plus one, "dir", that knows whose store is whose.
 //
 // A store (v1: one per account, its owner's; teams later, as members of the store) holds its apps. Each app has:
-//   - its signing key: Ed25519, made here on the app's first deploy and kept in this object's SQLite, like the
-//     platform's own key (KeyStore). No route returns it and nothing logs it; the DID document lists its public half.
+//   - its signing key: P-384, made here on the app's first deploy and kept in this object's SQLite, like the
+//     platform's own key (KeyStore). Legacy Ed25519 apps rotate to P-384 on next deploy and dual-list both keys in
+//     their DID document. No route returns a private key and nothing logs it.
 //   - its deployments: every build Mint signed for it, each kept by the cloud's AppStore (verified like any upload)
 //     and public by hash, so each has a link that opens it in Alto. A full AppStore prunes old builds, never
 //     production's (mintBundlesInUse).
@@ -50,7 +51,7 @@ import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
 import { readManifest } from "../dashboard/src/lib/swbn/manifest";
 import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
-import { formatKey, fromBase64, toBase64Url, toMultikey } from "../dashboard/src/lib/swbn/keys";
+import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
 import { allowedKeys, movedFromDidDocument, moveStatement, parseDid, readDidDocument } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "./secrets";
@@ -130,6 +131,31 @@ export function mintOrigin(env: MintEnv): string {
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+
+/** Infers PublicKey from stored raw bytes: 49-byte compressed SEC1 P-384, or 32-byte legacy Ed25519. */
+function storedPublicKey(raw: Uint8Array): PublicKey {
+  return raw.length === 49 ? { type: "p384", raw } : { type: "ed25519", raw };
+}
+
+/** Generates a new P-384 signing keypair (PKCS#8 private + 49-byte compressed SEC1 public). */
+async function generateP384Key(): Promise<{ pkcs8: Uint8Array; raw: Uint8Array }> {
+  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-384" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  const pkcs8 = new Uint8Array((await crypto.subtle.exportKey("pkcs8", pair.privateKey)) as ArrayBuffer);
+  const raw = compressP384(new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer));
+  return { pkcs8, raw };
+}
+
+/** Imports a stored PKCS#8 private key matching `raw` (49B P-384 or 32B Ed25519). */
+function importMintPrivateKey(pkcs8: Uint8Array | ArrayBuffer, raw: Uint8Array): Promise<CryptoKey> {
+  const algo = raw.length === 49 ? ({ name: "ECDSA", namedCurve: "P-384" } as const) : ({ name: "Ed25519" } as const);
+  return crypto.subtle.importKey("pkcs8", pkcs8 as BufferSource, algo, false, ["sign"]);
+}
+
+/** Signs `data` with an imported P-384 or Ed25519 private key. */
+async function signWithMintKey(key: CryptoKey, data: Uint8Array): Promise<Uint8Array> {
+  const algo = key.algorithm.name === "ECDSA" ? ({ name: "ECDSA", hash: "SHA-384" } as const) : ({ name: "Ed25519" } as const);
+  return new Uint8Array(await crypto.subtle.sign(algo, key, data as BufferSource));
+}
 
 /**
  * One call for `user`: finds their store in "dir" (create-store makes it) and runs `op` there. What the CLI and the
@@ -360,6 +386,10 @@ export class MintStore extends DurableObject<MintEnv> {
     // When the app was unlisted; null while it is listed. Apps from before are listed.
     if (!sql.exec(`SELECT 1 FROM pragma_table_info('apps') WHERE name = 'unlisted'`).toArray().length) sql.exec(`ALTER TABLE apps ADD COLUMN unlisted INTEGER`);
     sql.exec(`CREATE TABLE IF NOT EXISTS keys (app TEXT PRIMARY KEY, private_pkcs8 BLOB NOT NULL, public_raw BLOB NOT NULL, created INTEGER NOT NULL)`);
+    // P-384 rotation columns for apps originally created with an Ed25519 key (dual-listed in did.json so older builds keep verifying).
+    const keyCols = new Set(sql.exec(`SELECT name FROM pragma_table_info('keys')`).toArray().map((r) => r.name));
+    if (!keyCols.has("p384_pkcs8")) sql.exec(`ALTER TABLE keys ADD COLUMN p384_pkcs8 BLOB`);
+    if (!keyCols.has("p384_raw")) sql.exec(`ALTER TABLE keys ADD COLUMN p384_raw BLOB`);
     sql.exec(
       `CREATE TABLE IF NOT EXISTS deployments (id TEXT PRIMARY KEY, app TEXT NOT NULL, build INTEGER NOT NULL, version TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL, by TEXT NOT NULL, note TEXT, rollback_of TEXT)`,
     );
@@ -511,8 +541,13 @@ export class MintStore extends DurableObject<MintEnv> {
     if (!row) return null;
     const urls = mintUrls(origin, s.slug, row.slug);
     if (file === "did.json") {
-      const key = this.ctx.storage.sql.exec(`SELECT public_raw FROM keys WHERE app = ?`, row.slug).toArray()[0];
-      return key ? didDocument(urls.did, new Uint8Array(key.public_raw as ArrayBuffer), urls.feed) : null;
+      const key = this.ctx.storage.sql.exec(`SELECT public_raw, p384_raw FROM keys WHERE app = ?`, row.slug).toArray()[0];
+      if (!key) return null;
+      const primary = storedPublicKey(new Uint8Array(key.public_raw as ArrayBuffer));
+      const keys: PublicKey[] = key.p384_raw
+        ? [{ type: "p384", raw: new Uint8Array(key.p384_raw as ArrayBuffer) }, primary]
+        : [primary];
+      return didDocument(urls.did, keys, urls.feed);
     }
     if (file === "updates.json") {
       if (row.unlisted) return { versions: [] };
@@ -537,20 +572,25 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   async #heldAdd(user: string, did: string, pkcs8: Uint8Array): Promise<unknown> {
-    let key: CryptoKey;
-    try {
-      key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, true, ["sign"]);
-    } catch {
-      throw new MintError("bad-key", "That isn't an Ed25519 private key (PKCS#8).");
+    let key: CryptoKey | undefined;
+    for (const algo of [{ name: "ECDSA", namedCurve: "P-384" } as const, { name: "Ed25519" } as const]) {
+      try {
+        key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, algo, true, ["sign"]);
+        break;
+      } catch {
+        // Try next supported algorithm.
+      }
     }
-    const raw = fromBase64(((await crypto.subtle.exportKey("jwk", key)) as JsonWebKey).x ?? "");
+    if (!key) throw new MintError("bad-key", "That isn't a P-384 or Ed25519 private key (PKCS#8).");
+    const pub = parseJwk(await crypto.subtle.exportKey("jwk", key));
+    if (!pub) throw new MintError("bad-key", "That isn't a P-384 or Ed25519 private key (PKCS#8).");
     const at = Date.now();
     const challenge = addChallenge(did, at);
-    const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(challenge)));
+    const sig = await signWithMintKey(key, new TextEncoder().encode(challenge));
     if (!(await signedByDid(did, challenge, sig, this.#didFetcher()))) {
       throw new MintError("not-listed", `${did}'s DID document doesn't list this key now, or can't be read. Mint holds only a key the app's DID lists.`, 403);
     }
-    return this.#hold(user, did, pkcs8, raw, "added");
+    return this.#hold(user, did, pkcs8, pub.raw, "added");
   }
 
   /** key-challenge: what key-create's proof signs, for `user` and this DID, good once for CHALLENGE_MS. */
@@ -589,10 +629,8 @@ export class MintStore extends DurableObject<MintEnv> {
         throw new MintError("bad-proof", `The challenge isn't signed by a key ${did}'s DID document lists now, or the document can't be read.`, 403);
       }
       const mine = kv.get<Held>("held");
-      if (mine?.owner === user) throw new MintError("has-key", `You hold a key for ${did} here already (${toMultikey({ type: "ed25519", raw: fromBase64(mine.publicRaw) })}). Remove it first for a new one.`, 409);
-      const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
-      const pkcs8 = new Uint8Array((await crypto.subtle.exportKey("pkcs8", pair.privateKey)) as ArrayBuffer);
-      const raw = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+      if (mine?.owner === user) throw new MintError("has-key", `You hold a key for ${did} here already (${toMultikey(storedPublicKey(fromBase64(mine.publicRaw)))}). Remove it first for a new one.`, 409);
+      const { pkcs8, raw } = await generateP384Key();
       const out = (await this.#hold(user, did, pkcs8, raw, "created")) as { key: string; replaced?: true };
       return { did, key: out.key, created: true, ...(out.replaced ? { replaced: true } : {}) };
     });
@@ -612,7 +650,7 @@ export class MintStore extends DurableObject<MintEnv> {
     let rotated = false;
     if (other && other.owner !== user) {
       const now = await allowedKeys(parseDid(did)!, this.#didFetcher());
-      if (!now.reached || now.keys.includes(formatKey({ type: "ed25519", raw: fromBase64(other.publicRaw) }))) throw taken();
+      if (!now.reached || now.keys.includes(formatKey(storedPublicKey(fromBase64(other.publicRaw))))) throw taken();
       rotated = true;
     }
     const sealed = await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), toBase64Url(pkcs8));
@@ -631,7 +669,7 @@ export class MintStore extends DurableObject<MintEnv> {
     } satisfies Held);
     if (replacing) console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-replaced", did, reason: "unlisted", how }));
     else console.log(JSON.stringify({ src: "alto-cloud", event: `mint-key-${how}`, did, replaced: !!had }));
-    return { did, key: toMultikey({ type: "ed25519", raw }), ...(had ? { replaced: true } : {}) };
+    return { did, key: toMultikey(storedPublicKey(raw)), ...(had ? { replaced: true } : {}) };
   }
 
   /**
@@ -652,8 +690,9 @@ export class MintStore extends DurableObject<MintEnv> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
       const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
-      const key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
-      const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, moveStatement(did, to) as BufferSource));
+      const raw = fromBase64(h.publicRaw);
+      const key = await importMintPrivateKey(pkcs8, raw);
+      const sig = await signWithMintKey(key, moveStatement(did, to));
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-move-signed", did, to }));
       return { did, to, proof: toBase64Url(sig) };
     });
@@ -695,8 +734,9 @@ export class MintStore extends DurableObject<MintEnv> {
   async #heldSign(user: string, did: string, wbn: Uint8Array): Promise<Signed> {
     const h = this.#held(user, did);
     const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
-    const key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
-    const bundle = await signBundle(wbn, did, [webCryptoSigner(key, fromBase64(h.publicRaw))]);
+    const raw = fromBase64(h.publicRaw);
+    const key = await importMintPrivateKey(pkcs8, raw);
+    const bundle = await signBundle(wbn, did, [webCryptoSigner(key, raw)]);
     // The checks Alto and the App Store run, against the DID document as it is now: only a build that would run goes back.
     let hash: string;
     try {
@@ -706,7 +746,7 @@ export class MintStore extends DurableObject<MintEnv> {
       throw new MintError("refused", `Mint signed it, but it wouldn't run: ${e instanceof Error ? e.message : String(e)}`, 400);
     }
     const at = Date.now();
-    const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(partsProof(did, bundle.length, hash, at))));
+    const sig = await signWithMintKey(key, new TextEncoder().encode(partsProof(did, bundle.length, hash, at)));
     console.log(JSON.stringify({ src: "alto-cloud", event: "mint-signed", did, bytes: bundle.length }));
     return { bundle, did, hash, proof: `at=${at}&sig=${toBase64Url(sig)}` };
   }
@@ -791,8 +831,9 @@ export class MintStore extends DurableObject<MintEnv> {
       const named = bootManifestInfo(app.manifest).did;
       if (named !== did) throw new MintError("no-did", `The bundle's manifest names ${named ?? "no app"} (alto.did), not ${did}: Mint signs as the app its manifest names.`);
       const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
-      const key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
-      const [pair] = await signatures(app.buildHash, [webCryptoSigner(key, fromBase64(h.publicRaw))]);
+      const raw = fromBase64(h.publicRaw);
+      const key = await importMintPrivateKey(pkcs8, raw);
+      const [pair] = await signatures(app.buildHash, [webCryptoSigner(key, raw)]);
       let layout: ReturnType<typeof resignedLayout>;
       try {
         layout = resignedLayout(headBytes, size, [pair!]);
@@ -821,7 +862,7 @@ export class MintStore extends DurableObject<MintEnv> {
       }
       const hash = hex(app.buildHash);
       const at = Date.now();
-      const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(partsProof(did, layout.size, hash, at))));
+      const sig = await signWithMintKey(key, new TextEncoder().encode(partsProof(did, layout.size, hash, at)));
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-signed", did, bytes: layout.size, parts: step.etags.length }));
       return { did, signature: [pair![0], toBase64Url(pair![1])], hash, proof: `at=${at}&sig=${toBase64Url(sig)}` } satisfies SignedParts;
     } finally {
@@ -840,8 +881,9 @@ export class MintStore extends DurableObject<MintEnv> {
         throw e;
       }
       const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
-      const key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
-      const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(text)));
+      const raw = fromBase64(h.publicRaw);
+      const key = await importMintPrivateKey(pkcs8, raw);
+      const sig = await signWithMintKey(key, new TextEncoder().encode(text));
       // The check the cloud and hosts run, against the DID document as it is now: only an upload they'd take goes back.
       if (!(await signedByDid(did, text, sig, this.#didFetcher()))) {
         throw new MintError("not-listed", `${did}'s DID document doesn't list the key Mint holds for it now, or can't be read.`, 403);
@@ -942,20 +984,30 @@ export class MintStore extends DurableObject<MintEnv> {
     return appStore(exports, await storageDid(exports, did));
   }
 
-  /** The app's signer: its key, made on first use. */
+  /** The app's signer: P-384 key, made on first use (or rotated alongside a legacy Ed25519 key on next deploy). */
   async #signer(slug: string) {
     const sql = this.ctx.storage.sql;
-    let row = sql.exec(`SELECT private_pkcs8, public_raw FROM keys WHERE app = ?`, slug).toArray()[0];
+    let row = sql.exec(`SELECT private_pkcs8, public_raw, p384_pkcs8, p384_raw FROM keys WHERE app = ?`, slug).toArray()[0];
     if (!row) {
-      const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
-      const pkcs8 = new Uint8Array((await crypto.subtle.exportKey("pkcs8", pair.privateKey)) as ArrayBuffer);
-      const raw = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+      const { pkcs8, raw } = await generateP384Key();
       // Another deploy may have made it while this one awaited: the first one stays.
       sql.exec(`INSERT OR IGNORE INTO keys (app, private_pkcs8, public_raw, created) VALUES (?, ?, ?, ?)`, slug, pkcs8, raw, Date.now());
-      row = sql.exec(`SELECT private_pkcs8, public_raw FROM keys WHERE app = ?`, slug).one();
+      row = sql.exec(`SELECT private_pkcs8, public_raw, p384_pkcs8, p384_raw FROM keys WHERE app = ?`, slug).one();
     }
-    const privateKey = await crypto.subtle.importKey("pkcs8", row.private_pkcs8 as ArrayBuffer, { name: "Ed25519" }, false, ["sign"]);
-    return webCryptoSigner(privateKey, new Uint8Array(row.public_raw as ArrayBuffer));
+    const existingRaw = new Uint8Array(row.public_raw as ArrayBuffer);
+    if (existingRaw.length === 49) {
+      const privateKey = await importMintPrivateKey(row.private_pkcs8 as ArrayBuffer, existingRaw);
+      return webCryptoSigner(privateKey, existingRaw);
+    }
+    // Legacy Ed25519 app: generate a P-384 key alongside it so did.json lists both and new builds sign with P-384.
+    if (!row.p384_raw) {
+      const { pkcs8, raw } = await generateP384Key();
+      sql.exec(`UPDATE keys SET p384_pkcs8 = ?, p384_raw = ? WHERE app = ? AND p384_raw IS NULL`, pkcs8, raw, slug);
+      row = sql.exec(`SELECT p384_pkcs8, p384_raw FROM keys WHERE app = ?`, slug).one();
+    }
+    const p384Raw = new Uint8Array(row.p384_raw as ArrayBuffer);
+    const privateKey = await importMintPrivateKey(row.p384_pkcs8 as ArrayBuffer, p384Raw);
+    return webCryptoSigner(privateKey, p384Raw);
   }
 
   /** `listing`: the build's own name and description, from its manifest. */
