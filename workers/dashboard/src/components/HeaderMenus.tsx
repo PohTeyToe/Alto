@@ -40,7 +40,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
 
   return (
     <>
-      {onHome && <ViewTabs />}
+      {onHome && <ViewSets />}
       <div className={onHome ? "float-bar" : "float-bar float-end"}>
         <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
           Search
@@ -162,29 +162,21 @@ const SETS = [
   { value: "store", label: "Store", icon: "store-01" },
 ] as const;
 /**
- * Home's views (lib/home-view.ts), on Home only: a bar of tabs of their own in the header, the shown one filled, so
- * another view is another tab here. Home itself, then the sets that take it over, one at a time: the library (every
- * app of the person's: Home's, the dock's, and what they took off Home), and for its members the App Store's apps. In
- * words; a phone's are the pictures alone, as its other bars' are.
+ * Home's sets (lib/home-view.ts), on Home only: a button each in a bar in the header, the kit's blue while its set is
+ * on, as the light bulb is. A press shows the set in Home's place, and another press puts Home back: the library
+ * (every app of the person's: Home's, the dock's, and what they took off Home), and for its members the App Store's
+ * apps, one at a time. In words; a phone's are the pictures alone, as its other bars' are.
  */
-function ViewTabs() {
+function ViewSets() {
   const { sets } = useHomeView();
   // The store is for its members: for anyone else it isn't offered, nor shown (pages/Dashboard.tsx).
   const store = useStoreAccess();
-  const tabs = [{ value: undefined, label: "Home", icon: "home-01" } as const, ...SETS.filter((s) => store || s.value !== "store")];
   return (
-    <div className="float-bar float-end view-tabs" role="group" aria-label="View">
-      {tabs.map((t) => (
-        <button
-          key={t.label}
-          type="button"
-          className="bar-button"
-          aria-label={t.label}
-          aria-current={(t.value ? sets[0] === t.value : !sets.length) ? "page" : undefined}
-          onClick={() => setHomeView({ sets: t.value ? [t.value] : [] })}
-        >
-          <Icon name={t.icon} size={16} />
-          <span className="bar-words">{t.label}</span>
+    <div className="float-bar float-end view-sets" role="group" aria-label="View">
+      {SETS.filter((s) => store || s.value !== "store").map((s) => (
+        <button key={s.value} type="button" className="bar-button" aria-label={s.label} aria-pressed={sets[0] === s.value} onClick={() => setHomeView({ sets: sets[0] === s.value ? [] : [s.value] })}>
+          <Icon name={s.icon} size={16} />
+          <span className="bar-words">{s.label}</span>
         </button>
       ))}
     </div>
@@ -195,7 +187,7 @@ function ViewTabs() {
  * How Home shows its apps (lib/home-view.ts), on Home only, after aiellie.apps' Apps (apps/apps/src/apps.tsx View): one
  * button, a filter, whose menu has a row a setting, each with its choices in a menu beside it: as icons or a list;
  * their order; and their icons' size. While any is other than Home starts with, the button has a dot and the menu ends
- * with Clear filters, which puts them all back. Which view is shown is the tabs' (ViewTabs).
+ * with Clear filters, which puts them all back. Which set is shown is its button's (ViewSets).
  */
 const SHOWS = [
   { value: "grid", label: "Icons", icon: "grid-view" },

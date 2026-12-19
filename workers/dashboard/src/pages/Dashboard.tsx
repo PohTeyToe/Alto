@@ -403,7 +403,7 @@ export function Dashboard() {
   const filesApp = [...(apps?.values() ?? [])].find((a) => isFilesApp(a.bundleId));
   // The store's catalog, for the icons Home has of the store's while there is no copy here (Files, and the dock's Browse
   // and Alto examples), and for the header's Store tab.
-  // The set Home shows (the header's tabs: Library, Store), which takes it over while there is one: the store's only
+  // The set Home shows (the header's buttons: Library, Store), which takes it over while there is one: the store's only
   // for its members.
   const sets = view.sets.filter((set) => set !== "store" || store);
   const showAs = sets.length ? "sets" : view.show;
@@ -636,7 +636,7 @@ export function Dashboard() {
           // Home's apps.
           <AppGrid items={iconsAt(layout.grid)} className="home-grid" drag={drag} listRef={drag.grid} />
         ) : (
-          // With a set on (the header's tabs: Library, Store): the library is Home as it is, a drag and all, and
+          // With a set on (the header's buttons: Library, Store): the library is Home as it is, a drag and all, and
           // after its apps, in the same grid with nothing between them, the dock's apps (which are in the dock too),
           // then what isn't on Home: what Home leaves to the library or the person took off Home. The store's are
           // the store's apps. Only Home's own are the drag's.

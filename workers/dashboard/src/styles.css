@@ -315,19 +315,26 @@ body {
   box-shadow: 0 0 0 2px var(--bar-surface);
   pointer-events: none;
 }
-/* The first bar at the header's end (components/HeaderMenus.tsx): Home's views on Home, Search anywhere else. */
+/* The first bar at the header's end (components/HeaderMenus.tsx): Home's sets on Home, Search anywhere else. */
 .float-end {
   margin-left: auto;
 }
-/* Home's views (HeaderMenus.tsx ViewTabs): tabs in a bar, a picture and a word each, the shown one filled, as a phone's
-   pages over the dock have theirs (.home-tabs). */
+/* Home's sets (HeaderMenus.tsx ViewSets): a button each in a bar, a picture and a word, the kit's blue while its set is
+   on, as the light bulb is (.icon-button[aria-pressed]). */
 @media (min-width: 761px) {
-  .view-tabs .bar-button {
+  .view-sets .bar-button {
     padding: 0 10px 0 8px;
   }
 }
-.view-tabs .bar-button[aria-current] {
-  background: var(--selected);
+.view-sets .bar-button[aria-pressed="true"] {
+  background: var(--kit-tint);
+  color: var(--kit-on-tint);
+}
+.view-sets .bar-button[aria-pressed="true"] svg {
+  color: inherit;
+}
+.view-sets .bar-button[aria-pressed="true"]:is(:hover, :focus-visible) {
+  background: var(--kit-tint-2);
 }
 /* Words in a bar's button, as aiellie.apps' bar has them (packages/ui/src/kit/kit.css .pill.is-words): Alto's name by
    its mark, Create, the person's name. A long one is cut short. A phone's bars keep the pictures alone. */
