@@ -13,7 +13,9 @@ const BACK_MS = 300;
  * A pull down from the top of a page, on a touch screen, that loads it again (`onRefresh`): the page follows the
  * finger, with give, and goes back up at the let-go. Drawn here rather than left to the browser: the document never
  * scrolls or bounces (styles.css html, body), and a home-screen web app or a web view has no pull of its own. A touch
- * something else took (an icon's drag) is never a pull.
+ * something else took (an icon's drag) is never a pull, and neither is one that starts in what the page holds above
+ * its ground (ground): a sheet, a dialog (Home's Trash, App info, Add's dialogs are inline <dialog>s in it), or a list
+ * of its own that can still scroll up, where a drag down is that thing's.
  */
 export function usePullToRefresh(ref: RefObject<HTMLElement | null>, onRefresh: () => void) {
   const latest = useRef(onRefresh);
@@ -29,8 +31,15 @@ export function usePullToRefresh(ref: RefObject<HTMLElement | null>, onRefresh: 
       page.style.transition = back ? `transform ${BACK_MS}ms var(--kit-ease)` : "none";
       page.style.transform = px ? `translateY(${px}px)` : "";
     };
+    /** Whether a touch at `target` is on the page's own ground: not in a dialog, nor in anything that can scroll up. */
+    const ground = (target: EventTarget | null) => {
+      for (let el = target instanceof Element ? target : null; el && el !== page; el = el.parentElement) {
+        if (el instanceof HTMLDialogElement || el.scrollTop > 0) return false;
+      }
+      return true;
+    };
     const onStart = (e: TouchEvent) => {
-      start = e.touches.length === 1 && scroller.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+      start = e.touches.length === 1 && scroller.scrollTop <= 0 && ground(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
       pulling = false;
       pulled = 0;
     };
