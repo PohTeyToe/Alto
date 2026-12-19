@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
-/** Between the bar and the icons it is for, and the least between it and the dock or the header. */
-const GAP = 10;
+/** How high the bar is, and how far from the picked icons it floats. */
+const TOOLS = 36;
+const GAP = 12;
 
 /**
- * The picked apps' actions on Home: a bar centred under their icons, which scrolls with them. Over them where the dock
- * is in the way, and over the dock where the icons leave no room on either side.
+ * The picked apps' toolbar on Home, as aiellie.apps' Apps floats its own (apps/apps/src/chosen.tsx): over their middle,
+ * or under them where there is no room over them, and never off Home, under the header or over the dock. It scrolls
+ * with them.
  */
 export function SelectBar({ ids, children }: { ids: string[]; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -14,18 +16,15 @@ export function SelectBar({ ids, children }: { ids: string[]; children: ReactNod
     const home = bar.offsetParent!.getBoundingClientRect();
     const icons = ids.flatMap((id) => document.querySelector(`.app-grid > li[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect() ?? []);
     if (!icons.length) return;
-    const top = Math.min(...icons.map((r) => r.top));
-    const bottom = Math.max(...icons.map((r) => r.bottom));
     const middle = (Math.min(...icons.map((r) => r.left)) + Math.max(...icons.map((r) => r.right))) / 2;
-    const header = document.querySelector(".header")?.getBoundingClientRect().bottom ?? 0;
-    // The lowest it goes: clear of the dock.
-    const low = (document.querySelector(".dock")?.getBoundingClientRect().top ?? innerHeight) - GAP - bar.offsetHeight;
-    const under = bottom + GAP;
-    const over = Math.min(top - GAP - bar.offsetHeight, low);
-    // Under their middle, and never off Home's sides.
-    const half = bar.offsetWidth / 2;
-    bar.style.left = `${Math.max(8 + half, Math.min(middle - home.left, home.width - 8 - half))}px`;
-    bar.style.top = `${(under <= low ? under : over >= header ? over : low) - home.top}px`;
+    // The highest it goes: clear of the header. The lowest: clear of the dock.
+    const highest = (document.querySelector(".header")?.getBoundingClientRect().bottom ?? 0) + 4;
+    const lowest = (document.querySelector(".dock")?.getBoundingClientRect().top ?? innerHeight) - 8 - TOOLS;
+    const above = Math.min(...icons.map((r) => r.top)) - GAP - TOOLS;
+    const below = Math.max(...icons.map((r) => r.bottom)) + GAP;
+    const y = Math.max(highest, Math.min(above < highest && below <= lowest ? below : above, lowest));
+    bar.style.maxWidth = `${home.width - 16}px`;
+    bar.style.translate = `round(clamp(8px, ${Math.round(middle - home.left)}px - 50%, ${home.width - 8}px - 100%), 1px) ${Math.round(y - home.top)}px`;
   };
   // With every render of Home: its icons may have moved.
   useLayoutEffect(place);
@@ -43,7 +42,7 @@ export function SelectBar({ ids, children }: { ids: string[]; children: ReactNod
     };
   }, []);
   return (
-    <div ref={ref} className="float-bar select-bar" role="toolbar" aria-label={ids.length === 1 ? "1 app selected" : `${ids.length} apps selected`}>
+    <div ref={ref} className="select-bar" role="toolbar" aria-label={ids.length === 1 ? "1 app selected" : `${ids.length} apps selected`}>
       {children}
     </div>
   );

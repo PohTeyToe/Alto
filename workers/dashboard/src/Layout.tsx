@@ -16,6 +16,7 @@ import { WithSidebar, useSidebar } from "./components/Sidebar";
 import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
+import { SkeletonWait } from "./components/SkeletonReveal";
 import { NewAppMenu } from "./components/NewApp";
 import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPane } from "./lib/sandbox";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
@@ -209,7 +210,7 @@ export function Layout() {
               </div>
             )}
           >
-            <Suspense fallback={null}>
+            <Suspense fallback={<SkeletonWait label="Opening the page" className="page-wait" />}>
               <Outlet />
             </Suspense>
           </ErrorBoundary>

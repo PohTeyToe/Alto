@@ -315,9 +315,19 @@ body {
   box-shadow: 0 0 0 2px var(--bar-surface);
   pointer-events: none;
 }
-/* Search (components/HeaderMenus.tsx), the first at the header's end. */
+/* The first bar at the header's end (components/HeaderMenus.tsx): Home's views on Home, Search anywhere else. */
 .float-end {
   margin-left: auto;
+}
+/* Home's views (HeaderMenus.tsx ViewTabs): tabs in a bar, a picture and a word each, the shown one filled, as a phone's
+   pages over the dock have theirs (.home-tabs). */
+@media (min-width: 761px) {
+  .view-tabs .bar-button {
+    padding: 0 10px 0 8px;
+  }
+}
+.view-tabs .bar-button[aria-current] {
+  background: var(--selected);
 }
 /* Words in a bar's button, as aiellie.apps' bar has them (packages/ui/src/kit/kit.css .pill.is-words): Alto's name by
    its mark, Create, the person's name. A long one is cut short. A phone's bars keep the pictures alone. */
@@ -1124,14 +1134,15 @@ select:disabled {
   /* The whole pane, so a right-click anywhere on the ground opens Add's menu. */
   width: 100%;
   position: relative;
-  padding: 12px 12px 8px;
+  /* As aiellie.apps' Apps has its page (apps/apps/src/app.css .page): 16px at its sides, the first cell 24px under the header. */
+  padding: 24px 16px 8px;
   /* A column as tall as the pane at least, so the dock rests at its bottom. */
   display: flex;
   flex-direction: column;
 }
 @media (max-width: 760px) {
   .home {
-    padding: 40px max(24px, (100% - 832px) / 2) 12px;
+    padding-bottom: 12px;
   }
 }
 
@@ -1191,90 +1202,595 @@ select:disabled {
   }
 }
 
+/* Home's tips (components/Tips.tsx), while the header's light bulb is lit: a tour, a card a tip, in a pile beside what
+   its top tip is about, which has a ring around it (Tips.tsx places both, over the header too: they are the page's own,
+   not Home's). The pile is the kit's CardStack of three (packages/ui/src/kit/motion.css .card-stack): the top card
+   straight, one leaning out behind it at each side, the rest under them. The whole pile is one button: a press puts the
+   next card on top, and the pile and the ring glide to its place (.is-going), and only then does the card's picture
+   act its tip out, once. They come in 150ms and leave in 80. */
+.home-tips {
+  position: fixed;
+  z-index: 15;
+  width: 248px;
+  height: 188px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 8px;
+  scale: 0.96;
+  transition:
+    opacity 80ms ease-out,
+    translate 80ms ease-out,
+    scale 80ms ease-out,
+    visibility 0s 80ms;
+}
+.home-tips[data-on] {
+  opacity: 1;
+  visibility: visible;
+  translate: none;
+  scale: none;
+  transition:
+    opacity 150ms var(--kit-ease),
+    translate 150ms var(--kit-ease),
+    scale 150ms var(--kit-ease);
+}
+.home-tips[data-on].is-going {
+  transition:
+    left 400ms var(--kit-ease),
+    top 400ms var(--kit-ease);
+}
+/* The ring around what the tip is about, in the blue of what is picked. */
+.home-tips-ring {
+  position: fixed;
+  z-index: 15;
+  box-shadow: 0 0 0 2px var(--kit-blue);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 80ms ease-out;
+}
+.home-tips-ring[data-on]:not([data-none]) {
+  opacity: 1;
+  transition: opacity 150ms var(--kit-ease);
+}
+.home-tips-ring[data-on].is-going {
+  transition:
+    opacity 150ms var(--kit-ease),
+    left 400ms var(--kit-ease),
+    top 400ms var(--kit-ease),
+    width 400ms var(--kit-ease),
+    height 400ms var(--kit-ease),
+    border-radius 400ms var(--kit-ease);
+}
+.home-tip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 6px 10px;
+  border-radius: inherit;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-menu);
+  transform: translate(calc(var(--k) * 5px), calc(var(--a) * 3px)) rotate(calc(var(--k) * 3deg));
+  transform-origin: 50% 120%;
+  transition:
+    transform 400ms cubic-bezier(0.34, 1.36, 0.64, 1),
+    opacity 150ms ease-out;
+}
+/* Under the three that show. */
+.home-tip[data-under] {
+  opacity: 0;
+}
+/* Only the top card has its picture and words: a card behind it is a blank edge, and they come as it gets to the top. */
+.home-tip > * {
+  margin: 0 10px;
+  transition: opacity 150ms ease-out;
+}
+.home-tip[aria-hidden] > * {
+  opacity: 0;
+}
+/* Under the pointer, or the keyboard's focus, the two behind lean out further: there is more to it. */
+.home-tips:is(:hover, :focus-visible) .home-tip {
+  transform: translate(calc(var(--k) * 9px), calc(var(--a) * 2px)) rotate(calc(var(--k) * 5deg));
+  transition:
+    transform 250ms var(--kit-ease),
+    opacity 150ms ease-out;
+}
+.home-tip strong {
+  margin-top: 10px;
+  margin-bottom: 2px;
+  font-weight: var(--weight-extra-bold);
+}
+.home-tip > span {
+  color: var(--kit-ink-2);
+}
+/* Which tip it is of how many, and Next, which the whole card is. */
+.home-tip > .home-tip-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-variant-numeric: tabular-nums;
+}
+.home-tip-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  transition: color 80ms ease-out;
+}
+.home-tips:is(:hover, :focus-visible) .home-tip-foot > span {
+  color: var(--ink);
+}
+/* A card's picture (Tips.tsx `art`): what its tip says, acted out in small on the kit's track: the shell's own pieces
+   (a monogram's tile, a bar's pill, a menu, the band, Alto's face) and a pointer. As drawn here it is how it ends;
+   once its card is on top and in its place, each piece comes from where --from-* has it (tip-in), in turn. */
+.home-tip > .tip-art {
+  position: relative;
+  flex: none;
+  height: 72px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: calc(var(--radius-lg) - 6px);
+  background: var(--kit-track);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 16px;
+}
+.tip-tile {
+  --size: 28px;
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 22%;
+  background: oklch(0.62 0.11 var(--hue));
+}
+/* The pointer: a mouse's arrow, its tip at its top left, or a finger's spot. */
+.tip-pointer {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+}
+.tip-pointer svg {
+  fill: var(--kit-surface);
+}
+.tip-pointer i {
+  width: 16px;
+  height: 16px;
+  margin: -6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent);
+}
+/* Open an app: the pointer comes to an icon and presses it, and its tab comes in beside it. */
+.tip-open {
+  gap: 28px;
+}
+.tip-open > .tip-tile {
+  --size: 32px;
+}
+.tip-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+}
+.tip-tab > .tip-tile {
+  --size: 14px;
+}
+.tip-tab > i:last-child {
+  width: 32px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--kit-press);
+}
+.tip-open > .tip-pointer {
+  left: calc(50% - 46px);
+  top: 36px;
+}
+/* Make Home yours: an icon comes down into the dock, in hand. */
+.tip-arrange {
+  align-items: flex-end;
+  padding-bottom: 8px;
+}
+.tip-dock {
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 11px;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+}
+.tip-dock > .tip-tile {
+  --size: 22px;
+}
+.tip-moved > .tip-pointer {
+  left: 12px;
+  top: 12px;
+}
+/* Right-click for more: the app's menu opens from under the pointer. */
+.tip-more > .tip-tile {
+  --size: 32px;
+  margin-right: 96px;
+}
+.tip-more > .tip-pointer {
+  left: calc(50% - 60px);
+  top: 38px;
+}
+.tip-menu {
+  position: absolute;
+  left: calc(50% - 24px);
+  top: 8px;
+  display: flex;
+  flex-direction: column;
+  width: 88px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-menu);
+  transform-origin: 0 50%;
+}
+.tip-menu > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 7px;
+}
+.tip-menu > span:first-child {
+  background: var(--kit-hover);
+}
+.tip-menu svg {
+  color: var(--kit-ink-2);
+}
+/* Select several: the band grows from its corner over two of three icons, and they are picked. */
+.tip-select {
+  gap: 14px;
+}
+.tip-select > .tip-tile:not(:nth-child(3)) {
+  outline: 2px solid var(--kit-blue);
+  outline-offset: 2px;
+}
+.tip-band {
+  position: absolute;
+  left: calc(50% - 66px);
+  top: 12px;
+  width: 90px;
+  height: 48px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--kit-blue) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kit-blue) 55%, transparent);
+}
+.tip-band > .tip-pointer {
+  left: calc(100% - 3px);
+  top: calc(100% - 3px);
+}
+/* Drop an app file: a file comes in, in hand, and the dashed line of a drop (.drop-overlay) shows with its words. */
+.tip-drop-zone {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  border: 1.5px dashed var(--kit-ink-2);
+  border-radius: 6px;
+  color: var(--kit-ink-2);
+}
+.tip-file {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 28px;
+  margin-bottom: 16px;
+  border-radius: 6px;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+}
+.tip-file > svg {
+  color: var(--kit-ink-2);
+}
+.tip-file > .tip-pointer {
+  left: 13px;
+  top: 15px;
+}
+/* Find anything: a name is typed into the search field. */
+.tip-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 168px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--radius-full);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+  font-size: var(--text-caption);
+}
+.tip-field svg {
+  flex: none;
+  color: var(--kit-ink-2);
+}
+.tip-field > span {
+  max-width: 4ch;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tip-field > kbd {
+  margin-left: auto;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  background: var(--kit-track);
+  color: var(--kit-ink-2);
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+}
+/* Ask Alto: its face, and what it asks. */
+.tip-alto {
+  gap: 8px;
+}
+.tip-bubble {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+  font-size: var(--text-caption);
+  line-height: 28px;
+  transform-origin: 0 50%;
+}
+/* The acting: only on the top card while the tips are on, 400ms in, once the pile is in its place. */
+@keyframes tip-in {
+  from {
+    opacity: var(--from-o, 1);
+    translate: var(--from-t, 0 0);
+    rotate: var(--from-r, 0deg);
+    scale: var(--from-s, 1);
+  }
+}
+@keyframes tip-press {
+  50% {
+    scale: 0.86;
+  }
+}
+@keyframes tip-band {
+  from {
+    width: 0;
+    height: 0;
+  }
+}
+@keyframes tip-type {
+  from {
+    max-width: 0;
+  }
+}
+@keyframes tip-picked {
+  from {
+    outline-color: transparent;
+  }
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-open > .tip-pointer {
+  --from-t: 44px 20px;
+  animation: tip-in 500ms var(--kit-ease) 400ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-open > .tip-tile {
+  animation: tip-press 250ms ease-in-out 900ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-tab {
+  --from-o: 0;
+  --from-t: -8px 0;
+  animation: tip-in 300ms var(--kit-ease) 1100ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-moved {
+  --from-t: -72px -32px;
+  --from-r: -8deg;
+  animation: tip-in 800ms var(--kit-ease) 500ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-more > .tip-pointer {
+  --from-t: 40px 22px;
+  animation: tip-in 500ms var(--kit-ease) 400ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-menu {
+  --from-o: 0;
+  --from-s: 0.9;
+  animation: tip-in 150ms var(--kit-ease) 950ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-band {
+  animation: tip-band 800ms var(--kit-ease) 500ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-select > .tip-tile:nth-child(1) {
+  animation: tip-picked 150ms ease-out 600ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-select > .tip-tile:nth-child(2) {
+  animation: tip-picked 150ms ease-out 800ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-file {
+  --from-t: -72px -30px;
+  --from-r: -8deg;
+  animation: tip-in 800ms var(--kit-ease) 500ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-drop-zone {
+  --from-o: 0;
+  animation: tip-in 200ms var(--kit-ease) 800ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-field > span {
+  animation: tip-type 600ms steps(4) 600ms both;
+}
+.home-tips[data-on] .home-tip:not([aria-hidden]) .tip-bubble {
+  --from-o: 0;
+  --from-s: 0.9;
+  animation: tip-in 200ms var(--kit-ease) 600ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-tips,
+  .home-tips-ring,
+  .home-tip,
+  .home-tip *,
+  .home-tip > * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+/* The header's light bulb (components/HeaderMenus.tsx), lit: the kit's blue of a control that is on (kit.css .ib[aria-pressed]). */
+.float-bar button.icon-button[aria-pressed="true"]:not(:disabled) {
+  background: var(--kit-tint);
+  color: var(--kit-on-tint);
+}
+.float-bar button.icon-button[aria-pressed="true"]:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--kit-tint-2);
+  color: var(--kit-on-tint);
+}
+
 /* A drag over Home's ground picks apps (components/useMarquee.ts), as aiellie.apps' Apps has it (apps/apps/src/app.css
-   .band): the band, and each app it took in on a wash of blue inside a line of it. In the dock, a ring. */
+   .band, [data-picked]): the band, and each app it took in, its whole cell a wash of the kit's blue inside a line of it. */
 .marquee {
   position: fixed;
   z-index: 5;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--badge) 12%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--badge) 55%, transparent);
+  background: color-mix(in srgb, var(--kit-blue) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kit-blue) 55%, transparent);
   pointer-events: none;
 }
 .home-grid > li.is-selected .app-icon {
-  isolation: isolate;
+  background: color-mix(in srgb, var(--kit-blue) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kit-blue) 30%, transparent);
 }
-.home-grid > li.is-selected .app-icon::before {
+/* In the dock the icons are 4px apart: a ring on the icon and the wash over it, 2px from the next one's, drawn where
+   the icon is as it grows or steps aside under the pointer (.dock li, below). */
+.dock > li.is-selected .app-icon {
+  position: relative;
+}
+.dock > li.is-selected .app-icon::after {
   content: "";
   position: absolute;
-  z-index: -1;
-  /* A desktop's icon fills its cell: the wash is around the icon and its name, 4px from the next one's. */
-  inset: -6px 2px 10px;
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--badge) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--badge) 30%, transparent);
-}
-/* A phone's is as wide as its picture, and its name may be wider. */
-@media (max-width: 760px) {
-  .home-grid > li.is-selected .app-icon::before {
-    inset: -8px -14px -6px;
-  }
-}
-.dock > li.is-selected .icon-tile {
-  outline: 2px solid var(--badge);
-  outline-offset: 2px;
+  inset: -1px;
+  border-radius: 23%;
+  background: color-mix(in srgb, var(--kit-blue) 14%, transparent);
+  box-shadow: inset 0 0 0 2px var(--kit-blue);
+  pointer-events: none;
+  scale: var(--grow);
+  translate: var(--shift) 0;
+  transform-origin: 50% 100%;
+  transition:
+    scale 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* The picked apps' actions (components/SelectBar.tsx, which places it): a bar like the header's, by their icons. */
+/* The picked apps' toolbar (components/SelectBar.tsx, which places it), as aiellie.apps' Apps has it
+   (apps/apps/src/app.css .float, .tools): Decks' toolbar, with how many are picked at its head, in the kit's tokens. */
 .select-bar {
   position: absolute;
+  top: 0;
+  left: 0;
   /* Over the sticky dock (.dock-area), which comes later at the same level. */
   z-index: 2;
-  translate: -50%;
-  animation: menu-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 4px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  background: var(--kit-surface);
+  box-shadow:
+    0 0 0 0.5px #00000010,
+    0 12px 14px -1.5px #0000001f;
+  color: var(--kit-ink);
+  scrollbar-width: none;
+  animation: select-bar 120ms ease-out;
 }
-.select-bar button.icon-button.danger:not(:disabled) {
-  color: var(--danger-solid);
+@keyframes select-bar {
+  from {
+    opacity: 0;
+  }
 }
-/* In it: how many are picked, a hairline, and what is done with them, the likeliest with their words. */
+/* In it: how many are picked, a hairline, and what is done with them: the Dock and Home in words, the rest as icons. */
 .select-count {
   flex: none;
-  padding: 0 6px 0 10px;
-  color: var(--muted);
-  font-size: var(--text-caption);
+  padding: 0 6px 0 8px;
+  color: var(--kit-ink-2);
+  font-size: 12px;
   white-space: nowrap;
 }
 .select-line {
   flex: none;
   width: 1px;
-  height: 16px;
+  height: 20px;
   margin: 0 2px;
-  background: var(--line);
+  border-radius: 1px;
+  background: var(--kit-track);
+}
+.select-bar button:is(.select-act, .icon-button) {
+  flex: none;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  transition: background-color 80ms ease-out;
 }
 .select-bar button.select-act {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex: none;
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: none;
-  color: inherit;
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 400;
   white-space: nowrap;
-  transition: background-color 80ms ease-out;
 }
-.select-act > svg {
-  color: var(--bar-icon);
+.select-bar button.icon-button {
+  width: 28px;
 }
-.select-bar button.select-act:is(:hover, :focus-visible) {
-  background: var(--bar-hover);
+.select-bar button svg {
+  width: 16px;
+  height: 16px;
 }
-.select-bar button.select-act:active {
-  background: var(--bar-press);
+.select-bar button:is(.select-act, .icon-button):is(:hover, :focus-visible) {
+  background: var(--kit-hover);
+}
+.select-bar button:is(.select-act, .icon-button):active {
+  background: var(--kit-press);
+}
+/* Remove is the shell's red, on the red's wash under the pointer. */
+.select-bar button.icon-button.danger,
+.select-bar button.icon-button.danger:hover:not(:disabled) {
+  color: var(--danger-solid);
+}
+.select-bar button.icon-button.danger:is(:hover, :focus-visible) {
+  background: var(--kit-danger-soft);
+}
+.select-bar button.icon-button.danger:active {
+  background: color-mix(in srgb, var(--danger-solid) 16%, transparent);
+}
+/* Where Home has no room for the words, each is its icon. */
+@media (max-width: 519px) {
+  .select-act > span {
+    display: none;
+  }
 }
 
 /* Home's pages over the dock on a phone (components/HomeNav.tsx HomeTabs): Home, Chat, Files, Apps, Cloud and Bots, a
@@ -1875,9 +2391,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
 }
 
 @media (max-width: 520px) {
-  .home {
-    padding: 28px 16px 12px;
-  }
   .app-grid {
     --icon: 60px;
     grid-template-columns: repeat(4, 1fr);
@@ -3017,22 +3530,28 @@ button.ghost.sharing-pick > svg {
   color: var(--danger);
 }
 
-/* Over the frame until the app has painted. Its words fade in late, so an
-   open that shows them only for a moment doesn't flash them. */
+/* Over the frame until the app has painted: a page's skeleton (PageSkeleton), never words. It fades in late, so an
+   open that would show it only for a moment doesn't flash it. */
 .app-message.app-loading {
-  color: transparent;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0;
+  text-align: start;
   /* Use an opaque gradient so Chrome still reports a covered frame's first paint. */
   background: linear-gradient(var(--bg), var(--bg));
-  animation: app-loading-words 0.3s ease 0.4s forwards;
+}
+.app-loading > .page-skeleton {
+  opacity: 0;
+  animation: app-loading-in 0.3s ease 0.4s forwards;
 }
 
-@keyframes app-loading-words {
+@keyframes app-loading-in {
   to {
-    color: var(--muted);
+    opacity: 1;
   }
 }
 
-/* What's wrong with the person's access to the frame's file (AppView AccessBar): above the frame, over "Opening…". */
+/* What's wrong with the person's access to the frame's file (AppView AccessBar): above the frame, over its skeleton. */
 .app-access {
   position: relative;
   z-index: 2;
@@ -6331,36 +6850,39 @@ button.file-row-open {
   }
 }
 
-/* Home's apps. On a desktop, a grid in rows from the top left, as many across as fit. A name is centred under its
-   icon and may be wider than it. */
+/* Home's apps, and the library's (the View menu's Library, in the same grid), laid out as aiellie.apps' Apps lays its
+   own (apps/apps/src/app.css .apps-grid): as many cells across as fit, each as wide as the room lets it be and 4px
+   from the next, an icon over its name. The whole cell is the app: it lights under the pointer, and a press anywhere
+   on it opens it or drags it; a band starts between the cells. */
 .home-grid {
   --icon: 64px;
-  --cell-w: 100px;
-  --cell-h: 104px;
-  grid-template-columns: repeat(auto-fill, var(--cell-w));
-  grid-auto-rows: var(--cell-h);
-  justify-content: start;
-  gap: 0;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--icon) + 40px), 1fr));
+  grid-auto-rows: calc(var(--icon) + 62px);
+  gap: 4px;
 }
-.home-grid > li {
-  display: flex;
-  justify-content: center;
+/* In a column down the middle of Home, as aiellie.apps' Apps has its own (apps/apps/src/app.css .column): six across
+   at most, never off at the left of a wide window. */
+.home-grid {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+/* The library (the View menu's Library) is one grid of several lists: Home's apps, the dock's, what isn't on Home.
+   Each list's icons are the grid's own cells, one after the other. */
+.home-grid > .home-grid {
+  display: contents;
 }
 /* Their size, picked in the header's View menu (lib/home-view.ts), on a desktop: a phone's are a phone's. */
 @media (min-width: 761px) {
   .home[data-size="small"] .home-grid {
     --icon: 48px;
-    --cell-w: 88px;
-    --cell-h: 88px;
   }
   .home[data-size="large"] .home-grid {
     --icon: 88px;
-    --cell-w: 124px;
-    --cell-h: 128px;
   }
 }
-/* Home's other ways to show its apps (the header's View menu), as aiellie.apps' Apps has them (apps/apps/src/app.css
-   .column, .apps-list, .library): in a column down the middle, as rows in a card, or every app there is as icons. */
+/* Home's apps as a list (the header's View menu), as aiellie.apps' Apps has it (apps/apps/src/app.css .column,
+   .apps-list): in a column down the middle, as rows in a card. */
 .home-column {
   --icon: 64px;
   --row: 40px;
@@ -6399,34 +6921,26 @@ button.file-row-open {
   --icon: var(--row);
   padding: 8px 12px 8px 8px;
 }
-.app-grid.library-grid {
-  --icon: inherit;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--icon) + 40px), 1fr));
-  gap: 16px 0;
-}
 /* With no icons it takes no room, so what Home says instead is in the middle. */
 .home-grid:empty {
   display: none;
 }
-.home-grid .app-label {
-  font-weight: var(--weight-bold);
-}
-/* A phone's, or a narrow window's: in rows. The grid's columns are as wide as an icon and spread edge to edge. */
-@media (max-width: 760px) {
-  .home-grid {
-    --icon: 72px;
-    grid-template-columns: repeat(auto-fill, var(--icon));
-    grid-auto-rows: auto;
-    justify-content: space-between;
-    gap: 28px 32px;
-  }
-  .home-grid .app-label {
-    font-weight: inherit;
-  }
-}
 .home-grid .app-icon {
   position: relative;
-  padding: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  height: 100%;
+  padding: 16px 8px 12px;
+  border-radius: 16px;
+  transition: background-color 80ms ease-out;
+}
+.home-grid .app-icon:is(:hover, :focus-visible) {
+  background: var(--kit-hover);
+}
+.home-grid .app-icon:active {
+  background: var(--kit-press);
 }
 .status-badge {
   position: absolute;
@@ -6441,22 +6955,26 @@ button.file-row-open {
   font-weight: var(--weight-bold);
 }
 .home-grid .app-label {
-  flex: none;
-  max-width: calc(var(--icon) + 28px);
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+/* What is on an icon's corner is in from the cell's top by as much as the icon is. */
+.home-grid .status-badge {
+  top: calc(var(--icon) + 3px);
 }
 .home-grid .update-badge {
-  top: -4px;
+  top: 12px;
 }
-/* On a phone, four to a row, as far from the screen's edges as from each other. */
+/* On a phone, four to a row. */
 @media (max-width: 520px) {
   .home-grid {
     --icon: 60px;
-    grid-template-columns: repeat(4, var(--icon));
-    justify-content: space-around;
-    gap: 24px 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .home-grid .app-label {
-    max-width: calc(var(--icon) + 20px);
+  .home-grid .app-icon {
+    padding-inline: 0;
   }
 }
 
@@ -6575,7 +7093,7 @@ button.app-row-open {
 }
 .home-grid .added-mark {
   position: absolute;
-  top: -4px;
+  top: 12px;
   left: calc(50% + var(--icon) / 2 - 12px);
   width: 18px;
   height: 18px;
@@ -8782,24 +9300,43 @@ a.agents-row:hover {
   flex-direction: column;
   min-height: 0;
 }
-.chat-side-skeleton {
+/* A page that is coming (components/SkeletonReveal.tsx PageSkeleton): a title, lines, a field and rows, in a column
+   down the middle of where the page will be. Its rows are a list's too, while that is read. */
+.page-skeleton {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 24px;
 }
-.chat-side-row {
+.page-skeleton-row {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-top: 8px;
 }
-.chat-side-lines {
+.page-skeleton-lines {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+/* A page on its way, in the pane (SkeletonWait): a link being followed, a page whose code is still coming. */
+.page-wait {
+  flex: 1;
+  min-width: 0;
+}
+/* Lists on their way: a sheet's people, a tab's tools, a picker's rows. */
+:is(.sharing-wait, .tab-tools-wait, .chat-pick-wait) .reveal-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chat-pick-wait {
+  padding: 4px 8px 8px;
 }
 /* The composer's model: the picked one's name over a menu of them. */
 :is(.chat, .ask-ai-dock) .chat-model {

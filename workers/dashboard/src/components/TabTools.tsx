@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton, SkeletonWait } from "./SkeletonReveal";
 import { Icon } from "./Icon";
 import { Popover } from "./Popover";
 import { getApp, onAppsChanged, type InstalledApp } from "../lib/apps";
@@ -92,7 +93,12 @@ export function TabTools({ id, name }: { id: string; name: string }) {
         <div title="" onPointerDown={(e) => e.stopPropagation()}>
           <p className="tab-tools-head">Tools for agents</p>
           {!tools ? (
-            <p role="status">Reading them…</p>
+            // The list's own lines, on their way.
+            <SkeletonWait label="Reading the tools" className="tab-tools-wait">
+              <Skeleton width={96} />
+              <Skeleton width={148} />
+              <Skeleton width={72} />
+            </SkeletonWait>
           ) : "error" in tools ? (
             <p className="error" role="alert">
               Couldn't read them: {tools.error}

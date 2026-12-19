@@ -23,7 +23,7 @@ import { openQuickOpen } from "../lib/sandbox";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import type { DevApp } from "../lib/dev-store";
 import { isStarter } from "../lib/starter";
-import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
+import { PageSkeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
@@ -568,23 +568,7 @@ function ChatPreview({ app, restart, hidden }: { app: DevApp; restart: number; h
     <div className="chat-side-view" hidden={hidden}>
       <SkeletonReveal
         loading={loading}
-        skeleton={
-          <div className="chat-side-skeleton">
-            <Skeleton width={96} height={24} />
-            <Skeleton width="72%" />
-            <Skeleton width="56%" />
-            <Skeleton width="100%" height={32} radius="var(--radius-full)" />
-            {[64, 48, 72].map((width) => (
-              <span key={width} className="chat-side-row">
-                <Skeleton width={36} height={36} radius="var(--radius-md)" />
-                <span className="chat-side-lines">
-                  <Skeleton width={72} />
-                  <Skeleton width={`${width}%`} />
-                </span>
-              </span>
-            ))}
-          </div>
-        }
+        skeleton={<PageSkeleton />}
       >
         <DevPreview app={app} restart={restart} />
       </SkeletonReveal>

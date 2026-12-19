@@ -4,6 +4,7 @@ import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { Icon } from "../components/Icon";
+import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
 import { ago } from "alto-ui/ago";
 import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { loadOwnFiles, ownFolders, startLists, type Own } from "../lib/app-files";
@@ -368,9 +369,18 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                 </button>
               </div>
             ) : !own ? (
-              <p className="start-empty" role="status">
-                Loading files…
-              </p>
+              // The files' cards, on their way.
+              <SkeletonWait label="Loading files" className="start-section">
+                <ul className="start-grid start-skeleton">
+                  {[88, 64, 104, 72].map((w) => (
+                    <li key={w}>
+                      <Skeleton width="100%" radius="var(--radius-xl)" />
+                      <Skeleton width={w} />
+                      <Skeleton width={w * 0.7} />
+                    </li>
+                  ))}
+                </ul>
+              </SkeletonWait>
             ) : (
               <section className="start-section" aria-labelledby={`${id}-all`}>
                 <div className="start-section-head">

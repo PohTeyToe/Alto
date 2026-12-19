@@ -100,6 +100,16 @@
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 24px 16px;
 }
+/* The cards while the files are listed (StartPane's SkeletonWait): a tile over two lines, each as a card's. */
+.start-skeleton > li {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.start-skeleton > li > .skeleton:first-child {
+  height: auto;
+  aspect-ratio: 7 / 5;
+}
 /* A card: a tile with the file as a page on it, over the file's name and where it is. Under the pointer, and while
    it is selected or its menu is open, it has a box to select it and More in the tile's top corners. */
 .start-item {

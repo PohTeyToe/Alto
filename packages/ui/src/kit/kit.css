@@ -58,7 +58,7 @@
   --press: var(--kit-press);
   --line: #ededed;
   --line-2: #00000012;
-  --track: #f4f4f4;
+  --track: var(--kit-track);
   --solid: #171717;
   --on-solid: #ffffff;
 
@@ -66,11 +66,11 @@
   --navy: #023785;
   --pick: #e6ebf3;
   /* A control that is on. */
-  --tint: #eaf0f9;
-  --tint-2: #dce1ed;
+  --tint: var(--kit-tint);
+  --tint-2: var(--kit-tint-2);
   --tint-ink: #2b67c5;
-  --on-tint: #123f86;
-  --blue: #3b66bf;
+  --on-tint: var(--kit-on-tint);
+  --blue: var(--kit-blue);
   --blue-2: #345cae;
 
   --danger: #bb2633;
@@ -101,17 +101,12 @@
     --ink-4: #6a6a6a;
     --line: #ffffff17;
     --line-2: #ffffff21;
-    --track: #ffffff12;
     --solid: #f3f3f3;
     --on-solid: #171717;
 
     --navy: #7aa7f7;
     --pick: #2f3b52;
-    --tint: #2a3a56;
-    --tint-2: #33466a;
     --tint-ink: #9dc0ff;
-    --on-tint: #b9d2ff;
-    --blue: #4a79d8;
     --blue-2: #5b88e3;
 
     --danger: #ff8a80;

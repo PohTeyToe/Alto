@@ -23,7 +23,7 @@ export interface Marquee {
 
 /**
  * Home's drag to select: a mouse drag that starts on the ground draws a band, and every icon it touches (`<li
- * data-id>` in an .app-grid, by its tile) is picked. `onPick` gets their ids as the band changes, and none for a
+ * data-id>` in an .app-grid, by its cell) is picked. `onPick` gets their ids as the band changes, and none for a
  * click that never became a drag, which lets go of what was picked. With Shift or ⌘ held the band turns what it
  * touches: of `picked`, the ones it touches are let go, and the others it touches are taken in. Escape calls it off.
  */
@@ -53,7 +53,7 @@ export function useMarquee(picked: string[], onPick: (ids: string[]) => void) {
       setRect(at);
       const ids: string[] = [];
       for (const li of document.querySelectorAll<HTMLElement>(".app-grid > li[data-id]")) {
-        const r = (li.querySelector(".icon-tile") ?? li).getBoundingClientRect();
+        const r = li.getBoundingClientRect();
         if (r.right > at.left && r.left < at.left + at.width && r.bottom > at.top && r.top < at.top + at.height) ids.push(li.dataset.id!);
       }
       latest.current.onPick(turns ? [...before.filter((id) => !ids.includes(id)), ...ids.filter((id) => !before.includes(id))] : ids);

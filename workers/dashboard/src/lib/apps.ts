@@ -630,7 +630,17 @@ const ORDER_KEY = "home-order";
 const DOCK_KEY = "home-dock";
 /** Named for Draw, the one app a Home started with at first: `true` there, from then, is Draw removed. */
 const NO_STARTER_KEY = "home-no-draw";
+const HIDDEN_KEY = "home-hidden";
 const removedStarters = (kept: unknown): string[] => (kept === true ? [DRAW_ENTRY.id] : Array.isArray(kept) ? (kept as string[]) : []);
+/** What the key of the icon of an app a signed-out Home starts with (lib/public-apps.ts STARTERS) begins with, before the app's DID. */
+export const STARTER = "starter:";
+/**
+ * The icons off Home, by their keys. Until Dec 19, 2026 a starter that was removed was kept apart (NO_STARTER_KEY), and
+ * gone for good: it is off Home as any other now, and the next change here keeps it with them.
+ */
+const hiddenKeys = (hidden: unknown, noStarter: unknown): string[] => [
+  ...new Set([...(Array.isArray(hidden) ? (hidden as string[]) : []), ...removedStarters(noStarter).map((id) => STARTER + id)]),
+];
 
 /**
  * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: pages/Dashboard.tsx SHELL_KEYS,
@@ -641,22 +651,28 @@ const removedStarters = (kept: unknown): string[] => (kept === true ? [DRAW_ENTR
 export interface SavedHome {
   order: string[];
   dock?: string[];
-  /** The apps a signed-out Home starts with (lib/public-apps.ts STARTERS) that the person removed, by their DIDs. */
-  noStarters?: string[];
+  /**
+   * The icons the person took off Home (Hide from Home, or Remove on an app Home starts with, which keeps nothing), by
+   * their keys: the library has them, and puts them back.
+   */
+  hidden?: string[];
 }
 
 export async function getHomeLayout(): Promise<SavedHome> {
   const meta = (await transaction(META, "readonly")).objectStore(META);
-  const [order, dock, noStarter] = await Promise.all([req(meta.get(ORDER_KEY)), req(meta.get(DOCK_KEY)), req(meta.get(NO_STARTER_KEY))]);
-  const gone = removedStarters(noStarter);
-  return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}), ...(gone.length ? { noStarters: gone } : {}) };
+  const [order, dock, noStarter, hidden] = await Promise.all([req(meta.get(ORDER_KEY)), req(meta.get(DOCK_KEY)), req(meta.get(NO_STARTER_KEY)), req(meta.get(HIDDEN_KEY))]);
+  const off = hiddenKeys(hidden, noStarter);
+  return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}), ...(off.length ? { hidden: off } : {}) };
 }
 
-/** Removes one of the apps a signed-out Home starts with, by its DID, for good. */
-export async function removeHomeStarter(id: string): Promise<void> {
-  const meta = await store("readwrite", META);
-  const gone = removedStarters(await req(meta.get(NO_STARTER_KEY)));
-  await committed(meta.put([...new Set([...gone, id])], NO_STARTER_KEY));
+/** Takes icons off Home, by their keys, or puts them back on it. */
+export async function setHomeHidden(keys: string[], hidden: boolean): Promise<void> {
+  const tx = await transaction(META, "readwrite");
+  const meta = tx.objectStore(META);
+  const others = hiddenKeys(await req(meta.get(HIDDEN_KEY)), await req(meta.get(NO_STARTER_KEY))).filter((k) => !keys.includes(k));
+  meta.put(hidden ? [...others, ...keys] : others, HIDDEN_KEY);
+  meta.delete(NO_STARTER_KEY);
+  await done(tx);
   notifyAppsChanged();
 }
 

@@ -42,3 +42,42 @@ export function SkeletonReveal({ loading, skeleton, children }: { loading: boole
     </div>
   );
 }
+
+/**
+ * A page that is coming, when what it holds isn't known yet (an app that is opening, a link being followed, a page's
+ * code on its way): a title, two lines, a field, and three rows (styles.css .page-skeleton).
+ */
+export function PageSkeleton() {
+  return (
+    <div className="page-skeleton">
+      <Skeleton width={96} height={24} />
+      <Skeleton width="72%" />
+      <Skeleton width="56%" />
+      <Skeleton width="100%" height={32} radius="var(--radius-full)" />
+      {[64, 48, 72].map((width) => (
+        <span key={width} className="page-skeleton-row">
+          <Skeleton width={36} height={36} radius="var(--radius-md)" />
+          <span className="page-skeleton-lines">
+            <Skeleton width={72} />
+            <Skeleton width={`${width}%`} />
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A skeleton alone, where what it stands for takes its place by itself (another branch, a page that leaves, a lazy
+ * part's fallback): it shows once the wait has gone on a moment, as SkeletonReveal's does. `label`: what a screen
+ * reader hears meanwhile, in place of words on the page. With no children, a page's.
+ */
+export function SkeletonWait({ label, className, children = <PageSkeleton /> }: { label: string; className?: string; children?: ReactNode }) {
+  return (
+    <div className={className} role="status" aria-label={label}>
+      <SkeletonReveal loading skeleton={children}>
+        {null}
+      </SkeletonReveal>
+    </div>
+  );
+}

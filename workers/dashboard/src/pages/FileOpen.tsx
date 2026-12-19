@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SkeletonWait } from "../components/SkeletonReveal";
 import { useNavigate, useParams } from "react-router";
 import { liveFileInfo } from "../lib/cloud";
 import { findOrCreateLiveFile, updateLiveFile } from "../lib/live-files";
@@ -60,8 +61,6 @@ export function FileOpen() {
     );
   }
   return (
-    <div className="share-open" role="status">
-      <p>Opening…</p>
-    </div>
+    <SkeletonWait label="Opening the file" className="page-wait" />
   );
 }

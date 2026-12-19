@@ -1,13 +1,14 @@
-// How Home shows its apps, picked in the header's View menu (components/HeaderMenus.tsx) as aiellie.apps' Apps has it
-// (apps/apps/src/apps.tsx View): as icons on the desktop or as a list; or, instead, any of three sets together, as
-// icons: the library (all of the person's, the dock's too), the App Store's, for its members, and Developer's (the
-// repository's apps the store doesn't list yet, and the person's drafts); their order; and their icons' size. Kept per browser, as the theme is (theme.ts).
+// How Home shows its apps, picked in the header (components/HeaderMenus.tsx): in its View menu, as aiellie.apps' Apps
+// has it (apps/apps/src/apps.tsx View), as icons on the desktop or as a list, their order, and their icons' size; and
+// by its tabs, Home or, instead, one set as icons: the library (all of the person's, the dock's too, and what they
+// took off Home), or the App Store's, for its members. And whether Home's tips are on (the header's light bulb, components/Tips.tsx).
+// Kept per browser, as the theme is (theme.ts).
 import { useSyncExternalStore } from "react";
 
-export const HOME_SETS = ["library", "store", "developer"] as const;
+export const HOME_SETS = ["library", "store"] as const;
 export type HomeSet = (typeof HOME_SETS)[number];
-/** `sets`: the sets shown, which take Home over while there are any. */
-export type HomeView = { show: "grid" | "list"; sets: HomeSet[]; sort: "manual" | "name"; size: "small" | "medium" | "large" };
+/** `sets`: the set shown, which takes Home over while there is one: one at a time, by the header's tabs (HeaderMenus.tsx ViewTabs). `tips`: Home's tips are on. */
+export type HomeView = { show: "grid" | "list"; sets: HomeSet[]; sort: "manual" | "name"; size: "small" | "medium" | "large"; tips: boolean };
 
 const KEY = "alto:home-view";
 const listeners = new Set<() => void>();
@@ -19,7 +20,7 @@ function kept(): HomeView {
   } catch {
     // Unreadable, or no storage: as Home starts.
   }
-  return { show: was.show === "list" ? "list" : "grid", sets: HOME_SETS.filter((set) => Array.isArray(was.sets) && was.sets.includes(set)), sort: was.sort === "name" ? "name" : "manual", size: was.size === "small" || was.size === "large" ? was.size : "medium" };
+  return { show: was.show === "list" ? "list" : "grid", sets: HOME_SETS.filter((set) => Array.isArray(was.sets) && was.sets.includes(set)).slice(0, 1), sort: was.sort === "name" ? "name" : "manual", size: was.size === "small" || was.size === "large" ? was.size : "medium", tips: was.tips === true };
 }
 
 let view = kept();

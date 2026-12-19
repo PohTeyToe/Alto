@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SkeletonWait } from "../components/SkeletonReveal";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { CloudError, resolvePath, useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
@@ -91,8 +92,6 @@ export function PathOpen() {
     );
   }
   return (
-    <div className="share-open" role="status">
-      <p>Opening…</p>
-    </div>
+    <SkeletonWait label="Opening the file" className="page-wait" />
   );
 }

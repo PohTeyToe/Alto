@@ -8,6 +8,7 @@
 // enforces all of it (workers/cloud/acl.ts, workers/cloud/agents.ts); this only shows it. Menus are the sheet's own, inside the
 // dialog, so they sit above it and the keyboard reaches them.
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Skeleton, SkeletonWait } from "./SkeletonReveal";
 import { getApp } from "../lib/apps";
 import { backendApp, shareCall, type BackendApp } from "../lib/backend";
 import { personByHandle, shareLink } from "../lib/cloud";
@@ -265,7 +266,21 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
         if (menu) (e.preventDefault(), setMenu(null));
       }}
     >
-      {!state && !error && <p className="sharing-quiet">Loading…</p>}
+      {!state && !error && (
+        // The sheet's own shape, on its way: the field that invites, and the people under it.
+        <SkeletonWait label="Loading who it is shared with" className="sharing-wait">
+          <Skeleton width="100%" height={32} radius="var(--radius-full)" />
+          {[120, 88].map((w) => (
+            <span key={w} className="page-skeleton-row">
+              <Skeleton width={28} height={28} radius="50%" />
+              <span className="page-skeleton-lines">
+                <Skeleton width={w} />
+                <Skeleton width={w + 48} />
+              </span>
+            </span>
+          ))}
+        </SkeletonWait>
+      )}
       {state?.isOwner && (
         <div className="sharing-invite-block">
           <form className="sharing-invite" onSubmit={(e) => void invite(e)} noValidate>

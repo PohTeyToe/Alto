@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { getApp, listApps, type AppSummary } from "../lib/apps";
 import {
@@ -225,8 +226,6 @@ export function ShareOpen() {
     );
   }
   return (
-    <div className="share-open" role="status">
-      <p>Opening…</p>
-    </div>
+    <SkeletonWait label="Opening the link" className="page-wait" />
   );
 }

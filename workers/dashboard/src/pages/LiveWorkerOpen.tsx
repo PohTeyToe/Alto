@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate } from "react-router";
 import { listApps } from "../lib/apps";
 import { CloudError, cloudTree, loadAccount } from "../lib/cloud";
@@ -131,8 +132,6 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
     );
   }
   return (
-    <div className="share-open" role="status">
-      <p>Opening…</p>
-    </div>
+    <SkeletonWait label="Opening the file" className="page-wait" />
   );
 }

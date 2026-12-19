@@ -48,6 +48,7 @@ import { appForHostFile, appForOpen, takesUpdates, updateGone, updateToFloor, ty
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
+import { PageSkeleton } from "../components/SkeletonReveal";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
@@ -679,8 +680,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         </div>
       ) : (
         !loaded && (
-          <div className="app-message app-loading" role="status">
-            Opening {shown?.name ?? "app"}…
+          // Over the frame until the app has painted: a page's skeleton, never words.
+          <div className="app-message app-loading" role="status" aria-label={`Opening ${shown?.name ?? "app"}`}>
+            <PageSkeleton />
           </div>
         )
       )}

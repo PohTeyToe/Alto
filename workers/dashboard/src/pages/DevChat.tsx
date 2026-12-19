@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
 import {
   AttachmentPrimitive,
   AuiIf,
@@ -327,7 +328,7 @@ function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement;
   return (
     <Menu key={tree ? "in" : "wait"} label="Files" anchor={anchor} className="chat-pick" onClose={onClose}>
       <MenuItem icon="upload-01" onClick={onUpload}>Upload from this device</MenuItem>
-      {!tree && <MenuItem disabled>Loading your files…</MenuItem>}
+      {!tree && <MenuWait label="Loading your files" />}
       {tree instanceof Error && <MenuItem disabled>Couldn&apos;t list your files</MenuItem>}
       {files.length > 0 && <MenuLabel>Your files</MenuLabel>}
       {files.map((f) => (
@@ -339,12 +340,27 @@ function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement;
   );
 }
 
+/** A picker's rows while they are read: three of them, as skeletons, never words. */
+const MenuWait = ({ label }: { label: string }) => (
+  <SkeletonWait label={label} className="chat-pick-wait">
+    {[120, 88, 104].map((w) => (
+      <span key={w} className="page-skeleton-row">
+        <Skeleton width={24} height={24} radius="var(--radius-sm)" />
+        <span className="page-skeleton-lines">
+          <Skeleton width={w} />
+          <Skeleton width={w * 0.6} />
+        </span>
+      </span>
+    ))}
+  </SkeletonWait>
+);
+
 /** The store's apps as the App Store has them (useOpenApp's storeList): one opens its copy here, and is added first when there is none. */
 function StoreMenu({ anchor, onClose, store, opening }: { anchor: HTMLElement; onClose: () => void; store: { items: StoreItem[] | Error | undefined; retry: () => void }; opening: string[] }) {
   const { items, retry } = store;
   return (
     <Menu key={items ? "in" : "wait"} label="Store" anchor={anchor} className="chat-pick" onClose={onClose}>
-      {!items && <MenuItem disabled>Loading the store…</MenuItem>}
+      {!items && <MenuWait label="Loading the store" />}
       {items instanceof Error && <MenuItem disabled description={items.message}>Couldn&apos;t load the store</MenuItem>}
       {items instanceof Error && <MenuItem icon="refresh" keepOpen onClick={retry}>Try again</MenuItem>}
       {Array.isArray(items) && !items.length && <MenuItem disabled>Nothing in the store yet</MenuItem>}
