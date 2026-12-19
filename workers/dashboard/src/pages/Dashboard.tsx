@@ -138,7 +138,7 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
  * Home: the person's apps, an icon and a name each, and a dock at the bottom. On a desktop the icons are a grid in
  * rows from the top left, over a dock at the bottom edge whose icons grow under the pointer, with a dot under
  * each one that is open. On a phone it is a phone's home screen: the icons four to a row, over the dock. In the bottom
- * left corner at any width, Library and Tips in a bar like the header's (styles.css,
+ * left corner, or on a phone at the left end of the row under the dock, Library and Tips in a bar like the header's (styles.css,
  * components/HomeNav.tsx). The dock starts with DOCKED: the App Store for its members (src/store), and the store's
  * Browse and Alto examples; and it ends with Trash, past a line, which no drag moves (it is not in the layout).
  * Agents (agent sessions, signed in) starts among Home's; the Files app is the library's (TUCKED); Developer and

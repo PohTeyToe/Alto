@@ -255,7 +255,7 @@ body {
   font-size: 20px;
   line-height: 26px;
 }
-/* On a phone it is as wide as the screen allows, and shorter: Home's pages and the dock are under it. */
+/* On a phone it is as wide as the screen allows, and shorter: the dock, and Home's bar and Alto, are under it. */
 @media (max-width: 760px) {
   .chat-float {
     right: 16px;
@@ -1130,7 +1130,7 @@ select:disabled {
 
 /* Home (src/pages/Dashboard.tsx). On a desktop: the apps' icons in rows from the top left, and the dock
    at the bottom edge. On a phone, or a window as narrow (760px, Panels.tsx NARROW), a phone's home screen: the icons
-   in rows, in a column 832px wide at most, Home's pages in a bar under them and the dock under that. */
+   in rows, in a column 832px wide at most, the dock under them, and Home's bar and Alto in a row under that. */
 
 .home {
   /* The whole pane, so a right-click anywhere on the ground opens Add's menu. */
@@ -4975,7 +4975,7 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 /* Alto on Home (pages/Dashboard.tsx): the assistant's face in the pane's bottom right corner, level with the dock.
-   On a phone it is over the dock, after Home's pages. It opens the chat, in the shell's sidebar. */
+   On a phone it is under the dock, at the right end of the row Home's bar starts. It opens the chat, in the shell's sidebar. */
 .home .ask-ai {
   right: max(4px, var(--safe-right));
   bottom: 14px;

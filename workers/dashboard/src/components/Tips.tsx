@@ -212,9 +212,7 @@ export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) 
     Object.assign(spot.style, { left: `${left - RING}px`, top: `${up - RING}px`, width: `${right - left + 2 * RING}px`, height: `${down - up + 2 * RING}px` });
     const radius = parseFloat(getComputedStyle(tip.at()[0]!).borderTopLeftRadius) || 12;
     spot.style.borderRadius = tip.round ? "999px" : `${radius + RING}px`;
-    // Over the dock on a phone are Home's pages: the pile clears them too.
-    const pages = tip.at()[0]!.closest(".dock-area")?.querySelector(".home-tabs")?.getBoundingClientRect();
-    const over = Math.min(up, pages?.height ? pages.top : Infinity) - RING - GAP - h;
+    const over = up - RING - GAP - h;
     const under = down + RING + GAP;
     const header = document.querySelector(".header")?.getBoundingClientRect().bottom ?? 0;
     const goesUnder = tip.above && over >= header ? false : under + h <= innerHeight - EDGE;

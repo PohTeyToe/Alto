@@ -80,8 +80,9 @@ whether code in the same change already works it out from what is stored: keep t
 When a change makes a rule do something else, rewrite the comment that says what it does; never add a second comment
 beside the old one. Check each thing a rewritten comment names (a word shown, a button, where it sits) against the code
 it describes, and before naming the file a CSS comment is about, grep the class's users: a rule a second page shares
-changes that page too. Before naming a new class, grep that the name isn't taken. When a change moves or removes a concept (where an icon sits,
-what a layout holds), rg its name across the package's comments and fix each that says the old thing.
+changes that page too. Before naming a new class, grep that the name isn't taken. When a change moves, renames or removes a concept (where an icon sits,
+what a layout holds), rg its old name and where it was ("over the dock") across the package's comments, and fix each that
+says the old thing.
 
 ## 4. Look at it
 
