@@ -1,11 +1,10 @@
-// The ways to get a new app: the header's plus (its New app dialog, StartDialog.tsx) and Home's Add menu.
+// The ways to get a new app: the header's Create (its New app dialog, StartDialog.tsx) and Home's Add menu.
 import { Suspense, lazy, useState } from "react";
 import { useNavigate } from "react-router";
 import { openWhenReady } from "../lib/opening";
 import { AGENTS_DOCS } from "../name";
-import { IconButton } from "./Button";
 import { useAppFilePicker } from "./DropToInstall";
-import type { IconName } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { useForkFlow } from "./ForkFlow";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
@@ -87,8 +86,12 @@ export function NewAppMenu() {
   const { start, dialogs } = useNewApp();
   return (
     <>
-      <div className="float-bar float-end">
-        <IconButton label="New app" tip="New app" icon="add-01" aria-haspopup="dialog" onClick={start} />
+      {/* A plus and the word, as aiellie.apps' New app is (apps/apps/src/apps.tsx): a phone's has the plus alone. */}
+      <div className="float-bar">
+        <button type="button" className="bar-button" aria-label="Create" aria-haspopup="dialog" onClick={start}>
+          <Icon name="add-01" size={16} />
+          <span className="bar-words">Create</span>
+        </button>
       </div>
       {dialogs}
     </>

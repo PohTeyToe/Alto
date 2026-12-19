@@ -21,8 +21,8 @@ import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { Icon } from "./Icon";
 
 /**
- * Search, on Home the View menu, then the person's avatar (the first signed-in account's face, or a blank one) and Alto's menu, laid out as
- * aiellie.apps' is (apps/apps/src/me.tsx): Settings and Install Alto (Chromium's install dialog, or the iOS hint); the
+ * Search, on Home the View menu, then the person (the first signed-in account's face or letters and its name, or
+ * Guest; a phone's has the face alone) and Alto's menu, laid out as aiellie.apps' is (apps/apps/src/me.tsx): Settings and Install Alto (Chromium's install dialog, or the iOS hint); the
  * accounts the shell is signed in to, the default one checked; Manage accounts (in Settings) and Sign in or Sign out of
  * the Alto Cloud (where it has a sign-in); the notifications apps sent; and, beside the version, the theme.
  */
@@ -34,11 +34,13 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   const { canInstall } = usePwa();
   const installable = canInstall || (isIosSafari() && !isStandalone());
   const first = accounts[0];
+  // Signed in nowhere, the person is a guest.
+  const who = first?.label ?? "Guest";
   const shown = useSyncExternalStore(onThemeChanged, theme);
 
   return (
     <>
-      <div className="float-bar">
+      <div className="float-bar float-end">
         <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
           Search
         </Tooltip>
@@ -56,13 +58,8 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
             >
-              {first ? (
-                <Avatar label={first.label} image={first.image} />
-              ) : (
-                <span className="avatar" aria-hidden>
-                  <Icon name="user" />
-                </span>
-              )}
+              <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
+              <span className="bar-words">{who}</span>
             </button>
           }
         >

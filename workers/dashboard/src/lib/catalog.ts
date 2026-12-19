@@ -237,18 +237,22 @@ function storeAccess(key: string): Promise<boolean> {
   return access.open;
 }
 
-/** The App Store: shown once the catalog loads, so signed out or outside the organization it stays hidden. */
+/**
+ * The App Store: for someone signed in, once the catalog loads, so signed out or outside the organization it stays
+ * hidden. Signed out it isn't asked for: the hosted worker refuses it then, and pnpm dev, which serves the catalog to
+ * anyone as a file, is the same as it.
+ */
 export function useStoreAccess(): boolean {
   const account = useAccount();
-  const key = account.status === "signed-in" ? `in:${account.user.id}` : account.status;
+  const key = account.status === "signed-in" ? `in:${account.user.id}` : undefined;
   const [open, setOpen] = useState<{ key: string; open: boolean } | null>(null);
   useEffect(() => {
-    if (key === "loading") return;
+    if (!key) return;
     let stale = false;
     void storeAccess(key).then((ok) => !stale && setOpen({ key, open: ok }));
     return () => {
       stale = true;
     };
   }, [key]);
-  return open?.key === key && open.open;
+  return key !== undefined && open?.key === key && open.open;
 }

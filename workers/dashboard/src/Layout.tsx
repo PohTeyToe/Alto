@@ -188,7 +188,7 @@ export function Layout() {
       <WithSidebar sidebar={sidebar}>
         {onHome && <Wallpaper />}
         <header className="header">
-          {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs, then New app, Search, Home's View menu and the account (HeaderMenus). */}
+          {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs and Create, then at the end Search, Home's View menu and the person (HeaderMenus). */}
           <HistoryButtons />
           <div className="float-bar">
             <HomeTab />

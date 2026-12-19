@@ -297,9 +297,45 @@ body {
   background: var(--bar-surface);
   box-shadow: var(--bar-shadow);
 }
-/* New app (components/NewApp.tsx), the first at the header's end. */
+/* Search (components/HeaderMenus.tsx), the first at the header's end. */
 .float-end {
   margin-left: auto;
+}
+/* Words in a bar's button, as aiellie.apps' bar has them (packages/ui/src/kit/kit.css .pill.is-words): Alto's name by
+   its mark, Create, the person's name. A long one is cut short. A phone's bars keep the pictures alone. */
+.bar-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Create (components/NewApp.tsx): a plus and the word. */
+.bar-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px 0 8px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-ui);
+  transition: background-color 80ms ease-out;
+}
+.bar-button svg {
+  flex: none;
+  color: var(--bar-icon);
+}
+.bar-button:is(:hover, [aria-expanded="true"]) {
+  background: var(--bar-hover);
+}
+.bar-button:active {
+  background: var(--bar-press);
+}
+.bar-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--muted);
 }
 .float-bar button.icon-button {
   width: 28px;
@@ -338,15 +374,17 @@ body {
   background: var(--selected);
 }
 
-/* Alto's mark (src/components/HomeTab.tsx): the link to Home, round, with its mark alone. Filled on Home, as the tab
-   that is shown. */
+/* Alto's mark and name (src/components/HomeTab.tsx): the link to Home. Filled on Home, as the tab that is shown. */
 .home-tab {
-  --icon: 16px;
+  --icon: 20px;
   flex: none;
-  width: 28px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
+  padding: 0 10px 0 4px;
+  color: var(--fg);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-bold);
   text-decoration: none;
   outline: none;
   -webkit-touch-callout: none;
@@ -357,34 +395,51 @@ body {
   box-shadow: 0 0 0 2px var(--muted);
 }
 
-/* The account's button (HeaderMenus.tsx). */
+/* The person's button (HeaderMenus.tsx): their face or letters in the ink, then their name. */
 .header-avatar {
-  display: grid;
-  place-items: center;
-  width: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   height: 28px;
-  padding: 0;
+  padding: 0 10px 0 2px;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-ui);
+  transition: background-color 80ms ease-out;
 }
-
-/* Its bar has the line around it. */
 .header-avatar .avatar {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border: none;
-  font-size: var(--text-caption);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 10px;
 }
-
-.header-avatar:hover .avatar,
-.header-avatar[aria-expanded="true"] .avatar {
-  box-shadow: 0 0 0 1px var(--subtle);
+.header-avatar .bar-words {
+  max-width: 120px;
 }
-
+.header-avatar:is(:hover, [aria-expanded="true"]) {
+  background: var(--bar-hover);
+}
 .header-avatar:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--muted);
+}
+/* A phone's bars: the pictures alone, each round. */
+@media (max-width: 760px) {
+  .bar-words {
+    display: none;
+  }
+  .home-tab,
+  .bar-button,
+  .header-avatar {
+    justify-content: center;
+    width: 28px;
+    padding: 0;
+  }
 }
 
 /* The person's menu, as aiellie.apps' Apps has it (packages/ui/src/kit/kit.css .menu, apps/apps/src/me.tsx): the kit's

@@ -73,14 +73,15 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 const DOCK_MAX = 8;
 /**
  * What the dock starts with, in this order: Trash, the App Store, and two of the store's apps, Browse and Alto examples.
- * The shell's other icons (the Files app, Agents) start among Home's, but for the ones Home leaves to the library.
+ * Agents starts among Home's; the shell's other icons are the library's (TUCKED).
  */
 const DOCKED = ["trash", STORE_ID, "browse", "examples"];
 /**
- * What Home leaves to the library (the View menu's Library) until it has a saved place: the Draw a Home with no apps
- * has, Developer and Settings. Each is also reached another way: Quick Open, and Settings in the account's menu.
+ * What Home leaves to the library (the View menu's Library), whoever is signed in and wherever it runs: the Draw a
+ * Home with no apps has, the Files app, Developer and Settings. A place an older layout saved for one is not used.
+ * Each is also reached another way: Quick Open, Settings in the account's menu, Files among a phone's pages.
  */
-const TUCKED = new Set(["draw", "developer", "settings"]);
+const TUCKED = new Set(["draw", "files", "developer", "settings"]);
 /**
  * Every icon of the shell's own, by its key: each keeps its saved place while it is hidden for now (Agents signed out,
  * the store's Files while the catalog loads, the App Store offline), so a drag meanwhile doesn't drop it (saveLayout).
@@ -411,9 +412,8 @@ export function Dashboard() {
     if (entry) icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, open: () => openFromStore(entry) });
     return key;
   });
-  // Not on Home: the icons it leaves to the library, each until the saved layout places it.
-  const placedBefore = new Set([...saved.order, ...(saved.dock ?? [])]);
-  const tucked = [...icons.keys()].filter((k) => TUCKED.has(k) && !placedBefore.has(k));
+  // Not on Home: the icons it leaves to the library.
+  const tucked = [...icons.keys()].filter((k) => TUCKED.has(k));
   const own = placed([...icons.keys()].filter((k) => !tucked.includes(k)), saved, docked);
   const byName = (keys: string[]) => [...keys].sort((a, b) => icons.get(a)!.name.localeCompare(icons.get(b)!.name));
   const layout = dragged ?? (view.sort === "name" ? { ...own, grid: byName(own.grid) } : own);
@@ -589,7 +589,7 @@ export function Dashboard() {
       </SkeletonReveal>
       {/* With no apps, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets here, what makes one,
           and the library, which has the dock's and what Home leaves to it. */}
-      {apps && !shown.length && !own.grid.includes("draw") && !own.dock.includes("draw") && showAs !== "sets" && (
+      {apps && !shown.length && showAs !== "sets" && (
         <div className="home-empty">
           <p>Drop an app file here</p>
           <div>
