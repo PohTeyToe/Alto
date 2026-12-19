@@ -2,6 +2,7 @@
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
 import { randomId, timingSafeEqual } from "./b64";
+import { aiKeysSecret } from "./ai-keys";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError, updateFeedsFromDidDocument } from "../dashboard/src/lib/swbn/identity";
@@ -2503,12 +2504,12 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * env.alto.sealKey(): this app's sealing key for its owner's files here (seal-key.ts), from the cloud's
-   * APPOS_AI_KEYS_SECRET; undefined while that isn't set.
+   * ALTO_AI_KEYS_SECRET; undefined while that isn't set.
    */
   async platformSealKey(): Promise<string | undefined> {
     this.#budget.charge();
     const meta = this.#meta()!;
-    const secret = this.env.APPOS_AI_KEYS_SECRET;
+    const secret = aiKeysSecret(this.env);
     if (!secret) return undefined;
     return appSealKey(Uint8Array.from(atob(secret), (c) => c.charCodeAt(0)), meta.app, meta.owner);
   }

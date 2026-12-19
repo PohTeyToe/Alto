@@ -1,7 +1,7 @@
 // env.alto.sealKey(): the key an app's backend seals what it keeps with (a person's own OAuth client secret, tokens),
 // on a host whose publisher set no key of its own. Derived, never stored: HKDF-SHA-256 over the host's master secret,
 // with the app's DID and the file's owner as info, so each app (and each owner's files of it) gets its own, the same on
-// every start, and no app can work out another's. The cloud's master is APPOS_AI_KEYS_SECRET (ai-keys.ts), the
+// every start, and no app can work out another's. The cloud's master is ALTO_AI_KEYS_SECRET (ai-keys.ts), the
 // key its other at-rest secrets are sealed with; replacing it makes every app's sealed values unreadable, as theirs.
 const SALT = "appos-app-seal-v1"; // from before the Alto rename: sealed values derive from it, so it stays
 

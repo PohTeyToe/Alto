@@ -9,7 +9,7 @@
 //   each added for one app, and for one of its files when a LiveWorker is to use it. Their rules and sign-in are
 //   custom-connections.ts (which a host runs from the host kit too), over this object's rows, seal and egress.
 //
-// Credentials are AES-GCM encrypted with APPOS_AI_KEYS_SECRET (the cloud secret that seals AI keys), bound to the
+// Credentials are AES-GCM encrypted with ALTO_AI_KEYS_SECRET (the cloud secret that seals AI keys), bound to the
 // connection and the user's id ("github:<user>", "custom:<id>:<user>"), so a ciphertext opens only as that
 // connection of that user.
 //
@@ -17,7 +17,7 @@
 // "states". Another provider's are "<provider>:token" and so on (#key). Each custom connection is a row of its own,
 // "custom-row:<id>"; their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
 import { DurableObject } from "cloudflare:workers";
-import { keysKey, openKey, sealKey } from "./ai-keys";
+import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import {
   Refusal,
   answerOf,
@@ -44,6 +44,7 @@ import { PROVIDERS, providerOf } from "./providers";
 import type { ConnectionsInfo } from "../dashboard/src/lib/swbn/manifest";
 
 interface ConnectionsEnv {
+  ALTO_AI_KEYS_SECRET?: string;
   APPOS_AI_KEYS_SECRET?: string;
   /** Each provider's own: its OAuth client's id and secret (Worker secrets). */
   [name: string]: unknown;
@@ -73,7 +74,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     kv: this.ctx.storage.kv,
     seal: (bound, plain) => this.#seal(bound, plain),
     open: (bound, sealed) => this.#open(bound, sealed),
-    configured: () => !!this.env.APPOS_AI_KEYS_SECRET,
+    configured: () => !!aiKeysSecret(this.env),
     egress: (url, init) => this.#egress(url, init),
   });
   /** Each provider's sign-in (workers/cloud/connections.ts ProviderSession), over this account's rows. */
@@ -95,11 +96,11 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   }
 
   async #seal(bound: string, plain: string): Promise<Sealed> {
-    return sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), `${bound}:${this.#kv.get<string>("user")!}`, plain);
+    return sealKey(await keysKey(aiKeysSecret(this.env)), `${bound}:${this.#kv.get<string>("user")!}`, plain);
   }
 
   async #open(bound: string, sealed: Sealed): Promise<string> {
-    return openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), `${bound}:${this.#kv.get<string>("user")!}`, sealed);
+    return openKey(await keysKey(aiKeysSecret(this.env)), `${bound}:${this.#kv.get<string>("user")!}`, sealed);
   }
 
   // --- Providers
@@ -112,7 +113,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
    */
   #session(p: Provider): ProviderSession | undefined {
     let s = this.#sessions.get(p.id);
-    if (s || !this.env.APPOS_AI_KEYS_SECRET) return s;
+    if (s || !aiKeysSecret(this.env)) return s;
     const bound = (name: "token" | "states") => (name === "token" ? p.id : `${p.id}:${name}`);
     const store: SessionStore = {
       get: async (name) => {

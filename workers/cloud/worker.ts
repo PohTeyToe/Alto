@@ -86,8 +86,10 @@ export interface Env {
   ALTO_SHELL_ORIGINS: string;
   /**
    * Secret: 32 random bytes (base64) that seal users' AI keys and their connections' credentials
-   * (workers/cloud/ai-keys.ts). Replacing it makes both unreadable.
+   * (workers/cloud/ai-keys.ts). Replacing it makes both unreadable. APPOS_AI_KEYS_SECRET, its name before the Alto
+   * rename, is read while it isn't set (aiKeysSecret).
    */
+  ALTO_AI_KEYS_SECRET?: string;
   APPOS_AI_KEYS_SECRET?: string;
   /** Alto's GitHub App (workers/cloud/github.ts): client id and secret, Worker secrets. Without them GitHub is off. */
   GITHUB_CLIENT_ID?: string;
@@ -105,8 +107,10 @@ export interface Env {
   MINT_APP?: string;
   /**
    * Secret: Alto's VAPID key, a P-256 private key as a JWK, which signs every web push (workers/cloud/push.ts).
-   * `node scripts/vapid-key.mjs` makes one. Unset: notices stay in the Inbox and nothing is pushed.
+   * `node scripts/vapid-key.mjs` makes one. Unset: notices stay in the Inbox and nothing is pushed. APPOS_VAPID_KEY,
+   * its name before the Alto rename, is read while it isn't set.
    */
+  ALTO_VAPID_KEY?: string;
   APPOS_VAPID_KEY?: string;
 }
 
@@ -446,7 +450,7 @@ export class Inbox extends DurableObject<Env> {
     if (!devices.length) return;
     let key;
     try {
-      key = await vapidKey(this.env.APPOS_VAPID_KEY);
+      key = await vapidKey(this.env.ALTO_VAPID_KEY || this.env.APPOS_VAPID_KEY);
     } catch {
       log("push-error", { app: n.app, code: "bad-vapid-key" });
       return;

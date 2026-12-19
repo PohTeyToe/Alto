@@ -29,7 +29,7 @@ import { allowNetwork, unallowedHosts } from "./server-network";
 import { type InstanceTarget } from "./routing";
 import { liveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
-import { keysKey, openKey, sealKey } from "./ai-keys";
+import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { readRequestCapped } from "./bodies";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { fail, json } from "./answers";
@@ -554,12 +554,12 @@ export class AppStore extends DurableObject<Env> {
 
   /**
    * The app server's secrets (workers/cloud/secrets.ts) and their revision, which names the loaded code. They are
-   * AES-GCM sealed with APPOS_AI_KEYS_SECRET (ai-keys.ts), bound to this store.
+   * AES-GCM sealed with ALTO_AI_KEYS_SECRET (ai-keys.ts), bound to this store.
    */
   async secrets(): Promise<{ rev: number; values: Record<string, string> }> {
     const s = this.ctx.storage.kv.get<StoredSecrets>("secrets");
     if (!s) return { rev: 0, values: {} };
-    return { rev: s.rev, values: JSON.parse(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#secretsBound(), s.sealed)) };
+    return { rev: s.rev, values: JSON.parse(await openKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), s.sealed)) };
   }
 
   /** The secrets' revision alone (0: none), for a running LiveWorker to see they changed (AppRunner #facet). */
@@ -582,7 +582,7 @@ export class AppStore extends DurableObject<Env> {
       return { error: "bad-secrets", message: e.message, status: e.status };
     }
     // Sealed before the read below, so nothing comes between the check of iat and the write.
-    const sealed = await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#secretsBound(), JSON.stringify(values));
+    const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), JSON.stringify(values));
     const kv = this.ctx.storage.kv;
     const prev = kv.get<StoredSecrets>("secrets");
     if (prev && iat <= prev.iat) return { error: "bad-secrets", message: "A newer upload of these secrets exists.", status: 409 };
@@ -600,7 +600,7 @@ export class AppStore extends DurableObject<Env> {
   async oauthConfig(owner: string, name: string): Promise<{ id: string; secret?: string; token: string; authorize: string } | undefined> {
     const row = this.ctx.storage.kv.get<{ iv: string; ct: string }>(this.#oauthKey(owner, name));
     if (!row) return undefined;
-    return JSON.parse(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#oauthKey(owner, name), row)) as { id: string; secret?: string; token: string; authorize: string };
+    return JSON.parse(await openKey(await keysKey(aiKeysSecret(this.env)), this.#oauthKey(owner, name), row)) as { id: string; secret?: string; token: string; authorize: string };
   }
 
   /** Keeps (or, with null, forgets) the OAuth client `owner` gives this app under `name`. */
@@ -610,7 +610,7 @@ export class AppStore extends DurableObject<Env> {
       this.ctx.storage.kv.delete(key);
       return;
     }
-    this.ctx.storage.kv.put(key, await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), key, JSON.stringify(client)));
+    this.ctx.storage.kv.put(key, await sealKey(await keysKey(aiKeysSecret(this.env)), key, JSON.stringify(client)));
   }
 
   #oauthKey(owner: string, name: string): string {

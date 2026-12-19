@@ -3,15 +3,16 @@
 // gateway (workers/cloud/ai.ts) serves a user's calls with their key, never a shared
 // one, and only within the app's daily limit.
 //
-// The key is AES-GCM encrypted with APPOS_AI_KEYS_SECRET (a cloud secret,
+// The key is AES-GCM encrypted with ALTO_AI_KEYS_SECRET (a cloud secret,
 // never stored), bound to the user's id. It leaves this object only as the
 // apiKey of a model call; no route returns it and nothing logs it.
 import { DurableObject } from "cloudflare:workers";
-import { keyHint, keysKey, openKey, sealKey } from "./ai-keys";
+import { aiKeysSecret, keyHint, keysKey, openKey, sealKey } from "./ai-keys";
 import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 interface AiKeyEnv {
   /** Secret: 32 random bytes, base64. Without it no key can be saved or used. */
+  ALTO_AI_KEYS_SECRET?: string;
   APPOS_AI_KEYS_SECRET?: string;
 }
 
@@ -45,7 +46,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
 
   async setKey(user: string, plain: string): Promise<{ hint: string }> {
     this.#bind(user);
-    const sealed = await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), user, plain);
+    const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), user, plain);
     const stored: StoredKey = { ...sealed, hint: keyHint(plain) };
     this.ctx.storage.kv.put("key", stored);
     return { hint: stored.hint };
@@ -144,7 +145,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     // Held before anything awaits, so a call let in next counts it.
     this.#setHolds(did, [...this.#holds(did), { held, until: Date.now() + HOLD_MS }]);
     try {
-      return { apiKey: await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#user(), stored), maxOutputTokens, held };
+      return { apiKey: await openKey(await keysKey(aiKeysSecret(this.env)), this.#user(), stored), maxOutputTokens, held };
     } catch (e) {
       this.end(did, held, 0);
       throw e;

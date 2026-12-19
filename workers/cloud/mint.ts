@@ -43,7 +43,7 @@ import {
   type Promotion,
 } from "./mint-core";
 import { readMintDid } from "./mint-did";
-import { keysKey, openKey, sealKey } from "./ai-keys";
+import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, verifyDeployRange } from "./deploy";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { didFetcher, type R2BucketLike } from "./worker";
@@ -64,6 +64,7 @@ interface MintEnv {
   /** Where a build Mint signs in parts waits while it is checked and signed (mintSignParts), then is deleted. */
   BLOBS?: R2BucketLike;
   /** The cloud's at-rest secret (ai-keys.ts): seals the keys Mint holds for apps it didn't make. */
+  ALTO_AI_KEYS_SECRET?: string;
   APPOS_AI_KEYS_SECRET?: string;
 }
 
@@ -653,7 +654,7 @@ export class MintStore extends DurableObject<MintEnv> {
       if (!now.reached || now.keys.includes(formatKey(storedPublicKey(fromBase64(other.publicRaw))))) throw taken();
       rotated = true;
     }
-    const sealed = await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), toBase64Url(pkcs8));
+    const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), toBase64Url(pkcs8));
     // Another add may have landed while this one awaited: only the key just found unlisted gives way.
     const had = kv.get<Held>("held");
     const replacing = !!had && had.owner !== user;
@@ -679,7 +680,7 @@ export class MintStore extends DurableObject<MintEnv> {
   heldCarry(user: string, did: string, to: string): Promise<Answer<{ key: string }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
-      const pkcs8 = await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed);
+      const pkcs8 = await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed);
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-carried", did, to }));
       return { key: pkcs8 };
     });
@@ -689,7 +690,7 @@ export class MintStore extends DurableObject<MintEnv> {
   heldSignMove(user: string, did: string, to: string): Promise<Answer<{ did: string; to: string; proof: string }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
-      const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
+      const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
       const raw = fromBase64(h.publicRaw);
       const key = await importMintPrivateKey(pkcs8, raw);
       const sig = await signWithMintKey(key, moveStatement(did, to));
@@ -733,7 +734,7 @@ export class MintStore extends DurableObject<MintEnv> {
 
   async #heldSign(user: string, did: string, wbn: Uint8Array): Promise<Signed> {
     const h = this.#held(user, did);
-    const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
+    const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
     const raw = fromBase64(h.publicRaw);
     const key = await importMintPrivateKey(pkcs8, raw);
     const bundle = await signBundle(wbn, did, [webCryptoSigner(key, raw)]);
@@ -830,7 +831,7 @@ export class MintStore extends DurableObject<MintEnv> {
       if (app.signatures.length) throw new MintError("not-a-bundle", "Send the build unsigned: Mint signs it.");
       const named = bootManifestInfo(app.manifest).did;
       if (named !== did) throw new MintError("no-did", `The bundle's manifest names ${named ?? "no app"} (alto.did), not ${did}: Mint signs as the app its manifest names.`);
-      const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
+      const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
       const raw = fromBase64(h.publicRaw);
       const key = await importMintPrivateKey(pkcs8, raw);
       const [pair] = await signatures(app.buildHash, [webCryptoSigner(key, raw)]);
@@ -880,7 +881,7 @@ export class MintStore extends DurableObject<MintEnv> {
         if (e instanceof SecretsError) throw new MintError("bad-secrets", e.message, e.status);
         throw e;
       }
-      const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
+      const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
       const raw = fromBase64(h.publicRaw);
       const key = await importMintPrivateKey(pkcs8, raw);
       const sig = await signWithMintKey(key, new TextEncoder().encode(text));

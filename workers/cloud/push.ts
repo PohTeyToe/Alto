@@ -4,7 +4,7 @@
 // in RFC 8188's aes128gcm), so a push service carries only ciphertext, and Alto signs for it with its VAPID key
 // (RFC 8292). WebCrypto only: no library sends aes128gcm with a salt and sender keys a test can fix.
 //
-// APPOS_VAPID_KEY, a cloud secret, is that key: a P-256 private key as a JWK. `node scripts/vapid-key.mjs` makes one
+// ALTO_VAPID_KEY, a cloud secret, is that key: a P-256 private key as a JWK. `node scripts/vapid-key.mjs` makes one
 // and says how to set it. Without it the cloud keeps notices and pushes none. A new key ends every device's
 // subscription: each gets nothing until its person turns notifications on there again.
 import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys.ts";
@@ -254,13 +254,13 @@ export interface VapidKey {
 
 let vapid: { secret: string; key: Promise<VapidKey> } | undefined;
 
-/** Alto's VAPID key from APPOS_VAPID_KEY; undefined when it isn't set. Rejects when it isn't a P-256 private JWK. */
+/** Alto's VAPID key from ALTO_VAPID_KEY; undefined when it isn't set. Rejects when it isn't a P-256 private JWK. */
 export function vapidKey(secret: string | undefined): Promise<VapidKey> | undefined {
   if (!secret) return undefined;
   if (vapid?.secret !== secret) {
     const key = (async () => {
       const jwk = JSON.parse(secret) as JsonWebKey;
-      if (jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.d || !jwk.x || !jwk.y) throw new Error("APPOS_VAPID_KEY is not a P-256 private key as a JWK (node scripts/vapid-key.mjs).");
+      if (jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.d || !jwk.x || !jwk.y) throw new Error("ALTO_VAPID_KEY is not a P-256 private key as a JWK (node scripts/vapid-key.mjs).");
       const privateKey = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", d: jwk.d, x: jwk.x, y: jwk.y }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
       return { privateKey, publicKey: toBase64Url(concat(new Uint8Array([4]), fromBase64(jwk.x), fromBase64(jwk.y))) };
     })();

@@ -24,7 +24,7 @@ import { parsePolicy } from "./ai-account";
 import { aiByRole, pickHolder } from "./roles";
 import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecrets } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
-import { isAiKey } from "./ai-keys";
+import { aiKeysSecret, isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
 import { CUSTOM_ID, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode } from "./connections";
 import { providerOf } from "./providers";
@@ -149,7 +149,7 @@ export async function pushRoute(request: Request, path: string, user: string, en
   const inbox = exports.Inbox.getByName(user);
   if (path === "/push" && request.method === "GET") {
     // A bad key is the cloud's to fix: the grants still read, and the shell offers no device.
-    const key = await vapidKey(env.APPOS_VAPID_KEY)?.catch(() => {
+    const key = await vapidKey(env.ALTO_VAPID_KEY || env.APPOS_VAPID_KEY)?.catch(() => {
       log("push-error", { code: "bad-vapid-key" });
       return undefined;
     });
@@ -217,7 +217,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
     if (path === "/ai/key" && request.method === "PUT") {
       const { key } = await body();
       if (!isAiKey(key)) return fail("bad-key", "That doesn't look like an Anthropic API key (sk-ant-…).", 400);
-      if (!env.APPOS_AI_KEYS_SECRET) return fail("unavailable", "This cloud can't store AI keys yet.", 503);
+      if (!aiKeysSecret(env)) return fail("unavailable", "This cloud can't store AI keys yet.", 503);
       const saved = await account.setKey(user, key);
       log("ai-key-saved", {});
       return json(saved);
@@ -439,7 +439,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       return json(out);
     }
     if (m![2] === "/connect" && request.method === "POST") {
-      if (!env.APPOS_AI_KEYS_SECRET) return fail("unavailable", `This cloud can't keep ${provider.label} sign-ins yet.`, 503);
+      if (!aiKeysSecret(env)) return fail("unavailable", `This cloud can't keep ${provider.label} sign-ins yet.`, 503);
       const { code, state, iss, account: as } = await body();
       if (code === undefined && state === undefined) {
         if (!fromShell()) return fail("bad-origin", `Connect ${provider.label} from Alto's own page.`, 403);
