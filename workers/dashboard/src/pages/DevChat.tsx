@@ -12,6 +12,7 @@ import {
   type ToolCallMessagePartProps,
 } from "@assistant-ui/react";
 import { AppIcon } from "../components/AppIcon";
+import { ChatHello } from "../components/ChatHello";
 import { IconButton } from "../components/Button";
 import { Critter } from "../components/Critter";
 import { Icon } from "../components/Icon";
@@ -85,19 +86,7 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
     <ThreadPrimitive.Root className="chat" data-empty={empty ? "" : undefined}>
       <ThreadPrimitive.Viewport className="chat-view">
         {empty && (
-          <>
-            <div className="chat-hello">
-              <Critter shape="orb" size={56} />
-              <h2>What do you want to make?</h2>
-            </div>
-            <div className="chat-suggestions">
-              {ideas.map((idea, i) => (
-                <button key={idea.label} type="button" className="chat-suggest" style={{ animationDelay: `${120 + i * 70}ms` }} onClick={() => aui.thread().append(idea.ask)}>
-                  {idea.label}
-                </button>
-              ))}
-            </div>
-          </>
+          <ChatHello face={<Critter shape="orb" size={56} />} greeting="What do you want to make?" pills={ideas.map((idea) => ({ label: idea.label, onPick: () => void aui.thread().append(idea.ask) }))} />
         )}
         <ThreadPrimitive.Messages>{({ message }) => (message.role === "user" ? <Asked /> : <Answer />)}</ThreadPrimitive.Messages>
         <ThreadPrimitive.ViewportFooter className="chat-foot">

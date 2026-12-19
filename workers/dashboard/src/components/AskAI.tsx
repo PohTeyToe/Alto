@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "./Button";
+import { ChatHello } from "./ChatHello";
 import { Critter } from "./Critter";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLabel } from "./Menu";
@@ -14,7 +15,7 @@ export interface AskItem {
  * The design system's AskAI, with a Critter for its face, or the `face` it is given: a critter in the corner that opens
  * an assistant in a floating panel. It draws the conversation it is given; asking and answering are the page's (onSubmit).
  * `docked`, it is that panel alone, filling a pane that opens and closes it (the shell's sidebar, Sidebar.tsx), with
- * the Chat page's greeting and pills (styles.css .chat-*) over the composer it is given.
+ * the Chat page's greeting and pills (ChatHello.tsx) over the composer it is given.
  */
 export function AskAI({ title, face = (size) => <Critter shape="orb" size={size} />, greeting, suggestions = [], items, busy, onSubmit, onStop, onNew, chats, onChat, placeholder, docked }: {
   /** What the assistant is called, for people who can't see the critter: the button's name and the panel's. */
@@ -129,19 +130,7 @@ export function AskAI({ title, face = (size) => <Critter shape="orb" size={size}
               </p>
             ))
           ) : docked ? (
-            <>
-              <div className="chat-hello">
-                {face(56)}
-                <h2>{greeting}</h2>
-              </div>
-              <div className="chat-suggestions">
-                {suggestions.map((s, i) => (
-                  <button key={s} type="button" className="chat-suggest" style={{ animationDelay: `${120 + i * 70}ms` }} onClick={() => send(s)}>
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </>
+            <ChatHello face={face(56)} greeting={greeting} pills={suggestions.map((s) => ({ label: s, onPick: () => send(s) }))} />
           ) : (
             <div className="ask-ai-empty">
               {face(56)}
