@@ -28,7 +28,7 @@ import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, parseHead, Ran
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { platformFields } from "../../dashboard/src/lib/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
-import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelInChain, labelOnChain } from "../../dashboard/src/lib/swbn/identity";
+import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelOnChain } from "../../dashboard/src/lib/swbn/identity";
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
