@@ -55,7 +55,7 @@ export function tail(options: TailerOptions): { close(): void } {
   const { root, log, parts } = options;
   const fetch = options.fetch ?? globalThis.fetch;
   const files = new Map<string, Sending>();
-  const watchers: FSWatcher[] = [];
+  const watchers = new Set<FSWatcher>();
   let closed = false;
   let inFlight = 0;
   const queue: (() => void)[] = [];
@@ -209,7 +209,15 @@ export function tail(options: TailerOptions): { close(): void } {
   const timer = setInterval(look, LOOK_MS);
   for (const target of [log, ...parts.map((p) => p.dir)]) {
     try {
-      watchers.push(watch(target, { recursive: target !== log }, (_, name) => (target === log ? send(log) : name && /\.(jsonl|txt|json)$/.test(name) ? look() : undefined)));
+      const watcher = watch(target, { recursive: target !== log }, (_, name) => {
+        if (target === log) send(log);
+        else if (name && /\.(jsonl|txt|json)$/.test(name)) look();
+      });
+      watchers.add(watcher);
+      watcher.on("error", () => {
+        // The periodic look still covers this target.
+        if (watchers.delete(watcher)) watcher.close();
+      });
     } catch {
       // A part's folder comes with its first file; the look finds it.
     }
@@ -220,6 +228,7 @@ export function tail(options: TailerOptions): { close(): void } {
       for (const go of queue.splice(0)) go();
       clearInterval(timer);
       for (const w of watchers) w.close();
+      watchers.clear();
     },
   };
 }
