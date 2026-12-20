@@ -123,6 +123,11 @@ async function main(argv: string[]): Promise<number> {
     console.log(USAGE);
     return command ? 0 : 2;
   }
+  // Resolving the default data folder can move a host and change its database's journal mode.
+  const deviceCommand = command === "devices" || command === "revoke";
+  const passwordCommand = command === "init" || command === "passwd";
+  if (!deviceCommand && !passwordCommand && command !== "start")
+    throw new Usage(`Unknown command ${JSON.stringify(command)}.\n\n${USAGE}`);
   const port = Number(values.port);
   if (command === "start" && (!/^\d+$/.test(values.port) || port < 1 || port > 65535))
     throw new Usage(PORT_USAGE);
@@ -132,10 +137,9 @@ async function main(argv: string[]): Promise<number> {
     `This host has no owner yet. Run: ${altodCommand("init", values.data)}`,
   );
   // Only init makes a host: the commands for its owner leave a machine without one as they found it.
-  if (["start", "passwd", "devices", "revoke"].includes(command) && !databaseExists(db))
-    throw noOwner;
+  if (command !== "init" && !databaseExists(db)) throw noOwner;
 
-  if (command === "devices" || command === "revoke") {
+  if (deviceCommand) {
     const store = openStore(db, noOwner);
     try {
       if (!store.owner()) throw noOwner;
@@ -160,9 +164,7 @@ async function main(argv: string[]): Promise<number> {
     } finally {
       store.close();
     }
-  }
-
-  if (command === "init" || command === "passwd") {
+  } else if (passwordCommand) {
     if (command === "init" && !statSync(dataDir, { throwIfNoEntry: false })) mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     const store = openStore(db, command === "init" ? undefined : noOwner);
     try {
@@ -198,9 +200,7 @@ async function main(argv: string[]): Promise<number> {
       store.close();
     }
     return 0;
-  }
-
-  if (command === "start") {
+  } else {
     const origin = values.origin ?? (port === 80 ? "http://localhost" : `http://localhost:${port}`);
     const callMs = Number(values["call-ms"] ?? DEFAULT_LIMITS.callMs);
     const memoryMb = Number(values["box-memory-mb"] ?? DEFAULT_LIMITS.memoryMb);
@@ -246,7 +246,6 @@ async function main(argv: string[]): Promise<number> {
     process.on("SIGTERM", close);
     return await new Promise<number>(() => {});
   }
-  throw new Usage(`Unknown command ${JSON.stringify(command)}.\n\n${USAGE}`);
 }
 
 function int(raw: string | undefined, flag: string, fallback: number): number {
