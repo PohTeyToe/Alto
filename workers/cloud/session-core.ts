@@ -295,10 +295,10 @@ export class SessionCore {
 
   // --- The owner's calls (ShellEntry)
 
-  /** A new session: its owner, name and URL. Once. */
-  create(input: { id: string; owner: string; name: string; origin: string; url: string }): boolean {
+  /** A new session: its owner, name and URL. Once. `agentsOpen` false: agents open no files until the person turns it on. */
+  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean }): boolean {
     if (this.#meta()) return false;
-    this.#kv.put("meta", { id: input.id, owner: input.owner, name: input.name, at: Date.now(), url: input.url, origin: input.origin, agentsOpen: !!this.#place.files } satisfies Meta);
+    this.#kv.put("meta", { id: input.id, owner: input.owner, name: input.name, at: Date.now(), url: input.url, origin: input.origin, agentsOpen: input.agentsOpen !== false && !!this.#place.files } satisfies Meta);
     this.#place.log("session-started", {});
     return true;
   }
@@ -514,11 +514,12 @@ export class SessionCore {
    * client "agentbase", as cliGrant makes one, and made again when it no longer lives. Its refresh token is never
    * handed out. Null when the session isn't `owner`'s or ended.
    */
-  async hostGrant(owner: string, name: string): Promise<{ grant: string; url: string } | null> {
+  async hostGrant(owner: string, name: string): Promise<{ grant: string; url: string; role: Role } | null> {
     const m = this.#live();
     if (!m || m.owner !== owner) return null;
     const agents = this.#agents();
-    if (m.hostGrant && agents.check(m.hostGrant, owner, AGENTBASE_CLIENT, m.url)) return { grant: m.hostGrant, url: m.url };
+    const kept = m.hostGrant ? agents.check(m.hostGrant, owner, AGENTBASE_CLIENT, m.url) : undefined;
+    if (kept) return { grant: kept.id, url: m.url, role: kept.role };
     const code = newSecret();
     const made = await agents.consent({
       user: owner,
@@ -535,7 +536,7 @@ export class SessionCore {
     const now = this.#live();
     if (isRefusal(r) || !now) return null;
     this.#kv.put("meta", { ...now, hostGrant: made.grant } satisfies Meta);
-    return { grant: made.grant, url: m.url };
+    return { grant: made.grant, url: m.url, role: r.role };
   }
 
   /** The call log, newest first: only the owner sees it, since arguments can hold private text. */

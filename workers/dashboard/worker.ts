@@ -800,6 +800,8 @@ async function agentbase(request: Request, env: Env): Promise<Response> {
     return Response.json({ error: "browser", message: "This route is for Agentbase hosts." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const headers = pickHeaders(request, ["authorization", "content-type", "content-length", "offset", "prefix-digest", "complete", "restart", ...SOCKET_HEADERS]);
+  // The cloud checks the host's owner is still a member where its token reaches past the host's own routes.
+  for (const [k, v] of Object.entries(membersOnly(env))) headers.set(k, v);
   return env.CLOUD.fetch(new Request(request.url, { method: request.method, headers, body: isWrite(request) ? request.body : undefined }));
 }
 

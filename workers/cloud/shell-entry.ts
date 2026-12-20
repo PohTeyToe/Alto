@@ -12,7 +12,7 @@ import { bundleUrl } from "../dashboard/src/lib/bundle-url";
 import { API_PREFIX, cliUrlApp, isPlatformHost, parseTarget } from "./routing";
 import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, parseFileRef, shellReturn } from "./oauth-signin";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
-import { oauthRoute } from "./oauth-routes";
+import { membershipNow, oauthRoute } from "./oauth-routes";
 import { accountsMembership } from "./accounts-membership";
 import { liveFileRoute } from "./livefile";
 import { relayRoute } from "./relay";
@@ -1044,7 +1044,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const dbcr = request.method === "GET" ? dbcrRoute(path) : undefined;
     if (dbcr) return this.#dbcr(request, dbcr.app, dbcr.route);
     // An Agentbase host's own calls (agentbase.ts): its token is the credential, no person's sign-in.
-    const host = await agentbaseHostRoute(request, path, this.ctx.exports);
+    const host = await agentbaseHostRoute(request, path, this.ctx.exports, (user) => membershipNow(request, user, { exports: this.ctx.exports, accounts: accountsMembership(this.env, log), log }));
     if (host) return host;
     const person = await this.#person(request);
     const user = person?.sub;

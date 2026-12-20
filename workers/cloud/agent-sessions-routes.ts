@@ -21,6 +21,9 @@
 //   POST   /agents/<id>/end                 also stops its agent on its host
 //   POST   /agents/<id>/messages { text }   the person's words to its agent: session.message, which its channel carries
 //   PATCH  /agents/<id> { channel }         what its agent's channel carries: an open file's alias, or null for every file's
+// A session on a host starts with agents opening files off. Starting one, every change to one (ending it, messages,
+// files, grants) and removing a host take the person's browser session: a CLI's device login (/cli/agents), which any
+// agent on any of their machines can use, only reads them.
 import { appStore, storageDid } from "./did-alias";
 import { randomId } from "./b64";
 import { fail, json } from "./answers";
@@ -56,6 +59,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   };
   if (path === "/agents/hosts" && request.method === "GET") return json({ hosts: await hostViews(exports, user) });
   const host = /^\/agents\/hosts\/([^/]+)$/.exec(path);
+  if (host && request.method === "DELETE" && cli) return browserOnly();
   if (host && request.method === "DELETE") return (await removeHost(exports, user, host[1]!)) ? json({ removed: true }) : fail("no-host", "No such host.", 404);
   if (path === "/agents") {
     if (request.method === "GET") {
@@ -71,6 +75,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       // On one of their Agentbase hosts: checked, and the host online, before the session is made.
       const placed = body?.host === undefined ? undefined : hostStartOf(body);
       if (typeof placed === "string") return fail("bad-request", placed, 400);
+      if (placed && cli) return browserOnly();
       const onHost = placed && exports.AgentbaseHost.getByName(placed.host);
       if (placed) {
         const v: { online: boolean; name: string } | null = await onHost.view(user);
@@ -79,7 +84,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       }
       const id = `as_${randomId(16)}`;
       await ws.noteSession(id);
-      await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}` });
+      await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}) });
       if (placed) {
         await exports.AgentTrace.getByName(id).place({ owner: user, host: placed.host, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}) });
         const started: { ok: true } | { error: string; message: string; status: number } = await onHost.start(user, { id, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}), ...(placed.prompt ? { prompt: placed.prompt } : {}) });
@@ -98,6 +103,8 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   const id = m[1]!;
   const rest = m[2] ?? "";
   const stub = session(id);
+  // A session on a host, from the CLI: read only.
+  if (cli && request.method !== "GET" && (await exports.AgentTrace.getByName(id).placement(user))) return browserOnly();
   if (rest === "" && request.method === "GET") {
     const v = await stub.view(user);
     return v ? json({ session: v }) : fail("no-session", "No such session.", 404);
@@ -183,6 +190,8 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   if (agent && request.method === "DELETE") return (await stub.disconnect(user, agent[1]!)) ? json({ session: await stub.view(user) }) : fail("no-agent", "No such agent.", 404);
   return fail("not-found", "No such call.", 404);
 }
+
+const browserOnly = () => fail("browser-only", "Agentbase hosts and their sessions are changed from Alto's Agents page in a browser, not a CLI's sign-in.", 403);
 
 /** The file at an address (/<handle>/<folders>/<name>, or the full URL), as the Drive names it. */
 /** What to open in a session: a file by its app and LiveWorker, or by its address (path); the rest is optional. */

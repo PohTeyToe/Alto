@@ -9,6 +9,9 @@
 // The host's routes (ShellEntry, before any sign-in; the dashboard passes them on from programs only, never a page):
 //   GET    /agentbase/hosts/<id>/connect                    the daemon's WebSocket, the host's token as the bearer
 //   DELETE /agentbase/hosts/<id>                            agentbase logout: the host removes itself
+//   POST   /agentbase/hosts/<id>/token                      { token }: a new host token; the one shown stays good until
+//                                                           the next rotation. A token lasts TOKEN_LIFE_MS from the
+//                                                           rotation that made it: the daemon rotates daily.
 //   POST   /agentbase/sessions/<sid>/files/<path>/chunks    the tailer's chunk of a file (trajectory-tail's ingest wire:
 //                                                           Offset, Prefix-Digest, Complete, Restart), its host's token
 //   GET    /agentbase/sessions/<sid>/files/<path>/chunks    { acked }: where the tailer sends from
@@ -16,11 +19,18 @@
 //                                                           token for the session's MCP server, of the session's grant
 //                                                           for this host (SessionCore hostGrant), for a session that
 //                                                           runs on this host
+// The connect, the rotation and the session token check the owner is still a member (members-only), each time.
 // and, on the person's device login (agentbase login, through /cli/):
 //   POST   /cli/agentbase/hosts { name, platform }          a new host: { id, token }. The daemon keeps the token, and
-//                                                           the person's sign-in is revoked: the token reaches these
-//                                                           routes only.
-// The Agents page's own (agent-sessions-routes.ts): /agents/hosts, POST /agents { host, … }, /agents/<id>/trace.
+//                                                           the person's sign-in is revoked. The token reaches these
+//                                                           routes, and through the session token the files open in
+//                                                           each session on this host (and any of the person's files,
+//                                                           in a session where the person turned on agents opening
+//                                                           files): it is a credential of the person's.
+// The Agents page's own (agent-sessions-routes.ts), on the person's browser session only: /agents/hosts, POST /agents
+// { host, … }, /agents/<id>/trace.
+//
+// A host's session ends in Alto when the host says its agent ended.
 //
 // The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions },
 // session.state { id, state, conversation?, error? }, and the ping `{"t":"ping"}`, which the runtime answers
@@ -38,6 +48,7 @@ import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
 import { OAUTH } from "./oauth";
 import { SESSION_APP } from "./agent-sessions";
 import { AGENTBASE_CLIENT } from "./session-core";
+import type { Role } from "../dashboard/src/lib/live-workers/model";
 
 export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
 const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
@@ -56,6 +67,8 @@ const READ_MAX_BYTES = 2 * 1024 * 1024;
 const PROVIDERS = ["claude"] as const;
 /** A prompt, at most (characters). */
 const PROMPT_MAX = 32_000;
+/** A host token lasts this long from the rotation that made it (or the host's sign-in). */
+const TOKEN_LIFE_MS = 30 * 24 * 60 * 60_000;
 
 export type HostState = "starting" | "working" | "idle" | "stopped" | "ended" | "error";
 const STATES: readonly HostState[] = ["starting", "working", "idle", "stopped", "ended", "error"];
@@ -84,7 +97,8 @@ export interface HostView {
   sessions: HostSession[];
   at: number;
 }
-type HostRecord = { id: string; owner: string; name: string; platform: string; tokenHash: string; at: number };
+/** `previousHash`: the token the last rotation replaced, good until the next. `tokenAt`: that rotation (else `at`). */
+type HostRecord = { id: string; owner: string; name: string; platform: string; tokenHash: string; previousHash?: string; tokenAt?: number; at: number };
 type Pending = { t: "session.start"; id: string; provider: string; folder?: string; prompt?: string } | { t: "session.stop"; id: string };
 
 /** A host token: `<host id>.<secret>`; the host keeps the secret's hash. */
@@ -128,10 +142,29 @@ export class AgentbaseHost extends DurableObject<Env> {
     return true;
   }
 
-  /** The owner a host token names, when it is this host's. */
+  /** The owner a host token names, when it is this host's and hasn't run out. */
   async ownerOf(secret: string): Promise<string | null> {
     const h = this.#host();
-    return h && h.tokenHash === (await sha256B64(secret)) ? h.owner : null;
+    if (!h || (h.tokenAt ?? h.at) + TOKEN_LIFE_MS < Date.now()) return null;
+    const hash = await sha256B64(secret);
+    return hash === h.tokenHash || hash === h.previousHash ? h.owner : null;
+  }
+
+  /** A new token for this host, for one of its good tokens: the current one stays good until the next rotation. */
+  async rotate(secret: string): Promise<string | null> {
+    if ((await this.ownerOf(secret)) === null) return null;
+    const next = randomId(32);
+    const nextHash = await sha256B64(next);
+    // From here on, no await: read, decide, write.
+    const h = this.#host();
+    if (!h) return null;
+    this.#kv.put("host", { ...h, tokenHash: nextHash, previousHash: h.tokenHash, tokenAt: Date.now() } satisfies HostRecord);
+    return `${h.id}.${next}`;
+  }
+
+  /** A session of this host, as the host last said its state. */
+  session(id: string): HostSession | null {
+    return this.#sessions()[id] ?? null;
   }
 
   view(owner: string): HostView | null {
@@ -203,6 +236,13 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return fail("websocket", "Connect with a WebSocket.", 426);
     const token = parseToken(request);
     const h = this.#host();
+    if (token && !h) {
+      // A removed host: its daemon hears so (REVOKED), stops its agents and stops dialing. It learns nothing else.
+      const pair = new WebSocketPair();
+      pair[1].accept();
+      pair[1].close(REVOKED, "removed");
+      return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+    }
     if (!token || !h || h.id !== token.host || (await this.ownerOf(token.secret)) === null) return fail("signed-out", "This host's token isn't good: agentbase login again.", 401);
     for (const old of this.ctx.getWebSockets()) {
       try {
@@ -252,9 +292,13 @@ export class AgentbaseHost extends DurableObject<Env> {
     const sessions = this.#sessions();
     const s = sessions[id];
     if (!s) return;
-    // An ended session is deleted (agent-sessions-routes.ts): the host forgets it too.
-    if (state === "ended") delete sessions[id];
-    else {
+    // An ended session is deleted (agent-sessions-routes.ts): the host forgets it too. Its agent ended here, so the
+    // session ends in Alto, and its grants with it (the Agents page's list then deletes it).
+    if (state === "ended") {
+      delete sessions[id];
+      const owner = this.#host()?.owner;
+      if (owner) this.ctx.waitUntil(this.ctx.exports.AgentSession.getByName(id).end(owner).catch(() => {}));
+    } else {
       const conversation = str(m.conversation, 64);
       const error = str(m.error, 300);
       sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), at: s.at };
@@ -417,18 +461,32 @@ export class AgentTrace extends DurableObject<Env> {
 }
 
 /** The host's own routes (see the top of this file): before any sign-in, on the host's token. Null for any other path. */
-export async function agentbaseHostRoute(request: Request, path: string, exports: any): Promise<Response | null> {
+export async function agentbaseHostRoute(request: Request, path: string, exports: any, membership: (user: string) => Promise<Membership>): Promise<Response | null> {
   if (!path.startsWith("/agentbase/")) return null;
+  const token = parseToken(request);
   const connect = /^\/agentbase\/hosts\/([^/]+)\/connect$/.exec(path);
   if (connect && request.method === "GET") {
     if (!HOST_ID.test(connect[1]!)) return fail("no-host", "No such host.", 404);
-    return exports.AgentbaseHost.getByName(connect[1]).fetch(request);
+    const stub = exports.AgentbaseHost.getByName(connect[1]);
+    // Its owner still a member; a token that isn't good (or a removed host) is the host object's to answer.
+    const owner: string | null = token ? await stub.ownerOf(token.secret) : null;
+    const refused = owner ? await notMember(membership, owner) : undefined;
+    return refused ?? stub.fetch(request);
   }
-  const token = parseToken(request);
   if (!token) return fail("signed-out", "Send the host's token as the bearer.", 401);
   const host = exports.AgentbaseHost.getByName(token.host);
   const owner: string | null = await host.ownerOf(token.secret);
   if (!owner) return fail("signed-out", "This host's token isn't good: agentbase login again.", 401);
+  const rotate = /^\/agentbase\/hosts\/([^/]+)\/token$/.exec(path);
+  if (rotate && request.method === "POST") {
+    if (rotate[1] !== token.host) return fail("no-host", "No such host.", 404);
+    const refused = await notMember(membership, owner);
+    if (refused) return refused;
+    const next: string | null = await host.rotate(token.secret);
+    if (!next) return fail("signed-out", "This host's token isn't good: agentbase login again.", 401);
+    log("agentbase-host-token-rotated", {});
+    return json({ token: next, expires_in: TOKEN_LIFE_MS / 1000 });
+  }
   const self = /^\/agentbase\/hosts\/([^/]+)$/.exec(path);
   if (self && request.method === "DELETE") {
     if (self[1] !== token.host) return fail("no-host", "No such host.", 404);
@@ -438,7 +496,7 @@ export async function agentbaseHostRoute(request: Request, path: string, exports
     return json({ removed: true });
   }
   const minted = /^\/agentbase\/sessions\/([^/]+)\/token$/.exec(path);
-  if (minted && request.method === "POST" && SESSION_ID.test(minted[1]!)) return sessionToken(exports, owner, token.host, minted[1]!);
+  if (minted && request.method === "POST" && SESSION_ID.test(minted[1]!)) return (await notMember(membership, owner)) ?? sessionToken(exports, owner, token.host, minted[1]!);
   const chunks = /^\/agentbase\/sessions\/([^/]+)\/files\/([^/]+)\/chunks$/.exec(path);
   if (chunks && SESSION_ID.test(chunks[1]!)) {
     let file: string;
@@ -476,10 +534,14 @@ export async function agentbaseHostRoute(request: Request, path: string, exports
  * refresh token: its own token is what it shows each time.
  */
 async function sessionToken(exports: any, owner: string, host: string, id: string): Promise<Response> {
-  let made: { grant: string; url: string } | null;
+  let made: { grant: string; url: string; role?: Role } | null;
   try {
     if ((await exports.AgentTrace.getByName(id).ownerOn(host)) !== owner) return fail("not-found", "Not a session on this host.", 404);
-    const name: string = (await exports.AgentbaseHost.getByName(host).view(owner))?.name ?? "host";
+    const stub = exports.AgentbaseHost.getByName(host);
+    // Only while its agent may run: not after the host said it ended or never started.
+    const s: HostSession | null = await stub.session(id);
+    if (!s || s.state === "ended" || s.state === "error") return fail("no-session", "This session's agent isn't running on this host.", 404);
+    const name: string = (await stub.view(owner))?.name ?? "host";
     made = await exports.AgentSession.getByName(id).hostGrant(owner, `Agent on ${name}`);
   } catch {
     // An object may run the build before this route for a few minutes after a deploy.
@@ -490,7 +552,8 @@ async function sessionToken(exports: any, owner: string, host: string, id: strin
   const { token: access } = await signPlatformJwt(
     signing,
     FILE_TOKEN_TYPE,
-    { iss: new URL(made.url).origin, sub: owner, aud: made.url, client_id: AGENTBASE_CLIENT, role: "owner", app: SESSION_APP, lw: id, gid: made.grant },
+    // The grant's role (a session object on the build before roles says none: its grants are all the owner's)
+    { iss: new URL(made.url).origin, sub: owner, aud: made.url, client_id: AGENTBASE_CLIENT, role: made.role ?? "owner", app: SESSION_APP, lw: id, gid: made.grant },
     OAUTH.accessS,
   );
   log("agentbase-session-token", {});
@@ -530,6 +593,16 @@ export async function removeHost(exports: any, user: string, id: string): Promis
   await forgetHostOf(exports, user, id);
   log("agentbase-host-removed", { by: "owner" });
   return true;
+}
+
+type Membership = "member" | "not-member" | "unknown";
+
+/** A refusal when the host's owner is no longer a member (or that can't be told now); undefined when they are. */
+async function notMember(membership: (user: string) => Promise<Membership>, owner: string): Promise<Response | undefined> {
+  const m = await membership(owner);
+  if (m === "member") return undefined;
+  log("agentbase-host-membership", { membership: m });
+  return m === "not-member" ? fail("not-a-member", "This host's owner isn't a member of Alto now.", 403) : fail("try-again", "Alto couldn't check membership just now: try again in a minute.", 503);
 }
 
 const forgetHostOf = (exports: any, user: string, id: string) => exports.Workspace.getByName(user).forgetAgentbaseHost(id).catch(() => {});

@@ -14,6 +14,9 @@
  *                                                      headersCommand reads: {"Authorization":"Bearer …"}
  *   alto session login|logout --host <host>           this machine's sign-in for sessions on a personal host
  *
+ * A session on one of your Agentbase hosts is read-only here (ls): it is started, changed and ended from Alto's Agents
+ * page in a browser.
+ *
  * All take `--host <host>` (the Alto site by default). Nothing here prints a refresh token; `headers` prints the
  * access token, which lasts an hour and reaches that session alone.
  *

@@ -587,7 +587,7 @@ const MEMBERSHIP_FRESH_MS = 60 * 60 * 1000;
  * call, an answer of the wrong shape): what's kept decides, and with nothing kept it is "unknown", which refuses this
  * refresh and keeps the grant (an outage at accounts never ends anyone's agents).
  */
-async function membershipNow(request: Request, user: string, deps: OAuthDeps): Promise<"member" | "not-member" | "unknown"> {
+export async function membershipNow(request: Request, user: string, deps: Pick<OAuthDeps, "exports" | "accounts" | "log">): Promise<"member" | "not-member" | "unknown"> {
   const members = request.headers.get(MEMBERS_ONLY);
   if (members === null) return "member";
   const dir = deps.exports.Directory.getByName("all");
