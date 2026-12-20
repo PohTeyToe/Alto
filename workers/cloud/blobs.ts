@@ -186,12 +186,16 @@ export class Blobs {
   }
 
   /**
-   * Each key's writes, one at a time (a replace, an append or a delete that overlapped another left parts no row
-   * counts), each followed by deleting that key's trash.
+   * Writes to the same key wait for each other, including trash cleanup. A clear (no key) waits for every queue
+   * and replaces them all, so later writes can't reuse a part name while the clear is deleting it.
    */
-  #queues = new Map<string, Promise<unknown>>();
-  #serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const run = (this.#queues.get(key) ?? Promise.resolve()).then(async () => {
+  #queues = new Map<string | undefined, Promise<unknown>>();
+  #serial<T>(key: string | undefined, fn: () => Promise<T>): Promise<T> {
+    const before =
+      key === undefined
+        ? Promise.all(this.#queues.values())
+        : (this.#queues.get(key) ?? this.#queues.get(undefined) ?? Promise.resolve());
+    const run = before.then(async () => {
       // Even the per-key sweep must wait for a successful migration.
       await this.#ready();
       try {
@@ -201,6 +205,7 @@ export class Blobs {
       }
     });
     const tail = run.catch(() => {});
+    if (key === undefined) this.#queues.clear();
     this.#queues.set(key, tail);
     void tail.then(() => {
       if (this.#queues.get(key) === tail) this.#queues.delete(key);
@@ -271,7 +276,7 @@ export class Blobs {
   #trash(key: string, names: string[]) {
     for (const name of names) this.#exec(`INSERT OR IGNORE INTO blob_trash (name, key) VALUES (?, ?)`, name, key);
   }
-  /** Deletes the trash (one key's, or all). What fails stays for the next write of its key, or the next start. */
+  /** Deletes the trash (one key's, or all). What fails stays for the next write to that key, clear, or start. */
   async #sweep(key?: string): Promise<void> {
     let rows: { name: string; key: string }[] = [];
     try {
@@ -342,7 +347,6 @@ export class Blobs {
       await this.#objects.put(name, bytes);
       const at = base?.at ?? this.#now();
       this.#atomic(() => {
-        // The row as it is now (clear() may have run while the bytes went), so the totals move by what changes.
         const was = this.#row(key);
         if (!base) {
           // What the row named before is trash once this one commits.
@@ -458,16 +462,15 @@ export class Blobs {
   }
 
   /** Deletes every blob and its room (the LiveWorker was deleted for good). */
-  async clear(): Promise<void> {
-    await this.#ready();
-    // Only what it trashes: a put under way keeps its part until its row commits.
-    const names: string[] = [];
+  clear(): Promise<void> {
+    return this.#serial(undefined, () => this.#clear());
+  }
+
+  async #clear(): Promise<void> {
     this.#atomic(() => {
       for (const r of this.#exec(`SELECT key, size, type, parts, at FROM blobs`)) {
         const info = r as unknown as BlobInfo;
-        const own = this.#names(info);
-        this.#trash(info.key, own);
-        names.push(...own);
+        this.#trash(info.key, this.#names(info));
       }
       this.#exec(`DELETE FROM blob_first`);
       this.#exec(`DELETE FROM blobs`);
@@ -475,7 +478,6 @@ export class Blobs {
       this.#exec(`DELETE FROM blob_room`);
     });
     this.#versions.clear();
-    await this.#drop(names);
   }
 }
 
