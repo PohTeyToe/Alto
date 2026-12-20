@@ -35,7 +35,11 @@ function readLog(path: string, slice: number | undefined): Buffer {
     const size = Math.min(fstatSync(fd).size, slice ?? Infinity);
     const buf = Buffer.allocUnsafe(size);
     let at = 0;
-    while (at < size) at += readSync(fd, buf, at, size - at, at);
+    while (at < size) {
+      const n = readSync(fd, buf, at, size - at, at);
+      if (n === 0) throw new Error("The log was truncated. Rerun verify on a stable copy.");
+      at += n;
+    }
     return buf.subarray(0, buf.lastIndexOf(0x0a) + 1);
   } finally {
     closeSync(fd);
