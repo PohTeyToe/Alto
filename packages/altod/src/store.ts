@@ -133,11 +133,24 @@ export function openStore(given: string, ifMissing?: Error) {
     throw e;
   }
   try {
+    return initializeStore(db, !ifMissing);
+  } catch (e) {
+    try {
+      db.close();
+    } catch {
+      // Keep the original setup error if closing also fails.
+    }
+    throw e;
+  }
+}
+
+function initializeStore(db: DatabaseSync, retryBusy: boolean) {
+  try {
     db.exec("PRAGMA journal_mode = WAL");
   } catch (e) {
     // Switching to WAL can fail without waiting if both initializers hold read locks. Wait for the
     // other writer with BEGIN IMMEDIATE, then retry the switch outside the transaction.
-    if (ifMissing || (e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
+    if (!retryBusy || (e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
     db.exec("BEGIN IMMEDIATE; COMMIT; PRAGMA journal_mode = WAL");
   }
   db.exec(`
