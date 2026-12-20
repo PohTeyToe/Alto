@@ -21,6 +21,13 @@ export { DeployError, releaseLess, releaseOf, type Deployed } from "../../worker
 export { BUNDLE_MAX_BYTES as MAX_BUNDLE_BYTES } from "../../workers/dashboard/src/lib/swbn/updates";
 export { rangeAnswer } from "../../workers/dashboard/src/lib/swbn/range";
 export { verifyStoredBundle } from "../../workers/dashboard/src/lib/swbn/verify";
+import { pathOfUrl, readWbn } from "../../workers/dashboard/src/lib/swbn/wbn";
+
+/** Kit 41: the file at `path` in a bundle verifyStoredBundle checked (its LiveWorker module, say), or undefined. */
+export function bundleFile(bytes: Uint8Array, path: string): Uint8Array | undefined {
+  const res = readWbn(bytes).byPath.get(pathOfUrl(`/${path}`));
+  return res?.status === 200 ? res.body : undefined;
+}
 export { RESERVED_METHODS, backendModules, noMethod } from "../../workers/cloud/runtime";
 export { BOX_PLATFORM, NoMethodError, boxModules, boxPlatform, boxedLiveWorker, type BoxAttach, type BoxCaller, type BoxPlatform, type BoxedLiveWorker } from "./box";
 export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Role } from "../../workers/dashboard/src/lib/live-workers/model";
@@ -155,7 +162,7 @@ export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInf
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 40;
+export const KIT_VERSION = 41;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host

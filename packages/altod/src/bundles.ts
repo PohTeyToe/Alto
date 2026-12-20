@@ -1,7 +1,7 @@
 // The builds altod keeps: a signed bundle (.wbn) the shell sends, checked as the cloud checks a deploy (the kit's
 // verifyDeploy: signatures, the DID's keys, no downgrade, the actor module), with its LiveWorker module kept beside it.
 // altod runs only code a kept build carries.
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { lstatSync, openAsBlob, statSync } from "node:fs";
 import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -10,6 +10,7 @@ import {
   BUNDLE_HASH,
   DeployError,
   MAX_BUNDLE_BYTES,
+  bundleFile,
   fetchDidDocument,
   releaseLess,
   releaseOf,
@@ -45,27 +46,49 @@ export async function bundleForDownload(o: BundleStore, hash: string): Promise<B
   if (!build) return;
   const bundle = bundlePath(o.dataDir, hash);
   if (onDisk(codePath(o.dataDir, hash)) && onDisk(bundle)) return openAsBlob(bundle);
-  const bytes = await recoverBundle(o.dataDir, build);
-  if (bytes) return new Blob([bytes]);
+  if (await recoverBundle(o.dataDir, build)) return openAsBlob(bundle);
 }
 
-async function recoverBundle(dataDir: string, { hash, record, did }: BuildRow) {
-  if (record.bundleHash !== hash || record.did !== did || record.identity?.id !== did) return;
+// Recovery restores a build's files once, never per request: callers at once share one, keyed by the bundle's path,
+// and a bundle that failed its checks isn't read again until it changes or RETRY_FAILED_MS passes.
+const recoveries = new Map<string, Promise<boolean>>();
+const failures = new Map<string, { stamp: string; until: number }>();
+const RETRY_FAILED_MS = 10 * 60_000;
+
+function recoverBundle(dataDir: string, build: BuildRow): Promise<boolean> {
+  const key = bundlePath(dataDir, build.hash);
+  let recovery = recoveries.get(key);
+  if (!recovery) {
+    recovery = restoreFiles(dataDir, build).finally(() => recoveries.delete(key));
+    recoveries.set(key, recovery);
+  }
+  return recovery;
+}
+
+/** Writes back a kept build's missing .wbn and LiveWorker module from its signed bundle, checked offline. */
+async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): Promise<boolean> {
+  if (record.bundleHash !== hash || record.did !== did || record.identity?.id !== did) return false;
 
   // Earlier hosts kept today's signed bundles under .swbn too.
   const bundle = bundlePath(dataDir, hash);
   const current = lstatSync(bundle, { throwIfNoEntry: false });
   const source = current ? bundle : join(dataDir, "builds", `${hash}.swbn`);
   const file = current ?? lstatSync(source, { throwIfNoEntry: false });
-  if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return;
+  if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
+  const stamp = `${source} ${file.size} ${file.mtimeMs}`;
+  const failed = failures.get(bundle);
+  if (failed && failed.stamp === stamp && failed.until > Date.now()) return false;
   const bytes = await readFile(source);
-  try {
-    if ((await verifyStoredBundle(bytes, record.identity)) !== hash) return;
-  } catch {
+  const module = codePath(dataDir, hash);
+  const checked = await checkBundle(bytes, hash, record, !onDisk(module));
+  if (!checked) {
     // A damaged backup still needs the shell's resend.
-    return;
+    failures.set(bundle, { stamp, until: Date.now() + RETRY_FAILED_MS });
+    return false;
   }
-  if (current) return bytes;
+  failures.delete(bundle);
+  if (checked !== true) await writeAtomic(module, checked);
+  if (current) return true;
 
   // Publish exactly the bytes checked, without replacing a concurrent recovery or upload.
   const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
@@ -77,7 +100,22 @@ async function recoverBundle(dataDir: string, { hash, record, did }: BuildRow) {
   } finally {
     await rm(tmp, { force: true });
   }
-  return onDisk(bundle) ? bytes : undefined;
+  return onDisk(bundle);
+}
+
+/**
+ * True if the bundle passes the offline checks as this build. With `withModule`, its LiveWorker module instead: the
+ * bytes keepBundle kept, by the record's codeHash.
+ */
+async function checkBundle(bytes: Uint8Array, hash: string, record: BuildRow["record"], withModule: boolean): Promise<Uint8Array | boolean> {
+  try {
+    if ((await verifyStoredBundle(bytes, record.identity)) !== hash) return false;
+    if (!withModule) return true;
+    const code = record.backend && bundleFile(bytes, record.backend.main);
+    return !!code && createHash("sha256").update(code).digest("hex") === record.codeHash && code;
+  } catch {
+    return false;
+  }
 }
 
 /** The newest of an app's kept builds, by release. */

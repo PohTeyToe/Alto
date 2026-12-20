@@ -52,7 +52,9 @@ Anything else is refused at `start`, before altod serves.
   If a restore leaves the LiveWorker module (`<hash>.js`) missing from `builds/`, a new device can still
   download the signed bundle. For an app without an update feed, `GET /files` lists that URL as the app's `src`.
   During recovery, altod repeats the offline checks and returns 404 if the bundle is missing, damaged or
-  belongs to a different build. Until both files are present, requests to run the build get `bundle-unknown`
+  belongs to a different build. Recovery restores files once, never per request: a download that recovers the bundle
+  also writes back `<hash>.js`, and a bundle that failed the checks isn't read again for 10 minutes unless it
+  changes. Until both files are present, requests to run the build get `bundle-unknown`
   (409). The shell sends the build again to restore the missing files.
   A file whose own build lost its files moves to the build the shell
   runs, unless that build is older than the newest one the file already ran: then it answers `build-gone` (409) until

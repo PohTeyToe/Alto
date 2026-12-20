@@ -74,6 +74,8 @@ export declare function verifyStoredBundle(
   bytes: Uint8Array,
   identity: VerifiedIdentity,
 ): Promise<string>;
+/** Kit 41: the file at `path` in a bundle verifyStoredBundle checked (its LiveWorker module, say), or undefined. */
+export declare function bundleFile(bytes: Uint8Array, path: string): Uint8Array | undefined;
 /** Sets the response's range headers. A selected range ends at the first byte to exclude. */
 export declare function rangeAnswer(
   rangeHeader: string | null,
