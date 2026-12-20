@@ -1,6 +1,6 @@
 // The tailer: sends a session's files to a trace host (host.ts) as they grow, read-only, from where the host is. It
 // opens each file for reading only (no lock: the agent keeps writing it), reads with a position (pread) from the
-// offset the host acked, and never reads a file from the start again unless the host asks (409).
+// offset the host acked, and starts over if the file shrinks or the host asks (409).
 //
 //   a log (.jsonl)            its new bytes up to the last complete line, at most CHUNK_MAX at a time (a line longer
 //                             than that goes whole); Offset and Prefix-Digest (sha256 of the PREFIX bytes before it)
@@ -40,6 +40,7 @@ export interface TailerOptions {
 interface Sending {
   /** What the host holds (undefined: not asked yet). */
   acked?: number;
+  restart?: boolean;
   busy: boolean;
   again: boolean;
   /** After a failure: no try before then, and how many failed in a row. */
@@ -100,14 +101,11 @@ export function tail(options: TailerOptions): { close(): void } {
       const fd = openSync(abs, "r");
       let chunk: Buffer<ArrayBuffer>;
       let prefix: Buffer;
-      let restart = false;
       try {
         const size = fstatSync(fd).size;
-        // Shorter than what the host holds: a new file under the old name, sent from its start.
-        if (size < s.acked!) {
-          s.acked = 0;
-          restart = true;
-        }
+        // The log can grow back to its old size while we wait for a complete line or retry a failed send.
+        if (size < s.acked!) s.restart = true;
+        if (s.restart) s.acked = 0;
         if (size === s.acked) return;
         let length = Math.min(CHUNK_MAX, size - s.acked!);
         chunk = readAt(fd, s.acked!, length);
@@ -124,7 +122,9 @@ export function tail(options: TailerOptions): { close(): void } {
       } finally {
         closeSync(fd);
       }
-      s.acked = await post(path, s.acked!, chunk, { "prefix-digest": prefixDigest(prefix), ...(restart && { restart: "1" }) });
+      s.acked = await post(path, s.acked!, chunk, { "prefix-digest": prefixDigest(prefix), ...(s.restart && { restart: "1" }) });
+      // A replay request also means the host took the restart. Sending it again would reset the fold.
+      s.restart = false;
     }
   };
 
