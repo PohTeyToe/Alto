@@ -53,9 +53,8 @@
     // DIDs, apps' sign-in redirect URIs at providers): it stays the workers.dev one, which serves forever. alto-os.com
     // is the same shell on the same Worker.
     "ALTO_SHELL_ORIGINS": "https://appos.assistant-ui.workers.dev https://alto-os.com",
-    // Store-only app folders, read through STORE_FILES, never publicly: on appos, or on app-os (a redirect to appos since
-    // AUI-853), which Riff 0.0.7+ and PR Summaries builds name as their feed.
-    "ALTO_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev",
+    // Store-only app folders, read through STORE_FILES, never publicly: on appos, which store builds name as their feed.
+    "ALTO_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev",
     // Mint (workers/cloud/mint.ts): the one app that may call it from a LiveWorker. Its files and DIDs are on the
     // first shell origin.
     "MINT_APP": "did:web:appos.assistant-ui.workers.dev:apps:mint"

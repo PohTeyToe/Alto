@@ -2,7 +2,7 @@
 // Deploys Alto's dashboard, one build on two Workers: appos at appos.assistant-ui.workers.dev (its Worker name from before
 // the Alto rename, kept: workers/dashboard/wrangler.jsonc) and alto at alto-os.com (wrangler.alto.jsonc), each its own
 // origin client at accounts, bound to its Worker. Their configs differ only in name, workers_dev and routes: any other
-// difference stops the deploy before anything uploads. app-os is a redirect, workers/app-os/.
+// difference stops the deploy before anything uploads.
 //   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy
 //   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version of each, not live, their ids in <dir>
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
