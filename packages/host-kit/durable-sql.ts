@@ -139,11 +139,12 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): Du
         else positional.push(value);
       }
       st.setReturnArrays(true);
-      const columnNames = st.columns().map((c) => c.name);
       // Only the final statement belongs to the cursor. Its change in total_changes() includes writes with RETURNING.
       const before = totalChanges();
       const rows = st.all(named, ...positional) as unknown as unknown[][];
       const rowsWritten = Number(totalChanges() - before);
+      // SQLite recompiles a cached statement on execution after a schema change, even if it returns no rows.
+      const columnNames = st.columns().map((c) => c.name);
       for (const row of rows) for (let i = 0; i < row.length; i++) if (row[i] instanceof Uint8Array) row[i] = (row[i] as Uint8Array).slice().buffer;
       return cursor(columnNames, rows, rowsWritten);
     },
