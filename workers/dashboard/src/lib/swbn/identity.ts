@@ -672,16 +672,19 @@ export async function readDidDocument(id: string, fetcher: (url: string) => Prom
 /**
  * Whether `from` and `to` point at each other now, read from both publishers: `from`'s document says it moved to `to`,
  * and `to`'s names `from` back, and `from`'s entry carries a proof that verifies against `from`'s keys as listed now.
- * Says why not, for the publisher.
+ * Says why not, for the publisher; `unreached` when a publisher couldn't be asked (a 5xx, a timeout), which says
+ * nothing about the move.
  */
 export async function checkMove(
   from: string,
   to: string,
   fetcher?: (url: string) => Promise<Response>,
-): Promise<{ ok: true; proof: string } | { ok: false; why: string }> {
+): Promise<{ ok: true; proof: string } | { ok: false; why: string; unreached?: true }> {
   const [old, next] = await Promise.all([readDidDocument(from, fetcher), readDidDocument(to, fetcher)]);
-  if (!old.reached || !old.doc) return { ok: false, why: `couldn't read ${from}'s document` };
-  if (!next.reached || !next.doc) return { ok: false, why: `couldn't read ${to}'s document` };
+  if (!old.reached) return { ok: false, why: `couldn't read ${from}'s document`, unreached: true };
+  if (!next.reached) return { ok: false, why: `couldn't read ${to}'s document`, unreached: true };
+  if (!old.doc) return { ok: false, why: `${from} has no document` };
+  if (!next.doc) return { ok: false, why: `${to} has no document` };
   const moved = movedToFromDidDocument(old.doc, from);
   if (moved?.to !== to) return { ok: false, why: `${from}'s document no longer says it moved to ${to}` };
   if (!movedFromDidDocument(next.doc, to).includes(from)) return { ok: false, why: `${to}'s document doesn't name ${from} as moved from` };

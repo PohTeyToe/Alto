@@ -5,14 +5,18 @@
 //
 //   (none)     watch(from): both documents point at each other now, the old one with its
 //              key's proof of the move (checkMove)                                     -> pending { to, since }
-//   pending    a check where either doesn't, or can't be read, or the proof is
+//   pending    a check where either doesn't, or has no document, or the proof is
 //              missing or bad                                                           -> cancelled { why }
-//   pending    the first check at or after since + 72 h, both still pointing           -> committed
+//   pending    a check where either couldn't be read (a 5xx, a timeout): that says
+//              nothing about the move, so it stays, read again in 1, 2, 4 … minutes
+//              (at most hourly)                                                         -> pending
+//   pending    the first check at or after since + 72 h that reads both still pointing -> committed
 //   cancelled  watch(from) again, both pointing                                          -> pending, the 72 h from now
 //   committed  for good: never checked again, nothing in the documents undoes it
 //
 // Every pending move is checked each hour (the alarm), and whenever anyone watches it (App info does, for the app it
 // shows; a publisher can GET /api/cloud/did-moves?from=<DID>): so a document that stops pointing cancels within the hour.
+// A cancel is reported (did-move-failed, which nomOS's errors read), and so is a pending move unread for UNREAD_ALERT_MS.
 // One object for the host: moves are few, and the committed list is one read.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canMoveFrom, checkMove, movedToFromDidDocument, readDidDocument } from "../dashboard/src/lib/swbn/identity";
@@ -26,6 +30,10 @@ const CHECK_MS = 60 * 60 * 1000;
 export const SETTLE_MS = 5 * 60 * 1000;
 /** A watch reads the documents at most this often per DID; sooner, it answers what it last found. */
 const WATCH_GAP_MS = 60 * 1000;
+/** The first re-read after a document couldn't be read; each failure in a row doubles it, up to CHECK_MS. */
+const RETRY_MS = 60 * 1000;
+/** A pending move whose documents haven't been read for this long is reported at each failed read. */
+const UNREAD_ALERT_MS = 6 * 60 * 60 * 1000;
 
 export type MoveState = "pending" | "committed" | "cancelled";
 
@@ -60,6 +68,9 @@ const asMove = (r: Row): DidMove => ({
 });
 
 export class DidMoves extends DurableObject<Env> {
+  /** Pending moves whose documents couldn't be read: failures in a row, when last tried, when to read again. In memory: an eviction only reads them sooner. */
+  #unread = new Map<string, { failures: number; tried: number; next: number }>();
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.storage.sql.exec(
@@ -93,7 +104,8 @@ export class DidMoves extends DurableObject<Env> {
   async watch(from: string): Promise<DidMove | { state: "none"; why: string }> {
     if (!canMoveFrom(from)) return { state: "none", why: "Only a did:web app can move." };
     const row = this.status(from);
-    if (row?.state === "committed" || (row && Date.now() - row.checkedAt < WATCH_GAP_MS && Date.now() >= row.checkedAt)) return row;
+    const read = Math.max(row?.checkedAt ?? 0, this.#unread.get(from)?.tried ?? 0);
+    if (row?.state === "committed" || (row && Date.now() - read < WATCH_GAP_MS && Date.now() >= read)) return row;
     return (await this.#check(from, row)) ?? { state: "none", why: `${from}'s document names no AltoMovedTo.` };
   }
 
@@ -116,8 +128,9 @@ export class DidMoves extends DurableObject<Env> {
     // The cloud keeps one storage identity for a chain of moves (did-alias.ts), so a move may only go to a DID that is
     // in no committed move yet: no cycles, no two apps on one storage.
     const taken = target && sql.exec(`SELECT 1 FROM moves WHERE state = 'committed' AND (to_did = ? OR from_did = ?) AND from_did != ?`, target, target, from).toArray().length > 0;
-    if (taken) Object.assign(checked, { ok: false, why: `${target} has a move of its own already` });
-    if (checked.ok && target) {
+    const result: Awaited<ReturnType<typeof checkMove>> = taken ? { ok: false as const, why: `${target} has a move of its own already` } : checked;
+    if (result.ok && target) {
+      this.#unread.delete(from);
       const fresh = !row || row.state !== "pending" || row.to !== target;
       const since = fresh ? now : row!.since;
       const commit = !fresh && now >= since + MOVE_HOLD_MS;
@@ -125,24 +138,38 @@ export class DidMoves extends DurableObject<Env> {
       const at = commit ? now : since + MOVE_HOLD_MS;
       sql.exec(
         `INSERT OR REPLACE INTO moves (from_did, to_did, state, proof, since, checked_at, at, why) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
-        from, target, state, checked.proof, since, now, at,
+        from, target, state, result.proof, since, now, at,
       );
       if (fresh || commit) log(commit ? "did-move-committed" : "did-move-pending", { from, to: target });
       if (!commit) await this.#schedule();
       return this.status(from);
     }
     if (row?.state !== "pending") return row;
-    sql.exec(`UPDATE moves SET state = 'cancelled', checked_at = ?, at = ?, why = ? WHERE from_did = ?`, now, now, checked.ok ? "" : checked.why, from);
-    log("did-move-cancelled", { from, to: row.to });
+    // A publisher that couldn't be asked about the move it's pending: keep it, read again soon. (One whose old document
+    // was read and now names another DID has stopped pointing at this one: that cancels below.)
+    if (!result.ok && result.unreached && target === row.to) {
+      const failures = (this.#unread.get(from)?.failures ?? 0) + 1;
+      this.#unread.set(from, { failures, tried: now, next: now + Math.min(CHECK_MS, RETRY_MS * 2 ** (failures - 1)) });
+      log(now - row.checkedAt >= UNREAD_ALERT_MS ? "did-move-unread-failed" : "did-move-unread", { from, to: row.to, message: `${result.why} (unread since ${new Date(row.checkedAt).toISOString()})`, failures });
+      await this.#schedule();
+      return row;
+    }
+    this.#unread.delete(from);
+    const why = result.ok ? "" : result.why;
+    sql.exec(`UPDATE moves SET state = 'cancelled', checked_at = ?, at = ?, why = ? WHERE from_did = ?`, now, now, why, from);
+    log("did-move-failed", { from, to: row.to, message: `${from}'s move to ${row.to} was cancelled: ${why}` });
     return this.status(from);
   }
 
-  /** The next re-read: in an hour, or sooner when a pending move is due to commit. */
+  /** The next re-read: in an hour, or sooner when a pending move is due to commit or an unread one to be read again. */
   async #schedule(): Promise<void> {
     const rows = this.ctx.storage.sql.exec(`SELECT MIN(at) AS due FROM moves WHERE state = 'pending'`).toArray();
     const due = rows[0]?.due;
     if (due === null || due === undefined) return;
-    const next = Math.min(Date.now() + CHECK_MS, Math.max(Number(due), Date.now() + 1000));
+    // A move past its time and not committed is one whose documents couldn't be read: its retry says when.
+    const ahead = Number(due) > Date.now() ? Number(due) : Infinity;
+    const retry = Math.min(...[...this.#unread.values()].map((u) => u.next));
+    const next = Math.min(Date.now() + CHECK_MS, Math.max(Math.min(ahead, retry), Date.now() + 1000));
     const current = await this.ctx.storage.getAlarm();
     if (current === null || current > next) await this.ctx.storage.setAlarm(next);
   }
