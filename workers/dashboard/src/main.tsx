@@ -95,6 +95,7 @@ function start() {
                 {/* Agents: agent sessions (src/pages/Agents.tsx). "agents" is a reserved handle. */}
                 <Route path="agents" element={<Agents />} />
                 <Route path="agents/:id" element={<Agents />} />
+                <Route path="agents/hosts/:host" element={<Agents />} />
                 <Route path="dev" element={<Dev />} />
                 {/* An app alto dev serves on this computer, from the link it prints (src/pages/DevRun.tsx). */}
                 <Route path="dev/run" element={<DevRun />} />

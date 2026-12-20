@@ -116,6 +116,8 @@ const MIN_POLL_MS = 1000;
 const WAIT_S = { default: 30, max: 55 };
 const WAIT_MAX_EVENTS = 100;
 const WAIT_BACK_MS = 60 * 60_000;
+/** The OAuth client of the grant an Agentbase host's agent uses (hostGrant). */
+export const AGENTBASE_CLIENT = "agentbase";
 /** The clientInfo.name Claude Code sends in initialize (2.1.x: { name: "claude-code", title: "Claude Code", version }). */
 const CLAUDE_CODE = "claude-code";
 
@@ -152,6 +154,10 @@ interface Meta {
    * the person turns it on. (agentsOpenOff, its first spelling, was on when absent: it is ignored, so off.)
    */
   agentsOpen?: boolean;
+  /** The channel (the `channel` event): one open file's alias, whose events alone it carries; none: every file's. */
+  channel?: string;
+  /** The grant of the host that runs the session's agent (hostGrant): its tokens are minted for it, never refreshed. */
+  hostGrant?: string;
 }
 
 interface UpTool {
@@ -313,6 +319,7 @@ export class SessionCore {
       ...(m.ended !== undefined ? { ended: m.ended } : {}),
       // A place without files (a host's session opens connections only): agents never open any.
       agentsOpen: m.agentsOpen === true && !!this.#place.files,
+      ...(m.channel !== undefined ? { channel: m.channel } : {}),
       // The call log's rows (log() reads them): the page shows the count on its closed Log row.
       logCount: (this.#sql.exec(`SELECT COUNT(*) AS n FROM calls`).one() as { n: number }).n,
       files: this.#files().map((f) => ({
@@ -409,6 +416,11 @@ export class SessionCore {
     if (!f) return false;
     this.#kv.delete(`file:${alias}`);
     this.#kv.delete(`mcpsid:${alias}`);
+    // Its channel was this file's: the session's own from now on.
+    if (m.channel === alias) {
+      const { channel: _, ...rest } = m;
+      this.#kv.put("meta", rest satisfies Meta);
+    }
     for (const [k, ac] of this.#readers) if (k.startsWith(`${alias}\n`)) ac.abort();
     for (const [k] of this.#kv.list({ prefix: `cursor:${alias}\n` })) this.#kv.delete(k);
     this.#publish("session.file.closed", { file: alias });
@@ -476,6 +488,54 @@ export class SessionCore {
     const { agentsOpenOff: _, ...rest } = m as Meta & { agentsOpenOff?: true };
     this.#kv.put("meta", { ...rest, agentsOpen: on && !!this.#place.files } satisfies Meta);
     return true;
+  }
+
+  /** The person's words to the session's agent, from its page: session.message in the lane, which its channel carries. */
+  message(user: string, text: string): boolean {
+    const m = this.#live();
+    if (!m || m.owner !== user) return false;
+    this.#publish("session.message", { text });
+    this.#place.log("session-message", { chars: text.length });
+    return true;
+  }
+
+  /** The channel the session's agent hears: one open file's events (its alias), or null for every file's. */
+  setChannel(user: string, alias: string | null): boolean | { error: string; message: string; status: number } {
+    const m = this.#live();
+    if (!m || m.owner !== user) return false;
+    if (alias !== null && !this.#file(alias)) return { error: "not-open", message: "Nothing is open under that alias.", status: 404 };
+    const { channel: _, ...rest } = m;
+    this.#kv.put("meta", (alias === null ? rest : { ...rest, channel: alias }) satisfies Meta);
+    return true;
+  }
+
+  /**
+   * The grant of the Agentbase host that runs the session's agent (agentbase.ts mints its tokens): made once, for
+   * client "agentbase", as cliGrant makes one, and made again when it no longer lives. Its refresh token is never
+   * handed out. Null when the session isn't `owner`'s or ended.
+   */
+  async hostGrant(owner: string, name: string): Promise<{ grant: string; url: string } | null> {
+    const m = this.#live();
+    if (!m || m.owner !== owner) return null;
+    const agents = this.#agents();
+    if (m.hostGrant && agents.check(m.hostGrant, owner, AGENTBASE_CLIENT, m.url)) return { grant: m.hostGrant, url: m.url };
+    const code = newSecret();
+    const made = await agents.consent({
+      user: owner,
+      client: AGENTBASE_CLIENT,
+      name,
+      kind: "appos",
+      via: "cli",
+      role: "owner",
+      resource: m.url,
+      deviceCode: { hash: await sha256B64(code), expiresAt: Date.now() + 60_000 },
+    });
+    for (const g of made.evicted) this.#gone(g.id);
+    const r = await agents.redeem({ grant: made.grant, secret: code, client: AGENTBASE_CLIENT, device: true, roleOf: this.#roleOf });
+    const now = this.#live();
+    if (isRefusal(r) || !now) return null;
+    this.#kv.put("meta", { ...now, hostGrant: made.grant } satisfies Meta);
+    return { grant: made.grant, url: m.url };
   }
 
   /** The call log, newest first: only the owner sees it, since arguments can hold private text. */
@@ -1015,8 +1075,9 @@ export class SessionCore {
         const start = this.#start(p.cursor);
         const max = Math.min(100, Math.max(1, Number(p.maxEvents) || 100));
         const epoch = this.#meta()!.id;
+        const channel = this.#meta()!.channel;
         const matched = this.#after(start.from).flatMap((r) => {
-          const o = occurrenceFor(name, r, epoch);
+          const o = occurrenceFor(name, r, epoch, channel);
           return o ? [{ r, o }] : [];
         });
         const batch = matched.slice(0, max);
@@ -1188,11 +1249,13 @@ export class SessionCore {
       out.send({ jsonrpc: "2.0", method, params: { ...params, _meta: { ...own, ...subMeta } } });
       timer = setTimeout(() => send("notifications/events/heartbeat", { cursor: this.#cursor(this.#head()) }), heartbeatMs);
     };
+    // The channel is read at each row: the page may pick another while the stream is open.
+    const occurrence = (r: LaneRow) => occurrenceFor(name, r, epoch, this.#meta()?.channel);
     const deliver = (r: LaneRow) => {
-      const o = occurrenceFor(name, r, epoch);
+      const o = occurrence(r);
       if (o) send("notifications/events/event", { ...o, cursor: this.#cursor(r.seq) });
     };
-    const listener: Listener = { grant: g.id, matches: (r) => occurrenceFor(name, r, epoch) !== undefined, deliver, close: end };
+    const listener: Listener = { grant: g.id, matches: (r) => occurrence(r) !== undefined, deliver, close: end };
     const start = this.#start(p.cursor);
     send("notifications/events/active", { cursor: this.#cursor(start.from), truncated: start.truncated, heartbeatMs });
     for (const r of this.#after(start.from)) deliver(r);

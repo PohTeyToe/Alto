@@ -27,3 +27,72 @@
   --color-accent-foreground: var(--fg);
   --color-destructive: var(--danger-solid);
 }
+
+/*
+ * Tailwind's preflight, inside `.tw` only: what is drawn with utilities alone (trajectory-ui's transcript) starts from
+ * the reset its classes expect, and the rest of the shell keeps the browser's and its own. In the base layer, so every
+ * utility wins over it, and :where() keeps it as weak as one class.
+ */
+@layer base {
+  .tw :where(*, ::before, ::after) {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  .tw :where(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  .tw :where(a) {
+    color: inherit;
+    text-decoration: inherit;
+  }
+  .tw :where(b, strong) {
+    font-weight: bolder;
+  }
+  .tw :where(code, kbd, samp, pre) {
+    font-family: var(--font-mono);
+    font-size: 1em;
+  }
+  .tw :where(small) {
+    font-size: 80%;
+  }
+  .tw :where(table) {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+  .tw :where(ol, ul, menu) {
+    list-style: none;
+  }
+  .tw :where(img, svg, video, canvas, audio, iframe, embed, object) {
+    display: block;
+    vertical-align: middle;
+  }
+  .tw :where(img, video) {
+    max-width: 100%;
+    height: auto;
+  }
+  .tw :where(button, input, select, optgroup, textarea) {
+    height: auto;
+    font: inherit;
+    font-feature-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    opacity: 1;
+  }
+  .tw :where(button) {
+    cursor: pointer;
+  }
+  .tw :where(hr) {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+  .tw :where([hidden]:not([hidden="until-found"])) {
+    display: none !important;
+  }
+}

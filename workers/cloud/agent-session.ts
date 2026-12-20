@@ -85,8 +85,27 @@ export class AgentSession extends DurableObject<Env> {
   end(user: string) {
     return this.#core.end(user);
   }
+  /** Deletes an ended session of `user`'s: everything it kept (its lane, grants and call log) and its alarm. */
+  async forget(user: string): Promise<boolean> {
+    if (this.#core.view(user)?.ended === undefined) return false;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    return true;
+  }
   cliGrant(user: string, device: string | undefined) {
     return this.#core.cliGrant(user, device);
+  }
+  message(user: string, text: string) {
+    return this.#core.message(user, text);
+  }
+  setChannel(user: string, alias: string | null) {
+    return this.#core.setChannel(user, alias);
+  }
+
+  // --- The Agentbase host that runs the session's agent (agentbase.ts)
+
+  hostGrant(owner: string, name: string) {
+    return this.#core.hostGrant(owner, name);
   }
 
   // --- OAuth, as a file's runner answers it (oauth-routes.ts runnerOf names this object for a session's grants)

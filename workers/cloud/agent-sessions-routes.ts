@@ -3,7 +3,7 @@
 //   GET    /agents                          { sessions: [view] }  the person's sessions, newest first
 //   POST   /agents { name? }                a new session: { session: view }
 //   GET    /agents/<id>                     { session: view }
-//   POST   /agents/<id>/end                 ends it (can't be undone)
+//   POST   /agents/<id>/end                 ends it and deletes it (can't be undone)
 //   PATCH  /agents/<id> { name?, agentsOpen? }  renames it; "Agents can open files" (files.open), on or off
 //   POST   /agents/<id>/files { app, lw, name?, alias?, role? } | { path, alias?, role? }
 //                                           opens one of their files in it (path: its address, for the CLI)
@@ -19,6 +19,8 @@
 //   POST   /agents { host, provider?, folder?, prompt?, name? }   a new session whose agent the host starts (online only)
 //   GET    /agents/<id>/trace?after=<seq>   { rows, more }: its agent's log, the chunks after `after`, to fold here
 //   POST   /agents/<id>/end                 also stops its agent on its host
+//   POST   /agents/<id>/messages { text }   the person's words to its agent: session.message, which its channel carries
+//   PATCH  /agents/<id> { channel }         what its agent's channel carries: an open file's alias, or null for every file's
 import { appStore, storageDid } from "./did-alias";
 import { randomId } from "./b64";
 import { fail, json } from "./answers";
@@ -31,6 +33,8 @@ import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath } from "./agent-session
 import { HOST_ID, hostStartOf, hostViews, removeHost } from "./agentbase";
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
+/** A message to a session's agent, at most (characters). */
+const MESSAGE_MAX = 32_000;
 
 /** The default name of a session: "Session, Dec 15". */
 const defaultName = () => `Session, ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })}`;
@@ -39,6 +43,17 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   const { exports, origin } = deps;
   const ws = exports.Workspace.getByName(user);
   const session = (id: string) => exports.AgentSession.getByName(id);
+  /**
+   * Deletes an ended session: its object's storage, then its agent's log (the trace, when it ran on a host), and then
+   * the Workspace's pointer to it. A session object that couldn't delete (the build before forget, for a few minutes
+   * after a deploy) keeps its pointer, so the next list deletes it.
+   */
+  const deleteSession = async (sid: string) => {
+    const gone: boolean = (await session(sid).view(user).catch(() => undefined)) === null || (await session(sid).forget(user).catch(() => false));
+    if (!gone) return;
+    await exports.AgentTrace.getByName(sid).forget(user).catch(() => {});
+    await ws.forgetSession(sid);
+  };
   if (path === "/agents/hosts" && request.method === "GET") return json({ hosts: await hostViews(exports, user) });
   const host = /^\/agents\/hosts\/([^/]+)$/.exec(path);
   if (host && request.method === "DELETE") return (await removeHost(exports, user, host[1]!)) ? json({ removed: true }) : fail("no-host", "No such host.", 404);
@@ -46,15 +61,9 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     if (request.method === "GET") {
       const ids: string[] = await ws.sessions();
       const views = await Promise.all(ids.map((id) => session(id).view(user).catch(() => undefined)));
-      // Ended over 30 days ago: no longer listed.
-      const cutoff = Date.now() - 30 * 86400_000;
-      for (const [i, v] of views.entries())
-        if (v === null || (v?.ended !== undefined && v.ended < cutoff)) {
-          await ws.forgetSession(ids[i]!);
-          // Its agent's log, when it ran on a host: the trace is the owner's only, and goes with the session.
-          await exports.AgentTrace.getByName(ids[i]).forget(user);
-        }
-      return json({ sessions: views.filter((v) => v && !(v.ended !== undefined && v.ended < cutoff)) });
+      // An ended session is deleted (one that ended before ending deleted it, too); one gone is forgotten.
+      for (const [i, v] of views.entries()) if (v === null || v?.ended !== undefined) await deleteSession(ids[i]!);
+      return json({ sessions: views.filter((v) => v && v.ended === undefined) });
     }
     if (request.method === "POST") {
       const body = (await jsonBody(request)) as Record<string, unknown> | null;
@@ -94,19 +103,38 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     return v ? json({ session: v }) : fail("no-session", "No such session.", 404);
   }
   if (rest === "" && request.method === "PATCH") {
-    const body = (await jsonBody(request)) as { name?: unknown; agentsOpen?: unknown } | null;
+    const body = (await jsonBody(request)) as { name?: unknown; agentsOpen?: unknown; channel?: unknown } | null;
     const name = cleanText(body?.name, 80);
-    if (!name && typeof body?.agentsOpen !== "boolean") return fail("bad-request", "Send { name } or { agentsOpen }.", 400);
+    if (body?.channel !== undefined) {
+      if (body.channel !== null && typeof body.channel !== "string") return fail("bad-request", "channel is an open file's alias, or null.", 400);
+      // The session object may run the build before channels for a few minutes after a deploy.
+      const r: boolean | { error: string; message: string; status: number } | undefined = await stub.setChannel(user, body.channel).catch(() => undefined);
+      if (r === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
+      if (typeof r === "object") return fail(r.error, r.message, r.status);
+      if (!r) return fail("no-session", "No such session, or it ended.", 404);
+      if (!name && typeof body.agentsOpen !== "boolean") return json({ session: await stub.view(user) });
+    }
+    if (!name && typeof body?.agentsOpen !== "boolean") return fail("bad-request", "Send { name }, { agentsOpen } or { channel }.", 400);
     if (name && !(await stub.rename(user, name))) return fail("no-session", "No such session, or it ended.", 404);
     if (typeof body?.agentsOpen === "boolean" && !(await stub.setAgentsOpen(user, body.agentsOpen))) return fail("no-session", "No such session, or it ended.", 404);
     return json({ session: await stub.view(user) });
   }
   if (rest === "/end" && request.method === "POST") {
     if (!(await stub.end(user))) return fail("no-session", "No such session, or it ended.", 404);
-    // Its agent, when it runs on a host: stopped now, or when the host connects again.
+    // Its agent, when it runs on a host: stopped now, or when the host connects again. Then the session is deleted.
     const placement: { host: string } | null = await exports.AgentTrace.getByName(id).placement(user);
     if (placement && HOST_ID.test(placement.host)) await exports.AgentbaseHost.getByName(placement.host).stop(user, id);
+    await deleteSession(id);
     return json({ ended: true });
+  }
+  if (rest === "/messages" && request.method === "POST") {
+    const body = (await jsonBody(request)) as { text?: unknown } | null;
+    const text = typeof body?.text === "string" ? body.text.trim() : "";
+    if (!text || text.length > MESSAGE_MAX) return fail("bad-request", `Send { text }: 1 to ${MESSAGE_MAX} characters.`, 400);
+    // The session object may run the build before messages for a few minutes after a deploy.
+    const sent: boolean | undefined = await stub.message(user, text).catch(() => undefined);
+    if (sent === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
+    return sent ? json({ sent: true }) : fail("no-session", "No such session, or it ended.", 404);
   }
   if (rest === "/trace" && request.method === "GET") {
     const after = Number(new URL(request.url).searchParams.get("after") ?? 0);

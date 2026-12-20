@@ -1,19 +1,20 @@
 // Agents (/agents, /agents/<id>): the person's agent sessions (workers/cloud/agent-session.ts). A session is one
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
 // agent's tools and events. Or a session whose agent runs on one of their Agentbase hosts (workers/cloud/agentbase.ts):
-// the hosts strip shows each, and its page shows the agent's log live (AgentTranscript).
+// the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
+// person's messages and the channel the agent hears (the session's events, or one open file's).
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
+import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { ownCloudTree, useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import type { HostFile } from "../lib/live-workers/hosts";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
-import { onHostsChanged, sessionHosts } from "../lib/live-workers/saved-hosts";
 import {
   SESSION_APP,
   aliasFrom,
@@ -28,6 +29,8 @@ import {
   listHosts,
   removeHost,
   startOnHost,
+  sendMessage,
+  setChannel,
   type AgentbaseHostView,
   type HostSessionView,
   type SessionCall,
@@ -37,23 +40,23 @@ import {
   getSession,
   listSessions,
   openInSession,
-  startSession,
   type AgentSessionView,
-  type PlacedSession,
-  type SessionError,
   type Where,
 } from "../lib/agent-sessions";
 
 const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const ROLE: Record<string, string> = { owner: "Can edit", editor: "Can edit", viewer: "Can view" };
-/** A session's page: `?on=<host>` for one on a host. */
-const sessionPath = (s: { id: string; where: Where }) => `/agents/${s.id}${s.where ? `?on=${encodeURIComponent(s.where)}` : ""}`;
 
 const AgentTranscript = lazy(() => import("../components/AgentTranscript"));
 
 /** What the Agents page calls a session's agent state on a host. */
-const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Starting", working: "Running", stopped: "Stopped", ended: "Ended", error: "Couldn't start" };
+const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", stopped: "Stopped", ended: "Ended", error: "Couldn't start" };
 const PROVIDER: Record<string, string> = { claude: "Claude Code" };
+/** A host session's page: its agent's transcript (with the composer), or what is open in its session. */
+const SESSION_TABS = [
+  { value: "transcript", label: "Transcript" },
+  { value: "files", label: "Open files" },
+] as const;
 
 /** The person's Agentbase hosts, read again every HOSTS_MS; undefined until the first answer. */
 const HOSTS_MS = 10_000;
@@ -73,21 +76,8 @@ function useAgentbaseHosts(): [AgentbaseHostView[] | undefined, () => void] {
 /** Where each session on a host runs, by the session's id. */
 const placements = (hosts: AgentbaseHostView[] | undefined) => new Map((hosts ?? []).flatMap((h) => h.sessions.map((s) => [s.id, { host: h, session: s }] as const)));
 
-/** The hosts connected here that run agent sessions (saved-hosts.ts sessionHosts), again when they change. */
-function useSessionHosts(): string[] | undefined {
-  const [hosts, setHosts] = useState<string[]>();
-  useEffect(() => {
-    let dead = false;
-    const load = () => void sessionHosts().then((h) => !dead && setHosts(h));
-    load();
-    const off = onHostsChanged(load);
-    return () => ((dead = true), off());
-  }, []);
-  return hosts;
-}
-
 export function Agents() {
-  const { id } = useParams();
+  const { id, host } = useParams();
   const [query] = useSearchParams();
   const account = useAccount();
   if (account.status === "loading") return <div className="home agents" />;
@@ -101,7 +91,7 @@ export function Agents() {
       </div>
     );
   }
-  return <div className="home agents">{id ? <SessionPage key={`${query.get("on") ?? ""} ${id}`} id={id} where={query.get("on") ?? undefined} /> : <SessionList />}</div>;
+  return <div className="home agents">{host ? <HostPage key={host} id={host} /> : id ? <SessionPage key={`${query.get("on") ?? ""} ${id}`} id={id} where={query.get("on") ?? undefined} /> : <HostList />}</div>;
 }
 
 function AgentsHead({ children }: { children?: ReactNode }) {
@@ -117,145 +107,125 @@ function AgentsHead({ children }: { children?: ReactNode }) {
   );
 }
 
-function SessionList() {
-  const [sessions, setSessions] = useState<PlacedSession[]>();
-  const [error, setError] = useState<string>();
-  const [name, setName] = useState("");
-  const [where, setWhere] = useState("");
-  const [busy, setBusy] = useState(false);
-  const navigate = useNavigate();
-  const hosts = useSessionHosts();
-  const [agentbase, reloadHosts] = useAgentbaseHosts();
-  const placed = placements(agentbase);
-  useEffect(() => {
-    if (!hosts) return;
-    let dead = false;
-    // Alto Cloud's and each host's, newest first. A host that no longer takes Alto's sign-in shows none (not-connected).
-    const load = () =>
-      void Promise.all(
-        [undefined, ...hosts].map((w) =>
-          listSessions(w).catch((e: SessionError) => {
-            if (!dead && e.code !== "not-connected") setError(w ? `${w}: ${e.message}` : e.message);
-            return [];
-          }),
-        ),
-      ).then((all) => !dead && setSessions(all.flat().sort((a, b) => b.at - a.at)));
-    load();
-    const t = setInterval(load, 15_000);
-    return () => ((dead = true), clearInterval(t));
-  }, [hosts]);
-  const start = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const at = hosts?.includes(where) ? where : undefined;
-      const s = await startSession(at, name);
-      navigate(sessionPath({ id: s.id, where: at }));
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(false);
-    }
-  };
-  const live = sessions?.filter((s) => s.ended === undefined) ?? [];
-  const ended = sessions?.filter((s) => s.ended !== undefined) ?? [];
+/** The person's Agentbase hosts: machines of theirs that run coding agents for them. A host's page starts one. */
+function HostList() {
+  const [hosts] = useAgentbaseHosts();
   return (
     <>
       <AgentsHead>
         <h1>Agents</h1>
-        <p className="agents-hint">Start a session, connect your own agent to it, and open files in it for the agent: their tools and events.</p>
-        <form className="agents-new" onSubmit={start}>
-          <input aria-label="Session name" placeholder="Name (optional)" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-          {hosts && hosts.length > 0 && (
-            <select aria-label="Where" title="Where it runs" value={where} onChange={(e) => setWhere(e.target.value)}>
-              <option value="">Alto Cloud</option>
-              {hosts.map((h) => (
-                <option key={h} value={h}>
-                  {h}
-                </option>
-              ))}
-            </select>
-          )}
-          <Button icon="add-01" type="submit" disabled={busy}>
-            New session
-          </Button>
-        </form>
+        <p className="agents-hint">Your hosts are machines of yours that run coding agents for you. Open one to start an agent there; follow and message it here, and open files and connections in its session: they are its tools, and their events reach it.</p>
       </AgentsHead>
-      {error && <p className="agents-error" role="alert">{error}</p>}
-      <HostsStrip hosts={agentbase} onRemoved={reloadHosts} onError={setError} />
-      {agentbase?.some((h) => h.online) && <StartOnHost hosts={agentbase.filter((h) => h.online)} />}
-      {sessions && !sessions.length && <p className="agents-page-empty">No sessions yet.</p>}
-      {live.length > 0 && <SessionRows sessions={live} placed={placed} />}
-      {ended.length > 0 && (
-        <>
-          <h2 className="agents-section">Ended</h2>
-          <SessionRows sessions={ended} placed={placed} />
-        </>
+      {hosts && hosts.length === 0 && (
+        <p className="agents-page-empty">
+          No hosts yet. On a machine of yours, run <code>agentbase login</code>, then <code>agentbase daemon</code>.
+        </p>
+      )}
+      {hosts && hosts.length > 0 && (
+        <ul className="agents-list">
+          {hosts.map((h) => {
+            const running = h.sessions.filter((s) => s.state !== "ended" && s.state !== "error").length;
+            return (
+              <li key={h.id}>
+                <Link className="agents-row" to={`/agents/hosts/${h.id}`}>
+                  <span className={h.online ? "agents-dot on" : "agents-dot"} aria-label={h.online ? "Online" : "Offline"} />
+                  <span className="agents-row-name">{h.name}</span>
+                  <span className="agents-row-meta">
+                    {h.online ? "Online" : h.lastSeen ? `Offline since ${when(h.lastSeen)}` : "Offline"}
+                    {running ? ` · ${running} running` : ""}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </>
   );
 }
 
 /**
- * The person's Agentbase hosts: each one's name, whether it is online, its Claude Code and how many of its agents run.
- * A machine becomes one with `agentbase login`, and stays online while `agentbase daemon` runs there.
+ * One host: a new agent session on it, then its sessions that run. An ended session is deleted, so none is listed; a
+ * session of the older kind (an MCP URL an agent connects to) runs on no host and isn't listed here.
  */
-function HostsStrip({ hosts, onRemoved, onError }: { hosts: AgentbaseHostView[] | undefined; onRemoved: () => void; onError: (message: string) => void }) {
-  if (!hosts) return null;
+function HostPage({ id }: { id: string }) {
+  const [hosts] = useAgentbaseHosts();
+  const [sessions, setSessions] = useState<Map<string, AgentSessionView>>();
+  const [error, setError] = useState<string>();
+  const navigate = useNavigate();
+  useEffect(() => {
+    let dead = false;
+    const load = () => void listSessions(undefined).then((all) => !dead && setSessions(new Map(all.map((v) => [v.id, v]))), (e: Error) => !dead && setError(e.message));
+    load();
+    const t = setInterval(load, 15_000);
+    return () => ((dead = true), clearInterval(t));
+  }, []);
+  const h = hosts?.find((x) => x.id === id);
+  if (!hosts) return <AgentsHead />;
+  if (!h) return <AgentsHead><p className="agents-page-empty">No such host. It may have been removed.</p></AgentsHead>;
+  const claude = h.hello?.providers?.find((p) => p.kind === "claude");
+  // Its sessions that run, as the cloud lists them.
+  const here = h.sessions.flatMap((hs) => {
+    const v = sessions?.get(hs.id);
+    return hs.state !== "ended" && v && v.ended === undefined ? [{ hs, v }] : [];
+  });
   return (
-    <section className="agents-hosts" aria-labelledby="hosts">
-      <h2 id="hosts" className="agents-section">
-        Hosts
-      </h2>
-      {hosts.length === 0 && (
-        <p className="agents-empty">
-          No hosts yet. A host is a machine of yours that runs agents for your sessions: on it, run <code>agentbase login</code>, then <code>agentbase daemon</code>.
+    <>
+      <AgentsHead>
+        <div className="agents-title">
+          <h1>{h.name}</h1>
+          <button
+            className="ghost agents-item-action"
+            onClick={() => {
+              if (confirm(`Remove ${h.name} from your hosts? Its daemon stops connecting; agents running there keep running until stopped there.`))
+                void removeHost(h.id).then(() => navigate("/agents"), (e: Error) => setError(e.message));
+            }}
+          >
+            Remove
+          </button>
+        </div>
+        <p className="agents-status">
+          <span className={h.online ? "agents-dot on" : "agents-dot"} aria-hidden />
+          {h.online ? "Online" : h.lastSeen ? `Offline since ${when(h.lastSeen)}` : "Offline"}
+          {claude ? ` · Claude Code ${claude.installed ? (claude.version ?? "") : "not installed"}` : ""}
         </p>
-      )}
-      <ul className="agents-host-list">
-        {hosts.map((h) => {
-          const claude = h.hello?.providers?.find((p) => p.kind === "claude");
-          const running = h.sessions.filter((s) => s.state === "working" || s.state === "starting").length;
-          return (
-            <li key={h.id} className="agents-host">
-              <span className={h.online ? "agents-dot on" : "agents-dot"} aria-label={h.online ? "Online" : "Offline"} />
-              <span className="agents-host-name">{h.name}</span>
-              <span className="agents-row-meta">
-                {h.online ? "Online" : h.lastSeen ? `Offline since ${when(h.lastSeen)}` : "Offline"}
-                {claude ? ` · Claude Code ${claude.installed ? (claude.version ?? "") : "not installed"}` : ""}
-                {running ? ` · ${running} running` : ""}
-              </span>
-              <button
-                className="ghost agents-item-action"
-                onClick={() => {
-                  if (confirm(`Remove ${h.name} from your hosts? Its daemon stops connecting; agents running there keep running until stopped there.`))
-                    void removeHost(h.id).then(onRemoved, (e: Error) => onError(e.message));
-                }}
-              >
-                Remove
-              </button>
+      </AgentsHead>
+      {error && <p className="agents-error" role="alert">{error}</p>}
+      {h.online ? <StartOnHost host={h} /> : <p className="agents-empty">Start its daemon (agentbase daemon) to start an agent here.</p>}
+      <h2 className="agents-section">Sessions</h2>
+      {sessions && here.length === 0 && <p className="agents-empty">None running.</p>}
+      {here.length > 0 && (
+        <ul className="agents-list">
+          {here.map(({ hs, v }) => (
+            <li key={v.id}>
+              <Link className="agents-row" to={`/agents/${v.id}`}>
+                <span className="agents-row-name">{v.name}</span>
+                <span className="agents-row-meta">
+                  {`${PROVIDER[hs.provider] ?? hs.provider}: ${AGENT_STATE[hs.state]}`} · started {when(v.at)}
+                  {hs.error ? ` · ${hs.error}` : ""}
+                </span>
+              </Link>
             </li>
-          );
-        })}
-      </ul>
-    </section>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
-/** Starts Claude Code on one of the person's online hosts, in a folder of its own there, with a first message. */
-function StartOnHost({ hosts }: { hosts: AgentbaseHostView[] }) {
-  const [host, setHost] = useState(hosts[0]!.id);
+/** Starts Claude Code on the host, in a folder of its own there unless one is named, with a first message. */
+function StartOnHost({ host }: { host: AgentbaseHostView }) {
   const [prompt, setPrompt] = useState("");
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const navigate = useNavigate();
-  const chosen = hosts.find((h) => h.id === host) ?? hosts[0]!;
   const start = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
     try {
-      const s = await startOnHost({ host: chosen.id, prompt, ...(folder.trim() ? { folder: folder.trim() } : {}) });
+      const s = await startOnHost({ host: host.id, prompt, ...(folder.trim() ? { folder: folder.trim() } : {}) });
       navigate(`/agents/${s.id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -266,46 +236,13 @@ function StartOnHost({ hosts }: { hosts: AgentbaseHostView[] }) {
     <form className="agents-start" onSubmit={start}>
       <textarea aria-label="First message" placeholder="What should the agent do?" value={prompt} required rows={3} onChange={(e) => setPrompt(e.target.value)} />
       <div className="agents-new">
-        {hosts.length > 1 && (
-          <select aria-label="Host" value={chosen.id} onChange={(e) => setHost(e.target.value)}>
-            {hosts.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
-        )}
-        <input aria-label="Folder" placeholder={`Folder (a new one in ${chosen.hello?.folders?.[0] ?? "the host's folder"})`} value={folder} onChange={(e) => setFolder(e.target.value)} />
+        <input aria-label="Folder" placeholder={`Folder (a new one in ${host.hello?.folders?.[0] ?? "the host's folder"})`} value={folder} onChange={(e) => setFolder(e.target.value)} />
         <Button icon="add-01" type="submit" disabled={busy || !prompt.trim()}>
-          {hosts.length > 1 ? "Start Claude Code" : `Start Claude Code on ${chosen.name}`}
+          Start Claude Code
         </Button>
       </div>
       {error && <p className="agents-error" role="alert">{error}</p>}
     </form>
-  );
-}
-
-function SessionRows({ sessions, placed }: { sessions: PlacedSession[]; placed: ReturnType<typeof placements> }) {
-  return (
-    <ul className="agents-list">
-      {sessions.map((s) => (
-        <li key={`${s.where ?? ""} ${s.id}`}>
-          <Link to={sessionPath(s)} className="agents-row">
-            <span className="agents-row-name">{s.name}</span>
-            <span className="agents-row-meta">
-              {s.ended !== undefined ? `Ended ${when(s.ended)}` : `Started ${when(s.at)}`} · {s.files.length} {s.where ? (s.files.length === 1 ? "connection" : "connections") : s.files.length === 1 ? "file" : "files"}
-              {s.where ? ` · on ${s.where}` : ""}
-              {placed.has(s.id) ? ` · ${PROVIDER[placed.get(s.id)!.session.provider] ?? placed.get(s.id)!.session.provider} on ${placed.get(s.id)!.host.name}: ${AGENT_STATE[placed.get(s.id)!.session.state]}` : ""}
-            </span>
-            <span className="agents-dots" aria-label={`${s.agents.filter((a) => a.connected).length} of ${s.agents.length} agents connected`}>
-              {s.agents.map((a) => (
-                <span key={a.id} className={a.connected ? "agents-dot on" : "agents-dot"} title={a.name} />
-              ))}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -316,6 +253,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   /** The log's rows shown, newest first: the first page, the calls since (each refresh) and older pages (Show older). */
   const [log, setLog] = useState<SessionCall[]>();
   const [logOpen, setLogOpen] = useState(false);
+  const [tab, setTab] = useState<"transcript" | "files">("transcript");
   const [olderEnd, setOlderEnd] = useState(false);
   /** The newest call shown, for the refresh's `after` (the interval's closure would see a stale log). */
   const newest = useRef<number | undefined>(undefined);
@@ -376,86 +314,9 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     ? `Ended ${when(s.ended!)}. Start a new session to connect again.`
     : `${connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started ${when(s.at)}${where ? ` · on ${where}` : ""}`;
   const end = () => {
-    if (confirm(`End "${s.name}"? Every agent is disconnected and every file closed${onHost ? `, and its agent on ${onHost.host.name} stops` : ""}. This can't be undone.`)) void act(async () => (await endSession(where, id), navigate("/agents")));
+    if (confirm(`End "${s.name}"? ${onHost ? `Its agent on ${onHost.host.name} stops, and` : "Every agent is disconnected, and"} the session is deleted with its files' list, its log and its transcript. This can't be undone.`)) void act(async () => (await endSession(where, id), navigate("/agents")));
   };
-  return (
-    <>
-      <AgentsHead>
-        <div className="agents-title">
-          {renaming ? (
-            <form
-              className="agents-rename"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
-                setRenaming(false);
-                if (name && name !== s.name) void act(() => renameSession(where, id, name));
-              }}
-            >
-              <input name="name" aria-label="Session name" defaultValue={s.name} maxLength={80} autoFocus onBlur={(e) => e.currentTarget.form?.requestSubmit()} onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} />
-            </form>
-          ) : (
-            <h1>
-              {ended ? (
-                s.name
-              ) : (
-                <button className="agents-name" title="Rename" onClick={() => setRenaming(true)}>
-                  {s.name}
-                  <Icon name="pencil-edit-02" size={14} />
-                </button>
-              )}
-            </h1>
-          )}
-          {!ended && (
-            <>
-              <IconButton ref={more} label="More" icon="more-horizontal" size="sm" className="agents-more" aria-expanded={menu} onClick={() => setMenu(!menu)} />
-              {menu && (
-                <Menu label={s.name} anchor={more.current} align="end" onClose={() => setMenu(false)}>
-                  <MenuItem icon="pencil-edit-02" onClick={() => setRenaming(true)}>
-                    Rename
-                  </MenuItem>
-                  <MenuItem icon="cancel-01" danger onClick={end}>
-                    End session…
-                  </MenuItem>
-                </Menu>
-              )}
-            </>
-          )}
-        </div>
-        <p className="agents-status">
-          {!ended && <span className={connected ? "agents-dot on" : "agents-dot"} aria-hidden />}
-          {status}
-        </p>
-      </AgentsHead>
-      {error && <p className="agents-error" role="alert">{error}</p>}
-      {onHost && (
-        <section className="agents-block" aria-labelledby="agent">
-          <h2 id="agent">Agent</h2>
-          <p className="agents-status">
-            <span className={onHost.session.state === "working" ? "agents-dot on" : onHost.session.state === "error" ? "agents-dot agents-dot-bad" : "agents-dot"} aria-hidden />
-            {`${PROVIDER[onHost.session.provider] ?? onHost.session.provider} on ${onHost.host.name}${onHost.host.online ? "" : " (offline)"}: ${AGENT_STATE[onHost.session.state]}`}
-            {onHost.session.folder ? ` · ${onHost.session.folder}` : ""}
-          </p>
-          {onHost.session.error && <p className="agents-error">{onHost.session.error}</p>}
-          <Suspense fallback={<p className="agents-empty">Loading…</p>}>
-            <AgentTranscript id={id} />
-          </Suspense>
-        </section>
-      )}
-      {!ended && (
-        <section className="agents-block" aria-labelledby="connect">
-          <h2 id="connect">Connect</h2>
-          <CopyLine label="MCP URL" text={s.url} />
-          {where ? (
-            <>
-              <CopyLine label="Connect an agent's machine" text={`alto session connect ${s.url}`} quiet />
-              <CopyLine label="Its headers (headersCommand)" text={`alto session headers ${s.id} --host ${hostOrigin(s.url)}`} quiet />
-            </>
-          ) : (
-            <CopyLine label="For clients that read tools once" text={`${s.url}/static`} quiet />
-          )}
-        </section>
-      )}
+  const filesBlock = (
       <section className="agents-block" aria-labelledby="files">
         <div className="agents-block-head">
           <h2 id="files">{where ? "Connections" : "Files and connections"}</h2>
@@ -506,32 +367,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           </label>
         )}
       </section>
-      {!ended && (
-        <section className="agents-block" aria-labelledby="agents">
-          <h2 id="agents">Agents</h2>
-          {s.agents.length === 0 ? (
-            <p className="agents-empty">{where ? "None connected yet. Connect your agent's machine with the command above." : "None connected yet. Add the MCP URL to your agent."}</p>
-          ) : (
-            <ul className="agents-rows">
-              {s.agents.map((a) => (
-                <li key={a.id} className="agents-item">
-                  <div className="agents-item-main">
-                    <span className={a.connected ? "agents-dot on" : "agents-dot"} aria-label={a.connected ? "Connected" : "Not connected"} />
-                    <span className="agents-item-name">{a.name}</span>
-                    <span className="agents-item-meta">
-                      {a.device ? `${a.device} · ` : ""}
-                      {a.connected ? "Connected now" : a.used ? `Last seen ${when(a.used)}` : `Allowed ${when(a.at)}`}
-                    </span>
-                    <button className="ghost agents-item-action" onClick={() => act(() => disconnectAgent(where, id, a.id))}>
-                      Disconnect
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+  );
+  const logBlock = (
       <section className="agents-block" aria-labelledby="log">
         <button id="log" className="agents-disclosure" aria-expanded={logOpen} onClick={() => (setLogOpen(!logOpen), setLog(undefined), (newest.current = undefined), setOlderEnd(false))}>
           <Icon name={logOpen ? "arrow-down-01" : "arrow-right-01"} size={14} />
@@ -569,7 +406,204 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           </>
         )}
       </section>
+  );
+  return (
+    <>
+      <AgentsHead>
+        <div className="agents-title">
+          {renaming ? (
+            <form
+              className="agents-rename"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
+                setRenaming(false);
+                if (name && name !== s.name) void act(() => renameSession(where, id, name));
+              }}
+            >
+              <input name="name" aria-label="Session name" defaultValue={s.name} maxLength={80} autoFocus onBlur={(e) => e.currentTarget.form?.requestSubmit()} onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} />
+            </form>
+          ) : (
+            <h1>
+              {ended ? (
+                s.name
+              ) : (
+                <button className="agents-name" title="Rename" onClick={() => setRenaming(true)}>
+                  {s.name}
+                  <Icon name="pencil-edit-02" size={14} />
+                </button>
+              )}
+            </h1>
+          )}
+          {!ended && (
+            <>
+              <IconButton ref={more} label="More" icon="more-horizontal" size="sm" className="agents-more" aria-expanded={menu} onClick={() => setMenu(!menu)} />
+              {menu && (
+                <Menu label={s.name} anchor={more.current} align="end" onClose={() => setMenu(false)}>
+                  <MenuItem icon="pencil-edit-02" onClick={() => setRenaming(true)}>
+                    Rename
+                  </MenuItem>
+                  <MenuItem icon="cancel-01" danger onClick={end}>
+                    End session…
+                  </MenuItem>
+                </Menu>
+              )}
+            </>
+          )}
+        </div>
+        {onHost ? (
+          <p className="agents-status">
+            <span className={onHost.session.state === "working" || onHost.session.state === "idle" ? "agents-dot on" : onHost.session.state === "error" ? "agents-dot agents-dot-bad" : "agents-dot"} aria-hidden />
+            <span>
+              {`${PROVIDER[onHost.session.provider] ?? onHost.session.provider} on `}
+              <Link className="agents-host-link" to={`/agents/hosts/${onHost.host.id}`}>
+                {onHost.host.name}
+              </Link>
+              {`${onHost.host.online ? "" : " (offline)"}: ${AGENT_STATE[onHost.session.state]} · started ${when(s.at)}`}
+            </span>
+          </p>
+        ) : (
+          <p className="agents-status">
+            {!ended && <span className={connected ? "agents-dot on" : "agents-dot"} aria-hidden />}
+            {status}
+          </p>
+        )}
+      </AgentsHead>
+      {error && <p className="agents-error" role="alert">{error}</p>}
+      {onHost && (
+        <Tabs label="Session" items={SESSION_TABS} value={tab} onChange={setTab}>
+          {tab === "transcript" ? (
+        <section className="agents-block" aria-label="Transcript">
+          {onHost.session.error && <p className="agents-error">{onHost.session.error}</p>}
+          <Suspense fallback={<p className="agents-empty">Loading…</p>}>
+            <AgentTranscript id={id} />
+          </Suspense>
+          {!ended && <AgentChannel s={s} onChange={(alias) => act(() => setChannel(id, alias))} />}
+          {!ended && <Composer id={id} />}
+        </section>
+          ) : (
+            <>
+              {filesBlock}
+              {logBlock}
+            </>
+          )}
+        </Tabs>
+      )}
+      {!ended && !onHost && (
+        <section className="agents-block" aria-labelledby="connect">
+          <h2 id="connect">Connect</h2>
+          <CopyLine label="MCP URL" text={s.url} />
+          {where ? (
+            <>
+              <CopyLine label="Connect an agent's machine" text={`alto session connect ${s.url}`} quiet />
+              <CopyLine label="Its headers (headersCommand)" text={`alto session headers ${s.id} --host ${hostOrigin(s.url)}`} quiet />
+            </>
+          ) : (
+            <CopyLine label="For clients that read tools once" text={`${s.url}/static`} quiet />
+          )}
+        </section>
+      )}
+      {!onHost && filesBlock}
+      {!ended && !onHost && (
+        <section className="agents-block" aria-labelledby="agents">
+          <h2 id="agents">Agents</h2>
+          {s.agents.length === 0 ? (
+            <p className="agents-empty">{where ? "None connected yet. Connect your agent's machine with the command above." : "None connected yet. Add the MCP URL to your agent."}</p>
+          ) : (
+            <ul className="agents-rows">
+              {s.agents.map((a) => (
+                <li key={a.id} className="agents-item">
+                  <div className="agents-item-main">
+                    <span className={a.connected ? "agents-dot on" : "agents-dot"} aria-label={a.connected ? "Connected" : "Not connected"} />
+                    <span className="agents-item-name">{a.name}</span>
+                    <span className="agents-item-meta">
+                      {a.device ? `${a.device} · ` : ""}
+                      {a.connected ? "Connected now" : a.used ? `Last seen ${when(a.used)}` : `Allowed ${when(a.at)}`}
+                    </span>
+                    <button className="ghost agents-item-action" onClick={() => act(() => disconnectAgent(where, id, a.id))}>
+                      Disconnect
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {!onHost && logBlock}
     </>
+  );
+}
+
+/**
+ * What a host session's agent hears (its channel): the session's own events and every open file's, or one open file's.
+ * The person's messages and the session's end reach it either way.
+ */
+function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (alias: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const withEvents = s.files.filter((f) => f.events.length > 0);
+  const shown = s.channel ? (s.files.find((f) => f.alias === s.channel)?.name ?? s.channel) : "This session: your messages and every open file's events";
+  return (
+    <p className="agents-status agents-channel">
+      <span>Hears</span>
+      <button ref={button} className="ghost" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {s.channel ? `Only ${shown}, and your messages` : shown}
+        <Icon name="arrow-down-01" size={14} />
+      </button>
+      {open && (
+        <Menu label="What the agent hears" anchor={button.current} align="start" onClose={() => setOpen(false)}>
+          <MenuItem icon={s.channel ? undefined : "tick-02"} onClick={() => (setOpen(false), onChange(null))}>
+            This session
+          </MenuItem>
+          {withEvents.map((f) => (
+            <MenuItem key={f.alias} icon={s.channel === f.alias ? "tick-02" : undefined} onClick={() => (setOpen(false), onChange(f.alias))}>
+              {`Only ${f.name}`}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </p>
+  );
+}
+
+/** Words to a host session's agent: they reach it through its channel (session.message), as it works or once it is idle. */
+function Composer({ id }: { id: string }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const send = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await sendMessage(id, text);
+      setText("");
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <form className="agents-start agents-composer" onSubmit={send}>
+      <textarea
+        aria-label="Message to the agent"
+        placeholder="Message the agent"
+        value={text}
+        rows={2}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) void send(e);
+        }}
+      />
+      <div className="agents-new">
+        <Button icon="arrow-up-02" type="submit" disabled={busy || !text.trim()}>
+          Send
+        </Button>
+      </div>
+      {error && <p className="agents-error" role="alert">{error}</p>}
+    </form>
   );
 }
 

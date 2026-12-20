@@ -28,8 +28,10 @@ const CLOUD_PORT = 10034;
 const STAGING_ISSUER = "https://accounts.aui.dev";
 
 /** What the dev server hands the dashboard Worker. ws: the cloud's WebSockets (live files, app backends). */
+// An agent session's MCP server (/agents/<id>/mcp, its /static) and the OAuth metadata a CLI reads first (agentbase
+// login), as the dashboard Worker serves them: a page at /agents/<id> stays the dev server's.
 export const devBackendProxy: Record<string, ProxyOptions> = Object.fromEntries(
-  ["/api/", "/dbat/", "/dbcr/"].map((path) => [path, { target: `http://localhost:${DASHBOARD_PORT}`, ws: true }]),
+  ["/api/", "/dbat/", "/dbcr/", "^/agents/as_[A-Za-z0-9_-]{22}/mcp", "^/\\.well-known/oauth-"].map((path) => [path, { target: `http://localhost:${DASHBOARD_PORT}`, ws: true }]),
 );
 
 const WRANGLER = join(dirname(createRequire(import.meta.url).resolve("wrangler/package.json")), "bin/wrangler.js");

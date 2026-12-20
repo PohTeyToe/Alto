@@ -46,6 +46,8 @@ export interface AgentSessionView {
   agentsOpen: boolean;
   /** How many calls the session's log keeps. */
   logCount: number;
+  /** Its agent's channel: one open file's alias; none: the session's own and every file's events. */
+  channel?: string;
   files: SessionFile[];
   agents: SessionAgent[];
 }
@@ -135,7 +137,7 @@ export interface HostSessionView {
   id: string;
   provider: string;
   folder?: string;
-  state: "starting" | "working" | "stopped" | "ended" | "error";
+  state: "starting" | "working" | "idle" | "stopped" | "ended" | "error";
   conversation?: string;
   error?: string;
   at: number;
@@ -167,6 +169,10 @@ export const removeHost = async (id: string) => void (await call(undefined, `/ho
 /** A new session whose agent (Claude Code) the host starts, with `prompt` as its first message. */
 export const startOnHost = async (input: { host: string; prompt: string; folder?: string; name?: string }) =>
   (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { ...input, provider: "claude" } })).session;
+/** The person's words to the session's agent: session.message, which its channel carries. */
+export const sendMessage = async (id: string, text: string) => void (await call(undefined, `/${id}/messages`, { method: "POST", body: { text } }));
+/** What the session's agent's channel carries: one open file's events (its alias), or null for the session's own and every file's. */
+export const setChannel = async (id: string, channel: string | null) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { channel } })).session;
 /** The session's agent log after `after` (a row's seq); `more` when there is more to read now. */
 export const readTrace = (id: string, after: number) => call<{ rows: TraceRow[]; more: boolean }>(undefined, `/${id}/trace?after=${after}`);
 

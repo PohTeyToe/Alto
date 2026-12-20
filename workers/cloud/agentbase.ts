@@ -12,6 +12,10 @@
 //   POST   /agentbase/sessions/<sid>/files/<path>/chunks    the tailer's chunk of a file (trajectory-tail's ingest wire:
 //                                                           Offset, Prefix-Digest, Complete, Restart), its host's token
 //   GET    /agentbase/sessions/<sid>/files/<path>/chunks    { acked }: where the tailer sends from
+//   POST   /agentbase/sessions/<sid>/token                  { access_token, expires_in }: agentbase headers' hour-long
+//                                                           token for the session's MCP server, of the session's grant
+//                                                           for this host (SessionCore hostGrant), for a session that
+//                                                           runs on this host
 // and, on the person's device login (agentbase login, through /cli/):
 //   POST   /cli/agentbase/hosts { name, platform }          a new host: { id, token }. The daemon keeps the token, and
 //                                                           the person's sign-in is revoked: the token reaches these
@@ -29,7 +33,11 @@ import { fail, json } from "./answers";
 import { readRequestCapped } from "./bodies";
 import { sha256B64 } from "./oauth";
 import { cleanText } from "../dashboard/src/lib/shown-name";
-import { log, type Env } from "./worker";
+import { log, platformKeys, type Env } from "./worker";
+import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
+import { OAUTH } from "./oauth";
+import { SESSION_APP } from "./agent-sessions";
+import { AGENTBASE_CLIENT } from "./session-core";
 
 export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
 const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
@@ -49,7 +57,8 @@ const PROVIDERS = ["claude"] as const;
 /** A prompt, at most (characters). */
 const PROMPT_MAX = 32_000;
 
-export type HostState = "starting" | "working" | "stopped" | "ended" | "error";
+export type HostState = "starting" | "working" | "idle" | "stopped" | "ended" | "error";
+const STATES: readonly HostState[] = ["starting", "working", "idle", "stopped", "ended", "error"];
 export interface HostSession {
   id: string;
   provider: string;
@@ -154,10 +163,22 @@ export class AgentbaseHost extends DurableObject<Env> {
     return { ok: true };
   }
 
-  /** Stops a session's agent: now, or on the host's next connect. */
+  /**
+   * Stops a session's agent: now, or on the host's next connect. A start the host hasn't said a state for yet goes
+   * first, so its next connect never starts the agent; the stop still goes, for a start that reached it meanwhile (a
+   * host that never started it answers that it ended).
+   */
   stop(owner: string, id: string): boolean {
     const h = this.#host();
-    if (!h || h.owner !== owner || !this.#sessions()[id]) return false;
+    const sessions = this.#sessions();
+    const s = sessions[id];
+    if (!h || h.owner !== owner || !s) return false;
+    const pending = this.#pending();
+    if (pending.some((p) => p.t === "session.start" && p.id === id)) {
+      this.#kv.put("pending", pending.filter((p) => !(p.t === "session.start" && p.id === id)));
+      delete sessions[id];
+      this.#keepSessions(sessions);
+    }
     this.#ask({ t: "session.stop", id });
     return true;
   }
@@ -225,16 +246,20 @@ export class AgentbaseHost extends DurableObject<Env> {
   #state(m: Record<string, unknown>) {
     const id = str(m.id, 64);
     const state = str(m.state, 16) as HostState | undefined;
+    if (!id || !state || !STATES.includes(state)) return;
+    // The host has it: a start once it says any state, a stop once it says ended (also of a session forgotten here).
+    this.#kv.put("pending", this.#pending().filter((p) => !(p.id === id && (p.t === "session.start" || state === "ended"))));
     const sessions = this.#sessions();
-    const s = id ? sessions[id] : undefined;
-    if (!s || !state || !["starting", "working", "stopped", "ended", "error"].includes(state)) return;
-    const conversation = str(m.conversation, 64);
-    const error = str(m.error, 300);
-    sessions[s.id] = { id: s.id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), at: s.at };
+    const s = sessions[id];
+    if (!s) return;
+    // An ended session is deleted (agent-sessions-routes.ts): the host forgets it too.
+    if (state === "ended") delete sessions[id];
+    else {
+      const conversation = str(m.conversation, 64);
+      const error = str(m.error, 300);
+      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), at: s.at };
+    }
     this.#keepSessions(sessions);
-    // The host has it: a start once it says any state, a stop once it says ended.
-    const settled = this.#pending().filter((p) => !(p.id === s.id && (p.t === "session.start" || state === "ended")));
-    this.#kv.put("pending", settled);
   }
 
   #ask(p: Pending) {
@@ -294,6 +319,11 @@ export class AgentTrace extends DurableObject<Env> {
   }
   #from(host: string) {
     return this.ctx.storage.kv.get<{ host: string }>("place")?.host === host;
+  }
+  /** The session's owner, when it runs on `host`. */
+  ownerOn(host: string): string | null {
+    const p = this.ctx.storage.kv.get<{ owner: string; host: string }>("place");
+    return p && p.host === host ? p.owner : null;
   }
 
   acked(host: string, path: string): number | null {
@@ -407,6 +437,8 @@ export async function agentbaseHostRoute(request: Request, path: string, exports
     log("agentbase-host-removed", { by: "host" });
     return json({ removed: true });
   }
+  const minted = /^\/agentbase\/sessions\/([^/]+)\/token$/.exec(path);
+  if (minted && request.method === "POST" && SESSION_ID.test(minted[1]!)) return sessionToken(exports, owner, token.host, minted[1]!);
   const chunks = /^\/agentbase\/sessions\/([^/]+)\/files\/([^/]+)\/chunks$/.exec(path);
   if (chunks && SESSION_ID.test(chunks[1]!)) {
     let file: string;
@@ -436,6 +468,33 @@ export async function agentbaseHostRoute(request: Request, path: string, exports
     }
   }
   return fail("not-found", "No such call.", 404);
+}
+
+/**
+ * agentbase headers: an hour-long token for a session's MCP server, for the agent of a session that runs on this host,
+ * of the session's grant for the host (SessionCore hostGrant), signed as the token endpoint signs one. The host keeps no
+ * refresh token: its own token is what it shows each time.
+ */
+async function sessionToken(exports: any, owner: string, host: string, id: string): Promise<Response> {
+  let made: { grant: string; url: string } | null;
+  try {
+    if ((await exports.AgentTrace.getByName(id).ownerOn(host)) !== owner) return fail("not-found", "Not a session on this host.", 404);
+    const name: string = (await exports.AgentbaseHost.getByName(host).view(owner))?.name ?? "host";
+    made = await exports.AgentSession.getByName(id).hostGrant(owner, `Agent on ${name}`);
+  } catch {
+    // An object may run the build before this route for a few minutes after a deploy.
+    return fail("try-again", "Alto is updating: try again in a minute.", 503);
+  }
+  if (!made) return fail("no-session", "This session ended.", 404);
+  const { signing } = await platformKeys(exports);
+  const { token: access } = await signPlatformJwt(
+    signing,
+    FILE_TOKEN_TYPE,
+    { iss: new URL(made.url).origin, sub: owner, aud: made.url, client_id: AGENTBASE_CLIENT, role: "owner", app: SESSION_APP, lw: id, gid: made.grant },
+    OAUTH.accessS,
+  );
+  log("agentbase-session-token", {});
+  return json({ access_token: access, token_type: "Bearer", expires_in: OAUTH.accessS });
 }
 
 /** POST /cli/agentbase/hosts { name, platform }: agentbase login adds the machine, on the person's device login. */

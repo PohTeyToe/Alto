@@ -1,17 +1,19 @@
 // A session's agent, live: its Claude Code log as its Agentbase host sent it (the cloud keeps the raw chunks,
 // workers/cloud/agentbase.ts AgentTrace), folded here with @assistant-ui/trajectory's LogFold, a line at a time, and
-// drawn as the steps so far. Loaded only on the page of a session that runs on a host (Agents.tsx).
+// drawn with its TrajectoryTranscript (trajectory-ui, styled by the shell's Tailwind, src/tailwind.css). The transcript
+// tree is made here as trajectory-tail's host makes it, without its code colored: only the steps the fold changed are
+// made again, so the others keep their nodes. Loaded only on the page of a session that runs on a host (Agents.tsx).
 import { useEffect, useRef, useState } from "react";
-import { claudeCodeFold, type LogFold } from "@assistant-ui/trajectory/convert";
-import type { Action, Step } from "@assistant-ui/trajectory";
+import { claudeCodeFold, claudeCodeSessionDocument, type LogFold } from "@assistant-ui/trajectory/convert";
+import type { Step } from "@assistant-ui/trajectory";
+import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
+import { headerOf, stepToTree, totalsOf, treeContext, type StepNode, type TrajectoryNode } from "@assistant-ui/trajectory/tree";
 import { readTrace, type TraceRow } from "../lib/agent-sessions";
 
 /** How often the page asks for what the host sent since, while it is shown. */
 const POLL_MS = 1500;
-/** A tool's output, at most, as the page shows it (characters). */
-const OUTPUT_SHOWN = 4000;
 
-type Log = { fold: LogFold; lines: string[]; size: number; first: number };
+type Log = { fold: LogFold; session: string; lines: string[]; size: number; first: number; nodes: Map<Step, StepNode>; tree?: TrajectoryNode };
 const encoder = new TextEncoder();
 
 /** The folds of a session's logs, from its chunks in order. False from apply: a chunk past a gap, so read again from 0. */
@@ -29,7 +31,7 @@ function traceFold() {
       if (!log || row.offset === 0) {
         // The session's id is the log's name: <project>/<session>.jsonl.
         const session = row.path.slice(row.path.lastIndexOf("/") + 1).replace(/\.jsonl$/, "");
-        log = { fold: claudeCodeFold({ path: row.path, session, persisted: (name) => wholes.get(name) }), lines: [], size: 0, first: row.seq };
+        log = { fold: claudeCodeFold({ path: row.path, session, persisted: (name) => wholes.get(name) }), session, lines: [], size: 0, first: row.seq, nodes: new Map() };
         logs.set(row.path, log);
       }
       if (row.offset !== log.size) return false;
@@ -44,12 +46,31 @@ function traceFold() {
       return true;
     },
     /** The conversation's log the agent writes now: the one that started last. */
-    current: () => [...logs.values()].sort((a, b) => b.first - a.first)[0]?.fold,
+    current: () => [...logs.values()].sort((a, b) => b.first - a.first)[0],
   };
 }
 
+/** The log's transcript tree now: a step the fold didn't change since keeps its node. */
+function treeOf(log: Log): TrajectoryNode | undefined {
+  const { fold, nodes } = log;
+  const { changed, removed } = fold.takeChanges();
+  if (!removed && changed.size === 0 && log.tree) return log.tree;
+  if (removed) nodes.clear();
+  else for (const s of changed) nodes.delete(s);
+  const doc = claudeCodeSessionDocument([fold.trajectory()], log.session, fold.title, fold.cost);
+  const entry = doc.trajectories[0];
+  if (!entry) return undefined;
+  const context = treeContext(doc);
+  const children = fold.steps.map((s, i) => {
+    let node = nodes.get(s);
+    if (!node) nodes.set(s, (node = stepToTree(s, i, entry, context)));
+    return node;
+  });
+  return (log.tree = { ...(headerOf(entry) as TrajectoryNode), totals: totalsOf(doc), children });
+}
+
 export default function AgentTranscript({ id }: { id: string }) {
-  const [steps, setSteps] = useState<readonly Step[]>();
+  const [tree, setTree] = useState<TrajectoryNode | null>();
   const [error, setError] = useState<string>();
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -77,8 +98,8 @@ export default function AgentTranscript({ id }: { id: string }) {
           if (!more) break;
         }
         setError(undefined);
-        // a new array, so the page draws what the fold changed in place
-        setSteps([...(fold.current()?.steps ?? [])]);
+        const log = fold.current();
+        setTree((log && treeOf(log)) ?? null);
       } catch (e) {
         if (!dead) setError((e as Error).message);
       }
@@ -99,83 +120,19 @@ export default function AgentTranscript({ id }: { id: string }) {
   useEffect(() => {
     const el = box.current;
     if (el && atEnd.current) el.scrollTop = el.scrollHeight;
-  }, [steps]);
+  }, [tree]);
 
   return (
     <div
       ref={box}
-      className="agents-trace"
+      className="agents-trace tw"
       onScroll={(e) => {
         const el = e.currentTarget;
         atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
       }}
     >
       {error && <p className="agents-error" role="alert">{error}</p>}
-      {!steps ? <p className="agents-empty">Reading the agent's log…</p> : steps.length === 0 ? <p className="agents-empty">Nothing yet: the agent's log comes here as it writes it.</p> : steps.map((s, i) => <StepRow key={s.step_id ?? i} step={s} />)}
+      {tree === undefined ? <p className="agents-empty">Reading the agent's log…</p> : tree === null || tree.children.length === 0 ? <p className="agents-empty">Nothing yet: the agent's log comes here as it writes it.</p> : <TrajectoryTranscript tree={tree} />}
     </div>
-  );
-}
-
-const textOf = (parts: { type?: string; text?: string }[] | undefined) =>
-  (parts ?? [])
-    .filter((p) => (p.type === undefined || p.type === "text") && p.text)
-    .map((p) => p.text)
-    .join("\n");
-
-/** What a tool call is about, in one line: its command, its file, or its arguments. */
-function gist(a: Action): string {
-  const args = a.arguments ?? {};
-  for (const key of ["command", "file_path", "path", "pattern", "url", "description", "prompt"]) {
-    const v = args[key];
-    if (typeof v === "string" && v) return v.split("\n")[0]!.slice(0, 200);
-  }
-  const all = JSON.stringify(args);
-  return all === "{}" ? "" : all.slice(0, 200);
-}
-
-function StepRow({ step }: { step: Step }) {
-  if (step.source === "user") {
-    const text = textOf(step.content);
-    return text ? <div className="agents-step agents-step-user">{text}</div> : null;
-  }
-  if (step.source !== "agent") return null;
-  const actions = new Map((step.actions ?? []).map((a) => [a.action_id, a]));
-  const shown = new Set<string>();
-  const parts = (step.content ?? []).map((p, i) => {
-    if (p.type === "action" && p.action_id) {
-      const a = actions.get(p.action_id);
-      if (!a) return null;
-      shown.add(a.action_id);
-      return <ToolRow key={a.action_id} action={a} />;
-    }
-    if (p.type === "reasoning") return null;
-    return p.text ? (
-      <div key={i} className="agents-step-text">
-        {p.text}
-      </div>
-    ) : null;
-  });
-  const rest = (step.actions ?? []).filter((a) => !shown.has(a.action_id));
-  return (
-    <div className="agents-step">
-      {parts}
-      {rest.map((a) => (
-        <ToolRow key={a.action_id} action={a} />
-      ))}
-    </div>
-  );
-}
-
-function ToolRow({ action }: { action: Action }) {
-  const output = textOf(action.output);
-  const running = action.output === undefined && action.end_time === undefined;
-  return (
-    <details className={action.errored ? "agents-tool agents-tool-failed" : "agents-tool"}>
-      <summary>
-        <code>{action.name ?? "tool"}</code> <span className="agents-tool-gist">{gist(action)}</span>
-        {running && <span className="agents-tool-running"> running…</span>}
-      </summary>
-      {output && <pre className="agents-log-detail">{output.length > OUTPUT_SHOWN ? `${output.slice(0, OUTPUT_SHOWN)}…` : output}</pre>}
-    </details>
   );
 }

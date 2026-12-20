@@ -976,21 +976,25 @@ body {
   padding: 48px 16px;
 }
 
-button {
-  height: 32px;
-  padding: 0 16px;
-  border: 1px solid var(--solid);
-  border-radius: var(--radius-full);
-  background: var(--solid);
-  color: var(--bg);
-  font: inherit;
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-}
+/* A button's default look, in the base layer (src/tailwind.css): every class's rule wins over it, as before, and so do
+   Tailwind's utilities and the reset inside .tw. */
+@layer base {
+  button {
+    height: 32px;
+    padding: 0 16px;
+    border: 1px solid var(--solid);
+    border-radius: var(--radius-full);
+    background: var(--solid);
+    color: var(--bg);
+    font: inherit;
+    font-weight: var(--weight-bold);
+    cursor: pointer;
+  }
 
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 }
 
 button.ghost,
@@ -9655,7 +9659,7 @@ a.agents-row:hover {
   overflow-wrap: anywhere;
 }
 
-/* Agentbase hosts (Agents.tsx HostsStrip, StartOnHost) and a host session's agent, live (AgentTranscript.tsx). */
+/* Agentbase hosts (Agents.tsx HostsStrip, StartOnHost), and the box a host session's live transcript scrolls in (AgentTranscript.tsx). */
 .agents-host-list {
   list-style: none;
   margin: 0 0 8px;
@@ -9699,48 +9703,13 @@ a.agents-row:hover {
   color: inherit;
   font: inherit;
 }
+.agents-host-link {
+  color: inherit;
+}
 .agents-trace {
   max-height: 70vh;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   padding: 4px 0;
-}
-.agents-step {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.agents-step-text,
-.agents-step-user {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.agents-step-user {
-  align-self: flex-end;
-  max-width: 85%;
-  padding: 6px 10px;
-  border-radius: var(--radius-md);
-  background: var(--fill);
-}
-.agents-tool summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: var(--text-ui);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.agents-tool summary code {
-  color: var(--text, inherit);
-}
-.agents-tool-failed summary code {
-  color: var(--danger-solid);
-}
-.agents-tool .agents-log-detail {
-  max-height: 320px;
-  overflow-y: auto;
 }
 @media (max-width: 560px) {
   .agents-item-main {

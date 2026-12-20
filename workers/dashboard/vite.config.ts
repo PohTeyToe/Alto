@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { altoAppIcons } from "../../scripts/app-icons.ts";
@@ -13,6 +13,19 @@ import { storeApps } from "./explore/store-apps.ts";
 import { docs } from "./explore/guides.ts";
 import { pageAt } from "./explore/pages.ts";
 
+/**
+ * The Agents page draws a host session's transcript from a tree it makes itself (components/AgentTranscript.tsx), so
+ * what @assistant-ui/trajectory's TrajectoryTranscript loads to convert and color a whole document (its
+ * `import("../tree.js")`, with Shiki and every grammar) is left out of the build.
+ */
+const NO_CONVERTER = "\0alto:trajectory-no-converter";
+const noTrajectoryConverter: Plugin = {
+  name: "alto:trajectory-no-converter",
+  enforce: "pre",
+  resolveId: (id, importer) => (id === "../tree.js" && importer?.includes("@assistant-ui/trajectory") && importer.includes("/react/") ? NO_CONVERTER : null),
+  load: (id) => (id === NO_CONVERTER ? `export const toTree = () => { throw new Error("The shell draws trees it made (AgentTranscript)"); };\nexport const highlight = toTree;\n` : null),
+};
+
 export default defineConfig({
   // index.html, public/ and dist/ are this folder's; run from the repo root (pnpm dev, pnpm dashboard:build).
   root: import.meta.dirname,
@@ -21,6 +34,7 @@ export default defineConfig({
     "import.meta.env.ALTO_STARTUP": JSON.stringify(STARTUP),
   },
   plugins: [
+    noTrajectoryConverter,
     react(),
     // Tailwind's utilities for the shell (src/tailwind.css).
     tailwindcss(),
