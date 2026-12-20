@@ -19,7 +19,7 @@
 // Runs from source on Node 24+ (type stripping): `node packages/trajectory-tail/src/cli.ts watch`.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { defaultStores, findSession, kinds, sessionOfLog, type Found } from "./agents.ts";
 import { listen } from "./host.ts";
@@ -30,7 +30,7 @@ import { verify } from "./verify.ts";
 
 const stores = defaultStores();
 const { projects } = stores;
-const here = dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const viewer = resolve(here, "../viewer/dist");
 const fonts = resolve(here, "../../ui/fonts");
 
