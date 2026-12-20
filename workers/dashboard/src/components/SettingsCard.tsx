@@ -13,7 +13,7 @@ export function SettingsCard({ pane }: { pane: SettingsPane }) {
         <span>{ASKS[pane]}</span>
         <span>Settings</span>
       </span>
-      <span className="button">Open</span>
+      <span className="button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book bg-solid text-background flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!">Open</span>
     </button>
   );
 }
@@ -70,7 +70,7 @@ export function AllowAiCard() {
         <span>Allow AI</span>
         <span>The assistant asks before it uses AI</span>
       </span>
-      <span className="button">Allow</span>
+      <span className="button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book bg-solid text-background flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!">Allow</span>
     </button>
     {note && (
       <p className="chat-error" role="alert">

@@ -22,7 +22,7 @@ import { signIn } from "../lib/sign-in";
 import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type ShareLinkRow } from "../lib/share-access";
 import { AGENT_VIA, type AgentVia } from "../lib/agent-scopes";
 import { Avatar } from "./Avatar";
-import { Dialog } from "./Dialog";
+import { Dialog, dialogActions } from "./Dialog";
 import { ConfirmDialog } from "./HomeSheets";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuSeparator } from "./Menu";
@@ -477,7 +477,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
           {manual && <input className="sharing-manual" readOnly value={manual} aria-label="Link" autoFocus onFocus={(e) => e.currentTarget.select()} />}
         </section>
       )}
-      <form method="dialog" className="dialog-actions sharing-foot">
+      <form method="dialog" className={`${dialogActions} sharing-foot`}>
         <p className="sharing-status" role="status">
           {error ? "" : note}
         </p>
@@ -555,7 +555,7 @@ function MenuButton<T extends string>({
       <button
         ref={trigger}
         type="button"
-        className={`ghost sharing-pick ${className}`.trim()}
+        className={`ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent bg-transparent text-muted-foreground font-normal no-underline rounded-full hover:text-foreground hover:bg-hover [.dialog-actions>&]:bg-muted [.dialog-actions>&]:text-inherit [.dialog-actions>&:hover:not(:disabled)]:bg-muted [.dialog-actions>&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] [&.danger:hover]:text-danger sharing-pick ${className}`.trim()}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label={label}

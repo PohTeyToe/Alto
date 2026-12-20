@@ -10,7 +10,7 @@ const nav = (window as Window & { navigation?: Nav }).navigation;
 export function HistoryButtons() {
   const can = useCan();
   return (
-    <div className="float-bar history-bar">
+    <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none history-bar">
       <IconButton label="Back" tip="Back" icon="arrow-left-01" disabled={!can.back} onClick={() => window.history.back()} />
       <IconButton label="Forward" tip="Forward" icon="arrow-right-01" disabled={!can.forward} onClick={() => window.history.forward()} />
     </div>

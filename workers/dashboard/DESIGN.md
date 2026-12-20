@@ -72,12 +72,23 @@ title.
 
 ## Tailwind
 
-The shell has Tailwind v4 (`src/tailwind.css`, through `@tailwindcss/vite`): its theme and utilities, each in its
-cascade layer, with no preflight. `src/styles.css` is unlayered, so a rule there wins over any utility. Utilities are
-made for the classes in the shell's code and in `@assistant-ui/trajectory`'s transcript (`@source`). Its colours are
-the tokens above under shadcn's names (`foreground` is `--fg`, `muted-foreground` `--muted`, `border` `--border`,
-`ring` `--ring`, `popover` `--popover`), and `dark:` is `data-theme="dark"`. A colour a token covers is written with
-its name (`text-muted-foreground`), never a palette value.
+The shell is styled with Tailwind v4 utilities (`src/tailwind.css`, through `@tailwindcss/vite`): its theme and
+utilities, each in its cascade layer, with no global preflight. Utilities are made for the classes in the shell's code
+and in `@assistant-ui/trajectory`'s transcript (`@source`).
+
+The theme is the shell's tokens. Colours by name: shadcn's for the ones it has (`foreground` is `--fg`,
+`muted-foreground` `--muted`, `muted` `--fill`, `border`, `ring`, `popover`, `accent` `--fill-hover`, `destructive`
+`--danger-solid`), the shell's own for the rest (`text-ink-subtle`, `bg-subtle`, `border-line`, `bg-hover`,
+`bg-danger-soft`...), and the kit's shared ones as `kit-*`. Steps are 4px (`p-4` is 16px). Type by its names
+(`text-ui leading-ui`, `text-caption`), weights `font-normal` (400), `font-book` (450) and `font-medium` (500),
+corners `rounded-xs` to `rounded-xl` and `rounded-full`, shadows `shadow-menu` and `shadow-dialog`. `dark:` is
+`data-theme="dark"`. Breakpoints are where the layouts change: `max-desk:` is a phone or a narrow window (760px and
+under), `desk:` the rest; `max-xs:`, `max-sm:`, `max-md:`, `max-lg:` are 480, 520, 560 and 600px and under. A value a
+token covers is written with its name, never a palette value or a number.
+
+A look used in many places is a constant beside its component, not a class in a stylesheet: `ghostButton`
+(Button.tsx), `dialogActions` (Dialog.tsx), Menu's rows. `src/styles.css` holds what isn't utilities yet; it is
+unlayered, so where both style one thing, its rule wins.
 
 ## Where the shell keeps its own
 

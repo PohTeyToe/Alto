@@ -1,7 +1,7 @@
 // Home's app grid, the App Store's list (src/store) and Home's sheets. Shared dialogs live in Dialog.tsx.
 import { useEffect, useRef, useState } from "react";
-import { IconButton } from "./Button";
-import { Dialog } from "./Dialog";
+import { IconButton, ghostButton } from "./Button";
+import { Dialog, dialogActions } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";
 import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
@@ -70,19 +70,19 @@ export interface AppsItem {
 function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" | "file" | "face"> }) {
   if (a.face)
     return (
-      <span className="icon-tile face-tile" aria-hidden>
+      <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover face-tile" aria-hidden>
         <AltoFace size={52} />
       </span>
     );
   if (a.folder)
     return (
-      <span className="icon-tile folder-tile" aria-hidden>
+      <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover folder-tile" aria-hidden>
         <Icon name="folder-01" size={24} />
       </span>
     );
   const icon = <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />;
   return a.file ? (
-    <span className="icon-tile file-tile" aria-hidden>
+    <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover file-tile" aria-hidden>
       {icon}
     </span>
   ) : (
@@ -199,7 +199,9 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
                     <Skeleton width="100%" height="100%" radius={0} />
                   </span>
                 ) : (
-                  <span className="icon-tile skeleton" />
+                  // Home's grid and dock as their skeleton (HomeSheets.tsx AppGrid skeleton): an icon's tile its size,
+                  // a name's line under its middle.
+                  <span className="icon-tile w-[var(--icon,72px)] place-items-center overflow-hidden relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover skeleton block flex-none bg-accent [animation:skeleton-pulse_900ms_ease-in-out_infinite_alternate] h-[var(--icon,72px)] rounded-[22.5%] motion-reduce:[animation:none]!" />
                 )}
                 {!dock && (
                   <span className="app-label">
@@ -278,7 +280,7 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
             </span>
           </button>
           {a.added !== undefined && (
-            <button type="button" className="button secondary" aria-label={`${a.added ? "Open" : "Add"} ${a.name}`} onClick={a.open}>
+            <button type="button" className="button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]! secondary" aria-label={`${a.added ? "Open" : "Add"} ${a.name}`} onClick={a.open}>
               {a.added ? "Open" : "Add"}
             </button>
           )}
@@ -468,7 +470,7 @@ export function ConfirmDialog({
   const [running, setRunning] = useState(false);
   return (
     <Dialog
-      className="sheet"
+      className="sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5"
       role="alertdialog"
       dismissOnBackdrop={!running}
       onCancel={(e) => running && e.preventDefault()}
@@ -477,7 +479,7 @@ export function ConfirmDialog({
       description={<p>{text}</p>}
       actions={
         <>
-          <button className="ghost" autoFocus disabled={running}>
+          <button className={ghostButton} autoFocus disabled={running}>
             Cancel
           </button>
           <button
@@ -523,7 +525,7 @@ export function AddAppSheet({ onClose, onSubmit }: { onClose: () => void; onSubm
   return (
     <Dialog
       ref={dialog}
-      className="sheet"
+      className="sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5"
       dismissOnBackdrop
       onClose={onClose}
       heading={copy.heading}
@@ -567,8 +569,8 @@ export function AddAppSheet({ onClose, onSubmit }: { onClose: () => void; onSubm
             {error}
           </p>
         )}
-        <div className="dialog-actions">
-          <button type="button" className="ghost" onClick={() => dialog.current?.close()}>
+        <div className={dialogActions}>
+          <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" onClick={() => dialog.current?.close()}>
             Cancel
           </button>
           <button disabled={busy || !value.trim()}>{busy ? "Opening…" : "Open"}</button>

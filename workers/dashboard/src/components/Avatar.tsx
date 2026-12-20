@@ -5,7 +5,8 @@ export function Avatar({ label, image, small = false, text }: { label: string; i
   const [failed, setFailed] = useState<string | null>(null);
   const src = image && failed !== image ? image : null;
   return (
-    <span className={`avatar${small ? " avatar-small" : ""}`} aria-hidden>
+    // The person's picture, or their initial.
+    <span className={`avatar [.avatar-stack_.avatar+&]:-ml-2 w-8 h-8 flex-none rounded-[50%] border border-border bg-subtle text-foreground font-book grid place-items-center overflow-hidden [&_img]:w-full [&_img]:h-full [&_img]:object-cover${small ? " avatar-small [&.avatar-small]:w-6 [&.avatar-small]:h-6 text-[length:11px] [&.avatar-small]:border-2 [&.avatar-small]:border-background" : ""}`} aria-hidden>
       {src ? (
         // Google's avatars refuse requests that carry a referrer.
         <img src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setFailed(src)} />

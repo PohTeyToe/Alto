@@ -296,43 +296,9 @@ body {
   --bar-hover: var(--kit-hover);
   --bar-press: var(--kit-press);
 }
-.float-bar {
-  flex: none;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 0 2px;
-  border-radius: var(--radius-full);
-  background: var(--bar-surface);
-  box-shadow: var(--bar-shadow);
-}
-/* A dot on a bar's button: the View menu's, while Home is shown another way than it starts (HeaderMenus.tsx). */
-.float-bar[data-badge] {
-  position: relative;
-}
-.float-bar[data-badge]::after {
-  content: "";
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--badge);
-  box-shadow: 0 0 0 2px var(--bar-surface);
-  pointer-events: none;
-}
 /* The first bar at the header's end: Create (components/NewApp.tsx). */
 .float-end {
   margin-left: auto;
-}
-/* Words in a bar's button, as aiellie.apps' bar has them (packages/ui/src/kit/kit.css .pill.is-words): Alto's name by
-   its mark, Create, the person's name. A long one is cut short. A phone's bars keep the pictures alone. */
-.bar-words {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* Create (components/NewApp.tsx): a plus and the word. */
 .bar-button {
@@ -363,29 +329,7 @@ body {
   outline: none;
   box-shadow: 0 0 0 2px var(--muted);
 }
-.float-bar button.icon-button {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  color: var(--bar-icon);
-  transition: background-color 80ms ease-out;
-}
-.float-bar button.icon-button svg {
-  width: 16px;
-  height: 16px;
-}
-.float-bar button.icon-button:is(:hover, [aria-expanded="true"]):not(:disabled) {
-  background: var(--bar-hover);
-  color: var(--bar-icon);
-}
-.float-bar button.icon-button:active:not(:disabled) {
-  background: var(--bar-press);
-}
 /* Back and Forward (components/HistoryButtons.tsx): faint where there is no step to take. */
-.float-bar button.icon-button:disabled {
-  opacity: 0.4;
-  pointer-events: none;
-}
 
 .home-tab,
 .app-tab {
@@ -470,9 +414,6 @@ body {
 }
 /* A phone's bars: the pictures alone, each round. Its Home and tabs button keeps its app's name and its chevron. */
 @media (max-width: 760px) {
-  .bar-words {
-    display: none;
-  }
   .home-tab,
   .bar-button,
   .header-avatar {
@@ -536,38 +477,6 @@ body {
 .avatar-stack {
   display: flex;
   flex: none;
-}
-
-.avatar-stack .avatar + .avatar {
-  margin-left: -8px;
-}
-
-/* The person's picture, or their initial. */
-.avatar {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--subtle);
-  color: var(--fg);
-  font-weight: var(--weight-bold);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-
-.avatar-small {
-  width: 24px;
-  height: 24px;
-  font-size: 11px;
-  border: 2px solid var(--bg);
-}
-
-.avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* Open apps: the bar after Home's, as wide as its tabs up to the room there is. Then it scrolls sideways, and its round
@@ -946,7 +855,6 @@ body {
   color: var(--muted);
 }
 
-
 .main {
   position: relative;
   flex: 1;
@@ -995,26 +903,6 @@ body {
     opacity: 0.5;
     cursor: default;
   }
-}
-
-button.ghost,
-a.ghost {
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  border-radius: var(--radius-full);
-}
-
-button.ghost:hover,
-a.ghost:hover {
-  color: var(--fg);
-  background: var(--hover);
 }
 
 /* Select: assistant-cloud's Select (apps/web/components/ui/select.tsx) on a native <select>, so keyboards, screen
@@ -1873,16 +1761,6 @@ select:disabled {
     animation: none !important;
   }
 }
-/* A bar's button that is on (the tips' light bulb, pages/Dashboard.tsx): the kit's blue
-   of a control that is on (kit.css .ib[aria-pressed]). */
-.float-bar button.icon-button[aria-pressed="true"]:not(:disabled) {
-  background: var(--kit-tint);
-  color: var(--kit-on-tint);
-}
-.float-bar button.icon-button[aria-pressed="true"]:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--kit-tint-2);
-  color: var(--kit-on-tint);
-}
 
 /* A drag over Home's ground picks apps (components/useMarquee.ts), as aiellie.apps' Apps has it (apps/apps/src/app.css
    .band, [data-picked]): the band, and each app it took in, its whole cell a wash of the kit's blue inside a line of it. */
@@ -2028,36 +1906,6 @@ select:disabled {
     animation: none;
   }
 }
-/* The agent's mark (components/AgentDots.tsx), as the design system has it: two 6px dots that pulse in turn, the second
-   half a beat behind. Under a hovered or focused button they wake up in full ink and blink once, the second a hair
-   behind. Reduced motion: they hold still. */
-.agent-dots {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-.agent-dots > span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink-subtle);
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  animation: agent-blink 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-.agent-dots > span:nth-child(2) {
-  animation-delay: 0.7s;
-}
-button:is(:hover, :focus-visible) .agent-dots > span {
-  background: var(--ink);
-  animation: agent-wink 0.8s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
-  animation-delay: 60ms;
-}
 @keyframes agent-blink {
   0%,
   100% {
@@ -2078,12 +1926,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   }
   24% {
     transform: scaleY(1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .agent-dots > span {
-    transition: none;
-    animation: none !important;
   }
 }
 
@@ -2333,54 +2175,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   outline: none;
   background: var(--hover);
 }
-
-/* LearnMore (components/LearnMore.tsx), the kit's: on hover its chevron grows a stem into an arrow and steps right,
-   and a line draws under its words. */
-.learn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border-radius: 4px;
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-  font-weight: var(--weight-medium);
-  color: var(--ink);
-  text-decoration: none;
-  outline: none;
-}
-.learn-text {
-  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
-  transition: background-size 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.learn:is(:hover, :focus-visible) .learn-text {
-  background-size: 100% 1px;
-}
-.learn-arrow {
-  flex: none;
-  overflow: visible;
-  stroke: currentColor;
-  stroke-width: 1.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.learn-stem {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  opacity: 0;
-  transition:
-    stroke-dashoffset 250ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 80ms ease-in-out;
-}
-.learn-head {
-  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.learn:is(:hover, :focus-visible) .learn-stem {
-  stroke-dashoffset: 0;
-  opacity: 1;
-}
-.learn:is(:hover, :focus-visible) .learn-head {
-  transform: translateX(3.5px);
-}
 @keyframes home-empty-in {
   from {
     opacity: 0;
@@ -2435,7 +2229,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   font-size: var(--text-ui);
 }
 
-
 .app-grid {
   --icon: 72px;
   list-style: none;
@@ -2481,38 +2274,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   box-shadow:
     0 0 0 2px var(--bg),
     0 0 0 4px var(--muted);
-}
-
-.icon-tile {
-  width: var(--icon, 72px);
-  height: var(--icon, 72px);
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 22%;
-  position: relative;
-}
-
-.icon-tile img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.icon-tile.small img {
-  width: 50%;
-  height: 50%;
-  object-fit: contain;
-  image-rendering: auto;
-}
-
-.icon-tile.monogram {
-  background: oklch(0.62 0.11 var(--hue));
-  color: #fff;
-  font-size: calc(var(--icon, 72px) * 0.42);
-  font-weight: var(--weight-bold);
-  letter-spacing: -0.02em;
 }
 
 .app-label {
@@ -2587,9 +2348,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
 .drag-ghost.is-settling > b {
   opacity: 0;
 }
-.app-reordering .tooltip {
-  display: none;
-}
 
 .app-reordering,
 .app-reordering * {
@@ -2606,158 +2364,12 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   }
 }
 
-/* Menu.tsx */
-.menu {
-  --menu-subtle: var(--ink-subtle);
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  padding: 4px;
-  border-radius: var(--radius-lg);
-  background: var(--popover);
-  color: var(--ink);
-  box-shadow: var(--menu-shadow);
-  position: fixed;
-  left: 0;
-  top: 0;
-  visibility: hidden;
-  z-index: 20;
-  width: max-content;
-  /* Never narrower than the button it opened from (Menu.tsx sets --anchor-width). */
-  min-width: min(max(180px, var(--anchor-width, 0px)), 100vw - 16px);
-  max-width: calc(100vw - 16px);
-  max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-}
-
-[data-theme="dark"] .menu {
-  box-shadow: var(--menu-shadow);
-}
-
-/* A submenu (Menu.tsx MenuSub) is narrower, and over the menu it opened from. */
-.menu[data-menu-sub] {
-  z-index: 31;
-  min-width: min(140px, 100vw - 16px);
-  max-width: min(300px, 100vw - 16px);
-}
-
-.menu-item[aria-haspopup="menu"][aria-expanded="true"] {
-  background: var(--hover);
-}
-
-.menu-item[aria-haspopup="menu"] > svg:last-child {
-  margin-left: auto;
-}
-
-.menu[data-placed] {
-  visibility: visible;
-  animation: menu-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 /* It opens with a short rise from its button. */
 @keyframes menu-in {
   from {
     opacity: 0;
     transform: translateY(-4px) scale(0.98);
   }
-}
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  width: 100%;
-  height: auto;
-  min-height: 28px;
-  padding: 0 8px;
-  border: none;
-  /* The panel's corner less its padding, so the two stay concentric. */
-  border-radius: calc(var(--radius-lg) - 4px);
-  background: transparent;
-  color: inherit;
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-  font-weight: var(--weight-medium);
-  text-align: left;
-  transition: background-color 150ms ease-in-out;
-}
-
-.menu-item:has(.menu-description) {
-  min-height: 46px;
-}
-
-.menu-item:is(:hover, :focus-visible):not(:disabled) {
-  outline: none;
-  background: var(--hover);
-}
-
-.menu-item > svg,
-.menu-media {
-  display: inline-flex;
-  flex: none;
-  color: var(--muted);
-}
-
-.menu-item > svg:first-child,
-.menu-media {
-  color: var(--ink-secondary);
-}
-
-/* A destructive item is the dark red, on the red's wash once it's the one picked. */
-.menu-item.danger {
-  color: var(--danger);
-}
-
-.menu-item.danger:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--danger-soft);
-}
-
-.menu-item:disabled {
-  opacity: 1;
-  color: var(--menu-subtle);
-}
-
-.menu-item:is(.danger, :disabled) > :is(svg, .menu-media) {
-  color: inherit;
-}
-
-.menu-text {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.menu-title,
-.menu-description {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-description {
-  color: var(--muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-}
-
-.menu-separator {
-  flex: none;
-  height: 1px;
-  margin: 6px 8px;
-  background: var(--line);
-}
-
-.menu-label {
-  flex: none;
-  padding: 6px 8px 4px;
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-}
-
-.menu-label {
-  color: var(--menu-subtle);
 }
 
 /* HeaderMenus.tsx: the version, and the theme beside it. */
@@ -2803,69 +2415,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
-
-/* Popover.tsx: the button is the implicit anchor, even inside a scrolling dialog. */
-.popover {
-  position: fixed;
-  inset: auto;
-  position-area: top span-left;
-  position-try-fallbacks: flip-block, flip-inline;
-  margin: 0 0 8px;
-  width: max-content;
-  max-width: min(300px, calc(100vw - 32px));
-  max-height: 40dvh;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  padding: 12px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--popover);
-  box-shadow: var(--menu-shadow);
-  color: var(--fg);
-  font: inherit;
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-}
-
-.popover p {
-  margin: 2px 0 0;
-  color: var(--muted);
-}
-
-.popover strong {
-  font-weight: var(--weight-bold);
-}
-
-/* The shell's modal surface. Individual layouts set --dialog-width or supply their own padding. */
-.dialog {
-  --bg: var(--popover);
-  --dialog-gutter: 24px;
-  --dialog-line: var(--line);
-  width: min(var(--dialog-width, 520px), calc(100vw - 32px));
-  max-width: none;
-  max-height: min(720px, var(--vv-height, 100dvh) - 32px - var(--safe-top) - var(--safe-bottom));
-  padding: var(--dialog-gutter);
-  border: 0;
-  border-radius: var(--radius-xl);
-  background: var(--bg);
-  box-shadow: var(--dialog-shadow);
-  color: var(--ink);
-  font: var(--text-body) / var(--leading-body) var(--font-sans);
-  overflow-wrap: anywhere;
-  overscroll-behavior: contain;
-}
-
-.dialog::backdrop {
-  background: var(--scrim);
-}
-
-/* Every dialog opens the same way: it fades in as it settles from a touch smaller, over a backdrop that fades in. */
-.dialog[open] {
-  animation: dialog-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-.dialog[open]::backdrop {
-  animation: dialog-backdrop-in 220ms ease-out both;
-}
 @keyframes dialog-in {
   from {
     opacity: 0;
@@ -2877,150 +2426,10 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
     opacity: 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .dialog[open],
-  .dialog[open]::backdrop {
-    animation-duration: 1ms;
-  }
-}
-
-@media (max-width: 480px) {
-  .dialog {
-    --dialog-gutter: 16px;
-  }
-}
-
-.dialog-header {
-  --icon: 44px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.dialog-header > div {
-  min-width: 0;
-}
-
-.dialog-header h2 {
-  margin: 0;
-  font-size: var(--text-heading);
-  line-height: var(--leading-heading);
-  font-weight: var(--weight-bold);
-  outline: none;
-}
-
-.dialog-header p {
-  margin: 4px 0 0;
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-  color: var(--muted);
-}
 
 .dialog .notice {
   margin: 16px 0 0;
   color: var(--muted);
-}
-
-.dialog code {
-  font-size: var(--text-caption);
-}
-
-/* An actions prop pins the footer. Forms with their own submit behavior use .dialog-actions inline. */
-.dialog[open]:has(> .dialog-body) {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-}
-
-.dialog-body {
-  padding: var(--dialog-gutter) var(--dialog-gutter) 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-/* A scrollable body can receive initial focus before its first button. */
-.dialog-body:focus {
-  outline: none;
-}
-
-.dialog-body + .dialog-actions {
-  flex: none;
-  margin: 0;
-  padding: 16px var(--dialog-gutter) var(--dialog-gutter);
-}
-
-.dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  margin-top: 20px;
-}
-
-/* Button.tsx and the native actions in dialog footers share the same pill. */
-.button,
-.dialog-actions > button:where(:not(.button)) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  height: auto;
-  padding: 6px 16px;
-  border: 0;
-  border-radius: var(--radius-full);
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-  font-weight: var(--weight-bold);
-  background: var(--solid);
-  color: var(--bg);
-}
-
-.button {
-  flex: none;
-  min-height: 32px;
-  white-space: nowrap;
-  transition: background-color 150ms ease-in-out;
-}
-
-.button:is(:hover, [aria-expanded="true"]):not(:disabled),
-.dialog-actions > button:where(:not(.button)):hover:not(:disabled) {
-  background: var(--fg);
-}
-
-.button.secondary,
-.dialog-actions > button.ghost {
-  background: var(--fill);
-  color: inherit;
-}
-
-.button.secondary:hover:not(:disabled),
-.dialog-actions > button.ghost:hover:not(:disabled) {
-  background: var(--fill);
-  box-shadow: inset 0 0 0 100vmax var(--hover);
-}
-
-.dialog-actions > button.danger {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-.dialog-actions > button.danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger-solid) 10%, transparent);
-}
-
-.button:focus-visible,
-.icon-button:focus-visible,
-.dialog :is(button, select, dd, code):focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
-
-/* On touch, the focus a dialog gives its first button as it opens shows no ring (src/lib/input-mode.ts). */
-:root[data-input="touch"] .dialog :is(button, select, dd, code):focus-visible {
-  outline: none;
 }
 
 /* A host's broker waiting for its Allow tap (lib/dbat.ts AllowSheet): its frame lies over the slot. */
@@ -3877,27 +3286,6 @@ textarea:focus-visible {
   border-color: var(--focus-line);
 }
 
-button.ghost.danger:hover {
-  color: var(--danger);
-}
-
-/* A critter (Critter.tsx): Base's own look, the same in both themes. */
-.critter {
-  --field-butter: #f9eda1;
-  --field-coral: #ec9b80;
-  --field-sky: #58b8f4;
-  --field-orchid: #d378d8;
-  --field-mist: #c7e8fb;
-  display: block;
-  flex: none;
-  overflow: visible;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .critter-pupil {
-    transition: transform 120ms ease-out;
-  }
-}
-
 /* Ask AI (AskAI.tsx): a critter in the corner of its positioned parent, and the panel it opens above itself. Docked
    (.ask-ai-dock), what's in the panel fills its pane instead. */
 .ask-ai-dock {
@@ -4709,7 +4097,6 @@ button.icon-button.panel-toggle[data-filled] {
   color: var(--fg);
 }
 
-
 /* The line between two panels, with a wider area to grab. A grip shows on hover, while dragging and on focus. */
 .panel-handle {
   position: relative;
@@ -5089,146 +4476,6 @@ button.icon-button.panel-toggle[data-filled] {
 .dev-file:is(:hover, :focus-within) .dev-file-open:not(:only-child) {
   padding-right: 32px;
 }
-
-/* The gooey plus (components/GooeyPlus.tsx): the design system's, with its sizes, times and curves. A plus whose
-   actions split off it like droplets, 46px apiece. The blobs are the ink, run together by the filter; the buttons
-   over them carry the glyphs. Mirrored: the shell's plus is at the right of the page, so they run to the left. */
-.goo {
-  --size: 36px;
-  --step: -46px;
-  position: relative;
-  flex: none;
-  width: var(--size);
-  height: var(--size);
-}
-
-.goo-defs {
-  position: absolute;
-}
-
-.goo-blobs {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: calc(var(--size) - var(--n) * var(--step));
-  height: var(--size);
-  pointer-events: none;
-  filter: url(#goo-filter);
-}
-
-.goo-blob,
-.goo button {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-}
-
-.goo-blob {
-  background: var(--goo-ink, var(--solid));
-  transform: scale(0.7);
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
-  transition-delay: calc((var(--n) - var(--i)) * 40ms);
-}
-
-.goo-blob-main {
-  transform: none;
-  transition: none;
-}
-
-.goo[data-open] .goo-blob:not(.goo-blob-main) {
-  transform: translateX(calc(var(--i) * var(--step)));
-  transition-timing-function: cubic-bezier(0.34, 1.36, 0.64, 1);
-  transition-delay: calc((var(--i) - 1) * 40ms);
-}
-
-.goo button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--goo-glyph, var(--bg));
-  font-weight: var(--weight-medium);
-}
-
-.goo button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.goo-toggle {
-  z-index: 1;
-}
-
-.goo-toggle > svg {
-  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.goo[data-open] .goo-toggle > svg {
-  transform: rotate(45deg);
-}
-
-.goo-action {
-  opacity: 0;
-  transform: scale(0.5);
-  pointer-events: none;
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-in-out;
-  transition-delay: calc((var(--n) - var(--i)) * 40ms);
-}
-
-.goo[data-open] .goo-action {
-  opacity: 1;
-  transform: translateX(calc(var(--i) * var(--step)));
-  pointer-events: auto;
-  transition-timing-function: cubic-bezier(0.34, 1.36, 0.64, 1), ease-in-out;
-  transition-delay: calc((var(--i) - 1) * 40ms);
-}
-
-.goo-action svg {
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.goo-action:hover svg {
-  transform: scale(1.12);
-}
-
-
-@media (prefers-reduced-motion: reduce) {
-  .goo-blob,
-  .goo-action,
-  .goo svg {
-    transition: none;
-  }
-}
-
-/* One at the page's left (toward="right"): its actions run to the right, as the design system's own do. */
-.goo[data-toward="right"] {
-  --step: 46px;
-}
-.goo[data-toward="right"] .goo-blobs {
-  left: 0;
-  right: auto;
-  width: calc(var(--size) + var(--n) * var(--step));
-}
-.goo[data-toward="right"] :is(.goo-blob, button) {
-  left: 0;
-  right: auto;
-}
-/* One in the header (toward="down"): its actions drop down under it, over the page, so none covers a bar beside it. */
-.goo[data-toward="down"] {
-  --step: 46px;
-}
-.goo[data-toward="down"] .goo-blobs {
-  width: var(--size);
-  height: calc(var(--size) + var(--n) * var(--step));
-}
-.goo[data-toward="down"][data-open] :is(.goo-blob:not(.goo-blob-main), .goo-action) {
-  transform: translateY(calc(var(--i) * var(--step)));
-}
 /* The account menu's Help (components/Help.tsx HelpGoo): a bar's size, surface and ink, so its actions are of the
    header's bars, as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast after the goo
    runs them together. It has no plus: it lies under the account's bar, at the end its face is at, until the menu's
@@ -5269,26 +4516,6 @@ button.icon-button.panel-toggle[data-filled] {
 .header-goo button:active {
   background: var(--bar-press);
 }
-
-/* Alto's face (components/AltoFace.tsx): a circle in the ink, its two dot eyes in the ground. The eyes ease toward
-   the pointer and blink together now and then. */
-.alto-face {
-  display: block;
-  flex: none;
-  overflow: visible;
-}
-.alto-face-head {
-  fill: var(--solid);
-}
-.alto-face-eyes {
-  fill: var(--bg);
-  transition: transform 120ms ease-out;
-}
-.alto-face-eyes circle {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: alto-blink 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
 @keyframes alto-blink {
   0%,
   94%,
@@ -5297,14 +4524,6 @@ button.icon-button.panel-toggle[data-filled] {
   }
   97% {
     transform: scaleY(0.12);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .alto-face-eyes {
-    transition: none;
-  }
-  .alto-face-eyes circle {
-    animation: none;
   }
 }
 
@@ -6714,53 +5933,6 @@ button.app-icon {
   cursor: pointer;
 }
 
-/* Tabs.tsx */
-.tabs-row,
-.tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.tabs-row {
-  justify-content: space-between;
-}
-.tabs [role="tab"] {
-  flex: none;
-  height: 36px;
-  padding: 0 18px;
-  border: none;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--ink-subtle);
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-.tabs [role="tab"]:hover,
-.tabs [role="tab"][aria-selected="true"] {
-  color: var(--ink);
-}
-.tabs [role="tab"][aria-selected="true"] {
-  background: var(--selected);
-  font-weight: var(--weight-bold);
-}
-.tab-label {
-  display: inline-grid;
-  justify-items: center;
-}
-.tab-label > * {
-  grid-area: 1 / 1;
-}
-.tab-label-sizer {
-  font-weight: var(--weight-bold);
-  visibility: hidden;
-}
-.tabs [role="tab"]:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
 /* Search: a pill with a magnifier. Focus is a slightly darker border, with no ring. */
 .home-search {
   flex: 0 1 240px;
@@ -6819,134 +5991,6 @@ button.home-search-clear[data-shown] {
   font-weight: var(--weight-medium);
   opacity: 1;
 }
-
-/* A round, icon-only button (the design system's IconButton, ghost): pressed, or with its menu open, it holds the
-   hover disc. Its name shows by it as a tooltip (`tip`, Tooltip.tsx). */
-button.icon-button {
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: none;
-  color: var(--ink-secondary);
-  transition:
-    background-color 150ms ease-in-out,
-    color 150ms ease-in-out;
-}
-button.icon-button:hover:not(:disabled),
-button.icon-button[aria-expanded="true"] {
-  background: var(--hover);
-  color: var(--ink);
-}
-button.icon-button-lg {
-  width: 36px;
-  height: 36px;
-}
-button.icon-button-sm {
-  width: 24px;
-  height: 24px;
-}
-/* A blue dot on its corner: something it sets is on (Developer's filters). It lands with a small bounce and leaves quicker. */
-.icon-button[data-badge]::before {
-  content: "";
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--badge);
-  box-shadow: 0 0 0 2px var(--bg);
-  transform: scale(0);
-  transition: transform 150ms ease-in-out;
-}
-.icon-button[data-badge="on"]::before {
-  transform: scale(1);
-  transition: transform 250ms cubic-bezier(0.34, 1.36, 0.64, 1);
-}
-
-/* Tooltip.tsx: the design system's tooltip. An ink pill; with a shortcut, its keys in a chip at the end. It fades in
-   with a slight growth from its control, and moves between neighbouring controls at once. */
-.tooltip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  height: 28px;
-  padding: 0 5px 0 13px;
-  border: 0;
-  border-radius: var(--radius-full);
-  outline: none;
-  background: var(--fg);
-  color: var(--bg);
-  font-size: var(--text-ui);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-ui);
-  white-space: nowrap;
-  pointer-events: none;
-  transform-origin: var(--transform-origin);
-  transition:
-    opacity 150ms ease-out,
-    transform 150ms ease-out;
-}
-.tooltip > span:only-child {
-  padding-right: 8px;
-}
-.tooltip:is([data-starting-style], [data-ending-style]) {
-  opacity: 0;
-  transform: scale(0.96);
-}
-.tooltip[data-closed]:not([data-ending-style]) {
-  display: none;
-}
-.tooltip[data-instant] {
-  transition: none;
-}
-.tooltip-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  min-width: 32px;
-  height: 18px;
-  padding: 0 8px;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--bg) 25%, transparent);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-}
-@media (prefers-reduced-motion: reduce) {
-  .tooltip {
-    transition: none;
-  }
-}
-
-/* An icon that changes state (components/Icon.tsx IconSwap): the old one shrinks and blurs out as the new one comes in. */
-.icon-swap {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-}
-.icon-swap-in,
-.icon-swap-out {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.icon-swap-in.swapping {
-  animation: icon-swap-in 250ms ease-in-out both;
-}
-.icon-swap-out {
-  animation: icon-swap-out 250ms ease-in-out both;
-}
 @keyframes icon-swap-in {
   from {
     opacity: 0;
@@ -6962,19 +6006,8 @@ button.icon-button-sm {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .menu[data-placed],
-  .icon-swap-in.swapping {
-    animation: none;
-  }
-  .icon-button,
-  .icon-button::before,
-  .icon-button::after,
-  .home-search,
-  .button {
+  .home-search {
     transition: none !important;
-  }
-  .icon-swap-out {
-    display: none;
   }
 }
 .files {
@@ -7045,51 +6078,11 @@ button.file-row-open {
   -webkit-user-select: none;
   user-select: none;
 }
-/* The design system's SkeletonReveal (components/SkeletonReveal.tsx): shapes that pulse while something loads, then
-   cross-fade into it over 400ms with a 2px blur. Both share one grid cell, so nothing jumps. */
-.reveal {
-  display: grid;
-}
-.reveal > * {
-  grid-area: 1 / 1;
-  min-width: 0;
-}
-.reveal-skeleton {
-  pointer-events: none;
-  transition: opacity 400ms ease-in-out;
-}
-.reveal-content {
-  transition:
-    opacity 400ms ease-in-out,
-    filter 400ms ease-in-out;
-}
-.reveal[data-phase="fade"] .reveal-skeleton {
-  opacity: 0;
-}
-.reveal[data-phase="wait"] .reveal-content,
-.reveal[data-phase="skeleton"] .reveal-content {
-  opacity: 0;
-  filter: blur(2px);
-  visibility: hidden;
-  transition: none;
-}
-.skeleton {
-  display: block;
-  flex: none;
-  height: 12px;
-  border-radius: var(--radius-xs);
-  background: var(--fill-hover);
-  animation: skeleton-pulse 900ms ease-in-out infinite alternate;
-}
 .skeleton-lines {
   gap: 8px;
 }
 /* Home's grid and dock as their skeleton (HomeSheets.tsx AppGrid skeleton): an icon's tile its size, a name's line
    under its middle. */
-.icon-tile.skeleton {
-  height: var(--icon, 72px);
-  border-radius: 22.5%;
-}
 .dock-chat .icon-tile.skeleton {
   border-radius: 50%;
 }
@@ -7099,15 +6092,6 @@ button.file-row-open {
 @keyframes skeleton-pulse {
   to {
     opacity: 0.45;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
-  }
-  .reveal-skeleton,
-  .reveal-content {
-    transition: none;
   }
 }
 
@@ -7395,31 +6379,6 @@ button.app-row-more {
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* A menu's row of choices across its top (Menu.tsx MenuChoices): a widget's sizes. The one in effect is filled. */
-.menu-choices {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-}
-.menu-choice {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  height: 32px;
-  border: none;
-  border-radius: calc(var(--radius-lg) - 4px);
-  background: transparent;
-  color: var(--menu-subtle);
-  transition: background-color 150ms ease-in-out;
-}
-.menu-choice:is(:hover, :focus-visible) {
-  outline: none;
-  background: var(--hover);
-}
-.menu-choice[aria-checked="true"] {
-  background: color-mix(in srgb, var(--kit-blue) 14%, transparent);
-  color: var(--kit-blue);
-}
 /* What is on an icon's corner is in from the cell's top by as much as the icon is. */
 .home-grid .status-badge {
   top: calc(var(--icon) + 3px);
@@ -7561,14 +6520,6 @@ button.app-row-open {
   background: var(--bg);
   box-shadow: 0 0 0 1px var(--tile-edge);
   color: var(--fg);
-}
-
-/* Sheets: Trash, confirm, Create app and Open by URL (HomeSheets.tsx). */
-.sheet {
-  --dialog-width: 420px;
-}
-.sheet > form:not(.dialog-actions) {
-  margin-top: 20px;
 }
 /* Trash (HomeSheets.tsx TrashSheet), in New app's dialog: what it is for, over its cards. */
 .trash-note {
@@ -9590,40 +8541,6 @@ a.agents-row:hover {
   color: var(--muted);
   font-size: var(--text-ui);
 }
-.switch {
-  appearance: none;
-  flex: none;
-  position: relative;
-  width: 32px;
-  height: 20px;
-  margin: 0;
-  border-radius: var(--radius-full);
-  background: var(--overlay);
-  cursor: pointer;
-  transition: background-color 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--bg);
-  box-shadow: var(--thumb-shadow);
-  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.switch:checked {
-  background: var(--solid);
-}
-.switch:checked::after {
-  transform: translateX(12px);
-}
-.switch:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
 .agents-disclosure {
   display: flex;
   align-items: center;
@@ -9829,11 +8746,6 @@ a.agents-row:hover {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-/* An app in any menu (the Chat page's Apps, a phone's tabs in PhoneTabs): its icon at the size of a glyph's row. */
-.menu-media .icon-tile {
-  --icon: 20px;
-  border-radius: var(--radius-xs);
-}
 /* A list the Chat page's plus leads to (Apps, Files, Store): a menu of a fixed width that scrolls past ten rows or so. */
 .menu.chat-pick {
   width: 280px;
@@ -9852,15 +8764,6 @@ a.agents-row:hover {
 }
 /* A page that is coming (components/SkeletonReveal.tsx PageSkeleton): a title, lines, a field and rows, in a column
    down the middle of where the page will be. Its rows are a list's too, while that is read. */
-.page-skeleton {
-  width: 100%;
-  max-width: 720px;
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 24px;
-}
 .page-skeleton-row {
   display: flex;
   align-items: center;

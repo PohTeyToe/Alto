@@ -8,7 +8,7 @@ type Shape = ["rect" | "circle" | "line" | "path", Record<string, number | strin
 
 interface CritterSpec {
   label: string;
-  /** The field colour the shape wears (--field-* in styles.css). */
+  /** The field colour the shape wears (--field-*, set on the critter). */
   ground: "butter" | "coral" | "sky" | "orchid" | "mist";
   shapes: Shape[];
   /** cx, cy, r of the white of the eye. */
@@ -132,7 +132,8 @@ export function Critter({ shape, size = 96 }: { shape: CritterName; size?: numbe
   );
 
   return (
-    <svg ref={svg} viewBox="0 0 96 96" className="critter" width={size} height={size} aria-hidden>
+    // A critter: Base's own look, the same in both themes.
+    <svg ref={svg} viewBox="0 0 96 96" className="critter [--field-butter:#f9eda1] [--field-coral:#ec9b80] [--field-sky:#58b8f4] [--field-orchid:#d378d8] [--field-mist:#c7e8fb] block flex-none overflow-visible" width={size} height={size} aria-hidden>
       {spec.shapes.map(([tag, attrs], i) =>
         createElement(tag, {
           key: i,
@@ -141,7 +142,7 @@ export function Critter({ shape, size = 96 }: { shape: CritterName; size?: numbe
         }),
       )}
       <circle cx={spec.eye[0]} cy={spec.eye[1]} r={spec.eye[2]} fill="#fff" />
-      <circle ref={pupil} className="critter-pupil" cx={spec.pupil[0]} cy={spec.pupil[1]} r={spec.pupil[2]} fill="#151515" />
+      <circle ref={pupil} className="critter-pupil motion-safe:[transition:transform_120ms_ease-out]" cx={spec.pupil[0]} cy={spec.pupil[1]} r={spec.pupil[2]} fill="#151515" />
     </svg>
   );
 }

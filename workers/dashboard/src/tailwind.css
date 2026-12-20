@@ -26,6 +26,78 @@
   --color-accent: var(--fill-hover);
   --color-accent-foreground: var(--fg);
   --color-destructive: var(--danger-solid);
+  /* The rest of the shell's colours (styles.css :root), by their own names: text-ink-subtle, bg-subtle, border-line. */
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-placeholder: var(--placeholder);
+  --color-subtle: var(--subtle);
+  --color-solid: var(--solid);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-fill-selected: var(--fill-selected);
+  --color-line: var(--line);
+  --color-input-line: var(--input);
+  --color-focus-line: var(--focus-line);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-badge: var(--badge);
+  --color-scrim: var(--scrim);
+  --color-overlay: var(--overlay);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-tile-edge: var(--tile-edge);
+  /* The kit's, which the header's bars and menus share with apps (alto-ui/kit/shared.css). */
+  --color-kit-ink: var(--kit-ink);
+  --color-kit-ink-2: var(--kit-ink-2);
+  --color-kit-surface: var(--kit-surface);
+  --color-kit-hover: var(--kit-hover);
+  --color-kit-press: var(--kit-press);
+  --color-kit-track: var(--kit-track);
+  --color-kit-blue: var(--kit-blue);
+  --color-kit-tint: var(--kit-tint);
+  --color-kit-tint-2: var(--kit-tint-2);
+  --color-kit-on-tint: var(--kit-on-tint);
+  --color-kit-danger-soft: var(--kit-danger-soft);
+  --color-kit-icon: var(--kit-icon);
+  --shadow-menu: var(--menu-shadow);
+  --shadow-dialog: var(--dialog-shadow);
+  --shadow-thumb: var(--thumb-shadow);
+  --shadow-kit-pill: var(--kit-shadow-pill);
+  --shadow-kit-menu: var(--kit-shadow-menu);
+  --ease-kit: var(--kit-ease);
+}
+
+/*
+ * The shell's scale: 4px steps (p-4 is 16px; the root's 14px would make Tailwind's 0.25rem 3.5px), its type by name
+ * (text-ui, leading-ui; type.css has the values), its weights (font-normal 400, font-book 450, font-medium 500) and its
+ * corners (rounded-lg is a panel's 16px). Breakpoints are the widths its layouts change at: max-desk: is a phone or a
+ * narrow window (760px and under), desk: the rest; max-xs: 480px and under, max-sm: 520, max-md: 560, max-lg: 600.
+ */
+@theme {
+  --spacing: 4px;
+  --breakpoint-*: initial;
+  --breakpoint-xs: 481px;
+  --breakpoint-sm: 521px;
+  --breakpoint-md: 561px;
+  --breakpoint-lg: 601px;
+  --breakpoint-desk: 761px;
+  --text-caption: 12px;
+  --text-ui: 13px;
+  --text-body: 14px;
+  --text-heading: 16px;
+  --text-title-lg: 24px;
+  --leading-caption: 16px;
+  --leading-ui: 18px;
+  --leading-body: 20px;
+  --leading-heading: 22px;
+  --font-weight-book: 450;
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 }
 
 /*
@@ -34,6 +106,10 @@
  * utility wins over it, and :where() keeps it as weak as one class.
  */
 @layer base {
+  /* trajectory-ui's transcript is drawn on Tailwind's own step (0.25rem), not the shell's 4px. */
+  .tw {
+    --spacing: 0.25rem;
+  }
   .tw :where(*, ::before, ::after) {
     box-sizing: border-box;
     margin: 0;

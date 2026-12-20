@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Dialog } from "./Dialog";
+import { Dialog, dialogActions } from "./Dialog";
 import { composing } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
@@ -24,6 +24,7 @@ import {
   type PickRequest,
   type Place,
 } from "../lib/picker";
+import { ghostButton } from "./Button";
 
 /** The person's role in a file, in words; nothing for their own. */
 const roleWords = (role: string) => (role === "editor" ? "Can edit" : role === "viewer" ? "Can view" : "");
@@ -473,7 +474,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
                   {c.label}
                 </span>
               ) : (
-                <button type="button" className="ghost picker-crumb" onClick={() => go(c.to)}>
+                <button type="button" className={`${ghostButton} picker-crumb`} onClick={() => go(c.to)}>
                   {c.label}
                 </button>
               )}
@@ -525,7 +526,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
               {appName} works best on a server. Agents can only reach it while <span className="picker-nowrap">{device}</span> is awake, and services like ChatGPT can't reach it at all.
             </p>
             {server && (
-              <button type="button" className="ghost" disabled={busy} onClick={() => void create()}>
+              <button type="button" className={ghostButton} disabled={busy} onClick={() => void create()}>
                 Create here anyway
               </button>
             )}
@@ -539,22 +540,22 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
         </p>
       )}
 
-      <footer className="dialog-actions picker-foot">
+      <footer className={`${dialogActions} picker-foot`}>
         {mode === "open" ? (
-          <button type="button" className="ghost picker-foot-start" onClick={() => setMode("new")}>
+          <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] picker-foot-start" onClick={() => setMode("new")}>
             New…
           </button>
         ) : (
           place &&
           keepsFolders(place.host) && (
-            <button type="button" className="ghost picker-foot-start" disabled={making || busy} onClick={() => setMaking(true)}>
+            <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] picker-foot-start" disabled={making || busy} onClick={() => setMaking(true)}>
               New folder
             </button>
           )
         )}
         <button
           type="button"
-          className="ghost"
+          className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]"
           // Cancel while New folder's row is open drops the row: no folder.
           onPointerDown={() => (closing.current = true)}
           onPointerLeave={() => (closing.current = false)}

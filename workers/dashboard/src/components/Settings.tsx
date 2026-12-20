@@ -47,6 +47,7 @@ import { BACKGROUNDS, THEMES, background, backgroundMotion, onThemeChanged, setB
 import { Icon } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
+import { ghostButton } from "./Button";
 
 const byName = (typed: string) => (typed ? findByName(SETTINGS_FINDS, typed, (f) => f.name) : SETTINGS_FINDS.filter((f) => !f.within));
 
@@ -160,7 +161,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
           />
         </label>
         {/* A dialog opens with the focus in its first field, which on a phone would bring the keyboard up over Settings: there Close asks for it. */}
-        <button ref={(el) => void el?.toggleAttribute("autofocus", narrow)} type="button" className="ghost settings-close" aria-label="Close" onClick={close}>
+        <button ref={(el) => void el?.toggleAttribute("autofocus", narrow)} type="button" className={`${ghostButton} settings-close`} aria-label="Close" onClick={close}>
           <Icon name="cancel-01" size={14} />
         </button>
       </header>
@@ -235,7 +236,7 @@ function Choice<T extends string>({ label, value, choices, disabled, onPick }: {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button ref={trigger} type="button" className="ghost settings-choice" aria-haspopup="menu" aria-expanded={open} aria-label={label} disabled={disabled} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className={`${ghostButton} settings-choice`} aria-haspopup="menu" aria-expanded={open} aria-label={label} disabled={disabled} onClick={() => setOpen(!open)}>
         <span>{choices.find((c) => c.value === value)?.label}</span>
         <Icon name="arrow-down-01" size={14} />
       </button>
@@ -298,7 +299,7 @@ function NotificationsSection() {
               This device <span className="settings-hint">{state ? DEVICE_PUSH_TEXT[state] : "Checking…"}</span>
             </span>
             {(state === "off" || state === "on") && (
-              <button type="button" className={state === "on" ? "ghost" : undefined} disabled={busy} onClick={() => act(state === "on" ? turnOffPush : turnOnPush)}>
+              <button type="button" className={state === "on" ? "ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent bg-transparent text-muted-foreground font-normal no-underline rounded-full hover:text-foreground hover:bg-hover [.dialog-actions>&]:bg-muted [.dialog-actions>&]:text-inherit [.dialog-actions>&:hover:not(:disabled)]:bg-muted [.dialog-actions>&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] [&.danger:hover]:text-danger" : undefined} disabled={busy} onClick={() => act(state === "on" ? turnOffPush : turnOnPush)}>
                 {state === "on" ? "Turn off" : "Turn on"}
               </button>
             )}
@@ -315,7 +316,7 @@ function NotificationsSection() {
                     <span>
                       {name} <span className="settings-hint">{added}</span>
                     </span>
-                    <button type="button" className="ghost" disabled={busy} aria-label={`Remove ${name} (${added})`} onClick={() => act(() => removePushDevice(d.id))}>
+                    <button type="button" className={ghostButton} disabled={busy} aria-label={`Remove ${name} (${added})`} onClick={() => act(() => removePushDevice(d.id))}>
                       Remove
                     </button>
                   </div>
@@ -374,10 +375,10 @@ function AppearanceSection() {
           Background <span className="settings-hint">Behind your apps on Home.</span>
         </span>
         <span className="settings-saved">
-          <button type="button" className="ghost" aria-label="Earlier backgrounds" onClick={() => step(-1)}>
+          <button type="button" className={ghostButton} aria-label="Earlier backgrounds" onClick={() => step(-1)}>
             <Icon name="arrow-left-01" size={14} />
           </button>
-          <button type="button" className="ghost" aria-label="More backgrounds" onClick={() => step(1)}>
+          <button type="button" className={ghostButton} aria-label="More backgrounds" onClick={() => step(1)}>
             <Icon name="arrow-right-01" size={14} />
           </button>
         </span>
@@ -399,7 +400,7 @@ function AppearanceSection() {
         <span>
           Motion <span className="settings-hint">The background flows slowly.</span>
         </span>
-        <input type="checkbox" role="switch" className="switch" checked={motion} onChange={(e) => setBackgroundMotion(e.target.checked)} />
+        <input type="checkbox" role="switch" className="switch appearance-none flex-none relative w-8 h-5 m-0 rounded-full bg-overlay cursor-pointer [transition:background-color_250ms_cubic-bezier(0.22,1,0.36,1)] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-[50%] after:bg-background after:shadow-thumb after:[transition:transform_250ms_cubic-bezier(0.22,1,0.36,1)] checked:bg-solid checked:[&::after]:[transform:translateX(12px)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2" checked={motion} onChange={(e) => setBackgroundMotion(e.target.checked)} />
       </label>
     </section>
   );
@@ -569,7 +570,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
             {p.connected.avatar && <img src={p.connected.avatar} alt="" draggable={false} width={20} height={20} style={{ borderRadius: "50%" }} />}
             <span>@{p.connected.login}</span>
           </span>
-          <button type="button" className="ghost" disabled={busy} onClick={() => act(() => disconnect(id))}>
+          <button type="button" className={ghostButton} disabled={busy} onClick={() => act(() => disconnect(id))}>
             Disconnect
           </button>
         </div>
@@ -652,7 +653,7 @@ function ConnectionsSection() {
             {c.label} <span className="settings-hint">{new URL(c.url).hostname}, {how[c.auth]}, for {appName(c.app)}</span>
             {(c.uses || c.former) && <span className="settings-hint connection-uses">Used through its file by {usesLine(c, me)}</span>}
           </span>
-          <button type="button" className="ghost" onClick={() => remove(c.id)}>
+          <button type="button" className={ghostButton} onClick={() => remove(c.id)}>
             Remove
           </button>
         </div>
@@ -663,7 +664,7 @@ function ConnectionsSection() {
           <span>
             {c.label} <span className="settings-hint">{new URL(c.url).hostname}, for a file of {appName(c.app)}, added by an editor</span>
           </span>
-          <button type="button" className="ghost" onClick={() => remove(c.id)}>
+          <button type="button" className={ghostButton} onClick={() => remove(c.id)}>
             Remove
           </button>
         </div>
@@ -778,7 +779,7 @@ function KeyField({
                 {action.label}
               </button>
             )}
-            <button type="button" className="ghost" onClick={() => void save(undefined)}>
+            <button type="button" className={ghostButton} onClick={() => void save(undefined)}>
               Remove
             </button>
           </span>
@@ -836,7 +837,7 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
             {!((away || isProvider(cap) || cap === "ai") && grants[cap] !== "granted") && (
               <button
                 type="button"
-                className="ghost"
+                className={ghostButton}
                 disabled={grants[cap] !== "granted" && !armed}
                 onClick={() => {
                   if (cap === "microphone") stopVoice(did);
@@ -846,7 +847,7 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
                 {grants[cap] === "granted" ? "Turn off" : "Allow"}
               </button>
             )}
-            <button type="button" className="ghost" onClick={() => change(cap, undefined)}>
+            <button type="button" className={ghostButton} onClick={() => change(cap, undefined)}>
               Ask again
             </button>
           </span>

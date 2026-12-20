@@ -4,7 +4,7 @@ import { APP_GLYPHS, EMOJI, ICON_COLORS, IMAGE_SIZE, emojiIcon, glyphIcon, image
 import { MAX_ICON_BYTES } from "../lib/bundle-meta";
 import { devIcon, newDevAppId, DEV_ICON } from "../lib/dev-store";
 import { AppIcon } from "./AppIcon";
-import { Dialog } from "./Dialog";
+import { Dialog, dialogActions } from "./Dialog";
 import { FileInput } from "./FileInput";
 import { ImageCropper, cropImage, type ImageCrop } from "./ImageCropper";
 import { Tabs } from "./Tabs";
@@ -116,7 +116,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
   );
 
   return (
-    <Dialog ref={dialog} className="sheet create-app" dismissOnBackdrop onClose={onClose} heading="Create app">
+    <Dialog ref={dialog} className="sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5 create-app" dismissOnBackdrop onClose={onClose} heading="Create app">
       <form
         // SVG code pasted anywhere in the dialog is the icon.
         onPaste={(e) => {
@@ -240,8 +240,8 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
             {iconError}
           </p>
         )}
-        <div className="dialog-actions">
-          <button type="button" className="ghost" onClick={() => dialog.current?.close()}>
+        <div className={dialogActions}>
+          <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" onClick={() => dialog.current?.close()}>
             Cancel
           </button>
           <button disabled={busy || !name.trim()}>{busy ? "Creating…" : "Create"}</button>

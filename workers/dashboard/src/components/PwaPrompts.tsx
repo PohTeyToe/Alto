@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { applyUpdate, dismissIosHint, shouldShowIosHint, usePwa } from "../lib/pwa";
 import { PRODUCT_NAME } from "../name";
 import { Icon } from "./Icon";
+import { ghostButton } from "./Button";
 
 /** Shows the iOS hint again (the Install Alto menu item, src/components/HeaderMenus.tsx). */
 export const SHOW_IOS_HINT = "alto:show-ios-hint";
@@ -28,7 +29,7 @@ export function PwaPrompts() {
       {updateReady && (
         <div className="pwa-banner" role="region" aria-label="Update">
           <span>Update available</span>
-          <button className="ghost" onClick={applyUpdate}>
+          <button className={ghostButton} onClick={applyUpdate}>
             Reload
           </button>
         </div>
@@ -38,7 +39,7 @@ export function PwaPrompts() {
           <span>
             Install {PRODUCT_NAME}: tap <Icon name="share-03" size={14} /> Share, then Add to Home Screen.
           </span>
-          <button className="ghost" aria-label="Close" onClick={() => setIosHint(false)}>
+          <button className={ghostButton} aria-label="Close" onClick={() => setIosHint(false)}>
             <Icon name="cancel-01" size={14} />
           </button>
         </div>

@@ -109,7 +109,7 @@ export function VideoDialog({ onClose }: { onClose: () => void }) {
           <button ref={play} type="button" className="video-play" aria-label="Play" inert={playing} onClick={toggle}>
             <Icon name="play" size={24} />
           </button>
-          <div ref={bar} className="float-bar video-bar" inert={!playing}>
+          <div ref={bar} className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none video-bar" inert={!playing}>
             <IconButton label="Pause" tip="Pause" icon="pause" onClick={toggle} />
             <span className="video-time">{clock(at)}</span>
             <input

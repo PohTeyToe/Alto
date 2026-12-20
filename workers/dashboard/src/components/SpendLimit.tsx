@@ -1,7 +1,7 @@
 // AI spend limits in the shell's UI: the picker (the permission prompt, App
 // info, Settings, the "reached its limit" notice) and today's spend.
 import { shownName } from "../lib/shown-name";
-import { Dialog } from "./Dialog";
+import { Dialog, dialogActions } from "./Dialog";
 import { useEffect, useRef, useState } from "react";
 import { AppIcon } from "./AppIcon";
 import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, parseLimit, type SpendLimit } from "../lib/ai-spend";
@@ -9,6 +9,7 @@ import { limitOf, localSpent, onBudgetChanged, setLimit } from "../lib/ai-budget
 import { loadCloudAi, onCloudAiChanged } from "../lib/ai-account";
 import { useAccount } from "../lib/cloud";
 import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "../lib/permissions";
+import { ghostButton } from "./Button";
 
 type Choice = number | "none" | "custom";
 
@@ -105,7 +106,7 @@ export function AiSpendRow({ did, appName }: { did: string; appName: string }) {
           <span className="settings-hint">{spend.limit === null ? " · No limit" : ` of ${formatLimit(spend.limit)}`}</span>
         </span>
         <span className="settings-saved">
-          <button type="button" className="ghost" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+          <button type="button" className={ghostButton} onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
             Change limit
           </button>
         </span>
@@ -143,8 +144,8 @@ function LimitEditor({ did, value, label, onDone }: { did: string; value: SpendL
           {error}
         </p>
       )}
-      <div className="dialog-actions">
-        <button type="button" className="ghost" onClick={onDone}>
+      <div className={dialogActions}>
+        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" onClick={onDone}>
           Cancel
         </button>
         <button disabled={draft === undefined}>Save</button>
@@ -165,7 +166,7 @@ export function LimitNoticeBar() {
   ) : (
     <div className="ai-limit-notice" role="status">
       <span>{notice.appName} reached its AI spend limit for today.</span>
-      <button type="button" className="ghost" onClick={dismissLimitNotice}>
+      <button type="button" className={ghostButton} onClick={dismissLimitNotice}>
         Dismiss
       </button>
       <button type="button" onClick={() => setRaising(true)}>

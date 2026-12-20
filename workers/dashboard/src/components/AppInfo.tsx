@@ -6,7 +6,7 @@
 // may use, where its builds come from, and what it offers agents.
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AppIcon } from "./AppIcon";
-import { IconButton } from "./Button";
+import { IconButton, ghostButton } from "./Button";
 import { Icon } from "./Icon";
 import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";
@@ -502,7 +502,7 @@ function AppPin({ app }: { app: AppSummary }) {
       </span>
       <button
         type="button"
-        className="ghost"
+        className={ghostButton}
         onClick={() => void setPinned(app.id, !pin).then(() => (pin && takesUpdates(app) ? checkForUpdate(app.id) : undefined))}
       >
         {pin ? `Follow ${who}` : "Pin to this key"}
@@ -618,7 +618,7 @@ function Updates({ app }: { app: AppSummary }) {
             )}
           </span>
           {u?.available && (
-            <button type="button" className="ghost" disabled={busy} onClick={() => run(() => installUpdate(app.id))}>
+            <button type="button" className={ghostButton} disabled={busy} onClick={() => run(() => installUpdate(app.id))}>
               Update to {releaseLabel(u.available)}
             </button>
           )}
@@ -666,7 +666,7 @@ function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Pr
             }}
           >
             <input type="url" aria-label="Feed URL" placeholder="https://example.com/app/updates.json" value={url} onChange={(e) => setUrl(e.target.value)} required />
-            <button className="ghost" disabled={busy}>
+            <button className={ghostButton} disabled={busy}>
               Use feed
             </button>
           </form>

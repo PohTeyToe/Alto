@@ -1070,7 +1070,7 @@ function DevConnectors({ open, onOpen }: { open: string | undefined; onOpen: (sk
                       setPressed((n) => n + 1);
                     }}
                   >
-                    <span className="icon-tile dev-skill-tile">
+                    <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover dev-skill-tile">
                       <Icon name="sparkles" size={18} />
                     </span>
                     <span className="dev-card-text">

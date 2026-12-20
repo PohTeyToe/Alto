@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
-import { Button, IconButton } from "../components/Button";
+import { Button, IconButton, ghostButton } from "../components/Button";
 import { IconSwap } from "../components/Icon";
 import { AppList, AppsSkeleton, type AppsItem } from "../components/HomeSheets";
 import { Panels, usePanels } from "../components/Panels";
@@ -238,7 +238,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
       <Panels right={detailed ? <Details item={detailed} /> : null} names={{ right: "details" }} sizes={{ right: ["22rem", "18rem", "32rem"] }}>
       {/* The bar: the kit's pills, floating over the column that scrolls under them. */}
       <header className="store-bar">
-        <div className="float-bar">
+        <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
           <IconButton
             label="Search"
             tip="Search"
@@ -271,7 +271,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
         {catalog instanceof Error ? (
           <p className="store-empty" role="alert">
             {catalog.message}{" "}
-            <button type="button" className="ghost" onClick={() => (setCatalog(undefined), setReread((n) => n + 1))}>
+            <button type="button" className={ghostButton} onClick={() => (setCatalog(undefined), setReread((n) => n + 1))}>
               Try again
             </button>
           </p>

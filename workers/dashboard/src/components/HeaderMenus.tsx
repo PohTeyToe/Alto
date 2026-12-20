@@ -45,14 +45,14 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   const shown = useSyncExternalStore(onThemeChanged, theme);
   return (
     <>
-      <div className="float-bar">
+      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
         <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
           Search
         </Tooltip>
       </div>
       {onHome && !phone && <ViewMenu />}
       {onHome && <TipsBar />}
-      <div className="float-bar account-bar">
+      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none account-bar">
         {onHome && (
           <HelpGoo
             open={help}
@@ -75,7 +75,10 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
               onClick={() => setOpen((o) => !o)}
             >
               <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
-              <span className="bar-words">{who}</span>
+              {/* Words in a bar's button, as aiellie.apps' bar has them (packages/ui/src/kit/kit.css .pill.is-words):
+                 Alto's name by its mark, Create, the person's name. A long one is cut short. A phone's bars keep the
+                 pictures alone. */}
+              <span className="bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden">{who}</span>
             </button>
           }
         >
@@ -246,7 +249,7 @@ function ViewMenu() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const changed = useViewChanged();
   return (
-    <div className="float-bar" data-badge={changed ? "" : undefined}>
+    <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none" data-badge={changed ? "" : undefined}>
       <Tooltip side="bottom" trigger={<IconButton label={changed ? "View: filters on" : "View"} icon="filter-horizontal" aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)} />}>
         View
       </Tooltip>

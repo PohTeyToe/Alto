@@ -6,7 +6,7 @@
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
-import { Button, IconButton } from "../components/Button";
+import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
 import { Tabs } from "../components/Tabs";
@@ -86,7 +86,7 @@ export function Agents() {
       <div className="home agents">
         <AgentsHead />
         <p className="agents-page-empty">
-          Sign in to start an agent session. <button className="ghost" onClick={() => signIn()}>Sign in</button>
+          Sign in to start an agent session. <button className={ghostButton} onClick={() => signIn()}>Sign in</button>
         </p>
       </div>
     );
@@ -175,7 +175,7 @@ function HostPage({ id }: { id: string }) {
         <div className="agents-title">
           <h1>{h.name}</h1>
           <button
-            className="ghost agents-item-action"
+            className={`${ghostButton} agents-item-action`}
             onClick={() => {
               if (confirm(`Remove ${h.name} from your hosts? Its daemon stops connecting; agents running there keep running until stopped there.`))
                 void removeHost(h.id).then(() => navigate("/agents"), (e: Error) => setError(e.message));
@@ -323,11 +323,11 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           {!ended && (
             <div className="agents-block-actions">
               {!where && (
-                <button className="ghost" onClick={() => setOpening(opening === "file" ? false : "file")}>
+                <button className={ghostButton} onClick={() => setOpening(opening === "file" ? false : "file")}>
                   <Icon name="add-01" size={14} /> File
                 </button>
               )}
-              <button className="ghost" onClick={() => setOpening(opening === "connection" ? false : "connection")}>
+              <button className={ghostButton} onClick={() => setOpening(opening === "connection" ? false : "connection")}>
                 <Icon name="add-01" size={14} /> Connection
               </button>
             </div>
@@ -363,7 +363,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
               Agents can open files
               <span className="agents-setting-hint">Any of yours, read-only unless they ask for more, never beyond your own access.</span>
             </span>
-            <input type="checkbox" role="switch" className="switch" checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(where, id, e.target.checked))} />
+            <input type="checkbox" role="switch" className="switch appearance-none flex-none relative w-8 h-5 m-0 rounded-full bg-overlay cursor-pointer [transition:background-color_250ms_cubic-bezier(0.22,1,0.36,1)] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-[50%] after:bg-background after:shadow-thumb after:[transition:transform_250ms_cubic-bezier(0.22,1,0.36,1)] checked:bg-solid checked:[&::after]:[transform:translateX(12px)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2" checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(where, id, e.target.checked))} />
           </label>
         )}
       </section>
@@ -399,7 +399,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
               log && <p className="agents-empty">No calls yet.</p>
             )}
             {rows && rows.length > 0 && !olderEnd && rows.length < s.logCount && (
-              <button className="ghost" onClick={showOlder}>
+              <button className={ghostButton} onClick={showOlder}>
                 Show older
               </button>
             )}
@@ -520,7 +520,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
                       {a.device ? `${a.device} · ` : ""}
                       {a.connected ? "Connected now" : a.used ? `Last seen ${when(a.used)}` : `Allowed ${when(a.at)}`}
                     </span>
-                    <button className="ghost agents-item-action" onClick={() => act(() => disconnectAgent(where, id, a.id))}>
+                    <button className={`${ghostButton} agents-item-action`} onClick={() => act(() => disconnectAgent(where, id, a.id))}>
                       Disconnect
                     </button>
                   </div>
@@ -547,7 +547,7 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (alias: 
   return (
     <p className="agents-status agents-channel">
       <span>Hears</span>
-      <button ref={button} className="ghost" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={button} className={ghostButton} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {s.channel ? `Only ${shown}, and your messages` : shown}
         <Icon name="arrow-down-01" size={14} />
       </button>
@@ -630,7 +630,7 @@ function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?:
         <span className="agents-copy-end">{text.slice(text.length - tail)}</span>
       </code>
       <button
-        className="ghost"
+        className={ghostButton}
         aria-label={`Copy ${label}`}
         onClick={() =>
           void navigator.clipboard.writeText(text).then(() => {
@@ -681,7 +681,7 @@ function OpenFile({ onOpen, onCancel, taken }: { onOpen: (f: { app: string; lw: 
       <Button type="submit" disabled={!chosen}>
         Open
       </Button>
-      <button type="button" className="ghost" onClick={onCancel}>
+      <button type="button" className={ghostButton} onClick={onCancel}>
         Cancel
       </button>
     </form>
@@ -716,7 +716,7 @@ function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: A
         <button className="agents-chevron" aria-expanded={tools} aria-label={`${f.name}'s tools`} disabled={ended} onClick={() => setTools(!tools)}>
           <Icon name={tools ? "arrow-down-01" : "arrow-right-01"} size={14} />
         </button>
-        <span className="agents-item-icon">{f.kind ? <span className="icon-tile monogram agents-conn-icon">{[...f.name][0]?.toUpperCase() ?? "?"}</span> : <AppIcon name={name} icon={app?.icon} appKey={app?.key ?? f.app} />}</span>
+        <span className="agents-item-icon">{f.kind ? <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover monogram bg-[oklch(0.62_0.11_var(--hue))] text-white text-[length:calc(var(--icon,72px)_*_0.42)] font-book tracking-[-0.02em] agents-conn-icon">{[...f.name][0]?.toUpperCase() ?? "?"}</span> : <AppIcon name={name} icon={app?.icon} appKey={app?.key ?? f.app} />}</span>
         <span className="agents-item-name" title={f.kind ? f.url : `${f.alias} · ${f.app}`}>
           {f.name}
         </span>
@@ -725,7 +725,7 @@ function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: A
           {f.kind ? hostOf(f.url ?? "") : `opened by ${f.by ?? "you"}`} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
         </span>
         {!ended && (
-          <button className="ghost agents-item-action" onClick={onClose}>
+          <button className={`${ghostButton} agents-item-action`} onClick={onClose}>
             Close
           </button>
         )}
@@ -735,7 +735,7 @@ function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: A
           <p className="agents-empty">
             Agents call these as <code>{f.alias}.&lt;tool&gt;</code>
             {f.events.length ? `, and hear its ${f.events.length} ${f.events.length === 1 ? "event" : "events"}` : ""}.{" "}
-            <button className="ghost" onClick={() => onSwitch({ refresh: true })}>
+            <button className={ghostButton} onClick={() => onSwitch({ refresh: true })}>
               Read tools again
             </button>
           </p>
@@ -828,7 +828,7 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
             {probe ? "Connect" : "Next"}
           </Button>
         )}
-        <button type="button" className="ghost" onClick={onCancel}>
+        <button type="button" className={ghostButton} onClick={onCancel}>
           Cancel
         </button>
         {probe && (
@@ -862,7 +862,7 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
       <Button type="submit" disabled={!pick}>
         Open
       </Button>
-      <button type="button" className="ghost" onClick={onCancel}>
+      <button type="button" className={ghostButton} onClick={onCancel}>
         Cancel
       </button>
     </form>

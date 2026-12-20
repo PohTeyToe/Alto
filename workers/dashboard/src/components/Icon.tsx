@@ -117,13 +117,14 @@ export function IconSwap({ name, size = 16 }: { name: IconName; size?: number })
   let s = state;
   if (s.cur !== name) setState((s = { cur: name, prev: s.cur, n: s.n + 1 }));
   return (
-    <span className="icon-swap" style={{ width: size, height: size }}>
+    // An icon that changes state: the old one shrinks and blurs out as the new one comes in.
+    <span className="icon-swap relative inline-flex flex-none" style={{ width: size, height: size }}>
       {s.prev && (
-        <span key={`o${s.n}`} className="icon-swap-out">
+        <span key={`o${s.n}`} className="icon-swap-out absolute inset-0 flex items-center justify-center [animation:icon-swap-out_250ms_ease-in-out_both] motion-reduce:hidden">
           <Icon name={s.prev} size={size} />
         </span>
       )}
-      <span key={`i${s.n}`} className={s.n > 0 ? "icon-swap-in swapping" : "icon-swap-in"}>
+      <span key={`i${s.n}`} className={s.n > 0 ? "icon-swap-in absolute inset-0 flex items-center justify-center swapping [&.icon-swap-in]:[animation:icon-swap-in_250ms_ease-in-out_both] motion-reduce:[&.icon-swap-in]:[animation:none]!" : "icon-swap-in absolute inset-0 flex items-center justify-center"}>
         <Icon name={s.cur} size={size} />
       </span>
     </span>

@@ -3,12 +3,12 @@ import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from "r
 
 /** How long loading goes on before the skeleton shows: faster than this, nothing shows and the content just appears. */
 const WAIT_MS = 300;
-/** The cross-fade from the skeleton to the content (styles.css .reveal). */
+/** The cross-fade from the skeleton to the content. */
 const FADE_MS = 400;
 
 /** One shape of a skeleton: a line by default; `radius` and a height make a tile. */
 export function Skeleton({ width, height, radius }: { width?: number | string; height?: number | string; radius?: number | string }) {
-  return <span className="skeleton" style={{ width, height, borderRadius: radius } as CSSProperties} />;
+  return <span className="skeleton block flex-none h-3 rounded-xs bg-accent [animation:skeleton-pulse_900ms_ease-in-out_infinite_alternate] motion-reduce:[animation:none]!" style={{ width, height, borderRadius: radius } as CSSProperties} />;
 }
 
 /**
@@ -32,24 +32,28 @@ export function SkeletonReveal({ loading, skeleton, children }: { loading: boole
   }, [loading]);
 
   return (
-    <div className="reveal" data-phase={phase} aria-busy={loading || undefined}>
+    // The design system's SkeletonReveal: shapes that pulse while something loads, then cross-fade into it over 400ms
+    // with a 2px blur. Both share one grid cell, so nothing jumps.
+    <div className="reveal grid [&>*]:[grid-area:1_/_1] [&>*]:min-w-0" data-phase={phase} aria-busy={loading || undefined}>
       {(phase === "skeleton" || phase === "fade") && (
-        <div className="reveal-skeleton" aria-hidden>
+        <div className="reveal-skeleton pointer-events-none [transition:opacity_400ms_ease-in-out] [.reveal[data-phase='fade']_&]:opacity-0 motion-reduce:[transition:none]!" aria-hidden>
           {skeleton}
         </div>
       )}
-      <div className="reveal-content">{children}</div>
+      <div className="reveal-content [transition:opacity_400ms_ease-in-out,filter_400ms_ease-in-out] [.reveal[data-phase='wait']_&]:opacity-0 [.reveal[data-phase='wait']_&]:[filter:blur(2px)] [.reveal[data-phase='wait']_&]:invisible [.reveal[data-phase='wait']_&]:[transition:none] [.reveal[data-phase='skeleton']_&]:opacity-0 [.reveal[data-phase='skeleton']_&]:[filter:blur(2px)] [.reveal[data-phase='skeleton']_&]:invisible [.reveal[data-phase='skeleton']_&]:[transition:none] motion-reduce:[transition:none]!">{children}</div>
     </div>
   );
 }
 
 /**
  * A page that is coming, when what it holds isn't known yet (an app that is opening, a link being followed, a page's
- * code on its way): a title, two lines, a field, and three rows (styles.css .page-skeleton).
+ * code on its way): a title, two lines, a field, and three rows.
  */
 export function PageSkeleton() {
   return (
-    <div className="page-skeleton">
+    // A page that is coming: a title, lines, a field and rows, in a column down the middle of where the page will be.
+    // Its rows are a list's too, while that is read.
+    <div className="page-skeleton w-full max-w-180 mx-auto flex flex-col gap-3 p-6">
       <Skeleton width={96} height={24} />
       <Skeleton width="72%" />
       <Skeleton width="56%" />

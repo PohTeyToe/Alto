@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { closeVoiceNotice, currentVoiceNotice, onVoiceNotice } from "../lib/capabilities/voice";
 import { openSettings } from "../lib/sandbox";
+import { ghostButton } from "./Button";
 
 /**
  * A bar at the top when dictation fell back to this device (no ElevenLabs key, or a refused one): the app can't say
@@ -20,7 +21,7 @@ export function VoiceNotice() {
       <button type="button" onClick={open}>
         Open Settings
       </button>
-      <button type="button" className="ghost" aria-label="Dismiss" onClick={() => closeVoiceNotice(true)}>
+      <button type="button" className={ghostButton} aria-label="Dismiss" onClick={() => closeVoiceNotice(true)}>
         ×
       </button>
     </div>

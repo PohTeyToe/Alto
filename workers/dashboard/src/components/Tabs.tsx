@@ -15,8 +15,8 @@ export function Tabs<T extends string>({ label, items, value, onChange, classNam
   const id = useId();
   return (
     <>
-      <div className={`tabs-row ${className}`.trim()}>
-        <div className="tabs" role="tablist" aria-label={label}>
+      <div className={`tabs-row flex items-center gap-1 justify-between ${className}`.trim()}>
+        <div className="tabs flex items-center gap-1 [&_[role='tab']]:flex-none [&_[role='tab']]:h-9 [&_[role='tab']]:py-0 [&_[role='tab']]:px-4.5 [&_[role='tab']]:border-none [&_[role='tab']]:rounded-full [&_[role='tab']]:bg-transparent [&_[role='tab']]:text-ink-subtle [&_[role='tab']]:text-ui [&_[role='tab']]:leading-ui [&_[role='tab']]:font-normal [&_[role='tab']]:whitespace-nowrap [&_[role='tab']:hover]:text-ink [&_[role='tab'][aria-selected='true']]:text-ink [&_[role='tab'][aria-selected='true']]:bg-selected [&_[role='tab'][aria-selected='true']]:font-book [&_[role='tab']:focus-visible]:[outline:2px_solid_var(--ring)] [&_[role='tab']:focus-visible]:outline-offset-2" role="tablist" aria-label={label}>
           {items.map((item, index) => (
             <button
               key={item.value}
@@ -43,9 +43,9 @@ export function Tabs<T extends string>({ label, items, value, onChange, classNam
               }}
             >
               {/* Over a hidden copy at the selected weight, so a tab is as wide selected as not and its neighbors stay put. */}
-              <span className="tab-label">
+              <span className="tab-label inline-grid justify-items-center [&>*]:[grid-area:1_/_1]">
                 <span>{item.label}</span>
-                <span className="tab-label-sizer" aria-hidden>
+                <span className="tab-label-sizer font-book invisible" aria-hidden>
                   {item.label}
                 </span>
               </span>

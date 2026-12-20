@@ -87,10 +87,10 @@ export function NewAppMenu() {
   return (
     <>
       {/* A plus and the word, as aiellie.apps' New app is (apps/apps/src/apps.tsx): a phone's has the plus alone. */}
-      <div className="float-bar float-end">
+      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none float-end">
         <button type="button" className="bar-button" aria-label="Create" aria-haspopup="dialog" onClick={start}>
           <Icon name="add-01" size={16} />
-          <span className="bar-words">Create</span>
+          <span className="bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden">Create</span>
         </button>
       </div>
       {dialogs}

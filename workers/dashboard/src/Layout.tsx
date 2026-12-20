@@ -204,7 +204,9 @@ export function Layout() {
             <PhoneTabs />
           ) : (
             <>
-              <div className="float-bar">
+              {/* A dot on a bar's button: the View menu's, while Home is shown another way than it starts
+                 (HeaderMenus.tsx). */}
+              <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
                 <HomeTab />
               </div>
               <AppTabs />
@@ -291,7 +293,7 @@ function PhoneTabs() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   if (!tabs.length) {
     return (
-      <div className="float-bar">
+      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
         <HomeTab />
       </div>
     );
@@ -306,7 +308,7 @@ function PhoneTabs() {
     navigate(next ? `/apps/${next}` : "/");
   };
   return (
-    <div className="float-bar">
+    <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
       <button type="button" className="home-tab tabs-button" aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
         {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AltoFace size={20} />}
         {active && <span className="app-tab-name">{name}</span>}
@@ -366,7 +368,7 @@ function AppTabs() {
   });
   return (
     <ul
-      className="float-bar app-tabs"
+      className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none app-tabs"
       ref={reorder.gridRef}
       role="tablist"
       aria-label="Open apps"

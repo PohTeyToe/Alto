@@ -26,7 +26,7 @@ export function AppIcon({
     const letter = [...name.trim()][0]?.toUpperCase() ?? "?";
     return (
       <span
-        className="icon-tile monogram"
+        className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover monogram bg-[oklch(0.62_0.11_var(--hue))] text-white text-[length:calc(var(--icon,72px)_*_0.42)] font-book tracking-[-0.02em]"
         style={{ "--hue": keyHue(appKey) } as React.CSSProperties}
         aria-hidden
       >
@@ -35,7 +35,7 @@ export function AppIcon({
     );
   }
   return (
-    <span className={`icon-tile${small ? " small" : ""}`} aria-hidden>
+    <span className={`icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover${small ? " small [&_img]:w-1/2 [&_img]:h-1/2 [&_img]:object-contain [&_img]:[image-rendering:auto]" : ""}`} aria-hidden>
       <img
         src={icon}
         alt=""

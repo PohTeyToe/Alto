@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useArmed } from "./useArmed";
 import { answerInvite, invites, type Invite } from "../lib/cloud";
 import { dropLiveWorkersCache } from "../lib/backend";
+import { ghostButton } from "./Button";
 
 const AS = { editor: "an editor", viewer: "a viewer" } as const;
 
@@ -74,7 +75,7 @@ export function Invited({ account, onAccepted }: { account: unknown; onAccepted:
                 <button type="button" disabled={!armed || busy === key} onClick={() => armed && void answer(i, true)} aria-label={`Accept ${title}`}>
                   Accept
                 </button>
-                <button type="button" className="ghost" disabled={busy === key} onClick={() => void answer(i, false)} aria-label={`Decline ${title}`}>
+                <button type="button" className={ghostButton} disabled={busy === key} onClick={() => void answer(i, false)} aria-label={`Decline ${title}`}>
                   Decline
                 </button>
               </span>

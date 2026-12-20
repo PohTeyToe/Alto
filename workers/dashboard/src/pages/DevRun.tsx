@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon";
 import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunState } from "../lib/dev-run";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
+import { ghostButton } from "../components/Button";
 
 export function DevRun() {
   // The link's key leaves the address bar at once (history, a shared screen); the tab keeps it for a reload.
@@ -82,7 +83,7 @@ function DevBar({ state }: { state: DevRunState }) {
         {state.problem ? `${state.problem} The last good build runs.` : said}
       </span>
       {(state.status === "click" || state.again) && (
-        <button type="button" className="ghost" onClick={connect}>
+        <button type="button" className={ghostButton} onClick={connect}>
           {state.status === "click" && state.ask ? state.ask.button : "Connect again"}
         </button>
       )}

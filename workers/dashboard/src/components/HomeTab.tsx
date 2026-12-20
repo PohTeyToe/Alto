@@ -15,7 +15,7 @@ export function HomeTab() {
       trigger={
         <NavLink to="/" end className="home-tab" draggable={false} aria-label={`${PRODUCT_NAME} Home`}>
           <AltoFace size={20} />
-          <span className="bar-words">{PRODUCT_NAME}</span>
+          <span className="bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden">{PRODUCT_NAME}</span>
         </NavLink>
       }
     >

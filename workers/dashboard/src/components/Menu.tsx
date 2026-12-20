@@ -3,6 +3,19 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 
+/**
+ * A menu: the shell's popup panel. Menu places it (fixed, hidden until placed) and it rises from its button. A submenu
+ * (MenuSub) is narrower, and over the menu it opened from.
+ */
+const menuPanel = "menu [--menu-subtle:var(--ink-subtle)] flex flex-col flex-none p-1 rounded-lg bg-popover text-ink shadow-menu fixed left-0 top-0 invisible z-20 w-max min-w-[min(max(180px,var(--anchor-width,0px)),100vw_-_16px)] max-w-[calc(100vw_-_16px)] max-h-[calc(100dvh_-_16px)] overflow-y-auto data-menu-sub:z-31 data-menu-sub:min-w-[min(140px,100vw_-_16px)] data-menu-sub:max-w-[min(300px,100vw_-_16px)] data-placed:visible data-placed:[animation:menu-in_250ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:data-placed:[animation:none]!";
+/**
+ * One of its rows, a submenu's too: an icon or a picture, its title and what it does under it. A destructive one is the
+ * dark red, on the red's wash once it's the one picked.
+ */
+const menuItem = "menu-item aria-[haspopup=menu]:aria-expanded:bg-hover [&[aria-haspopup='menu']>svg:last-child]:ml-auto flex items-center gap-2 flex-none w-full h-auto min-h-7 py-0 px-2 border-none rounded-[calc(var(--radius-lg)_-_4px)] bg-transparent text-inherit text-ui leading-ui font-normal text-left [transition:background-color_150ms_ease-in-out] [&:has(.menu-description)]:min-h-11.5 [&:is(:hover,_:focus-visible):not(:disabled)]:outline-none [&:is(:hover,_:focus-visible):not(:disabled)]:bg-hover [&>svg]:inline-flex [&>svg]:flex-none [&>svg]:text-muted-foreground [&>svg:first-child]:text-ink-secondary [&.danger]:text-danger [&.danger:is(:hover,_:focus-visible):not(:disabled)]:bg-danger-soft disabled:opacity-100 disabled:text-(color:--menu-subtle) [&:is(.danger,_:disabled)>:is(svg,_.menu-media)]:text-inherit";
+const menuMedia = "menu-media inline-flex flex-none text-ink-secondary [&_.icon-tile]:[--icon:20px] [&_.icon-tile]:rounded-xs";
+const menuDescription = "menu-description overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground text-caption leading-caption";
+
 export interface MenuProps {
   label: string;
   width?: number | string;
@@ -34,7 +47,7 @@ export function Menu({ label, width, children, anchor, x = 0, y = 0, align = "st
   useLayoutEffect(() => {
     const el = ref.current!;
     const t = anchor?.getBoundingClientRect();
-    // At least as wide as the button it opens from (styles.css .menu).
+    // At least as wide as the button it opens from.
     if (t) el.style.setProperty("--anchor-width", `${t.width}px`);
     const m = el.getBoundingClientRect();
     const edge = t ? (align === "end" ? t.right : t.left) : x;
@@ -77,9 +90,10 @@ export function Menu({ label, width, children, anchor, x = 0, y = 0, align = "st
   };
 
   const menu = (
+    // A submenu is narrower, and over the menu it opened from.
     <div
       ref={ref}
-      className={`menu ${className}`.trim()}
+      className={`${menuPanel} ${className}`.trim()}
       style={{ width }}
       role="menu"
       tabIndex={-1}
@@ -131,7 +145,7 @@ export function MenuItem({
   return (
     <button
       type="button"
-      className={danger ? "menu-item danger" : "menu-item"}
+      className={danger ? `${menuItem} danger` : menuItem}
       role={checked === undefined ? "menuitem" : keepOpen ? "menuitemcheckbox" : "menuitemradio"}
       aria-checked={checked}
       disabled={disabled}
@@ -141,10 +155,10 @@ export function MenuItem({
         onClick?.();
       }}
     >
-      {media != null ? <span className="menu-media">{media}</span> : icon && <Icon name={icon} />}
-      <span className="menu-text">
-        <span className="menu-title">{children}</span>
-        {description != null && <span className="menu-description">{description}</span>}
+      {media != null ? <span className={menuMedia}>{media}</span> : icon && <Icon name={icon} />}
+      <span className="menu-text flex flex-col flex-1 min-w-0">
+        <span className="menu-title overflow-hidden text-ellipsis whitespace-nowrap">{children}</span>
+        {description != null && <span className={menuDescription}>{description}</span>}
       </span>
       {checked && <Icon name="tick-02" size={14} />}
     </button>
@@ -158,12 +172,13 @@ export function MenuItem({
 export function MenuChoices<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; icon: IconName }[]; onChange: (value: T) => void }) {
   const dismiss = useContext(DismissMenu);
   return (
-    <div className="menu-choices" role="group" aria-label={label}>
+    // A menu's row of choices across its top: a widget's sizes. The one in effect is filled.
+    <div className="menu-choices flex gap-0.5 p-0.5" role="group" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
-          className="menu-choice"
+          className="menu-choice flex-1 grid place-items-center h-8 border-none rounded-[calc(var(--radius-lg)_-_4px)] bg-transparent text-(color:--menu-subtle) [transition:background-color_150ms_ease-in-out] [&:is(:hover,_:focus-visible)]:outline-none [&:is(:hover,_:focus-visible)]:bg-hover aria-checked:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] aria-checked:text-kit-blue"
           role="menuitemradio"
           aria-checked={value === o.value}
           aria-label={o.label}
@@ -222,7 +237,7 @@ export function MenuSub({ label, icon, media, description, children }: { label: 
       <button
         ref={row}
         type="button"
-        className="menu-item"
+        className="menu-item aria-[haspopup=menu]:aria-expanded:bg-hover [&[aria-haspopup='menu']>svg:last-child]:ml-auto flex items-center gap-2 flex-none w-full h-auto min-h-7 py-0 px-2 border-none rounded-[calc(var(--radius-lg)_-_4px)] bg-transparent text-inherit text-ui leading-ui font-normal text-left [transition:background-color_150ms_ease-in-out] [&:has(.menu-description)]:min-h-11.5 [&:is(:hover,_:focus-visible):not(:disabled)]:outline-none [&:is(:hover,_:focus-visible):not(:disabled)]:bg-hover [&>svg]:inline-flex [&>svg]:flex-none [&>svg]:text-muted-foreground [&>svg:first-child]:text-ink-secondary disabled:opacity-100 disabled:text-(color:--menu-subtle) [&:is(.danger,_:disabled)>:is(svg,_.menu-media)]:text-inherit"
         role="menuitem"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -235,10 +250,10 @@ export function MenuSub({ label, icon, media, description, children }: { label: 
           setOpen(true);
         }}
       >
-        {media != null ? <span className="menu-media">{media}</span> : icon && <Icon name={icon} />}
-        <span className="menu-text">
-          <span className="menu-title">{label}</span>
-          {description != null && <span className="menu-description">{description}</span>}
+        {media != null ? <span className={menuMedia}>{media}</span> : icon && <Icon name={icon} />}
+        <span className="menu-text flex flex-col flex-1 min-w-0">
+          <span className="menu-title overflow-hidden text-ellipsis whitespace-nowrap">{label}</span>
+          {description != null && <span className={menuDescription}>{description}</span>}
         </span>
         <Icon name="arrow-right-01" size={14} />
       </button>
@@ -246,7 +261,7 @@ export function MenuSub({ label, icon, media, description, children }: { label: 
         createPortal(
           <div
             ref={sub}
-            className="menu"
+            className={menuPanel}
             data-menu-sub=""
             role="menu"
             tabIndex={-1}
@@ -279,9 +294,9 @@ export function MenuSub({ label, icon, media, description, children }: { label: 
 }
 
 export function MenuSeparator() {
-  return <div className="menu-separator" role="separator" />;
+  return <div className="menu-separator flex-none h-px my-1.5 mx-2 bg-line" role="separator" />;
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
-  return <div className="menu-label">{children}</div>;
+  return <div className="menu-label flex-none pt-1.5 px-2 pb-1 text-ui leading-ui text-(color:--menu-subtle)">{children}</div>;
 }

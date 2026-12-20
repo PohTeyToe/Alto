@@ -9,6 +9,7 @@ import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaul
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../lib/dbat";
+import { ghostButton } from "./Button";
 
 /**
  * A host's answer to Add account → Custom, read once at load (it's in the URL), as the page to go to next: the file's
@@ -104,11 +105,11 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         </div>
         <span className="account-row-actions">
           {!isDefault && (
-            <button type="button" className="ghost" onClick={() => void setDefaultHost(a.host)}>
+            <button type="button" className={ghostButton} onClick={() => void setDefaultHost(a.host)}>
               Make default
             </button>
           )}
-          <button type="button" className="ghost" onClick={() => (a.host === CLOUD ? signOut() : void removeHost(a.host))}>
+          <button type="button" className={ghostButton} onClick={() => (a.host === CLOUD ? signOut() : void removeHost(a.host))}>
             Sign out
           </button>
         </span>
@@ -120,7 +121,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
             <dt>Alto ID</dt>
             <dd>
               <code>{a.id}</code>
-              <button type="button" className="ghost" onClick={() => void navigator.clipboard.writeText(a.id!).then(() => setCopied(true))}>
+              <button type="button" className={ghostButton} onClick={() => void navigator.clipboard.writeText(a.id!).then(() => setCopied(true))}>
                 {copied ? "Copied" : "Copy"}
               </button>
             </dd>
@@ -168,7 +169,7 @@ function AgentSignIns({ host }: { host: string }) {
                   </p>
                 )}
               </div>
-              <button type="button" className="ghost" aria-label={`Revoke ${l.agent}`} onClick={() => void endHostLogin(host, l.id).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
+              <button type="button" className={ghostButton} aria-label={`Revoke ${l.agent}`} onClick={() => void endHostLogin(host, l.id).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
                 Revoke
               </button>
             </li>
@@ -208,7 +209,7 @@ function CloudAgents() {
                 {g.used && <> · last used {new Date(g.used).toLocaleString()}</>}
               </p>
             </div>
-            <button type="button" className="ghost" aria-label={`Revoke ${g.device ?? g.name}`} onClick={() => void endFileAgent(g).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
+            <button type="button" className={ghostButton} aria-label={`Revoke ${g.device ?? g.name}`} onClick={() => void endFileAgent(g).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
               Revoke
             </button>
           </li>
@@ -245,17 +246,17 @@ function HandleRow() {
         {editing ? (
           <form onSubmit={(e) => void save(e)}>
             <input name="handle" defaultValue={handle} aria-label="Handle" autoFocus maxLength={32} autoComplete="off" spellCheck={false} />
-            <button type="submit" className="ghost">
+            <button type="submit" className={ghostButton}>
               Save
             </button>
-            <button type="button" className="ghost" onClick={() => (setEditing(false), setError(""))}>
+            <button type="button" className={ghostButton} onClick={() => (setEditing(false), setError(""))}>
               Cancel
             </button>
           </form>
         ) : (
           <>
             <code>@{handle}</code>
-            <button type="button" className="ghost" onClick={() => setEditing(true)}>
+            <button type="button" className={ghostButton} onClick={() => setEditing(true)}>
               Change
             </button>
           </>
@@ -329,7 +330,7 @@ function AddAccount({
               </button>
             </li>
           </ul>
-          <button type="button" className="ghost" onClick={onCancel}>
+          <button type="button" className={ghostButton} onClick={onCancel}>
             Cancel
           </button>
         </>
@@ -351,7 +352,7 @@ function AddAccount({
           </label>
           <p className="settings-hint">The host's address, or your account on it (you@home.example.com). You'll sign in there and approve Alto.</p>
           <span className="add-account-actions">
-            <button type="button" className="ghost" onClick={() => (onError(undefined), setCustom(false))}>
+            <button type="button" className={ghostButton} onClick={() => (onError(undefined), setCustom(false))}>
               Back
             </button>
             <button disabled={busy || !address.trim()}>{busy ? "Checking…" : "Continue"}</button>

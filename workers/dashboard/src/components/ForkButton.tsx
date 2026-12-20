@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { InstalledApp } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { useForkFlow } from "./ForkFlow";
+import { ghostButton } from "./Button";
 
 /**
  * Fork, on a screen for an app that won't open (it can no longer open, it is too old, its publisher can't be reached):
@@ -37,7 +38,7 @@ export function ForkButton({ app }: { app: InstalledApp }) {
   return (
     <>
       {state.error && <p role="alert">{state.error}</p>}
-      <button type="button" className="ghost" data-fork disabled={state.busy} aria-busy={state.busy} onClick={fork}>
+      <button type="button" className={ghostButton} data-fork disabled={state.busy} aria-busy={state.busy} onClick={fork}>
         {state.busy ? `Forking ${app.name}…` : `Fork ${app.name}`}
       </button>
       {flow.dialog}

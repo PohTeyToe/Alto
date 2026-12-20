@@ -65,9 +65,14 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
   // Names on the actions' side, where the page's edge is on the other; beside a column of them, toward the page.
   const side = toward === "down" ? "left" : toward;
   return (
+    // The gooey plus: the design system's, with its sizes, times and curves. A plus whose actions split off it like
+    // droplets, 46px apiece. The blobs are the ink, run together by the filter; the buttons over them carry the
+    // glyphs. Mirrored: the shell's plus is at the right of the page, so they run to the left. One at the page's left
+    // (toward="right"): its actions run to the right, as the design system's own do. One in the header
+    // (toward="down"): its actions drop down under it, over the page, so none covers a bar beside it.
     <div
       ref={root}
-      className={`goo ${className}`.trim()}
+      className={`goo [--size:36px] [--step:-46px] relative flex-none w-[var(--size)] h-[var(--size)] [&_button]:absolute [&_button]:top-0 [&_button]:right-0 [&_button]:w-[var(--size)] [&_button]:h-[var(--size)] [&_button]:rounded-[50%] [&_button]:flex [&_button]:items-center [&_button]:justify-center [&_button]:p-0 [&_button]:border-0 [&_button]:[background:none] [&_button]:text-[var(--goo-glyph,var(--bg))] [&_button]:font-normal [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-2 motion-reduce:[&_svg]:[transition:none]! data-[toward=right]:[--step:46px] [&[data-toward='right']_:is(.goo-blob,_button)]:left-0 [&[data-toward='right']_:is(.goo-blob,_button)]:right-auto data-[toward=down]:[--step:46px] [&[data-toward='down'][data-open]_:is(.goo-blob:not(.goo-blob-main),_.goo-action)]:[transform:translateY(calc(var(--i)_*_var(--step)))] ${className}`.trim()}
       // With no plus to name them, the actions are a group by that name.
       role={held === undefined ? undefined : "group"}
       aria-label={held === undefined ? undefined : label}
@@ -75,7 +80,7 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
       data-toward={toward}
       style={{ "--n": actions.length } as CSSProperties}
     >
-      <svg className="goo-defs" width={0} height={0} aria-hidden focusable="false">
+      <svg className="goo-defs absolute" width={0} height={0} aria-hidden focusable="false">
         <defs>
           {/* Blurred, then cut off where it is mostly there: two droplets near each other run together. */}
           <filter id="goo-filter" x="-20%" y="-50%" width="140%" height="200%">
@@ -85,17 +90,17 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
           </filter>
         </defs>
       </svg>
-      <div className="goo-blobs" aria-hidden>
+      <div className="goo-blobs absolute top-0 right-0 w-[calc(var(--size)_-_var(--n)_*_var(--step))] h-[var(--size)] pointer-events-none [filter:url(#goo-filter)] [.goo[data-toward='right']_&]:left-0 [.goo[data-toward='right']_&]:right-auto [.goo[data-toward='right']_&]:w-[calc(var(--size)_+_var(--n)_*_var(--step))] [.goo[data-toward='down']_&]:w-[var(--size)] [.goo[data-toward='down']_&]:h-[calc(var(--size)_+_var(--n)_*_var(--step))]" aria-hidden>
         {actions.map((a, i) => (
-          <span key={a.label} className="goo-blob" style={nth(i)} />
+          <span key={a.label} className="goo-blob absolute top-0 right-0 w-[var(--size)] h-[var(--size)] rounded-[50%] bg-[var(--goo-ink,var(--solid))] [transform:scale(0.7)] [transition:transform_400ms_cubic-bezier(0.22,1,0.36,1)] [transition-delay:calc((var(--n)_-_var(--i))_*_40ms)] [.goo[data-open]_&]:[transform:translateX(calc(var(--i)_*_var(--step)))] [.goo[data-open]_&]:[transition-timing-function:cubic-bezier(0.34,1.36,0.64,1)] [.goo[data-open]_&]:[transition-delay:calc((var(--i)_-_1)_*_40ms)] motion-reduce:[transition:none]!" style={nth(i)} />
         ))}
-        <span className="goo-blob goo-blob-main" />
+        <span className="goo-blob absolute top-0 right-0 w-[var(--size)] h-[var(--size)] rounded-[50%] bg-[var(--goo-ink,var(--solid))] [.goo[data-open]_&:not(.goo-blob-main)]:[transform:translateX(calc(var(--i)_*_var(--step)))] [.goo[data-open]_&:not(.goo-blob-main)]:[transition-timing-function:cubic-bezier(0.34,1.36,0.64,1)] [.goo[data-open]_&:not(.goo-blob-main)]:[transition-delay:calc((var(--i)_-_1)_*_40ms)] motion-reduce:[transition:none]! goo-blob-main [transform:none] [transition:none]" />
       </div>
       {held === undefined && (
         <Tooltip
           side={side}
           trigger={
-            <button ref={plus} type="button" className="goo-toggle" aria-expanded={open} aria-label={label} onClick={() => (open || onOpen?.(), setOpen(!open))}>
+            <button ref={plus} type="button" className="goo-toggle z-1 [&>svg]:[transition:transform_250ms_cubic-bezier(0.22,1,0.36,1)] [.goo[data-open]_&>svg]:[transform:rotate(45deg)]" aria-expanded={open} aria-label={label} onClick={() => (open || onOpen?.(), setOpen(!open))}>
               {icon ? <IconSwap name={open ? "cancel-01" : icon} size={18} /> : <Icon name="add-01" size={18} />}
             </button>
           }
@@ -110,7 +115,7 @@ export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", class
           trigger={
             <button
               type="button"
-              className="goo-action"
+              className="goo-action opacity-0 [transform:scale(0.5)] pointer-events-none [transition:transform_400ms_cubic-bezier(0.22,1,0.36,1),opacity_150ms_ease-in-out] [transition-delay:calc((var(--n)_-_var(--i))_*_40ms)] [.goo[data-open]_&]:opacity-100 [.goo[data-open]_&]:[transform:translateX(calc(var(--i)_*_var(--step)))] [.goo[data-open]_&]:pointer-events-auto [.goo[data-open]_&]:[transition-timing-function:cubic-bezier(0.34,1.36,0.64,1),ease-in-out] [.goo[data-open]_&]:[transition-delay:calc((var(--i)_-_1)_*_40ms)] [&_svg]:[transition:transform_150ms_cubic-bezier(0.22,1,0.36,1)] [&:hover_svg]:[transform:scale(1.12)] motion-reduce:[transition:none]!"
               style={nth(i)}
               aria-label={a.label}
               tabIndex={open ? 0 : -1}
