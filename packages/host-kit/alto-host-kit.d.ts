@@ -378,7 +378,7 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   readonly origin: string;
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<LiveWorkerEntry[]>;
-  files(): Promise<HostFile[]>;
+  files(signal?: AbortSignal): Promise<HostFile[]>;
   /** The person's agents signed in to the host by device login, with what each may do and did. Kit 17. */
   logins(): Promise<HostLogin[]>;
   /** Ends one of them at once. Kit 17. */

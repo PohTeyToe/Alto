@@ -204,8 +204,7 @@ const FILES_WAIT_MS = 5_000;
  */
 export async function appsOnSavedHosts(): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const late = () => new Promise<never>((_, fail) => setTimeout(() => fail(new Error("The host didn't answer in time.")), FILES_WAIT_MS));
-  const listed = await Promise.all((await loadHosts()).hosts.map(async (h) => ({ id: h.id, files: await Promise.race([new LiveWorkerHostClient(h).files(), late()]) })));
+  const listed = await Promise.all((await loadHosts()).hosts.map(async (h) => ({ id: h.id, files: await new LiveWorkerHostClient(h).files(AbortSignal.timeout(FILES_WAIT_MS)) })));
   for (const { id, files } of listed) for (const f of files) if (!out.has(f.app.did)) out.set(f.app.did, id);
   return out;
 }

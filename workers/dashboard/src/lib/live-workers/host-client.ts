@@ -501,8 +501,9 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return out;
   }
 
-  async files(): Promise<HostFile[]> {
-    const res = await this.#send(undefined, "GET", "/files");
+  /** `signal`: gives up on the host (its fetch aborts). */
+  async files(signal?: AbortSignal): Promise<HostFile[]> {
+    const res = await this.#send(undefined, "GET", "/files", { signal });
     if (!res.ok) throw await errorOf(res);
     const out: HostFile[] = [];
     for (const e of ((await res.json()) as { files: HostFile[] }).files) {
