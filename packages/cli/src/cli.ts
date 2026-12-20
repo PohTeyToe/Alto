@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at bad14e9f21b068ff9059db987da3c43c6a60a287: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at d41952723ad6c109eb1974122b5a6d4920785c71: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -1006,7 +1006,8 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
   const unreached = told && new Set(told.unreached.map((u) => u.board));
   const ours = (prefix: string) => !unreached || unreached.has(prefix);
   const links = (info?.boards ?? []).filter((l) => ours(l.prefix));
-  const boards = !info ? [] : (info.boards.length ? here.filter((b) => links.some((l) => l.prefix === b.prefix && sameBoardUrl(b.entry.url, l.url))) : here).filter((b) => ours(b.prefix));
+  // A workspace that links no board told none itself: every board attached here, as before.
+  const boards = !info ? [] : info.boards.length ? here.filter((b) => links.some((l) => l.prefix === b.prefix && sameBoardUrl(b.entry.url, l.url))) : here;
   const results: ({ board: string; moved: Moved[] } | { board: string; error: string })[] = await Promise.all(
     boards.map((b) =>
       b.client.command<{ moved: Moved[] }>("dates.move", { name: dateName, until, ...days }).then(
@@ -1015,7 +1016,7 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
       ),
     ),
   );
-  if (!info && (!unreached || unreached.size)) results.push({ board: "Your workspace", error: "its boards couldn't be read" });
+  if (!info) results.push({ board: "Your workspace", error: "its boards couldn't be read" });
   for (const d of told?.done ?? []) results.push({ board: d.board, moved: d.moved });
   const pending = told?.pending ?? [];
   for (const l of links) if (here.some((b) => b.prefix === l.prefix && !sameBoardUrl(b.entry.url, l.url))) results.push({ board: l.prefix, error: "the board attached here with that prefix is another one" });
@@ -1472,10 +1473,12 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
   const board = boardFor({ ...(target && { key: target }), board: flag(args, "board") });
   let key = target && fullKey(target, board);
   const placed = entry.placement;
+  const title = key ? undefined : need(flag(args, "new") ?? (entry.text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 120), "a title");
+  // A task made for it (--new), here or by the workspace's inbox.place: taken back off if the copy is elsewhere.
+  let made: string | undefined;
   // Where the workspace reaches the board itself (its inbox.place, AUI-1140), it copies and posts; a board it can't
   // call (or no such tool), from here as before, on the task it made meanwhile if it made one.
   if (!placed) {
-    const title = key ? undefined : need(flag(args, "new") ?? (entry.text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 120), "a title");
     const done = await inbox.placeTool({ id: entry.id, ...(key ? { key } : { new: true as const, board: board.prefix, title }), ...(text !== undefined && { text }), url: board.entry.url });
     if (done && "task" in done) {
       print(io, args, { ok: true, entry: entry.id, board: done.board, task: done.task, copy: done.copy, ...(done.redacted && { redacted: true }), ...(done.kept && { kept: done.kept }) }, () =>
@@ -1483,16 +1486,14 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
       );
       return 0;
     }
-    if (done?.made) key = done.made;
+    if (done?.made) key = made = done.made;
   }
   if (placed && (!key || placed.task !== key || placed.board !== board.prefix)) throw new Usage(`${entry.id} is placed on ${placed.task} already.`);
   let kept = 0;
   if (!placed) {
-    let made: string | undefined;
     if (!key) {
-      const title = flag(args, "new") ?? (entry.text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 120);
       // The task keeps the message it began from (its copy there: Task.fromMessage, AUI-151), so that line offers the owner's answers.
-      const { value } = await board.client.command<Task>("create", { title: need(title, "a title"), phase: "in_progress", fromMessage: copyId(entry) });
+      const { value } = await board.client.command<Task>("create", { title: title!, phase: "in_progress", fromMessage: copyId(entry) });
       key = value.key;
       made = key;
     }
