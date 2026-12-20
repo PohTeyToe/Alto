@@ -154,7 +154,8 @@ export async function keepBundle(
   if (record.did !== did) throw new DeployError(`That bundle is ${record.did}, not ${did}, the app this request is for.`, "wrong-app", 422);
   if (!record.backend) throw new DeployError("That app has no LiveWorkers (alto.actors), so it has nothing to run here.", "no-backend", 422);
   await mkdir(join(o.dataDir, "builds"), { recursive: true });
-  if (!hasBundle) await writeAtomic(bundle, signed);
+  // A partial restore can leave a damaged .wbn. Replace it before the module makes the build runnable.
+  await writeAtomic(bundle, signed);
   if (!hasModule) await writeAtomic(module, code);
   if (kept) return kept;
   const row = { hash, did, record, kept: o.now };

@@ -55,7 +55,8 @@ Anything else is refused at `start`, before altod serves.
   belongs to a different build. Recovery restores files once, never per request: a download that recovers the bundle
   also writes back `<hash>.js`, and a bundle that failed the checks isn't read again for 10 minutes unless it
   changes. Until both files are present, requests to run the build get `bundle-unknown`
-  (409). The shell sends the build again to restore the missing files.
+  (409). The shell sends the build again. If the module is missing, altod saves the verified bundle
+  before restoring the module, even when a damaged `<hash>.wbn` is still on disk.
   A file whose own build lost its files moves to the build the shell
   runs, unless that build is older than the newest one the file already ran: then it answers `build-gone` (409) until
   a shell that runs the file's build sends it again, since older code never runs on data a newer build upgraded.
