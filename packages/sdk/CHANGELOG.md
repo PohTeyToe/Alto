@@ -8,6 +8,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.3 (unreleased)
 
+- New `alto.apis` entry `"file-fetch"`: in the Alto cloud, `env.alto.files.fetch(fileId, path, init)` lets a
+  LiveWorker call another file of its app as the person whose request it serves (README, "One file calling another").
+  The build adds the entry when a built LiveWorker calls it. `LiveWorkerInfo.features` lists `"file-fetch"` where a
+  file's host takes these calls.
 - `alto.share()` with no id is the file the frame runs. For one still on the device (nobody signed in, or no host has
   it yet) Alto's Share sheet opens all the same, says it can't be shared yet, and signed out offers to sign in.
 - The SDK's own sheets (Sign in to continue, an update to approve, an update that failed) are drawn as the kit's

@@ -12,6 +12,8 @@ import { refuseOldKey } from "./default-manifest.ts";
 
 /** env.alto.notify in a LiveWorker's code, as written or minified (`e.alto.notify(`). */
 const NOTIFY = /\balto\s*\.\s*notify\s*\(/;
+/** env.alto.files.fetch in a LiveWorker's code, as written or minified. alto.files on the page has no fetch (FILES_CALLS). */
+const FILE_FETCH = /\balto\s*\.\s*files\s*\.\s*fetch\s*\(/;
 
 /** Each API, the calls that use it, and how the build names them. */
 const USES: [Api, RegExp, string][] = [
@@ -26,6 +28,8 @@ const USES: [Api, RegExp, string][] = [
   ["sign-in", /\.\s*oauth\s*\(/, "liveWorker.oauth"],
   // A LiveWorker's notices, pushed once the person allows the app (the build reads its built module too: declare).
   ["notifications", NOTIFY, "env.alto.notify"],
+  // A LiveWorker's call to another file of its app (the build reads its built module too: declare).
+  ["file-fetch", FILE_FETCH, "env.alto.files.fetch"],
 ];
 
 /**
@@ -98,13 +102,19 @@ export class ApiUses {
       if (!existsSync(file)) this.found.set("ai", { call: "alto.server, whose module the build doesn't have to read", file: main });
       else if (SERVER_AI.test(readFileSync(file, "utf8"))) this.found.set("ai", { call: "a model call in the app's server", file: main.replace(/^\/+/, "") });
     }
-    // The app's LiveWorkers (alto.actors' main, in the built app), read whole as built: notify() there is "notifications".
-    if (!this.found.has("notifications") && alto.actors && typeof alto.actors === "object") {
+    // The app's LiveWorkers (alto.actors' main, in the built app), read whole as built: notify() there is
+    // "notifications", files.fetch() "file-fetch".
+    if (alto.actors && typeof alto.actors === "object") {
+      const inActors: [Api, RegExp, string][] = [
+        ["notifications", NOTIFY, "env.alto.notify in its LiveWorker"],
+        ["file-fetch", FILE_FETCH, "env.alto.files.fetch in its LiveWorker"],
+      ];
       for (const actor of Object.values(alto.actors as Record<string, { main?: unknown }>)) {
         const file = typeof actor?.main === "string" ? join(bundleDir, actor.main.replace(/^\/+/, "")) : undefined;
-        if (file && existsSync(file) && NOTIFY.test(readFileSync(file, "utf8"))) {
-          this.found.set("notifications", { call: "env.alto.notify in its LiveWorker", file: (actor.main as string).replace(/^\/+/, "") });
-          break;
+        if (!file || !existsSync(file)) continue;
+        const code = readFileSync(file, "utf8");
+        for (const [api, re, call] of inActors) {
+          if (!this.found.has(api) && re.test(code)) this.found.set(api, { call, file: (actor.main as string).replace(/^\/+/, "") });
         }
       }
     }

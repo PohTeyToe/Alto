@@ -842,6 +842,9 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   hostCall(name: unknown, payload: unknown, ticket: unknown) {
     return this.#runner().platformHostCall(name, payload, ticket);
   }
+  fileFetch(ticket: unknown, file: unknown, path: unknown, init: unknown) {
+    return this.#runner().platformFileFetch(ticket, file, path, init);
+  }
   signUrl(path: unknown, options: unknown) {
     return this.#runner().platformSignUrl(path, options);
   }
@@ -898,9 +901,10 @@ export interface Call {
   open?: true;
   /**
    * The highest role the call runs with (ROLE_CAP_HEADER): a file another app shows (alto.embedFile) is a viewer's,
-   * whatever the person's role. Only lowers: the app, _info and the shell all see the capped role.
+   * whatever the person's role; another file's call (from) runs at most at the role of the request it serves. Only
+   * lowers: the app, _info and the shell all see the capped role.
    */
-  cap?: "viewer";
+  cap?: Role;
   /**
    * A GET or HEAD at a signed URL (AppEntry #atAddress): no user, no token; the
    * signature the LiveWorker asked for lets it in. `exp` is its expiry (epoch seconds), when an event stream ends;

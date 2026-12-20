@@ -61,7 +61,7 @@ export interface Deployed {
    */
   connections?: { github?: { scopes: ("read" | "write")[] }; atproto?: { scopes: string[] }; custom?: true };
   /** alto.apis: the Alto APIs the build may use; absent means every API. */
-  apis?: ("ai" | "microphone" | "notifications" | "files" | "install" | "sign-in")[];
+  apis?: ("ai" | "microphone" | "notifications" | "files" | "install" | "sign-in" | "file-fetch")[];
   /** alto.roles: the OS roles the build can fill. */
   roles?: "ai-gateway"[];
   /** SHA-256 of the actor module, hex ("" without LiveWorkers). */

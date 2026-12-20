@@ -13,6 +13,7 @@ import { ROLE_HEADER, isPlatformHeader } from "../dashboard/src/lib/cloud-header
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import { addedHosts, hostsText } from "../dashboard/src/lib/swbn/network";
 import { instanceName, type InstanceTarget } from "./routing";
+import { declares, notDeclared } from "../dashboard/src/lib/swbn/manifest";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { capRole, type ClientKind, type Via as OAuthVia } from "./oauth";
@@ -23,7 +24,7 @@ import { Schedules } from "./schedules";
 import { storageNotice, storageNoticeKey, storageWarning } from "./storage-warning";
 import { appNoticeKey, noticeRecipient } from "./push";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
-import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer } from "./runner-reset";
+import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "./blobs";
@@ -61,6 +62,26 @@ function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
 
 /** The longest a request's env.alto.connections ticket lives, even while the request still runs (AppRunner #callerTicket). */
 const CALLER_TICKET_MS = 5 * 60_000;
+
+/** What a request runs as for env.alto's calls on the person's behalf (AppRunner #callerTicket). */
+interface CallerTicket {
+  user: string;
+  role: Role;
+  exp: number;
+  /** The file whose call this request is (Call.from): its own calls to other files go one deeper. */
+  from?: Call["from"];
+  /** It came with an agent's grant on this file (Call.agent): that reaches no other file. */
+  agent?: true;
+  /** Its env.alto.files.fetch calls: how many it made, how many run now, and who waits for one to end. */
+  calls: number;
+  running: number;
+  waiting: (() => void)[];
+}
+
+/** One request's env.alto.files.fetch calls: in all, at once (the rest wait), and how long each waits for its answer. */
+const FILE_CALLS = 64;
+const FILE_CALLS_AT_ONCE = 6;
+const FILE_CALL_MS = 30_000;
 
 /** What env.alto.webhookUrl() and signUrl() throw for a file its owner hasn't opened to the web (AppRunner #openWebGrant). */
 const NOT_OPEN =
@@ -275,13 +296,13 @@ export class AppRunner extends DurableObject<Env> {
   /** What the running facet called through env.alto, and when to restart it (workers/cloud/facet-budget.ts). */
   #budget: FacetBudget;
   /**
-   * env.alto.connections' link to the person a request runs for: a random ticket per request into the facet, for a
-   * build that declares alto.connections, kept here only until the facet answers (its headers; never past
+   * env.alto's link to the person a request runs for (connections, host.call, files.fetch): a random ticket per
+   * request into the facet, for a build that declares alto.connections or "file-fetch", kept here only until the facet answers (its headers; never past
    * CALLER_TICKET_MS): what a streamed body or a WebSocket's later messages do runs with no caller (no-caller).
    * The facet names the ticket, never a user, so app code can use a connection only as someone whose request is in
    * flight here (the app's code can read the ticket: it can replace the wrapper's methods). `role` is the request's: an agent's is the capped one #handle sends as x-alto-roles.
    */
-  #callerTickets = new Map<string, { user: string; role: Role; exp: number }>();
+  #callerTickets = new Map<string, CallerTicket>();
   /** Calls into the facet now running (#withFacet). */
   #busy = 0;
   /** The running build's onUpgrade while it runs, and that build: every call into the facet waits for it (#upgraded). */
@@ -544,7 +565,7 @@ export class AppRunner extends DurableObject<Env> {
       if (!body || typeof body.method !== "string") return fail("bad-rpc", "Send { method, args }.", 400);
       try {
         await this.#changesFirst();
-        const ticket = this.#callerTicket(user, roles[0]!);
+        const ticket = this.#callerTicket(user, roles[0]!, call);
         const result = await this.#withFacet((facet) =>
           facet.__altoRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user, roles, ...(via ? { via } : {}), ...(ticket ? { ticket } : {}) }),
         ).finally(() => ticket && this.#callerTickets.delete(ticket));
@@ -586,8 +607,8 @@ export class AppRunner extends DurableObject<Env> {
     // The OS role this call serves and the app it serves (Call.serving): env.alto.caller().serving.
     if (call.serving) headers.set("x-alto-serving", `${call.serving.role} ${call.serving.app}`);
     else headers.delete("x-alto-serving");
-    // env.alto.connections' ticket for this request (#callerTicket), for a build that declares alto.connections.
-    const ticket = this.#callerTicket(user, roles[0]!);
+    // env.alto's ticket for this request (#callerTicket), for a build that declares alto.connections or "file-fetch".
+    const ticket = this.#callerTicket(user, roles[0]!, call);
     if (ticket) headers.set("x-alto-ticket", ticket);
     else headers.delete("x-alto-ticket");
     // An agent's git push (AppEntry #asAgent) streams in up to the limit the build declares for git
@@ -782,6 +803,9 @@ export class AppRunner extends DurableObject<Env> {
       // Room for its blobs, and the most this host gives (Alto's prompt asks for more within it).
       storage: (await this.#blobs()).room(),
       running: running && { version: running.version, build: running.build, hash: running.bundleHash },
+      // What this file's host does that one from before didn't: "file-fetch", it takes and makes calls from other
+      // files of its app (env.alto.files.fetch).
+      features: ["file-fetch"],
       pending: pending && {
         version: pending.version,
         build: pending.build,
@@ -2243,15 +2267,118 @@ export class AppRunner extends DurableObject<Env> {
     return { owner: meta.owner, members: Object.keys(g.grants), roles: g.grants };
   }
 
-  /** A ticket for env.alto.connections in a request `user` makes as `role`, when the running build declares alto.connections. */
-  #callerTicket(user: string, role: Role): string | undefined {
+  /**
+   * A ticket for env.alto.connections, host.call and files.fetch in `call`, which `user` makes as `role`, when the
+   * running build declares alto.connections or "file-fetch" (or is Mint's).
+   */
+  #callerTicket(user: string, role: Role, call: Call): string | undefined {
     const running = this.#running();
-    if (!running?.connections && !(running && this.#isMint(running.did))) return undefined;
+    if (!running || !(running.connections || this.#isMint(running.did) || declares(running.apis, "file-fetch"))) return undefined;
     const now = Date.now();
     for (const [t, v] of this.#callerTickets) if (v.exp < now) this.#callerTickets.delete(t);
     const ticket = randomId(24);
-    this.#callerTickets.set(ticket, { user, role, exp: now + CALLER_TICKET_MS });
+    this.#callerTickets.set(ticket, {
+      user,
+      role,
+      exp: now + CALLER_TICKET_MS,
+      ...(call.from ? { from: call.from } : {}),
+      ...(call.agent ? { agent: true as const } : {}),
+      calls: 0,
+      running: 0,
+      waiting: [],
+    });
     return ticket;
+  }
+
+  /**
+   * env.alto.files.fetch(file, path, init): a call to the fetch() of `file`, another file of this app, as the person
+   * whose request holds `ticket` (#callerTicket), at most at that request's role (Call.cap). The target is named under
+   * this file's own app, so no other app's file is reached; its runner lets the person in as for their own call, and
+   * the call reaches only its fetch(), FILE_CALL_DEPTH deep at most and never back through a file (fromRefused).
+   * Answers the target's Response, its body streamed and its x-alto-* headers dropped, or { refused, message } when
+   * the call wasn't made or got no answer: "not-declared", "no-caller" (no ticket: a schedule, a webhook, the open web,
+   * or the request was answered), "agent-grant" (an agent's grant on this file reaches no other: refused in v1),
+   * "bad-request", "too-big", "too-many", "timeout", or "unserved": the target's runner is from before it took
+   * other files' calls (one deploy back, or after a revert), which it refuses as a client without a version.
+   */
+  async platformFileFetch(ticket: unknown, file: unknown, path: unknown, init: unknown): Promise<Response | { refused: string; message: string }> {
+    this.#budget.charge();
+    const refused = (code: string, message: string) => ({ refused: code, message });
+    const meta = this.#meta();
+    const running = this.#running();
+    if (!meta || !running || !declares(running.apis, "file-fetch")) return refused("not-declared", notDeclared("file-fetch"));
+    const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
+    if (!held || held.exp < Date.now()) {
+      return refused(
+        "no-caller",
+        "A file calls another only as the person whose request it is answering: a schedule, a webhook, the open web, a WebSocket's later messages and code still running after the answer have none.",
+      );
+    }
+    if (held.agent) return refused("agent-grant", "An agent's grant on one file reaches no other file.");
+    const ref = typeof file === "string" ? parseLiveWorkerId(file) : undefined;
+    if (!ref || ref.host !== "cloud") return refused("bad-request", 'files.fetch(fileId, path, init): fileId is a file of this app in the Alto cloud ("cloud-<Class>-<key>").');
+    const base = "https://alto-cloud.internal";
+    let url: URL | undefined;
+    try {
+      url = typeof path === "string" && path.startsWith("/") ? new URL(path, base) : undefined;
+    } catch {}
+    if (!url || url.origin !== base) return refused("bad-request", 'files.fetch(fileId, path, init): path is a path on the file, starting with "/".');
+    const i = (init ?? {}) as { method?: unknown; headers?: unknown; body?: unknown };
+    const body = i.body === null || i.body === undefined ? null : i.body instanceof ArrayBuffer ? i.body : undefined;
+    if (body === undefined) return refused("bad-request", "files.fetch(fileId, path, init): init.body is bytes or a string.");
+    if (body && body.byteLength > LIMITS.requestBytes) return refused("too-big", "A call to another file carries at most 1 MB.");
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(i.headers && typeof i.headers === "object" ? i.headers : {})) {
+      if (typeof v === "string" && !isPlatformHeader(k) && k.toLowerCase() !== "cookie") headers.set(k, v);
+    }
+    if (headers.get("upgrade") !== null) return refused("bad-request", "A call to another file takes no WebSocket.");
+    let request: () => Request;
+    const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path: url.pathname };
+    const call: Call = {
+      app: meta.app,
+      user: held.user,
+      target,
+      client: {},
+      cap: held.role,
+      from: { file: this.#id(meta), chain: held.from ? [...held.from.chain, held.from.file] : [], depth: (held.from?.depth ?? 0) + 1 },
+    };
+    headers.set("x-alto-call", JSON.stringify(call));
+    try {
+      const made = new Request(`${base}/v1/actor/${file}${url.pathname}${url.search}`, { method: typeof i.method === "string" ? i.method : "GET", headers, body, redirect: "manual" });
+      request = () => made.clone();
+    } catch (e) {
+      return refused("bad-request", `files.fetch(fileId, path, init): ${e instanceof Error ? e.message : "a request fetch() would refuse"}`);
+    }
+    if (held.calls >= FILE_CALLS) return refused("too-many", `One request makes at most ${FILE_CALLS} calls to other files.`);
+    held.calls++;
+    while (held.running >= FILE_CALLS_AT_ONCE) await new Promise<void>((go) => held.waiting.push(go));
+    held.running++;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const answer = toRunner(() => appRunner(this.ctx.exports, meta.app, target), request);
+      const res = await Promise.race([answer, new Promise<"timeout">((done) => (timer = setTimeout(() => done("timeout"), FILE_CALL_MS)))]);
+      if (res === "timeout") {
+        answer.then((late) => late.body?.cancel(), () => {}).catch(() => {});
+        log("file-call", { app: meta.app, refused: "timeout" });
+        return refused("timeout", `The file didn't answer in ${FILE_CALL_MS / 1000} s.`);
+      }
+      if (res.status === 400 && res.headers.get("content-type")?.startsWith("application/json")) {
+        const [mine, theirs] = res.body ? res.body.tee() : [null, null];
+        if (/"error":"client-version"/.test(await readTextStart(mine, 64))) {
+          await theirs?.cancel().catch(() => {});
+          log("file-call", { app: meta.app, refused: "unserved" });
+          return refused("unserved", "That file's host doesn't take calls from other files yet. Try again in a few minutes.");
+        }
+        log("file-call", { app: meta.app, status: res.status });
+        return withoutPlatformHeaders(new Response(theirs, res));
+      }
+      log("file-call", { app: meta.app, status: res.status });
+      return withoutPlatformHeaders(res);
+    } finally {
+      clearTimeout(timer);
+      held.running--;
+      held.waiting.shift()?.();
+    }
   }
 
   /**

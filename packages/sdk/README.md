@@ -191,6 +191,7 @@ and Alto asks the person nothing.
 | `"notifications"` | pushing the notices its LiveWorkers send with `env.alto.notify` to the person's devices, even with Alto closed (without it they stay in Alto's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.alto.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |
 | `"files"` | `alto.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |
 | `"install"` | `alto.install` | Alto's install prompt, as before |
+| `"file-fetch"` | `env.alto.files.fetch(fileId, path, init)` in a LiveWorker: a request to another file of the same app (its id, `"cloud-<Class>-<key>"`) as the person whose request it serves; the build adds it when a built LiveWorker calls it. See below | never: declared is enough |
 | `"sign-in"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: Alto asks first, naming the app and the file |
 
 What has a field of its own is declared there, as before: `alto.network`
@@ -208,6 +209,51 @@ each API the app's code calls (`alto()` reads every module the build reads,
 added. A manifest without the field gets one, so every build declares its
 APIs. A call the build can't see (through a package `withAlto` doesn't read,
 say) fails with `"not-declared"`: add the entry it names.
+
+### One file calling another
+
+In the Alto cloud, a LiveWorker answering a person's request can call another
+file of its app as that person. `env.alto.files.fetch(fileId, path, init)`
+takes `init` as `fetch` does and answers that file's `Response`, with the body
+streamed:
+
+```ts
+const res = await this.env.alto.files.fetch("cloud-Board-k3x9", "/dates/move", {
+  method: "POST",
+  headers: { "content-type": "application/json", "idempotency-key": key },
+  body: JSON.stringify({ from, to }),
+});
+```
+
+The other file's `fetch()` sees `env.alto.caller()` with `via: "file"` and
+`from: { file }`, the calling file's id. It lets the person in as it would
+for their own call, at most at the role of the request being served. When that
+file answers with a refusal, it comes back as its own JSON
+`{ error, message }`: `403 "not-member"`, `404 "no-actor"`, `403
+"file-fetch-only"` (only `fetch()`: never `/mcp`, a platform call or a
+WebSocket), `409 "file-depth"` (more than 3 calls deep), `409 "file-loop"`
+(back to a file the request already went through) and `409 "not-started"`
+(the file was never opened). The `Idempotency-Key` header goes through: a
+write cut off by a deploy answers 503, and is safe to send again with the
+same key.
+
+The call throws an error whose `code` says why Alto didn't send it, or why it
+got no answer:
+
+| Code | Why |
+| --- | --- |
+| `"not-declared"` | `alto.apis` doesn't list `"file-fetch"` |
+| `"no-caller"` | no person to call as: a schedule, a webhook, the open web, a WebSocket's later messages, or code still running after the request was answered |
+| `"agent-grant"` | the request came with an agent's grant on this one file, which reaches no other |
+| `"bad-request"` | not a cloud file's id, a path that doesn't start with `/`, or an `init` that `fetch` would refuse |
+| `"too-big"` | a body over 1 MB |
+| `"too-many"` | more than 64 calls in one request (6 run at once; the rest wait) |
+| `"timeout"` | no answer within 30 s (once it starts, the body streams as long as it takes) |
+| `"unserved"` | that file's host doesn't take such calls yet (a deploy is rolling out): try again later |
+
+`liveWorker.info().features` lists `"file-fetch"` where the file's host takes
+and makes these calls. `env.alto.files` is undefined on a host without them:
+for now, only the cloud has them.
 
 A Next.js app (16.2+) packs itself with the adapter in `@alto-os/sdk/next`:
 wrap next.config in `withAlto`, and `next build` writes the app as an Alto app in

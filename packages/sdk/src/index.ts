@@ -1143,6 +1143,11 @@ export interface LiveWorkerInfo {
    * host gives one file (alto.requestStorage asks for more, up to it). Null on a host that keeps no blobs.
    */
   storage?: { bytes: number; blobs: number; most: number } | null;
+  /**
+   * What its host does that one from before didn't: "file-fetch", it takes and makes calls between files of an app
+   * (env.alto.files.fetch). Absent on a host from before any.
+   */
+  features?: string[];
 }
 
 /** A person in a LiveWorker, to show: never an email. */

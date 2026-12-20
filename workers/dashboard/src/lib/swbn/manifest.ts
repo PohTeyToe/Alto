@@ -154,8 +154,9 @@ export interface ManifestInfo extends BootManifestInfo {
  *   "declared"  a capability the app has once it lists it, with no prompt, as alto.network, alto.actors,
  *               alto.server and alto.storage are: "sign-in" (liveWorker.oauth's signIn: the tab to the file's host's sign-in start,
  *               after Alto's question naming the app and the file), "files" (the Open and New dialogs, the app's own list of its
- *               files, the Files app's every-file calls) and "install" (handing Alto an app to install, which asks
- *               the person itself).
+ *               files, the Files app's every-file calls), "install" (handing Alto an app to install, which asks
+ *               the person itself) and "file-fetch" (env.alto.files.fetch: a LiveWorker calls another file of its
+ *               app as the person whose request it serves, workers/cloud/app-runner.ts platformFileFetch).
  *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (alto.LanguageModel, and the app's
  *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (alto.voice) and
  *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: Alto asks as the app
@@ -166,7 +167,7 @@ export interface ManifestInfo extends BootManifestInfo {
  * What every app has needs no entry: its own file (alto.liveFile, liveText), its title, errors, updates, restart,
  * Settings, external links and embeds.
  */
-export const APIS = { ai: "asked", microphone: "asked", notifications: "asked", files: "declared", install: "declared", "sign-in": "declared" } as const;
+export const APIS = { ai: "asked", microphone: "asked", notifications: "asked", files: "declared", install: "declared", "sign-in": "declared", "file-fetch": "declared" } as const;
 export type Api = keyof typeof APIS;
 
 /** alto.apis: the names it knows, once each; anything else is ignored (a newer Alto may know it). One that isn't a list declares none. */

@@ -640,8 +640,39 @@ function makeConnections(platform) {
   return { connections, github };
 }
 
+/** env.alto.files: this file's calls to other files of its app (AppRunner platformFileFetch). */
+function makeFiles(platform) {
+  return Object.freeze({
+    /**
+     * fetch(fileId, path, init): a request to the fetch() of another file of this app, as the person whose request
+     * this code serves, at most at that request's role: answers that file's Response, its body streamed. fileId is
+     * the file's LiveWorker id ("cloud-<Class>-<key>"), path its path ("/items?x=1"), init as fetch's (method,
+     * headers, body). Throws with a code when Alto doesn't send it or it got no answer: "not-declared" (alto.apis
+     * lacks "file-fetch"), "no-caller" (no person: a schedule, a webhook, the open web, a WebSocket's later messages,
+     * or after the request was answered), "agent-grant" (an agent's grant on one file can't call others),
+     * "bad-request", "too-big" (a body over 1 MB), "too-many" (64 calls in one request), "timeout" (no answer in
+     * 30 s) and "unserved" (the file's host doesn't take such calls yet: try again later).
+     */
+    async fetch(file, path, init) {
+      const i = init ?? {};
+      let request;
+      try {
+        request = new Request("https://file.invalid/", { method: i.method ?? "GET", headers: i.headers, body: i.body ?? null });
+      } catch (e) {
+        throw codedError("bad-request", "files.fetch(fileId, path, init): " + (e instanceof Error ? e.message : "an init fetch() would refuse"));
+      }
+      const headers = {};
+      for (const [k, v] of request.headers) headers[k] = v;
+      const body = request.body === null ? null : await request.arrayBuffer();
+      const r = await platform().fileFetch(current()?.ticket ?? null, String(file), String(path), { method: request.method, headers, body });
+      if (!(r instanceof Response)) throw codedError(r.refused, r.message);
+      return r;
+    },
+  });
+}
+
 // Every platform call RUNTIME makes, p.<name>, is in packages/host-kit/box-wire.ts PLATFORM_CALLS, or a boxed LiveWorker
-// never gets it.
+// never gets it. fileFetch isn't: its answer is a Response, which a box's JSON can't carry, so env.alto.files is the cloud's alone.
 function makeAlto(state) {
   const platform = () => {
     if (!state.platform) throw new Error("env.alto is ready once the first request arrives, not in the constructor.");
@@ -692,6 +723,7 @@ function makeAlto(state) {
     },
   });
   const { connections, github } = makeConnections(platform);
+  const files = makeFiles(platform);
   return Object.freeze({
     /**
      * { app, user, roles }: the app's DID, the verified user this code acts
@@ -885,6 +917,20 @@ function makeAlto(state) {
     get github() {
       const p = platform();
       return typeof p.connections === "function" ? github : undefined;
+    },
+    /**
+     * Other files of this app, as the person this request runs for: fetch(fileId, path, init) reaches that file's
+     * fetch() and answers its Response (an app that lists "file-fetch" in alto.apis). The file sees
+     * caller().via "file" and caller().from.file, this file's id; it lets the person in as for their own call (not a
+     * member there: its 403 "not-member"), at most at the role this request has. A call reaches only fetch(): never
+     * the platform's calls, /mcp or a WebSocket ("file-fetch-only"). At most 3 files deep ("file-depth") and never back
+     * to a file the request passed through ("file-loop"), both answered as 409 by that file. 6 calls of one request run
+     * at once (the rest wait), 64 in all; an Idempotency-Key header goes through, for sending a write again after a
+     * 503. Undefined on a host without it (only the cloud has it).
+     */
+    get files() {
+      const p = platform();
+      return typeof p.fileFetch === "function" ? files : undefined;
     },
     /**
      * A public URL that delivers a POST to this LiveWorker's onWebhook(request): for services that can only call a
