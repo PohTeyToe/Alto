@@ -30,7 +30,7 @@ export interface Trace {
   logs(): TraceLog[];
   /** A chunk of a file (the tailer's POST): see ingest.ts for the answers. */
   accept(path: string, offset: number, bytes: Uint8Array, options?: { digest?: string; complete?: boolean; restart?: boolean }): Answer;
-  /** What the host holds of a file: where the tailer sends from. */
+  /** The next byte the tailer should send, including during a replay. */
   acked(path: string): number;
   /** The whole document over the folds as they are (the converter's convert's for the same bytes, without "interrupted"). */
   document(): TrajectoryDocument;
@@ -102,7 +102,7 @@ export function createTrace(session: string, kind: Kind = kinds["claude-code"]):
       }
       return { status: 200, acked: whole.size };
     },
-    acked: (path) => logs.get(path)?.ingest.size ?? wholes.get(path)?.size ?? 0,
+    acked: (path) => logs.get(path)?.ingest.acked ?? wholes.get(path)?.size ?? 0,
     document() {
       const all = [...logs.values()].sort((a, b) => Number(!!a.sub) - Number(!!b.sub));
       const main = all.find((l) => !l.sub)?.ingest.fold;

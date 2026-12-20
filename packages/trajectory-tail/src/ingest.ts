@@ -22,6 +22,8 @@ export type Answer = { status: 200; acked: number } | { status: 409; expected: n
 
 export interface LogIngest {
   readonly size: number;
+  /** The next byte to send. During replay this trails the held size. */
+  readonly acked: number;
   readonly lines: number;
   /** `restart`: the file was replaced or cut short, and this is its new start (offset 0). */
   accept(offset: number, bytes: Uint8Array, digest?: string, restart?: boolean): Answer;
@@ -31,8 +33,8 @@ const NL = 0x0a;
 // Bytes kept past a call are copied (new Uint8Array(view)): a chunk may be a view of the sender's buffer, which it reuses.
 const decoder = new TextDecoder();
 
-/** A log's ingest into a fold: `fold()` makes the fold, again for a new generation of the file, which `onReset` hears of. */
-export function logIngest(fold: () => LogFold, onReset: (fold: LogFold) => void): LogIngest & { readonly fold: LogFold } {
+/** `onRebuild` reports a new generation or a replay that finishes without appending bytes. */
+export function logIngest(fold: () => LogFold, onRebuild: (fold: LogFold) => void): LogIngest & { readonly fold: LogFold } {
   let current = fold();
   let size = 0;
   let lines = 0;
@@ -46,7 +48,8 @@ export function logIngest(fold: () => LogFold, onReset: (fold: LogFold) => void)
     size = lines = 0;
     last = new Uint8Array(0);
     carry = new Uint8Array(0);
-    onReset(current);
+    replay = undefined;
+    onRebuild(current);
   };
   const keepLast = (bytes: Uint8Array) => {
     if (bytes.length >= PREFIX) last = new Uint8Array(bytes.subarray(bytes.length - PREFIX));
@@ -76,6 +79,9 @@ export function logIngest(fold: () => LogFold, onReset: (fold: LogFold) => void)
     get size() {
       return size;
     },
+    get acked() {
+      return replay?.at ?? size;
+    },
     get lines() {
       return lines;
     },
@@ -83,10 +89,7 @@ export function logIngest(fold: () => LogFold, onReset: (fold: LogFold) => void)
       return current;
     },
     accept(offset, bytes, digest, restart) {
-      if (restart && offset === 0 && size > 0) {
-        reset();
-        replay = undefined;
-      }
+      if (restart && offset === 0 && size > 0) reset();
       if (replay) {
         if (offset !== replay.at) return { status: 409, expected: replay.at, reason: "replay" };
         const upTo = Math.min(bytes.length, replay.end - replay.at);
@@ -105,8 +108,9 @@ export function logIngest(fold: () => LogFold, onReset: (fold: LogFold) => void)
         replay.at += upTo;
         if (replay.at < replay.end) return { status: 200, acked: replay.at };
         replay = undefined;
-        if (upTo === bytes.length) return { status: 200, acked: size };
-        return ingest.accept(size, bytes.subarray(upTo));
+        if (upTo < bytes.length) return ingest.accept(size, bytes.subarray(upTo));
+        onRebuild(current);
+        return { status: 200, acked: size };
       }
       if (offset > size) return { status: 409, expected: size };
       if (offset + bytes.length <= size) return { status: 200, acked: size };
