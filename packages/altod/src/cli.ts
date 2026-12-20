@@ -103,7 +103,7 @@ async function main(argv: string[]): Promise<number> {
     console.log(USAGE);
     return command ? 0 : 2;
   }
-  // Resolving the default data folder can move a host and change its database's journal mode.
+  // Unknown commands are refused before any host data is looked at.
   const deviceCommand = command === "devices" || command === "revoke";
   const passwordCommand = command === "init" || command === "passwd";
   if (!deviceCommand && !passwordCommand && command !== "start")
