@@ -68,12 +68,6 @@ export function storePath(dataDir: string): string {
 }
 const OLD_DB = "apposd.sqlite";
 
-function openExisting(path: string, timeout = 0) {
-  const at = pathToFileURL(path);
-  at.searchParams.set("mode", "rw");
-  return new DatabaseSync(at, { timeout });
-}
-
 /**
  * The checks before altod opens the database at `path`: its folder is one this account owns with mode 0700, and the
  * file, if there, a regular one with no symbolic or hard links. Throws why not (`ifMissing` for a missing folder or file).
@@ -113,15 +107,18 @@ export function openStore(path: string, ifMissing?: Error) {
   }
   let db: DatabaseSync;
   try {
-    if (ifMissing) db = openExisting(path);
-    // Two init commands can reach the schema or the owner insert together. Let SQLite serialize their writes.
-    else db = basename(path) === OLD_DB ? openExisting(path, 1_000) : new DatabaseSync(pathToFileURL(path), { timeout: 1_000 });
+    const at = pathToFileURL(path);
+    if (ifMissing || basename(path) === OLD_DB) at.searchParams.set("mode", "rw");
+    db = new DatabaseSync(at, { timeout: 1_000 });
   } catch (e) {
     if (ifMissing && !existsSync(path)) throw ifMissing;
     throw e;
   }
   try {
-    return initializeStore(db, !ifMissing);
+    const store = initializeStore(db);
+    // Only init needs to wait after setup, when two commands race to insert the owner.
+    if (ifMissing) db.exec("PRAGMA busy_timeout = 0");
+    return store;
   } catch (e) {
     try {
       db.close();
@@ -132,13 +129,13 @@ export function openStore(path: string, ifMissing?: Error) {
   }
 }
 
-function initializeStore(db: DatabaseSync, retryBusy: boolean) {
+function initializeStore(db: DatabaseSync) {
   try {
     db.exec("PRAGMA journal_mode = WAL");
   } catch (e) {
     // Switching to WAL can fail without waiting if both initializers hold read locks. Wait for the
     // other writer with BEGIN IMMEDIATE, then retry the switch outside the transaction.
-    if (!retryBusy || (e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
+    if ((e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
     db.exec("BEGIN IMMEDIATE; COMMIT; PRAGMA journal_mode = WAL");
   }
   db.exec(`
