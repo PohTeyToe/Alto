@@ -74,7 +74,11 @@ export function tail(options: TailerOptions): { close(): void } {
     const res = await limited(() => fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`, { method: "POST", body, headers: { authorization: `Bearer ${options.token}`, offset: String(offset), ...headers } }));
     const answer = (await res.json()) as { acked?: number; expected?: number };
     if (res.status === 200) return answer.acked!;
-    if (res.status === 409) return answer.expected!;
+    if (res.status === 409) {
+      // A conflict at EOF does not acknowledge Complete, even for an empty file.
+      if (headers.complete && answer.expected === offset + body.byteLength) throw new Error("host rejected file completion");
+      return answer.expected!;
+    }
     throw new Error(`host answered ${res.status} for a chunk`);
   };
 
@@ -138,11 +142,19 @@ export function tail(options: TailerOptions): { close(): void } {
     } finally {
       closeSync(fd);
     }
-    for (let at = 0; at < bytes.length || at === 0; ) {
+    if (bytes.length !== size) throw new Error("file shrank while reading");
+    let retried = false;
+    for (let at = 0; ; ) {
       const part = bytes.subarray(at, at + CHUNK_MAX);
-      const last = at + part.length >= bytes.length;
-      at = await post(path, at, part, last ? { complete: "1" } : {});
-      if (last) break;
+      const last = at + part.length === size;
+      const next = await post(path, at, part, last ? { complete: "1" } : {});
+      if (last && next === size) break;
+      if (!Number.isSafeInteger(next) || next < 0 || next >= size) throw new Error("host returned an invalid file offset");
+      if (next <= at) {
+        if (retried) throw new Error("host repeatedly requested a resend");
+        retried = true;
+      }
+      at = next;
     }
     s.sent = size;
   };
