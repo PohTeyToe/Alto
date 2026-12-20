@@ -1,7 +1,8 @@
 // Agents (/agents, /agents/<id>): the person's agent sessions (workers/cloud/agent-session.ts). A session is one
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
-// agent's tools and events. Nothing runs an agent here.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+// agent's tools and events. Or a session whose agent runs on one of their Agentbase hosts (workers/cloud/agentbase.ts):
+// the hosts strip shows each, and its page shows the agent's log live (AgentTranscript).
+import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
@@ -24,6 +25,11 @@ import {
   LOG_PAGE,
   setAgentsOpen,
   setSwitches,
+  listHosts,
+  removeHost,
+  startOnHost,
+  type AgentbaseHostView,
+  type HostSessionView,
   type SessionCall,
   type SessionFile,
   disconnectAgent,
@@ -42,6 +48,30 @@ const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "shor
 const ROLE: Record<string, string> = { owner: "Can edit", editor: "Can edit", viewer: "Can view" };
 /** A session's page: `?on=<host>` for one on a host. */
 const sessionPath = (s: { id: string; where: Where }) => `/agents/${s.id}${s.where ? `?on=${encodeURIComponent(s.where)}` : ""}`;
+
+const AgentTranscript = lazy(() => import("../components/AgentTranscript"));
+
+/** What the Agents page calls a session's agent state on a host. */
+const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Starting", working: "Running", stopped: "Stopped", ended: "Ended", error: "Couldn't start" };
+const PROVIDER: Record<string, string> = { claude: "Claude Code" };
+
+/** The person's Agentbase hosts, read again every HOSTS_MS; undefined until the first answer. */
+const HOSTS_MS = 10_000;
+function useAgentbaseHosts(): [AgentbaseHostView[] | undefined, () => void] {
+  const [hosts, setHosts] = useState<AgentbaseHostView[]>();
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let dead = false;
+    const load = () => void listHosts().then((h) => !dead && setHosts(h), () => !dead && setHosts((h) => h ?? []));
+    load();
+    const t = setInterval(load, HOSTS_MS);
+    return () => ((dead = true), clearInterval(t));
+  }, [tick]);
+  return [hosts, () => setTick((t) => t + 1)];
+}
+
+/** Where each session on a host runs, by the session's id. */
+const placements = (hosts: AgentbaseHostView[] | undefined) => new Map((hosts ?? []).flatMap((h) => h.sessions.map((s) => [s.id, { host: h, session: s }] as const)));
 
 /** The hosts connected here that run agent sessions (saved-hosts.ts sessionHosts), again when they change. */
 function useSessionHosts(): string[] | undefined {
@@ -95,6 +125,8 @@ function SessionList() {
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   const hosts = useSessionHosts();
+  const [agentbase, reloadHosts] = useAgentbaseHosts();
+  const placed = placements(agentbase);
   useEffect(() => {
     if (!hosts) return;
     let dead = false;
@@ -149,19 +181,111 @@ function SessionList() {
         </form>
       </AgentsHead>
       {error && <p className="agents-error" role="alert">{error}</p>}
+      <HostsStrip hosts={agentbase} onRemoved={reloadHosts} onError={setError} />
+      {agentbase?.some((h) => h.online) && <StartOnHost hosts={agentbase.filter((h) => h.online)} />}
       {sessions && !sessions.length && <p className="agents-page-empty">No sessions yet.</p>}
-      {live.length > 0 && <SessionRows sessions={live} />}
+      {live.length > 0 && <SessionRows sessions={live} placed={placed} />}
       {ended.length > 0 && (
         <>
           <h2 className="agents-section">Ended</h2>
-          <SessionRows sessions={ended} />
+          <SessionRows sessions={ended} placed={placed} />
         </>
       )}
     </>
   );
 }
 
-function SessionRows({ sessions }: { sessions: PlacedSession[] }) {
+/**
+ * The person's Agentbase hosts: each one's name, whether it is online, its Claude Code and how many of its agents run.
+ * A machine becomes one with `agentbase login`, and stays online while `agentbase daemon` runs there.
+ */
+function HostsStrip({ hosts, onRemoved, onError }: { hosts: AgentbaseHostView[] | undefined; onRemoved: () => void; onError: (message: string) => void }) {
+  if (!hosts) return null;
+  return (
+    <section className="agents-hosts" aria-labelledby="hosts">
+      <h2 id="hosts" className="agents-section">
+        Hosts
+      </h2>
+      {hosts.length === 0 && (
+        <p className="agents-empty">
+          No hosts yet. A host is a machine of yours that runs agents for your sessions: on it, run <code>agentbase login</code>, then <code>agentbase daemon</code>.
+        </p>
+      )}
+      <ul className="agents-host-list">
+        {hosts.map((h) => {
+          const claude = h.hello?.providers?.find((p) => p.kind === "claude");
+          const running = h.sessions.filter((s) => s.state === "working" || s.state === "starting").length;
+          return (
+            <li key={h.id} className="agents-host">
+              <span className={h.online ? "agents-dot on" : "agents-dot"} aria-label={h.online ? "Online" : "Offline"} />
+              <span className="agents-host-name">{h.name}</span>
+              <span className="agents-row-meta">
+                {h.online ? "Online" : h.lastSeen ? `Offline since ${when(h.lastSeen)}` : "Offline"}
+                {claude ? ` · Claude Code ${claude.installed ? (claude.version ?? "") : "not installed"}` : ""}
+                {running ? ` · ${running} running` : ""}
+              </span>
+              <button
+                className="ghost agents-item-action"
+                onClick={() => {
+                  if (confirm(`Remove ${h.name} from your hosts? Its daemon stops connecting; agents running there keep running until stopped there.`))
+                    void removeHost(h.id).then(onRemoved, (e: Error) => onError(e.message));
+                }}
+              >
+                Remove
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Starts Claude Code on one of the person's online hosts, in a folder of its own there, with a first message. */
+function StartOnHost({ hosts }: { hosts: AgentbaseHostView[] }) {
+  const [host, setHost] = useState(hosts[0]!.id);
+  const [prompt, setPrompt] = useState("");
+  const [folder, setFolder] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const navigate = useNavigate();
+  const chosen = hosts.find((h) => h.id === host) ?? hosts[0]!;
+  const start = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    try {
+      const s = await startOnHost({ host: chosen.id, prompt, ...(folder.trim() ? { folder: folder.trim() } : {}) });
+      navigate(`/agents/${s.id}`);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="agents-start" onSubmit={start}>
+      <textarea aria-label="First message" placeholder="What should the agent do?" value={prompt} required rows={3} onChange={(e) => setPrompt(e.target.value)} />
+      <div className="agents-new">
+        {hosts.length > 1 && (
+          <select aria-label="Host" value={chosen.id} onChange={(e) => setHost(e.target.value)}>
+            {hosts.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <input aria-label="Folder" placeholder={`Folder (a new one in ${chosen.hello?.folders?.[0] ?? "the host's folder"})`} value={folder} onChange={(e) => setFolder(e.target.value)} />
+        <Button icon="add-01" type="submit" disabled={busy || !prompt.trim()}>
+          {hosts.length > 1 ? "Start Claude Code" : `Start Claude Code on ${chosen.name}`}
+        </Button>
+      </div>
+      {error && <p className="agents-error" role="alert">{error}</p>}
+    </form>
+  );
+}
+
+function SessionRows({ sessions, placed }: { sessions: PlacedSession[]; placed: ReturnType<typeof placements> }) {
   return (
     <ul className="agents-list">
       {sessions.map((s) => (
@@ -171,6 +295,7 @@ function SessionRows({ sessions }: { sessions: PlacedSession[] }) {
             <span className="agents-row-meta">
               {s.ended !== undefined ? `Ended ${when(s.ended)}` : `Started ${when(s.at)}`} · {s.files.length} {s.where ? (s.files.length === 1 ? "connection" : "connections") : s.files.length === 1 ? "file" : "files"}
               {s.where ? ` · on ${s.where}` : ""}
+              {placed.has(s.id) ? ` · ${PROVIDER[placed.get(s.id)!.session.provider] ?? placed.get(s.id)!.session.provider} on ${placed.get(s.id)!.host.name}: ${AGENT_STATE[placed.get(s.id)!.session.state]}` : ""}
             </span>
             <span className="agents-dots" aria-label={`${s.agents.filter((a) => a.connected).length} of ${s.agents.length} agents connected`}>
               {s.agents.map((a) => (
@@ -206,6 +331,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     void f().then(setS, (e: Error) => setFileError(e.message));
   };
   const navigate = useNavigate();
+  const [agentbase] = useAgentbaseHosts();
+  const onHost = where ? undefined : placements(agentbase).get(id);
   useEffect(() => {
     let dead = false;
     // The session (with its log's count) and, while the log is open, its rows refresh together.
@@ -249,7 +376,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     ? `Ended ${when(s.ended!)}. Start a new session to connect again.`
     : `${connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started ${when(s.at)}${where ? ` · on ${where}` : ""}`;
   const end = () => {
-    if (confirm(`End "${s.name}"? Every agent is disconnected and every file closed. This can't be undone.`)) void act(async () => (await endSession(where, id), navigate("/agents")));
+    if (confirm(`End "${s.name}"? Every agent is disconnected and every file closed${onHost ? `, and its agent on ${onHost.host.name} stops` : ""}. This can't be undone.`)) void act(async () => (await endSession(where, id), navigate("/agents")));
   };
   return (
     <>
@@ -301,6 +428,20 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         </p>
       </AgentsHead>
       {error && <p className="agents-error" role="alert">{error}</p>}
+      {onHost && (
+        <section className="agents-block" aria-labelledby="agent">
+          <h2 id="agent">Agent</h2>
+          <p className="agents-status">
+            <span className={onHost.session.state === "working" ? "agents-dot on" : onHost.session.state === "error" ? "agents-dot agents-dot-bad" : "agents-dot"} aria-hidden />
+            {`${PROVIDER[onHost.session.provider] ?? onHost.session.provider} on ${onHost.host.name}${onHost.host.online ? "" : " (offline)"}: ${AGENT_STATE[onHost.session.state]}`}
+            {onHost.session.folder ? ` · ${onHost.session.folder}` : ""}
+          </p>
+          {onHost.session.error && <p className="agents-error">{onHost.session.error}</p>}
+          <Suspense fallback={<p className="agents-empty">Loading…</p>}>
+            <AgentTranscript id={id} />
+          </Suspense>
+        </section>
+      )}
       {!ended && (
         <section className="agents-block" aria-labelledby="connect">
           <h2 id="connect">Connect</h2>

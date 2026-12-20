@@ -41,6 +41,7 @@ import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKe
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
 import { fail, json } from "./answers";
 import { agentsRoute } from "./agent-sessions-routes";
+import { agentbaseHostRoute, registerHost } from "./agentbase";
 import { SESSION_APP } from "./agent-sessions";
 import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidErrorCode, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import type { AppStore } from "./app-store";
@@ -1042,6 +1043,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // file; it goes to that file's backend, which redeems it, only for the file's owner signed in here.
     const dbcr = request.method === "GET" ? dbcrRoute(path) : undefined;
     if (dbcr) return this.#dbcr(request, dbcr.app, dbcr.route);
+    // An Agentbase host's own calls (agentbase.ts): its token is the credential, no person's sign-in.
+    const host = await agentbaseHostRoute(request, path, this.ctx.exports);
+    if (host) return host;
     const person = await this.#person(request);
     const user = person?.sub;
     if (path === "/me" && request.method === "GET") {
@@ -1179,6 +1183,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const as = new URL(request.url).searchParams.get("as");
     if (as !== null && as !== user) return fail("other-user", "Someone else is signed in here now. This change waits for its own account.", 409);
     // Agent sessions (agent-session.ts): the Agents page's, or alto session on the CLI's device login.
+    // agentbase login: this person's machine becomes one of their Agentbase hosts (agentbase.ts), on their device login.
+    if (path === "/cli/agentbase/hosts" && request.method === "POST") return registerHost(user, this.ctx.exports, (await jsonBody(request)) as { name?: unknown; platform?: unknown } | null);
     if (path === "/agents" || path.startsWith("/agents/") || path === "/cli/agents" || path.startsWith("/cli/agents/")) {
       return agentsRoute(request, path.startsWith("/cli/") ? path.slice(4) : path, user, path.startsWith("/cli/"), { origin: shellOrigins(this.env)[0] ?? "", exports: this.ctx.exports });
     }

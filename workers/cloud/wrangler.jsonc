@@ -27,7 +27,9 @@
     { "tag": "v13", "new_sqlite_classes": ["DbatStore"] },
     { "tag": "v14", "new_sqlite_classes": ["AgentSession"] },
     // Apps moving to another DID (did-moves.ts, AUI-1063).
-    { "tag": "v15", "new_sqlite_classes": ["DidMoves"] }
+    { "tag": "v15", "new_sqlite_classes": ["DidMoves"] },
+    // Agentbase hosts and their sessions' logs (agentbase.ts, AUI-1156).
+    { "tag": "v16", "new_sqlite_classes": ["AgentbaseHost", "AgentTrace"] }
   ],
   "worker_loaders": [{ "binding": "LOADER" }],
   // Blob storage for actors (env.alto.blobs, workers/cloud/blobs.ts): each actor's files under a prefix of its own.

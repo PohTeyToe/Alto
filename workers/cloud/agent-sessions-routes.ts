@@ -13,6 +13,12 @@
 //   GET    /agents/<id>/log[?before=|?after=]           the call log, newest first (only theirs: arguments may be private)
 //   DELETE /agents/<id>/agents/<grant>      Disconnect: revokes one agent's grant
 //   POST   /cli/agents/<id>/grant { device? }  the CLI only: a grant for appos-cli and its refresh token
+// and for sessions on the person's Agentbase hosts (agentbase.ts):
+//   GET    /agents/hosts                    { hosts: [view] }  their hosts, each online or not, with its sessions
+//   DELETE /agents/hosts/<id>               removes one (its daemon stops dialing)
+//   POST   /agents { host, provider?, folder?, prompt?, name? }   a new session whose agent the host starts (online only)
+//   GET    /agents/<id>/trace?after=<seq>   { rows, more }: its agent's log, the chunks after `after`, to fold here
+//   POST   /agents/<id>/end                 also stops its agent on its host
 import { appStore, storageDid } from "./did-alias";
 import { randomId } from "./b64";
 import { fail, json } from "./answers";
@@ -22,6 +28,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath } from "./agent-sessions";
+import { HOST_ID, hostStartOf, hostViews, removeHost } from "./agentbase";
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 
@@ -32,21 +39,47 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   const { exports, origin } = deps;
   const ws = exports.Workspace.getByName(user);
   const session = (id: string) => exports.AgentSession.getByName(id);
+  if (path === "/agents/hosts" && request.method === "GET") return json({ hosts: await hostViews(exports, user) });
+  const host = /^\/agents\/hosts\/([^/]+)$/.exec(path);
+  if (host && request.method === "DELETE") return (await removeHost(exports, user, host[1]!)) ? json({ removed: true }) : fail("no-host", "No such host.", 404);
   if (path === "/agents") {
     if (request.method === "GET") {
       const ids: string[] = await ws.sessions();
       const views = await Promise.all(ids.map((id) => session(id).view(user).catch(() => undefined)));
       // Ended over 30 days ago: no longer listed.
       const cutoff = Date.now() - 30 * 86400_000;
-      for (const [i, v] of views.entries()) if (v === null || (v?.ended !== undefined && v.ended < cutoff)) await ws.forgetSession(ids[i]!);
+      for (const [i, v] of views.entries())
+        if (v === null || (v?.ended !== undefined && v.ended < cutoff)) {
+          await ws.forgetSession(ids[i]!);
+          // Its agent's log, when it ran on a host: the trace is the owner's only, and goes with the session.
+          await exports.AgentTrace.getByName(ids[i]).forget(user);
+        }
       return json({ sessions: views.filter((v) => v && !(v.ended !== undefined && v.ended < cutoff)) });
     }
     if (request.method === "POST") {
-      const body = (await jsonBody(request)) as { name?: unknown } | null;
+      const body = (await jsonBody(request)) as Record<string, unknown> | null;
       const name = cleanText(body?.name, 80) ?? defaultName();
+      // On one of their Agentbase hosts: checked, and the host online, before the session is made.
+      const placed = body?.host === undefined ? undefined : hostStartOf(body);
+      if (typeof placed === "string") return fail("bad-request", placed, 400);
+      const onHost = placed && exports.AgentbaseHost.getByName(placed.host);
+      if (placed) {
+        const v: { online: boolean; name: string } | null = await onHost.view(user);
+        if (!v) return fail("no-host", "No such host.", 404);
+        if (!v.online) return fail("host-offline", `${v.name} is offline: start its daemon (agentbase daemon).`, 409);
+      }
       const id = `as_${randomId(16)}`;
       await ws.noteSession(id);
       await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}` });
+      if (placed) {
+        await exports.AgentTrace.getByName(id).place({ owner: user, host: placed.host, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}) });
+        const started: { ok: true } | { error: string; message: string; status: number } = await onHost.start(user, { id, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}), ...(placed.prompt ? { prompt: placed.prompt } : {}) });
+        if ("error" in started) {
+          await session(id).end(user);
+          return fail(started.error, started.message, started.status);
+        }
+        log("agentbase-session-start", { provider: placed.provider });
+      }
       return json({ session: await session(id).view(user) }, 201);
     }
     return fail("method", "GET or POST.", 405);
@@ -68,7 +101,18 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     if (typeof body?.agentsOpen === "boolean" && !(await stub.setAgentsOpen(user, body.agentsOpen))) return fail("no-session", "No such session, or it ended.", 404);
     return json({ session: await stub.view(user) });
   }
-  if (rest === "/end" && request.method === "POST") return (await stub.end(user)) ? json({ ended: true }) : fail("no-session", "No such session, or it ended.", 404);
+  if (rest === "/end" && request.method === "POST") {
+    if (!(await stub.end(user))) return fail("no-session", "No such session, or it ended.", 404);
+    // Its agent, when it runs on a host: stopped now, or when the host connects again.
+    const placement: { host: string } | null = await exports.AgentTrace.getByName(id).placement(user);
+    if (placement && HOST_ID.test(placement.host)) await exports.AgentbaseHost.getByName(placement.host).stop(user, id);
+    return json({ ended: true });
+  }
+  if (rest === "/trace" && request.method === "GET") {
+    const after = Number(new URL(request.url).searchParams.get("after") ?? 0);
+    const read = await exports.AgentTrace.getByName(id).read(user, Number.isSafeInteger(after) && after >= 0 ? after : 0);
+    return read ? json(read) : fail("no-trace", "This session runs on no host.", 404);
+  }
   if (rest === "/grant" && request.method === "POST") {
     if (!cli) return fail("cli-only", "Connect an agent with its own sign-in.", 403);
     const body = (await jsonBody(request)) as { device?: unknown } | null;

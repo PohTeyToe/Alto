@@ -36,6 +36,8 @@ declare module "cloudflare:workers" {
     };
     acceptWebSocket(ws: WebSocket, tags?: string[]): void;
     getWebSockets(tag?: string): WebSocket[];
+    setWebSocketAutoResponse(pair?: WebSocketRequestResponsePair): void;
+    getWebSocketAutoResponseTimestamp(ws: WebSocket): Date | null;
     waitUntil(p: Promise<unknown>): void;
   }
   export class DurableObject<Env = unknown> {
@@ -71,3 +73,6 @@ interface Response {
 
 // Durable Object WebSockets (hibernation API).
 declare const WebSocketPair: { new (): { 0: WebSocket; 1: WebSocket } };
+declare class WebSocketRequestResponsePair {
+  constructor(request: string, response: string);
+}

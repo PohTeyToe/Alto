@@ -17,8 +17,8 @@
 //   Drive           one per user: their folders, and the name and folder of each file they own (drive.ts)
 //   Directory       one: handles, each person's unique name here, and their latest sign-in's membership, email
 //                   included, for members-only checks (handles.ts)
-//   Workspace       one per user: their webhook relays' count, which files they let an agent into, and which app
-//                   holds each of their OS roles (roles.ts)
+//   Workspace       one per user: their webhook relays' count, which files they let an agent into, their agent
+//                   sessions and Agentbase hosts, and which app holds each of their OS roles (roles.ts)
 //   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
 //   GithubAccount   one per user: their connections (ConnectionsAccount, connections-account.ts)
 //   LiveFile        one per live file: no owner, the link is the key; text + live sync (livefile.ts)
@@ -28,6 +28,9 @@
 //   OAuthClients    one: registered OAuth clients and their rate limits (oauth-clients.ts)
 //   MintStore       one per Mint store (mint.ts)
 //   AgentSession    one per agent session: its agents' grants, its open files and its lane (agent-session.ts)
+//   AgentbaseHost   one per Agentbase host, a person's machine that runs agents for them: its socket and its
+//                   sessions' state (agentbase.ts)
+//   AgentTrace      one per agent session on an Agentbase host: its agent's log as raw chunks (agentbase.ts)
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { type Membership } from "./auth";
 import { fetchDidDocument, readCapped } from "../dashboard/src/lib/swbn/did-fetch";
@@ -603,6 +606,8 @@ export class Directory extends DurableObject<Env> {
 const FILE_AGENTS = 200;
 /** The agent sessions a person's Workspace lists. */
 const AGENT_SESSIONS = 100;
+/** The Agentbase hosts a person's Workspace lists. */
+const AGENTBASE_HOSTS = 50;
 
 /** One person's own bookkeeping: their webhook relays' count, and pointers to the files they let an agent into. */
 export class Workspace extends DurableObject<Env> {
@@ -660,6 +665,20 @@ export class Workspace extends DurableObject<Env> {
   }
   forgetSession(id: string) {
     this.ctx.storage.kv.delete(`session:${id}`);
+  }
+
+  /** This person's Agentbase hosts (agentbase.ts), by id: at most AGENTBASE_HOSTS, the oldest go. */
+  noteAgentbaseHost(id: string) {
+    const kv = this.ctx.storage.kv;
+    kv.put(`abhost:${id}`, Date.now());
+    const all = [...kv.list<number>({ prefix: "abhost:" })].sort((a, b) => a[1] - b[1]);
+    for (const [k] of all.slice(0, Math.max(0, all.length - AGENTBASE_HOSTS))) kv.delete(k);
+  }
+  agentbaseHosts(): string[] {
+    return [...this.ctx.storage.kv.list<number>({ prefix: "abhost:" })].sort((a, b) => a[1] - b[1]).map(([k]) => k.slice("abhost:".length));
+  }
+  forgetAgentbaseHost(id: string) {
+    this.ctx.storage.kv.delete(`abhost:${id}`);
   }
 
   /**
@@ -986,6 +1005,7 @@ export { AppRunner } from "./app-runner";
 export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 export { DbatStore } from "./dbat";
 export { AgentSession } from "./agent-session";
+export { AgentbaseHost, AgentTrace } from "./agentbase";
 export { DidMoves } from "./did-moves";
 
 /**

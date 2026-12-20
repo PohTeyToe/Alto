@@ -9654,6 +9654,94 @@ a.agents-row:hover {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Agentbase hosts (Agents.tsx HostsStrip, StartOnHost) and a host session's agent, live (AgentTranscript.tsx). */
+.agents-host-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.agents-host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.agents-host-name {
+  font-weight: var(--weight-bold);
+}
+.agents-start {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 8px 0 16px;
+}
+.agents-start textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.agents-start select {
+  padding: 6px 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.agents-trace {
+  max-height: 70vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+.agents-step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.agents-step-text,
+.agents-step-user {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agents-step-user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+}
+.agents-tool summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--text-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agents-tool summary code {
+  color: var(--text, inherit);
+}
+.agents-tool-failed summary code {
+  color: var(--danger-solid);
+}
+.agents-tool .agents-log-detail {
+  max-height: 320px;
+  overflow-y: auto;
+}
 @media (max-width: 560px) {
   .agents-item-main {
     flex-wrap: wrap;

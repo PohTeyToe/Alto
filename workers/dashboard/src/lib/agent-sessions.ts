@@ -1,6 +1,7 @@
 // The Agents page's calls to the cloud (workers/cloud/agent-sessions-routes.ts), or to a host that runs agent sessions
 // (host-client.ts, alto_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
-// to each.
+// to each. And their Agentbase hosts (workers/cloud/agentbase.ts): machines that run an agent for a session, whose
+// log comes back here (readTrace).
 import { hostSessionCall } from "./live-workers/saved-hosts";
 
 export interface SessionFile {
@@ -128,6 +129,46 @@ export const LOG_PAGE = 200;
 export const renameSession = async (where: Where, id: string, name: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { name } })).session;
 export const setAgentsOpen = async (where: Where, id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { agentsOpen } })).session;
 export const disconnectAgent = async (where: Where, id: string, grant: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;
+
+/** A session on an Agentbase host, as the host's object keeps it (workers/cloud/agentbase.ts HostSession). */
+export interface HostSessionView {
+  id: string;
+  provider: string;
+  folder?: string;
+  state: "starting" | "working" | "stopped" | "ended" | "error";
+  conversation?: string;
+  error?: string;
+  at: number;
+}
+
+/** One of the person's Agentbase hosts (workers/cloud/agentbase.ts HostView). */
+export interface AgentbaseHostView {
+  id: string;
+  name: string;
+  platform: string;
+  online: boolean;
+  lastSeen?: number;
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[] };
+  sessions: HostSessionView[];
+  at: number;
+}
+
+/** One chunk of a session's agent log, as the host sent it: a log's bytes from `offset`, or a tool's whole output. */
+export interface TraceRow {
+  seq: number;
+  path: string;
+  offset: number;
+  whole: boolean;
+  text: string;
+}
+
+export const listHosts = async () => (await call<{ hosts: AgentbaseHostView[] }>(undefined, "/hosts")).hosts;
+export const removeHost = async (id: string) => void (await call(undefined, `/hosts/${encodeURIComponent(id)}`, { method: "DELETE" }));
+/** A new session whose agent (Claude Code) the host starts, with `prompt` as its first message. */
+export const startOnHost = async (input: { host: string; prompt: string; folder?: string; name?: string }) =>
+  (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { ...input, provider: "claude" } })).session;
+/** The session's agent log after `after` (a row's seq); `more` when there is more to read now. */
+export const readTrace = (id: string, after: number) => call<{ rows: TraceRow[]; more: boolean }>(undefined, `/${id}/trace?after=${after}`);
 
 /** An alias from a file's name, as the cloud makes one (workers/cloud/agent-sessions.ts aliasFrom). */
 export function aliasFrom(name: string): string {

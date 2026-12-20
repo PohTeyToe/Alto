@@ -84,6 +84,8 @@ const isFilesPath = (p: string) => p === "/api/cloud/files" || p.startsWith("/ap
 const isSecretsPath = (p: string) => p.startsWith("/api/cloud/secrets/");
 /** A webhook delivery to a LiveWorker: the path's key is the credential, from the sending service. */
 const isHookPath = (p: string) => p.startsWith("/api/cloud/hook/");
+/** An Agentbase host's own calls (workers/cloud/agentbase.ts): its socket and its sessions' logs, on the host's token. */
+const isAgentbasePath = (p: string) => p.startsWith("/api/cloud/agentbase/");
 /** A build uploaded to the App Store (workers/dashboard/store-uploads.ts): its signature is the credential. */
 const isStoreUploadPath = (p: string) => p.startsWith("/api/cloud/store/");
 
@@ -788,6 +790,20 @@ async function mintFile(request: Request, env: Env): Promise<Response> {
 }
 
 /**
+ * /api/cloud/agentbase/*: an Agentbase host's daemon (workers/cloud/agentbase.ts), on its own token, never a page's: no
+ * session and no cookie go along, and a request with an Origin, fetch metadata or a cookie is refused. Its WebSocket's
+ * handshake and the tailer's chunk headers pass on.
+ */
+async function agentbase(request: Request, env: Env): Promise<Response> {
+  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
+  if (fromBrowser(request)) {
+    return Response.json({ error: "browser", message: "This route is for Agentbase hosts." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
+  const headers = pickHeaders(request, ["authorization", "content-type", "content-length", "offset", "prefix-digest", "complete", "restart", ...SOCKET_HEADERS]);
+  return env.CLOUD.fetch(new Request(request.url, { method: request.method, headers, body: isWrite(request) ? request.body : undefined }));
+}
+
+/**
  * /api/cloud/cli/*: for a CLI signed in by device login (aui.json
  * "deviceLogin": /api/auth/device/*). Never for a browser: any Origin, fetch
  * metadata or cookie on the request refuses it, so a page can't turn the
@@ -799,6 +815,7 @@ async function mintFile(request: Request, env: Env): Promise<Response> {
  *   /api/cloud/cli/drive                       the person's file tree (workers/cloud/drive.ts), as /api/cloud/drive
  *   GET /api/cloud/cli/path?p=<address>        the file a short address names, as /api/cloud/path
  *   /api/cloud/cli/mint/*                       Mint (workers/cloud/mint.ts), as the person
+ *   POST /api/cloud/cli/agentbase/hosts         agentbase login: the person's machine as an Agentbase host (workers/cloud/agentbase.ts)
  *   /api/cloud/cli/app/<DID>/<rest>            the app's backend, as
  *     /api/cloud/app/v1/<rest> with that app token as the bearer. So one URL
  *     names a LiveWorker for a CLI: …/cli/app/<DID>/actor/<id>, and its routes
@@ -832,7 +849,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   // The webhook relay's host side (workers/cloud/relay.ts), the person's file tree (workers/cloud/drive.ts), a file's address
   // ("File paths") and Mint: the owner's accounts token, as on the token route.
-  if (/^\/api\/cloud\/cli\/(relay|drive|path|mint|agents)(\/|$)/.test(url.pathname)) {
+  if (/^\/api\/cloud\/cli\/(relay|drive|path|mint|agents|agentbase)(\/|$)/.test(url.pathname)) {
     if (!device) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
     const headers = new Headers({ Authorization: auth!, ...membersOnly(env) });
     if (dpop) headers.set("dpop", dpop);
@@ -1082,6 +1099,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     res = (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
   } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
     res = appAnswer(await cli(request, env));
+    if (res.status === 101) return res;
+    addressed = true;
+  } else if (isAgentbasePath(pathname)) {
+    res = withoutCookies(await agentbase(request, env));
     if (res.status === 101) return res;
     addressed = true;
   } else if (isHookPath(pathname)) {
