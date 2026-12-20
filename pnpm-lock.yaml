@@ -355,8 +355,8 @@ importers:
         specifier: 1.3.4
         version: 1.3.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       cmdfold:
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.2.1
+        version: 0.2.1
       diff:
         specifier: 9.0.0
         version: 9.0.0
@@ -3673,10 +3673,6 @@ packages:
     resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
     engines: {node: '>=6'}
 
-  cmdfold@0.2.0:
-    resolution: {integrity: sha512-+/sCYE4rLuMcRyZdL35qNknCJr1xkzD+Hh9Of+lALGKIV4pJ5cd33pppcggFvc6lFkbujcr92ZWfeIDOSk4I0w==}
-    hasBin: true
-
   cmdfold@0.2.1:
     resolution: {integrity: sha512-WZjFTlQyj6J733QxylWrOi/feTQsq5KHziqestcuYd15kWqrswYkZLVj2pgont+eeCa6MhDltUFXDTwTZMR6kQ==}
     hasBin: true
@@ -6985,8 +6981,6 @@ snapshots:
       - encoding
 
   clsx@2.1.1: {}
-
-  cmdfold@0.2.0: {}
 
   cmdfold@0.2.1: {}
 

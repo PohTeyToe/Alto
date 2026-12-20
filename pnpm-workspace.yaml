@@ -31,12 +31,11 @@ minimumReleaseAgeExclude:
   - "@assistant-ui/pinboard@0.21.3"
   # cmdfold 0.1.2 (Dec 18 UTC), assistant-ui's own: an assigned command substitution (k=$(a | b)) lays out its chain. Can go after Dec 21.
   - "cmdfold@0.1.2"
-  # @assistant-ui/trajectory 0.1.0, unist-util-statepatch 0.1.0 and the cmdfold 0.2.0 it needs (Dec 19 UTC), assistant-ui's own:
+  # @assistant-ui/trajectory 0.1.0 and unist-util-statepatch 0.1.0 (Dec 19 UTC), assistant-ui's own:
   # the trajectory format, its converters, transcript tree and renderer, which Bakeoff, TraceHub, Tracelake, the gallery and
   # trajectory-tail draw with. Can go after Dec 22.
   - "@assistant-ui/trajectory@0.1.0"
   - "unist-util-statepatch@0.1.0"
-  - "cmdfold@0.2.0"
   # @assistant-ui/trajectory 0.1.1 and the cmdfold 0.2.1 it needs (Dec 20 UTC), assistant-ui's own: /stream loads
   # without statewire (writeStatepatch is at /stream/statewire), and /tree exports the command helpers the gallery uses.
   # Can go after Dec 23.
