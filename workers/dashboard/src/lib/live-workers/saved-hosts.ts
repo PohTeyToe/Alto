@@ -194,13 +194,18 @@ export async function finishAddHost(search: string): Promise<{ host: SavedHost; 
   return { host, ...(typeof pending.then === "string" && pending.then.startsWith("/apps/") && { then: pending.then }) };
 }
 
+/** How long appsOnSavedHosts waits for each host. */
+const FILES_WAIT_MS = 5_000;
+
 /**
  * The apps with files on a saved host, by DID, each with the first host that listed one (GET /files on every saved
- * host). Throws when one of them doesn't answer: then nobody here can say an app has no files there.
+ * host, with its token). Throws when one of them doesn't answer within FILES_WAIT_MS: then nobody here can say an app
+ * has no files there.
  */
 export async function appsOnSavedHosts(): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const listed = await Promise.all((await loadHosts()).hosts.map(async (h) => ({ id: h.id, files: await new LiveWorkerHostClient(h).files() })));
+  const late = () => new Promise<never>((_, fail) => setTimeout(() => fail(new Error("The host didn't answer in time.")), FILES_WAIT_MS));
+  const listed = await Promise.all((await loadHosts()).hosts.map(async (h) => ({ id: h.id, files: await Promise.race([new LiveWorkerHostClient(h).files(), late()]) })));
   for (const { id, files } of listed) for (const f of files) if (!out.has(f.app.did)) out.set(f.app.did, id);
   return out;
 }
