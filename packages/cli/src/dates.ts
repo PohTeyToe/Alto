@@ -1,9 +1,11 @@
-// A copy of assistant-ui/board packages/cli/src/dates.ts at 2132de9069de0245778e1838ed59b3956c858d22: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/dates.ts at bad14e9f21b068ff9059db987da3c43c6a60a287: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Named dates (AUI-565): a day its owner names once in their workspace ("Back from the trip" on 2027-02-16) that snoozes
  * and waits on their boards follow. A wait follows one by its name (a time.wait's `date`); when the date moves, the
  * CLI (or the page) tells each board (its `dates.move` command), which moves every open wait that follows it and asks
- * each task's agent to check it still holds. A board never reads the workspace: the CLI reads the date here.
+ * each task's agent to check it still holds. A board never reads the workspace: the CLI reads the date here. Where the
+ * workspace has its own `dates.set` and `dates.remove` (a workspace in the Alto cloud, AUI-1140), it tells its boards
+ * in the cloud itself, and the CLI tells only the ones it couldn't reach.
  *
  *   board dates [list]                       the named dates
  *   board dates set <name> <YYYY-MM-DD> [--why <text>]

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 2132de9069de0245778e1838ed59b3956c858d22: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at bad14e9f21b068ff9059db987da3c43c6a60a287: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -987,7 +987,11 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
   const day = sub === "set" ? rest.at(-1) : undefined;
   if (sub === "set" && !/^\d{4}-\d{2}-\d{2}$/.test(day ?? "")) throw new Usage(`The day is YYYY-MM-DD (2027-02-16), last.\n${usage}`);
   const why = flag(args, "why");
-  const r = await client.dateCommand(sub === "set" ? "workspace.date_set" : "workspace.date_remove", { name, ...(day && { date: day }), ...(why !== undefined && { why }) });
+  const asked = { name, ...(day && { date: day }), ...(why !== undefined && { why }) };
+  // Where the workspace tells its boards in the Alto cloud itself (its dates.set and dates.remove, AUI-1140): this
+  // tells only the ones it couldn't reach. Else it writes the date, and this tells every board.
+  const told = await client.dateTool(sub === "set" ? "dates.set" : "dates.remove", { ...asked, ...(day && { until: dayStart(day).toISOString() }) });
+  const r = told ?? (await client.dateCommand(sub === "set" ? "workspace.date_set" : "workspace.date_remove", asked));
   const date = r.date ?? r.removed;
   // Gone already (a remove run again after a board missed it): each board is told again, which moves nothing twice.
   const dateName = date?.name ?? name;
@@ -998,8 +1002,11 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
   const days = sub === "set" ? { ...(date && { day: date.date }), ...(r.was && { was: r.was.date }) } : date ? { was: date.date } : {};
   const info = await client.workspaceInfo().catch(() => undefined);
   const here = attached();
-  const links = info?.boards ?? [];
-  const boards = !info ? [] : links.length ? here.filter((b) => links.some((l) => l.prefix === b.prefix && sameBoardUrl(b.entry.url, l.url))) : here;
+  // The workspace's boards it told itself are none of this one's; those it couldn't reach are.
+  const unreached = told && new Set(told.unreached.map((u) => u.board));
+  const ours = (prefix: string) => !unreached || unreached.has(prefix);
+  const links = (info?.boards ?? []).filter((l) => ours(l.prefix));
+  const boards = !info ? [] : (info.boards.length ? here.filter((b) => links.some((l) => l.prefix === b.prefix && sameBoardUrl(b.entry.url, l.url))) : here).filter((b) => ours(b.prefix));
   const results: ({ board: string; moved: Moved[] } | { board: string; error: string })[] = await Promise.all(
     boards.map((b) =>
       b.client.command<{ moved: Moved[] }>("dates.move", { name: dateName, until, ...days }).then(
@@ -1008,15 +1015,17 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
       ),
     ),
   );
-  if (!info) results.push({ board: "Your workspace", error: "its boards couldn't be read" });
+  if (!info && (!unreached || unreached.size)) results.push({ board: "Your workspace", error: "its boards couldn't be read" });
+  for (const d of told?.done ?? []) results.push({ board: d.board, moved: d.moved });
+  const pending = told?.pending ?? [];
   for (const l of links) if (here.some((b) => b.prefix === l.prefix && !sameBoardUrl(b.entry.url, l.url))) results.push({ board: l.prefix, error: "the board attached here with that prefix is another one" });
   const moved = results.flatMap((x) => ("moved" in x ? x.moved : []));
   const failed = results.filter((x): x is { board: string; error: string } => "error" in x);
-  if (!date && !moved.length && !failed.length) {
+  if (!date && !moved.length && !failed.length && !pending.length) {
     print(io, args, { ok: true, changed: false, dates: r.dates }, () => `No named date "${name}": nothing to remove.`);
     return 0;
   }
-  print(io, args, { ok: true, changed: r.changed, ...(date && { date }), ...(r.was && { was: r.was }), moved, ...(failed.length && { unmoved: failed }) }, () =>
+  print(io, args, { ok: true, changed: r.changed, ...(date && { date }), ...(r.was && { was: r.was }), moved, ...(failed.length && { unmoved: failed }), ...(pending.length && { pending }) }, () =>
     [
       !date ? `No named date "${name}" in your workspace any more.` : sub === "remove" ? `Removed '${date.name}' (${date.date}).` : r.was && r.was.date !== date.date ? `'${date.name}' is ${date.date} now (was ${r.was.date}).` : `'${date.name}' is ${date.date}${date.why ? ` (${date.why})` : ""}.`,
       ...(moved.length
@@ -1025,6 +1034,7 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
           ? [`Nothing follows it yet: board snooze <KEY> --until '${dateName}'`]
           : []),
       ...failed.map((f) => `${f.board}: not told (${f.error}). Run this again to ${sub === "remove" ? "free" : "move"} what follows it there.`),
+      ...pending.map((p) => `${p.board}: not told yet (${p.why}); your workspace tells it on your next request.`),
     ].join("\n"),
   );
   return failed.length ? 1 : 0;
@@ -1462,6 +1472,19 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
   const board = boardFor({ ...(target && { key: target }), board: flag(args, "board") });
   let key = target && fullKey(target, board);
   const placed = entry.placement;
+  // Where the workspace reaches the board itself (its inbox.place, AUI-1140), it copies and posts; a board it can't
+  // call (or no such tool), from here as before, on the task it made meanwhile if it made one.
+  if (!placed) {
+    const title = key ? undefined : need(flag(args, "new") ?? (entry.text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 120), "a title");
+    const done = await inbox.placeTool({ id: entry.id, ...(key ? { key } : { new: true as const, board: board.prefix, title }), ...(text !== undefined && { text }), url: board.entry.url });
+    if (done && "task" in done) {
+      print(io, args, { ok: true, entry: entry.id, board: done.board, task: done.task, copy: done.copy, ...(done.redacted && { redacted: true }), ...(done.kept && { kept: done.kept }) }, () =>
+        `Placed ${entry.id} on ${done.task}${done.redacted ? " (the board has the words you gave; the original stays only in your Inbox)" : ""}${done.kept ? ` (others are on ${done.board}: words only there; the recording stays in your Inbox)` : ""}. Reply there: board reply ${done.task} '…'`,
+      );
+      return 0;
+    }
+    if (done?.made) key = done.made;
+  }
   if (placed && (!key || placed.task !== key || placed.board !== board.prefix)) throw new Usage(`${entry.id} is placed on ${placed.task} already.`);
   let kept = 0;
   if (!placed) {

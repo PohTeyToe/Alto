@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/inbox.ts at 2132de9069de0245778e1838ed59b3956c858d22: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at bad14e9f21b068ff9059db987da3c43c6a60a287: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -16,7 +16,7 @@
  */
 import { join } from "node:path";
 import { Usage } from "./args.ts";
-import { BoardClient, type Identity } from "./client.ts";
+import { BoardClient, Refused, type Identity } from "./client.ts";
 import { boards, configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import type { MessageMode } from "./protocol.ts";
 import { when } from "./when.ts";
@@ -31,6 +31,8 @@ export type InboxFile = { id: string; name: string; type: string; size: number }
  * `replyTo`: the Inbox message it follows up (written in that message's view on the page): it goes where that one goes.
  */
 export type InboxEntry = { id: string; text: string; at: number; source: string; from?: { board: string; task?: string }; files?: InboxFile[]; mode?: MessageMode; replyTo?: string; placement?: InboxPlacement };
+/** What the workspace's inbox.place answers (apps/board/src/actor/workspace.ts placeEntry). */
+export type PlaceToolAnswer = { entry: InboxEntry; board: string; task: string; copy: string; changed: boolean; redacted?: true; kept?: number };
 type InboxInfo = { kind: string; protocol: string; head: number; unplaced: number };
 
 const INBOX_SOURCES = ["typed", "phone", "pebble", "voice", "slack", "board", "cli"] as const;
@@ -82,6 +84,20 @@ export class InboxClient extends BoardClient {
 
   inboxInfo = () => this.request<InboxInfo>("GET", "info");
   entries = (all = false) => this.request<{ entries: InboxEntry[] }>("GET", `entries${all ? "?all=1" : ""}`).then((r) => r.entries);
+  /**
+   * An entry placed by the workspace's own tool (AUI-1140: it copies the files and posts the copy on a board of its in
+   * the Alto cloud), as `board place` does from here. `{ unreached }` where the workspace can't place it (a board
+   * elsewhere, no answer from it): the caller places it itself, on `made` if the tool made that task for it. None where
+   * the workspace has no such tool: the caller places it, as before. Any other refusal is thrown.
+   */
+  placeTool = async (args: { id: string; key?: string; new?: true; board?: string; title?: string; text?: string; url: string }): Promise<PlaceToolAnswer | { unreached: string; made?: string } | undefined> => {
+    try {
+      return await this.viaTool("inbox.place", args, async () => undefined, (value) => value as PlaceToolAnswer);
+    } catch (error) {
+      if (!(error instanceof Refused) || error.code !== "unreached") throw error;
+      return { unreached: error.message, ...(typeof error.data?.made === "string" && { made: error.data.made }) };
+    }
+  };
   /** One Inbox command (`inbox.post`, `inbox.placed`, `inbox.unplace`, `inbox.remove`); each is idempotent. */
   inboxCommand = (command: string, args: Record<string, unknown>) => this.request<{ entry: InboxEntry; changed: boolean }>("POST", "commands", { command, args });
 }

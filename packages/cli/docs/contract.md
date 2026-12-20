@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at 2132de9069de0245778e1838ed59b3956c858d22: change it there, then pnpm -C packages/cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at bad14e9f21b068ff9059db987da3c43c6a60a287: change it there, then pnpm -C packages/cli sync:board. -->
 # What the `board` CLI needs from a board actor
 
 It is the one contract for both CLIs that run this code: the Board CLI, and the Alto CLI's Board module (`alto board …`), a copy of `src/` that assistant-ui/alto takes with its `pnpm sync:board` (`src/edition.ts` says where the two differ). The board app (`apps/board`, its routes listed in `src/actor/handler.ts`) serves this; `board dev-server` runs that same engine on this machine, and the CLI's tests run against it. The shapes are the `board` protocol's (`packages/board-engine/src/nomos/packages/domain/src/protocol/board.ts`, the one copy; the Docs app's build writes its page, `apps/docs/scripts/protocol-page.mjs`): `DocumentResponse`, `BoardDocument`, `Task`, `LogEntry`, `Command`, `CommandResult`, `Refusal`, `Event`, `Presence`, `Conversation`.
@@ -93,6 +93,11 @@ Its Inbox's routes are under `<url>/api/inbox/`:
 Where something goes that names no session is one rule, its owner's current session: the one they wrote in last, within the hour, its tab open (none: no session, and nothing is refused for want of one). A task the CLI files (`session.join`, above), a note their host routes in (`session.say` with `note` and no `session`: none current, nothing is written and the answer's `session` is null) and an Inbox entry (`inbox.post`: the entry's `session`, which its task joins once placed) all go there. A command about a session (`session.say` without a note, `attach`, `detach`, `wrap`, `end`…) is for the one it names, else the one open; with several open it is refused (`several-open`, listing them).
 
 `board place <entry>` posts the copy with `message.post { task, id: "m_<entry id>", text, placed: { at } }` on the task's board, then `inbox.placed` with the copy's id (and the text the board got, when it was redacted).
+
+A workspace in the Alto cloud also has MCP tools that call its boards in the cloud themselves (Alto's `env.alto.files.fetch`, as the person whose request it serves). The CLI uses them where they are listed and does the rest itself:
+
+- `dates.set { name, date, why?, until? }`, `dates.remove { name }`: the date written, then `dates.move` sent to each such board (Idempotency-Key `dates:<name>:<setAt>:<prefix>`). The answer is the date's and `done` (`{ board, moved }`), `pending` (`{ board, why }`: no answer yet, sent again on its owner's next request to the workspace) and `unreached` (`{ board, why }`: a board elsewhere, or one that refused the call). The CLI tells the `unreached` ones itself, as before. `workspace.date_set` and `workspace.date_remove` over `POST commands` tell no board: a CLI that sends them tells each board itself, and the workspace's own sends of that date still waiting are dropped.
+- `inbox.place { id, key? | new, board, title?, text?, url }`: the files copied in 1 MB parts, the copy posted, the entry marked placed, as above. Refused `unreached` (`data.made`: a task it made meanwhile) when it can't reach the board: the CLI places it itself, on that task.
 
 ## Events lane (SSE)
 

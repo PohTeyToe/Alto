@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace.ts at 2132de9069de0245778e1838ed59b3956c858d22: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at bad14e9f21b068ff9059db987da3c43c6a60a287: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -14,7 +14,7 @@ import { bearer } from "./auth.ts";
 import { sameBoardUrl } from "./boards.ts";
 import { BoardClient } from "./client.ts";
 import type { BoardEntry } from "./config.ts";
-import type { NamedDate } from "./dates.ts";
+import type { Moved, NamedDate } from "./dates.ts";
 import type { Session, SessionCommandResult, SessionView } from "./session.ts";
 import { followPersonal } from "./inbox.ts";
 
@@ -23,6 +23,8 @@ import { followPersonal } from "./inbox.ts";
 export type LinkedBoard = { prefix: string; name?: string; url: string; actor?: string; linkedAt: number };
 /** A project of one of its boards: the board's prefix and the project's id there (apps/board/src/actor/workspace.ts ProjectRef). */
 export type ProjectRef = { board: string; project: string };
+/** What the workspace's dates.set and dates.remove answer (apps/board/src/actor/workspace.ts dateFanOut). */
+export type DateToolAnswer = { date?: NamedDate; was?: NamedDate; removed?: NamedDate; changed: boolean; dates: NamedDate[]; done: { board: string; moved: Moved[] }[]; pending: { board: string; why: string }[]; unreached: { board: string; why: string }[] };
 export type WorkspaceInfo = { kind: string; protocol: string; boards: LinkedBoard[]; projectLinks?: ProjectRef[][]; head: number; unplaced: number; writeFirst?: boolean; moved?: { to: { actor?: string; url?: string }; at: number }; importing?: true };
 
 /** The workspace over HTTP: its own routes under `/api/workspace/` (its Inbox's, under `/api/inbox/`, are InboxClient's). */
@@ -53,6 +55,14 @@ export class WorkspaceClient extends BoardClient {
   projectLinks = (command: "workspace.link_projects" | "workspace.unlink_projects", projects: ProjectRef[]) => this.request<{ changed: boolean; projectLinks: ProjectRef[][] }>("POST", "commands", { command, args: { projects } });
   /** The named dates (dates.ts, AUI-565). */
   dates = () => this.request<{ dates: NamedDate[] }>("GET", "dates").then((r) => r.dates);
+  /**
+   * A named date set or removed by the workspace's own tool (AUI-1140), which tells each of its boards in the Alto
+   * cloud itself: per board, `done` (what moved), `pending` (told on its owner's next request) and `unreached` (the
+   * caller's to tell). None where the workspace has no such tool (a host without Alto's files.fetch, a build from
+   * before, the Board CLI from npm): the caller tells every board, as before.
+   */
+  dateTool = (tool: "dates.set" | "dates.remove", args: { name: string; date?: string; why?: string; until?: string }) =>
+    this.viaTool(tool, args, async () => undefined, (value) => value as DateToolAnswer);
   /** A named date set (new, or moved) or removed: what it is now, and the one it replaced. */
   dateCommand = (command: "workspace.date_set" | "workspace.date_remove", args: { name: string; date?: string; why?: string }) =>
     this.request<{ date?: NamedDate; was?: NamedDate; removed?: NamedDate; changed: boolean; dates: NamedDate[] }>("POST", "commands", { command, args });

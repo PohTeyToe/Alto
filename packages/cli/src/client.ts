@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 2132de9069de0245778e1838ed59b3956c858d22: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at bad14e9f21b068ff9059db987da3c43c6a60a287: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -175,8 +175,12 @@ function toolOf(command: string, args: Record<string, unknown>): [string, Record
   if (command === "session.redact" && args.check === undefined) return ["session.redact", { id: args.id, text: args.text }];
   // The agent's own: its registration, look, beats, turn's end and goodbye, each the board's tool of the same name.
   if (AGENT_TOOLS.has(command)) return [command, args];
+  // The workspace's calls to its boards (AUI-1140), each its tool of the same name.
+  if (WORKSPACE_TOOLS.has(command)) return [command, args];
   return undefined;
 }
+/** The workspace's tools that tell its boards themselves (apps/board/src/statewire/workspace-mcp.ts): no protocol command's. */
+const WORKSPACE_TOOLS = new Set(["dates.set", "dates.remove", "inbox.place"]);
 /** The board's hook tools that write (apps/board/src/statewire/mcp.ts hookTools): each takes its `once` key. */
 const HOOK_WRITES = new Set(["hook.register", "hook.run", "hook.run.end", "hook.run.beat", "agent.inbox.handle"]);
 /** The protocol commands of an agent's own that are the board's tools as they are (its MCP server's agentTools). */
