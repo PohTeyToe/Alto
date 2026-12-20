@@ -134,16 +134,6 @@
       "bundle": "bakeoff/bakeoff.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:switchboard",
-      "name": "Switchboard",
-      "category": "agents",
-      "description": "One address for every tool your agents use: add MCP servers once, every call is logged.",
-      "icon": "switchboard/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "switchboard/updates.json",
-      "bundle": "switchboard/switchboard.wbn"
-    },
-    {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:tracehub",
       "name": "TraceHub",
       "category": "agents",
