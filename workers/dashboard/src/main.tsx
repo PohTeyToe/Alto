@@ -21,6 +21,7 @@ import { fileShellError, watchShellErrors } from "./lib/error-filing";
 import { ensureShellStyles } from "./lib/shell-styles";
 import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { dbcrReturn } from "./lib/dbcr";
+import "./tailwind.css";
 import "./styles.css";
 
 // The dev server's shell says so in the browser's tab.

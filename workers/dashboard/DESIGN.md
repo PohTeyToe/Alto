@@ -70,6 +70,15 @@ Alto layer draws them.
 Type: the system font. Sizes by name, in `type.css`: 12/16 caption, 13/18 ui, 14/20 body, 16/22 heading, 24 a page's
 title.
 
+## Tailwind
+
+The shell has Tailwind v4 (`src/tailwind.css`, through `@tailwindcss/vite`): its theme and utilities, each in its
+cascade layer, with no preflight. `src/styles.css` is unlayered, so a rule there wins over any utility. Utilities are
+made for the classes in the shell's code and in `@assistant-ui/trajectory`'s transcript (`@source`). Its colours are
+the tokens above under shadcn's names (`foreground` is `--fg`, `muted-foreground` `--muted`, `border` `--border`,
+`ring` `--ring`, `popover` `--popover`), and `dark:` is `data-theme="dark"`. A colour a token covers is written with
+its name (`text-muted-foreground`), never a palette value.
+
 ## Where the shell keeps its own
 
 - The dark values are the shell's: Base's Alto set has light values only.

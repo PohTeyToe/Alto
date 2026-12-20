@@ -1,0 +1,29 @@
+/*
+ * Tailwind v4 in the shell: its theme and utilities, each in its cascade layer, and no preflight. The shell's own CSS
+ * (styles.css) is unlayered, so it wins over any utility: a page drawn with the shell's classes looks as it did, and
+ * one drawn with utilities gets them. Utilities are made for the classes in the shell's own code and in
+ * @assistant-ui/trajectory's transcript (TrajectoryTranscript, which AgentTranscript draws). Its colors are the shell's
+ * tokens under shadcn's names; dark is the shell's <html data-theme="dark">.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./";
+@source "../../../node_modules/@assistant-ui/trajectory/dist";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-muted: var(--fill);
+  --color-muted-foreground: var(--muted);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--ring);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--fg);
+  --color-accent: var(--fill-hover);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--danger-solid);
+}

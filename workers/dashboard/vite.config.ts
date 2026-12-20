@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { altoAppIcons } from "../../scripts/app-icons.ts";
 import { altoPwa } from "../../scripts/pwa.ts";
 import { reactRuntime, reactTemplate } from "../../scripts/react-runtime.ts";
@@ -21,6 +22,8 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // Tailwind's utilities for the shell (src/tailwind.css).
+    tailwindcss(),
     reactRuntime(),
     altoRelay(),
     // Sign-in and the cloud: the dashboard Worker and the cloud under wrangler dev (scripts/dev-backend.ts).
