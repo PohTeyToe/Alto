@@ -18,7 +18,7 @@ import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal a
 import { capRole, type ClientKind, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, linkForKey, linkKey, linkState, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
-import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
+import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { Schedules } from "./schedules";
 import { storageNotice, storageNoticeKey, storageWarning } from "./storage-warning";
 import { appNoticeKey, noticeRecipient } from "./push";
@@ -1405,7 +1405,8 @@ export class AppRunner extends DurableObject<Env> {
         }
         return {
           ...config(stored.code),
-          env: { ...secrets.values },
+          // The facet's link to its own attach (runtime.ts FACET_ATTACHER): for what reaches it without this supervisor.
+          env: { ...secrets.values, [FACET_ATTACHER]: this.ctx.exports.FacetAttach({ props: { name: this.#name() } }) },
           globalOutbound: this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }),
           tails: [this.ctx.exports.Tail({ props: { app: running.did } })],
         };
@@ -1455,6 +1456,17 @@ export class AppRunner extends DurableObject<Env> {
       this.#attaching = run;
     }
     return this.#attaching;
+  }
+
+  /**
+   * The facet's own ask (worker.ts FacetAttach): a WebSocket event or an alarm reached it with nothing attached, as one
+   * the runtime started again on its own is. A call that finds it so attaches it (#withFacet); one that finds it
+   * attached does nothing more.
+   */
+  async platformAttach(): Promise<void> {
+    this.#budget.charge();
+    if (!this.#meta() || !this.#running()) return;
+    await this.#withFacet((facet) => facet.__altoSize());
   }
 
   /**

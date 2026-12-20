@@ -32,12 +32,20 @@ export const RESERVED_METHODS = [
  * runtime started it again on its own under a supervisor that attached the one before. That happens with no word to
  * the supervisor: on Cloudflare a facet left idle about 15 s while its supervisor stayed up started again on the next
  * call without the supervisor's startup callback (facet-repro, Dec 13), so no attach was on its way. The supervisor
- * attaches this one and makes the call once more (worker.ts #withFacet). It is an answer, not a throw: a throw is
+ * attaches this one and makes the call once more (app-runner.ts #withFacet). A WebSocket event or an alarm reaches the
+ * facet without its supervisor, so the facet asks to be attached itself before the app's handler runs
+ * (FACET_ATTACHER). It is an answer, not a throw: a throw is
  * the app's exception in its Tail, and nothing of the app's ran. A fetch() answers 503 with FACET_UNATTACHED_HEADER;
  * every other call answers { [FACET_UNATTACHED]: true }. An app that answers the same itself is only called again once.
  */
 const FACET_UNATTACHED = "alto: this LiveWorker's facet started again with nothing attached yet.";
 const FACET_UNATTACHED_HEADER = "x-alto-unattached";
+/**
+ * The key, in an attach-first facet's Worker Loader env, of its link to its supervisor's attach (worker.ts FacetAttach):
+ * attach() makes the supervisor check the facet and attach it if nothing is (app-runner.ts platformAttach). Not a
+ * secret's name (those are upper case), and kept out of the env the app's class gets.
+ */
+export const FACET_ATTACHER = "altoAttach";
 export const isUnattached = (answer: unknown): boolean =>
   answer instanceof Response
     ? answer.headers.get(FACET_UNATTACHED_HEADER) === "1"
@@ -76,6 +84,8 @@ const ATTACH_FIRST = __ATTACH_FIRST__;
 const UNATTACHED = __UNATTACHED__;
 const UNATTACHED_HEADER = __UNATTACHED_HEADER__;
 const UNATTACHED_ANSWER = freeze({ [UNATTACHED]: true });
+// The env key of the facet's own link to its supervisor's attach (FACET_ATTACHER in runtime.ts).
+const ATTACHER = __ATTACHER__;
 // A method the class doesn't have, or one that can't be called, is answered so, not thrown (FACET_NO_METHOD in runtime.ts).
 const NO_METHOD = __NO_METHOD__;
 // Host-owned sign-in (oauth-signin.ts), the file's side: env.alto.oauth(def).token() for the backend, and the supervisor's
@@ -639,7 +649,8 @@ function makeAlto(state) {
   };
   // In a backend's constructor: every env.alto call that answers with a promise (schedule, cancelSchedule, notify,
   // removeNotification, members, webhookUrl, signUrl, sealKey, profiles, people) waits there until the platform attaches, which the host does
-  // before its first call into the backend (worker.ts #withFacet), and then goes on as anywhere. The rest (identity,
+  // before its first call into the backend (app-runner.ts #withFacet; the facet asks for it before a WebSocket event or
+  // an alarm, #whenAttached), and then goes on as anywhere. The rest (identity,
   // instance, caller, blobs, connections, github, host) throw until then. So a constructor may start such a call, as
   // Harvest arms its schedule, but must not hold the object for it: awaited inside ctx.blockConcurrencyWhile, it never
   // answers, since the attach is itself a call into the object and waits for the block to end.
@@ -1062,11 +1073,15 @@ function wrap(Base, name) {
         const storage = seal(read(REAL.storage, ctx, "storage"), NO_REWIND, forward);
         sealed = seal(ctx, { __proto__: null, storage: { get: () => storage }, acceptWebSocket: accept }, forward);
       }
+      // The link to the supervisor's attach (ATTACHER) is the platform's: the app's class gets the env without it.
+      state.attacher = own(env, ATTACHER);
+      const appEnv = { ...env };
+      delete appEnv[ATTACHER];
       unsealing = { real: ctx, sealed };
       try {
         // env.alto, and the same object as env["appos"] for builds from before the rename (their signed code names it).
         const alto = makeAlto(state);
-        this.#app = construct(Base, [sealed, { ...env, alto, appos: alto }]);
+        this.#app = construct(Base, [sealed, { ...appEnv, alto, appos: alto }]);
       } finally {
         unsealing = null;
       }
@@ -1074,6 +1089,33 @@ function wrap(Base, name) {
     /** Whether a call here is answered UNATTACHED: the host attaches first and hasn't attached this one. */
     #unattached() {
       return ATTACH_FIRST && !this.#state.platform;
+    }
+    /**
+     * Runs go, the app's handler for an event that reaches the facet without its supervisor (a hibernated WebSocket's,
+     * an alarm), once the facet is attached: one the runtime started again on its own has nothing attached, so it asks
+     * its supervisor (ATTACHER) first, and env.alto works in the handler as in any other. Events that come meanwhile
+     * wait for the same ask, in order. If the ask fails (a supervisor on a build without it, during a deploy or after a
+     * revert) or the host gives no link, the handler runs as it is: env.alto's promise calls wait for the next attach.
+     */
+    #whenAttached(go) {
+      const state = this.#state;
+      if (!state.attaching) {
+        if (!this.#unattached() || !state.attacher) return go();
+        state.attaching = this.#askAttach();
+      }
+      return this.#after(state.attaching, go);
+    }
+    async #after(attaching, go) {
+      await attaching;
+      return go();
+    }
+    async #askAttach() {
+      try {
+        await this.#state.attacher.attach();
+      } catch {
+      } finally {
+        this.#state.attaching = null;
+      }
     }
     /**
      * Someone's access changed ({ type: "granted" | "role" | "revoked" | "left", user, role?, was?, rev, at }): the
@@ -1156,11 +1198,11 @@ function wrap(Base, name) {
               ...(grant && matches(GRANT_RE, grant) ? { grant } : {}),
             }
           : { user: undefined, roles: [], socket: true };
-      return run(store, () => apply(fn, app, args));
+      return this.#whenAttached(() => run(store, () => apply(fn, app, args)));
     }
     alarm(info) {
       const app = this.#app;
-      return typeof app.alarm === "function" ? app.alarm(info) : undefined;
+      return typeof app.alarm === "function" ? this.#whenAttached(() => app.alarm(info)) : undefined;
     }
     __altoAttach(platform, info) {
       this.#state.platform = platform;
@@ -1433,6 +1475,7 @@ export function backendModules(code: string, classes: string[], options: { attac
         .replace("__ATTACH_FIRST__", JSON.stringify(!!options.attachFirst))
         .replace("__UNATTACHED__", JSON.stringify(FACET_UNATTACHED))
         .replace("__UNATTACHED_HEADER__", JSON.stringify(FACET_UNATTACHED_HEADER))
+        .replace("__ATTACHER__", JSON.stringify(FACET_ATTACHER))
         .replace("__NO_METHOD__", JSON.stringify(FACET_NO_METHOD))
         .replace("__STORAGE_BYTES__", JSON.stringify(options.storageBytes ?? null))
         .replace("__CLIENT_ID_NAME__", () => String(CLIENT_ID_NAME))

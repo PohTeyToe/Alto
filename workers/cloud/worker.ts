@@ -862,6 +862,18 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   }
 }
 
+/**
+ * A facet's own ask to be attached (runtime.ts #whenAttached), in its Worker Loader env (FACET_ATTACHER): a WebSocket
+ * event or an alarm reaches the facet without its supervisor, so one the runtime started again on its own would run it
+ * with nothing attached. props name the instance. Attaching is all it does: the supervisor checks the facet itself
+ * (AppRunner platformAttach), so app code that reaches it through cloudflare:workers' env gets nothing more.
+ */
+export class FacetAttach extends WorkerEntrypoint<Env> {
+  attach() {
+    return this.ctx.exports.AppRunner.getByName((this.ctx.props as { name: string }).name).platformAttach();
+  }
+}
+
 // --- AppRunner: the supervisor of one instance
 
 /** What AppEntry tells the supervisor about a request it verified. */
