@@ -10,10 +10,17 @@
       "type": "Multikey",
       "controller": "did:web:appos.assistant-ui.workers.dev:apps:canvas",
       "publicKeyMultibase": "z82Lkx4u94xaDSriZ4ixz9hvytMsNwSNf6yJ5KNvRnwLmiNdJVCni1uvWfRnChStsgb3wAr"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:canvas#mint",
+      "type": "Multikey",
+      "controller": "did:web:appos.assistant-ui.workers.dev:apps:canvas",
+      "publicKeyMultibase": "z82LknDvJaMwPaR8B7oQkatAgS749U6GtkGvH2QTEH2tSB7XibFpF1Gyb8fNLNiCTeH5z2d"
     }
   ],
   "assertionMethod": [
-    "did:web:appos.assistant-ui.workers.dev:apps:canvas#alto"
+    "did:web:appos.assistant-ui.workers.dev:apps:canvas#alto",
+    "did:web:appos.assistant-ui.workers.dev:apps:canvas#mint"
   ],
   "service": [
     {

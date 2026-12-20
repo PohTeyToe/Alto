@@ -10,10 +10,17 @@
       "type": "Multikey",
       "controller": "did:web:appos.assistant-ui.workers.dev:apps:baseline",
       "publicKeyMultibase": "z6MkvXAMrfD4J9ioy23xb1GXw3EHZHMiZkwp3ZkLFRTANmwK"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:baseline#mint",
+      "type": "Multikey",
+      "controller": "did:web:appos.assistant-ui.workers.dev:apps:baseline",
+      "publicKeyMultibase": "z6Mkmho3xCncDJuYwhSPnv5fpwiEgXofwqDWm5rmLYqjK3ng"
     }
   ],
   "assertionMethod": [
-    "did:web:appos.assistant-ui.workers.dev:apps:baseline#alto"
+    "did:web:appos.assistant-ui.workers.dev:apps:baseline#alto",
+    "did:web:appos.assistant-ui.workers.dev:apps:baseline#mint"
   ],
   "service": [
     {

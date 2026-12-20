@@ -10,10 +10,17 @@
       "type": "Multikey",
       "controller": "did:web:appos.assistant-ui.workers.dev:apps:stickies",
       "publicKeyMultibase": "z6MkhMfQ9LWo3LRozGhPGRHLxhG4ZENktmgaaZBxeec8HSYz"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:stickies#mint",
+      "type": "Multikey",
+      "controller": "did:web:appos.assistant-ui.workers.dev:apps:stickies",
+      "publicKeyMultibase": "z6MkvarqVn9AbUc2bddapRHGjdDMAE86oAvm7NMdhQbgf1Bq"
     }
   ],
   "assertionMethod": [
-    "did:web:appos.assistant-ui.workers.dev:apps:stickies#alto"
+    "did:web:appos.assistant-ui.workers.dev:apps:stickies#alto",
+    "did:web:appos.assistant-ui.workers.dev:apps:stickies#mint"
   ],
   "service": [
     {
