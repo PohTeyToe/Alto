@@ -70,7 +70,7 @@ export function tail(options: TailerOptions): { close(): void } {
     }
   };
 
-  const post = async (path: string, offset: number, body: Uint8Array, headers: Record<string, string>) => {
+  const post = async (path: string, offset: number, body: Uint8Array<ArrayBuffer>, headers: Record<string, string>) => {
     const res = await limited(() => fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`, { method: "POST", body, headers: { authorization: `Bearer ${options.token}`, offset: String(offset), ...headers } }));
     const answer = (await res.json()) as { acked?: number; expected?: number };
     if (res.status === 200) return answer.acked!;
@@ -94,7 +94,7 @@ export function tail(options: TailerOptions): { close(): void } {
     s.acked ??= ((await (await limited(() => fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`))).json()) as { acked: number }).acked;
     for (;;) {
       const fd = openSync(abs, "r");
-      let chunk: Buffer;
+      let chunk: Buffer<ArrayBuffer>;
       let prefix: Buffer;
       let restart = false;
       try {
@@ -132,7 +132,7 @@ export function tail(options: TailerOptions): { close(): void } {
       return;
     }
     const fd = openSync(abs, "r");
-    let bytes: Buffer;
+    let bytes: Buffer<ArrayBuffer>;
     try {
       bytes = readAt(fd, 0, size);
     } finally {
