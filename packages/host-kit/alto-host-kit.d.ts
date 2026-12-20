@@ -345,6 +345,8 @@ export interface HostSignIn {
   alwaysOn: boolean;
   /** It says it's on the person's own network (alto_local_network): its apps' frames get the local network. */
   localNetwork: boolean;
+  /** It runs agent sessions (alto_agent_sessions). */
+  agentSessions: boolean;
 }
 export interface HostAccount {
   name?: string;
