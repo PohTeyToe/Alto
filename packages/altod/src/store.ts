@@ -1,6 +1,6 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
-import { existsSync, lstatSync, renameSync, statSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -58,7 +58,6 @@ export type Store = ReturnType<typeof openStore>;
 
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 
-/** Only init may create a database. Other callers pass their error for a missing host. */
 /**
  * The host's database in its data folder: altod.sqlite, or apposd.sqlite in a folder made before the rename (Dec 2026),
  * which openStore renames once its checks pass and no altod has it open; a folder that somehow has both uses the old one.
@@ -69,6 +68,24 @@ export function storePath(dataDir: string): string {
 }
 const OLD_DB = "apposd.sqlite";
 
+function openExisting(path: string) {
+  const at = pathToFileURL(path);
+  at.searchParams.set("mode", "rw");
+  return new DatabaseSync(at, { timeout: 0 });
+}
+
+// Keep the database locked until the move finishes. A peer can switch back to WAL between the two
+// statements, and BEGIN EXCLUSIVE in WAL mode still allows readers.
+function lockIdle(path: string) {
+  let db: DatabaseSync | undefined;
+  try {
+    db = openExisting(path);
+    db.exec("PRAGMA journal_mode = DELETE; BEGIN EXCLUSIVE");
+    if (db.prepare("PRAGMA journal_mode").get()?.journal_mode === "delete") return db;
+  } catch {}
+  db?.close();
+}
+
 /**
  * Whether no other connection has the database at `path` open, which every running altod does: SQLite leaves WAL mode
  * only for its one connection. It is left in rollback mode, its -wal and -shm files gone with the close, so its one
@@ -76,14 +93,34 @@ const OLD_DB = "apposd.sqlite";
  * It opens and changes the file: only for one checkPlace passed.
  */
 export function idle(path: string): boolean {
-  let db: DatabaseSync | undefined;
+  const db = lockIdle(path);
+  db?.close();
+  return db !== undefined;
+}
+
+function moveIfIdle(path: string, renamed: string) {
+  const db = lockIdle(path);
+  if (!db) return;
   try {
-    db = new DatabaseSync(path, { timeout: 0 });
-    return (db.prepare("PRAGMA journal_mode = DELETE").get() as { journal_mode?: string } | undefined)?.journal_mode === "delete";
-  } catch {
-    return false;
+    // A link never replaces a peer's database. Where links aren't supported, keep using the old name.
+    try {
+      linkSync(path, renamed);
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code && ["EEXIST", "ENOENT", "EPERM", "EACCES", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV"].includes(code)) return;
+      throw e;
+    }
+    try {
+      unlinkSync(path);
+    } catch (e) {
+      // Undo only our link. A crash between link and unlink leaves both names for checkPlace to refuse.
+      const old = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+      const next = lstatSync(renamed, { bigint: true, throwIfNoEntry: false });
+      if (!old || !next || old.dev !== next.dev || old.ino !== next.ino) throw e;
+      unlinkSync(renamed);
+    }
   } finally {
-    db?.close();
+    db.close();
   }
 }
 
@@ -108,26 +145,25 @@ export function checkPlace(path: string, ifMissing?: Error): void {
   }
 }
 
+/** Only init may create a database. Other callers pass their error for a missing host. */
 export function openStore(given: string, ifMissing?: Error) {
-  checkPlace(given, ifMissing);
   let path = given;
-  // apposd.sqlite takes its name from after the rename once checked and idle: never while another altod has it open.
-  const renamed = join(dirname(given), "altod.sqlite");
-  if (basename(given) === OLD_DB && existsSync(given) && !lstatSync(renamed, { throwIfNoEntry: false }) && idle(given)) {
-    try {
-      renameSync(given, renamed);
-    } catch {}
-    // Another altod starting at once may have renamed it first: whichever name it has now.
-    path = existsSync(given) ? given : renamed;
+  if (basename(given) === OLD_DB) {
+    const dir = dirname(given);
+    const renamed = join(dir, "altod.sqlite");
+    const present = existsSync(given);
+    if (present && !lstatSync(renamed, { throwIfNoEntry: false })) {
+      checkPlace(given);
+      moveIfIdle(given, renamed);
+    }
+    // A peer may have moved it since the caller chose the old name.
+    if (present || ifMissing) path = storePath(dir);
   }
-  // Only init (no ifMissing) may create the database: any other opens it read-write only, so a file gone since the
-  // checks is never made again empty.
-  const at = pathToFileURL(path);
-  if (ifMissing) at.searchParams.set("mode", "rw");
+  checkPlace(path, ifMissing);
   let db: DatabaseSync;
   try {
     // Two init commands can reach the schema or the owner insert together. Let SQLite serialize their writes.
-    db = new DatabaseSync(at, { timeout: ifMissing ? 0 : 1_000 });
+    db = ifMissing ? openExisting(path) : new DatabaseSync(pathToFileURL(path), { timeout: 1_000 });
   } catch (e) {
     if (ifMissing && !existsSync(path)) throw ifMissing;
     throw e;
