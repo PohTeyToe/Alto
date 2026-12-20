@@ -13,7 +13,7 @@ export default defineConfig({
     minify: false,
     sourcemap: false,
     // One file a host vendors: the MCP SDK the custom connections' sign-in imports when it runs goes in it too.
-    rolldownOptions: { output: { entryFileNames: "alto-host-kit.js", format: "es", inlineDynamicImports: true } },
+    rolldownOptions: { output: { entryFileNames: "alto-host-kit.js", format: "es", codeSplitting: false } },
   },
   ssr: { noExternal: true, target: "node" },
 });
