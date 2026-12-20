@@ -53,8 +53,10 @@ Anything else is refused at `start`, before altod serves.
   download the signed bundle. For an app without an update feed, `GET /files` lists that URL as the app's `src`.
   During recovery, altod repeats the offline checks and returns 404 if the bundle is missing, damaged or
   belongs to a different build. Recovery restores files once, never per request: a download that recovers the bundle
-  also writes back `<hash>.js`, and a bundle that failed the checks isn't read again for 10 minutes unless it
-  changes. Until both files are present, requests to run the build get `bundle-unknown`
+  also writes back `<hash>.js`, and a `<hash>.swbn` that failed the checks isn't read again for 10 minutes unless it
+  changes. A download also checks a kept `<hash>.wbn` once (until the file changes) before handing it out; a damaged
+  one is removed, so the next resend writes it again. Any change that can leave a damaged file must also repair the
+  hosts already in that state. Until both files are present, requests to run the build get `bundle-unknown`
   (409). The shell sends the build again. If the module is missing, altod saves the verified bundle
   before restoring the module, even when a damaged `<hash>.wbn` is still on disk.
   A file whose own build lost its files moves to the build the shell

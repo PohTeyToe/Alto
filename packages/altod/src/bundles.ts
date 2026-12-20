@@ -2,7 +2,7 @@
 // verifyDeploy: signatures, the DID's keys, no downgrade, the actor module), with its LiveWorker module kept beside it.
 // altod runs only code a kept build carries.
 import { createHash, randomBytes } from "node:crypto";
-import { lstatSync, openAsBlob, statSync } from "node:fs";
+import { lstatSync, openAsBlob, statSync, type Stats } from "node:fs";
 import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
@@ -40,18 +40,21 @@ export async function keptBuild(o: BundleStore, hash: string): Promise<BuildRow 
   if (onDisk(bundlePath(o.dataDir, hash)) || (await recoverBundle(o.dataDir, build))) return build;
 }
 
-/** A new device may need the signed bundle itself to resend a build whose extracted module is gone. */
+/**
+ * A new device may need the signed bundle itself to resend a build whose extracted module is gone. A kept .wbn is
+ * checked once (per file) before it is handed out, and a damaged one goes, so the next resend writes it again.
+ */
 export async function bundleForDownload(o: BundleStore, hash: string): Promise<Blob | undefined> {
   const build = storedBuild(o.store, hash);
   if (!build) return;
-  const bundle = bundlePath(o.dataDir, hash);
-  if (onDisk(codePath(o.dataDir, hash)) && onDisk(bundle)) return openAsBlob(bundle);
-  if (await recoverBundle(o.dataDir, build)) return openAsBlob(bundle);
+  if (await recoverBundle(o.dataDir, build)) return openAsBlob(bundlePath(o.dataDir, hash));
 }
 
-// Recovery restores a build's files once, never per request: callers at once share one, keyed by the bundle's path,
-// and a bundle that failed its checks isn't read again until it changes or RETRY_FAILED_MS passes.
+// Recovery checks and restores a build's files once, never per request: callers at once share one, keyed by the
+// bundle's path; a .wbn that passed isn't read again until it changes, and a .swbn that failed isn't read again until
+// it changes or RETRY_FAILED_MS passes.
 const recoveries = new Map<string, Promise<boolean>>();
+const verified = new Map<string, string>();
 const failures = new Map<string, { stamp: string; until: number }>();
 const RETRY_FAILED_MS = 10 * 60_000;
 
@@ -65,30 +68,43 @@ function recoverBundle(dataDir: string, build: BuildRow): Promise<boolean> {
   return recovery;
 }
 
-/** Writes back a kept build's missing .wbn and LiveWorker module from its signed bundle, checked offline. */
+const stampOf = (path: string, file: Stats) => `${path} ${file.ino} ${file.size} ${file.mtimeMs}`;
+
+/**
+ * Checks a kept build's signed bundle offline and writes back its missing .wbn and LiveWorker module from it. A
+ * damaged .wbn is removed: hosts that kept one before resends replaced it have no other way out.
+ */
 async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): Promise<boolean> {
   if (record.bundleHash !== hash || record.did !== did || record.identity?.id !== did) return false;
 
   // Earlier hosts kept today's signed bundles under .swbn too.
   const bundle = bundlePath(dataDir, hash);
+  const module = codePath(dataDir, hash);
   const current = lstatSync(bundle, { throwIfNoEntry: false });
   const source = current ? bundle : join(dataDir, "builds", `${hash}.swbn`);
   const file = current ?? lstatSync(source, { throwIfNoEntry: false });
   if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
-  const stamp = `${source} ${file.size} ${file.mtimeMs}`;
+  const stamp = stampOf(source, file);
+  if (current && verified.get(bundle) === stamp && onDisk(module)) return true;
   const failed = failures.get(bundle);
   if (failed && failed.stamp === stamp && failed.until > Date.now()) return false;
   const bytes = await readFile(source);
-  const module = codePath(dataDir, hash);
-  const checked = await checkBundle(bytes, hash, record, !onDisk(module));
-  if (!checked) {
+  if (!(await verifies(bytes, hash, record))) {
+    if (current) await removeIfSame(bundle, stamp);
     // A damaged backup still needs the shell's resend.
-    failures.set(bundle, { stamp, until: Date.now() + RETRY_FAILED_MS });
+    else failures.set(bundle, { stamp, until: Date.now() + RETRY_FAILED_MS });
     return false;
   }
   failures.delete(bundle);
-  if (checked !== true) await writeAtomic(module, checked);
-  if (current) return true;
+  if (!onDisk(module)) {
+    const code = moduleOf(bytes, record);
+    if (!code) return false;
+    await writeAtomic(module, code);
+  }
+  if (current) {
+    verified.set(bundle, stamp);
+    return true;
+  }
 
   // Publish exactly the bytes checked, without replacing a concurrent recovery or upload.
   const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
@@ -103,19 +119,29 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
   return onDisk(bundle);
 }
 
-/**
- * True if the bundle passes the offline checks as this build. With `withModule`, its LiveWorker module instead: the
- * bytes keepBundle kept, by the record's codeHash.
- */
-async function checkBundle(bytes: Uint8Array, hash: string, record: BuildRow["record"], withModule: boolean): Promise<Uint8Array | boolean> {
+/** True if the bundle passes the offline checks as this build. */
+async function verifies(bytes: Uint8Array, hash: string, record: BuildRow["record"]): Promise<boolean> {
   try {
-    if ((await verifyStoredBundle(bytes, record.identity)) !== hash) return false;
-    if (!withModule) return true;
-    const code = record.backend && bundleFile(bytes, record.backend.main);
-    return !!code && createHash("sha256").update(code).digest("hex") === record.codeHash && code;
+    return (await verifyStoredBundle(bytes, record.identity)) === hash;
   } catch {
     return false;
   }
+}
+
+/** A checked bundle's LiveWorker module: the bytes keepBundle kept, by the record's codeHash. */
+function moduleOf(bytes: Uint8Array, record: BuildRow["record"]): Uint8Array | undefined {
+  try {
+    const code = record.backend && bundleFile(bytes, record.backend.main);
+    if (code && createHash("sha256").update(code).digest("hex") === record.codeHash) return code;
+  } catch {
+    return;
+  }
+}
+
+/** Removes the file at `path` unless it changed since `stamp` (a resend may have just written a good one). */
+async function removeIfSame(path: string, stamp: string) {
+  const file = lstatSync(path, { throwIfNoEntry: false });
+  if (file && stampOf(path, file) === stamp) await rm(path, { force: true });
 }
 
 /** The newest of an app's kept builds, by release. */
