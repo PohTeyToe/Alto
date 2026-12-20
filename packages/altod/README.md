@@ -324,9 +324,9 @@ Run `altod help`, `altod --help`, or `altod -h` to list the commands and their o
   won't serve if the sandbox refuses them or the box can't load and answer within them, saying why.
 - `--max-boxes` (32): how many files run at once.
 - `--data` is where altod keeps everything. The default is `~/Library/Application Support/altod` on macOS, and
-  `$XDG_DATA_HOME/altod` (`~/.local/share/altod`) on Linux. If the `altod` folder is absent, the first command that
-  finds the old `apposd` host idle renames its folder to `altod`. When both folders exist, neither moves.
-  A database in `altod` takes precedence. If only `apposd` has one, altod uses it in place.
+  `$XDG_DATA_HOME/altod` (`~/.local/share/altod`) on Linux. One data folder per host, used in place and never
+  renamed: a host made before the rename keeps its `apposd` folder. A database in `altod` takes precedence; if only
+  `apposd` has one, altod uses that folder.
   `init` creates the folder with mode `0700`.
   If it already exists, the account running altod must own it and its permissions must be `0700`. altod refuses
   to open the host otherwise and leaves permissions alone. For a folder dedicated to altod that you own, run

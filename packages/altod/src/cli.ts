@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { lstatSync, mkdirSync, renameSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -12,7 +12,7 @@ import { altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
 import { createAltod, DEFAULT_LIMITS } from "./server.ts";
-import { checkPlace, idle, openStore, storePath } from "./store.ts";
+import { openStore, storePath } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
 
@@ -63,38 +63,17 @@ function databaseExists(db: string) {
 }
 
 /**
- * XDG ignores a relative XDG_DATA_HOME on Linux. An older host moves to altod only once idle and only if that
- * folder is absent. An empty altod folder prevents the move but mustn't hide the host.
+ * XDG ignores a relative XDG_DATA_HOME on Linux. One data folder per host, used in place and never renamed: altod's,
+ * else an older host's apposd folder where it has a database. An empty altod folder mustn't hide that host.
  */
 const defaultData = () => {
   const xdg = process.env.XDG_DATA_HOME;
   const base = process.platform === "darwin" ? join(homedir(), "Library", "Application Support") : xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".local", "share");
   const dir = join(base, "altod");
   const old = join(base, OLD_DATA_NAME);
-  const databases = (folder: string) =>
-    ["apposd.sqlite", "altod.sqlite"].map((name) => join(folder, name)).filter(databaseExists);
-  const current = lstatSync(dir, { throwIfNoEntry: false });
-  if (current && databases(dir).length) return dir;
-  if (!lstatSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
-  const dbs = databases(old);
-  if (dbs.length === 0) return dir;
-  if (current) return old;
-  // openStore's checks first: idle opens the file, which only a private folder's own regular file may be.
-  const placed = (db: string) => {
-    try {
-      checkPlace(db);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  if (dbs.every(placed) && dbs.every(idle)) {
-    try {
-      renameSync(old, dir);
-      return dir;
-    } catch {}
-  }
-  return old;
+  const hasDatabase = (folder: string) => ["apposd.sqlite", "altod.sqlite"].some((name) => databaseExists(join(folder, name)));
+  if (hasDatabase(dir) || !lstatSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
+  return hasDatabase(old) ? old : dir;
 };
 /** The data folder's name before the rename to altod (Dec 2026). */
 const OLD_DATA_NAME = "apposd";

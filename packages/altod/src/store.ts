@@ -75,25 +75,6 @@ function openExisting(path: string, timeout = 0) {
 }
 
 /**
- * Whether no other connection has the database at `path` open, which every running altod does: SQLite leaves WAL mode
- * only for its one connection. It is left in rollback mode, its -wal and -shm files gone with the close, so its
- * folder can move (the data folder's own rename, cli.ts); the next open (openStore) turns WAL on again. False for
- * anything that isn't a database it can open. It opens and changes the file: only for one checkPlace passed.
- */
-export function idle(path: string): boolean {
-  let db: DatabaseSync | undefined;
-  try {
-    db = openExisting(path);
-    db.exec("PRAGMA journal_mode = DELETE; BEGIN EXCLUSIVE");
-    return db.prepare("PRAGMA journal_mode").get()?.journal_mode === "delete";
-  } catch {
-    return false;
-  } finally {
-    db?.close();
-  }
-}
-
-/**
  * The checks before altod opens the database at `path`: its folder is one this account owns with mode 0700, and the
  * file, if there, a regular one with no symbolic or hard links. Throws why not (`ifMissing` for a missing folder or file).
  */
