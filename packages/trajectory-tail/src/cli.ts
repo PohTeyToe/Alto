@@ -115,8 +115,21 @@ async function main() {
   if (command === "serve") return serveCommand(args);
   if (command === "verify") {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { slice: { type: "string" }, runs: { type: "string", default: "3" }, rewind: { type: "string" }, revive: { type: "boolean", default: false }, seed: { type: "string", default: "1" } } });
+    const numeric = (value: string) => (value.trim() ? Number(value) : NaN);
+    const runs = numeric(values.runs);
+    const slice = values.slice === undefined ? undefined : Math.ceil(numeric(values.slice) * 1e6);
+    const rewind = values.rewind === undefined ? undefined : numeric(values.rewind);
+    const seed = numeric(values.seed);
+    if (!Number.isSafeInteger(runs) || runs < 1)
+      throw new Error(`--runs must be a positive integer up to ${Number.MAX_SAFE_INTEGER}.`);
+    if (slice !== undefined && (!Number.isFinite(slice) || slice <= 0))
+      throw new Error("--slice must be a positive, finite number of MB.");
+    if (rewind !== undefined && (!Number.isFinite(rewind) || rewind < 0 || rewind > 1))
+      throw new Error("--rewind must be a number between 0 and 1 inclusive.");
+    if (!Number.isInteger(seed)) throw new Error("--seed must be a finite integer.");
     if (!positionals[0]) throw new Error("trajectory-tail verify <log path>");
-    const ok = await verify({ log: resolve(positionals[0]), runs: Number(values.runs), seed: Number(values.seed), revive: values.revive, ...(values.slice && { slice: Number(values.slice) * 1e6 }), ...(values.rewind && { rewind: Number(values.rewind) }) });
+    const log = resolve(positionals[0]);
+    const ok = await verify({ log, runs, slice, rewind, seed, revive: values.revive });
     process.exit(ok ? 0 : 1);
   }
   process.stderr.write("trajectory-tail watch [<session id | log path>] [--port 4417] [--subagents]\ntrajectory-tail serve [--port 4417] [--warm <name>=<project folder | session JSON>]… [--subagents]\ntrajectory-tail verify <log path> [--slice <MB>] [--runs 3] [--rewind <0..1> [--revive]] [--seed 1]\n");
