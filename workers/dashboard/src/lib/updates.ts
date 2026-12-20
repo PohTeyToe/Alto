@@ -623,10 +623,10 @@ export async function appForHostFile(app: InstalledApp, actor: string): Promise<
   if (app.updates?.pending) return app;
   const saved = (await loadHosts()).hosts.find((h) => h.id === ref.host);
   if (!saved) return app;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<undefined>((done) => (timer = setTimeout(() => done(undefined), HOST_BUILD_MS)));
-  const named = await Promise.race([new LiveWorkerHostClient(saved).files().then((files) => files.find((f) => f.id === actor)?.app, () => undefined), late]);
-  clearTimeout(timer);
+  const named = await new LiveWorkerHostClient(saved).files(AbortSignal.timeout(HOST_BUILD_MS)).then(
+    (files) => files.find((f) => f.id === actor)?.app,
+    () => undefined,
+  );
   const bundle = named?.did === app.bundleId ? named.bundle : undefined;
   // The build it runs already (a host names a bundle by its hash): nothing to read.
   const have = app.bundleHash || app.bundle?.byteLength ? await appHash(app).catch(() => undefined) : undefined;
@@ -639,6 +639,7 @@ export async function appForHostFile(app: InstalledApp, actor: string): Promise<
   let pastDeadline = false;
   let swapping = false;
   const install = installHostBuild(app.id, bundle, () => (swapping = !pastDeadline));
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const ended = new Promise<undefined>((done) => (timer = setTimeout(() => done(undefined), HOST_INSTALL_MS)));
   const result = await Promise.race([install, ended]);
   clearTimeout(timer);
