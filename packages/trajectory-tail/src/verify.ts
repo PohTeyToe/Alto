@@ -121,9 +121,11 @@ export async function verify(options: VerifyOptions): Promise<boolean> {
       // Cut anywhere, mostly small; now and then resend what was sent or skip ahead, as a lost answer would.
       const r = rand();
       const len = Math.max(1, Math.floor(r < 0.7 ? rand() * 4096 : r < 0.95 ? rand() * 256 * 1024 : rand() * 2 * 1024 * 1024));
+      const resend = rand() < 0.03;
+      const skipAhead = !resend && rand() < 0.03;
       let at = offset;
-      if (rand() < 0.03) at = Math.max(0, offset - Math.floor(rand() * 8192));
-      else if (rand() < 0.03) at = offset + 1 + Math.floor(rand() * 100);
+      if (resend) at = Math.max(0, offset - Math.floor(rand() * 8192));
+      else if (skipAhead) at = offset + 1 + Math.floor(rand() * 100);
       const end = Math.min(bytes.length, at + len);
       const digest = prefixDigest(bytes.subarray(Math.max(0, at - PREFIX), at));
       const answer = trace.accept(path, at, bytes.subarray(at, end), { digest });
