@@ -1357,7 +1357,8 @@ function onAccess(fn: (change: AccessChange) => void): () => void {
 // No owner and no sign-in: the file's link (/f/<id>#k=<key>) is the
 // capability, and anyone who has it can open and edit the file. The data is
 // one text value in the app's own format; a write replaces it and the last
-// one wins. The shell holds the connection and the key.
+// one wins. The shell holds the connection and the key. The cloud says when it
+// stored each text (LiveText.at), on its own clock.
 
 export type LiveTextStatus =
   | { state: "connecting" }
@@ -1371,6 +1372,7 @@ export class LiveText {
   readonly url: string;
   #port: MessagePort;
   #data: string | undefined;
+  #at: number | undefined;
   /** The newest local write the cloud hasn't confirmed. */
   #pending: string | undefined;
   #sent = 0;
@@ -1396,6 +1398,16 @@ export class LiveText {
   }
   get status(): LiveTextStatus {
     return this.#status;
+  }
+
+  /**
+   * When the cloud stored the text loaded() or onChange last gave (ms, the cloud's clock): later for each write, and
+   * the same for everyone. Whoever has the link writes the text, so a time kept in it can say anything; a time in it
+   * past this one is false, and an app holds its times to it. Undefined until loaded(), or from a cloud that doesn't
+   * say.
+   */
+  get at(): number | undefined {
+    return this.#at;
   }
 
   /** Resolves with the file's text once the cloud has sent it. */
@@ -1442,8 +1454,9 @@ export class LiveText {
     for (const fn of this.#statusFns) fn(s);
   }
 
-  #changed(data: string) {
+  #changed(data: string, at: unknown) {
     if (data === this.#data) return;
+    this.#at = typeof at === "number" ? at : undefined;
     this.#data = data;
     for (const fn of this.#changeFns) fn(data);
   }
@@ -1458,8 +1471,8 @@ export class LiveText {
         if (this.#pending !== undefined && this.#pending !== data) this.#put(this.#pending);
         else {
           this.#pending = undefined;
-          if (first) this.#data = data;
-          else this.#changed(data);
+          if (first) (this.#data = data), (this.#at = typeof m.at === "number" ? m.at : undefined);
+          else this.#changed(data, m.at);
         }
         this.#setStatus({ state: "live", peers: m.peers as number });
         if (first) this.#resolveFirst(this.#data ?? data);
@@ -1470,7 +1483,7 @@ export class LiveText {
         break;
       case "data":
         // A write that reached the cloud before ours: ours replaces it.
-        if (this.#pending === undefined) this.#changed(m.data as string);
+        if (this.#pending === undefined) this.#changed(m.data as string, m.at);
         break;
       case "peers":
         if (this.#status.state === "live") this.#setStatus({ state: "live", peers: m.peers as number });

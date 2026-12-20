@@ -228,8 +228,8 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
 /**
  * A board shared by a link (link.ts): its text is in the cloud with no owner, and everyone who has the link, signed in
  * or not, is on it now. Every change here is written to it a moment later, whole; what others write is merged with
- * what is here, item by item, and written back when this page had more. `sharing`: the link was just made here, and
- * its dialog is open to copy it.
+ * what is here, item by item, its stamps held to when the cloud stored it, and written back when this page had more.
+ * `sharing`: the link was just made here, and its dialog is open to copy it.
  */
 function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: boolean }) {
   const [board, setBoard] = useState<Linked>();
@@ -239,6 +239,14 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
   const [connection, setConnection] = useState<Connection>(HERE);
   const [sharing, setSharing] = useState(made);
   const writing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /**
+   * When the cloud stored the text last here, and when that came (performance.now): the cloud's clock is at least that
+   * plus the time since, so a stamp made by it is never read as earlier (stampNow).
+   */
+  const cloud = useRef<{ at: number; came: number }>(undefined);
+  const heard = () => {
+    if (live.at !== undefined) cloud.current = { at: live.at, came: performance.now() };
+  };
   const put = (next: Linked) => {
     now.current = next;
     setBoard(next);
@@ -253,9 +261,15 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
   };
   useEffect(() => {
     let dead = false;
-    void live.loaded().then((text) => !dead && put(merge(now.current, parse(text))));
+    // The text as it is now, which may be newer than the first, with when the cloud stored it (link.ts).
+    void live.loaded().then((text) => {
+      if (dead) return;
+      heard();
+      put(merge(now.current, parse(live.data ?? text, live.at)));
+    });
     const offChange = live.onChange((text) => {
-      const theirs = parse(text);
+      heard();
+      const theirs = parse(text, live.at);
       const both = merge(now.current, theirs);
       put(both);
       // What is here and wasn't in what came goes back, so everyone ends on the same board.
@@ -282,7 +296,7 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
   const [send] = useState<Send>(() => {
     const run = (command: Statewire.Command<Commands>) => {
       const was = now.current;
-      const t = stampNow(was);
+      const t = stampNow(was, cloud.current ? cloud.current.at + (performance.now() - cloud.current.came) : Date.now());
       const named = new Set(command.method === "change" ? command.params[0].map((p) => p.id) : []);
       const next: State = { items: was.items.map((item) => (named.has(item.id) ? { ...item } : item)), settings: { ...was.settings } };
       fold(next, command);

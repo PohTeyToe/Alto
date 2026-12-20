@@ -3,8 +3,13 @@
 // wins, so two people changing the board at once would undo each other: here is what keeps both. The text carries
 // when each item was last changed and what was removed, and what arrives is merged with what is here, item by item,
 // the newer winning. A stamp is never behind what the page has seen (stampNow), whatever its clock says, a tie goes
-// the same way on every page, and a stamp read from the text is bounded (parse). A page whose merge has more than what
-// it was sent writes it back, so everyone ends on the same board.
+// the same way on every page, and a stamp read from the text is held to when the cloud stored it (parse). A page whose
+// merge has more than what it was sent writes it back, so everyone ends on the same board.
+//
+// Anyone with the link writes its text, stamps and all, so the cloud orders the writes: it says when it stored each
+// text (LiveText.at), later for each write and the same for every page, and a stamp is read as no later than that.
+// A stamp far ahead (1e15) is read as the time it was written, so the next change made anywhere still wins over it,
+// and a board that holds one opens as if it had been written then.
 import { DEFAULTS, itemOf, settingsOf, type Item, type Settings } from "../backend/src/board";
 
 /**
@@ -22,24 +27,31 @@ const GONE = 1000;
 
 export const EMPTY: Linked = { items: [], settings: DEFAULTS, settingsAt: 0, at: {}, gone: {}, images: {} };
 
-const record = <T,>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> => Object.fromEntries(Object.entries((v ?? {}) as Record<string, unknown>).filter((e): e is [string, T] => ok(e[1])));
+const record = <T,>(v: unknown, read: (x: unknown) => T | undefined): Record<string, T> =>
+  Object.fromEntries(
+    Object.entries((v ?? {}) as Record<string, unknown>).flatMap(([k, x]) => {
+      const r = read(x);
+      return r === undefined ? [] : [[k, r] as const];
+    }),
+  );
 /**
- * The largest stamp a link's text may hold (ms, the year 33658). Anyone with the link writes its text, and a huge stamp
- * (1e300) would lift every stamp after it (stampNow) to where adding one changes nothing, so they all tie. Below this,
- * one more is always more. Never this page's clock: a page whose clock is behind would drop everyone's stamps.
+ * The most a stamp is read as from a cloud that doesn't say when it stored the text (ms, the year 33658): one more is
+ * still more. Never this page's clock: pages' clocks differ, and pages that read one text differently part ways.
  */
 const MAX_STAMP = 1e15;
-/** A stamp read from a link: a whole number up to MAX_STAMP. */
-const isStamp = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0 && (x as number) <= MAX_STAMP;
-const isString = (x: unknown): x is string => typeof x === "string";
+/** A stamp read from a text the cloud stored at `at`: a whole number, no later than `at`. */
+const stampOf = (at: number) => (x: unknown) => (typeof x === "number" && x >= 0 ? Math.min(Math.floor(x), at) : undefined);
 
 /** By name, so the same entries are the same text whoever writes them. */
 const sorted = <T,>(entries: [string, T][]) => Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 /** Lowest first, and two at the same height by name: the same board is in the same order on every page. */
 const piled = (items: Item[]) => [...items].sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
 
-/** The board a text is, with what isn't a board's left out: any text opens, an empty or a strange one as an empty board. */
-export function parse(text: string): Linked {
+/**
+ * The board a text is, with what isn't a board's left out: any text opens, an empty or a strange one as an empty board.
+ * `at`: when the cloud stored it (LiveText.at), what no stamp in it is read as later than.
+ */
+export function parse(text: string, at = MAX_STAMP): Linked {
   let raw: Partial<Record<keyof Linked, unknown>> = {};
   try {
     raw = (JSON.parse(text) ?? {}) as typeof raw;
@@ -51,7 +63,9 @@ export function parse(text: string): Linked {
     return typeof made === "string" || made.z === undefined ? [] : [made];
   });
   const settings = settingsOf(raw.settings);
-  return { items: piled(items), settings: { ...DEFAULTS, ...(typeof settings === "string" ? {} : settings) }, settingsAt: isStamp(raw.settingsAt) ? raw.settingsAt : 0, at: record(raw.at, isStamp), gone: record(raw.gone, isStamp), images: record(raw.images, isString) };
+  const isString = (x: unknown) => (typeof x === "string" ? x : undefined);
+  const stamp = stampOf(Math.min(at, MAX_STAMP));
+  return { items: piled(items), settings: { ...DEFAULTS, ...(typeof settings === "string" ? {} : settings) }, settingsAt: stamp(raw.settingsAt) ?? 0, at: record(raw.at, stamp), gone: record(raw.gone, stamp), images: record(raw.images, isString) };
 }
 
 /**
@@ -73,15 +87,16 @@ export function textOf(board: Linked): string {
 }
 
 /**
- * The stamp for a change made here now: the clock, or past every stamp this page has seen if that is later. Pages'
+ * The stamp for a change made here now: `clock`, or past every stamp this page has seen if that is later. Pages'
  * clocks differ, and a page whose clock is behind would otherwise lose each change and removal to older ones from a
- * page whose clock is ahead.
+ * page whose clock is ahead. `clock`: the cloud's as this page can tell it (LinkBoard), never past when the cloud will
+ * store this change, so every page reads the stamp as this page made it; this page's own from a cloud that doesn't say.
  */
-export function stampNow(board: Linked): number {
+export function stampNow(board: Linked, clock = Date.now()): number {
   let seen = board.settingsAt;
   for (const t of Object.values(board.at)) seen = Math.max(seen, t);
   for (const t of Object.values(board.gone)) seen = Math.max(seen, t);
-  return Math.max(Date.now(), seen + 1);
+  return Math.max(Math.floor(clock), seen + 1);
 }
 
 /** An item's or the settings' text, the same on every page: what breaks a tie between two versions stamped alike. */
