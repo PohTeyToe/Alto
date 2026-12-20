@@ -3,11 +3,10 @@
 // which runs in a Pinboard instance with a walled box of its own (files.ts).
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
-import { openAsBlob } from "node:fs";
 import { join } from "node:path";
 import { createWorker } from "@assistant-ui/pinboard";
 import { Hono } from "hono";
-import { bundlePath, keepBundle, keptBuild } from "./bundles.ts";
+import { bundleForDownload, keepBundle, keptBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
@@ -502,9 +501,8 @@ export async function createAltod(options: AltodOptions) {
   // path the shell takes as a signed bundle (files.ts bundlePath).
   http.get("/apps/:file", async (c) => {
     const m = /^(.+)\.wbn$/.exec(c.req.param("file"));
-    if (!m || !(await keptBuild({ store, dataDir }, m[1]!)))
-      return fail(404, "no-bundle", "No such build here.");
-    const bundle = await openAsBlob(bundlePath(dataDir, m[1]!));
+    const bundle = m && (await bundleForDownload({ store, dataDir }, m[1]!));
+    if (!bundle) return fail(404, "no-bundle", "No such build here.");
     const headers = new Headers({ ...cors(), "content-type": "application/webbundle" });
     // HEAD describes the whole bundle. An If-Range validator can't match without an ETag or Last-Modified.
     const rangeHeader =

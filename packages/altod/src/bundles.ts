@@ -2,7 +2,7 @@
 // verifyDeploy: signatures, the DID's keys, no downgrade, the actor module), with its LiveWorker module kept beside it.
 // altod runs only code a kept build carries.
 import { randomBytes } from "node:crypto";
-import { lstatSync, statSync } from "node:fs";
+import { lstatSync, openAsBlob, statSync } from "node:fs";
 import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
@@ -23,25 +23,40 @@ export const codePath = (dataDir: string, hash: string) => join(dataDir, "builds
 
 const onDisk = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
+type BundleStore = { store: Store; dataDir: string };
+
+function storedBuild(store: Store, hash: string) {
+  return BUNDLE_HASH.test(hash) ? store.build(hash) : undefined;
+}
+
 /**
  * A kept build altod can run: its row and both its files. One whose files are gone (a partial restore) counts as not
  * kept, so the host answers bundle-unknown and the shell sends the build again, which restores them (keepBundle).
  */
-export async function keptBuild(
-  o: { store: Store; dataDir: string },
-  hash: string,
-): Promise<BuildRow | undefined> {
-  if (!BUNDLE_HASH.test(hash)) return;
-  const build = o.store.build(hash);
+export async function keptBuild(o: BundleStore, hash: string): Promise<BuildRow | undefined> {
+  const build = storedBuild(o.store, hash);
   if (!build || !onDisk(codePath(o.dataDir, hash))) return;
-  const bundle = bundlePath(o.dataDir, hash);
-  if (onDisk(bundle)) return build;
+  if (onDisk(bundlePath(o.dataDir, hash)) || (await recoverBundle(o.dataDir, build))) return build;
+}
 
-  // Earlier hosts kept today's signed bundles under .swbn too. Check just this build against the keys kept with it.
-  const { record, did } = build;
-  if (record.bundleHash !== hash || record.did !== did || record.identity.id !== did) return;
-  const source = join(o.dataDir, "builds", `${hash}.swbn`);
-  const file = lstatSync(source, { throwIfNoEntry: false });
+/** A new device may need the signed bundle itself to resend a build whose extracted module is gone. */
+export async function bundleForDownload(o: BundleStore, hash: string): Promise<Blob | undefined> {
+  const build = storedBuild(o.store, hash);
+  if (!build) return;
+  const bundle = bundlePath(o.dataDir, hash);
+  if (onDisk(codePath(o.dataDir, hash)) && onDisk(bundle)) return openAsBlob(bundle);
+  const bytes = await recoverBundle(o.dataDir, build);
+  if (bytes) return new Blob([bytes]);
+}
+
+async function recoverBundle(dataDir: string, { hash, record, did }: BuildRow) {
+  if (record.bundleHash !== hash || record.did !== did || record.identity?.id !== did) return;
+
+  // Earlier hosts kept today's signed bundles under .swbn too.
+  const bundle = bundlePath(dataDir, hash);
+  const current = lstatSync(bundle, { throwIfNoEntry: false });
+  const source = current ? bundle : join(dataDir, "builds", `${hash}.swbn`);
+  const file = current ?? lstatSync(source, { throwIfNoEntry: false });
   if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return;
   const bytes = await readFile(source);
   try {
@@ -50,6 +65,7 @@ export async function keptBuild(
     // A damaged backup still needs the shell's resend.
     return;
   }
+  if (current) return bytes;
 
   // Publish exactly the bytes checked, without replacing a concurrent recovery or upload.
   const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
@@ -61,7 +77,7 @@ export async function keptBuild(
   } finally {
     await rm(tmp, { force: true });
   }
-  return onDisk(bundle) ? build : undefined;
+  return onDisk(bundle) ? bytes : undefined;
 }
 
 /** The newest of an app's kept builds, by release. */

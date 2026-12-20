@@ -49,8 +49,11 @@ Anything else is refused at `start`, before altod serves.
   altod runs the LiveWorker module out of that build, and nothing else. On first use after an upgrade, altod can
   recover a missing `<hash>.wbn` from a signed bundle an earlier host kept as `<hash>.swbn`. It checks the 64-digit
   build hash, signatures and file contents offline using the saved build and keys. The original stays in place.
-  If a restore leaves the signed bundle or its LiveWorker module missing from `builds/`, altod answers
-  `bundle-unknown` (409). The shell sends the build again to restore the missing files.
+  If a restore leaves the LiveWorker module (`<hash>.js`) missing from `builds/`, a new device can still
+  download the signed bundle. For an app without an update feed, `GET /files` lists that URL as the app's `src`.
+  During recovery, altod repeats the offline checks and returns 404 if the bundle is missing, damaged or
+  belongs to a different build. Until both files are present, requests to run the build get `bundle-unknown`
+  (409). The shell sends the build again to restore the missing files.
   A file whose own build lost its files moves to the build the shell
   runs, unless that build is older than the newest one the file already ran: then it answers `build-gone` (409) until
   a shell that runs the file's build sends it again, since older code never runs on data a newer build upgraded.
