@@ -331,11 +331,11 @@ Run `altod help`, `altod --help`, or `altod -h` to list the commands and their o
   If it already exists, the account running altod must own it and its permissions must be `0700`. altod refuses
   to open the host otherwise and leaves permissions alone. For a folder dedicated to altod that you own, run
   `chmod 700 "/path/to/altod"` and retry. For a shared folder, give `--data` a private subfolder of its own.
-  Keep `altod.sqlite` in that folder as a regular file without symbolic or hard links. An idle host moves from
-  `apposd.sqlite` to `altod.sqlite` by linking the new name, then removing the old one. If the filesystem doesn't
-  support hard links, altod keeps using `apposd.sqlite`. If interrupted between those steps, altod refuses to open
-  the two linked names. Stop all hosts and back up the folder. Remove the old name only after verifying that both
-  names are regular files with the same device and inode. If they are different files, keep both.
+  Keep the host's database in that folder as a regular file without symbolic or hard links. It is one file per
+  host: `apposd.sqlite` in a folder made before the rename, opened in place, else `altod.sqlite`. altod never renames
+  it. An earlier altod that stopped while moving it can have left both names linked to one file, which altod refuses
+  to open. Stop all hosts and back up the folder. Remove `apposd.sqlite` only after verifying that both names are
+  regular files with the same device and inode. If they are different files, keep both.
   If you pass `--data`, the suggested `init`, `start`, `passwd`, `devices`, and `revoke` commands quote the path for a POSIX shell, as in
   `altod passwd --data 'host data'`.
 
