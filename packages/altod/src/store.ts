@@ -101,6 +101,16 @@ export function checkPlace(path: string, ifMissing?: Error): void {
  */
 export function openStore(path: string, ifMissing?: Error) {
   checkPlace(path, ifMissing);
+  if (!ifMissing) {
+    const dir = dirname(path);
+    const present = (name: string) => lstatSync(join(dir, name), { throwIfNoEntry: false });
+    // An empty apposd.sqlite can hide an owner in altod.sqlite. Even opening it for setup writes a schema.
+    if (present(OLD_DB) && present("altod.sqlite")) {
+      throw new Error(
+        `Cannot initialize ${JSON.stringify(dir)} with both apposd.sqlite and altod.sqlite present. Stop all hosts, back up the folder and keep both files. For a new host, pass --data with an empty folder.`,
+      );
+    }
+  }
   let db: DatabaseSync;
   try {
     if (ifMissing) db = openExisting(path);
