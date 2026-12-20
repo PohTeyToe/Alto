@@ -9,7 +9,11 @@
 //
 // The file is one text value in the app's own format (Markdown, JSON, ...),
 // with a revision number. Writes replace it whole and the last one wins; the
-// cloud sends each to everyone else who has the file open.
+// cloud sends each to everyone else who has the file open, with `at`: when it
+// stored that text, on its own clock, later for each write than the one before.
+// Whoever has the link writes the text, so a time an app keeps inside it can be
+// anything; `at` is the cloud's, the same for everyone, and nothing a writer can
+// set. An app holds the times in its text to it (Canvas: apps/canvas/src/link.ts).
 
 /** The file's public name: 8 random bytes, base64url (11 characters). */
 export const FILE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
@@ -42,11 +46,11 @@ export const MAX_PEERS = 50;
 
 export type FileMessage =
   /** To a new connection: the file as it is now. */
-  | { t: "welcome"; rev: number; data: string; peers: number }
+  | { t: "welcome"; rev: number; data: string; peers: number; at: number }
   /** Someone else's write. */
-  | { t: "data"; rev: number; data: string }
-  /** Your write landed as `rev`. */
-  | { t: "ack"; rev: number }
+  | { t: "data"; rev: number; data: string; at: number }
+  /** Your write landed as `rev`, at `at`. */
+  | { t: "ack"; rev: number; at: number }
   /** How many have it open. */
   | { t: "peers"; peers: number }
   | { t: "error"; code: string; message: string };

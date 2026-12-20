@@ -1,8 +1,9 @@
 // Live files (workers/dashboard/src/livefile/protocol.ts): one LiveFile Durable Object per file.
 // No owner and no account: the link's key is the only credential, and the
 // cloud keeps only its hash. The object stores the app's DID, a build hint,
-// the file's text and its revision, and relays every write to everyone else
-// who has the file open, over hibernatable WebSockets.
+// the file's text, its revision and when it was stored (`at`, protocol.ts), and
+// relays every write to everyone else who has the file open, over hibernatable
+// WebSockets.
 //
 // ShellEntry (worker.ts) reaches it, through the dashboard worker:
 //   POST /api/cloud/files               create { app, data, hash? } → { id, key }; no sign-in,
@@ -47,8 +48,13 @@ interface Meta {
   hash?: string;
   keyHash: string;
   rev: number;
+  /** When the text was stored (ms): one later for each write, so no two share it. Files from before it have it from their next open. */
+  at?: number;
   openedAt: number;
 }
+
+/** When a write stored now is: the clock, or one past the write before if the clock isn't past it. */
+const nextAt = (meta: Meta) => Math.max(Date.now(), (meta.at ?? 0) + 1);
 
 
 const TOO_BIG = `Files are capped at ${MAX_FILE_BYTES / 1024} KB.`;
@@ -68,7 +74,7 @@ export class LiveFile extends DurableObject {
   async create(init: { app: string; hash?: string; keyHash: string; data: string }): Promise<boolean> {
     if (this.#meta()) return false;
     const now = Date.now();
-    this.ctx.storage.kv.put("meta", { app: init.app, ...(init.hash ? { hash: init.hash } : {}), keyHash: init.keyHash, rev: 1, openedAt: now } satisfies Meta);
+    this.ctx.storage.kv.put("meta", { app: init.app, ...(init.hash ? { hash: init.hash } : {}), keyHash: init.keyHash, rev: 1, at: now, openedAt: now } satisfies Meta);
     this.ctx.storage.kv.put("data", init.data);
     await this.ctx.storage.setAlarm(now + GC_MS);
     return true;
@@ -105,6 +111,7 @@ export class LiveFile extends DurableObject {
       return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
     }
     if (request.method === "PUT") return this.#put(meta, request);
+    const at = (meta.at ??= Date.now());
     await this.#opened(meta);
     const data = this.ctx.storage.kv.get<string>("data") ?? "";
     if (!upgrade) return json({ app: meta.app, hash: meta.hash ?? null, rev: meta.rev, data });
@@ -114,7 +121,7 @@ export class LiveFile extends DurableObject {
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
     const peers = this.ctx.getWebSockets().length;
-    this.#send(server, { t: "welcome", rev: meta.rev, data, peers });
+    this.#send(server, { t: "welcome", rev: meta.rev, data, peers, at });
     this.#broadcast({ t: "peers", peers }, server);
     return new Response(null, { status: 101, webSocket: client, headers: { "Sec-WebSocket-Protocol": FILE_PROTOCOL } } as ResponseInit);
   }
@@ -131,8 +138,9 @@ export class LiveFile extends DurableObject {
     }
     if (body.data !== current) {
       meta.rev++;
+      meta.at = nextAt(meta);
       this.ctx.storage.kv.put("data", body.data);
-      this.#broadcast({ t: "data", rev: meta.rev, data: body.data });
+      this.#broadcast({ t: "data", rev: meta.rev, data: body.data, at: meta.at });
     }
     await this.#opened(meta);
     return json({ rev: meta.rev });
@@ -160,10 +168,11 @@ export class LiveFile extends DurableObject {
       return this.#send(ws, { t: "error", code: "too-big", message: TOO_BIG });
     }
     meta.rev++;
+    meta.at = nextAt(meta);
     this.ctx.storage.kv.put("data", msg.data);
     this.ctx.storage.kv.put("meta", meta);
-    this.#send(ws, { t: "ack", rev: meta.rev });
-    this.#broadcast({ t: "data", rev: meta.rev, data: msg.data }, ws);
+    this.#send(ws, { t: "ack", rev: meta.rev, at: meta.at });
+    this.#broadcast({ t: "data", rev: meta.rev, data: msg.data, at: meta.at }, ws);
   }
 
   async webSocketClose(ws: WebSocket) {
