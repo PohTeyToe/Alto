@@ -61,7 +61,8 @@ export function tail(options: TailerOptions): { close(): void } {
   const queue: (() => void)[] = [];
   /** Runs `job` when fewer than PARALLEL run. */
   const limited = async <T,>(job: () => Promise<T>): Promise<T> => {
-    if (inFlight >= PARALLEL) await new Promise<void>((go) => queue.push(go));
+    if (!closed && inFlight >= PARALLEL) await new Promise<void>((go) => queue.push(go));
+    if (closed) throw new Error("tailer closed");
     inFlight++;
     try {
       return await job();
@@ -97,7 +98,7 @@ export function tail(options: TailerOptions): { close(): void } {
   /** Sends a log's bytes past what the host holds, until it holds all complete lines. */
   const sendLog = async (abs: string, path: string, s: Sending) => {
     s.acked ??= ((await (await limited(() => fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`))).json()) as { acked: number }).acked;
-    for (;;) {
+    while (!closed) {
       const fd = openSync(abs, "r");
       let chunk: Buffer<ArrayBuffer>;
       let prefix: Buffer;
@@ -177,6 +178,7 @@ export function tail(options: TailerOptions): { close(): void } {
         s.retryAt = undefined;
       })
       .catch((error) => {
+        if (closed) return;
         s.acked = undefined;
         s.failures = (s.failures ?? 0) + 1;
         s.retryAt = Date.now() + Math.min(BACKOFF_MAX, BACKOFF * 2 ** (s.failures - 1));
@@ -215,6 +217,7 @@ export function tail(options: TailerOptions): { close(): void } {
   return {
     close() {
       closed = true;
+      for (const go of queue.splice(0)) go();
       clearInterval(timer);
       for (const w of watchers) w.close();
     },
