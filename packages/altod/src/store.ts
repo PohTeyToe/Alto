@@ -68,10 +68,10 @@ export function storePath(dataDir: string): string {
 }
 const OLD_DB = "apposd.sqlite";
 
-function openExisting(path: string) {
+function openExisting(path: string, timeout = 0) {
   const at = pathToFileURL(path);
   at.searchParams.set("mode", "rw");
-  return new DatabaseSync(at, { timeout: 0 });
+  return new DatabaseSync(at, { timeout });
 }
 
 // Keep the database locked until the move finishes. A peer can switch back to WAL between the two
@@ -145,7 +145,10 @@ export function checkPlace(path: string, ifMissing?: Error): void {
   }
 }
 
-/** Only init may create a database. Other callers pass their error for a missing host. */
+/**
+ * Only init may create a database, and only as altod.sqlite: apposd.sqlite opens only while it exists, so a peer's
+ * move can't leave an empty one behind to hide the host. Other callers pass their error for a missing host.
+ */
 export function openStore(given: string, ifMissing?: Error) {
   let path = given;
   if (basename(given) === OLD_DB) {
@@ -159,14 +162,14 @@ export function openStore(given: string, ifMissing?: Error) {
     // A peer may have moved it since the caller chose the old name.
     if (present || ifMissing) path = storePath(dir);
   }
-  checkPlace(path, ifMissing);
   let db: DatabaseSync;
   try {
-    // Two init commands can reach the schema or the owner insert together. Let SQLite serialize their writes.
-    db = ifMissing ? openExisting(path) : new DatabaseSync(pathToFileURL(path), { timeout: 1_000 });
+    db = openAt(path, ifMissing);
   } catch (e) {
-    if (ifMissing && !existsSync(path)) throw ifMissing;
-    throw e;
+    // A peer moved the old name away after storePath saw it: its database is altod.sqlite now.
+    if (basename(path) !== OLD_DB || existsSync(path)) throw e;
+    path = join(dirname(path), "altod.sqlite");
+    db = openAt(path, ifMissing);
   }
   try {
     return initializeStore(db, !ifMissing);
@@ -176,6 +179,18 @@ export function openStore(given: string, ifMissing?: Error) {
     } catch {
       // Keep the original setup error if closing also fails.
     }
+    throw e;
+  }
+}
+
+function openAt(path: string, ifMissing?: Error): DatabaseSync {
+  checkPlace(path, ifMissing);
+  try {
+    if (ifMissing) return openExisting(path);
+    // Two init commands can reach the schema or the owner insert together. Let SQLite serialize their writes.
+    return basename(path) === OLD_DB ? openExisting(path, 1_000) : new DatabaseSync(pathToFileURL(path), { timeout: 1_000 });
+  } catch (e) {
+    if (ifMissing && !existsSync(path)) throw ifMissing;
     throw e;
   }
 }
