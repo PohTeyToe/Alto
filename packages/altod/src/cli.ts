@@ -77,7 +77,8 @@ const defaultData = () => {
   if (current && databases(dir).length) return dir;
   if (!lstatSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
   const dbs = databases(old);
-  if (current) return dbs.length ? old : dir;
+  if (dbs.length === 0) return dir;
+  if (current) return old;
   // openStore's checks first: idle opens the file, which only a private folder's own regular file may be.
   const placed = (db: string) => {
     try {
