@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@alto-os/host": "workspace:*",
-    "@assistant-ui/trajectory": "0.1.1",
+    "@assistant-ui/trajectory": "0.1.2",
     "@pierre/diffs": "1.7.2",
     "@pierre/trees": "1.0.0",
     "@radix-ui/react-popover": "1.3.4",
