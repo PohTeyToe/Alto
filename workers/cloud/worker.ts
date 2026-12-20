@@ -912,6 +912,13 @@ export interface Call {
    * itself, listing what the file offers). Never from a client.
    */
   session?: { id: string; role: Role; grant?: string; client?: string; name?: string };
+  /**
+   * Another file of the same app calling this one's fetch() as the person whose request it serves (app-runner.ts
+   * fromRefused): `file`, the calling file's LiveWorker id; `chain`, the files the request passed through before it,
+   * first first; `depth`, how many such calls deep this one is (1 for a call made while serving the person's own
+   * request). Only the cloud's runners make one, never a client. The file sees env.alto.caller().via "file" and .from.
+   */
+  from?: { file: string; chain: string[]; depth: number };
 }
 
 // --- AppEntry: requests an app made through its backend handle (through the dashboard worker)

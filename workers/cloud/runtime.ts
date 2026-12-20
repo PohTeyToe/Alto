@@ -487,9 +487,12 @@ function reparent(Base) {
   }
 }
 
-// How a request reached the app, as the supervisor stamps it in x-alto-via: a CLI's app token, or an agent's file
-// token for MCP, a CLI or git.
-const VIAS = new Set(["cli", "mcp", "git"]);
+// How a request reached the app, as the supervisor stamps it in x-alto-via: a CLI's app token, an agent's file
+// token for MCP, a CLI or git, or another file of the app calling as the person it serves.
+const VIAS = new Set(["cli", "mcp", "git", "file"]);
+// The file of the app whose call this is (x-alto-from, with via "file"): its LiveWorker id, "<host>-<Class>-<key>".
+const FROM_RE = /^[a-z0-9.:-]{1,259}-[A-Z][A-Za-z0-9_]{0,63}-[A-Za-z0-9_-]{1,64}$/;
+const fromOf = (via, file) => (via === "file" && matches(FROM_RE, file) ? { from: freeze({ file }) } : {});
 // An agent's grant on this file (x-alto-grant): its WebSockets carry it, so revoking it closes them.
 const GRANT_RE = /^[A-Za-z0-9_-]{16}$/;
 // The agent a host's login names (x-alto-agent): the caller is that agent of the user's.
@@ -530,6 +533,7 @@ function stampOf(headers) {
     user,
     roles,
     ...(VIAS.has(via) ? { via } : {}),
+    ...fromOf(via, get("x-alto-from")),
     ...agentOf(headers.get("x-alto-agent")),
     ...servingOf(get("x-alto-serving")),
     ...(grant && matches(GRANT_RE, grant) ? { grant } : {}),
@@ -710,7 +714,8 @@ function makeAlto(state) {
      * web (a file its owner opened to it) has { roles: [], web: true }: nobody the platform vouches for. A request at a
      * URL this LiveWorker signed (signUrl) has { roles: [], signed: true }: nobody signed in, only the URL's holder.
      * serving: { role, app } on the host's own call to the person's home file of this app, as the holder of an OS role
-     * (role "ai-gateway"): the app it serves, as the host knows it.
+     * (role "ai-gateway"): the app it serves, as the host knows it. via "file" with from: { file } when another file of
+     * this app called this one's fetch() as the person whose request it served: that file's LiveWorker id.
      */
     caller() {
       const c = current();

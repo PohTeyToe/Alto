@@ -12,7 +12,7 @@ import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { ROLE_HEADER, isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import { addedHosts, hostsText } from "../dashboard/src/lib/swbn/network";
-import { instanceName } from "./routing";
+import { instanceName, type InstanceTarget } from "./routing";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { capRole, type ClientKind, type Via as OAuthVia } from "./oauth";
@@ -150,6 +150,26 @@ function isMcpPath(path: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** The most calls deep one file's call to another of its app goes (Call.from). */
+const FILE_CALL_DEPTH = 3;
+
+/**
+ * Why a call from another file of the app (Call.from) is refused, or undefined: it reaches this file's fetch() alone,
+ * never the platform's calls, its MCP server or a WebSocket, and goes at most FILE_CALL_DEPTH calls deep without
+ * coming back to a file it already passed through (`self`, this file's LiveWorker id).
+ */
+function fromRefused(from: NonNullable<Call["from"]>, self: string, target: InstanceTarget, request: Request): Response | undefined {
+  const { file, chain, depth } = from;
+  if (!parseLiveWorkerId(file) || !Array.isArray(chain) || !Number.isInteger(depth) || depth < 1 || chain.length !== depth - 1 || !chain.every((f) => parseLiveWorkerId(f))) {
+    return fail("bad-call", "Malformed call from a file.", 400);
+  }
+  if (target.call !== undefined || isMcpPath(target.path) || request.headers.get("upgrade")?.toLowerCase() === "websocket") {
+    return fail("file-fetch-only", "A file's call to another file reaches only its fetch(), without a WebSocket.", 403);
+  }
+  if (depth > FILE_CALL_DEPTH) return fail("file-depth", `A file's calls to other files go at most ${FILE_CALL_DEPTH} deep.`, 409);
+  if (file === self || chain.includes(self)) return fail("file-loop", "This call came back to a file it already passed through.", 409);
 }
 
 /**
@@ -352,8 +372,9 @@ export class AppRunner extends DurableObject<Env> {
     const answer = call.open || call.signed ? res : withRole(res, now && call.cap ? capRole(call.cap, now) : now);
     log("request", {
       app: call.app,
-      kind: call.open ? "open-web" : call.signed ? "signed" : call.target.kind,
+      kind: call.open ? "open-web" : call.signed ? "signed" : call.from ? "file" : call.target.kind,
       class: call.target.className,
+      ...(call.from ? { from: call.from.file } : {}),
       call: call.target.call ?? "fetch",
       status: res.status,
       ms: Date.now() - started,
@@ -370,6 +391,10 @@ export class AppRunner extends DurableObject<Env> {
     if (meta?.forking) return fail("no-actor", "This live file does not exist.", 404);
     // An agent's file token reaches a LiveWorker that exists, and only its fetch(): anything else is the edge's 401.
     if (call.agent && (!meta || meta.app !== call.app || meta.className !== target.className || target.call !== undefined)) return agentRefused();
+    if (call.from) {
+      const refused = fromRefused(call.from, liveWorkerId({ host: "cloud", name: target.className, key: target.name }), target, request);
+      if (refused) return refused;
+    }
     if (target.call === "_create" && meta) return fail("exists", "This live file exists already.", 409);
     if (!meta) {
       // Only alto.liveWorkers.create() makes a LiveWorker; any other path to one that doesn't exist finds nothing.
@@ -510,7 +535,7 @@ export class AppRunner extends DurableObject<Env> {
 
     // What changed in who may come in reaches the app before this request does.
     await this.#deliverAccess();
-    const via = agent ? agent.via : call.session ? "mcp" : call.via;
+    const via = agent ? agent.via : call.session ? "mcp" : call.from ? "file" : call.via;
     if (request.method !== "GET" && request.method !== "HEAD") await this.#measure();
     if (target.call === "_oauth") return this.#oauthCall(request, meta, call, isOwner);
     if (target.call === "_rpc") {
@@ -553,6 +578,9 @@ export class AppRunner extends DurableObject<Env> {
     const page = call.direct ? request.headers.get("origin") : null;
     if (page) headers.set("x-alto-origin", page);
     else headers.delete("x-alto-origin");
+    // The file whose call this is (Call.from): env.alto.caller().from.
+    if (call.from) headers.set("x-alto-from", call.from.file);
+    else headers.delete("x-alto-from");
     // Only a personal host's sign-in names an agent (x-alto-agent); the cloud's never does.
     headers.delete("x-alto-agent");
     // The OS role this call serves and the app it serves (Call.serving): env.alto.caller().serving.
@@ -776,8 +804,8 @@ export class AppRunner extends DurableObject<Env> {
     const { version, build, hash } = call.client;
     const client: Release = { version, build };
     // A CLI carries no bundle: the build the LiveWorker runs serves it, and it never starts one (#followFeeds may have moved it to its feed's newest).
-    // The host's own call for an OS role (Call.serving) carries none either.
-    if ((call.via === "cli" || call.agent || call.serving || call.session) && !hash) {
+    // The host's own call for an OS role (Call.serving) carries none either, nor another file's call (Call.from).
+    if ((call.via === "cli" || call.agent || call.serving || call.session || call.from) && !hash) {
       if (this.#running()) return;
       return fail("not-started", "Open this file in Alto once; a CLI can't start its LiveWorker.", 409);
     }
