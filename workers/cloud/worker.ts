@@ -937,6 +937,14 @@ export interface Call {
   from?: { file: string; chain: string[]; depth: number };
 }
 
+/**
+ * Whether `call` is an agent's: its grant on the file (agent), or an agent session's relay (session), whether one of
+ * the session's agents made it or the session itself did, listing what the file offers for them.
+ */
+export function isAgentCall(call: Pick<Call, "agent" | "session">): boolean {
+  return !!call.agent || !!call.session;
+}
+
 // --- AppEntry: requests an app made through its backend handle (through the dashboard worker)
 
 export function safeDecode(s: string): string {

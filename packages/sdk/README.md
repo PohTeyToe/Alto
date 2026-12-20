@@ -244,7 +244,7 @@ got no answer:
 | --- | --- |
 | `"not-declared"` | `alto.apis` doesn't list `"file-fetch"` |
 | `"no-caller"` | no person to call as: a schedule, a webhook, the open web, a WebSocket's later messages, or code still running after the request was answered |
-| `"agent-grant"` | the request came with an agent's grant on this one file, which reaches no other |
+| `"agent-grant"` | an agent made the request (with its grant on this file, or through its agent session), and it reaches no other file |
 | `"bad-request"` | not a cloud file's id, a path that doesn't start with `/`, or an `init` that `fetch` would refuse |
 | `"too-big"` | a body over 1 MB |
 | `"too-many"` | more than 64 calls in one request (6 run at once; the rest wait) |

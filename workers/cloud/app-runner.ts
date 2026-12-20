@@ -44,7 +44,7 @@ import { forkAsk, forkCaller, forkTarget } from "./fork";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
-import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, jsonBody, listedKey, log, readFeed, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
+import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, isAgentCall, jsonBody, listedKey, log, readFeed, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
 
 /** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
 function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
@@ -70,7 +70,7 @@ interface CallerTicket {
   exp: number;
   /** The file whose call this request is (Call.from): its own calls to other files go one deeper. */
   from?: Call["from"];
-  /** It came with an agent's grant on this file (Call.agent): that reaches no other file. */
+  /** An agent made it (isAgentCall): its grant on this file, or an agent session's relay, reaches no other file. */
   agent?: true;
   /** Its env.alto.files.fetch calls: how many it made, how many run now, and who waits for one to end. */
   calls: number;
@@ -2282,7 +2282,7 @@ export class AppRunner extends DurableObject<Env> {
       role,
       exp: now + CALLER_TICKET_MS,
       ...(call.from ? { from: call.from } : {}),
-      ...(call.agent ? { agent: true as const } : {}),
+      ...(isAgentCall(call) ? { agent: true as const } : {}),
       calls: 0,
       running: 0,
       waiting: [],
@@ -2297,7 +2297,7 @@ export class AppRunner extends DurableObject<Env> {
    * the call reaches only its fetch(), FILE_CALL_DEPTH deep at most and never back through a file (fromRefused).
    * Answers the target's Response, its body streamed and its x-alto-* headers dropped, or { refused, message } when
    * the call wasn't made or got no answer: "not-declared", "no-caller" (no ticket: a schedule, a webhook, the open web,
-   * or the request was answered), "agent-grant" (an agent's grant on this file reaches no other: refused in v1),
+   * or the request was answered), "agent-grant" (an agent's call, by its grant or its session, reaches no other file: refused in v1),
    * "bad-request", "too-big", "too-many", "timeout", or "unserved": the target's runner is from before it took
    * other files' calls (one deploy back, or after a revert), which it refuses as a client without a version.
    */
@@ -2314,7 +2314,7 @@ export class AppRunner extends DurableObject<Env> {
         "A file calls another only as the person whose request it is answering: a schedule, a webhook, the open web, a WebSocket's later messages and code still running after the answer have none.",
       );
     }
-    if (held.agent) return refused("agent-grant", "An agent's grant on one file reaches no other file.");
+    if (held.agent) return refused("agent-grant", "An agent's call to one file reaches no other file.");
     const ref = typeof file === "string" ? parseLiveWorkerId(file) : undefined;
     if (!ref || ref.host !== "cloud") return refused("bad-request", 'files.fetch(fileId, path, init): fileId is a file of this app in the Alto cloud ("cloud-<Class>-<key>").');
     const base = "https://alto-cloud.internal";

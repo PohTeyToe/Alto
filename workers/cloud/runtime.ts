@@ -649,7 +649,7 @@ function makeFiles(platform) {
      * the file's LiveWorker id ("cloud-<Class>-<key>"), path its path ("/items?x=1"), init as fetch's (method,
      * headers, body). Throws with a code when Alto doesn't send it or it got no answer: "not-declared" (alto.apis
      * lacks "file-fetch"), "no-caller" (no person: a schedule, a webhook, the open web, a WebSocket's later messages,
-     * or after the request was answered), "agent-grant" (an agent's grant on one file can't call others),
+     * or after the request was answered), "agent-grant" (an agent's call, by its grant or its session, can't call others),
      * "bad-request", "too-big" (a body over 1 MB), "too-many" (64 calls in one request), "timeout" (no answer in
      * 30 s) and "unserved" (the file's host doesn't take such calls yet: try again later).
      */
