@@ -29,7 +29,7 @@ import { classesOf } from "../lib/picker";
 import { mayListFiles } from "../lib/files-app";
 import { appFileText, appManifest } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
-import { holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
+import { appsElsewhere, holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
 import { runningApps } from "../lib/logs";
 import { releaseLabel } from "../lib/swbn/release";
 import { GrantList, useGrants } from "./Settings";
@@ -431,8 +431,14 @@ function AppMove({ app }: { app: AppSummary }) {
   const [held, setHeld] = useState<string>();
   useEffect(() => {
     let live = true;
-    void moveStatus(app.bundleId).then((m) => live && setMove(m));
-    void getApp(app.id).then((full) => live && full && setHeld(holdsBack(full, runningApps())));
+    void moveStatus(app.bundleId).then(async (m) => {
+      if (live) setMove(m);
+      // Only for a move it follows: asking every host for its files takes a moment.
+      const full = (m?.state === "committed" || app.moving) && (await getApp(app.id));
+      if (!full) return;
+      const held = holdsBack(full, runningApps(), await appsElsewhere());
+      if (live) setHeld(held);
+    });
     return () => {
       live = false;
     };

@@ -194,6 +194,17 @@ export async function finishAddHost(search: string): Promise<{ host: SavedHost; 
   return { host, ...(typeof pending.then === "string" && pending.then.startsWith("/apps/") && { then: pending.then }) };
 }
 
+/**
+ * The apps with files on a saved host, by DID, each with the first host that listed one (GET /files on every saved
+ * host). Throws when one of them doesn't answer: then nobody here can say an app has no files there.
+ */
+export async function appsOnSavedHosts(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const listed = await Promise.all((await loadHosts()).hosts.map(async (h) => ({ id: h.id, files: await new LiveWorkerHostClient(h).files() })));
+  for (const { id, files } of listed) for (const f of files) if (!out.has(f.app.did)) out.set(f.app.did, id);
+  return out;
+}
+
 /** Signs out of a host: forgets it here and revokes its token there. If it was the default, the cloud is. */
 export async function removeHost(id: string): Promise<void> {
   const saved = await loadHosts();

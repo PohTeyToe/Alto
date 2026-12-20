@@ -24,8 +24,12 @@
 // An app with a cloud backend needs nothing more here: once the move commits, Alto Cloud runs the new DID on the old
 // one's LiveWorkers, store and Drive entries (workers/cloud/did-alias.ts), before any device hears of it.
 //
-// Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), and one running now (what it
-// writes meanwhile would stay behind).
+// Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), one running now (what it
+// writes meanwhile would stay behind), and one with files on a host other than the Alto cloud (a saved host,
+// live-workers/saved-hosts.ts), or while one of those hosts doesn't answer. Such a host keeps what it holds for the app
+// (its LiveWorkers, sign-in scopes, config) under the old DID and knows nothing of the move, so the app stays on its old
+// DID there and here, and keeps working: no host says yet that it took a move (the planned GET
+// /alto-host/v1/did-moves). It follows, data and all, at the first scan after its files there are gone.
 import { getApp, listApps, movedFromOf, replaceBundle, updateApp, verifySigned, type AppSummary, type InstalledApp } from "./apps";
 import { pinOf } from "./app-source";
 import { runningApps } from "./logs";
@@ -36,6 +40,7 @@ import { moveLiveFiles } from "./live-files";
 import { canMoveFrom, movedToFromDidDocument, readDidDocument, updateFeedsFromDidDocument } from "./swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { DEV_ORIGINS } from "./remote-apps";
+import { appsOnSavedHosts } from "./live-workers/saved-hosts";
 
 /** An app's move, as the host says it stands (workers/cloud/did-moves.ts DidMove). */
 export interface DidMove {
@@ -75,13 +80,24 @@ export async function moveStatus(did: string): Promise<DidMove | undefined> {
   return move && move.state !== "none" ? move : undefined;
 }
 
-/** Why this app doesn't follow a committed move now, or undefined when it does. */
-export function holdsBack(app: InstalledApp, running: readonly string[]): string | undefined {
+/**
+ * Why this app doesn't follow a committed move now, or undefined when it does. `elsewhere`: the apps with files on
+ * another host (appsOnSavedHosts), or undefined when one of those hosts didn't answer.
+ */
+export function holdsBack(app: InstalledApp, running: readonly string[], elsewhere: ReadonlyMap<string, string> | undefined): string | undefined {
   if (app.remote) return "an app from a URL has no DID";
   if (pinOf(app.source)) return "it's pinned to its key";
   if (running.includes(app.id)) return "it's open";
+  // Switched already (step 4), with what this device keeps by DID still to move: no host holds the new DID's files.
+  if (app.moving?.to === app.bundleId) return undefined;
+  if (!elsewhere) return "a host it may have files on didn't answer";
+  const host = elsewhere.get(app.bundleId);
+  if (host) return `it has files on ${host}, which keeps them under its old DID`;
   return undefined;
 }
+
+/** The apps with files on another host than the Alto cloud, by DID; undefined when one of them didn't answer. */
+export const appsElsewhere = (): Promise<Map<string, string> | undefined> => appsOnSavedHosts().catch(() => undefined);
 
 /** The Web Lock a follow holds for the app `id`, which its opens wait on. */
 const moveLock = (id: string) => `alto:did-move:${id}`;
@@ -106,10 +122,11 @@ export async function followMoves(): Promise<void> {
   if (!moves) return;
   const running = runningApps();
   const apps = await listApps().catch(() => [] as AppSummary[]);
+  const elsewhere = apps.some((a) => a.moving ?? moves.has(a.bundleId)) ? await appsElsewhere() : undefined;
   for (const summary of apps) {
     const move = summary.moving ?? moves.get(summary.bundleId);
     const app = move && (await getApp(summary.id));
-    if (!move || !app || holdsBack(app, running)) continue;
+    if (!move || !app || holdsBack(app, running, elsewhere)) continue;
     // The new DID installed here already, as an app of its own: its copy has run, and isn't this one's to overwrite.
     if (summary.bundleId !== move.to && apps.some((a) => a.bundleId === move.to)) continue;
     // One tab at a time per app; another tab's follow finishes it. Opens of the app in any tab wait on the lock.
