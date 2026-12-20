@@ -78,9 +78,27 @@ export function nodeTooOld(version = process.versions.node): string | undefined 
   return `Boxes need Node 24 or later; this is Node ${version}. Upgrade it: nodejs.org's build, \`nvm install 24\`, or \`brew upgrade node\` on a Mac.`;
 }
 
+async function closeAfterFailure(close: () => void | Promise<void>) {
+  try {
+    await close();
+  } catch {
+    // Keep the original error if cleanup also fails.
+  }
+}
+
 export async function createAltod(options: AltodOptions) {
   const old = nodeTooOld();
   if (old) throw new Error(old);
+  const startup = new AsyncDisposableStack();
+  try {
+    return await startAltod(options, startup);
+  } catch (e) {
+    await closeAfterFailure(() => startup.disposeAsync());
+    throw e;
+  }
+}
+
+async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) {
   const origin = hostOrigin(options.origin);
   if (!origin || origin !== options.origin)
     throw new Error(`The host's origin is https://<host> with nothing after it (http only for localhost or 127.0.0.1), not ${options.origin}.`);
@@ -103,11 +121,8 @@ export async function createAltod(options: AltodOptions) {
     `altod has no owner in ${dataDir}. Run: ${altodCommand("init", dataDir)}`,
   );
   const store = openStore(storePath(dataDir), noOwner);
-  const owner = store.owner();
-  if (!owner) {
-    store.close();
-    throw noOwner;
-  }
+  startup.defer(() => store.close());
+  if (!store.owner()) throw noOwner;
   const activeFiles = new Map<string, () => Promise<void>>();
   async function finishDeletion(id: string) {
     if (!parseHostLiveWorkerId(id)) throw new Error("Invalid file id in the deletion queue.");
@@ -171,6 +186,7 @@ export async function createAltod(options: AltodOptions) {
       },
     },
   });
+  startup.defer(() => worker.close());
   worker.start();
 
   const toFile = (id: string, rest: string, init: RequestInit = {}) => worker.fetch(new Request(`${INTERNAL}/${id}/${rest}`, init));
@@ -535,7 +551,12 @@ export async function createAltod(options: AltodOptions) {
     worker,
     fetch: (request: Request) => http.fetch(atOrigin(request, origin)),
     async close() {
-      await worker.close();
+      try {
+        await worker.close();
+      } catch (e) {
+        await closeAfterFailure(() => store.close());
+        throw e;
+      }
       store.close();
     },
   };
