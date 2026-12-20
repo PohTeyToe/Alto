@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, renameSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -36,7 +36,8 @@ const USAGE = `altod: an Alto host on this machine; each live file runs walled o
       Signs one of them out: <device> is its id from altod devices.
 
   --data defaults to ~/Library/Application Support/altod on macOS, and $XDG_DATA_HOME/altod
-  (~/.local/share/altod) on Linux; a host set up before the rename keeps its older folder there.
+  (~/.local/share/altod) on Linux. When both altod and apposd folders exist, a database
+  in altod takes precedence. If only apposd has one, altod uses it in place.
   Use a private folder you own (mode 0700).`;
 
 class Usage extends Error {}
@@ -50,18 +51,33 @@ function alreadyOwned(name: string, data: string | undefined) {
 /** How much of a sign-in's hash names it in altod devices: enough to tell any two apart. */
 const DEVICE_ID = 12;
 
+function databaseExists(db: string) {
+  try {
+    return lstatSync(db, { throwIfNoEntry: false }) !== undefined;
+  } catch (e) {
+    throw new Error(
+      `Cannot check ${JSON.stringify(db)}. Use a private --data folder you own (mode 0700).`,
+      { cause: e },
+    );
+  }
+}
+
 /**
- * The platform's own folder for an app's data: XDG's on Linux, which ignores a relative XDG_DATA_HOME. A host set up
- * before the rename has its folder under the old name (OLD_DATA_NAME): renamed to altod once no altod runs on it (its
- * database idle), and used where it is until then, or while an altod folder is beside it.
+ * XDG ignores a relative XDG_DATA_HOME on Linux. An older host moves to altod only once idle and only if that
+ * folder is absent. An empty altod folder prevents the move but mustn't hide the host.
  */
 const defaultData = () => {
   const xdg = process.env.XDG_DATA_HOME;
   const base = process.platform === "darwin" ? join(homedir(), "Library", "Application Support") : xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".local", "share");
   const dir = join(base, "altod");
   const old = join(base, OLD_DATA_NAME);
-  if (existsSync(dir) || !lstatSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
-  const dbs = ["apposd.sqlite", "altod.sqlite"].map((name) => join(old, name)).filter((db) => lstatSync(db, { throwIfNoEntry: false }));
+  const databases = (folder: string) =>
+    ["apposd.sqlite", "altod.sqlite"].map((name) => join(folder, name)).filter(databaseExists);
+  const current = lstatSync(dir, { throwIfNoEntry: false });
+  if (current && databases(dir).length) return dir;
+  if (!lstatSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
+  const dbs = databases(old);
+  if (current) return dbs.length ? old : dir;
   // openStore's checks first: idle opens the file, which only a private folder's own regular file may be.
   const placed = (db: string) => {
     try {
@@ -116,14 +132,8 @@ async function main(argv: string[]): Promise<number> {
     `This host has no owner yet. Run: ${altodCommand("init", values.data)}`,
   );
   // Only init makes a host: the commands for its owner leave a machine without one as they found it.
-  if (["start", "passwd", "devices", "revoke"].includes(command)) {
-    try {
-      lstatSync(db);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ENOENT") throw noOwner;
-      throw new Error(`Cannot check ${JSON.stringify(db)}. Use a private --data folder you own (mode 0700).`, { cause: e });
-    }
-  }
+  if (["start", "passwd", "devices", "revoke"].includes(command) && !databaseExists(db))
+    throw noOwner;
 
   if (command === "devices" || command === "revoke") {
     const store = openStore(db, noOwner);
