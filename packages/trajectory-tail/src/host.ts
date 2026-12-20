@@ -23,7 +23,7 @@
 //                                                viewer's one root-absolute URL (alto-ui's fonts.css), so under a
 //                                                path (serve.ts) the server's root answers it
 //
-// The tail changes as statepatch (@assistant-ui/trajectory/stream's writeStatepatch over unist-util-statepatch's
+// The tail changes as statepatch (@assistant-ui/trajectory/stream/statewire's writeStatepatch over unist-util-statepatch's
 // diffTrees): a step's text that grows goes as an append, a new call as an add, a call that answers as the fields that
 // changed, so a page's Statewire client keeps every node that didn't change. A step's node is made again only when its
 // step changed or what later steps fold onto its calls did (foldKeyOf); every other step keeps its node.
@@ -35,7 +35,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { resource } from "@assistant-ui/tap";
 import type { Action, Step, TrajectoryWithSteps } from "@assistant-ui/trajectory";
-import { writeStatepatch } from "@assistant-ui/trajectory/stream";
+import { writeStatepatch } from "@assistant-ui/trajectory/stream/statewire";
 import { foldKeyOf, headerOf, highlight, stepToTree, totalsOf, treeContext, type StepNode, type TrajectoryNode, type TreeContext } from "@assistant-ui/trajectory/tree";
 import { useEffect } from "react";
 import { StatewireReject, getStateHost, serveHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";

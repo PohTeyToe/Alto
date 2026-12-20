@@ -5,8 +5,16 @@
 // a call and adds up its cost); its first message is the prompt, so it shows once. Loaded on the first visit to the tab.
 import type { Action, Step, TrajectoryDocument } from "@assistant-ui/trajectory";
 import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "@assistant-ui/trajectory/convert";
-import { attachBefore, piecesOf, writtenText, type Piece as HeredocPiece } from "./heredoc.ts";
-import { statementsOf, statementState, type Role, type Statement } from "./statements.ts";
+import {
+  attachBefore,
+  piecesOf,
+  statementsOf,
+  statementState,
+  writtenText,
+  type CommandPiece as HeredocPiece,
+  type CommandStatement as Statement,
+  type Role,
+} from "@assistant-ui/trajectory/tree";
 import { actionFailed, actionLabel, cwdOf, formatCostUsd, runTotals } from "./trajectory.ts";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File, MultiFileDiff } from "@pierre/diffs/react";
@@ -287,7 +295,7 @@ function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
 }
 
 /**
- * A piece of a command (heredoc.ts's piecesOf), named for Diffs: bash, or a heredoc's body named for the file it writes
+ * A piece of a command (@assistant-ui/trajectory/tree's piecesOf), named for Diffs: bash, or a heredoc's body named for the file it writes
  * (`cat > vite.config.ts <<'EOF'`), so Diffs picks its language from the name as the Code tab's does, else plain text.
  */
 type Piece = HeredocPiece & { name: string; lang?: "bash" | "text" };
@@ -298,7 +306,7 @@ const named = (parts: HeredocPiece[]): Piece[] =>
     ...(!p.body ? { name: "command.sh", lang: "bash" as const } : p.target ? { name: p.target.split("/").pop()! } : { name: "heredoc.txt", lang: "text" as const }),
   }));
 
-/** A folded command as pieces to highlight, on one grid of whole columns (heredoc.ts's piecesOf). */
+/** A folded command as pieces to highlight, on one grid of whole columns (@assistant-ui/trajectory/tree's piecesOf). */
 const pieces = (command: string): Piece[] => named(piecesOf(command));
 
 /** One row of the agent's turn: an icon in the gutter, centered on the block's first line, and the block beside it. */

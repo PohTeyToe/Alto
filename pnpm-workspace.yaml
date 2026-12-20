@@ -37,3 +37,8 @@ minimumReleaseAgeExclude:
   - "@assistant-ui/trajectory@0.1.0"
   - "unist-util-statepatch@0.1.0"
   - "cmdfold@0.2.0"
+  # @assistant-ui/trajectory 0.1.1 and the cmdfold 0.2.1 it needs (Dec 20 UTC), assistant-ui's own: /stream loads
+  # without statewire (writeStatepatch is at /stream/statewire), and /tree exports the command helpers the gallery uses.
+  # Can go after Dec 23.
+  - "@assistant-ui/trajectory@0.1.1"
+  - "cmdfold@0.2.1"
