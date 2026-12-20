@@ -22,7 +22,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { serve } from "statewire/node";
+import { serve, type StatewireNode } from "statewire/node";
 import { findSession, kinds, sessionLog, sessionOfLog, type Found, type Stores } from "./agents.ts";
 import { localOnly, staticFile, traceHandler, type TraceHandler } from "./host.ts";
 import { tail } from "./tailer.ts";
@@ -200,8 +200,14 @@ export async function serveTraces(o: ServeOptions): Promise<{ url: string; close
 
   const local = localOnly(o.port, handle);
   origins = local.origins;
-  await follow();
-  const listening = await serve(local.handler, { port: o.port, hostname: "127.0.0.1" });
+  let listening: StatewireNode.Listening;
+  try {
+    await follow();
+    listening = await serve(local.handler, { port: o.port, hostname: "127.0.0.1" });
+  } catch (error) {
+    await Promise.allSettled([...running.values()].map(stop));
+    throw error;
+  }
   const following = setInterval(() => void follow().catch(() => {}), FOLLOW_MS);
   const sweeping = setInterval(() => void sweep().catch(() => {}), 60_000);
   return {
