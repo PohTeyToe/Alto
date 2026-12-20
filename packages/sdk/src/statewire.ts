@@ -45,7 +45,7 @@ import { type Statewire } from "statewire";
 import { credential, serveHost, type StatewireHost } from "statewire/host";
 import { StatewireHttp } from "statewire/http";
 import type { StatewireMcp } from "statewire/mcp";
-import { alto, type LiveWorker } from "./index.ts";
+import { alto, CloudError, type LiveWorker } from "./index.ts";
 
 /** What command handlers see as `this.caller.claims`; `this.caller.auth` is the user's id. */
 export interface AltoClaims {
@@ -276,7 +276,16 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
       // Statewire passes `${url}/stream` and `${url}/frames`: backend paths under the LiveWorker's. LiveWorker.fetch
       // gives sign-in, update and approval problems the SDK's own sheets, for this LiveWorker.
       if (typeof input !== "string" || !input.startsWith(`${liveWorker.path}/`)) throw new TypeError("cloudTransport sends the LiveWorker's backend paths only.");
-      return liveWorker.fetch(input.slice(liveWorker.path.length), init);
+      const sub = input.slice(liveWorker.path.length);
+      try {
+        return await liveWorker.fetch(sub, init);
+      } catch (e) {
+        // Statewire reads anything a fetch throws as "network". A stream the SDK refused before it went out (no host to
+        // ask, the host wants the person first, no token from it) is no network trouble: it comes back as that
+        // refusal's own words, and the stream keeps trying, so it attaches once the person acts.
+        if (!(e instanceof CloudError) || !sub.startsWith("/sw/stream")) throw e;
+        return Response.json({ fin: { reason: "reconnect", message: e.message, code: e.code } }, { status: 503 });
+      }
     },
     onChange: (connection: Parameters<NonNullable<HttpOptions["onChange"]>>[0]) => {
       options.onChange?.(connection);
