@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/moved-ending.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/moved-ending.ts at 97f774fcbfadc363c1ca5bfca78eac7608db4103: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A move to another board ends as Same as the new card (wiki finish-outcomes-review-2026-11-29, the owner approved
  * Nov 30): in the week it reviewed, 24 cards an agent filed again on another board and ended here went in as No longer
@@ -11,6 +11,7 @@
  * machine knows which prefixes are boards (OB-12, HC-81 are not), so the check is the CLI's, not the board's. A person's
  * ending is theirs, and `board move KEY --to <PREFIX>` moves the task whole: no ending at all, its key a forward.
  */
+import { cmd } from "./edition.ts";
 import { flag, type Args } from "./args.ts";
 import { TASK_KEY_PATTERN } from "./protocol.ts";
 import { ENDING_WORDS, endingKind } from "./text.ts";
@@ -55,5 +56,5 @@ export function movedEndingRefusal(command: string, args: Args, boards: readonly
       return prefix !== own && boards.includes(prefix);
     });
   if (!other) return undefined;
-  return `${key} lives on as ${other}, a card on another board: a move to another board ends as Same as the new card. ${drop ? `board move ${key} drop` : `board finish ${key}`} --kind same-as --of ${other} --note '<why>'`;
+  return `${key} lives on as ${other}, a card on another board: a move to another board ends as Same as the new card. ${drop ? `${cmd("move")} ${key} drop` : `${cmd("finish")} ${key}`} --kind same-as --of ${other} --note '<why>'`;
 }

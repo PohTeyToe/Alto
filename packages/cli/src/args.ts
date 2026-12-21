@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/args.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/args.ts at 97f774fcbfadc363c1ca5bfca78eac7608db4103: change it there, then pnpm -C packages/cli sync:board.
 import { cmd } from "./edition.ts";
 
 /**

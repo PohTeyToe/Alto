@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 97f774fcbfadc363c1ca5bfca78eac7608db4103: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -180,7 +180,7 @@ export function transcriptHasChannel(env: NodeJS.ProcessEnv = process.env): bool
 /** What the session reads when the channel server never started. */
 export const notStarted = (env: NodeJS.ProcessEnv = process.env) =>
   [
-    "The board's channel isn't on in this session: Claude Code didn't start its board-channel server (`board channel`), so your boards' events wouldn't reach you through it.",
+    `The board's channel isn't on in this session: Claude Code didn't start its board-channel server (\`${cmd("channel")}\`), so your boards' events wouldn't reach you through it.`,
     `In /mcp it shows with a ✗ if it failed to start; Claude Code then skips it in later sessions until its board-channel entry is removed from ${join(claudeConfigDir(env), "mcp-needs-auth-cache.json")}.`,
     "This monitor follows your boards instead. Tell your owner the channel didn't start.",
   ].join(" ");

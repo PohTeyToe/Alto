@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 97f774fcbfadc363c1ca5bfca78eac7608db4103: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -599,10 +599,10 @@ what it prints.`
   : `Next:
   In Claude Code:  claude plugin marketplace add assistant-ui/board && claude plugin install board@agentbase
                    (from a checkout: claude plugin marketplace add <checkout> && claude plugin install board@agentbase)
-  In Codex:        board install codex   (the plugin, on, its hooks trusted; --codex-home <dir> for another home)
-  In Antigravity:  board install antigravity   (the plugin, on, for its app, IDE and CLI)
-  Any agent:       tell it to run "board skill" and follow what it prints
-With the plugin, a session joins the board when it runs board connect (in Claude Code: /board:connect), and board agent
+  In Codex:        ${cmd("install")} codex   (the plugin, on, its hooks trusted; --codex-home <dir> for another home)
+  In Antigravity:  ${cmd("install")} antigravity   (the plugin, on, for its app, IDE and CLI)
+  Any agent:       tell it to run "${cmd("skill")}" and follow what it prints
+With the plugin, a session joins the board when it runs ${cmd("connect")} (in Claude Code: /board:connect), and ${cmd("agent")}
 starts one that has; until then the plugin does nothing in it.`;
 
 /** `closing`: false leaves out its two closing lines (the routing rule, AFTER_ATTACH), for a caller that says its own. */
@@ -681,7 +681,7 @@ async function attachOwnWorkspace(io: Out, board: BoardEntry): Promise<void> {
   savePersonalInbox(entry);
   const here = boards();
   const others = info.boards.filter((b) => !here[b.prefix]).map((b) => b.prefix);
-  io.out(`Attached your workspace too: its Inbox and its sessions reach your agent.${others.length ? ` It also links ${others.join(", ")}: board workspace attach attaches ${others.length === 1 ? "it" : "them"}.` : ""}`);
+  io.out(`Attached your workspace too: its Inbox and its sessions reach your agent.${others.length ? ` It also links ${others.join(", ")}: ${cmd("workspace")} attach attaches ${others.length === 1 ? "it" : "them"}.` : ""}`);
 }
 
 /** `board inbox attach <url>`, `detach`, `add <text>`: the person's own Inbox (inbox.ts). */
@@ -1524,7 +1524,7 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
         const left = made && (await board.client.command("remove", { key: made, why: `${entry.id} wasn't placed on it: its copy is on ${on} already.` }).then(() => false, () => true));
         throw new Error(
           (on !== key
-            ? `Nothing was placed: the copy of ${entry.id} is on ${on} already (placed there before, and your Inbox didn't record it).${on !== INBOX ? ` To place it there: board place ${entry.id} ${on}` : ""}`
+            ? `Nothing was placed: the copy of ${entry.id} is on ${on} already (placed there before, and your Inbox didn't record it).${on !== INBOX ? ` To place it there: ${cmd("place")} ${entry.id} ${on}` : ""}`
             : `Nothing was placed: ${board.prefix} answered with a deleted copy of ${entry.id} on ${key}, which it doesn't put back.`) + (left ? ` ${made}, made for it, is still there.` : ""),
         );
       };
@@ -2138,7 +2138,7 @@ async function agentCommand(io: Out, args: Args): Promise<void> {
     const given = args._.slice(1).join(" ").trim();
     if (!given && !has(args, "clear")) {
       const me = await client.me();
-      print(io, args, { ok: true, agentName: me.agentName ?? null }, () => (me.agentName ? `Your agent is ${me.agentName}.` : 'Your agent has no name of yours: pages say "agent". board agent name <name> names it.'));
+      print(io, args, { ok: true, agentName: me.agentName ?? null }, () => (me.agentName ? `Your agent is ${me.agentName}.` : `Your agent has no name of yours: pages say "agent". ${cmd("agent")} name <name> names it.`));
       return;
     }
     if (given.length > 40) throw new Usage("A name is at most 40 characters.");

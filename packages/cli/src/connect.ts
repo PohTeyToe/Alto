@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at 97f774fcbfadc363c1ca5bfca78eac7608db4103: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner
@@ -68,11 +68,11 @@ export type Hearing = "monitor" | "channel" | "app-server" | "host" | "stream" |
 
 const ALREADY: Record<Hearing, string> = {
   monitor: `This session hears the board already: the board plugin's monitor brings its events. Don't start \`${cmd("stream")}\` yourself.`,
-  channel: "This session hears the board already, through the board channel. Don't start `board stream` yourself.",
-  "app-server": "This session hears the board already: `board codex` puts its events into this thread. Don't start `board stream` yourself.",
-  host: "This session's host brings the board's events (BOARD_MONITOR=off). Don't start `board stream` yourself.",
+  channel: `This session hears the board already, through the board channel. Don't start \`${cmd("stream")}\` yourself.`,
+  "app-server": `This session hears the board already: \`${cmd("codex")}\` puts its events into this thread. Don't start \`${cmd("stream")}\` yourself.`,
+  host: `This session's host brings the board's events (BOARD_MONITOR=off). Don't start \`${cmd("stream")}\` yourself.`,
   stream: `Your ${cmd("stream")} runs already (a Monitor on \`${streamCommand(STREAM_FOR)}\`): keep it, and start it again only when it says it stopped. Never run two at once.`,
-  "turn-end": "This session hears the board already: the board plugin's Stop hook hands you the board's news as each of your turns ends (nothing wakes you while idle). Don't run `board stream` or `board events --save` yourself.",
+  "turn-end": `This session hears the board already: the board plugin's Stop hook hands you the board's news as each of your turns ends (nothing wakes you while idle). Don't run \`${cmd("stream")}\` or \`${cmd("events")} --save\` yourself.`,
 };
 
 /** The board plugin in the session, as its SessionStart hook noted it (join.ts PluginHere): its harness and when its monitor starts. */
@@ -137,8 +137,8 @@ export const SKILL_STARTED =
   `This session is on the board already, and this skill started the board plugin's monitor: nothing more to run. Its events come to you as they happen, each line a list of board events, starting with what already waits on you. Act on each one (its \`next\` is the command to run). Don't start \`${cmd("stream")}\` yourself.`;
 
 /** What a pasted prompt doesn't give, said once and plainly (AUI-487: "don't fake it"). */
-const PLUGIN_ONLY = "Not through this: your permission prompts reaching the Board, and a session that starts on the board by itself. Those need the board plugin (`board agent` starts Claude Code with it).";
-const PLUGIN_ONLY_CODEX = "Not through this: being woken while idle, your permission prompts reaching the Board, and a session that starts on the board by itself. `board codex` (Codex with the board's events in its thread) or the board plugin (`board install codex`) gives those.";
+const PLUGIN_ONLY = `Not through this: your permission prompts reaching the Board, and a session that starts on the board by itself. Those need the board plugin (\`${cmd("agent")}\` starts Claude Code with it).`;
+const PLUGIN_ONLY_CODEX = `Not through this: being woken while idle, your permission prompts reaching the Board, and a session that starts on the board by itself. \`${cmd("codex")}\` (Codex with the board's events in its thread) or the board plugin (\`${cmd("install")} codex\`) gives those.`;
 
 /**
  * How this session keeps hearing the board, the CLI's own words (no board serves them): what `board connect` prints in
@@ -156,7 +156,7 @@ export function listening(harness: string, already?: Hearing, forText = STREAM_F
       `  command: ${streamCommand(forText)}`,
       `  description: ${cmd("events")}`,
       `  timeout_ms: ${MONITOR_TIMEOUT_MS}`,
-      "Each line it prints is a list of board events, starting with what already waits on you. Act on each one: its `next` is the command to run. The Monitor wakes you when you are idle and reaches you mid-turn. A background shell doesn't, so never run `board stream` there.",
+      `Each line it prints is a list of board events, starting with what already waits on you. Act on each one: its \`next\` is the command to run. The Monitor wakes you when you are idle and reaches you mid-turn. A background shell doesn't, so never run \`${cmd("stream")}\` there.`,
       `The stream ends itself after ${forText} (the Monitor stops any watch at 30 minutes), and on any failure, with a last line of kind "paused". When it comes, start the Monitor again at once with the same command. It goes on from where it stopped, so nothing is missed. Run one at a time.`,
       "Reply and act with the board commands, as the guide says.",
       PLUGIN_ONLY,

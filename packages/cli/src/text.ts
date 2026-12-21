@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 97f774fcbfadc363c1ca5bfca78eac7608db4103: change it there, then pnpm -C packages/cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -706,7 +706,7 @@ function briefOf(event: BoardEvent, board: string, names: Names, context?: Messa
         ...base,
         ...(typeof data.n === "number" && { step: data.n }),
         text: clip(`Feedback came in about ${key} step ${word(data.n, "N")} “${clip(String(data.title ?? ""), 140)}”: about the step itself (its wording, why it is on a person, its timing), not an answer to it. The step and the task stay as they are. Their words: “${String(data.text ?? "")}”`, 900),
-        next: "board feedback",
+        next: `${cmd("feedback")}`,
       };
     case "pr.changed":
       return { ...base, text: clip(`The PR on ${key} changed: ${(data.fields ?? []).join(", ")}.`, 200), next: `${cmd("show")} ${key}` };

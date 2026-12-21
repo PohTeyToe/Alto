@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at 97f774fcbfadc363c1ca5bfca78eac7608db4103: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board codex`: Codex, with the board's events put into its thread, so an idle Codex agent hears the board the way a
  * Claude Code session hears it from the plugin's monitor. A prototype (AUI-256), beside the Codex plugin, which it
@@ -39,7 +39,7 @@ import { stream } from "./stream.ts";
 import { NOT_REGISTERED, aborted, ended, eventsInto, serial, stop, withoutOtherSessions, type Ended } from "./wake.ts";
 
 /** What each delivered line starts with: the session's start the board serves for wake "app-server" tells the agent so. */
-export const EVENTS_LEAD = 'Board events (from board codex). Act on each one (its "next" is the command to run):';
+export const EVENTS_LEAD = `Board events (from ${cmd("codex")}). Act on each one (its "next" is the command to run):`;
 const TOKEN_ENV = "BOARD_CODEX_REMOTE_TOKEN";
 /**
  * A headless thread has nobody to approve anything, so it asks for nothing ("never"), and it needs the network: its
