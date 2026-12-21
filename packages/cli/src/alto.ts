@@ -65,6 +65,13 @@ const APPS = new Set(["board"]);
 
 export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to Alto apps, the Board first.
 
+Start here:
+  1. alto setup                   Add Alto to Claude Code (alto setup --codex: to Codex).
+  2. alto attach <link>           Attach a file by its link, from Share in Alto: it signs you in the first time.
+  3. alto <name> --help           The attached file's tools, for you or your agent.
+
+Every command:
+
   alto attach <url|address> [--as <name>]
                                   Attach a file (its URL or its address in Alto) here, signing you in when needed.
                                   A board goes to the Board's commands; a file of an app with an MCP server runs as
@@ -125,6 +132,22 @@ ${DRIVE_HELP}
 
 Config: ~/.config/alto (ALTO_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
 
+/** The commands whose --help is their part of HELP (helpFor). */
+const HELPED = new Set([...OWN, "setup", "files", "headers", "inbox", "dismiss", "host", "hosts", "drive", "session"]);
+
+/** The entries of HELP that name `command` (its first line, `alto <command>` or `| <command>`, and the lines under it); all of it when none does. */
+export function helpFor(command: string): string {
+  const entries: string[][] = [];
+  for (const line of HELP.split("\n")) {
+    if (/^ {2}alto /.test(line)) entries.push([line]);
+    else if (/^ {10,}\S/.test(line) && entries.length) entries.at(-1)!.push(line);
+    else entries.push([]);
+  }
+  const named = new RegExp(`(?:^ {2}alto |\\| )${command.replace(/[^\w-]/g, "")}(?:\\s|$)`);
+  const found = entries.filter((e) => e.length && named.test(e[0]!));
+  return found.length ? found.map((e) => e.join("\n")).join("\n") : HELP;
+}
+
 /**
  * `--re <item>` on any command: the agent inbox's item the command handles, sent as the
  * `alto-re` header on its writes (client.ts). Taken out here, so no command sees it as its own flag.
@@ -150,6 +173,12 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   }
   const [command = "help", ...rest] = argv;
   if (copied && command !== "hook" && command !== "stream" && command !== "monitor") io.err(`alto: copied the Board CLI's settings from ${copied} (it stays as it was).`);
+  // `alto <command> --help` prints that command's part of the help and runs nothing: agents probe with it. An attached
+  // file's name (its tools) and alto board answer --help themselves.
+  if ((rest.includes("--help") || rest.includes("-h")) && HELPED.has(command)) {
+    io.out(helpFor(command === "hosts" ? "host" : command));
+    return 0;
+  }
   switch (command) {
     case "help":
     case "--help":
