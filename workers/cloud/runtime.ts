@@ -24,6 +24,7 @@ export const RESERVED_METHODS = [
   "onUpgrade",
   "onWebhook",
   "onAccess",
+  "onSessionEnded",
   "onMcp",
 ];
 
@@ -1178,6 +1179,16 @@ function wrap(Base, name) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;
       if (typeof app.onAccess === "function") await run({ user: undefined, roles: [], access: true }, () => app.onAccess(event));
+      return true;
+    }
+    /**
+     * An agent session that had this file open ended ({ session, at }: its id, as alto.agents names it): the app's
+     * onSessionEnded(event) runs, with no caller. Throwing keeps the event queued, as onAccess's.
+     */
+    async __altoSessionEnded(event) {
+      if (this.#unattached()) return UNATTACHED_ANSWER;
+      const app = this.#app;
+      if (typeof app.onSessionEnded === "function") await run({ user: undefined, roles: [], sessionEnded: true }, () => app.onSessionEnded(event));
       return true;
     }
     /**

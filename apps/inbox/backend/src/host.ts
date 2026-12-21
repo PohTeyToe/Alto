@@ -3,7 +3,7 @@
 // in the file's SQLite (Store); the state is what the page shows, read from there when the host is built and kept in
 // step by each command.
 //
-//   State   { threads: [{ id, title, at, lastAt, session?, archived? }], messages: [{ id, thread, at, from, by?, text, replyTo? }] }
+//   State   { threads: [{ id, title, at, lastAt, session?, archived?, endedSession? }], messages: [{ id, thread, at, from, by?, text, replyTo? }] }
 //           (the page sorts the threads by lastAt; by: the agent, as its session names it)
 //   Tools   threads {}                          the threads not archived, newest first: a session's own only (see below)
 //           thread { id, since? }               one thread and its messages, oldest first (since: after that message)
@@ -38,6 +38,7 @@ export type Commands = {
   bind(thread: string, session: ThreadSession): { id: string };
   unbind(thread: string): { id: string };
   settle(live: string[]): { unbound: string[] };
+  ended(session: string): { unbound: string[] };
   say(thread: string, id: string, text: string): { id: string };
   reply(thread: string, id: string, text: string, replyTo?: string): { id: string };
 };
@@ -53,17 +54,20 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS threads (id TEXT PRIMARY KEY, title TEXT NOT NULL, at INTEGER NOT NULL, last_at INTEGER NOT NULL, session TEXT)`);
     // archived came after the first files: theirs gains it, empty.
     if (!sql(`PRAGMA table_info(threads)`).some((c) => c.name === "archived")) sql(`ALTER TABLE threads ADD COLUMN archived INTEGER`);
+    // So did ended (a thread's session that ended, endedSession).
+    if (!sql(`PRAGMA table_info(threads)`).some((c) => c.name === "ended")) sql(`ALTER TABLE threads ADD COLUMN ended TEXT`);
     sql(`CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, thread TEXT NOT NULL, at INTEGER NOT NULL, from_ TEXT NOT NULL, by_ TEXT, text TEXT NOT NULL, reply_to TEXT)`);
   }
 
   state(): State {
-    const threads = this.#sql(`SELECT id, title, at, last_at, session, archived FROM threads ORDER BY at DESC, rowid DESC`).map((r) => ({
+    const threads = this.#sql(`SELECT id, title, at, last_at, session, archived, ended FROM threads ORDER BY at DESC, rowid DESC`).map((r) => ({
       id: String(r.id),
       title: String(r.title),
       at: Number(r.at),
       lastAt: Number(r.last_at),
       ...(r.session !== null ? { session: JSON.parse(String(r.session)) as ThreadSession } : {}),
       ...(r.archived !== null ? { archived: Number(r.archived) } : {}),
+      ...(r.ended !== null && r.ended !== undefined ? { endedSession: JSON.parse(String(r.ended)) as ThreadSession } : {}),
     }));
     const messages = this.#sql(`SELECT id, thread, at, from_, by_, text, reply_to FROM messages ORDER BY at, rowid`).map((r) => ({
       id: String(r.id),
@@ -88,7 +92,7 @@ export class Store {
   }
 
   setThread(t: Thread): void {
-    this.#sql(`UPDATE threads SET title = ?, last_at = ?, session = ?, archived = ? WHERE id = ?`, t.title, t.lastAt, t.session ? JSON.stringify(t.session) : null, t.archived ?? null, t.id);
+    this.#sql(`UPDATE threads SET title = ?, last_at = ?, session = ?, archived = ?, ended = ? WHERE id = ?`, t.title, t.lastAt, t.session ? JSON.stringify(t.session) : null, t.archived ?? null, t.endedSession ? JSON.stringify(t.endedSession) : null, t.id);
   }
 
   removeThread(id: string): void {
@@ -106,7 +110,40 @@ interface InboxFile {
   store: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
   events: FileEvents;
+  /** The platform's word that a session ended (Inbox's onSessionEnded), which the host acts on. */
+  sessionEnds: SessionEnds;
 }
+
+/**
+ * Sessions the platform says ended (index.ts onSessionEnded), handed to the host: each waits until the host listens,
+ * and tell() settles once the host acted on it (or failed to: the platform then tells it again).
+ */
+export class SessionEnds {
+  #listener?: (id: string) => unknown;
+  #waiting: { id: string; done: () => void; fail: (e: unknown) => void }[] = [];
+
+  tell(id: string): Promise<void> {
+    return new Promise((done, fail) => {
+      this.#waiting.push({ id, done, fail });
+      this.#flush();
+    });
+  }
+
+  listen(fn: (id: string) => unknown): () => void {
+    this.#listener = fn;
+    this.#flush();
+    return () => {
+      if (this.#listener === fn) this.#listener = undefined;
+    };
+  }
+
+  #flush() {
+    const fn = this.#listener;
+    if (!fn) return;
+    for (const w of this.#waiting.splice(0)) Promise.resolve().then(() => fn(w.id)).then(() => w.done(), w.fail);
+  }
+}
+
 
 /** How new a bind settle leaves alone: the page's list of live sessions may be older. */
 const SETTLE_MS = 60_000;
@@ -189,6 +226,12 @@ const InboxHost = resource((file: InboxFile) => {
     thread.lastAt = m.at;
     file.store.setThread(thread);
   };
+  /** A thread lets go of its session, which ended: endedSession keeps it, for the page to say so. */
+  const letGo = (thread: Thread) => {
+    thread.endedSession = thread.session;
+    delete thread.session;
+    file.store.setThread(thread);
+  };
   /** The person's own call: the page or a CLI, never an agent session. */
   const person = (ctx: StatewireHost.Ctx, what: string) => {
     if (!canWrite(ctx) || sessionOf(ctx.caller)) throw new StatewireReject(`Only the inbox's person ${what}.`, { code: "forbidden" });
@@ -223,6 +266,7 @@ const InboxHost = resource((file: InboxFile) => {
       // An archived thread has no session: the page ended or let go of it first.
       thread.archived = Date.now();
       delete thread.session;
+      delete thread.endedSession;
       file.store.setThread(thread);
       return { id: thread.id };
     },
@@ -241,6 +285,7 @@ const InboxHost = resource((file: InboxFile) => {
       if (!session || typeof session.id !== "string" || !/^as_[A-Za-z0-9_-]{22}$/.test(session.id)) throw new StatewireReject("Send the session alto.agents gave.", { code: "bad-session" });
       const handed = thread.session?.id !== session.id;
       thread.session = { id: session.id, name: str(session.name, 80), host: str(session.host, 80), provider: str(session.provider, 80), by: String(this.caller.auth), at: Date.now() };
+      delete thread.endedSession;
       file.store.setThread(thread);
       // Its agent hears that the thread is its own now, and reads what was said before it came.
       if (handed) file.events.emit("thread.bound", { thread: thread.id, title: thread.title, at: Date.now(), session: session.id }, this.caller);
@@ -269,8 +314,22 @@ const InboxHost = resource((file: InboxFile) => {
       for (const thread of state.threads) {
         const s = thread.session;
         if (!s || live.includes(s.id) || (s.by !== undefined ? s.by !== me : !owner) || (s.at ?? 0) > Date.now() - SETTLE_MS) continue;
-        delete thread.session;
-        file.store.setThread(thread);
+        letGo(thread);
+        unbound.push(thread.id);
+      }
+      return { unbound };
+    },
+    /**
+     * Session `id` ended: each thread bound to it lets go of it and keeps it as endedSession, which the page shows. From
+     * the platform (Inbox's onSessionEnded, as Alto ends a session: the host's own call), and from a page that heard the
+     * end (alto.agents.watch). Ending is final, so anyone who may write says so.
+     */
+    ended(id: string) {
+      if (this.caller !== commands.self) person(this, "says a session ended");
+      const unbound: string[] = [];
+      for (const thread of state.threads) {
+        if (thread.session?.id !== id) continue;
+        letGo(thread);
         unbound.push(thread.id);
       }
       return { unbound };
@@ -299,6 +358,9 @@ const InboxHost = resource((file: InboxFile) => {
       return { id };
     },
   });
+
+  // A session that ended, as the platform says (onSessionEnded): its threads let go of it at once.
+  useEffect(() => file.sessionEnds.listen((id) => commands.as(commands.self).ended(id)), [file, commands]);
 
   /** The threads a caller may read: a session's own, or every one for the person. */
   const readable = (caller: StatewireHost.Caller) => {

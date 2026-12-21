@@ -45,6 +45,7 @@ export class AgentSession extends DurableObject<Env> {
         upstream: (f, message, session, signal) => upstream(exports, f, message, session, signal),
         available: (owner, max) => available(exports, owner, max),
         toOpen: (path, role, owner, origin) => fileToOpen({ path, role }, owner, origin, exports),
+        ended: (f, session) => ended(exports, f, session.id),
       },
     };
     this.#core = new SessionCore(place);
@@ -151,6 +152,16 @@ export class AgentSession extends DurableObject<Env> {
     }
     return this.#core.serve(request, caller);
   }
+}
+
+/**
+ * Tells a file's app runner that session `id`, which had it open, ended (AppRunner.sessionEnded: the app's
+ * onSessionEnded). A runner on the build before it has no such call, and the file isn't told.
+ */
+async function ended(exports: any, f: OpenFile, id: string): Promise<void> {
+  const ref = parseLiveWorkerId(f.lw);
+  if (!ref || ref.host !== "cloud") return;
+  await appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).sessionEnded(id);
 }
 
 /** One request to a file's MCP server through its app runner, as its owner's agent in the session. */

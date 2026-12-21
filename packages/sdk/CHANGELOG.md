@@ -8,6 +8,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.3 (unreleased)
 
+- A LiveWorker class's `onSessionEnded({ session, at })` runs when an agent session that had the file open ends, however
+  it ends, with no caller (`session` as `alto.agents` names it). A throw runs it again before the file's next request.
 - `alto.agents.watch(fn)` and `alto.agents.show(id)`: `fn` hears each session `list()` gives as it is now, then each
   one as its state changes, as its host says so (an ended one, or one this file was closed in, once more as
   `"ended"`); `show` opens a session's page in Agents, from the person's click in the app. Under `alto dev`, too.

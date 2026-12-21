@@ -6,7 +6,8 @@
 // picker (alto.agents.attach); its agent hears `thread.bound` and reads what came before. A session no thread uses any
 // more is detached (this file closed there), and one Inbox started is ended after UNUSED_MS (in the menu till then, to
 // pick again). The page hears its sessions' states as they change (alto.agents.watch): "Working…" while the agent
-// works, and when a thread's session ends, the thread lets go of it and says so, with "Continue in a new session".
+// works; and when a thread's session ends (Alto tells the file: onSessionEnded), the thread lets go of it and says so,
+// with "Continue in a new session".
 // The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport; nothing is kept
 // here. Agents need an account, so signed out there is no inbox. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
@@ -57,12 +58,25 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
     draft.messages = draft.messages.filter((m) => m.thread !== id);
     return;
   }
+  if (command.method === "ended") {
+    const [id] = command.params;
+    for (const t of draft.threads) {
+      if (t.session?.id !== id) continue;
+      t.endedSession = t.session;
+      delete t.session;
+    }
+    return;
+  }
   const thread = draft.threads.find((t) => t.id === command.params[0]);
   if (!thread) return;
-  if (command.method === "bind") thread.session = command.params[1];
+  if (command.method === "bind") {
+    thread.session = command.params[1];
+    delete thread.endedSession;
+  }
   if (command.method === "archive") {
     thread.archived = now;
     delete thread.session;
+    delete thread.endedSession;
   }
   if (command.method === "unarchive") delete thread.archived;
   if (command.method === "unbind") delete thread.session;
@@ -112,33 +126,15 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
   const threads = [...state.threads].sort((a, b) => b.lastAt - a.lastAt);
   const active = threads.filter((t) => !t.archived);
   const thread = threads.find((t) => t.id === picked) ?? active[0];
-  // Threads whose session ended while this page looked, with what it was called: each says so until it has another.
-  const [ended, setEnded] = useState(new Map<string, string>());
-  const latest = useRef(state);
-  latest.current = state;
-  /**
-   * A session that ended, as this page heard it end (alto.agents.watch): each thread it had lets go of it, and says so.
-   * Only an end heard live: alto.agents lists the viewer's own sessions, not the file's, so a session missing from it
-   * may be another editor's, still live.
-   */
-  const sessionEnded = (id: string) => {
-    for (const t of latest.current.threads) {
-      if (t.session?.id !== id) continue;
-      const words = sessionWords(t.session);
-      setEnded((all) => new Map(all).set(t.id, words));
-      void run(send.unbind(t.id));
-    }
-  };
-  /**
-   * The file lets go of threads whose session, the viewer's own, ended while no page of theirs looked (settle), and each
-   * says so, under the name it had before (read first: the file's state comes back without it).
-   */
-  const settle = async (live: string[]) => {
-    const words = new Map(latest.current.threads.flatMap((t) => (t.session ? [[t.id, sessionWords(t.session)] as const] : [])));
-    const { unbound } = (await send.settle(live)) as { unbound: string[] };
-    for (const id of unbound) setEnded((all) => new Map(all).set(id, words.get(id) ?? "Its session"));
-  };
-  const sessions = useSessions(state.threads.some((t) => t.session), sessionEnded, settle);
+  // A thread whose session ended keeps it (endedSession, the file's), and says so until it has another. Alto tells the
+  // file as it ends (onSessionEnded); a page that hears it end first says so too (only an end heard live: alto.agents
+  // lists the viewer's own sessions, not the file's, so one missing from it may be another editor's, still live); and
+  // one that ended while the file couldn't be told is settled as the page starts (settle).
+  const sessions = useSessions(
+    state.threads.some((t) => t.session),
+    (id) => void run(send.ended(id)),
+    async (live) => void (await send.settle(live)),
+  );
   // A session Inbox started that no thread uses ends after UNUSED_MS, unless a thread takes it again meanwhile.
   const unused = [...sessions.values()].filter((s) => s.startedHere && !state.threads.some((t) => t.session?.id === s.id)).map((s) => s.id);
   useEffect(() => {
@@ -238,12 +234,6 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
     try {
       const started = await alto.agents.start({ name: t.title || "New thread", brief: BRIEF });
       if (started) await bindTo(t, started);
-      if (started)
-        setEnded((all) => {
-          const left = new Map(all);
-          left.delete(t.id);
-          return left;
-        });
     } catch (e) {
       problem(e);
     }
@@ -335,7 +325,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
             </div>
           </div>
         ) : (
-          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} canEdit={canEdit} focus={fresh} pick={pick} state={thread.session ? sessions.get(thread.session.id)?.state : undefined} ended={thread.session ? undefined : ended.get(thread.id)} onSay={(text) => say(thread, text)} onUnarchive={() => void run(send.unarchive(thread.id))} />
+          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} canEdit={canEdit} focus={fresh} pick={pick} state={thread.session ? sessions.get(thread.session.id)?.state : undefined} ended={!thread.session && thread.endedSession ? sessionWords(thread.endedSession) : undefined} onSay={(text) => say(thread, text)} onUnarchive={() => void run(send.unarchive(thread.id))} />
         )}
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title="Delete this thread?" action="Delete" onAction={() => remove(deleting!)}>
@@ -545,7 +535,7 @@ function ThreadView({ thread, messages, canEdit, focus, pick, state, ended, onSa
   focus: number;
   pick: SessionPick;
   state?: AgentSession["state"];
-  /** Its session ended while the page looked: what it was called. */
+  /** Its session ended: what it was called. */
   ended?: string;
   onSay: (text: string) => Promise<boolean>;
   onUnarchive: () => void;

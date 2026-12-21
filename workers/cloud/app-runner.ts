@@ -1,6 +1,7 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
+import { SESSION_ID } from "./agent-sessions";
 import { randomId, timingSafeEqual } from "./b64";
 import { aiKeysSecret } from "./ai-keys";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
@@ -554,8 +555,9 @@ export class AppRunner extends DurableObject<Env> {
       }
     }
 
-    // What changed in who may come in reaches the app before this request does.
+    // What changed in who may come in, and the agent sessions that ended, reach the app before this request does.
     await this.#deliverAccess();
+    await this.#deliverSessionEnds();
     const via = agent ? agent.via : call.session ? "mcp" : call.from ? "file" : call.via;
     if (request.method !== "GET" && request.method !== "HEAD") await this.#measure();
     if (target.call === "_oauth") return this.#oauthCall(request, meta, call, isOwner);
@@ -2099,6 +2101,39 @@ export class AppRunner extends DurableObject<Env> {
     return n > limit;
   }
 
+  /**
+   * An agent session that had this file open ended (agent-session.ts, as SessionCore ends it): the app's
+   * onSessionEnded({ session, at }) runs now, or before the next request reaches it, as onAccess does.
+   */
+  async sessionEnded(session: string): Promise<void> {
+    if (!SESSION_ID.test(session)) return;
+    const queue = (this.#kv.get<SessionEndedEvent[]>("session-ended-queue") ?? []).filter((e) => e.session !== session);
+    this.#kv.put("session-ended-queue", [...queue, { session, at: Date.now() }].slice(-LIMITS.sessionEndedQueue));
+    await this.#deliverSessionEnds();
+  }
+
+  /** Delivers queued session ends to the app's onSessionEnded, oldest first; one it throws on stays queued. */
+  async #deliverSessionEnds() {
+    const queue = this.#kv.get<SessionEndedEvent[]>("session-ended-queue");
+    if (!queue?.length) return;
+    const meta = this.#meta();
+    const running = this.#running();
+    if (!meta || !running?.backend?.classes.includes(meta.className)) return;
+    const sent = new Set<string>();
+    try {
+      for (const e of queue) {
+        await this.#withFacet((facet) => facet.__altoSessionEnded(e));
+        sent.add(e.session);
+      }
+    } catch (err) {
+      if (err instanceof UpgradeFailed) throw err;
+      log("session-ended-error", { app: meta.app, message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      const now = this.#kv.get<SessionEndedEvent[]>("session-ended-queue") ?? [];
+      if (sent.size) this.#kv.put("session-ended-queue", now.filter((e) => !sent.has(e.session)));
+    }
+  }
+
   /** Queues an access event for the app's onAccess; #deliverAccess delivers it. */
   #queueAccess(e: AccessEvent) {
     const queue = this.#kv.get<AccessEvent[]>("access-queue") ?? [];
@@ -2897,8 +2932,9 @@ export class AppRunner extends DurableObject<Env> {
     const body = write ? await this.#streamIn(request, limit) : null;
     if (body === "over") return tooBig();
     if (write) await this.#changesFirst();
-    // What changed in who may come in reaches the app before this request does.
+    // What changed in who may come in, and the agent sessions that ended, reach the app before this request does.
     await this.#deliverAccess();
+    await this.#deliverSessionEnds();
     const url = new URL(request.url);
     url.pathname = call.target.path;
     const headers = appHeaders(request.headers, { authorization: true });
@@ -3144,4 +3180,10 @@ export class AppRunner extends DurableObject<Env> {
       ),
     );
   }
+}
+
+/** What an app's onSessionEnded gets: the agent session that had its file open and ended, as alto.agents names it, and when. */
+interface SessionEndedEvent {
+  session: string;
+  at: number;
 }

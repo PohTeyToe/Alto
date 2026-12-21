@@ -233,10 +233,15 @@ export class AgentbaseHost extends DurableObject<Env> {
     return true;
   }
 
-  /** Removes the host: its owner from the Agents page, or the host itself (agentbase logout). Its daemon stops dialing. */
+  /**
+   * Removes the host: its owner from the Agents page, or the host itself (agentbase logout). Its daemon stops dialing,
+   * and its sessions end.
+   */
   async remove(owner: string): Promise<boolean> {
     const h = this.#host();
     if (!h || h.owner !== owner) return false;
+    // Its sessions end with it (their files are told), since no agent of theirs runs anywhere now.
+    await Promise.allSettled(Object.keys(this.#sessions()).map((id) => this.ctx.exports.AgentSession.getByName(id).end(owner)));
     for (const ws of this.ctx.getWebSockets()) {
       try {
         ws.close(REVOKED, "removed");

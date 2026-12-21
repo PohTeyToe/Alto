@@ -82,6 +82,11 @@ export interface SessionPlace {
     available(owner: string, max: number): Promise<{ file: string; name: string }[]>;
     /** The file at an address (files.open), at most at the owner's own role there; undefined: not theirs to open. */
     toOpen(path: string, role: Role, owner: string, origin: string): Promise<FileToOpen | undefined>;
+    /**
+     * Tells a file the session had open that it ended (Cloud: its app's onSessionEnded). Absent, or a file whose runner
+     * can't take it yet: nothing is told.
+     */
+    ended?(f: OpenFile, session: { id: string; owner: string }): Promise<void>;
   };
 }
 
@@ -607,10 +612,14 @@ export class SessionCore {
     return true;
   }
 
-  /** Ends the session: session.ended first, then every grant revoked and every file closed. Can't be undone. */
+  /**
+   * Ends the session: session.ended first, then every grant revoked and every file closed, and each file that was open
+   * told (files.ended). Can't be undone.
+   */
   async end(user: string): Promise<boolean> {
     const m = this.#live();
     if (!m || m.owner !== user) return false;
+    const open = this.#files().filter((f) => !f.kind);
     this.#publish("session.ended", {});
     this.#kv.put("meta", { ...m, ended: Date.now() } satisfies Meta);
     for (const f of this.#files()) this.#kv.delete(`file:${f.alias}`);
@@ -624,7 +633,9 @@ export class SessionCore {
     for (const [k] of this.#kv.list({ prefix: "mcpsid:" })) this.#kv.delete(k);
     // The call log stays readable for LOG_AFTER_END_MS, then goes.
     await this.#place.alarm.set(Date.now() + LOG_AFTER_END_MS);
-    this.#place.log("session-ended", {});
+    const ended = this.#place.files?.ended;
+    const told = ended ? await Promise.allSettled(open.map((f) => ended(f, { id: m.id, owner: m.owner }))) : [];
+    this.#place.log("session-ended", { files: open.length, told: told.filter((t) => t.status === "fulfilled").length });
     return true;
   }
 

@@ -10,8 +10,9 @@ export type ThreadSession = { id: string; name: string; host: string; provider: 
 /**
  * A conversation between the person and one agent session. `lastAt`: its newest message, or when it was made.
  * `archived`: when the person archived it (it has no session then, and takes no words until it is unarchived).
+ * `endedSession`: the session it had, which ended, until it gets another or is archived (the page says so).
  */
-export type Thread = { id: string; title: string; at: number; lastAt: number; session?: ThreadSession; archived?: number };
+export type Thread = { id: string; title: string; at: number; lastAt: number; session?: ThreadSession; archived?: number; endedSession?: ThreadSession };
 /** One message: the person's (say) or the agent's (reply), with the agent's name (`by`: "Claude Code", else its session's). */
 export type Message = { id: string; thread: string; at: number; from: "person" | "agent"; by?: string; text: string; replyTo?: string };
 /** Threads as they were made, newest first; messages oldest first. */

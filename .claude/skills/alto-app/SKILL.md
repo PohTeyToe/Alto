@@ -67,6 +67,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
   file's: a page another editor opens sees none of the owner's. Never take a session missing from it as ended; act on
   an end the page heard (watch's `"ended"`). For one that ended while no page looked, keep who bound it (the command's
   `this.caller.auth`) and let the file drop only the caller's own that their `list()` no longer has (Inbox's `settle`).
+  The file hears every end itself first: its LiveWorker's `onSessionEnded({ session, at })` runs as a session that had it
+  open ends, however it ends (Inbox's backend unbinds that session's threads there); the page's checks are the fallback.
   `end` answers "no-session" for a session not among the viewer's (ended, or someone else's): take that as ended.
   "forbidden" is one of theirs the app didn't start, still live: never take it as ended.
 - A change that removes a field's last reader removes the field and every writer of it too (old stored data may keep
