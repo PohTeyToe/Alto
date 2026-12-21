@@ -12,12 +12,14 @@
 //   GET  /api/cloud/files/<id>/connect  WebSocket; the key in the subprotocol alto.file-key.<key>
 //   PUT  /api/cloud/files/<id>          { data, baseRev? } → { rev }; the key in x-alto-file-key.
 //                                       With baseRev, 409 { rev, data } unless it is the current rev.
-//   GET  /api/cloud/files/<id>?revisions  { revisions: [{ rev, at, bytes }] }, newest first: the earlier texts kept
+//   GET  /api/cloud/files/<id>?revisions  { revisions: [{ rev, at, bytes, hour? }] }, newest first: the texts kept
 //   PUT  /api/cloud/files/<id>          { restore: rev } → { rev }: that earlier text, as a new write
 //
-// Whoever has the link may write, so may empty the file: each write first keeps the text it replaces as a revision
-// (SNAPSHOT_MS apart, and always before a write that halves it), the last MAX_SNAPSHOTS of them, and any of them can
-// be restored. There is no DELETE. Files nobody opened for GC_DAYS are deleted by their own alarm.
+// Whoever has the link may write, so may empty the file. The history must survive any burst of writes from a link
+// holder: before a write, the text it replaces is kept once per hour (the hour's first write), and those hourly
+// revisions go only by age (HISTORY_HOURS), never to make room, so no number of writes pushes them out. Besides them,
+// the last SHRINK_KEPT texts a write cut to less than half are kept (a burst can push those out; the hourly ones stay).
+// Any of them can be restored. There is no DELETE. Files nobody opened for GC_DAYS are deleted by their own alarm.
 import { DurableObject } from "cloudflare:workers";
 import { loggedAlarm } from "./alarm-error";
 import { readJson, readRequestCapped } from "./bodies";
@@ -55,11 +57,15 @@ interface Meta {
   openedAt: number;
 }
 
-/** Revisions kept, the oldest going first, and how far apart (but a write that halves the text always keeps one). */
-const MAX_SNAPSHOTS = 10;
-const SNAPSHOT_MS = 10 * 60_000;
-/** A kept revision, by its rev in "snapshot:<rev>"; "snapshots" lists them, newest first. */
-type Snapshot = { rev: number; at: number; bytes: number };
+/** Hourly revisions are kept this long; texts a write cut to less than half, this many. */
+const HISTORY_HOURS = 24;
+const SHRINK_KEPT = 3;
+const HOUR_MS = 3600_000;
+/**
+ * A kept revision, its text under "snapshot:<rev>"; "snapshots" lists them, newest first. `hour`: the hour (since the
+ * epoch) whose first write kept it, else a write that shrank the text kept it.
+ */
+type Snapshot = { rev: number; at: number; bytes: number; hour?: number };
 
 /** When a write stored now is: the clock, or one past the write before if the clock isn't past it. */
 const nextAt = (meta: Meta) => Math.max(Date.now(), (meta.at ?? 0) + 1);
@@ -89,20 +95,27 @@ export class LiveFile extends DurableObject {
   }
 
   /**
-   * Before a write of `next` over the text now (`meta.rev`): keeps that text as a revision when the last one kept is
-   * SNAPSHOT_MS old, or `next` is less than half of it (a board emptied or cut down), and lets the oldest past
-   * MAX_SNAPSHOTS go. Synchronous, with the write after it: no other call comes between.
+   * Before a write of `next` over the text now (`meta.rev`): keeps that text when it is this hour's first write, or
+   * `next` is less than half of it (a board emptied or cut down). Hourly ones go only past HISTORY_HOURS, so writes
+   * never push them out; shrink ones past SHRINK_KEPT. Synchronous, with the write after it: no other call comes between.
    */
   #keep(meta: Meta, current: string, next: string) {
     if (!current) return;
-    const list = this.ctx.storage.kv.get<Snapshot[]>("snapshots") ?? [];
     const now = Date.now();
-    const shrinks = byteLength(next) * 2 < byteLength(current);
-    if (list[0]?.rev === meta.rev || (!shrinks && list[0] && now - list[0].at < SNAPSHOT_MS)) return;
-    this.ctx.storage.kv.put(`snapshot:${meta.rev}`, current);
-    const kept = [{ rev: meta.rev, at: meta.at ?? now, bytes: byteLength(current) }, ...list];
-    for (const gone of kept.splice(MAX_SNAPSHOTS)) this.ctx.storage.kv.delete(`snapshot:${gone.rev}`);
-    this.ctx.storage.kv.put("snapshots", kept);
+    const hour = Math.floor(now / HOUR_MS);
+    let list = this.ctx.storage.kv.get<Snapshot[]>("snapshots") ?? [];
+    const entry = { rev: meta.rev, at: meta.at ?? now, bytes: byteLength(current) };
+    const add: Snapshot[] = [];
+    if (!list.some((k) => k.hour === hour)) add.push({ ...entry, hour });
+    if (byteLength(next) * 2 < byteLength(current) && !list.some((k) => k.hour === undefined && k.rev === meta.rev)) add.push(entry);
+    if (!add.length) return;
+    if (!list.some((k) => k.rev === meta.rev)) this.ctx.storage.kv.put(`snapshot:${meta.rev}`, current);
+    list = [...add, ...list];
+    const shrinks = list.filter((k) => k.hour === undefined);
+    const gone = new Set([...list.filter((k) => k.hour !== undefined && k.hour <= hour - HISTORY_HOURS), ...shrinks.slice(SHRINK_KEPT)]);
+    list = list.filter((k) => !gone.has(k));
+    for (const k of gone) if (!list.some((o) => o.rev === k.rev)) this.ctx.storage.kv.delete(`snapshot:${k.rev}`);
+    this.ctx.storage.kv.put("snapshots", list);
   }
 
   /** Marks the file opened now: the GC clock starts again. */
