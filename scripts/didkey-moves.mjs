@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The catalog apps still on an Ed25519 did:key (Riff, Indexical, PR Summaries: the catalog's did:key entries) move to
 // did:web:alto-os.com:apps:<app> (AUI-1139, workers/dashboard/app-moves.ts). Their new key and the old one's signature
-// stay in Mint: no key file is read or made here.
+// stay in Mint: no key file is read or made here, but by cancel.
 //
 //   node scripts/didkey-moves.mjs keys      Mint makes each new DID's P-384 key (mint key create), and its document,
 //                                           workers/dashboard/public/apps/<app>/did.json, lists it, its feed
@@ -14,13 +14,17 @@
 //                                           and whether the host would take the op. Writes nothing.
 //   node scripts/didkey-moves.mjs post      posts each op to the host (POST /api/cloud/did-moves): its 72 hours start.
 //                                           A `to: null` op signed by the old key cancels it until then. Simon's to approve.
+//   node scripts/didkey-moves.mjs cancel <app> --key <old key's pem> [--post]
+//                                           signs that `to: null` op here (Mint signs only a move to a DID) and prints
+//                                           it; --post sends it. For good: the host takes no move of that did:key after.
 //
 // ALTO_HOST (https://alto-os.com) and MINT_HOST (Mint's own default) point it at another Alto: a local one, for a test.
 import { execFileSync } from "node:child_process";
+import { createPrivateKey, sign as cryptoSign } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { NEW_HOST, newDid, newFeedPath } from "../workers/dashboard/app-moves.ts";
-import { keysFromDidDocument, movedFromDidDocument, parseDid, verifyMoveOp } from "../workers/dashboard/src/lib/swbn/identity.ts";
+import { keysFromDidDocument, movedFromDidDocument, parseDid, signMoveOp, verifyMoveOp } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -91,14 +95,28 @@ if (command === "keys") {
       console.log(`${app}: no op (sign first).`);
       continue;
     }
-    // The cloud takes writes only as from its own page (worker.ts); the op needs no session.
-    const res = await fetch(`${ALTO}/api/cloud/did-moves`, { method: "POST", headers: { "content-type": "application/json", origin: ALTO }, body: JSON.stringify(ops[app]) });
-    const body = await res.json().catch(() => ({}));
-    console.log(`${app}: ${res.status} ${JSON.stringify(body.move ?? body)}`);
+    console.log(`${app}: ${await postOp(ops[app])}`);
   }
+} else if (command === "cancel") {
+  const [, name, , pem] = process.argv.slice(2);
+  const app = apps.find((a) => a.app === name);
+  if (!app || process.argv[4] !== "--key" || !pem) throw new Error(`cancel <${apps.map((a) => a.app).join("|")}> --key <old key's pem> [--post]`);
+  const key = createPrivateKey(readFileSync(pem));
+  const op = await verifyMoveOp(await signMoveOp(app.from, null, async (data) => cryptoSign(null, data, key)));
+  if (!op) throw new Error(`${pem} isn't ${app.from}'s key.`);
+  console.log(JSON.stringify(op));
+  console.log(process.argv.includes("--post") ? `${name}: ${await postOp(op)}` : "Not posted: --post sends it, and ends this did:key's moves for good.");
 } else {
-  console.error("usage: node scripts/didkey-moves.mjs keys | sign | dry-run | post");
+  console.error("usage: node scripts/didkey-moves.mjs keys | sign | dry-run | post | cancel");
   process.exit(1);
+}
+
+/** Posts an op to the host; what it answered. */
+async function postOp(op) {
+  // The cloud takes writes only as from its own page (worker.ts); the op needs no session.
+  const res = await fetch(`${ALTO}/api/cloud/did-moves`, { method: "POST", headers: { "content-type": "application/json", origin: ALTO }, body: JSON.stringify(op) });
+  const body = await res.json().catch(() => ({}));
+  return `${res.status} ${JSON.stringify(body.move ?? body)}`;
 }
 
 /** The op Mint signs with the old key it holds (key-sign-move): `to`'s live document must name `from` back. */
