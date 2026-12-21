@@ -35,7 +35,17 @@ export async function startWorkbench(db: IDBDatabase, folder: string | undefined
     pendingRun = undefined;
     return command;
   };
-  document.getElementById("loading")?.remove();
+  // index.html's loading line stays until the workbench is in the page: create() puts it there seconds later, after its
+  // services start, and the page was blank meanwhile.
+  const loading = document.getElementById("loading");
+  if (loading) {
+    const drawn = new MutationObserver(() => {
+      if (!document.body.querySelector(":scope > .monaco-workbench")) return;
+      drawn.disconnect();
+      loading.remove();
+    });
+    drawn.observe(document.body, { childList: true });
+  }
   vscode.create(document.body, workbenchOptions({ vscode, db, folder, folderUri, devHost, takeRun }));
   const workbench: Workbench = {
     async run(command) {
