@@ -37,10 +37,12 @@ export function normalize(pathname: string) {
   return p.replace(/[\\/]+/g, "/").toLowerCase();
 }
 
-/** The catalog, the apps it doesn't list yet (scripts/app-icons.ts unpublished), and everything in a store-only app's folder. */
+/** The catalog, the apps it doesn't list yet (scripts/app-icons.ts unpublished), and a store-only app's folder but its DID document. */
 export function isStorePath(pathname: string) {
   const p = normalize(pathname);
   if (p === "/apps/catalog.json" || p === "/apps/unpublished.json") return true;
+  // An app's DID document is public, as every app's is: the sandbox reads it signed out (a store-only app's new DID).
+  if (/^\/apps\/[^/]+\/did\.json$/.test(p)) return false;
   const m = /^\/apps\/([^/]+)(\/|$)/.exec(p);
   return !!m && STORE_ONLY_DIRS.has(m[1]!);
 }

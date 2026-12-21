@@ -6,7 +6,7 @@
 import catalog from "./public/apps/catalog.json";
 import { normalize } from "./store";
 import { bundleUrl } from "./src/lib/bundle-url";
-import { NEW_HOST, newApp, newDid, newFeedPath } from "./app-moves";
+import { NEW_HOST, migrateTo, newApp, newDid, newFeedPath } from "./app-moves";
 
 /** An uploaded build, as the cloud lists them: newest first. */
 export interface Upload {
@@ -90,10 +90,12 @@ export function feedPath(did: string): string | undefined {
 /**
  * The app's feed: its uploads, each at its public address by hash, so an app's sandbox, which can't send a sign-in,
  * opens a members-only app's build (workers/dashboard/store.ts) by range like any other. Who may see the app stays with the
- * feed and the catalog, which are members-only; the bytes are for anyone who has the hash.
+ * feed and the catalog, which are members-only; the bytes are for anyone who has the hash. A did:key that moved says
+ * so here, with its signed op (app-moves.ts migrateTo).
  */
 export function uploadsFeed(uploads: Upload[], did: string) {
-  return { versions: uploads.map((u) => ({ version: u.version, build: u.build, src: bundleUrl(did, u.hash), hash: u.hash })) };
+  const op = migrateTo(did);
+  return { versions: uploads.map((u) => ({ version: u.version, build: u.build, src: bundleUrl(did, u.hash), hash: u.hash })), ...(op ? { migrate_to: op } : {}) };
 }
 
 /** Only the member-gated catalog may advertise these URLs. External feeds still resolve on Open. */
