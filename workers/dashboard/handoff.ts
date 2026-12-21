@@ -12,9 +12,9 @@
 //    the hand-off down with the hash of a secret it keeps in an HttpOnly cookie of the app's. The app then shows
 //    /api/auth/handoff: paste the code Safari shows; Open Safari again, the link printed, Sign in here instead, Cancel.
 // 2. Safari (/open) says to continue only if its person just tapped Sign in in the Alto app (a page that reads no
-//    record: Safari may load it before the app's /start lands); Continue (this page's own POST, which looks the
-//    hand-off up, once per hand-off) binds it to a new secret Safari keeps in a cookie (the record has its hash), and
-//    Safari goes to accounts, where its session (Google's included) signs in with a tap or none.
+//    record: Safari may load it before the app's /start lands); the first Continue (this page's own POST, which looks
+//    the hand-off up) binds it to a new secret Safari keeps in a cookie (the record has its hash), and Safari goes to
+//    accounts, where its session (Google's included) signs in with a tap or none. That Safari may continue again.
 // 3. accounts' answer comes back to Safari's /api/auth/callback; carrying that cookie, it is kept with the hand-off
 //    instead of signing Safari in, with a long one-time code (125 bits), which only that response shows (and a reload
 //    in that Safari), with Copy and "never share it".
