@@ -67,8 +67,20 @@ export async function holdsBack(app: InstalledApp): Promise<Hold | undefined> {
   return runningApps().includes(app.id) || app.pendingBundle || app.bundleUrl ? "busy" : undefined;
 }
 
+/** The holds of what is kept outside this device. */
+type Elsewhere = Extract<Hold, "cloud" | "unknown">;
+
+/**
+ * What stops a move at its last check, just before the switch. `soon`: the next scan tries again, which first asks
+ * outside this device without the lock, so nothing is copied again while nobody answers.
+ */
+const LATE: Record<Elsewhere, { why: string; soon: boolean }> = {
+  cloud: { why: "Something of it went to the cloud meanwhile.", soon: false },
+  unknown: { why: "Alto couldn't check whether it has anything in the cloud.", soon: true },
+};
+
 /** Whether anything outside this device is kept under the app's DID: "unknown" when anyone who'd know didn't answer. */
-async function keptElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise<"cloud" | "unknown" | undefined> {
+async function keptElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise<Elsewhere | undefined> {
   // Any of the reads below that fails or takes too long says nothing: the app stays.
   return Promise.race([askElsewhere(app).catch(() => "unknown" as const), new Promise<"unknown">((done) => setTimeout(done, ASK_MS, "unknown"))]);
 }
@@ -76,7 +88,7 @@ async function keptElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promis
 /** Whether a file of the app here is on a host, names ones there, or is shared by link. */
 const filesElsewhere = async (id: string): Promise<boolean> => (await liveFilesOf(id)).some((f) => f.kind === "cloud" || !!f.actor || !!f.actors || !!f.live);
 
-async function askElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise<"cloud" | "unknown" | undefined> {
+async function askElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise<Elsewhere | undefined> {
   const did = app.bundleId;
   if (inCloud.has(did)) return "cloud";
   const yes = () => (inCloud.add(did), "cloud" as const);
@@ -104,7 +116,8 @@ export async function moveDeviceApps(): Promise<void> {
   for (const { id, bundleId, moving } of await listApps().catch(() => [] as AppSummary[])) {
     const switched = moving?.to === bundleId && onOldKey(moving.from) && !onOldKey(moving.to);
     if (!switched && (!onOldKey(bundleId) || (moving?.retryAt ?? 0) > Date.now())) continue;
-    // Asked before the lock, which the app's opens wait on; only what is on this device is asked again under it.
+    // What is kept outside this device is asked before the lock, which the app's opens wait on. Under it, what is on
+    // this device is asked again at once, and the rest once more just before the switch (move), within ASK_MS.
     if (!switched) {
       const asked = await getApp(id).catch(() => undefined);
       if (!asked || asked.remote) continue;
@@ -155,6 +168,8 @@ async function move(stored: InstalledApp): Promise<void> {
   const { id, bundleId: from } = stored;
   /** Where the new copy is, once there may be one: erased if the app doesn't switch to it. */
   let made: { url: string; key?: string; to: string } | undefined;
+  /** Whether the next scan tries again, not the next day's: nothing is wrong with the app or its copy. */
+  let soon = false;
   try {
     const { to, op } = await begin(stored);
     const old = await bootTarget(stored);
@@ -182,7 +197,11 @@ async function move(stored: InstalledApp): Promise<void> {
     ).done;
     if (opened.type !== "alto:loaded" || opened.bundleHash !== staged.bundleHash) throw new Error("Its new copy didn't open.");
     // Asked again: a file of it may have gone to a host meanwhile.
-    if (await keptElsewhere(app)) throw new Error("Something of it went to the cloud meanwhile.");
+    const late = await keptElsewhere(app);
+    if (late) {
+      soon = LATE[late].soon;
+      throw new Error(LATE[late].why);
+    }
     await replaceBundle(id, bundle, undefined, verified, over);
     await settle(id, from, to);
   } catch (error) {
@@ -195,10 +214,10 @@ async function move(stored: InstalledApp): Promise<void> {
     }
     const moving = now?.moving;
     if (!moving) return;
-    const busy = (error as { code?: unknown } | null)?.code === "carry-busy";
+    if ((error as { code?: unknown } | null)?.code === "carry-busy") soon = true;
     await updateApp(
       id,
-      { moving: { ...moving, error: error instanceof Error ? error.message : String(error), retryAt: busy ? 0 : Date.now() + RETRY_MS } },
+      { moving: { ...moving, error: error instanceof Error ? error.message : String(error), retryAt: soon ? 0 : Date.now() + RETRY_MS } },
       { notify: true, when: (a) => a.bundleId === from },
     ).catch(() => {});
   }
@@ -242,5 +261,5 @@ async function countDaily(): Promise<void> {
   fileShellCount("old-key-apps/moved", moved.length);
   fileShellCount("old-key-apps/no-key", held("no-key"));
   fileShellCount("old-key-apps/cloud", held("cloud"));
-  fileShellCount("old-key-apps/failed", old.filter((a) => a.moving?.error).length);
+  fileShellCount("old-key-apps/failed", old.filter((a) => a.moving?.retryAt).length);
 }
