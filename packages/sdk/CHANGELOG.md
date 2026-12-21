@@ -8,9 +8,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.4 (unreleased)
 
-- `alto.agents.start({ provider })`: the agent to start, `"claude"`, `"codex"` or `"antigravity"`, which Alto's sheet offers first and the person may change there. One no Agentbase host runs yet (only Claude
-  Code today) rejects with CloudError `"unsupported"` before the sheet, so the app can do without. Alto from before
-  this ignores it and starts Claude Code.
+- `alto.agents.start({ provider })`: the agent to start, `"claude"`, `"codex"` or `"antigravity"`, which Alto's sheet
+  offers first and the person may change there. One no Agentbase host runs yet (only Claude Code today) rejects with
+  CloudError `"unsupported"` before the sheet, so the app can do without. Alto from before this ignores it and starts
+  Claude Code.
 
 ## 0.0.3
 
