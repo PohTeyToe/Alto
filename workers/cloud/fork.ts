@@ -34,11 +34,10 @@ export function forkAsk(body: unknown): ForkAsk | undefined {
 
 type Refusal = { code: string; message: string; status: number };
 
-/** Who may fork a file at all: its owner, from Alto's own page. */
-export function forkCaller(method: string, who: { isOwner: boolean; shell?: true; via?: string; agent?: unknown }): Refusal | undefined {
+/** Who may fork a file at all: its owner (from Alto's own page: the runner refuses any other caller, shellOnlyCall). */
+export function forkCaller(method: string, isOwner: boolean): Refusal | undefined {
   if (method !== "POST") return { code: "method", message: "POST.", status: 405 };
-  if (!who.isOwner) return { code: "forbidden", message: "Only the file's owner can fork it.", status: 403 };
-  if (!who.shell || who.via || who.agent) return { code: "shell-only", message: "A file is forked in Alto itself, once its owner says yes.", status: 403 };
+  if (!isOwner) return { code: "forbidden", message: "Only the file's owner can fork it.", status: 403 };
   return undefined;
 }
 

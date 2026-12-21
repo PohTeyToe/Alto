@@ -42,6 +42,7 @@ import { drop, endable, isLongLived } from "./streams";
 import { cleanImage, cleanName } from "./token";
 import { NO_STORE, fail, json } from "./answers";
 import { forkAsk, forkCaller, forkTarget } from "./fork";
+import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
@@ -65,9 +66,6 @@ function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
 const CALLER_TICKET_MS = 5 * 60_000;
 
 /** What a request runs as for env.alto's calls on the person's behalf (AppRunner #callerTicket). */
-/** A file's calls only Alto's shell makes (workers/dashboard/src/lib/shell-calls.ts), but for a CLI's Trash: the runner refuses any other caller. */
-const SHELL_ONLY_CALLS = new Set(["_delete", "_restore", "_purge", "_openweb", "_agents", "_storage"]);
-
 interface CallerTicket {
   user: string;
   role: Role;
@@ -261,9 +259,9 @@ interface Pending {
  * Whether the owner's call may change who is on a file (#membersCall): any change from the shell's Share sheet; a
  * removal (DELETE) from the app itself, its page or its server; never a CLI's or an agent's.
  */
-export function ownerMayChangeMembers(method: string, call: Pick<Call, "shell" | "via" | "agent">): boolean {
-  if (call.via || call.agent) return false;
-  return !!call.shell || method === "DELETE";
+export function ownerMayChangeMembers(call: Pick<Call, "via" | "agent">): boolean {
+  // Any change but a removal is the shell's alone, which the runner holds first (shellOnlyCall).
+  return !call.via && !call.agent;
 }
 
 /** Why a call to share a file (add someone, change a role, make or read links) is refused: the Share sheet's alone. */
@@ -483,17 +481,18 @@ export class AppRunner extends DurableObject<Env> {
     // A CLI (an agent on its person's device login) moves a file to Trash and back; deleting it for good is the
     // person's own act, in Alto (Simon, 2026-12-11: "deletions should go through after, say, 30 days in trash").
     if (target.call === "_purge" && call.via === "cli") return fail("shell-only", "Only Alto itself deletes a file for good. Trash keeps it 30 days, then deletes it.", 403);
-    // The shell's own calls (as shellOnlyCall lists them), held here too, not only by the shell's filter on what its
-    // frames send: Trash (and a CLI's move to Trash and back), opening to the web, agents and room.
-    if (SHELL_ONLY_CALLS.has(target.call ?? "") && !call.shell && !(call.via === "cli" && (target.call === "_delete" || target.call === "_restore"))) {
-      return fail("shell-only", "Only Alto itself makes this call. An app can't delete or restore a file, or change its web access, storage or agents.", 403);
+    // What only Alto's shell does (shellOnlyCall, the one list): held here too, not only by the shell's filter on what
+    // its frames send. A CLI may still move a file to Trash and back.
+    const cliTrash = call.via === "cli" && (target.call === "_delete" || target.call === "_restore");
+    if (target.call && shellOnlyCall(`/actor/-/${target.call}`, request.method) && !call.shell && !cliTrash) {
+      return fail("shell-only", target.call === "_links" || target.call === "_members" ? SHELL_SHARES : "Only Alto itself makes this call. An app can't delete, restore, fork, join or share a file, or change its web access, storage or agents.", 403);
     }
     if (meta.deleted !== undefined && !(isOwner && trashCall)) {
       return fail("no-actor", "This file was deleted.", 404);
     }
     if (trashCall) return this.#trashCall(request, meta, target.call!, isOwner);
     // A share link is joined in the shell, once the person said yes (ShareOpen), never by an app's own call.
-    if (target.call === "_join") return call.shell ? this.#join(request, user, isMember) : fail("shell-only", "A share link is joined in Alto, once you say yes.", 403);
+    if (target.call === "_join") return this.#join(request, user, isMember);
     // A role's or a service's call reaches the home file only for its owner, as the host sends it (roles.ts toHome).
     if (call.serving && (!isOwner || target.call !== undefined)) return fail("bad-call", "A role's or a service's call goes to the person's own home file.", 400);
     if (!isMember) {
@@ -513,8 +512,7 @@ export class AppRunner extends DurableObject<Env> {
       case "_members":
         return this.#membersCall(request, meta, call, user, isOwner);
       case "_links":
-        // A link is a way in (and GET shows live ones' keys): the shell's Share sheet's alone.
-        if (!call.shell) return fail("shell-only", SHELL_SHARES, 403);
+        // A link is a way in (and GET shows live ones' keys): the shell's Share sheet's alone (shellOnlyCall, above).
         return this.#linksCall(request, user, isOwner);
       case "_people": {
         if (request.method !== "GET") return fail("method", "GET.", 405);
@@ -1161,7 +1159,7 @@ export class AppRunner extends DurableObject<Env> {
    * then is it in the owner's files. This file is only read.
    */
   async #forkCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
-    const refused = forkCaller(request.method, { isOwner, shell: call.shell, via: call.via, agent: call.agent });
+    const refused = forkCaller(request.method, isOwner);
     if (refused) return fail(refused.code, refused.message, refused.status);
     const body = await jsonBody(request);
     if (body === undefined) return fail("too-big", "Request bodies are capped at 1 MB.", 413);
@@ -1900,7 +1898,7 @@ export class AppRunner extends DurableObject<Env> {
     // Who a file is shared with grows in Alto's Share sheet alone (Simon, Dec 12): an app adds no one and changes no
     // role. Taking a role away is the safe direction, so the owner's app may (its page or its server: liveWorkers.revoke),
     // never a CLI or an agent.
-    if (!ownerMayChangeMembers(request.method, call)) return fail("shell-only", SHELL_SHARES, 403);
+    if (!ownerMayChangeMembers(call)) return fail("shell-only", SHELL_SHARES, 403);
     // POST { user, role? } grants (an editor by default); DELETE { user } revokes.
     const g = this.#grants();
     let next: Grants;
