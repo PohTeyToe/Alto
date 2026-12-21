@@ -4,14 +4,16 @@
 // through the file's reply tool and simply appear. The composer's session menu hands a thread to another session
 // instead: a new one, one that has this file open already, or another of the person's live sessions through Alto's
 // picker (alto.agents.attach); its agent hears `thread.bound` and reads what came before. A session no thread uses any
-// more is detached (this file closed there), unless Inbox started it: that one stays, in the menu, until it is ended. The state and commands are the file's Statewire host's
-// (backend/src/host.ts), over cloudTransport; nothing is kept here. Agents need an account, so signed out there is no
-// inbox. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
+// more is detached (this file closed there), and one Inbox started is ended after UNUSED_MS (in the menu till then, to
+// pick again). The page hears its sessions' states as they change (alto.agents.watch): "Working…" while the agent
+// works, and when a thread's session ends, the thread lets go of it and says so, with "Continue in a new session".
+// The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport; nothing is kept
+// here. Agents need an account, so signed out there is no inbox. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
-import { Add01Icon, Archive01Icon, ArchiveArrowUpIcon, ArrowUp02Icon, ComputerIcon, Delete02Icon, InboxIcon, Link01Icon, StopCircleIcon, Unlink01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Archive01Icon, ArchiveArrowUpIcon, ArrowUp02Icon, ComputerIcon, Delete02Icon, InboxIcon, Link01Icon, LinkSquare02Icon, StopCircleIcon, Unlink01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Confirm, Icon, IconButton, Item, Line, Menu, Notice, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Confirm, Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { Orb } from "alto-ui/kit/orb";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
@@ -32,8 +34,8 @@ const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error
 const BRIEF =
   "You are answering threads in this person's Inbox, an Alto file open in this session as inbox. Use `session inbox --help`. Start with its threads and answer any message there that has no reply yet. After that, each new message reaches you as an inbox message event naming its thread: answer it with reply { thread, text }.";
 
-/** How often the page reads how its threads' sessions are doing, while it is in view. */
-const SESSIONS_MS = 15_000;
+/** How long a session Inbox started stays once no thread uses it (to be picked again), before Inbox ends it. */
+const UNUSED_MS = 2 * 60_000;
 
 type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<unknown> };
 type Connection = Parameters<typeof Toasts>[0]["connection"];
@@ -107,7 +109,26 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
   const threads = [...state.threads].sort((a, b) => b.lastAt - a.lastAt);
   const active = threads.filter((t) => !t.archived);
   const thread = threads.find((t) => t.id === picked) ?? active[0];
-  const sessions = useSessions(state.threads.some((t) => t.session));
+  // Threads whose session ended while this page looked, with what it was called: each says so until it has another.
+  const [ended, setEnded] = useState(new Map<string, string>());
+  const latest = useRef(state);
+  latest.current = state;
+  /** A session that ended: each thread it had lets go of it, and says so. */
+  const gone = (id: string) => {
+    for (const t of latest.current.threads) {
+      if (t.session?.id !== id) continue;
+      const words = sessionWords(t.session);
+      setEnded((all) => new Map(all).set(t.id, words));
+      void run(send.unbind(t.id));
+    }
+  };
+  const sessions = useSessions(state.threads.flatMap((t) => (t.session ? [t.session.id] : [])), gone);
+  // A session Inbox started that no thread uses ends after UNUSED_MS, unless a thread takes it again meanwhile.
+  const unused = [...sessions.values()].filter((s) => s.startedHere && !state.threads.some((t) => t.session?.id === s.id)).map((s) => s.id);
+  useEffect(() => {
+    const timers = unused.map((id) => setTimeout(() => void alto.agents.end(id).catch(() => {}), UNUSED_MS));
+    return () => timers.forEach(clearTimeout);
+  }, [unused.join(" ")]);
 
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
   /** Whether it worked; what went wrong is said. */
@@ -183,8 +204,8 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
   }
   /**
    * A session no thread but `leaving` uses: detached (this file closed in it, its agent no longer hears Inbox). One that
-   * Inbox started stays open here, in the session menu, until it is ended: Inbox never strands a session of its own
-   * where it couldn't end it.
+   * Inbox started stays open here, in the session menu, and ends after UNUSED_MS: Inbox never strands a session of its
+   * own where it couldn't end it.
    */
   async function release(id: string, leaving: string) {
     if (state.threads.some((x) => x.id !== leaving && x.session?.id === id)) return;
@@ -196,6 +217,12 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
     try {
       const started = await alto.agents.start({ name: t.title || "New thread", brief: BRIEF });
       if (started) await bindTo(t, started, true);
+      if (started)
+        setEnded((all) => {
+          const left = new Map(all);
+          left.delete(t.id);
+          return left;
+        });
     } catch (e) {
       problem(e);
     }
@@ -271,7 +298,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
               <span>Inbox</span>
             </span>
           ),
-          main: <Bar thread={thread} canEdit={canEdit} state={thread?.session ? sessions.get(thread.session.id)?.state : undefined} onAdd={newThread} onDelete={setDeleting} onEnd={setEnding} onDetach={(t) => void detach(t)} onArchive={(t) => void archive(t)} onUnarchive={(t) => void run(send.unarchive(t.id))} />,
+          main: <Bar thread={thread} canEdit={canEdit} state={thread?.session ? sessions.get(thread.session.id)?.state : undefined} onAdd={newThread} onDelete={setDeleting} onEnd={setEnding} onDetach={(t) => void detach(t)} onShow={(t) => t.session && void run(alto.agents.show(t.session.id))} onArchive={(t) => void archive(t)} onUnarchive={(t) => void run(send.unarchive(t.id))} />,
         }}
         left={sidebar}
       >
@@ -287,7 +314,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
             </div>
           </div>
         ) : (
-          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} canEdit={canEdit} focus={fresh} pick={pick} state={thread.session ? sessions.get(thread.session.id)?.state : undefined} onSay={(text) => say(thread, text)} onUnarchive={() => void run(send.unarchive(thread.id))} />
+          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} canEdit={canEdit} focus={fresh} pick={pick} state={thread.session ? sessions.get(thread.session.id)?.state : undefined} ended={thread.session ? undefined : ended.get(thread.id)} onSay={(text) => say(thread, text)} onUnarchive={() => void run(send.unarchive(thread.id))} />
         )}
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title="Delete this thread?" action="Delete" onAction={() => remove(deleting!)}>
@@ -305,31 +332,42 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
 }
 
 /**
- * The person's sessions that have this file open, by id, read while a thread has one: each one's state for its dot.
- * Until alto.agents can tell the page as they change, it reads them every SESSIONS_MS while the page is in view.
+ * The person's sessions that have this file open, by id, as they change (alto.agents.watch), once a thread has one
+ * (`bound`: the sessions threads have): each one's state for its dot. `gone` hears each that ended: as it ends, and,
+ * read once as the watch starts, each a thread still has that is no longer live (it ended while no page looked).
  */
-function useSessions(any: boolean): Map<string, AgentSession> {
+function useSessions(bound: string[], gone: (id: string) => void): Map<string, AgentSession> {
   const [sessions, setSessions] = useState(new Map<string, AgentSession>());
+  const [watching, setWatching] = useState(false);
+  const goneRef = useRef(gone);
+  goneRef.current = gone;
+  // Once a thread had one, the watch stays: a session no thread uses any more still ends here (UNUSED_MS).
+  if (bound.length && !watching) setWatching(true);
+  const boundRef = useRef(bound);
+  boundRef.current = bound;
   useEffect(() => {
-    if (!any) return;
+    if (!watching) return;
     let stop = false;
-    const read = () => {
-      if (document.visibilityState !== "visible") return;
-      alto.agents.list().then(
-        (all) => !stop && setSessions(new Map(all.map((s) => [s.id, s]))),
-        // What a session is doing is only its dot: a read that failed leaves the last one.
-        () => {},
-      );
-    };
-    read();
-    const timer = setInterval(read, SESSIONS_MS);
-    document.addEventListener("visibilitychange", read);
+    const unwatch = alto.agents.watch((s) => {
+      setSessions((all) => {
+        const next = new Map(all);
+        if (s.state === "ended") next.delete(s.id);
+        else next.set(s.id, s);
+        return next;
+      });
+      if (s.state === "ended") goneRef.current(s.id);
+    });
+    const was = boundRef.current;
+    alto.agents.list().then(
+      (live) => !stop && was.filter((id) => !live.some((s) => s.id === id)).forEach((id) => goneRef.current(id)),
+      // Unread: an ended session is found the next time the page opens.
+      () => {},
+    );
     return () => {
       stop = true;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", read);
+      unwatch();
     };
-  }, [any]);
+  }, [watching]);
   return sessions;
 }
 
@@ -347,7 +385,12 @@ function ThreadList({ groups, archived, open, sessions, canEdit, onOpen, onArchi
   onArchive: (t: Thread) => void;
   onUnarchive: (t: Thread) => void;
 }) {
-  const { closeSheet } = usePanels();
+  const { closeSheet, isOpen, toggle } = usePanels();
+  const narrow = useNarrow();
+  // On a phone the threads come first, as Stickies' board is a list there: the page opens on them.
+  useEffect(() => {
+    if (narrow && groups.size && !isOpen("left")) toggle("left");
+  }, []);
   return (
     <Sidebar label="Threads">
       <SidebarSection label="Threads">
@@ -386,7 +429,7 @@ function ThreadList({ groups, archived, open, sessions, canEdit, onOpen, onArchi
 }
 
 /** The main panel's header: New thread and the open thread's name with its menu; its session on the right. */
-function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach, onArchive, onUnarchive }: {
+function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach, onShow, onArchive, onUnarchive }: {
   thread?: Thread;
   canEdit: boolean;
   state?: AgentSession["state"];
@@ -394,6 +437,7 @@ function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach, onArchi
   onDelete: (t: Thread) => void;
   onEnd: (t: Thread) => void;
   onDetach: (t: Thread) => void;
+  onShow: (t: Thread) => void;
   onArchive: (t: Thread) => void;
   onUnarchive: (t: Thread) => void;
 }) {
@@ -453,6 +497,9 @@ function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach, onArchi
           >
             {canEdit ? (
               <>
+                <Item icon={LinkSquare02Icon} onSelect={() => onShow(thread)}>
+                  Open in Agents
+                </Item>
                 <Item icon={Unlink01Icon} onSelect={() => onDetach(thread)}>
                   Detach
                 </Item>
@@ -476,13 +523,15 @@ function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach, onArchi
  * One thread: its messages in a column that scrolls under the header, the person's on a sheet as a sticky is and the
  * agent's on the ground, and the composer floating at its foot. A thread with nothing in it yet shows its orb.
  */
-function ThreadView({ thread, messages, canEdit, focus, pick, state, onSay, onUnarchive }: {
+function ThreadView({ thread, messages, canEdit, focus, pick, state, ended, onSay, onUnarchive }: {
   thread: Thread;
   messages: Message[];
   canEdit: boolean;
   focus: number;
   pick: SessionPick;
   state?: AgentSession["state"];
+  /** Its session ended while the page looked: what it was called. */
+  ended?: string;
   onSay: (text: string) => Promise<boolean>;
   onUnarchive: () => void;
 }) {
@@ -496,7 +545,7 @@ function ThreadView({ thread, messages, canEdit, focus, pick, state, onSay, onUn
   // The newest message in view as it comes.
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+  }, [messages.length, state, ended]);
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -534,7 +583,19 @@ function ThreadView({ thread, messages, canEdit, focus, pick, state, onSay, onUn
                 </li>
               ),
             )}
+            {(state === "working" || state === "starting") && (
+              <li className="answer">
+                <ShimmerText>{state === "working" ? "Working…" : "Starting…"}</ShimmerText>
+              </li>
+            )}
           </ol>
+        )}
+        {ended && !thread.archived && (
+          <div className="thread-note">
+            <Notice title="This thread's session ended" action={canEdit ? { label: "Continue in a new session", run: () => void pick.start(thread) } : undefined}>
+              {`${ended} stopped. A new session reads this thread first.`}
+            </Notice>
+          </div>
         )}
         <div ref={end} />
       </div>

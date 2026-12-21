@@ -5,7 +5,7 @@
 //
 //   State   { threads: [{ id, title, at, lastAt, session?, archived? }], messages: [{ id, thread, at, from, by?, text, replyTo? }] }
 //           (the page sorts the threads by lastAt; by: the agent, as its session names it)
-//   Tools   threads {}                          the threads, newest first: a session's own only (see below)
+//   Tools   threads {}                          the threads not archived, newest first: a session's own only (see below)
 //           thread { id, since? }               one thread and its messages, oldest first (since: after that message)
 //           reply { thread, text, replyTo?, id? }   the agent's answer in a thread bound to its session
 //           wait_for_events { names?, cursor? } statewire's: waits for `message`
@@ -287,11 +287,11 @@ const InboxHost = resource((file: InboxFile) => {
       "The person's Inbox: threads, each a conversation between them and one agent session. A thread handed to your session arrives as the thread.bound event (read it with thread { id }), and their words in it as the message event; answer with reply { thread, text }. threads lists your threads, thread { id } reads one. Only your session's threads are yours to read and answer.",
     tools: {
       threads: tool({
-        description: "Your threads, newest first: each one's id, title, when it last changed, and its last message (from the person or an agent).",
+        description: "Your threads that aren't archived, newest first: each one's id, title, when it last changed, and its last message (from the person or an agent).",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
         execute: (_, { caller }) => ({
-          threads: [...readable(caller)].sort((a, b) => b.lastAt - a.lastAt).map((t) => {
+          threads: readable(caller).filter((t) => !t.archived).sort((a, b) => b.lastAt - a.lastAt).map((t) => {
             const last = state.messages.findLast((m) => m.thread === t.id);
             return { id: t.id, title: t.title, lastAt: t.lastAt, ...(last ? { last: { id: last.id, from: last.from, text: last.text } } : {}) };
           }),
