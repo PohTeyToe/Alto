@@ -2087,8 +2087,8 @@ export class AppRunner extends DurableObject<Env> {
    * behind onAccess, which may throw. A file in Trash runs nothing: its facet ended with its sockets (#trashCall).
    */
   async #closeSockets(fn: (facet: FacetStub) => Promise<unknown>) {
-    const meta = this.#meta();
-    if (!meta || meta.deleted !== undefined || !this.#running()?.backend?.classes.includes(meta.className)) return;
+    const meta = this.#deliverable();
+    if (!meta) return;
     await this.#withFacet(fn).catch((e) => log("socket-close-error", { app: meta.app, message: e instanceof Error ? e.message : String(e) }));
   }
 
@@ -2106,7 +2106,8 @@ export class AppRunner extends DurableObject<Env> {
    * onSessionEnded({ session, at }) runs now, or before the next request reaches it, as onAccess does.
    */
   async sessionEnded(session: string): Promise<void> {
-    if (!SESSION_ID.test(session)) return;
+    // No file here (never made, or purged): nothing to tell, and nothing is written.
+    if (!SESSION_ID.test(session) || !this.#meta()) return;
     const queue = (this.#kv.get<SessionEndedEvent[]>("session-ended-queue") ?? []).filter((e) => e.session !== session);
     this.#kv.put("session-ended-queue", [...queue, { session, at: Date.now() }].slice(-LIMITS.sessionEndedQueue));
     await this.#deliverSessionEnds();
@@ -2116,9 +2117,8 @@ export class AppRunner extends DurableObject<Env> {
   async #deliverSessionEnds() {
     const queue = this.#kv.get<SessionEndedEvent[]>("session-ended-queue");
     if (!queue?.length) return;
-    const meta = this.#meta();
-    const running = this.#running();
-    if (!meta || !running?.backend?.classes.includes(meta.className)) return;
+    const meta = this.#deliverable();
+    if (!meta) return;
     const sent = new Set<string>();
     try {
       for (const e of queue) {
@@ -2134,6 +2134,17 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
+  /**
+   * The file's meta when the app's backend may be reached outside a request of its own (queued events, closing
+   * sockets): not for a file that isn't here, one in Trash (what waits for it is delivered once it is restored, on its
+   * next request) or one whose build has no backend class for it. A call here must not start a trashed file's facet.
+   */
+  #deliverable(): Meta | undefined {
+    const meta = this.#meta();
+    if (!meta || meta.deleted !== undefined || !this.#running()?.backend?.classes.includes(meta.className)) return undefined;
+    return meta;
+  }
+
   /** Queues an access event for the app's onAccess; #deliverAccess delivers it. */
   #queueAccess(e: AccessEvent) {
     const queue = this.#kv.get<AccessEvent[]>("access-queue") ?? [];
@@ -2147,9 +2158,8 @@ export class AppRunner extends DurableObject<Env> {
   async #deliverAccess() {
     const queue = this.#kv.get<AccessEvent[]>("access-queue");
     if (!queue?.length) return;
-    const meta = this.#meta();
-    const running = this.#running();
-    if (!meta || !running?.backend?.classes.includes(meta.className)) return;
+    const meta = this.#deliverable();
+    if (!meta) return;
     // By rev (each event has its own): another request may queue or deliver meanwhile, so positions shift.
     const sent = new Set<number>();
     try {
