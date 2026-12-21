@@ -290,7 +290,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     <Dialog
       dismissOnBackdrop
       onClose={onClose}
-      className={`sharing-sheet [--dialog-width:500px] open:flex open:flex-col open:gap-4.5 [&_h2]:min-w-0 [&_h2]:overflow-hidden [&_h2]:text-ellipsis [&_h2]:whitespace-nowrap [&_h3]:m-0 [&_h3]:text-ui [&_h3]:font-normal [&_h3]:text-muted-foreground [&_.avatar]:text-caption [&_.avatar]:font-book [&_.avatar]:tracking-[0.02em] [&_.avatar]:text-muted-foreground${state?.isOwner ? " owner" : ""}`}
+      className={`sharing-sheet [--dialog-width:500px] open:flex open:flex-col open:gap-4.5 [&_h2]:min-w-0 [&_h2]:overflow-hidden [&_h2]:text-ellipsis [&_h2]:whitespace-nowrap [&_h3]:m-0 [&_h3]:text-ui [&_h3]:font-normal [&_h3]:text-muted-foreground [&_.avatar]:text-caption [&_.avatar]:font-book [&_.avatar]:tracking-[0.02em] [&_.avatar]:text-muted-foreground ${state?.isOwner ? " owner" : ""}`}
       heading={title ? `Share ${title}` : "Share"}
       onCancel={(e) => {
         if (menu) (e.preventDefault(), setMenu(null));
@@ -328,7 +328,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       {state?.isOwner && (
         <div className="sharing-invite-block grid gap-1.5">
           <form className="sharing-invite flex items-center justify-stretch gap-2" onSubmit={(e) => void invite(e)} noValidate>
-            <div className={`sharing-field flex-1 min-w-0 h-8.5 flex items-center pr-1 border border-border rounded-sm bg-background focus-within:border-focus-line [&_input]:flex-1 [&_input]:h-full [&_input]:py-0 [&_input]:pr-0 [&_input]:pl-[11px] [&_input]:[border:none] [&_input]:[background:none] [&.sharing-field]:[&_input:focus-visible]:[outline:none]${inviteError ? " invalid [&.invalid]:border-danger" : ""}`}>
+            <div className={`sharing-field flex-1 min-w-0 h-8.5 flex items-center pr-1 border border-border rounded-sm bg-background focus-within:border-focus-line [&_input]:flex-1 [&_input]:h-full [&_input]:py-0 [&_input]:pr-0 [&_input]:pl-[11px] [&_input]:[border:none] [&_input]:[background:none] [&.sharing-field]:[&_input:focus-visible]:[outline:none] ${inviteError ? " invalid [&.invalid]:border-danger" : ""}`}>
               <input
                 ref={whoField}
                 value={who}

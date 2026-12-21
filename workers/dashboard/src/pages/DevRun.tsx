@@ -82,7 +82,7 @@ function DevBar({ state }: { state: DevRunState }) {
       <Icon name="computer" size={14} />
       <span className="dev-run-kind text-foreground font-normal">Dev</span>
       <span className="dev-run-name text-foreground font-normal">{state.app!.name}</span>
-      <span className={`dev-run-said flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap${state.problem ? " problem text-danger" : ""}`} title={state.problem ?? said}>
+      <span className={`dev-run-said flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap ${state.problem ? " problem text-danger" : ""}`} title={state.problem ?? said}>
         {state.problem ? `${state.problem} The last good build runs.` : said}
       </span>
       {(state.status === "click" || state.again) && (
