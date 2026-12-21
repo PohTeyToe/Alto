@@ -31,7 +31,7 @@ import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
-import { leaving } from "../cloud/bodies";
+import { leaving, readRequestCapped } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/cookies";
 import { cutAnswer, isDropped } from "../cloud/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
@@ -42,6 +42,8 @@ import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { sessionOfPath } from "../cloud/agent-sessions";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
+import { GUEST_REPORTS, MAX_REPORTS_BYTES, isReportApp, readErrorReports } from "./src/lib/error-reports";
+import { reportVersion } from "./src/lib/perf-reports";
 import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
@@ -87,6 +89,7 @@ interface Env {
   ALTO_DISCORD_GATE?: string;
   /** Dynamic client registrations and device authorizations (POST /oauth/register, /oauth/device_authorization), one count per client IP (an IPv6 /64) per minute, before the cloud. */
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  GUEST_REPORT_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** The web shims apps run on, comma separated, `{key}` for the label: whose origins DBAT's broker serves (dbat.ts). */
   ALTO_SANDBOXES?: string;
   /** The bucket alto-downloads: Agentbase.app's download under agentbase/ (agentbaseDownload). */
@@ -806,6 +809,9 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
 async function hook(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405 });
+  // This site's own pages only: a browser says where a request comes from, and another site's is refused.
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin") return Response.json({ error: "cross-site" }, { status: 403 });
   if (fromBrowser(request, false)) return Response.json({ error: "browser" }, { status: 403 });
   const headers = new Headers();
   for (const [k, v] of request.headers) {
@@ -997,6 +1003,9 @@ async function files(request: Request, env: Env): Promise<Response> {
 async function secrets(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405 });
+  // This site's own pages only: a browser says where a request comes from, and another site's is refused.
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin") return Response.json({ error: "cross-site" }, { status: 403 });
   const headers = pickHeaders(request, ["content-type", "content-length"]);
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
@@ -1129,6 +1138,35 @@ async function agentbaseDownload(request: Request, env: Env, pathname: string): 
   return new Response("body" in object ? object.body : null, { headers });
 }
 
+/**
+ * POST /api/guest-error-reports: errors in a signed-out visitor's shell and its apps' pages (src/lib/error-filing.ts),
+ * which the cloud's error-reports takes only signed in. { app, version?, reports } as there, each report one
+ * client-error line in this Worker's log (nomOS reads it as the cloud's), marked guest. No sign-in, so counted per
+ * address (GUEST_REPORT_LIMIT) and capped as the cloud caps them. Who sent it isn't logged.
+ */
+async function guestErrorReports(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405 });
+  // This site's own pages only: a browser says where a request comes from, and another site's is refused.
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin") return Response.json({ error: "cross-site" }, { status: 403 });
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (!env.GUEST_REPORT_LIMIT || !(await env.GUEST_REPORT_LIMIT.limit({ key: ipKey(ip) })).success) return Response.json({ error: "too-many" }, { status: 429 });
+  const raw = await readRequestCapped(request, MAX_REPORTS_BYTES);
+  if (!raw) return Response.json({ error: "too-big" }, { status: 413 });
+  let body: { app?: unknown; version?: unknown } | null;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw)) as typeof body;
+  } catch {
+    return Response.json({ error: "bad-request" }, { status: 400 });
+  }
+  const app = body?.app;
+  const reports = readErrorReports(body);
+  if (!isReportApp(app) || !reports) return Response.json({ error: "bad-request" }, { status: 400 });
+  const version = reportVersion(body?.version);
+  for (const r of reports) console.log(JSON.stringify({ src: "alto", event: "client-error", guest: true, app, ...(version && { version }), code: r.code, message: r.message, route: r.route, count: r.count }));
+  return Response.json({ kept: reports.length }, { status: 202 });
+}
+
 export default {
   /** Every answer leaves here: whatever of the request's body nothing read is read first (workers/cloud/bodies.ts). */
   fetch: (request: Request, env: Env, ctx: Ctx): Promise<Response> => leaving(request, () => answer(request, env, ctx)),
@@ -1146,6 +1184,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   // A CLI before 0.1.5 asks /alto-cli.json first but takes only a package named appos-cli: 404 sends it on to
   // /appos-cli.json, the same CLI under that name (packages/cli/scripts/site.mjs). Newer ones ask with ?names=alto-cli.
   if (pathname === "/alto-cli.json" && !requestUrl.searchParams.has("names")) return Response.json({ error: "not-found" }, { status: 404 });
+  if (pathname === GUEST_REPORTS) return guestErrorReports(request, env);
   const moved = movedTo(request, env);
   if (moved) return moved;
   // DBAT (dbat.ts): the broker sets its own headers (any shell frames it; every other page of it, none).

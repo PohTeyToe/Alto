@@ -52,6 +52,8 @@ const MAX_ROUTE = 200;
  * fields are clipped by characters and a control character is sent as 6 bytes, a non-ASCII one as 2 to 4.
  */
 export const MAX_REPORTS_BYTES = 32 * 1024;
+/** Where a signed-out visitor's shell sends its reports (workers/dashboard/worker.ts guestErrorReports): the cloud's take only a sign-in. */
+export const GUEST_REPORTS = "/api/guest-error-reports";
 const CODE_RE = /^[a-z0-9/_-]{1,60}$/;
 const enc = new TextEncoder();
 /** A value's bytes as JSON on the wire. */
