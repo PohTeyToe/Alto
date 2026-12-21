@@ -80,7 +80,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if (placed) {
         const v: { online: boolean; name: string } | null = await onHost.view(user);
         if (!v) return fail("no-host", "No such host.", 404);
-        if (!v.online) return fail("host-offline", `${v.name} is offline: start its daemon (agentbase daemon).`, 409);
+        if (!v.online) return fail("host-offline", `${v.name} is offline: open Agentbase on it.`, 409);
       }
       const id = `as_${randomId(16)}`;
       await ws.noteSession(id);

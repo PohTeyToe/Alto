@@ -188,7 +188,7 @@ export class AgentbaseHost extends DurableObject<Env> {
   start(owner: string, s: { id: string; provider: string; folder?: string; prompt?: string }): { ok: true } | { error: string; message: string; status: number } {
     const h = this.#host();
     if (!h || h.owner !== owner) return { error: "no-host", message: "No such host.", status: 404 };
-    if (!this.#online()) return { error: "host-offline", message: `${h.name} is offline: start its daemon (agentbase daemon).`, status: 409 };
+    if (!this.#online()) return { error: "host-offline", message: `${h.name} is offline: open Agentbase on it.`, status: 409 };
     const sessions = this.#sessions();
     sessions[s.id] = { id: s.id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), state: "starting", at: Date.now() };
     this.#keepSessions(sessions);
@@ -243,7 +243,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       pair[1].close(REVOKED, "removed");
       return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
     }
-    if (!token || !h || h.id !== token.host || (await this.ownerOf(token.secret)) === null) return fail("signed-out", "This host's token isn't good: agentbase login again.", 401);
+    if (!token || !h || h.id !== token.host || (await this.ownerOf(token.secret)) === null) return fail("signed-out", "This host's token isn't good: sign in to Agentbase again.", 401);
     for (const old of this.ctx.getWebSockets()) {
       try {
         old.close(4000, "replaced");
@@ -476,14 +476,14 @@ export async function agentbaseHostRoute(request: Request, path: string, exports
   if (!token) return fail("signed-out", "Send the host's token as the bearer.", 401);
   const host = exports.AgentbaseHost.getByName(token.host);
   const owner: string | null = await host.ownerOf(token.secret);
-  if (!owner) return fail("signed-out", "This host's token isn't good: agentbase login again.", 401);
+  if (!owner) return fail("signed-out", "This host's token isn't good: sign in to Agentbase again.", 401);
   const rotate = /^\/agentbase\/hosts\/([^/]+)\/token$/.exec(path);
   if (rotate && request.method === "POST") {
     if (rotate[1] !== token.host) return fail("no-host", "No such host.", 404);
     const refused = await notMember(membership, owner);
     if (refused) return refused;
     const next: string | null = await host.rotate(token.secret);
-    if (!next) return fail("signed-out", "This host's token isn't good: agentbase login again.", 401);
+    if (!next) return fail("signed-out", "This host's token isn't good: sign in to Agentbase again.", 401);
     log("agentbase-host-token-rotated", {});
     return json({ token: next, expires_in: TOKEN_LIFE_MS / 1000 });
   }

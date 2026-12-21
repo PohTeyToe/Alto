@@ -2,7 +2,8 @@
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
 // agent's tools and events. Or a session whose agent runs on one of their Agentbase hosts (workers/cloud/agentbase.ts):
 // the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
-// person's messages and the channel the agent hears (the session's events, or one open file's).
+// person's messages and the channel the agent hears (the session's events, or one open file's). A host is a Mac running
+// Agentbase (harness-sdk's apps/agentbase-desktop), which GetAgentbase offers for download.
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
@@ -90,6 +91,9 @@ const agentsPageEmpty = "agents-page-empty flex-1 flex flex-col items-center jus
 
 
 
+/** A press inside a line of text, looking like a link. */
+const linkButton = "inline p-0 border-0 [background:none] text-inherit [font:inherit] underline underline-offset-2 cursor-pointer hover:text-foreground";
+
 const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const ROLE: Record<string, string> = { owner: "Can edit", editor: "Can edit", viewer: "Can view" };
 
@@ -130,13 +134,13 @@ export function Agents() {
   if (account.status !== "signed-in") {
     return (
       <div className={`${homeLook} agents`}>
-        <AgentsHead />
-        {/* The Agents page's own empty states (pages/Agents.tsx Agents and SessionList): signed out, a line and Sign
-           in; no sessions yet, a line. In the page's flow, filling the room under its head, centred; every part of it
-           takes a press. Not a session page's hints, which are .agents-empty. */}
-        <p className={agentsPageEmpty}>
-          Sign in to start an agent session. <button className={ghostButton} onClick={() => signIn()}>Sign in</button>
-        </p>
+        <AgentsHead>
+          <h1>Agents</h1>
+          <p className={agentsHint}>
+            Run coding agents on your Mac and follow them here. Sign in to start one. <button className={linkButton} onClick={() => signIn()}>Sign in</button>
+          </p>
+        </AgentsHead>
+        <GetAgentbase />
       </div>
     );
   }
@@ -157,20 +161,67 @@ function AgentsHead({ children }: { children?: ReactNode }) {
   );
 }
 
+/** Agentbase for Mac, as its release job publishes it (harness-sdk's apps/agentbase-desktop/scripts/publish.mjs; worker.ts agentbaseDownload). */
+const AGENTBASE_ZIP = "/agentbase/Agentbase-mac.zip";
+const AGENTBASE_MANIFEST = "/agentbase/Agentbase-mac.json";
+
+/**
+ * How a Mac becomes a host: download Agentbase, open it, sign in with Alto. Gatekeeper's Open Anyway step shows until
+ * the published build is notarized (its manifest says).
+ */
+function GetAgentbase() {
+  const [published, setPublished] = useState<{ size?: number; notarized?: boolean } | null>();
+  useEffect(() => {
+    let dead = false;
+    void fetch(AGENTBASE_MANIFEST)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m: { size?: number; notarized?: boolean } | null) => !dead && setPublished(m), () => !dead && setPublished(null));
+    return () => void (dead = true);
+  }, []);
+  return (
+    <section className="agents-get flex flex-col gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="get-agentbase">
+      <h2 id="get-agentbase">Get Agentbase for Mac</h2>
+      <p className="text-muted-foreground">Agentbase runs coding agents like Claude Code and Codex on your Mac, and you start, follow and message them here.</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <a className="inline-flex items-center gap-1.5 min-h-8 py-1.5 px-4 rounded-full bg-solid text-background font-book no-underline whitespace-nowrap [transition:background-color_150ms_ease-in-out] hover:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!" href={AGENTBASE_ZIP} download>
+          <Icon name="download-01" />
+          Download for Mac
+        </a>
+        <span className="text-muted-foreground">Apple silicon, macOS 13 or later{published?.size ? ` · ${Math.round(published.size / 1e6)} MB` : ""}</span>
+      </div>
+      <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
+        <li>Unzip it, move Agentbase to Applications and open it. It needs Node.js 22.18 or later.</li>
+        {published !== undefined && !published?.notarized && (
+          <li>The first time, macOS says it can't check Agentbase for malware. Choose Done, then open System Settings, Privacy & Security, and choose Open Anyway.</li>
+        )}
+        <li>In Agentbase, choose Sign in with Alto.</li>
+        <li>Your Mac appears here. Open it to start an agent.</li>
+      </ol>
+    </section>
+  );
+}
+
 /** The person's Agentbase hosts: machines of theirs that run coding agents for them. A host's page starts one. */
 function HostList() {
   const [hosts] = useAgentbaseHosts();
+  const [adding, setAdding] = useState(false);
   return (
     <>
       <AgentsHead>
         <h1>Agents</h1>
-        <p className={agentsHint}>Your hosts are machines of yours that run coding agents for you. Open one to start an agent there; follow and message it here, and open files and connections in its session: they are its tools, and their events reach it.</p>
-      </AgentsHead>
-      {hosts && hosts.length === 0 && (
-        <p className={agentsPageEmpty}>
-          No hosts yet. On a machine of yours, run <code>agentbase login</code>, then <code>agentbase daemon</code>.
+        <p className={agentsHint}>
+          Your hosts are machines of yours that run coding agents for you. Open one to start an agent there; follow and message it here, and open files and connections in its session: they are its tools, and their events reach it.
+          {hosts && hosts.length > 0 && !adding && (
+            <>
+              {" "}
+              <button className={linkButton} onClick={() => setAdding(true)}>
+                Get Agentbase for Mac
+              </button>
+            </>
+          )}
         </p>
-      )}
+      </AgentsHead>
+      {hosts && (hosts.length === 0 || adding) && <GetAgentbase />}
       {hosts && hosts.length > 0 && (
         <ul className={agentsList}>
           {hosts.map((h) => {
@@ -242,7 +293,7 @@ function HostPage({ id }: { id: string }) {
         </p>
       </AgentsHead>
       {error && <p className={agentsError} role="alert">{error}</p>}
-      {h.online ? <StartOnHost host={h} /> : <p className={agentsEmpty}>Start its daemon (agentbase daemon) to start an agent here.</p>}
+      {h.online ? <StartOnHost host={h} /> : <p className={agentsEmpty}>Open Agentbase on {h.name} to start an agent here.</p>}
       <h2 className="agents-section mt-6 mx-0 mb-2 text-ui font-book text-muted-foreground">Sessions</h2>
       {sessions && here.length === 0 && <p className={agentsEmpty}>None running.</p>}
       {here.length > 0 && (
