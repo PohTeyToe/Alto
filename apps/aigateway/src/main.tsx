@@ -20,7 +20,7 @@ function appLabel(app: string): string {
 
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-/** A provider's keys, each by its last four, and a field to add one. Several take turns. */
+/** A provider's keys, each by its last four, and a field to add one. Calls stay on one until it rests. */
 function ProviderKeys({ provider, saved, onChange }: { provider: Provider; saved: SavedKey[]; onChange: (work: () => Promise<SavedKey[]>) => Promise<boolean> }) {
   const [draft, setDraft] = useState("");
   const { name, placeholder } = PROVIDERS[provider];
@@ -112,7 +112,7 @@ function Gateway() {
       <p className="py-3 text-muted-foreground">
         Your keys stay in this app. To have it serve your apps' AI calls, open Alto Settings and pick AI Gateway under Roles. Apps never see a key. A call
         for a provider you have no key for goes to the first provider below that has one, on its default model. With several keys for a provider, calls
-        take them in turn, and one that is refused or rate limited sits out while the others answer.
+        stay on one, and move to the next when it is refused or rate limited.
       </p>
       {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
         <ProviderKeys key={p} provider={p} saved={keys?.filter((k) => k.provider === p) ?? []} onChange={change} />

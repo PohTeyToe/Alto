@@ -1,7 +1,8 @@
-// How a provider's several keys take turns. A call goes to the key used longest ago that isn't resting; a key the
-// provider refuses or limits (keyFault) rests, unless it only lacks the call's model (modelFault), and the call goes on
-// to the next one it hasn't tried. A call is tried
-// once per key at most, and only before its answer starts, so no answer is ever sent twice.
+// How a provider's several keys serve its calls. Calls stay on one key, the current one, as a provider's prompt cache is
+// never shared between organizations: a conversation that changed key each turn would pay for its whole prompt each time.
+// A key the provider refuses or limits (keyFault) rests, unless it only lacks the call's model (modelFault), and the
+// call goes on to the next one it hasn't tried. The key that answers it is the current one from then on, also once the
+// other is back. A call is tried once per key at most, and only before its answer starts, so no answer is ever sent twice.
 // No imports: the backend's SQLite holds the keys, and this decides.
 
 /** Why a key rests: the provider refused it, or limited it (rate, quota or credit). */
@@ -14,20 +15,23 @@ const REFUSED_REST = 30 * 60_000;
 const LIMITED_REST = 60_000;
 const MAX_REST = 60 * 60_000;
 
-export interface Turn {
+export interface KeyState {
   id: number;
-  /** A sequence: the key used longest ago has the smallest. */
+  /** A sequence: the key calls moved to last has the largest, 0 for one they never moved to. */
   used: number;
   /** When it may serve again (ms); 0 or past, it serves now. */
   restUntil: number;
 }
 
-/** The key a call tries next: the ready one used longest ago, not tried yet. With none ready on its first try, the one that rests least. */
-export function nextKey<K extends Turn>(keys: readonly K[], tried: ReadonlySet<number>, now: number): K | undefined {
-  const ready = keys.filter((k) => k.restUntil <= now && !tried.has(k.id)).sort((a, b) => a.used - b.used || a.id - b.id);
+/** The order calls prefer keys in: the one they moved to last, then the one added first. The first is the current key. */
+export const byUse = (a: KeyState, b: KeyState) => b.used - a.used || a.id - b.id;
+
+/** The key a call tries next: the first ready one by byUse, not tried yet. With none ready on its first try, the one that rests least. */
+export function nextKey<K extends KeyState>(keys: readonly K[], tried: ReadonlySet<number>, now: number): K | undefined {
+  const ready = keys.filter((k) => k.restUntil <= now && !tried.has(k.id)).sort(byUse);
   if (ready[0]) return ready[0];
   if (tried.size) return undefined;
-  return [...keys].sort((a, b) => a.restUntil - b.restUntil || a.used - b.used || a.id - b.id)[0];
+  return [...keys].sort((a, b) => a.restUntil - b.restUntil || byUse(a, b))[0];
 }
 
 /**

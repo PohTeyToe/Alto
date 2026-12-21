@@ -5,8 +5,8 @@
 //   The host's calls (POST /alto/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as Alto's own
 //   gateway answers it: workers/cloud/ai.ts): only with env.alto.caller().serving, which the host sets on its own call
 //   for the role and no client can, naming the app that called. Served by the provider the model names, or the first
-//   provider with a key. A provider may hold several keys, which take turns (./keys.ts): one refused or rate limited
-//   rests, and the call goes on to the next before any of its answer is sent.
+//   provider with a key. A provider may hold several keys (./keys.ts): calls stay on one until it is refused or rate
+//   limited; then it rests, and the call goes on to the next before any of its answer is sent.
 //   The page's calls (RPC, the owner's only): keys() (each key's hint, never a key), setKey (adds one), removeKey(id),
 //   usage().
 //   Agents (MCP, the file's address + /mcp; manifest alto.mcp): usage {}, the owner's only, as the page's usage().
@@ -23,7 +23,7 @@ import { callMeter } from "../../../../workers/dashboard/src/lib/ai-spend";
 import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
-import { keyFault, MAX_KEYS, modelFault, nextKey, restUntil, untilAnswer, withKeys, type Rest } from "./keys";
+import { byUse, keyFault, MAX_KEYS, modelFault, nextKey, restUntil, untilAnswer, withKeys, type Rest } from "./keys";
 import { PROVIDERS, type Provider } from "./providers";
 
 /** The paths the host sends the role's calls to (workers/dashboard/src/lib/roles.ts AI_GATEWAY_PATH), and the one before the Alto rename. */
@@ -91,8 +91,8 @@ const faultOf = (e: unknown) => keyFault(...failure(e));
 export class Gateway extends DurableObject {
   #sql = (() => {
     const sql = this.ctx.storage.sql;
-    // provider_keys: a provider's keys, many each. `used` orders their turns; a key refused or limited rests until
-    // rest_until. It replaced keys (one per provider), whose rows move over once.
+    // provider_keys: a provider's keys, many each. Calls stay on the one with the largest `used`; a key refused or
+    // limited rests until rest_until. It replaced keys (one per provider), whose rows move over once.
     this.ctx.storage.transactionSync(() => {
       sql.exec(
         `CREATE TABLE IF NOT EXISTS provider_keys (id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, key TEXT NOT NULL, hint TEXT NOT NULL, added INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, rest TEXT, rest_until INTEGER NOT NULL DEFAULT 0, UNIQUE (provider, key))`,
@@ -133,7 +133,7 @@ export class Gateway extends DurableObject {
       .sort((a, b) => ORDER.indexOf(a.provider) - ORDER.indexOf(b.provider));
   }
 
-  /** Adds a key to the provider's turns. Saving one it has again takes it out of its rest. */
+  /** Adds a key, which calls move to when the ones before it rest. Saving one it has again takes it out of its rest. */
   setKey(provider: unknown, key: unknown): SavedKey[] {
     this.#owner();
     if (!isProvider(provider)) throw new Error("Pick Anthropic, OpenAI or Google.");
@@ -215,17 +215,27 @@ export class Gateway extends DurableObject {
     return first && { provider: first, model: PROVIDERS[first].model };
   }
 
-  /** The provider's key whose turn it is (./keys.ts nextKey), now marked used, so a call alongside gets the next. */
-  #nextKey(provider: Provider, ids: ReadonlySet<number>, tried: readonly string[]) {
-    const keys = this.#sql
+  /** The provider's keys, the current one (./keys.ts byUse) first. */
+  #keysOf(provider: Provider) {
+    return this.#sql
       .exec(`SELECT id, key, used, rest_until FROM provider_keys WHERE provider = ?`, provider)
       .toArray()
       .map((r) => ({ id: r.id as number, key: r.key as string, used: r.used as number, restUntil: r.rest_until as number }))
-      // One removed and saved again during the call has a new id.
-      .filter((k) => !tried.includes(k.key));
-    const turn = nextKey(keys, ids, Date.now());
-    if (turn) this.#sql.exec(`UPDATE provider_keys SET used = (SELECT COALESCE(MAX(used), 0) + 1 FROM provider_keys) WHERE id = ?`, turn.id);
-    return turn;
+      .sort(byUse);
+  }
+
+  /** The key a call tries next (./keys.ts nextKey), and the id of the provider's current one as it is chosen. */
+  #nextKey(provider: Provider, ids: ReadonlySet<number>, tried: readonly string[]) {
+    const keys = this.#keysOf(provider);
+    // One removed and saved again during the call has a new id.
+    const next = nextKey(keys.filter((k) => !tried.includes(k.key)), ids, Date.now());
+    return next && { ...next, current: keys[0]!.id };
+  }
+
+  /** Calls stay on key `id` from now on: it answered. Not when a call alongside moved them since this one chose it. */
+  #stayOn(provider: Provider, id: number, current: number) {
+    if (id === current || this.#keysOf(provider)[0]?.id !== current) return;
+    this.#sql.exec(`UPDATE provider_keys SET used = (SELECT MAX(used) + 1 FROM provider_keys) WHERE id = ?`, id);
   }
 
   /**
@@ -309,7 +319,7 @@ export class Gateway extends DurableObject {
       // fails hands the call to the next before anything reaches the app.
       const answer = await withKeys({
         next: (ids) => this.#nextKey(picked.provider, ids, tried),
-        call: async ({ id, key, restUntil: rested }) => {
+        call: async ({ id, key, restUntil: rested, current }) => {
           tried.push(key);
           sent = 0;
           taken = false;
@@ -321,6 +331,7 @@ export class Gateway extends DurableObject {
           const answer = streaming ? await start() : { kind: "generated" as const, generated: await model.doGenerate(opts) };
           // It works again: its rest ends, unless a call alongside has rested it anew.
           if (rested) this.#sql.exec(`UPDATE provider_keys SET rest = NULL, rest_until = 0 WHERE id = ? AND rest_until = ?`, id, rested);
+          this.#stayOn(picked.provider, id, current);
           return answer;
         },
         blame: ({ id }, e) => this.#blame(id, e) && sent <= 1,
