@@ -660,10 +660,10 @@ export declare function fileBlobObjects(dir: string): BlobObjects;
 
 /** The DID a signed bundle says it is, not yet verified: what a host finds the app's newest kept build by before verifyDeploy. Kit 17. */
 export declare function signedBundleId(bytes: Uint8Array): string;
-/** Kit 42: the DID the app `from` moved to for good (both documents and Alto's committed list say so), or undefined. */
+/** Kit 42: the DID the app `from` moved to for good (Alto's committed list; its proof checked against `keys` when given), or undefined. */
 export declare function committedMove(
   from: string,
-  options: { fetcher: (url: string) => Promise<Response>; load?: typeof globalThis.fetch; moves?: string },
+  options?: { load?: typeof globalThis.fetch; moves?: string; keys?: readonly string[] },
 ): Promise<string | undefined>;
 
 // --- DBAT (workers/cloud/dbat-record.ts, workers/dashboard/dbat.ts, app-direct.ts): a host's broker and app tokens. Kit 21; sessions checked at each mint, kit 22.

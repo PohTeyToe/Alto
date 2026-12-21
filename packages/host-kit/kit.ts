@@ -15,7 +15,7 @@
 // DPoP, and the LiveWorker router) and test helpers (signing bundles), so a host
 // can test against the real client.
 export { didKeyFor, labelForId, parseDid } from "../../workers/dashboard/src/lib/swbn/identity";
-import { checkMove, movedToFromDidDocument, readDidDocument } from "../../workers/dashboard/src/lib/swbn/identity";
+import { verifyMoveProof } from "../../workers/dashboard/src/lib/swbn/identity";
 import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/deploy";
 export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
 /** The cap on a signed bundle sent whole, in one request (workers/dashboard/src/lib/swbn/updates.ts BUNDLE_MAX_BYTES). */
@@ -62,26 +62,26 @@ import { parseSignedBundle } from "../../workers/dashboard/src/lib/swbn/integrit
 export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).did;
 
 /**
- * Kit 42: the DID the app `from` moved to for good, or undefined. Its DID document says AltoMovedTo a DID whose document
- * names it back, with the old key's proof (checkMove, read now through `fetcher`), and Alto's cloud lists the move
- * committed, its 72 hours over (`moves`: GET /api/cloud/did-moves). A host that keeps the app under `from` takes that
- * DID's builds for it from then on, its files staying under `from`, as the cloud keeps one storage identity across a move.
+ * Kit 42: the DID the app `from` moved to for good, or undefined: Alto's cloud lists the move committed, its 72 hours
+ * over (`moves`: GET /api/cloud/did-moves). A committed move is permanent and the old DID's host may be retired, so
+ * nothing is read from either DID's document now (checkMove is the pending move's check). `keys`: the old DID's keys
+ * the host last verified (a kept build's identity.keys); when given, the entry's proof must verify against them,
+ * so the host takes the old publisher's word for the move, not the list's alone. A host that keeps the app under `from`
+ * takes the new DID's builds for it from then on, its files staying under `from`, as the cloud keeps one storage
+ * identity across a move.
  */
 export async function committedMove(
   from: string,
-  {
-    fetcher,
-    load = globalThis.fetch.bind(globalThis),
-    moves = "https://alto-os.com/api/cloud/did-moves",
-  }: { fetcher: (url: string) => Promise<Response>; load?: typeof globalThis.fetch; moves?: string },
+  { load = globalThis.fetch.bind(globalThis), moves = "https://alto-os.com/api/cloud/did-moves", keys }: { load?: typeof globalThis.fetch; moves?: string; keys?: readonly string[] } = {},
 ): Promise<string | undefined> {
-  const old = await readDidDocument(from, fetcher);
-  const to = old.doc === undefined ? undefined : movedToFromDidDocument(old.doc, from)?.to;
-  if (!to || !(await checkMove(from, to, fetcher)).ok) return undefined;
   const res = await load(moves, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) return undefined;
-  const listed = ((await res.json()) as { moves?: { from?: unknown; to?: unknown; state?: unknown }[] }).moves ?? [];
-  return listed.some((m) => m.from === from && m.to === to && m.state === "committed") ? to : undefined;
+  const listed = ((await res.json()) as { moves?: { from?: unknown; to?: unknown; state?: unknown; proof?: unknown }[] }).moves ?? [];
+  const move = listed.find((m) => m.from === from && m.state === "committed" && typeof m.to === "string");
+  if (!move) return undefined;
+  const to = move.to as string;
+  if (keys && !(await verifyMoveProof(from, to, move.proof, keys))) return undefined;
+  return to;
 }
 export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/digest";
 export { packFiles } from "../../workers/dashboard/src/lib/pack";
