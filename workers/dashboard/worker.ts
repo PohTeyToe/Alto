@@ -46,7 +46,7 @@ import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
-import { handoffRoute } from "./handoff";
+import { HANDOFF_ON, handoffRoute } from "./handoff";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -1160,7 +1160,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname.startsWith("/api/auth/")) {
     // An installed app's sign-in through the browser (handoff.ts), then aui-auth's own routes.
     const cloud = env.CLOUD;
-    const handoff = cloud
+    // Off until Safari's side carries a secret of its own (its cookie was the hand-off's public name: review 2614).
+    const handoff = cloud && HANDOFF_ON
       ? await handoffRoute(request, {
           store: {
             begin: (id, v, key) => cloud.handoffBegin(id, v, key),

@@ -26,9 +26,12 @@ export function signIn(path = location.pathname + location.search + location.has
     /* storage blocked: the fragment is lost */
   }
   const back = url.pathname + url.search;
-  if (ownJar()) handOff(back);
+  if (HANDOFF_ON && ownJar()) handOff(back);
   else leave(`/api/auth/login?return=${encodeURIComponent(back)}`);
 }
+
+/** Whether installed Safari apps sign in through Safari (workers/dashboard/handoff.ts HANDOFF_ON): off while it is fixed. */
+const HANDOFF_ON = false;
 
 /** The installed app's hand-off page (workers/dashboard/handoff.ts): paste the code Safari shows. */
 const HANDOFF_PAGE = "/api/auth/handoff";

@@ -37,6 +37,8 @@ import { requestOrigin, sanitizeReturnPath } from "aui-auth";
 import { cookieOf } from "../cloud/oauth-signin";
 import { EXPLORE, page } from "./members-only";
 
+/** Whether the hand-off runs at all (worker.ts; src/lib/sign-in.ts says the same): off while it is fixed (review 2614). */
+export const HANDOFF_ON = false;
 export const HANDOFF = "/api/auth/handoff";
 /** The pages' one script (script-src 'self'), built with the landing page from explore/handoff.ts. */
 export const HANDOFF_SCRIPT = `${EXPLORE}handoff.js`;
