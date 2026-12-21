@@ -114,7 +114,8 @@ export const listSessions = async (where: Where): Promise<PlacedSession[]> => (a
 export const getSession = async (where: Where, id: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`)).session;
 export const startSession = async (where: Where, name: string) => (await call<{ session: AgentSessionView }>(where, "", { method: "POST", body: name.trim() ? { name: name.trim() } : {} })).session;
 export const endSession = async (where: Where, id: string) => void (await call(where, `/${id}/end`, { method: "POST", body: {} }));
-export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias: string; role?: string }) =>
+/** Opens a file in the session: under `alias` when the person gave one, else the session picks one free from its name. */
+export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias?: string; role?: string }) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/files`, { method: "POST", body: file })).session;
 /** alto.agents.attach (agent-start.ts): the file open in the session, as it is when it is already, and its agent hearing it. */
 export const attachInSession = async (id: string, file: { app: string; lw: string; role: "editor" }) =>
