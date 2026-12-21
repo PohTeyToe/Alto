@@ -4,6 +4,7 @@
 // the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
 // person's messages and the channel the agent hears (the session's events, or some open files'). A host is a Mac running
 // Agentbase (harness-sdk's apps/agentbase-desktop), which GetAgentbase offers for download.
+import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
@@ -610,7 +611,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           <CopyLine label="MCP URL" text={s.url} />
           {where ? (
             <>
-              <CopyLine label="Connect an agent's machine" text={`alto session connect ${s.url}`} quiet />
+              <CopyLine label="Connect an agent's machine (Alto CLI)" text={`alto session connect ${s.url}`} quiet />
+              <CopyLine label="No alto command there? Install the Alto CLI" text={ALTO_INSTALL} quiet />
               <CopyLine label="Its headers (headersCommand)" text={`alto session headers ${s.id} --host ${hostOrigin(s.url)}`} quiet />
             </>
           ) : (

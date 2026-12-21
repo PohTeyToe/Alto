@@ -75,7 +75,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
               </ul>
             )}
             {!canEdit && !state.notes.length && <p className="quiet">No notes yet.</p>}
-            <p className="quiet">Agents reach this file with the Alto CLI: alto attach &lt;this file's link, from Share&gt;.</p>
+            <p className="quiet">Agents reach this file with the Alto CLI (alto-os.com/llms.txt says how to install it): alto attach &lt;this file's link, from Share&gt;.</p>
           </div>
         </main>
       )}

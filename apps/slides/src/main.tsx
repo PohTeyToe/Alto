@@ -589,7 +589,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
           </div>
         )}
         <footer className={cn("pt-4 pb-8 text-meta text-muted-foreground", !slides.length && "text-center")}>
-          <p>Agents reach this deck with the Alto CLI: alto attach &lt;this file's link, from Share&gt;.</p>
+          <p>Agents reach this deck with the Alto CLI (alto-os.com/llms.txt says how to install it): alto attach &lt;this file's link, from Share&gt;.</p>
         </footer>
       </main>
     </div>
