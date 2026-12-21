@@ -52,7 +52,7 @@ import { readManifest } from "../dashboard/src/lib/swbn/manifest";
 import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
-import { allowedKeys, didKeyFor, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
+import { allowedKeys, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "./secrets";
 
@@ -704,19 +704,19 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   /**
-   * key-sign-move: the proof of `did`'s move to `to` (identity.ts moveStatement), for its key's owner, base64url; and
-   * the same move as an op (identity.ts MoveOp), what a did:key moves by.
+   * key-sign-move: the proof of `did`'s move to `to` (identity.ts moveStatement), for its key's owner, base64url; and,
+   * for a did:key, the same move as an op signed now (identity.ts MoveOp), what a did:key moves by.
    */
-  heldSignMove(user: string, did: string, to: string): Promise<Answer<{ did: string; to: string; proof: string; op: MoveOp }>> {
+  heldSignMove(user: string, did: string, to: string): Promise<Answer<{ did: string; to: string; proof: string; op?: MoveOp }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
       const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
       const raw = fromBase64(h.publicRaw);
       const key = await importMintPrivateKey(pkcs8, raw);
       const sig = await signWithMintKey(key, moveStatement(did, to));
-      const op = await signMoveOp(did, to, { key: didKeyFor(storedPublicKey(raw)), sign: (data) => signWithMintKey(key, data) });
+      const op = parseDid(did)?.method === "key" ? await signMoveOp(did, to, (data) => signWithMintKey(key, data)) : undefined;
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-move-signed", did, to }));
-      return { did, to, proof: toBase64Url(sig), op };
+      return { did, to, proof: toBase64Url(sig), ...(op ? { op } : {}) };
     });
   }
 

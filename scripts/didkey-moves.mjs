@@ -8,8 +8,8 @@
 //                                           (alto-os.com/apps/<app>/feed.json) and the old DID in alsoKnownAs. Live once
 //                                           landed; its first build is `pnpm app publish <app> --did <new DID>`.
 //   node scripts/didkey-moves.mjs sign      Mint signs each move op with the old key it holds (key-sign-move), into
-//                                           workers/dashboard/didkey-moves.json, checked against the did:key. Landed,
-//                                           each old feed says migrate_to. Simon's to approve.
+//                                           workers/dashboard/didkey-moves.json, checked against the did:key: what
+//                                           post sends. Simon's to approve.
 //   node scripts/didkey-moves.mjs dry-run   per app, read live: the new document, the new DID's newest build, the op,
 //                                           and whether the host would take the op. Writes nothing.
 //   node scripts/didkey-moves.mjs post      posts each op to the host (POST /api/cloud/did-moves): its 72 hours start.
@@ -59,7 +59,8 @@ if (command === "keys") {
     console.log(`${app}: Mint holds ${to}'s key ${key}; wrote ${docFile(app)}.`);
   }
 } else if (command === "sign") {
-  // An op there already stays: signing again gives the same bytes (Ed25519), and a changed one isn't this tool's call.
+  // An op there already stays: one signed again is newer (its `at`) and would replace it at the host, which isn't this
+  // tool's call.
   const ops = JSON.parse(readFileSync(opsFile, "utf8"));
   for (const { app, from, to } of apps) {
     if (ops[app]) continue;

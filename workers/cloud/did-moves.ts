@@ -16,9 +16,11 @@
 //
 // A did:key has no document: its move is a MoveOp its own key signed (identity.ts), which anyone may POST here
 // (propose). It is held the same way, with the old side's word fixed in the op: each check reads only the new document,
-// which must still name the old DID (AltoMovedFrom or alsoKnownAs). An op with `to: null`, signed by the same key,
-// cancels a pending move, and is kept: that DID's key has said no, so no op of it starts a move again here. The ops
-// are kept verbatim and listed with the committed move, for anyone to check against the did:key itself.
+// which must still name the old DID (AltoMovedFrom or alsoKnownAs). Each op posted must be newer (its `at`) than every
+// op of that DID posted before, or be the same op again: so only the key's latest word can start or redirect a move,
+// and a captured older op can't. An op with `to: null`, signed by the same key, cancels a pending move, and is kept:
+// that DID's key has said no, so no op of it starts a move again here. The ops are kept verbatim and listed with the
+// committed move, for anyone to check against the did:key itself.
 //
 // Every pending move is checked each hour (the alarm), and whenever anyone watches it (App info does, for the app it
 // shows; a publisher can GET /api/cloud/did-moves?from=<DID>): so a document that stops pointing cancels within the hour.
@@ -90,6 +92,8 @@ export class DidMoves extends DurableObject<Env> {
     if (!ctx.storage.sql.exec(`PRAGMA table_info(moves)`).toArray().some((c) => c.name === "op")) ctx.storage.sql.exec(`ALTER TABLE moves ADD COLUMN op TEXT`);
     // A did:key's cancel (an op with `to: null`), kept for good.
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS cancels (from_did TEXT PRIMARY KEY, op TEXT NOT NULL)`);
+    // The newest op of each did:key posted here (taken or not): an op older than it, or as old but another, is refused.
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS newest (from_did TEXT PRIMARY KEY, at INTEGER NOT NULL, sig TEXT NOT NULL)`);
   }
 
   /**
@@ -126,12 +130,12 @@ export class DidMoves extends DurableObject<Env> {
 
   /**
    * A did:key's move op, posted (POST /api/cloud/did-moves): verified against the did:key itself, then held like any
-   * move from now (the table at the top), or, with `to: null`, the end of its pending move. Throws a why for an op that
-   * isn't one.
+   * move from now (the table at the top), or, with `to: null`, the end of its pending move. An op older than one of the
+   * same DID posted before isn't taken. Throws a why for an op that isn't one.
    */
   async propose(raw: unknown): Promise<DidMove | { state: "none"; why: string }> {
     const op = await verifyMoveOp(raw);
-    if (!op || parseDid(op.did)?.method !== "key") throw new Error("Not a did:key's move op signed by its key (did, to, key, sig).");
+    if (!op) throw new Error("Not a did:key's move op signed by its key (did, to, key, at, sig).");
     const from = op.did;
     const row = this.status(from);
     if (row?.state === "committed") return row;
@@ -144,6 +148,11 @@ export class DidMoves extends DurableObject<Env> {
       this.#unread.delete(from);
       log("did-move-failed", { from, to: row.to, message: `${from}'s move to ${row.to} was cancelled: its key signed a cancel` });
       return this.status(from)!;
+    }
+    const newest = sql.exec(`SELECT at, sig FROM newest WHERE from_did = ?`, from).toArray()[0];
+    if (newest?.sig !== op.sig) {
+      if (newest && op.at <= Number(newest.at)) return { state: "none", why: `${from}'s move to ${op.to} wasn't taken: an op of its key as new or newer (${new Date(Number(newest.at)).toISOString()}) was posted here before.` };
+      sql.exec(`INSERT OR REPLACE INTO newest (from_did, at, sig) VALUES (?, ?, ?)`, from, op.at, op.sig);
     }
     // The same op again, read within the minute: what was found then.
     if (row && row.to === op.to && row.op?.sig === op.sig && Date.now() - row.checkedAt < WATCH_GAP_MS && Date.now() >= row.checkedAt) return row;

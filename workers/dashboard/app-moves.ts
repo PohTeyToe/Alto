@@ -10,7 +10,6 @@
 // The new feed is feed.json, not updates.json: alto-os.com/apps/<app>/updates.json is the old DID's feed for the shell
 // there (the catalog names feeds relative to itself) until the catalog names the new DIDs.
 import proofs from "./app-moves.json" with { type: "json" };
-import didKeyOps from "./didkey-moves.json" with { type: "json" };
 import { isUpdatesEntry } from "./src/lib/swbn/platform-key.ts";
 
 export const OLD_HOST = "appos.assistant-ui.workers.dev";
@@ -80,14 +79,3 @@ export function oldDocument(old: unknown, live: boolean): unknown {
   return entry ? { ...d, service: [...services(d!).filter((s) => !typed(s, "AltoMovedTo")), entry] } : old;
 }
 
-// The catalog apps still on an Ed25519 did:key (Riff, Indexical, PR Summaries) move to did:web:alto-os.com:apps:<app>
-// (AUI-1139). A did:key has no document, so its move is an op its key signs (identity.ts MoveOp), signed by Mint, which
-// holds the old key, into didkey-moves.json (scripts/didkey-moves.mjs sign), by app folder. The old feed, the one URL
-// every install polls, carries it as `migrate_to`, and the host takes it when it is posted (`didkey-moves.mjs post`):
-// that starts the 72 hours. The new document, public/apps/<app>/did.json, names the old DID in alsoKnownAs.
-
-/** Each catalog app's did:key move op, by app folder: none until they are signed (Simon's to approve). */
-export const DIDKEY_MOVES: Readonly<Record<string, { did: string; to: string | null; key: string; sig: string }>> = didKeyOps;
-
-/** The move op of the did:key `did`, for its old feed's `migrate_to`; undefined for any other app. */
-export const migrateTo = (did: string) => Object.values(DIDKEY_MOVES).find((op) => op.did === did);

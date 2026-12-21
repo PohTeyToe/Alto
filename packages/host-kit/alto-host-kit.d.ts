@@ -660,7 +660,7 @@ export declare function fileBlobObjects(dir: string): BlobObjects;
 
 /** The DID a signed bundle says it is, not yet verified: what a host finds the app's newest kept build by before verifyDeploy. Kit 17. */
 export declare function signedBundleId(bytes: Uint8Array): string;
-/** Kit 42: the DID the app `from` moved to for good (Alto's committed list, its proof checked against `keys`: the old DID's keys last verified; kit 43: or a did:key's op, signed by that did:key), or undefined. */
+/** Kit 42: the DID the app `from` moved to for good (Alto's committed list, its proof checked against `keys`: the old DID's keys last verified; kit 43: or a did:key's op, signed by that did:key; kit 44: an op names when it was signed, `at`), or undefined. */
 export declare function committedMove(
   from: string,
   options: { keys: readonly string[]; load?: typeof globalThis.fetch; moves?: string },

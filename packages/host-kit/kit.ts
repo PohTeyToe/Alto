@@ -62,7 +62,7 @@ import { parseSignedBundle } from "../../workers/dashboard/src/lib/swbn/integrit
 export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).did;
 
 /**
- * Kit 42 (43: a did:key's op): the DID the app `from` moved to for good, or undefined: Alto's cloud lists the move committed, its 72 hours
+ * Kit 42 (43: a did:key's op; 44: the op carries `at`, and only a did:key's counts): the DID the app `from` moved to for good, or undefined: Alto's cloud lists the move committed, its 72 hours
  * over (`moves`: GET /api/cloud/did-moves). A committed move is permanent and the old DID's host may be retired, so
  * nothing is read from either DID's document now (checkMove is the pending move's check). `keys`: the old DID's keys
  * the host last verified (a kept build's identity.keys); the entry's proof must verify against them, or, for a did:key,
@@ -187,7 +187,7 @@ export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInf
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 43;
+export const KIT_VERSION = 44;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
