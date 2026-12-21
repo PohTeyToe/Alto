@@ -116,7 +116,8 @@ type Refused = { refused: { code: string; message: string; status: number } };
 /**
  * A POST of error reports (`raw`: its body, undefined past MAX_REPORTS_BYTES), checked: one client-error line's fields
  * per report, or why it's refused. The cloud's /api/cloud/error-reports (signed in) and the alto Worker's guest path
- * (signed out: `guest`, which takes the shell's own reports only, SHELL_APP, and marks each line guest) both log these.
+ * (signed out: `guest`, which takes the shell's own reports only, SHELL_APP, keeps only each one's code and count, and
+ * marks it guest) both log these.
  */
 export function errorReportLines(raw: Uint8Array | undefined, guest = false): { lines: Record<string, unknown>[] } | Refused {
   const no = (code: string, message: string, status = 400): Refused => ({ refused: { code, message, status } });
@@ -132,7 +133,8 @@ export function errorReportLines(raw: Uint8Array | undefined, guest = false): { 
   const reports = readErrorReports(body);
   if (!reports) return no("bad-request", `Send { app, reports }, at most ${MAX_REPORTS} reports.`);
   const version = reportVersion(body?.version);
-  return { lines: reports.map((r) => ({ app, ...(version && { version }), ...(guest && { guest: true }), code: r.code, message: r.message, route: r.route, count: r.count })) };
+  // A guest's are anyone's to send: a code and a count only, no text and no path, so nothing of theirs is read as words.
+  return { lines: reports.map((r) => (guest ? { app, ...(version && { version }), guest: true, code: r.code, count: r.count } : { app, ...(version && { version }), code: r.code, message: r.message, route: r.route, count: r.count })) };
 }
 
 /** A new report's wait before it goes, with any others that came meanwhile. */
