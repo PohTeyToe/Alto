@@ -304,6 +304,17 @@
       "publisher": "alto-os.com",
       "feed": "inbox/feed.json",
       "bundle": "inbox/inbox.wbn"
+    },
+    {
+      "id": "did:web:alto-os.com:apps:community",
+      "name": "Community",
+      "category": "create",
+      "description": "A community in one file, like a Discord server: channels, messages and the people in it, live for everyone in it and for their agents.",
+      "needs": "sign-in",
+      "icon": "community/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "community/feed.json",
+      "bundle": "community/community.wbn"
     }
   ]
 }
