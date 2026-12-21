@@ -370,7 +370,7 @@ export function stopped(error: unknown): Stopped {
 export function Why() {
   const error = useAuiState(({ message }) => (message.status?.type === "incomplete" && message.status.reason === "error" ? message.status.error : undefined));
   const { message, pane, allow } = stopped(error);
-  return pane ? <SettingsCard pane={pane} /> : allow ? <AllowAiCard /> : <ErrorPrimitive.Root className="chat-error">{message}</ErrorPrimitive.Root>;
+  return pane ? <SettingsCard pane={pane} /> : allow ? <AllowAiCard /> : <ErrorPrimitive.Root className="chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5">{message}</ErrorPrimitive.Root>;
 }
 
 /** A tool's glyph in the trace. */
@@ -405,7 +405,7 @@ function Step({ toolName, args, result, isError, status }: Pick<ToolCallMessageP
     <TraceStep icon={TOOL_ICON[toolName] ?? "wrench-01"} title={`${state === "failed" ? words.failed : state ? words.doing : words.done} ${words.what}`} status={state} open={open} onOpenChange={setChosen}>
       <>
         {drawn && <pre tabIndex={0}>{shown(args)}</pre>}
-        {drawn && result !== undefined && (isError ? <p className="chat-error">{String(result)}</p> : <pre tabIndex={0}>{shown(result)}</pre>)}
+        {drawn && result !== undefined && (isError ? <p className="chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5">{String(result)}</p> : <pre tabIndex={0}>{shown(result)}</pre>)}
       </>
     </TraceStep>
   );
@@ -448,9 +448,9 @@ function Turn() {
     return message.status?.type === "running" && (!last || (last.type === "tool-call" && last.result !== undefined));
   });
   const copied = useAuiState((s) => s.message.isCopied);
-  if (asked !== undefined) return <MessagePrimitive.Root className="ask-ai-user">{asked}</MessagePrimitive.Root>;
+  if (asked !== undefined) return <MessagePrimitive.Root className="ask-ai-user self-end max-w-[85%] py-2 px-3 rounded-lg bg-selected whitespace-pre-wrap wrap-anywhere">{asked}</MessagePrimitive.Root>;
   return (
-    <MessagePrimitive.Root className="ask-ai-reply">
+    <MessagePrimitive.Root className="ask-ai-reply flex flex-col gap-2.5 min-w-0 wrap-anywhere [&_p]:m-0 [&_p]:whitespace-pre-wrap">
       <MessagePrimitive.GroupedParts groupBy={STEPS} indicator="never">
         {({ part, children }) =>
           part.type === "group-steps" ? <Steps indices={part.indices}>{children}</Steps>
@@ -460,14 +460,14 @@ function Turn() {
         }
       </MessagePrimitive.GroupedParts>
       {thinking && (
-        <p className="chat-shimmer" role="status">
+        <p className="chat-shimmer inline-block text-ink-subtle [background:linear-gradient(90deg,var(--ink-subtle)_42%,var(--ink)_50%,var(--ink-subtle)_58%)_100%_0_/_300%_100%_no-repeat] [-webkit-background-clip:text] [background-clip:text] [-webkit-text-fill-color:transparent] [animation:chat-shimmer_2s_linear_infinite] [.chat-thinking_&]:[animation:chat-shimmer_2s_linear_infinite,chat-thinking-in_350ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:[animation:none]! [&.chat-shimmer]:motion-reduce:[.chat-thinking_&]:[animation:none]!" role="status">
           Thinking
         </p>
       )}
       <MessagePrimitive.Error>
         <Why />
       </MessagePrimitive.Error>
-      <div className="ask-ai-actions">
+      <div className="ask-ai-actions h-6 -mt-1 mr-0 mb-0 -ml-[5px] [&>div]:flex [&>div]:gap-1">
         <ActionBarPrimitive.Root hideWhenRunning autohide={HOVERS ? "always" : "not-last"}>
           <ActionBarPrimitive.Copy asChild>
             <IconButton label="Copy" tip="Copy" size="sm">

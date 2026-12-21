@@ -2,8 +2,7 @@
 // 40px header and its own show/hide toggle. ⌘B, ⌘I and ⌘J toggle them; dragging a panel past its minimum snaps it
 // shut. On a phone the left and right panels are sheets over the page. Opening and closing ease the panel's size over
 // 200ms; reduced motion snaps. Split is one such panel beside the rest, for a split inside a panel, or around the
-// whole shell (Sidebar.tsx, which takes a panel's header, body and sheet from here too). Their look is in styles.css
-// (.panels).
+// whole shell (Sidebar.tsx, which takes a panel's header, body and sheet from here too).
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { IconButton } from "./Button";
@@ -22,11 +21,11 @@ const PANELS: Record<Side, { size: Size; key: string; openIcon: IconName; closed
 };
 const SIDES = Object.keys(PANELS) as Side[];
 
-// Expand and collapse take this long (styles.css has the same 200ms and curve).
+// Expand and collapse take this long (its utilities have the same 200ms and curve).
 const DURATION = 200;
 const EASE_MOVE = "cubic-bezier(0.4, 0, 0.2, 1)";
 
-/** A phone, or a window as narrow: the side panels are sheets (styles.css has the same width). */
+/** A phone, or a window as narrow: the side panels are sheets (the sheets' utilities have the same width). */
 export const NARROW = "(max-width: 760px)";
 const watchNarrow = (changed: () => void) => {
   const query = matchMedia(NARROW);
@@ -76,7 +75,7 @@ export function PanelHeader({ title, start, end }: { title: ReactNode; start?: R
     // Over the panel's body; and what's in it can go by the header's own width.
     <header className="panel-header relative z-1 flex-none h-10 flex items-center gap-2 py-0 px-2 text-body leading-body text-foreground [container-type:inline-size]">
       {start}
-      <div className="panel-header-title flex-1 min-w-0 flex items-center gap-1">{typeof title === "string" ? title && <span className="panel-title">{title}</span> : title}</div>
+      <div className="panel-header-title flex-1 min-w-0 flex items-center gap-1">{typeof title === "string" ? title && <span className="panel-title min-w-0 py-0 px-1 font-book overflow-hidden text-ellipsis whitespace-nowrap">{title}</span> : title}</div>
       {end ? <div className="panel-header-end flex-none flex items-center gap-1">{end}</div> : null}
     </header>
   );

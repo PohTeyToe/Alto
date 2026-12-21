@@ -27,7 +27,7 @@ import { useKept } from "../lib/use-kept";
 /** A 28px tool in a bar: an icon, its name as a tooltip. */
 export function Tool({ icon, label, ...props }: { icon: IconName; label: string } & ComponentProps<"button">) {
   return (
-    <IconButton label={label} tip={label} {...props} className={`dev-tool ${props.className ?? ""}`.trim()}>
+    <IconButton label={label} tip={label} {...props} className={`dev-tool [.dev_&]:w-7 [.dev_&]:h-7 [.dev_&[aria-pressed='true']]:bg-accent [.dev_&[aria-pressed='true']]:text-foreground ${props.className ?? ""}`.trim()}>
       <Icon name={icon} />
     </IconButton>
   );
@@ -76,8 +76,11 @@ export function DevBar({ app, promoted, status, onReload, onMenu, menuOpen }: {
     <>
       <AppIcon name={app.name} icon={devIcon(app.files)} appKey={app.id} />
       <Name key={app.id} app={app} />
-      <span className="dev-badge" data-promoted={promoted ? "" : undefined}>{promoted ? "On home screen" : "Draft"}</span>
-      <span className="dev-status" role="status">
+      {/* Where the app stands, as the design system's Badge: a draft in its accent, as work under way; on the home
+         screen neutral. It has no amber or green. */}
+      <span className="dev-badge flex-none inline-flex items-center h-5 py-0 px-2 rounded-full bg-accent-soft text-caption leading-caption font-book text-accent-ink whitespace-nowrap data-promoted:bg-selected data-promoted:text-ink-secondary @max-[321px]:hidden" data-promoted={promoted ? "" : undefined}>{promoted ? "On home screen" : "Draft"}</span>
+      {/* What the page last did (added to the home screen), in the room left between the name and the tools. */}
+      <span className="dev-status flex-1 min-w-0 py-0 px-1 text-caption text-right text-muted-foreground overflow-hidden text-ellipsis whitespace-nowrap" role="status">
         {status}
       </span>
       <Tool icon="refresh" label="Reload" onClick={onReload} />
@@ -101,9 +104,9 @@ export function AppBar({ app, status, onFiles, onReload, onMenu, menuOpen }: {
   return (
     <>
       <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
-      <span className="dev-name">{app.name}</span>
-      <span className="dev-badge" data-promoted="">Installed</span>
-      <span className="dev-status" role="status">
+      <span className="dev-name focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:min-w-0 [.dev_&]:h-7 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-sm [.dev_&]:font-book [.dev_&]:overflow-hidden [.dev_&]:text-ellipsis [.dev_&]:whitespace-nowrap [.dev_&]:leading-[28px]">{app.name}</span>
+      <span className="dev-badge flex-none inline-flex items-center h-5 py-0 px-2 rounded-full bg-accent-soft text-caption leading-caption font-book text-accent-ink whitespace-nowrap data-promoted:bg-selected data-promoted:text-ink-secondary @max-[321px]:hidden" data-promoted="">Installed</span>
+      <span className="dev-status flex-1 min-w-0 py-0 px-1 text-caption text-right text-muted-foreground overflow-hidden text-ellipsis whitespace-nowrap" role="status">
         {status}
       </span>
       {onFiles && <Tool icon="grid-view" label="All files" onClick={onFiles} />}
@@ -118,14 +121,14 @@ function Name({ app }: { app: DevApp }) {
   const [editing, setEditing] = useState(false);
   if (!editing) {
     return (
-      <button type="button" className="dev-name" title="Rename" onClick={() => setEditing(true)}>
+      <button type="button" className="dev-name focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:min-w-0 [.dev_&]:h-7 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-sm [.dev_&]:font-book [.dev_&]:overflow-hidden [.dev_&]:text-ellipsis [.dev_&]:whitespace-nowrap [.dev_&:hover]:bg-accent" title="Rename" onClick={() => setEditing(true)}>
         {app.name}
       </button>
     );
   }
   return (
     <form
-      className="dev-name-form"
+      className="dev-name-form [flex:0_1_240px] min-w-0 [&_input]:w-full [&_input]:h-7 [&_input]:py-0 [&_input]:px-2 [&_input]:rounded-sm [&_input]:font-book [&_input:focus-visible]:[outline:none] [&_input:focus-visible]:border-focus-line"
       onSubmit={(e) => {
         e.preventDefault();
         const next = new FormData(e.currentTarget).get("name")?.toString().trim();
@@ -236,7 +239,7 @@ function PathInput({ initial, depth, onCommit, onCancel }: {
     });
   };
   return (
-    <li className="dev-file" style={inset(depth)}>
+    <li className="dev-file relative flex [&_input:focus-visible]:[outline:none] [&_input:focus-visible]:border-focus-line [&_input]:flex-1 [&_input]:h-7 [&_input]:my-px [&_input]:mx-0 [&_input]:py-0 [&_input]:px-1.5 [&_input]:text-ui [.dev_&_input[aria-invalid]]:border-danger" style={inset(depth)}>
       <input
         autoFocus
         aria-label={initial ? `Rename ${initial}` : "New file"}
@@ -381,9 +384,9 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
       // A search shows what it found, whatever is shut.
       const isOpen = Boolean(wanted) || !shut.has(child.path);
       return [
-        <li key={`folder:${child.path}`} className="dev-file">
-          <button type="button" className="dev-file-open" aria-expanded={isOpen} style={inset(depth)} onClick={() => toggle(child.path)}>
-            <span className="dev-file-chevron">
+        <li key={`folder:${child.path}`} className="dev-file relative flex [&_input:focus-visible]:[outline:none] [&_input:focus-visible]:border-focus-line [&_input]:flex-1 [&_input]:h-7 [&_input]:my-px [&_input]:mx-0 [&_input]:py-0 [&_input]:px-1.5 [&_input]:text-ui [.dev_&_input[aria-invalid]]:border-danger">
+          <button type="button" className="dev-file-open [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:h-7 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-sm [.dev_&]:text-ink [.dev_&]:no-underline [&>span:last-child]:min-w-0 [&>span:last-child]:overflow-hidden [&>span:last-child]:text-ellipsis [&>span:last-child]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary hover:bg-hover [&.dev-file-open]:[&[aria-current]]:bg-fill-selected [&&.dev-file-open]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev-file:is(:hover,_:focus-within)_&:not(:only-child)]:pr-8" aria-expanded={isOpen} style={inset(depth)} onClick={() => toggle(child.path)}>
+            <span className="dev-file-chevron inline-flex my-0 -mx-[3px] text-muted-foreground [transition:transform_150ms_ease-in-out] [.dev-file-open[aria-expanded='true']_&]:[transform:rotate(90deg)]">
               <Icon name="arrow-right-01" size={14} />
             </span>
             <Icon name={isOpen ? "folder-open" : "folder-01"} />
@@ -411,8 +414,8 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
           }}
         />
       ) : (
-        <li key={`file:${path}`} className="dev-file">
-          <button type="button" className="dev-file-open" aria-current={path === showing ? "true" : undefined} style={inset(depth)} onClick={() => openFile(path)}>
+        <li key={`file:${path}`} className="dev-file relative flex [&_input:focus-visible]:[outline:none] [&_input:focus-visible]:border-focus-line [&_input]:flex-1 [&_input]:h-7 [&_input]:my-px [&_input]:mx-0 [&_input]:py-0 [&_input]:px-1.5 [&_input]:text-ui [.dev_&_input[aria-invalid]]:border-danger">
+          <button type="button" className="dev-file-open [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:h-7 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-sm [.dev_&]:text-ink [.dev_&]:no-underline [&>span:last-child]:min-w-0 [&>span:last-child]:overflow-hidden [&>span:last-child]:text-ellipsis [&>span:last-child]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary hover:bg-hover [&.dev-file-open]:[&[aria-current]]:bg-fill-selected [&&.dev-file-open]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev-file:is(:hover,_:focus-within)_&:not(:only-child)]:pr-8" aria-current={path === showing ? "true" : undefined} style={inset(depth)} onClick={() => openFile(path)}>
             <FileIcon path={path} />
             <span>{nameOf(path)}</span>
           </button>
@@ -432,8 +435,8 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
   ];
 
   const files = (
-    <div className="dev-tree">
-      <div className="dev-tree-head">
+    <div className="dev-tree flex-1 min-w-0 min-h-0 flex flex-col">
+      <div className="dev-tree-head flex-none h-10 flex items-center gap-1 py-0 pr-1.5 pl-3.5 [&_input]:flex-1 [&_input]:h-7 [&_input]:p-0 [&_input]:[border:none] [&_input]:[outline:none] [&_input]:[background:none] [&_input]:text-ui">
         {searching ? (
           <input
             autoFocus
@@ -450,7 +453,7 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
             }}
           />
         ) : (
-          <span className="dev-tree-title">
+          <span className="dev-tree-title flex-1 min-w-0 text-muted-foreground overflow-hidden text-ellipsis whitespace-nowrap [&_b]:font-book [&_b]:text-foreground">
             <b>{app.name}</b> {paths.length}
           </span>
         )}
@@ -466,11 +469,11 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
         <Tool icon="download-01" label="Download zip" onClick={() => void downloadZip()} />
         <Tool icon="sidebar-left" label="Hide files" onClick={() => setFolded(true)} />
       </div>
-      <ul className="dev-files" aria-label="Files">
+      <ul className="dev-files flex-1 min-h-0 flex flex-col gap-0.5 m-0 p-1.5 list-none overflow-y-auto" aria-label="Files">
         {rows(treeOf(listed), 0)}
-        {wanted && listed.length === 0 && <li className="dev-files-none">No files match.</li>}
+        {wanted && listed.length === 0 && <li className="dev-files-none py-1 px-2 text-muted-foreground">No files match.</li>}
         {!wanted && kept > 0 && (
-          <li className="dev-files-none">
+          <li className="dev-files-none py-1 px-2 text-muted-foreground">
             {kept === 1 ? "1 more file isn't text (a font, an image)" : `${kept} more files aren't text (fonts, images)`}: kept as built.
           </li>
         )}
@@ -489,8 +492,8 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
             }}
           />
         ) : (
-          <li className="dev-file">
-            <button type="button" className="dev-file-open dev-file-new" style={inset(0)} onClick={() => setAdding(true)}>
+          <li className="dev-file relative flex [&_input:focus-visible]:[outline:none] [&_input:focus-visible]:border-focus-line [&_input]:flex-1 [&_input]:h-7 [&_input]:my-px [&_input]:mx-0 [&_input]:py-0 [&_input]:px-1.5 [&_input]:text-ui [.dev_&_input[aria-invalid]]:border-danger">
+            <button type="button" className="dev-file-open [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:h-7 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-sm [.dev_&]:no-underline [&>span:last-child]:min-w-0 [&>span:last-child]:overflow-hidden [&>span:last-child]:text-ellipsis [&>span:last-child]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary hover:bg-hover [&.dev-file-open]:[&[aria-current]]:bg-fill-selected [&&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev-file:is(:hover,_:focus-within)_&:not(:only-child)]:pr-8 dev-file-new [&&.dev-file-new]:[.dev_&]:text-muted-foreground" style={inset(0)} onClick={() => setAdding(true)}>
               <Icon name="add-01" />
               <span>New file</span>
             </button>
@@ -501,18 +504,20 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
   );
 
   return (
-    <div ref={root} className={`dev-code${tight ? " tight" : ""}${folded ? " folded" : ""}`}>
+    // Code: the file tree in a panel of its own (Panels.tsx Split) beside the open files, under a line from the
+    // header.
+    <div ref={root} className={`dev-code flex-1 min-w-0 min-h-0 flex border-t border-t-border [--file-blue:light-dark(#1a85d4,#69b1ff)] [--file-cyan:light-dark(#1ca1c7,#68cdf2)] [--file-gray:light-dark(#84848a,#adadb1)] [--file-green:light-dark(#199f43,#5ecc71)] [--file-indigo:light-dark(#693acf,#9d6afb)] [--file-orange:light-dark(#d47628,#ffa359)] [--file-pink:light-dark(#d32a61,#ff678d)] [--file-yellow:light-dark(#d5a910,#ffd452)] [.about-code_&]:border-t-0${tight ? " tight [&:not(.folded)_#dev-code-side]:[flex:1_1_0px]! [&:not(.folded)_:is(#dev-code-main,_.panel-handle)]:hidden!" : ""}${folded ? " folded" : ""}`}>
       <Split id="dev-code" size={FILES} open={!folded} onOpenChange={(open) => setFolded(!open)} side={files}>
-        <div className="dev-editor">
-          <div className="dev-file-tabs" role="tablist" aria-label="Open files">
+        <div className="dev-editor flex-1 min-w-0 min-h-0 flex flex-col">
+          <div className="dev-file-tabs flex-none h-10 flex items-center gap-1 py-0 px-2 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Open files">
             {folded && <Tool icon="sidebar-left" label="Show files" onClick={() => setFolded(false)} />}
             {tabs.map((path) => (
-              <div key={path} className="dev-file-tab" data-active={path === showing ? "" : undefined}>
+              <div key={path} className="dev-file-tab [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:-outline-offset-2 flex-none h-7 flex items-center py-0 pr-1 pl-2.5 rounded-sm text-ink-subtle hover:text-foreground [&.dev-file-tab]:data-active:text-foreground data-active:bg-selected [.dev_&_[role='tab']]:flex [.dev_&_[role='tab']]:items-center [.dev_&_[role='tab']]:gap-1.5 [.dev_&_[role='tab']]:not-italic [.dev_&_[role='tab']]:font-normal [.dev_&_[role='tab']]:text-caption [.dev_&_[role='tab']]:leading-[18px] [.dev_&_[role='tab']]:font-mono [&_[role='tab']_span]:max-w-50 [&_[role='tab']_span]:overflow-hidden [&_[role='tab']_span]:text-ellipsis [&_[role='tab']_span]:whitespace-nowrap" data-active={path === showing ? "" : undefined}>
                 <button type="button" role="tab" aria-selected={path === showing} title={shown(path)} onClick={() => openFile(path)}>
                   <FileIcon path={path} size={14} />
                   <span>{nameOf(path)}</span>
                 </button>
-                <button type="button" className="dev-file-tab-close" aria-label={`Close ${nameOf(path)}`} onClick={() => closeFile(path)}>
+                <button type="button" className="dev-file-tab-close [.dev_&]:w-5 [.dev_&]:h-5 [.dev_&]:grid [.dev_&]:place-items-center [.dev_&]:ml-1 [.dev_&]:rounded-[50%] [.dev_&]:text-muted-foreground [.dev_&]:opacity-0 [.dev-file-tab:is(:hover,_:focus-within,_[data-active])_&]:opacity-100 [.dev_&:hover]:bg-accent [.dev_&:hover]:text-foreground no-hover:[.dev_&]:opacity-100" aria-label={`Close ${nameOf(path)}`} onClick={() => closeFile(path)}>
                   <Icon name="cancel-01" size={12} />
                 </button>
               </div>
@@ -521,11 +526,13 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
           {showing ? (
             <Editor key={showing} appId={id} path={showing} content={app.files[showing]} flush={flush} discard={discard} readOnly={readOnly} />
           ) : readOnly ? (
-            <div className="dev-empty">
+            // /dev/<id>: the app's name in the main header, over its code; it runs in the right panel and logs in the
+            // bottom one.
+            <div className="dev-empty flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_b]:font-book [&_b]:text-foreground [&_.button]:mt-3">
               <b>No files to read</b>
             </div>
           ) : (
-            <div className="dev-empty">
+            <div className="dev-empty flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_b]:font-book [&_b]:text-foreground [&_.button]:mt-3">
               <b>No files yet</b>
               <span>An app starts from a page.</span>
               <Button className="secondary" onClick={() => void createFile(id, "index.html").then((made) => onApp(made.app))}>
@@ -640,12 +647,16 @@ function Editor({ appId, path, content, flush, discard, readOnly }: {
   // typing, the selection and undo, and what shows is the coloured copy under it. A last line break has a line after
   // it in a textarea, and none in a <pre>, so the copy ends with one more.
   return (
-    <div className="dev-edit">
-      <div className="dev-edit-rows">
-        <div className="dev-gutter" aria-hidden>
+    // The text beside its line numbers, in one scroller; lines don't wrap, so the two stay level. The text shows in
+    // colour (Shiki's spans, each with its own colour: src/lib/highlight.ts) under a see-through textarea that does
+    // the typing. The two share every measure, or the caret drifts from the text.
+    <div className="dev-edit flex-1 min-h-0 overflow-auto [scrollbar-width:thin] not-italic font-normal text-caption leading-[18px] font-mono">
+      <div className="dev-edit-rows flex w-max min-w-full min-h-full">
+        {/* The numbers stay at the edge while a long line is scrolled along. */}
+        <div className="dev-gutter sticky left-0 z-1 flex-none min-w-11 py-3 pr-3 pl-2 bg-background text-right whitespace-pre text-placeholder select-none" aria-hidden>
           {lines}
         </div>
-        <div className="dev-edit-text">
+        <div className="dev-edit-text relative flex-1 [&>pre]:m-0 [&>pre]:py-3 [&>pre]:pr-8 [&>pre]:pl-0 [&>pre]:[border:none] [&>pre]:rounded-none [&>pre]:[font-family:inherit] [&>pre]:text-[length:inherit] [&>pre]:[font-weight:inherit] [&>pre]:[font-style:inherit] [&>pre]:leading-[inherit] [&>pre]:tracking-[normal] [&>pre]:[font-variant-ligatures:none] [&>pre]:[tab-size:2] [&>pre]:whitespace-pre [&>textarea]:m-0 [&>textarea]:py-3 [&>textarea]:pr-8 [&>textarea]:pl-0 [&>textarea]:[border:none] [&>textarea]:rounded-none [&>textarea]:[font-family:inherit] [&>textarea]:text-[length:inherit] [&>textarea]:[font-weight:inherit] [&>textarea]:[font-style:inherit] [&>textarea]:leading-[inherit] [&>textarea]:tracking-[normal] [&>textarea]:[font-variant-ligatures:none] [&>textarea]:[tab-size:2] [&>textarea]:whitespace-pre [&>pre]:text-foreground [&>textarea]:absolute [&>textarea]:inset-0 [&>textarea]:w-full [&>textarea]:h-full [&>textarea]:[outline:none] [&>textarea]:resize-none [&>textarea]:overflow-hidden [&>textarea]:bg-transparent [&>textarea]:text-transparent [&>textarea]:caret-foreground [&>pre_span]:[font-weight:inherit]!">
           {painted === undefined ? (
             <pre aria-hidden>{`${draft}\n`}</pre>
           ) : (
@@ -748,7 +759,7 @@ export function AppCode({ app, onRead }: { app: InstalledApp; onRead?: () => voi
   }, [app.id, build]);
   if (code instanceof Error) {
     return (
-      <div className="dev-empty" role="alert">
+      <div className="dev-empty flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_b]:font-book [&_b]:text-foreground [&_.button]:mt-3" role="alert">
         <b>Its files couldn&apos;t be read</b>
         <span>{code.message}</span>
       </div>
@@ -925,9 +936,9 @@ const clock = (time: number) => {
 export function DevLogsHead({ appId, count }: { appId: string; count: number }) {
   return (
     <>
-      <span className="panel-title">Logs</span>
-      {count > 0 && <span className="dev-count">{count}</span>}
-      <Tool className="dev-logs-clear" icon="clean" label="Clear" disabled={count === 0} onClick={() => clearLogs(appId)} />
+      <span className="panel-title min-w-0 py-0 px-1 font-book overflow-hidden text-ellipsis whitespace-nowrap">Logs</span>
+      {count > 0 && <span className="dev-count [:is(.dev-head_h2,_.dev-group_h3)>&]:ml-1.5 [:is(.dev-head_h2,_.dev-group_h3)>&]:font-normal [:is(.dev-head_h2,_.dev-group_h3)>&]:tracking-[0] text-muted-foreground text-ui tabular-nums">{count}</span>}
+      <Tool className="dev-logs-clear [.dev_&]:ml-auto" icon="clean" label="Clear" disabled={count === 0} onClick={() => clearLogs(appId)} />
     </>
   );
 }
@@ -957,7 +968,7 @@ export function DevLogs({ logs }: { logs: LogEntry[] }) {
   return (
     <div
       ref={list}
-      className="dev-logs"
+      className="dev-logs flex-1 min-h-0 overflow-y-auto [&_ol]:m-0 [&_ol]:pt-0 [&_ol]:px-0 [&_ol]:pb-1.5 [&_ol]:list-none [&_ol]:not-italic [&_ol]:font-normal [&_ol]:text-caption [&_ol]:leading-[18px] [&_ol]:font-mono [&_li]:flex [&_li]:gap-3 [&_li]:py-px [&_li]:px-3 [&_time]:flex-none [&_time]:text-muted-foreground [&_time]:tabular-nums [&_time]:select-none [&_li_span]:min-w-0 [&_li_span]:whitespace-pre-wrap [&_li_span]:wrap-anywhere [&_p]:m-0 [&_p]:py-0.5 [&_p]:px-3 [&_p]:text-muted-foreground [&_:is(.log-debug,_.log-system)]:text-muted-foreground"
       role="log"
       aria-live="off"
       onScroll={(e) => {
@@ -968,7 +979,7 @@ export function DevLogs({ logs }: { logs: LogEntry[] }) {
       {logs.length > 0 ? (
         <ol>
           {logs.map((l) => (
-            <li key={l.seq} className={`log-${l.level}`}>
+            <li key={l.seq} className={l.level === "error" ? "log-error bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] [.dev-logs_&]:text-danger" : l.level === "warn" ? "log-warn [.dev-logs_&]:text-[#b35900] [&&.log-warn]:dark:[.dev-logs_&]:text-[#f5a524]" : l.level === "debug" ? "log-debug" : l.level === "system" ? "log-system [.dev-logs_&_span]:italic" : undefined}>
               <time>{clock(l.time)}</time>
               <span>{l.text}</span>
             </li>

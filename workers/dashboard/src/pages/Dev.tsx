@@ -296,7 +296,7 @@ export function Dev() {
   return (
     // Around every page of Developer: assistant-ui keeps the thread inside its provider, and the conversation outlasts a page.
     <AssistantRuntimeProvider runtime={assistant.runtime}>
-      <div className="dev">
+      <div className="dev relative flex-1 min-w-0 min-h-0 flex text-ui leading-ui [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:h-auto [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:p-0 [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[border:none] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[background:none] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-inherit [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-family:inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-[length:inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-weight:inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-style:inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:leading-[inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-left [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:absolute [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:top-1/2 [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:right-[3px] [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:[transform:translateY(-50%)] [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:opacity-0 [&_:is(.dev-side-item,_.dev-card,_.dev-file):is(:hover,_:focus-within)>.icon-button]:opacity-100 [&&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:opacity-100 [&_.panel-header-title>.icon-tile]:[--icon:20px] [&_.panel-header-title>.icon-tile]:my-0 [&_.panel-header-title>.icon-tile]:mx-1 [&_.panel-header-title>.icon-tile]:rounded-sm [.about-code>&]:h-full [.about-code>&>*]:flex-1 [.about-code>&>*]:min-w-0">
         <Panels
           names={{ left: "apps", right: inChat ? "preview" : inConnectors ? "skill" : "code", bottom: "logs" }}
           // The code opens wide enough for its files beside the one open, and can be drawn out past the preview.
@@ -403,7 +403,9 @@ export function Dev() {
           ) : home ? (
             <AppPreview key={home.id} app={home} restart={restart} file={homeFile} onFile={(file) => setHomeFile(file && { app: home.id, file })} />
           ) : (homeId ? home : app) === null ? (
-            <div className="dev-missing">
+            // /dev/<id>: the app's name in the main header, over its code; it runs in the right panel and logs in the
+            // bottom one.
+            <div className="dev-missing flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_h2]:m-0 [&_h2]:text-heading [&_h2]:font-book [&_h2]:text-foreground [&_p]:m-0 [&_.button]:mt-3">
               <h2>This app isn&apos;t here</h2>
               <p>It may have been deleted, or the link may be wrong.</p>
               <Button className="secondary" onClick={() => navigate("/dev")}>
@@ -540,13 +542,14 @@ function DevSideTitle() {
   const { closeSheet } = usePanels();
   return (
     <>
-      <Link to="/dev" className="dev-side-title" onClick={closeSheet}>
+      <Link to="/dev" className="dev-side-title py-1 px-2.5 rounded-lg text-foreground text-heading leading-[24px] font-normal no-underline [transition:background-color_150ms_ease-in-out] hover:bg-hover focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2" onClick={closeSheet}>
         Developer
       </Link>
+      {/* Search, at the header's end beside the panel's toggle. */}
       <Tool
         icon="search-01"
         label="Search"
-        className="dev-side-search"
+        className="dev-side-search ml-auto"
         onClick={() => {
           closeSheet();
           openQuickOpen();
@@ -565,7 +568,9 @@ function ChatPreview({ app, restart, hidden }: { app: DevApp; restart: number; h
   const running = useAuiState((s) => s.thread.isRunning);
   const loading = running && isStarter(app.files["/index.html"]);
   return (
-    <div className="chat-side-view" hidden={hidden}>
+    // The Chat page's right panel: the app's preview, which stays running while the header's Code toggle shows its
+    // code.
+    <div className="chat-side-view flex-1 min-h-0 flex flex-col [&[hidden]]:hidden [&>.reveal]:flex-1 [&>.reveal]:min-h-0 [&_.reveal-content]:flex [&_.reveal-content]:flex-col [&_.reveal-content]:min-h-0" hidden={hidden}>
       <SkeletonReveal
         loading={loading}
         skeleton={<PageSkeleton />}
@@ -587,7 +592,7 @@ function DevGoo({ onOpen, onAdd }: {
     { icon: "add-01", label: "Add", onClick: (plus) => plus && onAdd(plus) },
     { icon: "search-01", label: "Search", onClick: openQuickOpen },
   ];
-  return <GooeyPlus className="dev-goo" label="Developer menu" actions={actions} onOpen={onOpen} />;
+  return /* Developer's: beside the assistant's critter (.ask-ai, 48px at 16px from the right), level with its middle, while the sidebar is put away. */ <GooeyPlus className="dev-goo [&.dev-goo]:fixed right-19 bottom-[calc(30px_+_var(--safe-bottom))] z-30" label="Developer menu" actions={actions} onOpen={onOpen} />;
 }
 
 /** A conversation with the assistant in the sidebar's Chats: its first question, which opens it on the Chat page (its address picks the thread), and Delete. */
@@ -597,8 +602,8 @@ function DevSideChat({ at }: { at: boolean }) {
   const title = useAuiState((s) => s.threadListItem.title) || "New chat";
   const current = useAuiState((s) => s.threadListItem.id === s.threads.mainThreadId);
   return (
-    <ThreadListItemPrimitive.Root className="dev-side-item">
-      <Link to={`/dev/chat/${threadSlug(id)}`} className="dev-side-row" aria-current={at && current ? "page" : undefined} onClick={closeSheet}>
+    <ThreadListItemPrimitive.Root className="dev-side-item relative flex">
+      <Link to={`/dev/chat/${threadSlug(id)}`} className="dev-side-row [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_.dev-side-nav>&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={at && current ? "page" : undefined} onClick={closeSheet}>
         <span>{title}</span>
       </Link>
       <ThreadListItemPrimitive.Delete asChild>
@@ -650,30 +655,34 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
     go();
   };
   return (
-    <div className="dev-side">
-      <div className="dev-side-nav">
-        <Link to="/dev/chat" className="dev-side-row" aria-current={at === "chat" && fresh ? "page" : undefined} onClick={closeSheet}>
+    // Add and Home's places at the top, Resources and Trash at the bottom, and the drafts scroll between them.
+    <div className="dev-side flex-1 min-h-0 flex flex-col pt-1 px-2 pb-0">
+      {/* Resources and Trash, under a line the panel's width. */}
+      <div className="dev-side-nav flex-none flex flex-col gap-0.5 last:my-0 last:-mx-2 last:p-2 last:border-t last:border-t-border">
+        <Link to="/dev/chat" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={at === "chat" && fresh ? "page" : undefined} onClick={closeSheet}>
           <Icon name="message-01" />
           Chat
         </Link>
-        <button ref={addRow} type="button" className="dev-side-row" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor === addRow.current} onClick={(e) => onAdd(e.currentTarget)}>
+        <button ref={addRow} type="button" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor === addRow.current} onClick={(e) => onAdd(e.currentTarget)}>
           <Icon name="add-01" />
           Add
         </button>
-        <Link to="/dev/connectors" className="dev-side-row" aria-current={at === "connectors" ? "page" : undefined} onClick={closeSheet}>
+        <Link to="/dev/connectors" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={at === "connectors" ? "page" : undefined} onClick={closeSheet}>
           <Icon name="plug-01" />
           Connectors
         </Link>
         {/* Agent sessions (Agents.tsx), which ask a person who is signed out to sign in. */}
-        <Link to="/agents" className="dev-side-row">
+        <Link to="/agents" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8">
           <Icon name="ai-magic" />
           Agents
         </Link>
       </div>
-      <nav className="dev-side-list" aria-label="Chats and apps">
+      <nav className="dev-side-list flex-1 min-h-0 flex flex-col gap-0.5 my-2 mx-0 overflow-y-auto [scrollbar-width:none] [&_p]:m-0 [&_p]:py-1.5 [&_p]:px-2.5 [&_p]:text-muted-foreground" aria-label="Chats and apps">
         {anyChats && (
-          <div className="dev-side-head">
-            <button type="button" className="dev-side-fold" aria-expanded={chats} onClick={() => setChats(!chats)}>
+          // Drafts, which folds its apps away, and Add at the row's end: there on hover, focus, an open menu or a
+          // touch screen.
+          <div className="dev-side-head flex-none h-7.5 flex items-center justify-between gap-1 py-0 pr-0.5 pl-2 [&>.icon-button]:opacity-0 [.dev-side-list:is(:hover,_:focus-within)_&>.icon-button]:opacity-100 [&>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&>.icon-button]:opacity-100">
+            <button type="button" className="dev-side-fold focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1 [.dev_&]:rounded-sm [.dev_&]:text-ink-subtle [.dev_&]:[transition:color_150ms_ease-in-out] [&&.dev-side-fold]:hover:text-foreground [&>svg]:[transition:transform_150ms_cubic-bezier(0.4,0,0.2,1)] [&[aria-expanded='true']>svg]:[transform:rotate(90deg)] motion-reduce:[&>svg]:[transition:none]!" aria-expanded={chats} onClick={() => setChats(!chats)}>
               Chats
               <Icon name="arrow-right-01" size={14} />
             </button>
@@ -681,24 +690,24 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
         )}
         {chats && <ThreadListPrimitive.Items>{() => <DevSideChat at={at === "chat"} />}</ThreadListPrimitive.Items>}
         {(repo ?? installed).length > 0 && (
-          <div className="dev-side-head">
-            <button type="button" className="dev-side-fold" aria-expanded={installs} onClick={() => setInstalls(!installs)}>
+          <div className="dev-side-head flex-none h-7.5 flex items-center justify-between gap-1 py-0 pr-0.5 pl-2 [&>.icon-button]:opacity-0 [.dev-side-list:is(:hover,_:focus-within)_&>.icon-button]:opacity-100 [&>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&>.icon-button]:opacity-100">
+            <button type="button" className="dev-side-fold focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1 [.dev_&]:rounded-sm [.dev_&]:text-ink-subtle [.dev_&]:[transition:color_150ms_ease-in-out] [&&.dev-side-fold]:hover:text-foreground [&>svg]:[transition:transform_150ms_cubic-bezier(0.4,0,0.2,1)] [&[aria-expanded='true']>svg]:[transform:rotate(90deg)] motion-reduce:[&>svg]:[transition:none]!" aria-expanded={installs} onClick={() => setInstalls(!installs)}>
               Apps
               <Icon name="arrow-right-01" size={14} />
             </button>
           </div>
         )}
         {installs && repo?.map((c) => (
-          <div key={c.dir} className="dev-side-item">
-            <button type="button" className="dev-side-row" onClick={pick(() => onRepoOpen(c))}>
+          <div key={c.dir} className="dev-side-item relative flex">
+            <button type="button" className="dev-side-row [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_.dev-side-nav>&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" onClick={pick(() => onRepoOpen(c))}>
               <AppIcon name={c.name} icon={c.icon} appKey={c.dir} />
               <span>{c.name}</span>
             </button>
           </div>
         ))}
         {installs && !repo && installed.map((a) => (
-          <div key={a.id} className="dev-side-item">
-            <Link to={`/dev/${a.id}`} className="dev-side-row" aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
+          <div key={a.id} className="dev-side-item relative flex">
+            <Link to={`/dev/${a.id}`} className="dev-side-row [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_.dev-side-nav>&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
               <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
               <span>{a.name}</span>
             </Link>
@@ -712,8 +721,8 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
             />
           </div>
         ))}
-        <div className="dev-side-head">
-          <button type="button" className="dev-side-fold" aria-expanded={drafts} onClick={() => setDrafts(!drafts)}>
+        <div className="dev-side-head flex-none h-7.5 flex items-center justify-between gap-1 py-0 pr-0.5 pl-2 [&>.icon-button]:opacity-0 [.dev-side-list:is(:hover,_:focus-within)_&>.icon-button]:opacity-100 [&>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&>.icon-button]:opacity-100">
+          <button type="button" className="dev-side-fold focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1 [.dev_&]:rounded-sm [.dev_&]:text-ink-subtle [.dev_&]:[transition:color_150ms_ease-in-out] [&&.dev-side-fold]:hover:text-foreground [&>svg]:[transition:transform_150ms_cubic-bezier(0.4,0,0.2,1)] [&[aria-expanded='true']>svg]:[transform:rotate(90deg)] motion-reduce:[&>svg]:[transition:none]!" aria-expanded={drafts} onClick={() => setDrafts(!drafts)}>
             Drafts
             <Icon name="arrow-right-01" size={14} />
           </button>
@@ -726,8 +735,8 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
           />
         </div>
         {drafts && apps?.map((a) => (
-          <div key={a.id} className="dev-side-item">
-            <Link to={`/dev/${a.id}`} className="dev-side-row" aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
+          <div key={a.id} className="dev-side-item relative flex">
+            <Link to={`/dev/${a.id}`} className="dev-side-row [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_.dev-side-nav>&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
               <AppIcon name={a.name} icon={a.icon} appKey={a.id} />
               <span>{a.name}</span>
             </Link>
@@ -743,12 +752,12 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
         ))}
         {drafts && apps?.length === 0 && <p>No apps yet.</p>}
       </nav>
-      <div className="dev-side-nav">
-        <a className="dev-side-row" href={EXAMPLES_APP} target="_blank" rel="noopener noreferrer" onClick={closeSheet}>
+      <div className="dev-side-nav flex-none flex flex-col gap-0.5 last:my-0 last:-mx-2 last:p-2 last:border-t last:border-t-border">
+        <a className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" href={EXAMPLES_APP} target="_blank" rel="noopener noreferrer" onClick={closeSheet}>
           <Icon name="book-open-01" />
           Resources
         </a>
-        <button type="button" className="dev-side-row" onClick={pick(onTrash)}>
+        <button type="button" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" onClick={pick(onTrash)}>
           <Icon name="delete-02" />
           Trash
         </button>
@@ -820,22 +829,26 @@ function DevHead({ title, count, lede, search, query, onQuery, sides, on = NO_SI
     </>
   );
   return (
-    <header className="dev-head">
-      <div className="dev-head-text">
+    // The title over its description, with search and Add beside them where the column has room, and under them where
+    // it hasn't.
+    <header className="dev-head flex items-center justify-between gap-6 [&_h2]:m-0 [&_h2]:text-title-lg [&_h2]:leading-[32px] [&_h2]:font-normal [&_h2]:tracking-[-0.01em] [&_p]:m-0 [&_p]:text-body [&_p]:leading-body [&_p]:text-muted-foreground @max-[576px]:flex-col @max-[576px]:items-stretch @max-[576px]:gap-3">
+      <div className="dev-head-text flex-1 min-w-0 flex flex-col gap-0.5">
         <h2>
           {title}
-          {count !== undefined && <span className="dev-count">{count}</span>}
+          {count !== undefined && <span className="dev-count [:is(.dev-head_h2,_.dev-group_h3)>&]:ml-1.5 [:is(.dev-head_h2,_.dev-group_h3)>&]:font-normal [:is(.dev-head_h2,_.dev-group_h3)>&]:tracking-[0] text-muted-foreground text-ui tabular-nums">{count}</span>}
         </h2>
         <p>{lede}</p>
       </div>
-      <div className="dev-head-tools">
-        <label className="home-search">
+      <div className="dev-head-tools flex-none min-w-0 flex items-center gap-2 [&>button.icon-button]:w-8 [&>button.icon-button]:h-8">
+        {/* Search: a pill with a magnifier. Focus is a slightly darker border, with no ring. Clear, at its end: it
+           fades and grows in once there is text. */}
+        <label className="home-search [.dev-home_&]:flex-none [.dev-home_&]:w-55 @max-[576px]:[.dev-home_&]:flex-1 @max-[576px]:[.dev-home_&]:w-auto [flex:0_1_240px] min-w-0 h-8 flex items-center gap-2 py-0 px-3 border border-border rounded-full text-ink-subtle cursor-text [transition:border-color_150ms_ease-in-out] pr-1.5 focus-within:border-focus-line [&_svg]:flex-none [&_input]:flex-1 [&_input]:min-w-0 [&_input]:h-auto [&_input]:p-0 [&_input]:[border:none] [&_input]:rounded-none [&_input]:[outline:none] [&_input]:[background:none] [&.home-search]:[&_input]:text-ui [&.home-search]:[&_input]:leading-ui [&.home-search]:[&_input]:font-normal [&_input::placeholder]:text-placeholder [&_input::placeholder]:font-normal [&_input::placeholder]:opacity-100 motion-reduce:[transition:none]!">
           <Icon name="search-01" />
           <input ref={input} type="text" placeholder={search} aria-label={search} value={query} onChange={(e) => onQuery(e.target.value)} />
           <IconButton
             size="sm"
             icon="cancel-01"
-            className="home-search-clear"
+            className="home-search-clear [button&]:opacity-0 [transform:scale(0.6)] pointer-events-none [button&[data-shown]]:opacity-100 data-shown:[transform:none] data-shown:pointer-events-auto"
             label="Clear search"
             data-shown={query ? "" : undefined}
             tabIndex={query ? 0 : -1}
@@ -904,14 +917,15 @@ function StoreCards({ items, view, opening, onMenu, menuOpen }: {
   menuOpen: string | undefined;
 }) {
   return (
-    <ul className="dev-cards" data-view={view}>
+    // As list rows: one to a line, with no edge until hovered.
+    <ul className="dev-cards data-[view=list]:grid-cols-[1fr] data-[view=list]:gap-0.5 list-none mt-2 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2" data-view={view}>
       {items.map(({ app: c, added, description, open }) => (
-        <li key={c.id} className="dev-card">
-          <button type="button" className="dev-card-open" disabled={!open || opening.includes(c.id)} onClick={open}>
+        <li key={c.id} className="dev-card relative min-w-0 [.dev_&>.icon-button]:right-3">
+          <button type="button" className="dev-card-open focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_.dev-cards[data-view='list']_&]:[--icon:28px] [.dev_.dev-cards[data-view='list']_&]:py-2 [.dev_.dev-cards[data-view='list']_&]:pr-11 [.dev_.dev-cards[data-view='list']_&]:pl-2.5 [.dev_.dev-cards[data-view='list']_&]:border-transparent [.dev-cards[data-view='list']_&_.icon-tile]:rounded-sm [.dev_&]:[--icon:36px] [.dev_&]:w-full [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-3 [.dev_&]:py-3 [.dev_&]:pr-11 [.dev_&]:pl-3.5 [.dev_&]:border [.dev_&]:border-border [.dev_&]:rounded-lg [.dev_&]:text-foreground [.dev_&]:[transition:border-color_150ms_ease-in-out,background-color_150ms_ease-in-out] [.dev_&:hover]:border-[color-mix(in_srgb,var(--fg)_20%,transparent)] [.dev_&:hover]:bg-muted [&_.icon-tile]:rounded-md [&&.dev-card-open]:[.dev_&[aria-current='true']]:bg-muted" disabled={!open || opening.includes(c.id)} onClick={open}>
             <AppIcon name={c.name} icon={c.icon} appKey={c.id} />
-            <span className="dev-card-text">
-              <span className="dev-card-title">{c.name}</span>
-              <span className="dev-card-desc">
+            <span className="dev-card-text min-w-0 flex flex-col [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap">
+              <span className="dev-card-title text-body leading-body font-book">{c.name}</span>
+              <span className="dev-card-desc text-ui leading-ui text-muted-foreground">
                 {opening.includes(c.id) ? "Opening…" : `${added ? "Added · " : ""}${description ?? ""}`}
               </span>
             </span>
@@ -990,8 +1004,8 @@ function SkillCode({ lang, text }: { lang: string; text: string }) {
 /** A skill as it reads, in the shell's type: headings, paragraphs, lists and tables, code in colour, and an SVG as the picture over its code. */
 function DevSkill({ skill }: { skill: Skill }) {
   return (
-    <div className="dev-skill">
-      <p className="dev-skill-lede">{skill.description}</p>
+    <div className="dev-skill flex-1 min-h-0 overflow-auto p-4 text-body leading-body text-ink [&_p]:mt-0 [&_p]:mx-0 [&_p]:mb-3 [&_ul]:mt-0 [&_ul]:mx-0 [&_ul]:mb-3 [&_ol]:mt-0 [&_ol]:mx-0 [&_ol]:mb-3 [&_figure]:mt-0 [&_figure]:mx-0 [&_figure]:mb-3 [&>pre]:mt-0 [&>pre]:mx-0 [&>pre]:mb-3 [&_h3]:mt-5 [&_h3]:mx-0 [&_h3]:mb-2 [&_h3]:text-heading [&_h3]:leading-heading [&_h3]:font-medium [&_figure]:flex [&_figure]:flex-col [&_figure]:items-start [&_figure]:gap-2 [&_figure_pre]:self-stretch [&_figure_pre]:m-0 [&_:is(ul,_ol)]:pl-5 [&_strong]:font-medium [&_:is(p,_li,_td,_th)_code]:py-px [&_:is(p,_li,_td,_th)_code]:px-1 [&_:is(p,_li,_td,_th)_code]:rounded-xs [&_:is(p,_li,_td,_th)_code]:bg-muted [&_:is(p,_li,_td,_th)_code]:not-italic [&_:is(p,_li,_td,_th)_code]:font-normal [&_:is(p,_li,_td,_th)_code]:text-caption [&_:is(p,_li,_td,_th)_code]:leading-caption [&_:is(p,_li,_td,_th)_code]:font-mono [&_table]:w-full [&_table]:border-collapse [&_table]:text-ui [&_table]:leading-ui [&&_:is(th,_td)]:py-1.5 [&&_:is(th,_td)]:pr-3 [&&_:is(th,_td)]:pl-0 [&_:is(th,_td)]:border-b [&_:is(th,_td)]:border-b-line [&_:is(th,_td)]:text-left [&_:is(th,_td)]:align-top [&_:is(th,_td)]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:font-normal [&_li+li]:mt-1.5 [&_pre]:max-h-80 [&_pre]:p-3 [&_pre]:overflow-auto [&_pre]:border [&_pre]:border-line [&_pre]:rounded-md [&_pre]:not-italic [&_pre]:font-normal [&_pre]:text-caption [&_pre]:leading-ui [&_pre]:font-mono [&_pre]:whitespace-pre [&_figure_pre]:whitespace-pre-wrap [&_figure_pre]:wrap-anywhere [&_pre:focus-visible]:[outline:2px_solid_var(--ring)] [&_pre:focus-visible]:-outline-offset-2">
+      <p className="dev-skill-lede [.dev-skill_&]:mb-4 [.dev-skill_&]:text-muted-foreground">{skill.description}</p>
       {skillParts(skill.body).map((part, i) =>
         part.kind === "heading" ? (
           <h3 key={i}>{part.text}</h3>
@@ -1000,7 +1014,8 @@ function DevSkill({ skill }: { skill: Skill }) {
         ) : part.kind === "list" ? (
           createElement(part.ordered ? "ol" : "ul", { key: i }, part.items.map((item) => <li key={item}>{words(item)}</li>))
         ) : part.kind === "table" ? (
-          <div key={i} className="dev-skill-table">
+          // A table scrolls sideways in a narrow panel.
+          <div key={i} className="dev-skill-table mt-0 mx-0 mb-3 overflow-x-auto">
             <table>
               <thead>
                 <tr>
@@ -1049,33 +1064,34 @@ function DevConnectors({ open, onOpen }: { open: string | undefined; onOpen: (sk
   const wanted = query.trim().toLowerCase();
   const shown = SKILLS.filter((s) => `${s.title} ${s.description}`.toLowerCase().includes(wanted));
   return (
-    <div className="dev-home">
-      <div className="dev-home-column">
+    // /dev: a column of cards under the title's line.
+    <div className="dev-home flex-1 min-w-0 flex justify-center pt-4 px-6 pb-6 overflow-y-auto [&_.apps-empty]:mt-6 max-desk:pt-2 max-desk:px-4 max-desk:pb-4">
+      <div className="dev-home-column w-full max-w-180 h-max min-h-full flex flex-col [container-type:inline-size]">
         <DevHead title="Connectors" lede="What the assistant brings to its work." search="Search connectors" query={query} onQuery={setQuery} view={view} onView={setView} />
         {shown.length > 0 && (
-          <section className="dev-group" aria-label="Skills">
+          <section className="dev-group [&_h3]:m-0 [&_h3]:text-body [&_h3]:leading-body [&_h3]:font-book [&_h3]:text-ink [.dev-tabs+[role='tabpanel']>&]:mt-2 mt-6" aria-label="Skills">
             <h3>
               Skills
-              <span className="dev-count">{shown.length}</span>
+              <span className="dev-count [:is(.dev-head_h2,_.dev-group_h3)>&]:ml-1.5 [:is(.dev-head_h2,_.dev-group_h3)>&]:font-normal [:is(.dev-head_h2,_.dev-group_h3)>&]:tracking-[0] text-muted-foreground text-ui tabular-nums">{shown.length}</span>
             </h3>
-            <ul className="dev-cards" data-view={view}>
+            <ul className="dev-cards data-[view=list]:grid-cols-[1fr] data-[view=list]:gap-0.5 list-none mt-2 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2" data-view={view}>
               {shown.map((s) => (
-                <li key={s.name} className="dev-card">
+                <li key={s.name} className="dev-card relative min-w-0 [.dev_&>.icon-button]:right-3">
                   <button
                     type="button"
-                    className="dev-card-open"
+                    className="dev-card-open focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_.dev-cards[data-view='list']_&]:[--icon:28px] [.dev_.dev-cards[data-view='list']_&]:py-2 [.dev_.dev-cards[data-view='list']_&]:pr-11 [.dev_.dev-cards[data-view='list']_&]:pl-2.5 [.dev_.dev-cards[data-view='list']_&]:border-transparent [.dev-cards[data-view='list']_&_.icon-tile]:rounded-sm [.dev_&]:[--icon:36px] [.dev_&]:w-full [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-3 [.dev_&]:py-3 [.dev_&]:pr-11 [.dev_&]:pl-3.5 [.dev_&]:border [.dev_&]:border-border [.dev_&]:rounded-lg [.dev_&]:text-foreground [.dev_&]:[transition:border-color_150ms_ease-in-out,background-color_150ms_ease-in-out] [.dev_&:hover]:border-[color-mix(in_srgb,var(--fg)_20%,transparent)] [.dev_&:hover]:bg-muted [&_.icon-tile]:rounded-md [&&.dev-card-open]:[.dev_&[aria-current='true']]:bg-muted"
                     aria-current={open === s.name ? "true" : undefined}
                     onClick={() => {
                       onOpen(s.name);
                       setPressed((n) => n + 1);
                     }}
                   >
-                    <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover dev-skill-tile">
+                    <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover dev-skill-tile bg-muted [.dev-card-open_&.icon-tile]:text-muted-foreground">
                       <Icon name="sparkles" size={18} />
                     </span>
-                    <span className="dev-card-text">
-                      <span className="dev-card-title">{s.title}</span>
-                      <span className="dev-card-desc">{s.description}</span>
+                    <span className="dev-card-text min-w-0 flex flex-col [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap">
+                      <span className="dev-card-title text-body leading-body font-book">{s.title}</span>
+                      <span className="dev-card-desc text-ui leading-ui text-muted-foreground">{s.description}</span>
                     </span>
                   </button>
                 </li>
@@ -1083,7 +1099,7 @@ function DevConnectors({ open, onOpen }: { open: string | undefined; onOpen: (sk
             </ul>
           </section>
         )}
-        {shown.length === 0 && <p className="dev-home-none">No connectors match.</p>}
+        {shown.length === 0 && <p className="dev-home-none mt-6 mx-0 mb-0 text-muted-foreground">No connectors match.</p>}
       </div>
     </div>
   );
@@ -1121,27 +1137,27 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen, 
   const shown = apps?.filter((a) => a.name.toLowerCase().includes(wanted) && passes(on, Boolean(promotedApp(a, installed)))).sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
-    <div className="dev-home">
-      <div className="dev-home-column">
+    <div className="dev-home flex-1 min-w-0 flex justify-center pt-4 px-6 pb-6 overflow-y-auto [&_.apps-empty]:mt-6 max-desk:pt-2 max-desk:px-4 max-desk:pb-4">
+      <div className="dev-home-column w-full max-w-180 h-max min-h-full flex flex-col [container-type:inline-size]">
         <DevHead title="Developer" lede="Make apps and run them, each in its own sandbox." search="Search apps" query={query} onQuery={setQuery} sides={["On the home screen", "Not on the home screen"]} on={on} onSides={setOn} view={view} onView={setView}>
-          <Button icon="add-01" className="dev-add" aria-haspopup="menu" aria-expanded={addAnchor !== undefined} onClick={(e) => onAdd(e.currentTarget)}>
+          <Button icon="add-01" className="dev-add [.dev_&]:py-0 [.dev_&]:pr-2.5 [.dev_&]:pl-3 [.dev_.dev-head_&]:min-h-8 [.dev_.dev-head_&]:gap-1 [.dev_.dev-head_&]:py-0 [.dev_.dev-head_&]:pr-2 [.dev_.dev-head_&]:pl-2.5 [&>svg:last-child]:opacity-70" aria-haspopup="menu" aria-expanded={addAnchor !== undefined} onClick={(e) => onAdd(e.currentTarget)}>
             Add
             <Icon name="arrow-down-01" size={12} />
           </Button>
         </DevHead>
-        {status && <p className="dev-home-status" role="status">{status}</p>}
+        {status && <p className="dev-home-status mt-6 mx-0 mb-0 text-muted-foreground" role="status">{status}</p>}
 
         {shown && shown.length > 0 && (
-          <section className="dev-group" aria-label="Drafts">
+          <section className="dev-group [&_h3]:m-0 [&_h3]:text-body [&_h3]:leading-body [&_h3]:font-book [&_h3]:text-ink [.dev-tabs+[role='tabpanel']>&]:mt-2 mt-6" aria-label="Drafts">
             <h3>Drafts</h3>
-            <ul className="dev-cards" data-view={view}>
+            <ul className="dev-cards data-[view=list]:grid-cols-[1fr] data-[view=list]:gap-0.5 list-none mt-2 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2" data-view={view}>
               {shown.map((a) => (
-                <li key={a.id} className="dev-card">
-                  <button type="button" className="dev-card-open" onClick={() => navigate(`/dev/${a.id}`)}>
+                <li key={a.id} className="dev-card relative min-w-0 [.dev_&>.icon-button]:right-3">
+                  <button type="button" className="dev-card-open focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_.dev-cards[data-view='list']_&]:[--icon:28px] [.dev_.dev-cards[data-view='list']_&]:py-2 [.dev_.dev-cards[data-view='list']_&]:pr-11 [.dev_.dev-cards[data-view='list']_&]:pl-2.5 [.dev_.dev-cards[data-view='list']_&]:border-transparent [.dev-cards[data-view='list']_&_.icon-tile]:rounded-sm [.dev_&]:[--icon:36px] [.dev_&]:w-full [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-3 [.dev_&]:py-3 [.dev_&]:pr-11 [.dev_&]:pl-3.5 [.dev_&]:border [.dev_&]:border-border [.dev_&]:rounded-lg [.dev_&]:text-foreground [.dev_&]:[transition:border-color_150ms_ease-in-out,background-color_150ms_ease-in-out] [.dev_&:hover]:border-[color-mix(in_srgb,var(--fg)_20%,transparent)] [.dev_&:hover]:bg-muted [&_.icon-tile]:rounded-md [&&.dev-card-open]:[.dev_&[aria-current='true']]:bg-muted" onClick={() => navigate(`/dev/${a.id}`)}>
                     <AppIcon name={a.name} icon={a.icon} appKey={a.id} />
-                    <span className="dev-card-text">
-                      <span className="dev-card-title">{a.name}</span>
-                      <span className="dev-card-desc">
+                    <span className="dev-card-text min-w-0 flex flex-col [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap">
+                      <span className="dev-card-title text-body leading-body font-book">{a.name}</span>
+                      <span className="dev-card-desc text-ui leading-ui text-muted-foreground">
                         {promotedApp(a, installed) ? "On the home screen · " : ""}Edited {ago(a.updatedAt)}
                       </span>
                     </span>
@@ -1162,10 +1178,10 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen, 
         {apps?.length === 0 ? (
           <AppsEmpty title="No apps yet">Create one, drop an app file here, or have an agent build one.</AppsEmpty>
         ) : (
-          shown?.length === 0 && repo.length === 0 && <p className="dev-home-none">No apps match.</p>
+          shown?.length === 0 && repo.length === 0 && <p className="dev-home-none mt-6 mx-0 mb-0 text-muted-foreground">No apps match.</p>
         )}
         {repo.length > 0 && (
-          <section className="dev-group" aria-label="Unpublished">
+          <section className="dev-group [&_h3]:m-0 [&_h3]:text-body [&_h3]:leading-body [&_h3]:font-book [&_h3]:text-ink [.dev-tabs+[role='tabpanel']>&]:mt-2 mt-6" aria-label="Unpublished">
             <h3>Unpublished</h3>
             <StoreCards items={repo} view={view} opening={opening} onMenu={onStoreMenu} menuOpen={storeMenuOpen} />
           </section>

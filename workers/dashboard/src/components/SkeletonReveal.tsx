@@ -59,9 +59,9 @@ export function PageSkeleton() {
       <Skeleton width="56%" />
       <Skeleton width="100%" height={32} radius="var(--radius-full)" />
       {[64, 48, 72].map((width) => (
-        <span key={width} className="page-skeleton-row">
+        <span key={width} className="page-skeleton-row flex items-center gap-3 mt-2">
           <Skeleton width={36} height={36} radius="var(--radius-md)" />
-          <span className="page-skeleton-lines">
+          <span className="page-skeleton-lines flex-1 min-w-0 flex flex-col gap-2">
             <Skeleton width={72} />
             <Skeleton width={`${width}%`} />
           </span>

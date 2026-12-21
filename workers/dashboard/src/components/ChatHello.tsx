@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 
 /**
  * An empty conversation's start, the Chat page's (pages/DevChat.tsx) and Home's docked chat's (AskAI.tsx `docked`):
- * a face over the greeting, then pills that each send what they stand for, coming in one after another (styles.css
- * .chat-hello, .chat-suggestions). Its own module: AskAI can't import the Chat page, which imports it through DevAsk.
+ * a face over the greeting, then pills that each send what they stand for, coming in one after another. Its own
+ * module: AskAI can't import the Chat page, which imports it through DevAsk.
  */
 export function ChatHello({ face, greeting, pills }: { face: ReactNode; greeting: ReactNode; pills: { label: string; onPick: () => void }[] }) {
   return (

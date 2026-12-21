@@ -283,9 +283,11 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
         <SkeletonWait label="Loading who it is shared with" className="sharing-wait">
           <Skeleton width="100%" height={32} radius="var(--radius-full)" />
           {[120, 88].map((w) => (
-            <span key={w} className="page-skeleton-row">
+            // A page that is coming (components/SkeletonReveal.tsx PageSkeleton): a title, lines, a field and rows, in
+            // a column down the middle of where the page will be. Its rows are a list's too, while that is read.
+            <span key={w} className="page-skeleton-row flex items-center gap-3 mt-2">
               <Skeleton width={28} height={28} radius="50%" />
-              <span className="page-skeleton-lines">
+              <span className="page-skeleton-lines flex-1 min-w-0 flex flex-col gap-2">
                 <Skeleton width={w} />
                 <Skeleton width={w + 48} />
               </span>

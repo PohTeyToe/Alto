@@ -17,7 +17,8 @@ export function DevRun() {
   const state = useSyncExternalStore(onDevRun, devRunState);
   if (!state.link) {
     return (
-      <div className="dev-run">
+      // An app alto dev serves: the bar that says it is dev mode, over its frame.
+      <div className="dev-run relative flex-1 min-w-0 min-h-0 flex flex-col">
         <div className="app-message">
           <h2>Open the link alto dev printed</h2>
           <p>
@@ -29,7 +30,7 @@ export function DevRun() {
     );
   }
   return (
-    <div className="dev-run">
+    <div className="dev-run relative flex-1 min-w-0 min-h-0 flex flex-col">
       {state.app && <DevBar state={state} />}
       {state.app ? <DevFrame key={state.app.bundleId} state={state} /> : <Connect state={state} />}
     </div>
@@ -75,11 +76,11 @@ function DevBar({ state }: { state: DevRunState }) {
           ? `alto dev on this computer, port ${port}`
           : "alto dev doesn't answer, so new builds don't come here.";
   return (
-    <div className="dev-run-bar" role="status">
+    <div className="dev-run-bar flex flex-none items-center gap-1.5 h-[33px] py-0 pr-1.5 pl-3 border-b border-b-border text-muted-foreground text-ui" role="status">
       <Icon name="computer" size={14} />
-      <span className="dev-run-kind">Dev</span>
-      <span className="dev-run-name">{state.app!.name}</span>
-      <span className={`dev-run-said${state.problem ? " problem" : ""}`} title={state.problem ?? said}>
+      <span className="dev-run-kind text-foreground font-normal">Dev</span>
+      <span className="dev-run-name text-foreground font-normal">{state.app!.name}</span>
+      <span className={`dev-run-said flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap${state.problem ? " problem text-danger" : ""}`} title={state.problem ?? said}>
         {state.problem ? `${state.problem} The last good build runs.` : said}
       </span>
       {(state.status === "click" || state.again) && (
