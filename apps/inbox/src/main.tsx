@@ -1,0 +1,405 @@
+// Inbox's page: the person's threads with the agents on their computers. Each thread talks to one agent session: on its
+// first message the page starts one (alto.agents.start: Alto's own sheet picks the computer and the folder), binds the
+// thread to it, and the person's words reach that session's agent as the file's `message` event; its answers come back
+// through the file's reply tool and simply appear. The state and commands are the file's Statewire host's
+// (backend/src/host.ts), over cloudTransport; nothing is kept here. Agents need an account, so signed out there is no
+// inbox. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
+import "./styles.css";
+import { Add01Icon, ArrowUp02Icon, Delete02Icon, InboxIcon, StopCircleIcon } from "@hugeicons/core-free-icons";
+import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/sdk";
+import { cloudTransport } from "@alto-os/sdk/statewire";
+import { Confirm, Icon, IconButton, Item, Menu, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Orb } from "alto-ui/kit/orb";
+import { Panels, usePanels } from "alto-ui/kit/panels";
+import { useCanWrite } from "alto-ui/live";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createRoot } from "react-dom/client";
+import { useStatewire, type Statewire } from "statewire";
+import { MAX_CHARS, titleFrom, type Message, type State, type Thread, type ThreadSession } from "../backend/src/inbox";
+import type { Commands } from "../backend/src/host";
+
+const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
+
+/** The first words of every session a thread starts: who it answers, and where to look. */
+const BRIEF =
+  "You are answering threads in this person's Inbox, an Alto file open in this session as inbox. Use `session inbox --help`. Start with its threads and answer any message there that has no reply yet. After that, each new message reaches you as an inbox message event naming its thread: answer it with reply { thread, text }.";
+
+/** How often the page reads how its threads' sessions are doing, while it is in view. */
+const SESSIONS_MS = 15_000;
+
+type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<unknown> };
+type Connection = Parameters<typeof Toasts>[0]["connection"];
+
+/** This page's changes the file hasn't answered yet: a thread and the person's words show at once. */
+function optimistic(draft: State, command: Statewire.Command<Commands>) {
+  const now = Date.now();
+  if (command.method === "newThread") {
+    const [id] = command.params;
+    if (!draft.threads.some((t) => t.id === id)) draft.threads.unshift({ id, title: "", at: now, lastAt: now });
+    return;
+  }
+  if (command.method === "remove") {
+    const [id] = command.params;
+    draft.threads = draft.threads.filter((t) => t.id !== id);
+    draft.messages = draft.messages.filter((m) => m.thread !== id);
+    return;
+  }
+  const thread = draft.threads.find((t) => t.id === command.params[0]);
+  if (!thread) return;
+  if (command.method === "bind") thread.session = command.params[1];
+  if (command.method === "unbind") delete thread.session;
+  if (command.method === "say") {
+    const [, id, text] = command.params;
+    if (draft.messages.some((m) => m.id === id)) return;
+    draft.messages.push({ id, thread: thread.id, at: now, from: "person", text });
+    thread.title ||= titleFrom(text);
+    thread.lastAt = now;
+  }
+}
+
+function LiveInbox({ worker }: { worker: LiveWorker }) {
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
+  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const canEdit = useCanWrite(worker);
+  if (!state) return <Waiting connection={connection} worker={worker} what="threads" />;
+  return <Inbox state={state} send={commands} canEdit={canEdit} connection={connection} />;
+}
+
+/** "Today", "Yesterday", or the day: how the sidebar groups threads. */
+function dayOf(at: number): string {
+  const day = new Date(at).setHours(0, 0, 0, 0);
+  const today = new Date().setHours(0, 0, 0, 0);
+  if (day === today) return "Today";
+  if (day === today - 86_400_000) return "Yesterday";
+  return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** "Claude Code on Mac mini", or the session's name where it runs on no computer of theirs. */
+const sessionWords = (s: ThreadSession) => (s.provider && s.host ? `${s.provider} on ${s.host}` : s.name);
+
+/**
+ * The inbox: its threads in the sidebar, newest first and grouped by day, and the open thread with its composer. The
+ * first message of a thread without a session starts one (alto.agents.start), and deleting a thread ends the session
+ * it started.
+ */
+function Inbox({ state, send, canEdit, connection }: { state: State; send: Send; canEdit: boolean; connection: Connection }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [picked, setPicked] = useState<string>();
+  const [deleting, setDeleting] = useState<Thread>();
+  const [ending, setEnding] = useState<Thread>();
+  const [fresh, setFresh] = useState(0);
+  // Newest first; the thread picked, or the newest, and one deleted elsewhere hands over to the newest.
+  const threads = [...state.threads].sort((a, b) => b.lastAt - a.lastAt);
+  const thread = threads.find((t) => t.id === picked) ?? threads[0];
+  const sessions = useSessions(state.threads.some((t) => t.session));
+
+  const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
+  /** Whether it worked; what went wrong is said. */
+  const run = (work: Promise<unknown>) =>
+    work.then(
+      () => true,
+      (e: unknown) => (problem(e), false),
+    );
+
+  function newThread() {
+    const id = crypto.randomUUID();
+    setPicked(id);
+    setFresh((n) => n + 1);
+    void run(send.newThread(id));
+  }
+  // ⌘N, where the browser lets the page have it.
+  useEffect(() => {
+    if (!canEdit) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        newThread();
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  });
+
+  /**
+   * Sends the person's words in `t`: a thread without a session starts one first (Alto's sheet; cancelled, nothing is
+   * sent and the words stay typed), and is bound to it before the words go, so its agent hears them.
+   */
+  async function say(t: Thread, text: string): Promise<boolean> {
+    try {
+      if (!t.session) {
+        const started = await alto.agents.start({ name: t.title || titleFrom(text), brief: BRIEF });
+        if (!started) return false;
+        await send.bind(t.id, { id: started.id, owned: started.startedHere, name: started.name, host: started.host, provider: started.provider });
+      }
+      await send.say(t.id, crypto.randomUUID(), text);
+      return true;
+    } catch (e) {
+      problem(e);
+      return false;
+    }
+  }
+
+  /** Deletes a thread; the session it started ends with it, and Alto deletes that. */
+  async function remove(t: Thread) {
+    if (t.session?.owned) {
+      try {
+        await alto.agents.end(t.session.id);
+      } catch (e) {
+        // A session that already ended is gone with its thread.
+        if (!(e instanceof CloudError && (e.code === "no-session" || e.code === "forbidden"))) return problem(e);
+      }
+    }
+    await run(send.remove(t.id));
+  }
+  async function end(t: Thread) {
+    if (!t.session) return;
+    if (await run(alto.agents.end(t.session.id))) await run(send.unbind(t.id));
+  }
+
+  const groups = new Map<string, Thread[]>();
+  for (const t of threads) groups.set(dayOf(t.lastAt), [...(groups.get(dayOf(t.lastAt)) ?? []), t]);
+  const sidebar = (
+    <ThreadList groups={groups} open={thread?.id} sessions={sessions} onOpen={setPicked} />
+  );
+  return (
+    <>
+      <Panels
+        className="inbox"
+        glassHeader
+        headers={{
+          left: (
+            <span className="inbox-name">
+              <Icon name={InboxIcon} />
+              <span>Inbox</span>
+            </span>
+          ),
+          main: <Bar thread={thread} canEdit={canEdit} state={thread?.session ? sessions.get(thread.session.id)?.state : undefined} onAdd={newThread} onDelete={setDeleting} onEnd={setEnding} />,
+        }}
+        left={sidebar}
+      >
+        {!threads.length ? (
+          <div className="thread">
+            <div className="alone">
+              <p>{canEdit ? "No threads yet. Start one and an agent on your computer answers it here." : "No threads yet."}</p>
+              {canEdit && (
+                <button type="button" className="solid-btn" onClick={newThread}>
+                  New thread
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} canEdit={canEdit} focus={fresh} onSay={(text) => say(thread, text)} />
+        )}
+      </Panels>
+      <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title="Delete this thread?" action="Delete" onAction={() => remove(deleting!)}>
+        {deleting?.session?.owned ? "Its messages are gone for good, and its session ends too." : "Its messages are gone for good."}
+      </Confirm>
+      <Confirm open={!!ending} onOpenChange={(open) => !open && setEnding(undefined)} title="End this session?" action="End session" onAction={() => end(ending!)}>
+        Its agent stops and Alto deletes the session. The thread stays here.
+      </Confirm>
+      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+    </>
+  );
+}
+
+/**
+ * The person's sessions that have this file open, by id, read while a thread has one: each one's state for its dot.
+ * Until alto.agents can tell the page as they change, it reads them every SESSIONS_MS while the page is in view.
+ */
+function useSessions(any: boolean): Map<string, AgentSession> {
+  const [sessions, setSessions] = useState(new Map<string, AgentSession>());
+  useEffect(() => {
+    if (!any) return;
+    let stop = false;
+    const read = () => {
+      if (document.visibilityState !== "visible") return;
+      alto.agents.list().then(
+        (all) => !stop && setSessions(new Map(all.map((s) => [s.id, s]))),
+        // What a session is doing is only its dot: a read that failed leaves the last one.
+        () => {},
+      );
+    };
+    read();
+    const timer = setInterval(read, SESSIONS_MS);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [any]);
+  return sessions;
+}
+
+/** A session's dot: gray until its state is known, navy while it works, red when it failed, faint once it ended. */
+const Dot = ({ state }: { state?: AgentSession["state"] }) => <span className="inbox-dot" data-state={state} aria-hidden />;
+
+function ThreadList({ groups, open, sessions, onOpen }: { groups: Map<string, Thread[]>; open?: string; sessions: Map<string, AgentSession>; onOpen: (id: string) => void }) {
+  const { closeSheet } = usePanels();
+  return (
+    <Sidebar label="Threads">
+      <SidebarSection label="Threads">
+        {[...groups].map(([day, threads]) => (
+          <SidebarGroup key={day} label={day}>
+            {threads.map((t) => (
+              <SidebarItem key={t.id} selected={t.id === open} note={t.session && <Dot state={sessions.get(t.session.id)?.state} />} onClick={() => (onOpen(t.id), closeSheet())}>
+                {t.title || "New thread"}
+              </SidebarItem>
+            ))}
+          </SidebarGroup>
+        ))}
+      </SidebarSection>
+    </Sidebar>
+  );
+}
+
+/** The main panel's header: New thread and the open thread's name with its menu; its session on the right. */
+function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd }: { thread?: Thread; canEdit: boolean; state?: AgentSession["state"]; onAdd: () => void; onDelete: (t: Thread) => void; onEnd: (t: Thread) => void }) {
+  return (
+    <div className="inbox-bar">
+      <div className="bar-side">
+        {canEdit && (
+          <div className="pill">
+            <IconButton icon={Add01Icon} label="New thread" shortcut="mod+n" onClick={onAdd} />
+          </div>
+        )}
+        {thread &&
+          (canEdit ? (
+            <Menu
+              label="Thread"
+              trigger={
+                <button type="button" className="pill is-words">
+                  <span>{thread.title || "New thread"}</span>
+                </button>
+              }
+            >
+              <Item icon={Delete02Icon} danger onSelect={() => onDelete(thread)}>
+                Delete thread
+              </Item>
+            </Menu>
+          ) : (
+            <p className="pill is-words">
+              <span>{thread.title || "New thread"}</span>
+            </p>
+          ))}
+      </div>
+      <div className="bar-side">
+        {!canEdit && (
+          <p className="pill is-words">
+            <span>View only</span>
+          </p>
+        )}
+        {thread?.session && (
+          <Menu
+            label="Session"
+            align="end"
+            trigger={
+              <button type="button" className="pill is-words inbox-session" aria-label={sessionWords(thread.session)}>
+                <Dot state={state} />
+                <span>{sessionWords(thread.session)}</span>
+              </button>
+            }
+          >
+            {thread.session.owned && canEdit ? (
+              <Item icon={StopCircleIcon} danger onSelect={() => onEnd(thread)}>
+                End session
+              </Item>
+            ) : (
+              <Item disabled>{thread.session.name}</Item>
+            )}
+          </Menu>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One thread: its messages in a column that scrolls under the header, the person's on a sheet as a sticky is and the
+ * agent's on the ground, and the composer floating at its foot. A thread with nothing in it yet shows its orb.
+ */
+function ThreadView({ thread, messages, canEdit, focus, onSay }: { thread: Thread; messages: Message[]; canEdit: boolean; focus: number; onSay: (text: string) => Promise<boolean> }) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focus) box.current?.focus();
+  }, [focus]);
+  // The newest message in view as it comes.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages.length]);
+
+  function submit(e?: FormEvent) {
+    e?.preventDefault();
+    const sent = text;
+    if (!sent.trim() || sending) return;
+    setSending(true);
+    // Once sent, the box empties, unless something new was typed in it meanwhile.
+    void onSay(sent)
+      .then((ok) => ok && setText((now) => (now === sent ? "" : now)))
+      .finally(() => setSending(false));
+  }
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
+  };
+
+  return (
+    <div className="thread">
+      <div className="thread-scroll">
+        {!messages.length ? (
+          <div className="thread-empty">
+            <Orb seed={thread.session?.name ?? thread.id} size={96} radius={48} />
+            <p>{thread.session ? `Write to ${sessionWords(thread.session)}.` : "Write something, and an agent on your computer starts to answer it."}</p>
+          </div>
+        ) : (
+          <ol className="messages" aria-label="Messages">
+            {messages.map((m) =>
+              m.from === "person" ? (
+                <li key={m.id} className="said">
+                  {m.text}
+                </li>
+              ) : (
+                <li key={m.id} className="answer">
+                  <span className="by">{m.by || "Agent"}</span>
+                  <p>{m.text}</p>
+                </li>
+              ),
+            )}
+          </ol>
+        )}
+        <div ref={end} />
+      </div>
+      {canEdit && (
+        <form className="field composer" aria-label="Write" onSubmit={submit}>
+          <textarea ref={box} aria-label="Message" rows={1} placeholder="Write a message" maxLength={MAX_CHARS} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
+          <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim() || sending} />
+        </form>
+      )}
+    </div>
+  );
+}
+
+function Alone({ children }: { children: string }) {
+  return (
+    <div className="alone" role="alert">
+      <p>{children}</p>
+    </div>
+  );
+}
+
+/** The person's Inbox, their home file; signed out there is none, since its agents run on their account. */
+async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
+  try {
+    const id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Inbox" }))?.ids[0];
+    if (!id) return { problem: "Open Inbox from Alto's Home." };
+    return { worker: await alto.liveWorkers.open(id) };
+  } catch (e) {
+    if (e instanceof CloudError && e.code === "signed-out") return { problem: "Sign in to talk to your agents." };
+    return { problem: errorText(e) };
+  }
+}
+
+void start().then(({ worker, problem }) => createRoot(document.getElementById("root")!).render(worker ? <LiveInbox worker={worker} /> : <Alone>{problem ?? ""}</Alone>));
