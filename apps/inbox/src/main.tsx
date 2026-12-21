@@ -1,14 +1,17 @@
 // Inbox's page: the person's threads with the agents on their computers. Each thread talks to one agent session: on its
 // first message the page starts one (alto.agents.start: Alto's own sheet picks the computer and the folder), binds the
 // thread to it, and the person's words reach that session's agent as the file's `message` event; its answers come back
-// through the file's reply tool and simply appear. The state and commands are the file's Statewire host's
+// through the file's reply tool and simply appear. The composer's session menu hands a thread to another session
+// instead: a new one, one that has this file open already, or another of the person's live sessions through Alto's
+// picker (alto.agents.attach); its agent hears `thread.bound` and reads what came before. A session no thread uses any
+// more is detached (this file closed there), unless Inbox started it: that one stays, in the menu, until it is ended. The state and commands are the file's Statewire host's
 // (backend/src/host.ts), over cloudTransport; nothing is kept here. Agents need an account, so signed out there is no
 // inbox. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
-import { Add01Icon, ArrowUp02Icon, Delete02Icon, InboxIcon, StopCircleIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowUp02Icon, ComputerIcon, Delete02Icon, InboxIcon, Link01Icon, StopCircleIcon, Unlink01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Confirm, Icon, IconButton, Item, Menu, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Confirm, Icon, IconButton, Item, Line, Menu, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { Orb } from "alto-ui/kit/orb";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
@@ -156,6 +159,57 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
     if (await run(alto.agents.end(t.session.id))) await run(send.unbind(t.id));
   }
 
+  /**
+   * Hands `t` to `session` (the thread.bound event tells its agent), and lets go of the one it leaves. `owned`: this
+   * thread started it, so deleting the thread ends it.
+   */
+  async function bindTo(t: Thread, session: AgentSession, owned: boolean) {
+    const left = t.session;
+    if (left?.id === session.id) return;
+    await send.bind(t.id, { id: session.id, owned, name: session.name, host: session.host, provider: session.provider });
+    if (left) await release(left.id, t.id);
+  }
+  /**
+   * A session no thread but `leaving` uses: detached (this file closed in it, its agent no longer hears Inbox). One that
+   * Inbox started stays open here, in the session menu, until it is ended: Inbox never strands a session of its own
+   * where it couldn't end it.
+   */
+  async function release(id: string, leaving: string) {
+    if (state.threads.some((x) => x.id !== leaving && x.session?.id === id)) return;
+    const mine = (await alto.agents.list()).find((s) => s.id === id);
+    if (mine && !mine.startedHere) await alto.agents.detach(id);
+  }
+  /** A new session for `t`, from Alto's sheet; cancelled, nothing changes. */
+  async function startFor(t: Thread) {
+    try {
+      const started = await alto.agents.start({ name: t.title || "New thread", brief: BRIEF });
+      if (started) await bindTo(t, started, true);
+    } catch (e) {
+      problem(e);
+    }
+  }
+  /** `t` to a live session: `id`, one with this file open, or with none, the one the person picks in Alto's picker. */
+  async function attachTo(t: Thread, id?: string) {
+    try {
+      const joined = await alto.agents.attach(id);
+      if (joined) await bindTo(t, joined, false);
+    } catch (e) {
+      problem(e);
+    }
+  }
+  /** `t` without a session: its next message starts one. The session it leaves is let go (release). */
+  async function detach(t: Thread) {
+    const left = t.session;
+    if (!left) return;
+    try {
+      await send.unbind(t.id);
+      await release(left.id, t.id);
+    } catch (e) {
+      problem(e);
+    }
+  }
+  const pick: SessionPick = { start: startFor, attach: attachTo, detach };
+
   const groups = new Map<string, Thread[]>();
   for (const t of threads) groups.set(dayOf(t.lastAt), [...(groups.get(dayOf(t.lastAt)) ?? []), t]);
   const sidebar = (
@@ -173,7 +227,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
               <span>Inbox</span>
             </span>
           ),
-          main: <Bar thread={thread} canEdit={canEdit} state={thread?.session ? sessions.get(thread.session.id)?.state : undefined} onAdd={newThread} onDelete={setDeleting} onEnd={setEnding} />,
+          main: <Bar thread={thread} canEdit={canEdit} state={thread?.session ? sessions.get(thread.session.id)?.state : undefined} onAdd={newThread} onDelete={setDeleting} onEnd={setEnding} onDetach={(t) => void detach(t)} />,
         }}
         left={sidebar}
       >
@@ -189,7 +243,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
             </div>
           </div>
         ) : (
-          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} canEdit={canEdit} focus={fresh} onSay={(text) => say(thread, text)} />
+          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} canEdit={canEdit} focus={fresh} pick={pick} state={thread.session ? sessions.get(thread.session.id)?.state : undefined} onSay={(text) => say(thread, text)} />
         )}
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title="Delete this thread?" action="Delete" onAction={() => remove(deleting!)}>
@@ -255,7 +309,7 @@ function ThreadList({ groups, open, sessions, onOpen }: { groups: Map<string, Th
 }
 
 /** The main panel's header: New thread and the open thread's name with its menu; its session on the right. */
-function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd }: { thread?: Thread; canEdit: boolean; state?: AgentSession["state"]; onAdd: () => void; onDelete: (t: Thread) => void; onEnd: (t: Thread) => void }) {
+function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach }: { thread?: Thread; canEdit: boolean; state?: AgentSession["state"]; onAdd: () => void; onDelete: (t: Thread) => void; onEnd: (t: Thread) => void; onDetach: (t: Thread) => void }) {
   return (
     <div className="inbox-bar">
       <div className="bar-side">
@@ -301,10 +355,17 @@ function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd }: { thread?: Thre
               </button>
             }
           >
-            {thread.session.owned && canEdit ? (
-              <Item icon={StopCircleIcon} danger onSelect={() => onEnd(thread)}>
-                End session
-              </Item>
+            {canEdit ? (
+              <>
+                <Item icon={Unlink01Icon} onSelect={() => onDetach(thread)}>
+                  Detach
+                </Item>
+                {thread.session.owned && (
+                  <Item icon={StopCircleIcon} danger onSelect={() => onEnd(thread)}>
+                    End session
+                  </Item>
+                )}
+              </>
             ) : (
               <Item disabled>{thread.session.name}</Item>
             )}
@@ -319,7 +380,7 @@ function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd }: { thread?: Thre
  * One thread: its messages in a column that scrolls under the header, the person's on a sheet as a sticky is and the
  * agent's on the ground, and the composer floating at its foot. A thread with nothing in it yet shows its orb.
  */
-function ThreadView({ thread, messages, canEdit, focus, onSay }: { thread: Thread; messages: Message[]; canEdit: boolean; focus: number; onSay: (text: string) => Promise<boolean> }) {
+function ThreadView({ thread, messages, canEdit, focus, pick, state, onSay }: { thread: Thread; messages: Message[]; canEdit: boolean; focus: number; pick: SessionPick; state?: AgentSession["state"]; onSay: (text: string) => Promise<boolean> }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -375,10 +436,66 @@ function ThreadView({ thread, messages, canEdit, focus, onSay }: { thread: Threa
       {canEdit && (
         <form className="field composer" aria-label="Write" onSubmit={submit}>
           <textarea ref={box} aria-label="Message" rows={1} placeholder="Write a message" maxLength={MAX_CHARS} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
+          <SessionMenu thread={thread} pick={pick} state={state} />
           <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim() || sending} />
         </form>
       )}
     </div>
+  );
+}
+
+/** What the composer's session menu does with the open thread (Inbox's bindTo and release). */
+type SessionPick = { start: (t: Thread) => Promise<void>; attach: (t: Thread, id?: string) => Promise<void>; detach: (t: Thread) => Promise<void> };
+
+/**
+ * The composer's session menu, as Board's composer has its agent picker: the thread's session, the others that have
+ * this file open (read as it opens), New session…, Another session… (Alto's picker of the person's live sessions), and
+ * Detach.
+ */
+function SessionMenu({ thread, pick, state }: { thread: Thread; pick: SessionPick; state?: AgentSession["state"] }) {
+  const [open, setOpen] = useState<AgentSession[]>();
+  const read = (shown: boolean) => {
+    if (!shown) return;
+    alto.agents.list().then(setOpen, () => setOpen([]));
+  };
+  const bound = thread.session;
+  const others = (open ?? []).filter((s) => s.id !== bound?.id);
+  return (
+    <Menu
+      label="Session"
+      tip={bound ? sessionWords(bound) : "Session"}
+      side="top"
+      align="end"
+      width={280}
+      onOpenChange={read}
+      trigger={<button type="button" className="ib composer-session" aria-label="Session">{bound ? <Dot state={open?.find((s) => s.id === bound.id)?.state ?? state} /> : <Icon name={ComputerIcon} />}</button>}
+    >
+      {bound && (
+        <Item checked media={<Dot state={open?.find((s) => s.id === bound.id)?.state ?? state} />} end={bound.host || undefined} onSelect={() => {}}>
+          {bound.name}
+        </Item>
+      )}
+      {others.map((s) => (
+        <Item key={s.id} media={<Dot state={s.state} />} end={s.host || undefined} onSelect={() => void pick.attach(thread, s.id)}>
+          {s.name}
+        </Item>
+      ))}
+      {(bound || others.length > 0) && <Line />}
+      <Item icon={Add01Icon} onSelect={() => void pick.start(thread)}>
+        New session…
+      </Item>
+      <Item icon={Link01Icon} onSelect={() => void pick.attach(thread)}>
+        Another session…
+      </Item>
+      {bound && (
+        <>
+          <Line />
+          <Item icon={Unlink01Icon} onSelect={() => void pick.detach(thread)}>
+            Detach
+          </Item>
+        </>
+      )}
+    </Menu>
   );
 }
 

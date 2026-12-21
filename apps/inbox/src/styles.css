@@ -144,3 +144,7 @@
 .composer > .send {
   margin: 0 8px 8px 0;
 }
+/* The thread's session, beside Send: its dot, or a computer before it has one. */
+.composer > .composer-session {
+  margin: 0 2px 8px 0;
+}

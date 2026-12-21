@@ -10,11 +10,13 @@
 //           reply { thread, text, replyTo?, id? }   the agent's answer in a thread bound to its session
 //           wait_for_events { names?, cursor? } statewire's: waits for `message`
 //   Events  message { thread, id, text, at }    the person's words in a thread, for the session bound to it
+//           thread.bound { thread, title, at, session }  a thread handed to a session (bind), for that session alone:
+//                                       read its history with thread
 //
 // A thread talks to one agent session (thread.session), which the page starts with alto.agents and binds. A call that
 // an agent session relays (this.caller.claims.session, Alto's caller().session) reads and answers only the threads bound
-// to that session, and every event it reads (a stream, a poll, wait_for_events) is only theirs (the message event's
-// filter): an agent in one session never reads another's threads. The person's own calls (the page, a CLI) see every thread; only the person
+// to that session, and every event it reads (a stream, a poll, wait_for_events) is only theirs (each event's filter):
+// an agent in one session never reads another's threads. The person's own calls (the page, a CLI) see every thread; only the person
 // writes in one (say), and only the bound session's agent answers (reply).
 //
 // Ids come from whoever writes, so a command sent twice adds nothing. Events live in the file's SQLite
@@ -111,6 +113,17 @@ const MESSAGE_EVENT = {
   required: ["thread", "id", "text", "at"],
 } as const;
 
+const BOUND_EVENT = {
+  type: "object",
+  properties: {
+    thread: { type: "string", description: "The thread's id: read it with thread { id }, answer with reply { thread }." },
+    title: { type: "string" },
+    at: { type: "integer", description: "When it was handed to you (ms)." },
+    session: { type: "string", description: "Your session's id." },
+  },
+  required: ["thread", "title", "at", "session"],
+} as const;
+
 /** The agent session that relayed a call, or opened a subscription, if one did (Alto's caller().session): its id. */
 const sessionOf = (who: { claims: unknown }): string | undefined => (who.claims as AltoClaims | undefined)?.session?.id;
 
@@ -125,8 +138,18 @@ const InboxHost = resource((file: InboxFile) => {
       return !session || file.store.sessionOf(thread) === session;
     },
   });
+  const bound = useMcpEvent({
+    description: "A thread the person handed to your session, maybe with messages already in it: read it with thread { id }, and answer what has no reply yet with reply { thread, text }.",
+    payload: BOUND_EVENT,
+    // Only the session it was handed to, even once the thread moves on to another.
+    filter: (_, { session }, subscriber) => {
+      const own = sessionOf(subscriber);
+      return !own || own === session;
+    },
+  });
   const { emit } = message;
-  useEffect(() => file.events.attach({ message: emit }), [file, emit]);
+  const { emit: emitBound } = bound;
+  useEffect(() => file.events.attach({ message: emit, "thread.bound": emitBound }), [file, emit, emitBound]);
 
   /** The thread a call names, or its refusal: for a session's call, only a thread bound to that session. */
   const find = (id: unknown, session?: string): Thread => {
@@ -184,8 +207,11 @@ const InboxHost = resource((file: InboxFile) => {
       const thread = find(threadId);
       const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
       if (!session || typeof session.id !== "string" || !/^as_[A-Za-z0-9_-]{22}$/.test(session.id)) throw new StatewireReject("Send the session alto.agents gave.", { code: "bad-session" });
+      const handed = thread.session?.id !== session.id;
       thread.session = { id: session.id, owned: session.owned === true, name: str(session.name, 80), host: str(session.host, 80), provider: str(session.provider, 80) };
       file.store.setThread(thread);
+      // Its agent hears that the thread is its own now, and reads what was said before it came.
+      if (handed) file.events.emit("thread.bound", { thread: thread.id, title: thread.title, at: Date.now(), session: session.id }, this.caller);
       return { id: thread.id };
     },
     unbind(threadId: string) {
@@ -230,7 +256,7 @@ const InboxHost = resource((file: InboxFile) => {
   const mcp = useMcpServer({
     name: "inbox",
     instructions:
-      "The person's Inbox: threads, each a conversation between them and one agent session. Their words in a thread bound to your session arrive as the message event; answer with reply { thread, text }. threads lists your threads, thread { id } reads one. Only your session's threads are yours to read and answer.",
+      "The person's Inbox: threads, each a conversation between them and one agent session. A thread handed to your session arrives as the thread.bound event (read it with thread { id }), and their words in it as the message event; answer with reply { thread, text }. threads lists your threads, thread { id } reads one. Only your session's threads are yours to read and answer.",
     tools: {
       threads: tool({
         description: "Your threads, newest first: each one's id, title, when it last changed, and its last message (from the person or an agent).",
@@ -260,7 +286,7 @@ const InboxHost = resource((file: InboxFile) => {
         execute: ({ thread, text, replyTo, id }, { caller }) => commands.as(caller).reply(thread, id ?? crypto.randomUUID(), text, replyTo),
       }),
     },
-    events: { message },
+    events: { message, "thread.bound": bound },
     eventStore: file.events.store,
   });
   return { state, commands, mcp };
