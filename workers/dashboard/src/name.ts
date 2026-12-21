@@ -5,5 +5,7 @@ export const PRODUCT_VERSION = "0.0.1";
 /** The examples gallery, the App Store's "Alto examples" (Mint store assistant-ui), opened by its DID; its Docs are
  * Alto's docs, a page at #/<slug>. */
 export const EXAMPLES_APP = "/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples";
-/** What Alto offers agents: the "Built for people and their agents" part of What is Alto. */
-export const AGENTS_DOCS = `${EXAMPLES_APP}#/what-is-alto/built-for-people-and-their-agents`;
+/** Alto's docs, readable signed out: Explore's Docs tab (explore/Explore.tsx); agents read them from /llms.txt. */
+export const DOCS = "/explore#docs";
+/** What Alto offers agents, in the docs: What is Alto. */
+export const AGENTS_DOCS = `${DOCS}/what-is-alto`;

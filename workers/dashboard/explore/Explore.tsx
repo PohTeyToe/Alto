@@ -26,6 +26,10 @@ const REFUSED_AT = refused === undefined ? undefined : location.pathname;
 type Shown = Page | "private";
 const shownAt = (): Shown => pageAt(location.pathname) ?? (location.pathname === REFUSED_AT ? "private" : "explore");
 
+/** A link into the docs: #docs opens the Docs tab, #docs/<slug> that page too (the shell's Help and Build with agents, src/name.ts). */
+const DOCS_LINK = /^#docs(?:\/([\w-]+))?$/.exec(location.hash);
+const linkedDoc = DOCS_LINK?.[1] ? docs.find((d) => d.slug === DOCS_LINK[1]) : undefined;
+
 /** Home. */
 const HOME = "/";
 
@@ -54,9 +58,9 @@ const FOUND = new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app
 export function Explore() {
   const [lang, setLang] = useState(() => chosen() ?? detected);
   const [detail, setDetail] = useState<App>();
-  const [doc, setDoc] = useState<Doc>();
+  const [doc, setDoc] = useState<Doc | undefined>(linkedDoc);
   // Explore's tab, and the demo search picked, which its tab brings into view.
-  const [tab, setTab] = useState<Tab>("apps");
+  const [tab, setTab] = useState<Tab>(DOCS_LINK ? "docs" : "apps");
   const [demo, setDemo] = useState<{ slug: string }>();
   const [dark, setDark] = useState(() => theme() === "dark");
   // Which of the page's own pages this is (pages.ts): Explore, or what Library, Bots and Chats are before sign-in.

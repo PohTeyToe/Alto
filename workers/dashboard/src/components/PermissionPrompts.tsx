@@ -684,8 +684,8 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
           <blockquote className={installAddress}>{prompt.brief}</blockquote>
         </>
       )}
-      {hosts && !hosts.length && <p className={noticeLine}>No computers yet. On a computer of yours, run agentbase login, then agentbase daemon.</p>}
-      {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your computers is online. Start Agentbase on one (agentbase daemon), then try again.</p>}
+      {hosts && !hosts.length && <p className={noticeLine}>No computers yet. Get Agentbase for Mac on the Agents page and sign in to it with Alto, then try again.</p>}
+      {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your computers is online. Open Agentbase on one, then try again.</p>}
       {online.length > 0 && (
         <form
           className="agent-start mt-4 flex flex-col gap-3 [&_label]:flex [&_label]:items-center [&_label]:gap-2"

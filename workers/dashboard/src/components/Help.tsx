@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
-import { EXAMPLES_APP, PRODUCT_NAME } from "../name";
+import { DOCS, PRODUCT_NAME } from "../name";
 import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";
 import { GooeyPlus, type GooeyAction } from "./GooeyPlus";
@@ -12,7 +12,7 @@ import { floatBar } from "./looks";
 /**
  * Home's Help: an item in the account's menu (components/HeaderMenus.tsx) that lets out, from under the account's bar,
  * what tells how Alto works, as the gooey plus lets out its actions. Tips turns Home's tour on (components/Tips.tsx);
- * Docs opens Alto's docs (the examples gallery) in a tab of its own; Video plays Alto's video in a dialog; and, where
+ * Docs opens Alto's docs (Explore's Docs, readable signed out) in a tab of its own; Video plays Alto's video in a dialog; and, where
  * this browser can install Alto as an app of its own, Install does: Chromium's install dialog, or on an iPhone the hint
  * that says how. While the tips are on, Tips is not among them: it is out in the header (TipsBar).
  */
@@ -22,7 +22,7 @@ export function HelpGoo({ open, onClose }: { open: boolean; onClose: (refocus: b
   const [video, setVideo] = useState(false);
   const actions: GooeyAction[] = [
     ...(view.tips ? [] : [{ icon: "bulb", label: "Tips", onClick: () => setHomeView({ tips: true }) } satisfies GooeyAction]),
-    { icon: "book-open-01", label: "Docs", onClick: () => void window.open(EXAMPLES_APP, "_blank", "noopener,noreferrer") },
+    { icon: "book-open-01", label: "Docs", onClick: () => void window.open(DOCS, "_blank", "noopener,noreferrer") },
     { icon: "play-circle", label: "Video", onClick: () => setVideo(true) },
   ];
   if (canInstall || (isIosSafari() && !isStandalone())) {

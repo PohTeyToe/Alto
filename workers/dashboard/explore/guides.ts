@@ -52,7 +52,7 @@ const assets: DocAssets = {
   },
 };
 
-type Page = { slug: string; category: "concepts" | "api" | "examples"; group?: string; title: string; html: string };
+type Page = { slug: string; category: "concepts" | "api" | "examples"; group?: string; title: string; html: string; /** Its Markdown, for agents (llms.txt). */ text: string };
 
 /**
  * The pages, as the gallery makes them (doc-pages.ts), and only the links this site follows changed: one to another of
@@ -60,16 +60,18 @@ type Page = { slug: string; category: "concepts" | "api" | "examples"; group?: s
  * the web opens a new tab, and one to anything else (a file of an example's code) is left as its words.
  */
 function pages(read: (file: string) => string): Page[] {
-  const page = (category: Page["category"]) => (p: DocHtml): Page => ({ slug: p.slug, category, ...(p.group && { group: p.group }), title: p.title, html: p.html });
+  const concepts = markdownIn(join(gallery, "docs"), read);
+  const page = (category: Page["category"]) => (p: DocHtml): Page => ({ slug: p.slug, category, ...(p.group && { group: p.group }), title: p.title, html: p.html, text: concepts[p.file]! });
   const specSource = `# Web Sandbox\n\n${read(join(gallery, "api", "web-sandbox.md"))}`;
   const specPage: Page = {
     slug: "spec",
     category: "api",
     title: "Web Sandbox",
     html: render(specSource, new Map([["web-sandbox.md", "spec"]]), "web-sandbox.md", assets),
+    text: specSource,
   };
   const all: Page[] = [
-    ...docPages(markdownIn(join(gallery, "docs"), read), assets).top.map(page("concepts")),
+    ...docPages(concepts, assets).top.map(page("concepts")),
     specPage,
     ...numbered(examples, NUMBERED).flatMap((area) => {
       const group = readme(read(join(examples, area, "README.md"))).title;
@@ -78,7 +80,7 @@ function pages(read: (file: string) => string): Page[] {
         .map((example): Page => {
           const slug = NUMBERED.exec(example)![1]!;
           const { title, body } = readme(read(join(examples, area, example, "README.md")));
-          return { slug, category: "examples", group, title, html: render(body, new Map([["README.md", slug]]), "README.md", assets) };
+          return { slug, category: "examples", group, title, html: render(body, new Map([["README.md", slug]]), "README.md", assets), text: `# ${title}\n\n${body}\n` };
         });
     }),
   ];
@@ -96,9 +98,54 @@ function pages(read: (file: string) => string): Page[] {
   }));
 }
 
+/** Where the docs are for people and agents: the site's own address, as llms.txt names it. */
+const SITE = "https://alto-os.com";
+
+/** A page's Markdown, its links to another of these pages made the address of that page's Markdown. */
+function markdown(p: Page, here: Set<string>): string {
+  return p.text.replace(/\]\(((?:\.\.\/)?(?:[\w-]+\/)?\d+-([\w-]+)\.md)(#[\w-]+)?\)/g, (whole, _file: string, slug: string, hash = "") =>
+    here.has(slug) ? `](${SITE}/explore/docs/${slug}.md${hash})` : whole,
+  );
+}
+
+/**
+ * /llms.txt (served at the root by worker.ts): what Alto is, the four steps an agent needs, and every page of the docs
+ * as Markdown at /explore/docs/<slug>.md. People read the same pages on Explore's Docs tab (/explore#docs/<slug>).
+ */
+function llms(all: Page[]): string {
+  const line = (p: Page) => `- [${p.group ? `${p.group}: ${p.title}` : p.title}](${SITE}/explore/docs/${p.slug}.md)`;
+  const section = (name: string, category: Page["category"]) => [`## ${name}`, "", ...all.filter((p) => p.category === category).map(line), ""];
+  return [
+    "# Alto",
+    "",
+    "> Alto is an operating system on top of web app bundles: an app is a signed file, not a server, and people's data lives in files on hosts they choose. It runs at https://alto-os.com.",
+    "",
+    "## Start here",
+    "",
+    "Connect a coding agent (Claude Code, Codex) to Alto with the Alto CLI (Node.js 22.18 or later):",
+    "",
+    "1. Install it: `npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'`",
+    "2. Add Alto to your agent: `alto setup` (Claude Code), or `alto setup --codex`",
+    "3. Sign in: `alto login`",
+    "4. Attach a file: `alto attach <the file's link, from Share in Alto>`",
+    "",
+    "`alto help` lists every command.",
+    "",
+    ...section("Docs", "concepts"),
+    ...section("Reference", "api"),
+    ...section("Examples", "examples"),
+  ].join("\n");
+}
+
 export function docs(): Plugin {
+  let built: Page[] = [];
   return {
     name: "alto-explore-docs",
+    generateBundle() {
+      const here = new Set(built.map((p) => p.slug));
+      for (const p of built) this.emitFile({ type: "asset", fileName: `explore/docs/${p.slug}.md`, source: markdown(p, here) });
+      this.emitFile({ type: "asset", fileName: "explore/llms.txt", source: llms(built) });
+    },
     resolveId: (id) => (id === ID ? "\0" + ID : undefined),
     load(id) {
       if (id !== "\0" + ID) return;
@@ -107,7 +154,8 @@ export function docs(): Plugin {
         this.addWatchFile(file);
         return readFileSync(file, "utf8");
       };
-      const all = pages(read).map((p) => ({ ...p, summary: plain(/<p>([\s\S]*?)<\/p>/.exec(p.html)?.[1] ?? ""), minutes: Math.max(1, Math.round(plain(p.html).split(/\s+/).length / 220)) }));
+      built = pages(read);
+      const all = built.map(({ text: _, ...p }) => ({ ...p, summary: plain(/<p>([\s\S]*?)<\/p>/.exec(p.html)?.[1] ?? ""), minutes: Math.max(1, Math.round(plain(p.html).split(/\s+/).length / 220)) }));
       return `export default ${JSON.stringify(all)};\n`;
     },
   };
