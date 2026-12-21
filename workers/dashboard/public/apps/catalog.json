@@ -293,6 +293,17 @@
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "stickies/updates.json",
       "bundle": "stickies/stickies.wbn"
+    },
+    {
+      "id": "did:web:alto-os.com:apps:inbox",
+      "name": "Inbox",
+      "category": "agents",
+      "description": "Threads with the agents on your computers. Start one, and an agent session answers it here.",
+      "needs": "sign-in",
+      "icon": "inbox/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "inbox/feed.json",
+      "bundle": "inbox/inbox.wbn"
     }
   ]
 }

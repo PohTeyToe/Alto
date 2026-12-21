@@ -12,12 +12,15 @@ import { FOR_EVERYONE } from "../workers/dashboard/src/lib/public-apps.ts";
 const APPS = join(import.meta.dirname, "../apps");
 const OWN_DID = "did:web:appos.assistant-ui.workers.dev:apps:";
 const FEEDS = "https://appos.assistant-ui.workers.dev/apps/";
+/** An app made on alto-os.com (pnpm app:new): its DID, and its feed (feed.json) and files there, beside its did.json. */
+const NEW_DID = "did:web:alto-os.com:apps:";
+const NEW_FEEDS = "https://alto-os.com/apps/";
 /** Listed with its feed here but public, not store-only (workers/dashboard/store.ts): Draw's links predate the store. */
 const PUBLIC_LISTED = new Set(["draw"]);
 
 /**
  * Throws when public/apps/catalog.json disagrees with what it lists: an app in apps/ under another DID or feed than its
- * manifest's, an app this dashboard is the DID host of without its DID document beside the catalog or at another feed,
+ * manifest's, an app this dashboard is the DID host of (on either host) without its DID document beside the catalog or at another feed,
  * or a store-only folder (workers/dashboard/store.ts STORE_ONLY_DIRS) other than the listed apps hosted elsewhere.
  */
 export function checkCatalog(publicDir: string) {
@@ -31,7 +34,15 @@ export function checkCatalog(publicDir: string) {
     if (existsSync(manifest)) {
       const { alto: fields } = JSON.parse(readFileSync(manifest, "utf8")) as { alto?: { did?: string; update?: string } };
       if (fields?.did !== app.id) wrong.push(`${app.name} is listed as ${app.id}; apps/${dir}/manifest.json says ${fields?.did}.`);
-      if (fields?.update !== FEEDS + app.feed) wrong.push(`${app.name}'s feed is listed as ${FEEDS + app.feed}; apps/${dir}/manifest.json says ${fields?.update}.`);
+      const feeds = app.id.startsWith(NEW_DID) ? NEW_FEEDS : FEEDS;
+      if (fields?.update !== feeds + app.feed) wrong.push(`${app.name}'s feed is listed as ${feeds + app.feed}; apps/${dir}/manifest.json says ${fields?.update}.`);
+    }
+    if (app.id.startsWith(NEW_DID)) {
+      const name = app.id.slice(NEW_DID.length);
+      if (app.feed !== `${name}/feed.json` || app.bundle !== `${name}/${name}.wbn`) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${name}/feed.json and ${name}/${name}.wbn.`);
+      const did = join(publicDir, "apps", name, "did.json");
+      if (!existsSync(did) || (JSON.parse(readFileSync(did, "utf8")) as { id?: string }).id !== app.id) wrong.push(`public/apps/${name}/did.json isn't ${app.id}'s.`);
+      continue;
     }
     if (!app.id.startsWith(OWN_DID)) {
       elsewhere.add(dir);
@@ -108,10 +119,10 @@ export function altoAppIcons(): Plugin {
           return res.end(JSON.stringify({ apps: unpublished(publicDir) }));
         }
         // A store app's builds are uploaded to production alone, so its feed is relayed from there: the store's apps
-        // open here, and fork into Drafts, from the builds production lists.
-        const feed = /^\/apps\/([a-z0-9-]+\/updates\.json)$/.exec(path)?.[1];
+        // open here, and fork into Drafts, from the builds production lists. An app made on alto-os.com: its feed.json there.
+        const feed = /^\/apps\/([a-z0-9-]+\/(?:updates|feed)\.json)$/.exec(path)?.[1];
         if (feed && !existsSync(join(publicDir, "apps", feed))) {
-          return void fetch(FEEDS + feed).then(
+          return void fetch((feed.endsWith("/feed.json") ? NEW_FEEDS : FEEDS) + feed).then(
             async (from) => {
               res.statusCode = from.status;
               res.setHeader("Content-Type", from.headers.get("content-type") ?? "application/json");
