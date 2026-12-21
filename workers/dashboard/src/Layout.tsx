@@ -14,6 +14,9 @@ import { HomeTab } from "./components/HomeTab";
 import { Menu, MenuItem, MenuSeparator } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
 import { TabTools } from "./components/TabTools";
+import { AgentItems, TabMenu, showAgent } from "./components/TabMenu";
+import { AgentDots } from "./components/AgentDots";
+import { useFileAgents, useTabFile } from "./lib/file-agents";
 import { WithSidebar, useSidebar } from "./components/Sidebar";
 import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
@@ -301,12 +304,15 @@ type Reorder = ReturnType<typeof useReorder<string>>;
 /**
  * A phone's Home and tabs, at the header's start. With no app open it is the link to Home, as on a wide screen. With
  * apps open, a row of tabs would run off the screen, so it is one button for where the person is (Home's mark, or the
- * open app's icon and name) and under it a menu: Home, every open app, the one shown checked, and Close for it.
+ * open app's icon and name) and under it a menu: Home, every open app, the one shown checked, then for that one its
+ * file's agents (TabMenu's AgentItems) and Close.
  */
 function PhoneTabs() {
   const tabs = useTabs();
   const active = activeAppId(useLocation().pathname);
   const info = useTabInfo(active ?? "");
+  const file = useTabFile(active ?? "");
+  const agents = useFileAgents(active ? file : null);
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   if (!tabs.length) {
@@ -350,6 +356,12 @@ function PhoneTabs() {
           {active && (
             <>
               <MenuSeparator />
+              {file && agents && (
+                <>
+                  <AgentItems file={file} agents={agents} name={name} />
+                  <MenuSeparator />
+                </>
+              )}
               <MenuItem icon="cancel-01" onClick={() => close(active)}>
                 Close {name}
               </MenuItem>
@@ -373,20 +385,23 @@ function PhoneTab({ id, active, onOpen }: { id: string; active: boolean; onOpen:
 }
 
 /** App tabs, after the system tabs. Drag to reorder (touch: hold, then drag);
- * the system tabs never move. */
+ * the system tabs never move. A right-click, or a touch held still, opens a tab's menu (TabMenu). */
 function AppTabs() {
   const tabs = useTabs();
   const active = activeAppId(useLocation().pathname);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const reorder = useReorder<string>({
     items: tabs,
     getId: (id) => id,
-    onLift: (id) => {
+    onLift: (id, x, y) => {
       unhover(id);
       cancelPreload(id);
+      setMenu({ id, x, y });
     },
     onDragStart: () => {
       unhover();
       for (const id of tabs) cancelPreload(id);
+      setMenu(null);
     },
     onReorder: reorderTabs,
   });
@@ -401,14 +416,18 @@ function AppTabs() {
       hidden={tabs.length === 0}
     >
       {tabs.map((id) => (
-        <AppTab key={id} id={id} active={id === active} reorder={reorder} />
+        <AppTab key={id} id={id} active={id === active} reorder={reorder} menu={menu?.id === id ? menu : null} onMenu={(x, y) => setMenu({ id, x, y })} onMenuClose={() => setMenu(null)} />
       ))}
     </ul>
   );
 }
 
-function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder: Reorder }) {
+function AppTab({ id, active, reorder, menu, onMenu, onMenuClose }: { id: string; active: boolean; reorder: Reorder; menu: { x: number; y: number } | null; onMenu: (x: number, y: number) => void; onMenuClose: () => void }) {
   const info = useTabInfo(id);
+  const file = useTabFile(id);
+  const agents = useFileAgents(file);
+  // The newest session with the file open: the mark at the tab's end opens it in Agents.
+  const agent = agents?.attached[0];
   const awake = useIsAwake(id);
   const navigate = useNavigate();
   const name = info?.name ?? "…";
@@ -419,9 +438,9 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [active, names]);
-  const close = (e: MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const close = (e?: MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     // A tab closed as it wakes doesn't come back when its app paints.
     abandon(id);
     closeTab(id);
@@ -439,7 +458,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
     // nothing.
     <li
       ref={ref}
-      className={`app-tab hover:bg-(color:--bar-hover) desk:[.shell.in-app_&:not(.active)]:h-8 desk:[.shell.in-app_&:not(.active)]:p-px desk:[.shell.in-app_&:not(.active)]:border desk:[.shell.in-app_&:not(.active)]:border-transparent desk:[.shell.in-app_&:not(.active)]:rounded-full desk:[.shell.in-app_&:not(.active):hover]:border-(color:--chrome-border) desk:[.shell.in-app_&:not(.active):hover]:bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] [.app-tabs.reordering>&.is-dragging]:z-2 [.app-tabs.reordering>&.is-dragging]:bg-background [.app-tabs.reordering>&.is-dragging]:[box-shadow:0_0_0_1px_var(--border)] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-settling]:bg-background [&.is-settling]:[box-shadow:0_0_0_1px_var(--border)] [&.is-lifted]:bg-selected desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:h-8 desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:p-px desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:rounded-full desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:border-b desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:border-b-(color:--chrome-border) desk:[.shell.in-app_&.active.is-settling]:h-8 desk:[.shell.in-app_&.active.is-settling]:p-px desk:[.shell.in-app_&.active.is-settling]:rounded-full desk:[.shell.in-app_&.active.is-settling]:border-b desk:[.shell.in-app_&.active.is-settling]:border-b-(color:--chrome-border) h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] relative [-webkit-touch-callout:none] select-none [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [--icon:16px] flex-none max-w-45 inline-flex items-center text-ink-secondary [&_.icon-tile]:rounded-xs [&:has(.dev-tag)]:min-w-31 [&&.app-tab]:[&:has(.app-tab-tools)]:min-w-30 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.app-tab]:text-ink desk:[.shell.in-app_&]:z-2 desk:[.shell.in-app_&]:h-10.5 desk:[.shell.in-app_&]:pt-px desk:[.shell.in-app_&]:px-px desk:[.shell.in-app_&]:pb-0 desk:[.shell.in-app_&]:border desk:[.shell.in-app_&]:border-(color:--chrome-border) desk:[.shell.in-app_&.app-tab]:border-b-0 desk:[.shell.in-app_&]:rounded-[16px_16px_0_0] desk:[.shell.in-app_&]:bg-background desk:[.shell.in-app_&_.app-tab-link]:pt-0 desk:[.shell.in-app_&_.app-tab-link]:px-[9px] desk:[.shell.in-app_&_.app-tab-link]:pb-[13px] desk:[.shell.in-app_&_.app-tab-link]:border desk:[.shell.in-app_&_.app-tab-link]:border-(color:--chrome-inner-border) desk:[.shell.in-app_&.app-tab_.app-tab-link]:border-b-0 desk:[.shell.in-app_&_.app-tab-link]:rounded-[14px_14px_0_0] desk:[.shell.in-app_&_.app-tab-link]:bg-(color:--tab-surface) desk:[.shell.in-app_&_.app-tab-close]:top-[5px] desk:[.shell.in-app_&_.app-tab-close]:right-[5px] desk:[.shell.in-app_&_.app-tab-tools]:top-[5px] desk:[.shell.in-app_&_.app-tab-tools]:right-[27px] desk:[.shell.in-app_&_.app-tab-flare]:block desk:[.shell.in-app_&_.app-tab-flare]:absolute desk:[.shell.in-app_&_.app-tab-flare]:bottom-0 desk:[.shell.in-app_&_.app-tab-flare]:pointer-events-none desk:[.shell.in-app_&_.app-tab-flare-left]:-left-[11px] desk:[.shell.in-app_&_.app-tab-flare-right]:-right-[11px] desk:[.shell.in-app_&_.app-tab-flare-right]:[transform:scaleX(-1)] desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:h-8 desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:p-px desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:rounded-full desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:border-b desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:border-b-(color:--chrome-border) desk:[.shell.in-app_&.is-settling]:h-8 desk:[.shell.in-app_&.is-settling]:p-px desk:[.shell.in-app_&.is-settling]:rounded-full desk:[.shell.in-app_&.is-settling]:border-b desk:[.shell.in-app_&.is-settling]:border-b-(color:--chrome-border) desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging_.app-tab-link]:pb-0 desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging_.app-tab-link]:rounded-full desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging_.app-tab-link]:border-b desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging_.app-tab-link]:border-b-(color:--chrome-inner-border) desk:[.shell.in-app_&.is-settling_.app-tab-link]:pb-0 desk:[.shell.in-app_&.is-settling_.app-tab-link]:rounded-full desk:[.shell.in-app_&.is-settling_.app-tab-link]:border-b desk:[.shell.in-app_&.is-settling_.app-tab-link]:border-b-(color:--chrome-inner-border) no-hover:[&_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 no-hover:[&_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto no-hover:[&_.app-tab-link]:pr-7 no-hover:[&:has(.app-tab-tools)_.app-tab-link]:pr-12.5" : ""}${info?.error ? " has-error" : ""}`}
+      className={`app-tab hover:bg-(color:--bar-hover) desk:[.shell.in-app_&:not(.active)]:h-8 desk:[.shell.in-app_&:not(.active)]:p-px desk:[.shell.in-app_&:not(.active)]:border desk:[.shell.in-app_&:not(.active)]:border-transparent desk:[.shell.in-app_&:not(.active)]:rounded-full desk:[.shell.in-app_&:not(.active):hover]:border-(color:--chrome-border) desk:[.shell.in-app_&:not(.active):hover]:bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] [.app-tabs.reordering>&.is-dragging]:z-2 [.app-tabs.reordering>&.is-dragging]:bg-background [.app-tabs.reordering>&.is-dragging]:[box-shadow:0_0_0_1px_var(--border)] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-settling]:bg-background [&.is-settling]:[box-shadow:0_0_0_1px_var(--border)] [&.is-lifted]:bg-selected desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:h-8 desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:p-px desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:rounded-full desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:border-b desk:[.shell.in-app_.app-tabs.reordering>&.active.is-dragging]:border-b-(color:--chrome-border) desk:[.shell.in-app_&.active.is-settling]:h-8 desk:[.shell.in-app_&.active.is-settling]:p-px desk:[.shell.in-app_&.active.is-settling]:rounded-full desk:[.shell.in-app_&.active.is-settling]:border-b desk:[.shell.in-app_&.active.is-settling]:border-b-(color:--chrome-border) h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] relative [-webkit-touch-callout:none] select-none [&:has(.app-tab-agent)]:[--agent-w:22px] [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [--icon:16px] flex-none max-w-45 inline-flex items-center text-ink-secondary [&_.icon-tile]:rounded-xs [&:has(.dev-tag)]:min-w-31 [&&.app-tab]:[&:has(.app-tab-tools)]:min-w-30 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.app-tab]:text-ink desk:[.shell.in-app_&]:z-2 desk:[.shell.in-app_&]:h-10.5 desk:[.shell.in-app_&]:pt-px desk:[.shell.in-app_&]:px-px desk:[.shell.in-app_&]:pb-0 desk:[.shell.in-app_&]:border desk:[.shell.in-app_&]:border-(color:--chrome-border) desk:[.shell.in-app_&.app-tab]:border-b-0 desk:[.shell.in-app_&]:rounded-[16px_16px_0_0] desk:[.shell.in-app_&]:bg-background desk:[.shell.in-app_&_.app-tab-link]:pt-0 desk:[.shell.in-app_&_.app-tab-link]:px-[9px] desk:[.shell.in-app_&_.app-tab-link]:pb-[13px] desk:[.shell.in-app_&_.app-tab-link]:border desk:[.shell.in-app_&_.app-tab-link]:border-(color:--chrome-inner-border) desk:[.shell.in-app_&.app-tab_.app-tab-link]:border-b-0 desk:[.shell.in-app_&_.app-tab-link]:rounded-[14px_14px_0_0] desk:[.shell.in-app_&_.app-tab-link]:bg-(color:--tab-surface) desk:[.shell.in-app_&_.app-tab-close]:top-[5px] desk:[.shell.in-app_&_.app-tab-close]:right-[calc(5px+var(--agent-w,0px))] desk:[.shell.in-app_&_.app-tab-tools]:top-[5px] desk:[.shell.in-app_&_.app-tab-tools]:right-[calc(27px+var(--agent-w,0px))] desk:[.shell.in-app_&_.app-tab-flare]:block desk:[.shell.in-app_&_.app-tab-flare]:absolute desk:[.shell.in-app_&_.app-tab-flare]:bottom-0 desk:[.shell.in-app_&_.app-tab-flare]:pointer-events-none desk:[.shell.in-app_&_.app-tab-flare-left]:-left-[11px] desk:[.shell.in-app_&_.app-tab-flare-right]:-right-[11px] desk:[.shell.in-app_&_.app-tab-flare-right]:[transform:scaleX(-1)] desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:h-8 desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:p-px desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:rounded-full desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:border-b desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging]:border-b-(color:--chrome-border) desk:[.shell.in-app_&.is-settling]:h-8 desk:[.shell.in-app_&.is-settling]:p-px desk:[.shell.in-app_&.is-settling]:rounded-full desk:[.shell.in-app_&.is-settling]:border-b desk:[.shell.in-app_&.is-settling]:border-b-(color:--chrome-border) desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging_.app-tab-link]:pb-0 desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging_.app-tab-link]:rounded-full desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging_.app-tab-link]:border-b desk:[.shell.in-app_.app-tabs.reordering>&.is-dragging_.app-tab-link]:border-b-(color:--chrome-inner-border) desk:[.shell.in-app_&.is-settling_.app-tab-link]:pb-0 desk:[.shell.in-app_&.is-settling_.app-tab-link]:rounded-full desk:[.shell.in-app_&.is-settling_.app-tab-link]:border-b desk:[.shell.in-app_&.is-settling_.app-tab-link]:border-b-(color:--chrome-inner-border) no-hover:[&_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 no-hover:[&_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto no-hover:[&_.app-tab-link]:pr-7 no-hover:[&:has(.app-tab-tools)_.app-tab-link]:pr-12.5" : ""}${info?.error ? " has-error" : ""}`}
       role="tab"
       aria-selected={active}
       data-id={id}
@@ -458,8 +477,12 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         cancelPreload(id);
       }}
       onContextMenu={(e) => {
-        // A touch hold lifts the tab for dragging; no native menu.
-        if (reorder.touchActive()) e.preventDefault();
+        e.preventDefault();
+        // A touch hold lifts the tab for dragging, which opens its menu (AppTabs' onLift).
+        if (reorder.touchActive()) return;
+        // From the keyboard's menu key there is no point: under the tab.
+        const r = e.currentTarget.getBoundingClientRect();
+        onMenu(e.clientX || r.left, e.clientY || r.bottom);
       }}
       title={info?.title}
     >
@@ -491,18 +514,33 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         <span className={appTabName}>{name}</span>
         {info?.dev && <span className="dev-tag flex-none h-4 py-0 px-1.5 rounded-full bg-accent-soft text-caption leading-[16px] font-book text-accent-ink select-none">dev</span>}
       </NavLink>
-      <TabTools id={id} name={name} />
+      {agent && (
+        // The tab's agent: its mark, at the tab's end, before where Close and the tools show (--agent-w moves them). On
+        // the shown tab in an app, level with its icon and name, above the 10px it runs down into the window.
+        <button
+          type="button"
+          className="app-tab-agent flex-none w-5 h-5 mr-0.5 desk:[.shell.in-app_.app-tab.active_&]:mb-3 p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent hover:bg-hover focus-visible:[outline:2px_solid_var(--ring)]"
+          aria-label={`${agent.name}, in ${name}: open in Agents`}
+          title={`${agent.name}: open in Agents`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => showAgent(agent.id)}
+        >
+          <AgentDots />
+        </button>
+      )}
+      <TabTools file={file} name={name} />
       {/* Over the end of the tab, so it takes no room of its own: it shows while the tab is hovered or it is focused
          from the keyboard, and the name fades out under it. A touch screen has no hover: there the tab that is shown
          has it. A little more to hit than it shows. */}
       <button
-        className="app-tab-close desk:[.shell.in-app_.app-tab:not(.active)_&]:top-[5px] desk:[.shell.in-app_.app-tab:not(.active)_&]:right-[5px] focus-visible:opacity-100 focus-visible:pointer-events-auto absolute top-1 right-1 w-5 h-5 opacity-0 pointer-events-none p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent text-muted-foreground text-[length:15px] leading-none font-normal [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1),color_150ms_cubic-bezier(0.215,0.61,0.355,1),opacity_150ms_cubic-bezier(0.215,0.61,0.355,1)] after:content-[''] after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:[translate:-50%_-50%] hover:bg-hover hover:text-ink"
+        className="app-tab-close desk:[.shell.in-app_.app-tab:not(.active)_&]:top-[5px] desk:[.shell.in-app_.app-tab:not(.active)_&]:right-[calc(5px+var(--agent-w,0px))] focus-visible:opacity-100 focus-visible:pointer-events-auto absolute top-1 right-[calc(4px+var(--agent-w,0px))] w-5 h-5 opacity-0 pointer-events-none p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent text-muted-foreground text-[length:15px] leading-none font-normal [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1),color_150ms_cubic-bezier(0.215,0.61,0.355,1),opacity_150ms_cubic-bezier(0.215,0.61,0.355,1)] after:content-[''] after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:[translate:-50%_-50%] hover:bg-hover hover:text-ink"
         aria-label={`Close ${name}`}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={close}
       >
         <Icon name="cancel-01" size={14} />
       </button>
+      {menu && <TabMenu name={name} file={file} agents={agents} x={menu.x} y={menu.y} onClose={onMenuClose} onCloseTab={() => close()} />}
       {active && (
         <>
           <TabFlare side="left" />

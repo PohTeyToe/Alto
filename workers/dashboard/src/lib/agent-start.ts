@@ -109,7 +109,7 @@ const keepPick = (pick: { host: string; folder?: string }) => {
 };
 
 /** A session as the app sees it: where it runs and its agent's state from the person's hosts. */
-function seen(s: AgentSessionView, hosts: AgentbaseHostView[], file: AgentsFile): AppAgentSession {
+export function seen(s: AgentSessionView, hosts: AgentbaseHostView[], file: AgentsFile): AppAgentSession {
   const on = hosts.flatMap((h) => h.sessions.map((hs) => ({ h, hs }))).find((p) => p.hs.id === s.id);
   return {
     id: s.id,
@@ -142,7 +142,7 @@ export function appDids(app: Pick<InstalledApp, "bundleId" | "movedFrom" | "form
 }
 
 /** Whether a session's file is `file`. */
-const isFile = (f: AgentSessionView["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || file.app.includes(f.app));
+export const isFile = (f: AgentSessionView["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || file.app.includes(f.app));
 
 /** The person's live sessions with `file` open, newest first, and each one's view. */
 async function sessionsWith(file: AgentsFile): Promise<{ view: AgentSessionView; seen: AppAgentSession }[]> {
