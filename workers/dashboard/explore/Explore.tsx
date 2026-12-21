@@ -12,6 +12,7 @@ import { PAGES, pageAt, type Page } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 import { setHomeView } from "../src/lib/home-view";
 import { leave, signIn } from "../src/lib/sign-in";
+import { STARTERS } from "../src/lib/public-apps";
 
 /** Signed in and let into Home (worker.ts landingPage sets <html data-signed-in>); never set by the dev server. */
 const member = document.documentElement.hasAttribute("data-signed-in");
@@ -37,10 +38,15 @@ const HOME = "/";
  * Home for a member, else sign-in, which comes back to Home. The sign-in drops a #fragment (a link's key), so it is
  * kept for the shell to put back as it starts (src/lib/sign-in.ts).
  */
-function open() {
+function open(app?: { name: string }) {
   if (member) return leave(HOME);
+  // Canvas and Stickies work signed out, on Home as a guest's: their Add goes there, not to sign-in.
+  if (app && GUEST_APPS.has(app.name)) return leave(HOME);
   signIn(HOME + location.hash);
 }
+
+/** The apps a signed-out Home starts with (src/lib/public-apps.ts). */
+const GUEST_APPS = new Set<string>(STARTERS.map((a) => a.name));
 
 /** Where Library, Bots and Chats are in the shell. The library is Home showing every app of the person's (the View menu's Library, src/lib/home-view.ts). */
 const SHELL = { library: "/", bots: "/agents", chats: "/dev/chat" };
@@ -88,7 +94,7 @@ export function Explore() {
   const label = member ? t.open : t.logIn;
   // Log in (Home, for a member) and Create, which goes to the developer page, through sign-in first when signed out.
   const logIn = (
-    <Button key="in" variant="outline" size="lg" onClick={open}>
+    <Button key="in" variant="outline" size="lg" onClick={() => open()}>
       {label}
     </Button>
   );
@@ -198,7 +204,7 @@ export function Explore() {
           </section>
         )}
         <DocReader doc={doc} onOpen={setDoc} onClose={() => setDoc(undefined)} />
-        <AppDetails app={detail} t={t} add={open} onClose={() => setDetail(undefined)} />
+        <AppDetails app={detail} t={t} add={() => open(detail)} onClose={() => setDetail(undefined)} />
       </main>
       <Footer
         note={<a href="https://www.agentbase.dev/">© {new Date().getFullYear()} AgentbaseAI Inc.</a>}

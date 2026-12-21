@@ -59,7 +59,8 @@ if (location.pathname === "/") {
     }
   };
   const session = once().catch(once);
-  const store = session.then(() => window.altoHome?.session === session &&
+  // The store is asked of someone signed in only: signed out, the catalog is a 401 that ends up in the console.
+  const store = session.then(async (r) => window.altoHome?.session === session && (await r.clone().json()).user != null &&
     fetch("/apps/catalog.json", { method: "HEAD", cache: "no-cache" }).then(r => r.ok)
   ).catch(() => false);
   window.altoHome = { session, store, changes };

@@ -3,6 +3,8 @@ import { Suspense, lazy, useState } from "react";
 import { useNavigate } from "react-router";
 import { openWhenReady } from "../lib/opening";
 import { AGENTS_DOCS } from "../name";
+import { useAccount } from "../lib/cloud";
+import { signIn } from "../lib/sign-in";
 import { useAppFilePicker } from "./DropToInstall";
 import { Icon, type IconName } from "./Icon";
 import { useForkFlow } from "./ForkFlow";
@@ -15,6 +17,7 @@ const AddAppSheet = lazy(() => import("./HomeSheets").then((m) => ({ default: m.
 /** Each way, and the dialogs they open: render `dialogs`. */
 export function useNewApp() {
   const navigate = useNavigate();
+  const account = useAccount().status;
   const file = useAppFilePicker();
   const [sheet, setSheet] = useState<"start" | "create" | "url" | null>(null);
   // Its files offer comes after New app has closed; what goes wrong with them is an alert, as nothing else shows here.
@@ -46,7 +49,8 @@ export function useNewApp() {
             <StartDialog
               onClose={close}
               onScratch={create}
-              onAssistant={() => navigate("/dev/chat")}
+              // The assistant's page is a member's: signed out, sign-in comes first and comes back to it.
+              onAssistant={() => (account === "signed-out" ? signIn("/dev/chat") : navigate("/dev/chat"))}
               onCopy={async (app) => {
                 // The one fork flow: its confirm, the fork, then the offer of the person's files (ForkFlow.tsx).
                 const made = await fork.start(app);

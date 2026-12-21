@@ -13,7 +13,7 @@ const AS = { editor: "an editor", viewer: "a viewer" } as const;
  * #sendInvite), each with who invited them and as what. Nothing of the file opens until they accept; Decline ends it
  * for both sides. None to show (or no cloud here): nothing at all.
  */
-export function Invited({ account, onAccepted }: { account: unknown; onAccepted: () => void }) {
+export function Invited({ account, onAccepted }: { account: string; onAccepted: () => void }) {
   const [list, setList] = useState<Invite[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   // Accept gives access: armed only once the person can have seen it, as a permission's yes is.
@@ -22,6 +22,8 @@ export function Invited({ account, onAccepted }: { account: unknown; onAccepted:
   const keyOf = (i: Invite) => `${i.app} ${i.id}`;
 
   useEffect(() => {
+    // Signed out there are none to ask for (the cloud answers 401).
+    if (account !== "signed-in") return setList([]);
     let live = true;
     void invites().then(
       (l) => live && setList(l),

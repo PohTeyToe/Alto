@@ -12,8 +12,8 @@ import type { Strings } from "./strings";
 /** The shelves, in order: an app's `category` in the catalog, and the shelf's name. An app with another category is on the last. */
 const CATEGORIES = ["create", "voice", "accounts", "agents", "developer", "system"] as const;
 
-/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home). `onDetails`: its row was pressed. */
-type Shows = { t: Strings; open: () => void; onDetails: (app: App) => void };
+/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home; Explore.tsx open). `onDetails`: its row was pressed. */
+type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void };
 
 export type Tab = "apps" | "docs" | "demos";
 
@@ -68,7 +68,7 @@ function Shelf({ id, label, apps, t, open, onDetails }: Shows & { id: string; la
             <span className="ex-catalog-name">{app.name}</span>
             <span className="ex-catalog-desc">{app.description}</span>
           </button>
-          {app.soon ? null : <IconButton icon="add-01" label={`${t.add} ${app.name}`} onClick={open} />}
+          {app.soon ? null : <IconButton icon="add-01" label={`${t.add} ${app.name}`} onClick={() => open(app)} />}
         </li>
       ))}
     </Carousel>
