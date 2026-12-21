@@ -8,8 +8,11 @@
 //      it can lag the page on the edge).
 //   2. In a headless Chromium, when there is one (ALTO_VERIFY_CHROMIUM, else /usr/bin/chromium as the deploy runner's
 //      image has it, else Playwright's own): each page loads, throws nothing (an uncaught error or rejection) and draws
-//      something. Without one it says so, and only the fetches count.
-// A deploy that passes spends ~1-4 s here; only one that fails waits out the build's and the files' 15 s each.
+//      something within 15 s; a load that fails is tried once more, fresh, and only both failing counts. A failed load
+//      logs what it saw: the page's size, failed requests, console errors and a screenshot's path. Without a browser it
+//      says so, and only the fetches count.
+// A deploy that passes spends ~1-5 s here; only one that fails waits out the build's and the files' 15 s and two loads
+// of a page, well inside deploy.mjs's 4-minute step.
 //
 //   node scripts/verify-live.mjs [<site>]   (ALTO_DEPLOY_SHA set; default site https://alto-os.com)
 // Prints what it found, then `verify-live.mjs: {"ok":…,"problems":[…],"browser":…}`; exit 1 when a page failed.
@@ -17,6 +20,8 @@
 // status: "/ asset-missing /assets/index-….js 404"): the deploy's error report carries them, never a page's own
 // words; those are in the output above it.
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const SITE = (process.argv[2] ?? "https://alto-os.com").replace(/\/$/, "");
 const BUILD = (process.env.ALTO_DEPLOY_SHA ?? "").slice(0, 12);
@@ -100,31 +105,64 @@ try {
 } catch (e) {
   console.log(`verify: no headless browser here (${String(e?.message ?? e).split("\n")[0]}): checked by fetch only.`);
 }
+/**
+ * One signed-out load of `page` in a fresh context: whether it drew (#root holds something within DRAW_MS) and what it
+ * threw, with what it saw for the log when it didn't draw or threw.
+ */
+const DRAW_MS = 15_000;
+async function loadOnce(page, attempt) {
+  const context = await browser.newContext();
+  const tab = await context.newPage();
+  const thrown = [];
+  const consoleErrors = [];
+  const bad = [];
+  tab.on("pageerror", (e) => thrown.push(String(e?.message ?? e).split("\n")[0].slice(0, 200)));
+  tab.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text().split("\n")[0].slice(0, 200)));
+  tab.on("requestfailed", (r) => bad.push(`${r.url()} ${r.failure()?.errorText ?? "failed"}`));
+  tab.on("response", (r) => r.status() >= 400 && bad.push(`${r.url()} ${r.status()}`));
+  try {
+    const loaded = await tab.goto(SITE + page, { waitUntil: "load", timeout: 15_000 }).then(
+      () => true,
+      (e) => (console.log(`verify ${page} (load ${attempt}): didn't load: ${String(e.message).split("\n")[0]}`), false),
+    );
+    // Drawn: the app's own element holds something (a blocked or broken entry leaves #root empty). A cold isolate or a
+    // file still reaching the edge can hold the first paint back for seconds, so it has DRAW_MS.
+    const drawn =
+      loaded &&
+      (await tab.waitForFunction(() => (document.querySelector("#root")?.childElementCount ?? 0) > 0, null, { timeout: DRAW_MS, polling: 200 }).then(
+        () => true,
+        () => false,
+      ));
+    // What throws a moment after the first render.
+    if (drawn) await tab.waitForTimeout(1_000);
+    if (!drawn || thrown.length) {
+      const seen = await tab
+        .evaluate(() => ({ state: document.readyState, elements: document.querySelectorAll("*").length, root: document.querySelector("#root")?.innerHTML.length ?? -1, build: document.querySelector('meta[name="alto-build"]')?.content }))
+        .catch((e) => ({ error: String(e.message).split("\n")[0] }));
+      const shot = join(tmpdir(), `verify-live-${(process.env.ALTO_DEPLOY_SHA ?? "page").slice(0, 8)}-${page.replace(/\W+/g, "") || "home"}-${attempt}.png`);
+      await tab.screenshot({ path: shot }).catch(() => {});
+      console.log(`verify ${page} (load ${attempt}): ${drawn ? "drew" : "nothing drawn"} in ${DRAW_MS / 1000} s; saw ${JSON.stringify(seen)}; screenshot ${shot}`);
+      for (const t of new Set(thrown)) console.log(`verify ${page} (load ${attempt}): threw: ${t}`);
+      for (const c of new Set(consoleErrors)) console.log(`verify ${page} (load ${attempt}): console: ${c}`);
+      for (const b of new Set(bad)) console.log(`verify ${page} (load ${attempt}): request: ${b}`);
+    }
+    return { loaded, drawn, thrown };
+  } finally {
+    await context.close();
+  }
+}
+
 if (browser) {
   try {
     for (const page of PAGES) {
       if (!html[page]) continue;
-      const context = await browser.newContext();
-      const tab = await context.newPage();
-      const thrown = [];
-      tab.on("pageerror", (e) => thrown.push(String(e?.message ?? e).split("\n")[0].slice(0, 200)));
-      const loaded = await tab.goto(SITE + page, { waitUntil: "load", timeout: 10_000 }).then(
-        () => true,
-        (e) => (problem(page, "load-timeout", String(e.message).split("\n")[0]), false),
-      );
-      if (loaded) {
-        // Drawn: the app's own element holds something (a blocked or broken entry leaves #root empty).
-        const drawn = await tab.waitForFunction(() => (document.querySelector("#root")?.childElementCount ?? 0) > 0, null, { timeout: 8_000 }).then(
-          () => true,
-          () => false,
-        );
-        // What throws a moment after the first render.
-        await tab.waitForTimeout(1_000);
-        if (!drawn) problem(page, "blank", "#root stayed empty");
-      }
-      for (const t of new Set(thrown)) console.log(`verify ${page}: threw: ${t}`);
-      if (thrown.length) problems.push(`${page} page-error x${thrown.length}`);
-      await context.close();
+      // A load that didn't draw or threw is tried once more, fresh: only both failing counts (a healthy build was
+      // rolled back once for a first load that drew nothing in 8 s, 1495eb4c).
+      let r = await loadOnce(page, 1);
+      if (!r.drawn || r.thrown.length) r = await loadOnce(page, 2);
+      if (!r.loaded) problems.push(`${page} load-timeout`);
+      else if (!r.drawn) problems.push(`${page} blank`);
+      if (r.thrown.length) problems.push(`${page} page-error x${r.thrown.length}`);
     }
   } finally {
     await browser.close();
