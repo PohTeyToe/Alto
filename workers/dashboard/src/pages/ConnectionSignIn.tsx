@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { finishSignIn } from "../lib/connections-account";
-import { settingsHint, settingsDialog } from "../components/Settings";
+import { settingsDialog, settingsHint } from "../components/looks";
 
 /**
  * /settings/connections: where a custom connection's own server sends the sign-in window back (Alto's Add connection

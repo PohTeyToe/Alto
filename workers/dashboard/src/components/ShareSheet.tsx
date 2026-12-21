@@ -26,6 +26,7 @@ import { Dialog, dialogActions } from "./Dialog";
 import { ConfirmDialog } from "./HomeSheets";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuSeparator } from "./Menu";
+import { pageSkeletonLines, pageSkeletonRow } from "./looks";
 
 const sharingStatus = "sharing-status flex-1 min-w-0 m-0 text-ui text-muted-foreground";
 
@@ -43,9 +44,6 @@ const sharingQuiet = "sharing-quiet m-0 text-ui text-muted-foreground flex-1 [.s
 
 const sharingLeave = "sharing-leave flex items-center gap-2";
 
-export const pageSkeletonLines = "page-skeleton-lines flex-1 min-w-0 flex flex-col gap-2";
-
-export const pageSkeletonRow = "page-skeleton-row flex items-center gap-3 mt-2";
 
 interface Person {
   id: string;

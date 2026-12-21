@@ -1,9 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
+import { chatShimmer } from "./looks";
 
 const traceStep = "trace-step flex items-center gap-2 w-fit max-w-full h-auto p-0 border-0 rounded-sm [background:none] text-ink-subtle [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[20px] [transition:color_80ms_ease-out] data-[status=failed]:text-danger [&.trace-step]:data-[status=waiting]:text-placeholder [&>svg]:flex-none motion-reduce:[&>svg]:[transition:none]!";
-
-export const chatShimmer = "chat-shimmer inline-block text-ink-subtle [background:linear-gradient(90deg,var(--ink-subtle)_42%,var(--ink)_50%,var(--ink-subtle)_58%)_100%_0_/_300%_100%_no-repeat] [-webkit-background-clip:text] [background-clip:text] [-webkit-text-fill-color:transparent] [animation:chat-shimmer_2s_linear_infinite] [.chat-thinking_&]:[animation:chat-shimmer_2s_linear_infinite,chat-thinking-in_350ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:[animation:none]! [&.chat-shimmer]:motion-reduce:[.chat-thinking_&]:[animation:none]!";
 
 const traceTitle = "trace-title [.trace-step>&~svg]:-ms-1 [.trace-step>&~svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1)] [.trace-step[aria-expanded='true']>&~svg]:[rotate:90deg] min-w-0 overflow-hidden text-ellipsis whitespace-nowrap";
 

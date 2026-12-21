@@ -25,8 +25,8 @@ import type { DevAppSummary } from "../lib/dev-store";
 import { hostLabel, loadFileTree, type HomeFile } from "../lib/files";
 import type { StoreItem } from "../lib/use-open-app";
 import { toolWords, Why } from "./DevAsk";
-import { pageSkeletonRow, pageSkeletonLines } from "../components/ShareSheet";
-import { chatShimmer } from "../components/Trace";
+import { chatShimmer, pageSkeletonLines, pageSkeletonRow } from "../components/looks";
+
 
 const chatMsgBody = "chat-msg-body min-w-0 max-w-full text-ink leading-[22.5px] wrap-anywhere [.chat-msg-user_&]:max-w-[min(643px,100%)] [.chat-msg-user_&]:py-2.5 [.chat-msg-user_&]:px-4 [.chat-msg-user_&]:rounded-xl [.chat-msg-user_&]:bg-selected [.chat-msg-user_&]:whitespace-pre-wrap [.chat-msg-assistant_&]:flex-1 [&_p]:mt-0 [&_p]:mx-0 [&_p]:mb-3.5 [&_p]:whitespace-pre-wrap [&>:last-child]:mb-0";
 

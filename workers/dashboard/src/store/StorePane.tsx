@@ -16,8 +16,8 @@ import type { McpTool } from "../lib/swbn/mcp-listing";
 import { setTabInfo } from "../lib/tabs";
 import { BUILTIN_APPS } from "../lib/tab-ids";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
-import { floatBar } from "../components/HeaderMenus";
-import { errorLine } from "../start/StartPane";
+import { errorLine, floatBar } from "../components/looks";
+
 
 /** The shelves, in order: System first, then as the explore page has them (explore/Apps.tsx): an app's `category` in the catalog, and the shelf's name. An app with another category is on the last. */
 const SHELVES: [key: string, label: string][] = [["system", "System"], ["create", "Create"], ["voice", "Voice"], ["accounts", "Personal"], ["agents", "Agents"], ["developer", "Developer"], ["other", "Other"]];

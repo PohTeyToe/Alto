@@ -8,8 +8,8 @@ import { AppIcon } from "./AppIcon";
 import { IconButton } from "./Button";
 import { Dialog } from "./Dialog";
 import { Icon, type IconName } from "./Icon";
-import { newApp, newAppScroll, newAppClose, newAppCards, newAppCard } from "./AppInfo";
-import { newAppHead, newAppProblem } from "./HomeSheets";
+import { newApp, newAppCard, newAppCards, newAppClose, newAppHead, newAppProblem, newAppScroll } from "./looks";
+
 
 export default function StartDialog({ onClose, onScratch, onAssistant, onCopy, more }: {
   onClose: () => void;

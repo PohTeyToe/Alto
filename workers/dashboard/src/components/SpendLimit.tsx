@@ -10,8 +10,8 @@ import { loadCloudAi, onCloudAiChanged } from "../lib/ai-account";
 import { useAccount } from "../lib/cloud";
 import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "../lib/permissions";
 import { ghostButton } from "./Button";
-import { settingsHint, settingsAside, settingsSaved } from "./Settings";
-import { noticeLine } from "./PermissionPrompts";
+import { noticeLine, settingsAside, settingsHint, settingsSaved } from "./looks";
+
 
 type Choice = number | "none" | "custom";
 

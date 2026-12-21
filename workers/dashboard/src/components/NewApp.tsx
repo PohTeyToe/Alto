@@ -6,7 +6,7 @@ import { AGENTS_DOCS } from "../name";
 import { useAppFilePicker } from "./DropToInstall";
 import { Icon, type IconName } from "./Icon";
 import { useForkFlow } from "./ForkFlow";
-import { floatBar, barWords } from "./HeaderMenus";
+import { barWords, floatBar } from "./looks";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
 const StartDialog = lazy(() => import("./StartDialog"));

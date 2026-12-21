@@ -1,6 +1,6 @@
 // The design system's SkeletonReveal: a placeholder that gives way to the real thing, with no jump in layout.
 import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { pageSkeletonRow, pageSkeletonLines } from "./ShareSheet";
+import { pageSkeletonLines, pageSkeletonRow } from "./looks";
 
 /** How long loading goes on before the skeleton shows: faster than this, nothing shows and the content just appears. */
 const WAIT_MS = 300;

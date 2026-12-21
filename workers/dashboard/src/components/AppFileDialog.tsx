@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { isIos } from "../lib/pwa";
 import { Dialog, dialogActions } from "./Dialog";
 import { FileInput } from "./FileInput";
-import { sheetLook } from "./HomeSheets";
+import { sheetLook } from "./looks";
 
 const KINDS = {
   app: { heading: "Add an app file", accept: [".wbn"], prompt: "Drag and drop an app file here", hint: "A .wbn file" },

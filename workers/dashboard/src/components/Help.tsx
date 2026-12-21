@@ -7,7 +7,7 @@ import { IconButton } from "./Button";
 import { GooeyPlus, type GooeyAction } from "./GooeyPlus";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { useTipsLeft } from "./Tips";
-import { floatBar } from "./HeaderMenus";
+import { floatBar } from "./looks";
 
 /**
  * Home's Help: an item in the account's menu (components/HeaderMenus.tsx) that lets out, from under the account's bar,

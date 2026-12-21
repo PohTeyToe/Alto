@@ -49,6 +49,7 @@ import {
   updateMode,
   updateStatus,
 } from "../lib/updates";
+import { appInfo, appInfoMore, newApp, newAppCard, newAppCards, newAppClose, newAppScroll } from "./looks";
 
 const aboutTag = "about-tag py-0 px-1.5 rounded-[999px] bg-(color:--start-tile) text-muted-foreground text-[length:12px] leading-[18px]";
 
@@ -60,23 +61,13 @@ const aboutFacts = "about-facts grid grid-cols-[148px_minmax(0,1fr)] items-cente
 
 const aboutSandbox = "about-sandbox h-98 mt-2.5 overflow-hidden rounded-[12px] bg-background [box-shadow:0_0_0_1px_var(--start-tile-2)] [&[hidden]]:hidden [&>.reveal]:h-full [&_.reveal>*]:min-h-0 [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none [&_iframe]:bg-transparent [&_iframe]:[color-scheme:light_dark] [&+small]:mt-2.5";
 
-export const appInfoMore = "app-info-more [.app-info_&]:absolute [.app-info_&]:top-1.5 [.app-info_&]:right-1.5 [.app-info_&]:grid [.app-info_&]:place-items-center [.app-info_&]:w-7 [.app-info_&]:h-7 [.app-info_&]:rounded-[50%] [.app-info_&]:text-muted-foreground [.app-info_&]:[transition:background-color_80ms_ease-out] [.app-info_&:is(:hover,_:focus-visible,_[aria-expanded='true'])]:bg-(color:--start-tile-2) can-hover:[.app-info_.new-app-cards>li:not(:hover)>&:not(:focus-visible,_[aria-expanded='true'])]:opacity-0";
 
-export const newAppCard = "new-app-card [--icon:72px] grid place-items-center aspect-[7/5] mb-3 border border-(color:--start-card-edge) rounded-[10px] [background:var(--start-card)_padding-box] [transition:background-color_80ms_ease-out] [.new-app-cards_button:is(:hover,_:active):not(:disabled)>&]:bg-(color:--start-tile-2) [.new-app-cards_button[aria-busy]>&]:bg-(color:--start-tile-2) [&.new-app-card]:[.new-app-cards_button:focus-visible>&]:bg-(color:--start-tile-3) @max-[430px]:[--icon:56px] [.app-info_&]:[--icon:56px] [.app-info_&]:mb-2.5";
-
-export const newAppCards = "new-app-cards grid grid-cols-[repeat(3,1fr)] gap-[24px_16px] m-0 pt-3 px-0 pb-0 list-none [&_button]:w-full [&_button]:text-inherit [&_button]:leading-[20px] [&_button]:text-center [&_button:disabled:not([aria-busy])]:opacity-50 [&.new-app-cards]:@max-[640px]:grid-cols-[repeat(2,1fr)] @max-[640px]:gap-[20px_12px] [&.new-app-cards]:[.app-info_&]:grid-cols-[repeat(4,1fr)] [.app-info_&]:gap-[20px_12px] [.app-info_&]:pt-3.5 [&.new-app-cards.new-app-cards]:@max-[640px]:[.app-info_&]:grid-cols-[repeat(3,1fr)] [&&.new-app-cards.new-app-cards.new-app-cards]:@max-[430px]:[.app-info_&]:grid-cols-[repeat(2,1fr)] [.app-info_&>li]:relative";
 
 const aboutRow = "about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2";
 
 const aboutProblem = "about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0";
 
-export const newAppClose = "new-app-close [.new-app_&]:sticky z-2 top-3.5 float-right [.new-app_&]:w-8 [.new-app_&]:h-8 mt-3.5 -mr-0.5 -mb-10.5 ml-0 [.new-app_&]:rounded-[50%] [.new-app_&]:text-(color:--start-close) [.new-app_&:is(:hover,_:focus-visible)]:bg-(color:--start-tile) [&&.new-app-close]:[.new-app_&:active]:bg-(color:--start-tile-3)";
 
-export const newAppScroll = "new-app-scroll [&_button]:h-auto [&_button]:p-0 [&_button]:border-0 [&_button]:rounded-none [&_button]:[background:none] [&_button]:text-inherit [&_button]:[font-family:inherit] [&_button]:text-[length:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] h-full pt-0 px-4 pb-6 [overflow:hidden_auto] [overscroll-behavior:contain] [scroll-padding:64px_0_24px] [scrollbar-color:var(--start-tile-2)_transparent] [scrollbar-width:thin] [container-type:inline-size] max-xs:pb-[calc(24px_+_env(safe-area-inset-bottom))]";
-
-export const appInfo = "app-info [&_small]:block [&_small]:text-muted-foreground [&_small]:text-[length:12.5px] [&_small]:leading-[17px] [&_button.ghost]:flex-none [&_button.ghost]:min-h-7 [&_button.ghost]:py-1 [&_button.ghost]:px-3 [&_button.ghost]:rounded-[999px] [&_button.ghost]:bg-(color:--start-tile) [&_button.ghost]:text-ink [&_button.ghost]:text-[length:13px] [&_button.ghost]:leading-[18px] [&_button.ghost]:whitespace-nowrap [&_button.ghost]:[transition:background-color_80ms_ease-out] [&_button.ghost:is(:hover,_:focus-visible):not(:disabled)]:bg-(color:--start-tile-2) [&_button.ghost:disabled]:text-ink-subtle";
-
-export const newApp = "new-app [--start-ground:#e9e7e8] [--start-edge:#ebebeb] [--start-tile:#0000000b] [--start-tile-2:#00000014] [--start-tile-3:#0000001f] [--start-card:#f3f3f3] [--start-card-edge:#0000000c] [--start-close:#7f7d7e] [&.dialog]:w-[min(800px,100vw_-_32px)] h-[min(560px,var(--vv-height,100dvh)_-_32px)] [&.dialog]:max-h-none m-auto [&.dialog]:p-0 overflow-hidden [&.dialog]:bg-(color:--start-ground) [&.dialog]:[box-shadow:inset_0_0_0_1px_var(--start-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] dark:[&.dialog]:[--start-ground:#2b2b2c] dark:[&.dialog]:[--start-edge:#ffffff14] dark:[&.dialog]:[--start-tile:#ffffff12] dark:[&.dialog]:[--start-tile-2:#ffffff1c] dark:[&.dialog]:[--start-tile-3:#ffffff29] dark:[&.dialog]:[--start-card:#353536] dark:[&.dialog]:[--start-card-edge:#ffffff0f] dark:[&.dialog]:[--start-close:#9c9c9c] [&.dialog::backdrop]:bg-[#0000004d] max-xs:top-auto max-xs:right-0 max-xs:bottom-0 max-xs:left-0 [&.new-app.new-app]:max-xs:w-full max-xs:h-[calc(var(--vv-height,100dvh)_-_44px)] max-xs:m-0 max-xs:rounded-[20px_20px_0_0] max-xs:open:[animation:new-app-sheet-in_320ms_cubic-bezier(0.22,1,0.36,1)_backwards]";
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

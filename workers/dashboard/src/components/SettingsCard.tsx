@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
-import { chatError } from "../pages/DevAsk";
+import { chatError } from "./looks";
 
 const settingsCardText = "settings-card-text flex-1 min-w-0 flex flex-col text-ui leading-ui [&>:first-child]:font-book [&>:last-child]:opacity-80";
 

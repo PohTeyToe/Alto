@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { iconTile } from "./HomeSheets";
+import { iconTile, monogramTile } from "./looks";
 
-export const monogramTile = "monogram bg-[oklch(0.62_0.11_var(--hue))] text-white text-[length:calc(var(--icon,72px)_*_0.42)] font-book tracking-[-0.02em]";
 
 /** Hues that read well as tiles in both themes (no olive or mustard). */
 const MONOGRAM_HUES = [255, 285, 320, 25, 50, 165, 145, 220];

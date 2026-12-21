@@ -15,11 +15,11 @@ import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
 import { getLiveFile, type LiveFile } from "../lib/live-files";
 import { startId } from "../lib/tab-ids";
-import { StartPane, errorLine } from "../start/StartPane";
+import { StartPane } from "../start/StartPane";
 import { sha256Hex } from "../lib/swbn/digest";
 import { useKept } from "../lib/use-kept";
-import { panelTitle } from "../components/AskAI";
-import { devCount } from "./Dev";
+import { devCount, errorLine, panelTitle } from "../components/looks";
+
 
 const devEmpty = "dev-empty flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_b]:font-book [&_b]:text-foreground [&_.button]:mt-3";
 

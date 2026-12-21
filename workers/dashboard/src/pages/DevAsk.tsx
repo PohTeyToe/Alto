@@ -25,7 +25,7 @@ import { AskAI } from "../components/AskAI";
 import { IconButton } from "../components/Button";
 import { IconSwap, type IconName } from "../components/Icon";
 import { AllowAiCard, SettingsCard } from "../components/SettingsCard";
-import { Trace, TraceStep, chatShimmer } from "../components/Trace";
+import { Trace, TraceStep } from "../components/Trace";
 import type { SettingsPane } from "../lib/sandbox";
 import type { WireMessage } from "../lib/dev-assistant";
 import { deleteChat, getChat, keepMessage, listChats, updateChat, type ChatMessage } from "../lib/chats";
@@ -34,8 +34,7 @@ import { chatModel, DEFAULT_CHAT_MODEL } from "../lib/dev-models";
 import { loadRoles, onRolesChanged } from "../lib/roles-account";
 import { useKept } from "../lib/use-kept";
 import { NOT_RUN } from "../../../../packages/sdk/src/tool-loop.ts";
-
-export const chatError = "chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5";
+import { chatError, chatShimmer } from "../components/looks";
 
 /**
  * A tool call in words, as the design system's ToolCall says one: what it does while it is on its way, once it ran

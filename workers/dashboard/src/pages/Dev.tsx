@@ -7,7 +7,7 @@ import { AppsEmpty } from "../components/AppsEmpty";
 import { Button, IconButton } from "../components/Button";
 import { useAppFilePicker } from "../components/DropToInstall";
 import { GooeyPlus, type GooeyAction } from "../components/GooeyPlus";
-import { ConfirmDialog, Trash, iconTile } from "../components/HomeSheets";
+import { ConfirmDialog, Trash } from "../components/HomeSheets";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { Panels, usePanels } from "../components/Panels";
@@ -31,6 +31,7 @@ import { SKILLS, type Skill } from "../lib/dev-skills";
 import { DevAsk, threadSlug, useChatAddress, useDevAssistant } from "./DevAsk";
 import { DevChat } from "./DevChat";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
+import { devCount, iconTile } from "../components/looks";
 
 const devHomeNone = "dev-home-none mt-6 mx-0 mb-0 text-muted-foreground";
 
@@ -51,8 +52,6 @@ const devCardOpen = "dev-card-open focus-visible:[outline:2px_solid_var(--ring)]
 const devCard = "dev-card relative min-w-0 [.dev_&>.icon-button]:right-3";
 
 const devCards = "dev-cards data-[view=list]:grid-cols-[1fr] data-[view=list]:gap-0.5 list-none mt-2 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2";
-
-export const devCount = "dev-count [:is(.dev-head_h2,_.dev-group_h3)>&]:ml-1.5 [:is(.dev-head_h2,_.dev-group_h3)>&]:font-normal [:is(.dev-head_h2,_.dev-group_h3)>&]:tracking-[0] text-muted-foreground text-ui tabular-nums";
 
 const devSideFold = "dev-side-fold focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1 [.dev_&]:rounded-sm [.dev_&]:text-ink-subtle [.dev_&]:[transition:color_150ms_ease-in-out] [&&.dev-side-fold]:hover:text-foreground [&>svg]:[transition:transform_150ms_cubic-bezier(0.4,0,0.2,1)] [&[aria-expanded='true']>svg]:[transform:rotate(90deg)] motion-reduce:[&>svg]:[transition:none]!";
 

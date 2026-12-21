@@ -10,8 +10,7 @@ import {
   Trash,
   useLongPress,
   type AppsItem,
-  dockGrid,
-  homeGrid, appGrid, homeGridCells } from "../components/HomeSheets";
+} from "../components/HomeSheets";
 import { ViewRows } from "../components/HeaderMenus";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { FileWidgets, type FileWidget, type WidgetState } from "../components/FileWidgets";
@@ -60,6 +59,7 @@ import { hover, press, unhover, unpress } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
 import { toggleChat } from "../components/Sidebar";
 import { Tips, type TipShows } from "../components/Tips";
+import { appGrid, dockGrid, homeGrid, homeGridCells } from "../components/looks";
 
 const selectAct = "select-act [.select-bar_&]:flex [.select-bar_&]:items-center [.select-bar_&]:gap-1 [.select-bar_&]:py-0 [.select-bar_&]:px-1.5 [.select-bar_&]:text-[length:12px] [.select-bar_&]:font-normal [.select-bar_&]:whitespace-nowrap max-[520px]:[&>span]:hidden";
 

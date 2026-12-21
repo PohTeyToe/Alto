@@ -8,11 +8,9 @@ import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMe
 import { IconButton } from "./Button";
 import { useKept } from "../lib/use-kept";
 import { IconSwap, type IconName } from "./Icon";
-import { panelTitle } from "./AskAI";
+import { panelHandle, panelTitle } from "./looks";
 
 const panelLook = "panel flex flex-col relative h-full bg-background";
-
-export const panelHandle = "panel-handle relative z-2 flex-none flex items-center justify-center w-px bg-border outline-none after:content-[''] after:absolute after:inset-y-0 after:-inset-x-1 [&.panel-handle]:before:content-[''] before:flex-none before:w-1 before:h-6 before:rounded-sm before:bg-border before:opacity-0 before:[transition:opacity_100ms_ease-in-out] [&:is([data-separator='hover'],_[data-separator='active'],_[data-separator='focus'],_:focus-visible)::before]:opacity-100 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:[&::after]:-inset-y-1 aria-[orientation=horizontal]:[&::after]:inset-x-0 aria-[orientation=horizontal]:[&::before]:w-6 aria-[orientation=horizontal]:[&::before]:h-1";
 
 export type Side = "left" | "right" | "bottom";
 /** A panel's size when it opens, its smallest and its largest. */

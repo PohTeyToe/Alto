@@ -24,8 +24,7 @@ import { renameScreen } from "../lib/windows";
 import { tabAt } from "../lib/file-addresses";
 import { startAppId } from "../lib/tab-ids";
 import "./start.css";
-
-export const errorLine = "error text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui";
+import { errorLine } from "../components/looks";
 
 /**
  * An app's own start page (alto.startPage): the app itself, run without a file. It lists its files and asks the

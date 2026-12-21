@@ -3,7 +3,7 @@ import { IconButton } from "./Button";
 import { Dialog } from "./Dialog";
 import { Icon, IconSwap } from "./Icon";
 import { Skeleton, SkeletonReveal } from "./SkeletonReveal";
-import { floatBar } from "./HeaderMenus";
+import { floatBar } from "./looks";
 
 /** Alto in under a minute (public/static/alto.mp4; the worker answers it by the byte range, worker.ts `ranged`). */
 const VIDEO = "/static/alto.mp4";

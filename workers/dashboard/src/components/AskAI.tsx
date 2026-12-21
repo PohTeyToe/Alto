@@ -3,10 +3,9 @@ import { IconButton } from "./Button";
 import { ChatHello } from "./ChatHello";
 import { Critter } from "./Critter";
 import { Menu, MenuItem, MenuLabel } from "./Menu";
+import { panelTitle } from "./looks";
 
 const askAiSend = "ask-ai-send [button&.icon-button]:w-7.5 [button&.icon-button]:h-7.5 [button&.icon-button]:bg-solid [button&.icon-button]:text-background disabled:opacity-35";
-
-export const panelTitle = "panel-title min-w-0 py-0 px-1 font-book overflow-hidden text-ellipsis whitespace-nowrap";
 
 /**
  * The design system's AskAI, with a Critter for its face, or the `face` it is given: a critter in the corner that opens

@@ -8,13 +8,11 @@ import { Dialog, dialogActions } from "./Dialog";
 import { FileInput } from "./FileInput";
 import { ImageCropper, cropImage, type ImageCrop } from "./ImageCropper";
 import { Tabs } from "./Tabs";
-import { sheetLook } from "./HomeSheets";
+import { appFieldError, sheetLook } from "./looks";
 
 const createAppAnother = "create-app-another focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 self-start p-0 border-0 [background:none] text-muted-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui underline underline-offset-[2px] hover:text-foreground";
 
 const createAppGrid = "create-app-grid grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-0.5 max-h-37.5 overflow-y-auto [scrollbar-width:thin] [&>button]:grid [&>button]:place-items-center [&>button]:h-9 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-md [&>button]:[background:none] [&>button]:text-ink-secondary [&>button]:text-[length:20px] [&>button]:leading-none [&>button:hover]:bg-accent [&&>button[aria-pressed='true']]:bg-selected [&>button[aria-pressed='true']]:text-ink";
-
-export const appFieldError = "app-field-error [.create-app-name+&]:ml-15 mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-danger [animation:field-error-in_150ms_ease-out] motion-reduce:[animation:none]!";
 
 type Kind = "glyph" | "emoji" | "svg" | "image";
 

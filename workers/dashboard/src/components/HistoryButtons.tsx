@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigationType } from "react-router";
 import { IconButton } from "./Button";
-import { floatBar } from "./HeaderMenus";
+import { floatBar } from "./looks";
 
 /** The Navigation API (Chromium, Safari 26.2, Firefox 147): what this page's history can do, from the browser itself. */
 type Nav = EventTarget & { canGoBack: boolean; canGoForward: boolean };

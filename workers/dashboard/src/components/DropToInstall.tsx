@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { installFromFile, openFile } from "../lib/apps";
 import { consumeLaunchQueue } from "../lib/pwa";
-import { errorLine } from "../start/StartPane";
+import { errorLine } from "./looks";
 
 const INSTALL_FILES = "alto:install-files";
 

@@ -10,7 +10,7 @@ import type { HostLogin } from "../lib/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../lib/dbat";
 import { ghostButton } from "./Button";
-import { settingsHead, settingsHint, settingsLead } from "./Settings";
+import { settingsHead, settingsHint, settingsLead } from "./looks";
 
 const hostChoiceIcon = "host-choice-icon w-8 h-8 flex-none rounded-sm";
 
@@ -197,7 +197,6 @@ function AgentSignIns({ host }: { host: string }) {
     </div>
   );
 }
-
 
 /**
  * The person's agents in their files on the Alto cloud: each one a program or agent they let into one

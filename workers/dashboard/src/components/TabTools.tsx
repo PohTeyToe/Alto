@@ -8,7 +8,7 @@ import { appManifest } from "../lib/hosted";
 import { backendApp, mcpListing, mcpToolsChanged } from "../lib/backend";
 import { isBuiltinId } from "../lib/tab-ids";
 import type { McpTool } from "../lib/swbn/mcp-listing";
-import { errorLine } from "../start/StartPane";
+import { errorLine } from "./looks";
 
 /** A tab's file whose app serves agents tools (alto.mcp): its app and its LiveWorker. */
 interface ToolsFile {

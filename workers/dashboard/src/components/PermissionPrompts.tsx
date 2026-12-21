@@ -28,12 +28,11 @@ import { useArmed } from "./useArmed";
 import { answerLeavePrompt, type LeavePrompt } from "../lib/dbcr";
 import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
 import { DEVICE_PUSH_TEXT, turnOnPush, useDevicePush } from "../lib/push";
+import { noticeLine } from "./looks";
 
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto";
 
 const promptNote = "notice text-muted-foreground m-0";
-
-export const noticeLine = "notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0";
 
 /**
  * Alto's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",

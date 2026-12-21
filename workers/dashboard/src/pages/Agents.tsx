@@ -5,7 +5,7 @@
 // person's messages and the channel the agent hears (the session's events, or one open file's).
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { AppIcon, monogramTile } from "../components/AppIcon";
+import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
@@ -43,9 +43,9 @@ import {
   type AgentSessionView,
   type Where,
 } from "../lib/agent-sessions";
-import { iconTile } from "../components/HomeSheets";
-import { errorLine } from "../start/StartPane";
-import { switchToggle } from "../components/Settings";
+import { errorLine, iconTile, monogramTile, switchToggle } from "../components/looks";
+
+
 
 const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const ROLE: Record<string, string> = { owner: "Can edit", editor: "Can edit", viewer: "Can view" };
