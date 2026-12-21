@@ -36,7 +36,8 @@ export function AgentBridge() {
   }, [toast]);
 
   return toast ? (
-    <div className="agent-bridge-toast" role="status">
+    // What the agent bridge says for a moment, at the bottom.
+    <div className="agent-bridge-toast fixed left-1/2 bottom-[calc(24px_+_var(--safe-bottom))] z-25 [transform:translateX(-50%)] py-2 px-3.5 border border-border rounded-full bg-background [box-shadow:0_4px_16px_rgb(0_0_0_/_0.1)] text-ui whitespace-nowrap" role="status">
       {toast}
     </div>
   ) : null;

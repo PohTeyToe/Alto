@@ -175,7 +175,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
           <Panel id="settings-names" defaultSize="15rem" minSize="10rem" maxSize="24rem" groupResizeBehavior="preserve-pixel-size">
             {names}
           </Panel>
-          <Separator className="panel-handle settings-handle" />
+          <Separator className="panel-handle relative z-2 flex-none flex items-center justify-center w-px bg-border outline-none after:content-[''] after:absolute after:inset-y-0 after:-inset-x-1 [&.panel-handle]:before:content-[''] before:flex-none before:w-1 before:h-6 before:rounded-sm before:bg-border before:opacity-0 before:[transition:opacity_100ms_ease-in-out] [&:is([data-separator='hover'],_[data-separator='active'],_[data-separator='focus'],_:focus-visible)::before]:opacity-100 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:[&::after]:-inset-y-1 aria-[orientation=horizontal]:[&::after]:inset-x-0 aria-[orientation=horizontal]:[&::before]:w-6 aria-[orientation=horizontal]:[&::before]:h-1 settings-handle" />
           <Panel id="settings-pane" className="settings settings-pane">
             {shown}
           </Panel>

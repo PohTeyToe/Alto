@@ -41,7 +41,8 @@ type Hit = { key: string; group: string; name: string; ext?: string; within?: st
 function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
   if (typeof icon !== "string") return <AppIcon {...icon} />;
   return (
-    <span className="find-glyph">
+    // One of Alto's places: its icon, where an app has its picture; on the card, on a tile.
+    <span className="find-glyph grid flex-none place-items-center w-[var(--icon)] h-[var(--icon)] [.find-shown_&]:rounded-[14px] [.find-shown_&]:bg-(color:--find-tile-2)">
       <Icon name={icon} size={large ? 28 : 16} />
     </span>
   );
@@ -144,7 +145,10 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   ));
 
   return (
-    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="find" aria-label="Search">
+    // Search (src/components/QuickOpen.tsx, ⌘K), as aiellie.apps' Apps has it (apps/apps/src/app.css .find): a field
+    // over two parts, what was found at the left and the one that is looked at at the right. Gray like the glass it
+    // stands for, and what is looked at stands on a card a shade apart. Settings (Settings.tsx) is drawn as it is.
+    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="find [--dialog-width:760px] [&.find]:[--bg:#e9e7e8] [--find-edge:#ebebeb] [--find-tile:#0000000b] [--find-tile-2:#00000014] [--find-card:#f3f3f3] [--find-card-edge:#0000000c] [--find-ink-2:#666666] [--find-ink-3:#8f8f8f] flex-col h-fit [&.find]:max-h-[min(520px,var(--vv-height,100dvh)_-_112px)] mt-24 mx-auto mb-auto [&.find]:p-0 overflow-hidden [&.find]:[box-shadow:inset_0_0_0_1px_var(--find-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] [&.find]:text-ui [&.find]:leading-ui [&_p]:m-0 [&_kbd]:flex-none [&.find]:[&_kbd]:py-0.5 [&.find]:[&_kbd]:px-1.5 [&_kbd]:rounded-[6px] [&_kbd]:bg-(color:--find-tile-2) [&_kbd]:text-(color:--find-ink-2) [&.find]:[&_kbd]:[font:11px/16px_var(--font-mono)]" aria-label="Search">
       <label className="find-field">
         <Icon name="search-01" />
         <input
@@ -183,16 +187,16 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
       </label>
       {!on ? (
         // Files still on their way may yet have the name.
-        <div className="find-none">
+        <div className="find-none min-h-28.5 py-12 px-4 text-(color:--find-ink-2) text-center">
           {tree && <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>}
           {notes}
         </div>
       ) : (
-        <div className="find-parts">
-          <ul id="quick-open-list" className="find-list" role="listbox" aria-label="Found">
+        <div className="find-parts flex min-h-0 h-110">
+          <ul id="quick-open-list" className="find-list m-0 pt-0.5 px-1.5 pb-1.5 list-none overflow-y-auto [overscroll-behavior:contain] flex-none w-[44%] min-w-58 [scroll-padding-block:32px_6px] [&_button]:[--icon:20px] [&_button]:flex [&_button]:items-center [&_button]:gap-2.5 [&_button]:w-full [&_button]:h-8.5 [&_button]:py-0 [&_button]:px-2.5 [&_button]:border-none [&_button]:rounded-[10px] [&_button]:[background:none] [&_button]:text-inherit [&_button]:[font-family:inherit] [&_button]:text-[length:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] [&_button]:text-start [&_button[aria-selected='true']]:bg-(color:--find-tile-2) [&_button>span:last-child]:min-w-0 [&_button>span:last-child]:overflow-hidden [&_button>span:last-child]:text-ellipsis [&_button>span:last-child]:whitespace-nowrap max-lg:w-full" role="listbox" aria-label="Found">
             {shown.map((h, i) => (
               <li key={h.key} role="presentation">
-                {h.group !== shown[i - 1]?.group && <p className="find-group">{h.group}</p>}
+                {h.group !== shown[i - 1]?.group && <p className="find-group pt-2.5 px-2.5 pb-1 text-(color:--find-ink-3) text-caption leading-caption">{h.group}</p>}
                 <button
                   type="button"
                   id={`quick-open-${i}`}
@@ -217,7 +221,8 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
             ))}
             <li role="presentation">{notes}</li>
           </ul>
-          <div className="find-shown" aria-live="polite">
+          {/* The one that is looked at: larger, in the middle, and under it what Enter does. */}
+          <div className="find-shown flex-1 min-w-0 mt-0 mr-2 mb-2 ml-0.5 rounded-[14px] bg-(color:--find-card) [box-shadow:0_0_0_1px_var(--find-card-edge)] [--icon:56px] flex flex-col [&>div]:grid [&>div]:flex-1 [&>div]:place-content-center [&>div]:justify-items-center [&>div]:gap-1 [&>div]:p-6 [&>div]:text-center [&>div>:first-child]:mb-2.5 [&_b]:text-[length:15px] [&_b]:font-medium [&_b]:leading-[20px] [&>div>p]:max-w-80 [&>div>p]:text-(color:--find-ink-2) [&>div>p]:text-pretty max-lg:hidden" aria-live="polite">
             <div>
               <HitIcon key={on.key} icon={on.icon} large />
               <b>
@@ -226,7 +231,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
               </b>
               <p>{on.meta}</p>
             </div>
-            <p className="find-does">
+            <p className="find-does flex items-center gap-2 flex-none h-11 py-0 px-3.5 [box-shadow:inset_0_1px_var(--find-card-edge)] text-(color:--find-ink-2)">
               <kbd>↵</kbd>
               {on.does}
             </p>

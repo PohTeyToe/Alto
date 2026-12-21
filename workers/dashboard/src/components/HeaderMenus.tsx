@@ -52,7 +52,11 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
       </div>
       {onHome && !phone && <ViewMenu />}
       {onHome && <TipsBar />}
-      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none account-bar">
+      {/* The account menu's Help (components/Help.tsx HelpGoo): a bar's size, surface and ink, so its actions are of
+         the header's bars, as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast
+         after the goo runs them together. It has no plus: it lies under the account's bar, at the end its face is at,
+         until the menu's Help lets the actions out from under it. */}
+      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none account-bar relative">
         {onHome && (
           <HelpGoo
             open={help}
@@ -66,9 +70,10 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
         <Tooltip
           side="bottom"
           trigger={
+            // The person's button: their face or letters in the ink, then their name.
             <button
               ref={button}
-              className="header-avatar"
+              className="header-avatar flex items-center gap-2 h-7 py-0 pr-2.5 pl-0.5 border-none rounded-full bg-transparent text-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui [transition:background-color_80ms_ease-out] [&_.avatar]:w-6 [&_.avatar]:h-6 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-[length:10px] [&_.bar-words]:max-w-30 [&&.header-avatar]:[&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center max-desk:w-7 max-desk:p-0"
               aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: not signed in`}
               aria-haspopup="menu"
               aria-expanded={open}
@@ -87,7 +92,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
       </div>
       {viewing && onHome && phone && <ViewPopup anchor={button.current} onClose={() => setViewing(false)} />}
       {open && (
-        <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={220} className="header-menu" onClose={() => setOpen(false)}>
+        <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={220} className="header-menu mt-1.5 [&.menu]:z-30 [&.menu]:max-w-[calc(100vw_-_24px)] [&.menu]:max-h-[calc(100dvh_-_72px_-_var(--safe-top))] [&.menu]:p-1.5 [&.menu]:rounded-[var(--kit-menu-radius)] [&.menu]:bg-(color:--kit-glass) [&.menu]:shadow-kit-menu [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] [scrollbar-width:none] dark:[&.menu]:shadow-kit-menu [&_.menu-item]:gap-1.5 [&_.menu-item]:min-h-[28.57px] [&.header-menu]:[&_.menu-item]:rounded-[12px] [&_.menu-item>svg:first-child]:text-inherit [&_.menu-separator]:my-1 [&_.menu-separator]:mx-2 [&_.menu-label]:text-caption [&_.menu-label]:leading-caption [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&&.header-menu]:[&_.avatar]:text-[length:10px]" onClose={() => setOpen(false)}>
           <MenuItem icon="settings-01" onClick={() => openSettings()}>
             Settings
           </MenuItem>
@@ -142,10 +147,11 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
               close={() => setOpen(false)}
             />
           )}
-          <div className="menu-foot">
+          {/* The version, and the theme beside it. */}
+          <div className="menu-foot flex items-center justify-between gap-2 pr-1">
             <MenuLabel>{PRODUCT_NAME} {PRODUCT_VERSION}</MenuLabel>
             {/* Menu items to the arrow keys, but a choice here keeps the menu open, so the change shows under it. */}
-            <div className="theme-toggle" role="group" aria-label="Theme">
+            <div className="theme-toggle flex gap-0.5 p-0.5 rounded-full bg-muted [&>button]:grid [&>button]:place-items-center [&>button]:w-7 [&>button]:h-6 [&>button]:p-0 [&>button]:border-none [&>button]:rounded-full [&>button]:bg-transparent [&>button]:text-ink-subtle [&>button:hover]:text-ink [&>button[aria-checked='true']]:bg-popover [&&.theme-toggle]:[&>button[aria-checked='true']]:text-ink [&>button[aria-checked='true']]:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] [&>button:focus-visible]:[outline:2px_solid_var(--ring)] [&>button:focus-visible]:outline-offset-1" role="group" aria-label="Theme">
               {THEMES.map((t) => (
                 <button
                   key={t.value}
@@ -235,7 +241,7 @@ function useViewChanged() {
 function ViewPopup({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   const changed = useViewChanged();
   return (
-    <Menu label="View" anchor={anchor} align="end" width={200} className="header-menu" onClose={onClose}>
+    <Menu label="View" anchor={anchor} align="end" width={200} className="header-menu mt-1.5 [&.menu]:z-30 [&.menu]:max-w-[calc(100vw_-_24px)] [&.menu]:max-h-[calc(100dvh_-_72px_-_var(--safe-top))] [&.menu]:p-1.5 [&.menu]:rounded-[var(--kit-menu-radius)] [&.menu]:bg-(color:--kit-glass) [&.menu]:shadow-kit-menu [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] [scrollbar-width:none] dark:[&.menu]:shadow-kit-menu [&_.menu-item]:gap-1.5 [&_.menu-item]:min-h-[28.57px] [&.header-menu]:[&_.menu-item]:rounded-[12px] [&_.menu-item>svg:first-child]:text-inherit [&_.menu-separator]:my-1 [&_.menu-separator]:mx-2 [&_.menu-label]:text-caption [&_.menu-label]:leading-caption [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&&.header-menu]:[&_.avatar]:text-[length:10px]" onClose={onClose}>
       <ViewRows />
       <MenuSeparator />
       <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ sets: [], show: "grid", sort: "manual", size: "medium" })}>
@@ -285,8 +291,8 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
   return (
     <>
       <MenuLabel>Notifications</MenuLabel>
-      <div className="header-menu-notes">
-        <ul className="account-notes">
+      <div className="header-menu-notes py-0 px-2">
+        <ul className="account-notes mt-0 mx-0 mb-1.5 p-0 list-none grid gap-1.5 [&_li]:grid [&_span]:text-muted-foreground [&_span]:text-caption">
           {notes.map((n) => {
             const text = (
               <>
@@ -298,16 +304,18 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
             return (
               <li key={`${n.at}-${n.title}`}>
                 {n.path ? (
-                  <button type="button" className="account-note-open" onClick={() => open(n.path!)}>
+                  // A notice that opens its file: the whole notice is the button.
+                  <button type="button" className="account-note-open grid h-auto p-0 border-0 [background:none] text-inherit [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-start whitespace-normal cursor-pointer" onClick={() => open(n.path!)}>
                     {text}
                   </button>
                 ) : (
                   text
                 )}
                 {n.ask && (
+                  // An app's ask to push its notices, under its newest notice.
                   <button
                     type="button"
-                    className="account-note-allow"
+                    className="account-note-allow justify-self-start h-auto mt-0.5 p-0 border-0 [background:none] text-[var(--accent,inherit)] text-caption underline cursor-pointer"
                     onClick={() => {
                       close();
                       void requestPermission(n.ask!, "notifications");

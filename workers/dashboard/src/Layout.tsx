@@ -193,11 +193,20 @@ export function Layout() {
     return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
   return (
-    <div className={`shell${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
+    // The header has no ground or line of its own: its bars float over the page, Home and then the open apps' tabs at
+    // its start, New app, Search and the account at its end. Home and Developer scroll under them (.main's padding
+    // keeps their start clear), and an app's pane starts below (.app-host). The bars are 32px with 8px around them; in
+    // an app on a desktop, the active tab is 42px and runs down into the app window's frame. --header-h is the
+    // header's height, with the status bar's inset. One of the header's bars: the app kit's pill
+    // (packages/ui/src/kit/kit.css .pill, as Decks' bar has them), drawn with the kit's own tokens (--kit-*,
+    // packages/ui/src/kit/shared.css). A solid surface under one soft shadow whose first ring is its edge: no border,
+    // no glass. What's in it is 28px, 2px in, 2px apart, its icons 16px in the kit's icon ink; under the pointer a
+    // control takes the kit's hover ground, and its press ground when pressed. The bars are 6px apart (.header).
+    <div className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--header-h:calc(48px_+_var(--safe-top))] [--chrome-border:color-mix(in_srgb,var(--border)_60%,var(--bg))] [--chrome-inner-border:color-mix(in_srgb,var(--border)_50%,var(--bg))] [--chrome-shadow:0_1px_2px_rgb(0_0_0_/_0.04),0_8px_24px_rgb(0_0_0_/_0.06)] [--tab-surface:var(--bg)] [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)]${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
       {/* The shell in panels: the header and the page, and beside them the sidebar, which is the chat. */}
       <WithSidebar sidebar={sidebar}>
         {onHome && <Wallpaper />}
-        <header className="header">
+        <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto">
           {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create, Search, Home's View menu and the person, whose menu has Home's Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), Home and the open apps under one button (PhoneTabs), and View in the person's menu. */}
           {!sidebar.phone && <HistoryButtons />}
           {sidebar.phone ? (
@@ -215,7 +224,12 @@ export function Layout() {
           <NewAppMenu />
           <HeaderMenus onHome={onHome} />
         </header>
-        <main className={`main${inApp ? " in-app" : ""}`}>
+        {/* On a phone, Home pulls down to load again, drawn by Home itself (components/usePullToRefresh.ts), so it
+           works where the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces
+           anywhere. .main doesn't bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard,
+           pages/Dashboard.tsx), not every .home: an agent's session (pages/Agents.tsx) is a .home too, and a pull
+           there is its own. */}
+        <main className={`main [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pb-[var(--safe-bottom)]${inApp ? " in-app [&.in-app]:overflow-hidden [&.in-app]:[scrollbar-gutter:auto]" : ""}`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
           <ErrorBoundary
             resetOn={location.pathname}
@@ -309,13 +323,21 @@ function PhoneTabs() {
   };
   return (
     <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
-      <button type="button" className="home-tab tabs-button" aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
+      {/* A phone's Home and tabs under one button: Home's mark, or the open app's icon and name, then a chevron for the
+         menu of them. A button, where the Home tab is a link. */}
+      {/* Back and Forward (components/HistoryButtons.tsx): faint where there is no step to take. Alto's mark and name
+         (src/components/HomeTab.tsx): the link to Home. Filled on Home, as the tab that is shown. */}
+      <button type="button" className="home-tab h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] [--icon:20px] flex-none flex items-center gap-1.5 py-0 pr-2.5 pl-1 text-foreground no-underline outline-none [-webkit-touch-callout:none] select-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center [&_.icon-tile]:rounded-xs tabs-button max-w-[44vw] border-none bg-transparent [font-family:inherit] [font-style:inherit] leading-[inherit] text-ui font-book [&>svg]:flex-none [&>svg]:text-(color:--bar-icon) max-desk:w-auto max-desk:py-0 max-desk:pr-1.5 max-desk:pl-1" aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
         {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AltoFace size={20} />}
-        {active && <span className="app-tab-name">{name}</span>}
+        {active && <span className="app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger">{name}</span>}
         <Icon name="arrow-down-01" size={14} />
       </button>
       {anchor && (
-        <Menu label="Open apps" anchor={anchor} width={220} className="header-menu" onClose={() => setAnchor(null)}>
+        // The person's menu, as aiellie.apps' Apps has it (packages/ui/src/kit/kit.css .menu, apps/apps/src/me.tsx):
+        // the kit's glass over the page (--kit-*, packages/ui/src/kit/shared.css), its rows a line each with an icon
+        // or a face before the words. Over the shell's dark menu shadow (.menu, further down): the kit's, which is
+        // dark there too.
+        <Menu label="Open apps" anchor={anchor} width={220} className="header-menu mt-1.5 [&.menu]:z-30 [&.menu]:max-w-[calc(100vw_-_24px)] [&.menu]:max-h-[calc(100dvh_-_72px_-_var(--safe-top))] [&.menu]:p-1.5 [&.menu]:rounded-[var(--kit-menu-radius)] [&.menu]:bg-(color:--kit-glass) [&.menu]:shadow-kit-menu [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] [scrollbar-width:none] dark:[&.menu]:shadow-kit-menu [&_.menu-item]:gap-1.5 [&_.menu-item]:min-h-[28.57px] [&.header-menu]:[&_.menu-item]:rounded-[12px] [&_.menu-item>svg:first-child]:text-inherit [&_.menu-separator]:my-1 [&_.menu-separator]:mx-2 [&_.menu-label]:text-caption [&_.menu-label]:leading-caption [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&&.header-menu]:[&_.avatar]:text-[length:10px]" onClose={() => setAnchor(null)}>
           <MenuItem media={<AltoFace size={20} />} checked={!active} onClick={() => navigate("/")}>
             Home
           </MenuItem>
@@ -367,8 +389,10 @@ function AppTabs() {
     onReorder: reorderTabs,
   });
   return (
+    // Open apps: the bar after Home's, as wide as its tabs up to the room there is. Then it scrolls sideways, and its
+    // round ends cut the tabs that scroll off.
     <ul
-      className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none app-tabs"
+      className="float-bar h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none app-tabs flex-initial min-w-0 m-0 list-none overflow-x-auto [overscroll-behavior-x:contain] [scroll-padding:0_1px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&[hidden]]:hidden desk:[.shell.in-app_&]:self-end desk:[.shell.in-app_&]:h-10.5 desk:[.shell.in-app_&]:-mb-0.5 desk:[.shell.in-app_&]:py-0 desk:[.shell.in-app_&]:px-3.5 desk:[.shell.in-app_&]:-mx-3.5 desk:[.shell.in-app_&]:items-start desk:[.shell.in-app_&]:gap-1 desk:[.shell.in-app_&]:border-none desk:[.shell.in-app_&]:rounded-none desk:[.shell.in-app_&]:bg-transparent desk:[.shell.in-app_&]:[-webkit-backdrop-filter:none] desk:[.shell.in-app_&]:[backdrop-filter:none] desk:[.shell.in-app_&]:shadow-none desk:[.shell.in-app_&]:[scroll-padding:0_14px]"
       ref={reorder.gridRef}
       role="tablist"
       aria-label="Open apps"
@@ -405,9 +429,13 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
     }
   };
   return (
+    // Back and Forward (components/HistoryButtons.tsx): faint where there is no step to take. Lifted, with a ring for
+    // an edge, which is all the strip's clip has room for. A tab is quiet until it is the one shown, which is filled.
+    // It is as wide as its icon and name, up to 180px. Tabs keep their width, and a full strip scrolls. A tab at its
+    // narrowest keeps as much of its name as one without the tag.
     <li
       ref={ref}
-      className={`app-tab${active ? " active" : ""}${info?.error ? " has-error" : ""}`}
+      className={`app-tab h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] relative [-webkit-touch-callout:none] select-none [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [--icon:16px] flex-none max-w-45 inline-flex items-center text-ink-secondary [&_.icon-tile]:rounded-xs [&:has(.dev-tag)]:min-w-31 [&&.app-tab]:[&:has(.app-tab-tools)]:min-w-30 [&:hover_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 [&:hover_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto${active ? " active" : ""}${info?.error ? " has-error" : ""}`}
       role="tab"
       aria-selected={active}
       data-id={id}
@@ -433,7 +461,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
     >
       <NavLink
         to={`/apps/${id}`}
-        className="app-tab-link"
+        className="app-tab-link flex-1 min-w-0 h-full flex items-center gap-2 py-0 px-2.5 text-inherit text-body leading-body no-underline rounded-full outline-none focus-visible:[box-shadow:inset_0_0_0_2px_var(--muted)] [.app-tab:hover_&]:[mask-image:linear-gradient(to_left,transparent_24px,#000_40px)] [.app-tab:has(.app-tab-tools):hover_&]:[mask-image:linear-gradient(to_left,transparent_46px,#000_62px)] [&&.app-tab-link]:[.app-tab:has(.app-tab-close:focus-visible)_&]:[mask-image:linear-gradient(to_left,transparent_24px,#000_40px)]"
         draggable={false}
         onDragStart={(e) => e.preventDefault()}
         onClick={(e) => {
@@ -456,12 +484,15 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         onAuxClick={(e) => e.button === 1 && close(e)}
       >
         <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />
-        <span className="app-tab-name">{name}</span>
-        {info?.dev && <span className="dev-tag">dev</span>}
+        <span className="app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger">{name}</span>
+        {info?.dev && <span className="dev-tag flex-none h-4 py-0 px-1.5 rounded-full bg-accent-soft text-caption leading-[16px] font-book text-accent-ink select-none">dev</span>}
       </NavLink>
       <TabTools id={id} name={name} />
+      {/* Over the end of the tab, so it takes no room of its own: it shows while the tab is hovered or it is focused
+         from the keyboard, and the name fades out under it. A touch screen has no hover: there the tab that is shown
+         has it. A little more to hit than it shows. */}
       <button
-        className="app-tab-close"
+        className="app-tab-close absolute top-1 right-1 w-5 h-5 opacity-0 pointer-events-none p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent text-muted-foreground text-[length:15px] leading-none font-normal [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1),color_150ms_cubic-bezier(0.215,0.61,0.355,1),opacity_150ms_cubic-bezier(0.215,0.61,0.355,1)] after:content-[''] after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:[translate:-50%_-50%] hover:bg-hover hover:text-ink"
         aria-label={`Close ${name}`}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={close}
@@ -482,7 +513,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
 function TabFlare({ side }: { side: "left" | "right" }) {
   return (
     <svg
-      className={`app-tab-flare app-tab-flare-${side}`}
+      className={`app-tab-flare hidden desk:[.shell.in-app_.app-tabs.reordering>.app-tab.is-dragging_&]:hidden desk:[.shell.in-app_.app-tab.is-settling_&]:hidden ${side === "left" ? "app-tab-flare-left" : "app-tab-flare-right"}`}
       width="14"
       height="14"
       viewBox="0 0 14 14"

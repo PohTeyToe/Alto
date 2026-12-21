@@ -1,6 +1,6 @@
 // The design system's GooeyPlus, as the shell draws it: a plus that splits into its actions like droplets, joined by a
 // liquid neck while they are close: two to four of them, in a row, each with its name in a tooltip. A pick, a press
-// elsewhere or Escape puts them away. Its look and motion are the design system's, in styles.css (.goo). The account
+// elsewhere or Escape puts them away. Its look and motion are the design system's. The account
 // menu's Help (components/Help.tsx) is one with no plus of its own: the menu's item opens it, and its actions drop down
 // from under the account's bar. With no plus to go back to, Escape and a pick hand the keyboard back to the opener
 // (`onClose(true)`: the account's button); a press elsewhere leaves it where that press put it.

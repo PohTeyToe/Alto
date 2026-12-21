@@ -61,7 +61,7 @@ function PanelToggle({ side, close = false }: { side: Side; close?: boolean }) {
       label={label}
       tip={label}
       shortcut={`mod+${key}`}
-      className="panel-toggle"
+      className="panel-toggle [button&.icon-button]:w-7 [button&.icon-button]:h-7 data-filled:bg-accent data-filled:text-foreground"
       aria-pressed={close ? undefined : open}
       data-filled={open && !close && fill ? "" : undefined}
       onClick={() => toggle(side)}
@@ -73,17 +73,18 @@ function PanelToggle({ side, close = false }: { side: Side; close?: boolean }) {
 
 export function PanelHeader({ title, start, end }: { title: ReactNode; start?: ReactNode; end?: ReactNode }) {
   return (
-    <header className="panel-header">
+    // Over the panel's body; and what's in it can go by the header's own width.
+    <header className="panel-header relative z-1 flex-none h-10 flex items-center gap-2 py-0 px-2 text-body leading-body text-foreground [container-type:inline-size]">
       {start}
-      <div className="panel-header-title">{typeof title === "string" ? title && <span className="panel-title">{title}</span> : title}</div>
-      {end ? <div className="panel-header-end">{end}</div> : null}
+      <div className="panel-header-title flex-1 min-w-0 flex items-center gap-1">{typeof title === "string" ? title && <span className="panel-title">{title}</span> : title}</div>
+      {end ? <div className="panel-header-end flex-none flex items-center gap-1">{end}</div> : null}
     </header>
   );
 }
 
 export function PanelBody({ scroll = true, children }: { scroll?: boolean; children?: ReactNode }) {
   return (
-    <div className="panel-body" data-scroll={scroll ? "" : undefined}>
+    <div className="panel-body flex flex-col flex-1 min-h-0 overflow-hidden data-scroll:overflow-auto data-scroll:[scrollbar-width:thin]" data-scroll={scroll ? "" : undefined}>
       {children}
     </div>
   );
@@ -119,10 +120,11 @@ function CollapsiblePanel({ id, side, size, open, children }: {
     elementRef.current?.toggleAttribute("inert", !open);
   }, [open]);
 
-  const handle = <Separator disabled={!open} className={open ? "panel-handle" : "panel-handle panel-handle-off"} />;
+  const handle = <Separator disabled={!open} className={open ? "panel-handle relative z-2 flex-none flex items-center justify-center w-px bg-border outline-none after:content-[''] after:absolute after:inset-y-0 after:-inset-x-1 [&.panel-handle]:before:content-[''] before:flex-none before:w-1 before:h-6 before:rounded-sm before:bg-border before:opacity-0 before:[transition:opacity_100ms_ease-in-out] [&:is([data-separator='hover'],_[data-separator='active'],_[data-separator='focus'],_:focus-visible)::before]:opacity-100 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:[&::after]:-inset-y-1 aria-[orientation=horizontal]:[&::after]:inset-x-0 aria-[orientation=horizontal]:[&::before]:w-6 aria-[orientation=horizontal]:[&::before]:h-1" : "panel-handle relative z-2 flex-none flex items-center justify-center bg-border outline-none after:content-[''] after:absolute after:inset-y-0 after:-inset-x-1 [&.panel-handle]:before:content-[''] before:flex-none before:w-1 before:h-6 before:rounded-sm before:bg-border before:opacity-0 before:[transition:opacity_100ms_ease-in-out] [&:is([data-separator='hover'],_[data-separator='active'],_[data-separator='focus'],_:focus-visible)::before]:opacity-100 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:[&::after]:-inset-y-1 aria-[orientation=horizontal]:[&::after]:inset-x-0 aria-[orientation=horizontal]:[&::before]:w-6 aria-[orientation=horizontal]:[&::before]:h-1 panel-handle-off w-0 invisible pointer-events-none aria-[orientation=horizontal]:h-0"} />;
 
   // `defaultSize` and `minSize` are only read on mount, so they have to agree with the first render.
   const panel = (
+    // Positioned, so a closed panel also clips what's absolute inside it.
     <Panel
       id={id}
       panelRef={panelRef}
@@ -133,11 +135,11 @@ function CollapsiblePanel({ id, side, size, open, children }: {
       minSize={open ? minSize : 0}
       maxSize={maxSize}
       groupResizeBehavior="preserve-pixel-size"
-      className="panel"
+      className="panel flex flex-col relative h-full bg-background"
       style={{ overflow: "hidden" }}
     >
       {/* No narrower than the panel's smallest, so what's in it holds its shape while the panel closes over it. */}
-      <div className="panel-fill" style={side === "bottom" ? { minHeight: minSize } : { minWidth: minSize }}>
+      <div className="panel-fill flex flex-col flex-1 min-h-0" style={side === "bottom" ? { minHeight: minSize } : { minWidth: minSize }}>
         {children}
       </div>
     </Panel>
@@ -185,9 +187,10 @@ export function PanelSheet({ side, label, header, close, open, onClose, children
   }, [open]);
 
   return (
+    // A side panel on a phone: a sheet that slides in from its edge, over a scrim.
     <dialog
       ref={dialog}
-      className={`panel-sheet panel-sheet-${side}`}
+      className={`panel-sheet fixed top-0 right-auto bottom-0 left-0 w-[min(18rem,100vw_-_48px)] h-full max-w-none max-h-none m-0 pt-[var(--safe-top)] px-0 pb-[var(--safe-bottom)] border-0 bg-background text-foreground flex-col [transform:translateX(-100%)] [transition:transform_200ms_cubic-bezier(0.4,0,0.2,1),overlay_200ms_allow-discrete,display_200ms_allow-discrete] open:flex open:[transform:none] backdrop:bg-scrim backdrop:opacity-0 backdrop:[transition:opacity_200ms_ease-in-out,overlay_200ms_allow-discrete,display_200ms_allow-discrete] open:backdrop:opacity-100 starting:open:[transform:translateX(-100%)] starting:open:backdrop:opacity-0 motion-reduce:[transition:none]! [&.panel-sheet]:motion-reduce:backdrop:[transition:none]! ${side === "right" ? "panel-sheet-right [&.panel-sheet-right]:top-0 [&.panel-sheet-right]:right-0 [&.panel-sheet-right]:bottom-0 [&.panel-sheet-right]:left-auto [&.panel-sheet-right]:w-[min(26rem,100vw_-_48px)] [&.panel-sheet-right]:[transform:translateX(100%)] [&.panel-sheet-right]:starting:open:[transform:translateX(100%)]" : "panel-sheet-left"}`}
       aria-label={label}
       onClose={onClose}
       onClick={(e) => {
@@ -275,14 +278,14 @@ export function Split({ id, side, at = "left", size, open, onOpenChange, childre
   return (
     <Group
       {...snap}
-      className="panels-split"
+      className="panels-split [.shell>&]:flex-1 [.shell>&]:min-h-0 [&[data-animating]>*]:[transition:flex-grow_200ms_cubic-bezier(0.4,0,0.2,1)] [&:has([data-separator='active'])_iframe]:pointer-events-none motion-reduce:[&[data-animating]>*]:[transition:none]!"
       data-animating={animating || undefined}
       onLayoutChanged={(layout, { isUserInteraction }) => {
         if (isUserInteraction) onOpenChange((layout[`${id}-side`] ?? 0) > 0);
       }}
     >
       {at === "left" && pane}
-      <Panel id={`${id}-main`} className="panel" style={{ overflow: "hidden" }}>
+      <Panel id={`${id}-main`} className="panel flex flex-col relative h-full bg-background" style={{ overflow: "hidden" }}>
         {children}
       </Panel>
       {at === "right" && pane}
@@ -384,9 +387,10 @@ export function Panels({ left, right, bottom, headers = {}, names, sizes, defaul
 
   return (
     <PanelsContext.Provider value={value}>
+      {/* Panels: a main area with up to three panels that open and close, split by hairlines. */}
       <Group
         {...rowSnap}
-        className="panels"
+        className="panels flex-1 min-w-0 min-h-0 bg-background [&[data-animating]>*]:[transition:flex-grow_200ms_cubic-bezier(0.4,0,0.2,1)] [&:has([data-separator='active'])_iframe]:pointer-events-none motion-reduce:[&[data-animating]>*]:[transition:none]!"
         data-animating={animating || undefined}
         onLayoutChanged={syncFrom(isMobile ? [] : ["left", "right"])}
       >
@@ -401,11 +405,11 @@ export function Panels({ left, right, bottom, headers = {}, names, sizes, defaul
           <Group
             {...columnSnap}
             orientation="vertical"
-            className="panels-column"
+            className="panels-column [&[data-animating]>*]:[transition:flex-grow_200ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[&[data-animating]>*]:[transition:none]!"
             data-animating={animating || undefined}
             onLayoutChanged={syncFrom(["bottom"])}
           >
-            <Panel id="panel-main" className="panel" style={{ overflow: "hidden" }}>
+            <Panel id="panel-main" className="panel flex flex-col relative h-full bg-background" style={{ overflow: "hidden" }}>
               <PanelHeader
                 title={headers.main}
                 start={has.left && !leftOpen ? <PanelToggle side="left" /> : null}

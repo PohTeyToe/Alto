@@ -146,7 +146,7 @@ export function DropToInstall() {
   return (
     <>
       {dragging && (
-        <div className="drop-overlay" aria-hidden>
+        <div className="drop-overlay fixed inset-0 z-30 grid place-items-center p-3 bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] [backdrop-filter:blur(6px)] pointer-events-none [&_span]:grid [&_span]:place-items-center [&_span]:w-full [&_span]:h-full [&_span]:[border:1.5px_dashed_var(--muted)] [&_span]:rounded-lg [&_span]:text-foreground [&_span]:text-[length:15px] [&_span]:font-book" aria-hidden>
           <span>Drop to install</span>
         </div>
       )}

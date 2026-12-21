@@ -55,23 +55,25 @@ export function Invited({ account, onAccepted }: { account: unknown; onAccepted:
   };
 
   return (
-    <section className="home-invited" aria-labelledby="home-invited-title">
+    // Home's Invited: shares waiting on the person's answer, above their apps and files.
+    <section className="home-invited my-6 mx-0 [&_h3]:mt-0 [&_h3]:mx-0 [&_h3]:mb-2 [&_h3]:text-ui [&_h3]:font-book [&_h3]:text-muted-foreground" aria-labelledby="home-invited-title">
       <h3 id="home-invited-title">Invited</h3>
-      <ul className="files" aria-label="Invited">
+      <ul className="files list-none m-0 p-0" aria-label="Invited">
         {list.map((i) => {
           const key = keyOf(i);
           const title = i.title ?? "A file";
           return (
-            <li key={key} className="file-row" data-invite={key}>
-              <span className="file-row-open">
-                <span className="file-row-text">
-                  <span className="file-row-title">{title}</span>
-                  <span className="file-row-meta">
+            // A row's error wraps under it.
+            <li key={key} className="file-row flex items-center gap-1 rounded-sm hover:bg-subtle flex-wrap [-webkit-touch-callout:none] select-none" data-invite={key}>
+              <span className="file-row-open cursor-default focus-visible:[box-shadow:0_0_0_2px_var(--muted)] [&_.icon-tile]:rounded-[24%] [&_.icon-tile.monogram]:text-body">
+                <span className="file-row-text min-w-0 grid">
+                  <span className="file-row-title overflow-hidden text-ellipsis whitespace-nowrap text-ui font-normal">{title}</span>
+                  <span className="file-row-meta overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">
                     {i.byHandle ? `@${i.byHandle}` : "Someone"} invited you as {AS[i.role]}
                   </span>
                 </span>
               </span>
-              <span className="home-invited-actions">
+              <span className="home-invited-actions flex gap-1.5 pr-2">
                 <button type="button" disabled={!armed || busy === key} onClick={() => armed && void answer(i, true)} aria-label={`Accept ${title}`}>
                   Accept
                 </button>

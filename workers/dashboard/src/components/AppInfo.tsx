@@ -94,11 +94,16 @@ export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSumma
     ...(onFork ? [[`Fork ${app.name} into an app of your own`, onFork] as [string, () => void]] : []),
   ];
   return (
-    <Dialog className="new-app app-info" dismissOnBackdrop onClose={onClose} aria-labelledby={title}>
-      <div className="new-app-scroll">
-        <IconButton icon="cancel-01" label="Close" className="new-app-close" onClick={onClose} />
+    // * New app (components/StartDialog.tsx), as aiellie.apps' Apps draws it (apps/apps/src/start.css): 800 by 560,
+    // gray like * glass, its tiles and cards a shade apart from it. A phone gets it as a sheet from the bottom, two
+    // cards a row.
+    <Dialog className="new-app [--start-ground:#e9e7e8] [--start-edge:#ebebeb] [--start-tile:#0000000b] [--start-tile-2:#00000014] [--start-tile-3:#0000001f] [--start-card:#f3f3f3] [--start-card-edge:#0000000c] [--start-close:#7f7d7e] [&.dialog]:w-[min(800px,100vw_-_32px)] h-[min(560px,var(--vv-height,100dvh)_-_32px)] [&.dialog]:max-h-none m-auto [&.dialog]:p-0 overflow-hidden [&.dialog]:bg-(color:--start-ground) [&.dialog]:[box-shadow:inset_0_0_0_1px_var(--start-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] dark:[&.dialog]:[--start-ground:#2b2b2c] dark:[&.dialog]:[--start-edge:#ffffff14] dark:[&.dialog]:[--start-tile:#ffffff12] dark:[&.dialog]:[--start-tile-2:#ffffff1c] dark:[&.dialog]:[--start-tile-3:#ffffff29] dark:[&.dialog]:[--start-card:#353536] dark:[&.dialog]:[--start-card-edge:#ffffff0f] dark:[&.dialog]:[--start-close:#9c9c9c] [&.dialog::backdrop]:bg-[#0000004d] max-xs:top-auto max-xs:right-0 max-xs:bottom-0 max-xs:left-0 [&.new-app.new-app]:max-xs:w-full max-xs:h-[calc(var(--vv-height,100dvh)_-_44px)] max-xs:m-0 max-xs:rounded-[20px_20px_0_0] max-xs:open:[animation:new-app-sheet-in_320ms_cubic-bezier(0.22,1,0.36,1)_backwards] app-info [&_small]:block [&_small]:text-muted-foreground [&_small]:text-[length:12.5px] [&_small]:leading-[17px] [&_button.ghost]:flex-none [&_button.ghost]:min-h-7 [&_button.ghost]:py-1 [&_button.ghost]:px-3 [&_button.ghost]:rounded-[999px] [&_button.ghost]:bg-(color:--start-tile) [&_button.ghost]:text-ink [&_button.ghost]:text-[length:13px] [&_button.ghost]:leading-[18px] [&_button.ghost]:whitespace-nowrap [&_button.ghost]:[transition:background-color_80ms_ease-out] [&_button.ghost:is(:hover,_:focus-visible):not(:disabled)]:bg-(color:--start-tile-2) [&_button.ghost:disabled]:text-ink-subtle" dismissOnBackdrop onClose={onClose} aria-labelledby={title}>
+      <div className="new-app-scroll [&_button]:h-auto [&_button]:p-0 [&_button]:border-0 [&_button]:rounded-none [&_button]:[background:none] [&_button]:text-inherit [&_button]:[font-family:inherit] [&_button]:text-[length:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] h-full pt-0 px-4 pb-6 [overflow:hidden_auto] [overscroll-behavior:contain] [scroll-padding:64px_0_24px] [scrollbar-color:var(--start-tile-2)_transparent] [scrollbar-width:thin] [container-type:inline-size] max-xs:pb-[calc(24px_+_env(safe-area-inset-bottom))]">
+        <IconButton icon="cancel-01" label="Close" className="new-app-close [.new-app_&]:sticky z-2 top-3.5 float-right [.new-app_&]:w-8 [.new-app_&]:h-8 mt-3.5 -mr-0.5 -mb-10.5 ml-0 [.new-app_&]:rounded-[50%] [.new-app_&]:text-(color:--start-close) [.new-app_&:is(:hover,_:focus-visible)]:bg-(color:--start-tile) [&&.new-app-close]:[.new-app_&:active]:bg-(color:--start-tile-3)" onClick={onClose} />
         {/* The app: its icon, its name and who it is by; and the one main button. */}
-        <header className="app-head">
+        {/* * App info, as aiellie.apps' Apps draws an app's dialog (apps/apps/src/files.tsx, info.tsx, * app.css): New
+           app's dialog above, with the app at its head, then one page of what is known of it. */}
+        <header className="app-head [--icon:56px] flex items-center gap-3.5 pt-5.5 pr-11 pb-3.5 pl-0 [&>div]:flex-1 [&>div]:min-w-0 [&_h2]:m-0 [&_h2]:text-[length:20px] [&_h2]:font-medium [&_h2]:leading-[26px] [&&.app-head]:[&_p]:m-0 [&_p]:overflow-hidden [&_p]:text-muted-foreground [&_p]:text-ellipsis [&_p]:whitespace-nowrap">
           <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
           <div>
             <h2 id={title}>{app.name}</h2>
@@ -106,22 +111,26 @@ export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSumma
             {/* A fork's credit comes from its own manifest, so never give it a check mark. */}
             {heritage && <p data-heritage>{heritage}</p>}
           </div>
-          <button type="button" className="app-head-open" onClick={onOpen}>
+          <button type="button" className="app-head-open [.app-head_&]:flex-none [.app-head_&]:h-8 [.app-head_&]:py-0 [.app-head_&]:px-3.5 [.app-head_&]:rounded-[999px] [.app-head_&]:bg-solid [.app-head_&]:text-background [.app-head_&]:whitespace-nowrap [.app-head_&]:[transition:opacity_80ms_ease-out] [&:is(:hover,_:focus-visible)]:opacity-88" onClick={onOpen}>
             Open
           </button>
         </header>
         {app.problem && (
-          <p className="about-problem" role="alert">
+          // What went wrong, as the kit's Notice says a problem: dark red words on the lightest red.
+          <p className="about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0" role="alert">
             {app.problem}
           </p>
         )}
-        <div className="about">
-          <div className="about-start">
+        {/* * The app's page: what it is; a card lit by the app's own icon behind it, with everything that can be done
+           with the * app on it, a row each; then each part under its own heading, the files first, and what is known
+           of it a fact a * line, the name of each at the left. */}
+        <div className="about grid gap-7 pt-1 px-1 pb-2 [&_p]:m-0 [&>section]:grid [&&.about]:[&_h4]:flex [&_h4]:items-center [&&.about]:[&_h4]:m-0 [&_h4]:pb-2.5 [&_h4]:[box-shadow:inset_0_-1px_var(--start-tile-2)] [&_h4]:text-[length:15px] [&_h4]:font-medium [&_h4]:leading-[20px] [&.about]:[&_h4>span]:ml-2 [&_h4>span]:text-ink-subtle [&_h4>span]:font-normal [&.about]:[&_h4>:is(small,_.about-pick)]:ml-auto [&_h4>:is(small,_.about-pick)]:text-[length:13px] [&_h4>:is(small,_.about-pick)]:font-normal [&_h4>button:not(.about-pick)]:grid [&_h4>button:not(.about-pick)]:place-items-center [&_h4>button:not(.about-pick)]:w-7 [&_h4>button:not(.about-pick)]:h-7 [&.about]:[&_h4>button:not(.about-pick)]:-my-1 [&.about]:[&_h4>button:not(.about-pick)]:-mr-1 [&.about]:[&_h4>button:not(.about-pick)]:ml-auto [&_h4>button:not(.about-pick)]:rounded-[50%] [&_h4>button:not(.about-pick)]:text-muted-foreground [&_h4>button:not(.about-pick)]:[transition:background-color_80ms_ease-out] [&_h4>button:not(.about-pick):is(:hover,_:focus-visible)]:bg-(color:--start-tile) motion-safe:[&_h4>button:not(.about-pick)[aria-busy='true']_svg]:[animation:update-check_900ms_linear_infinite] [&&.about.about]:[&_ul]:m-0 [&&.about]:[&_ul]:p-0 [&_ul]:list-none [&&.about]:[&_code]:[font:12.5px/18px_var(--font-mono)]">
+          <div className="about-start grid gap-3.5">
             {/* Its own words, where it has any beyond its name. */}
-            {app.description && app.description !== app.name && <p className="about-says">{app.description}</p>}
+            {app.description && app.description !== app.name && <p className="about-says text-pretty">{app.description}</p>}
             {/* What can be done with it, on a card lit by the app's own icon behind it. */}
-            <div className="about-hero">
-              {app.icon && <img className="about-glow" src={app.icon} alt="" aria-hidden draggable={false} />}
+            <div className="about-hero [--icon:20px] relative isolate grid gap-2 py-7 px-[clamp(14px,12%,96px)] overflow-hidden rounded-[20px] bg-(color:--start-tile) [&>button]:flex [&>button]:items-center [&>button]:gap-2.5 [&>button]:min-h-11.5 [&>button]:py-2 [&>button]:pr-[9px] [&>button]:pl-3.5 [&>button]:rounded-[14px] [&>button]:bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] [&>button]:text-start [&>button]:[transition:background-color_80ms_ease-out] [&>button:is(:hover,_:focus-visible)]:bg-background [&>button>span:not(.icon-tile)]:flex-1 [&>button>span:not(.icon-tile)]:min-w-0 [&>button>i]:grid [&>button>i]:flex-none [&>button>i]:place-items-center [&>button>i]:w-7 [&>button>i]:h-7 [&>button>i]:rounded-[50%] [&>button>i]:bg-(color:--start-tile-2) [&>button>i]:text-muted-foreground">
+              {app.icon && <img className="about-glow absolute -z-1 -inset-y-[40%] -inset-x-[10%] w-[120%] h-[180%] object-cover [filter:blur(56px)_saturate(1.5)] opacity-50 pointer-events-none" src={app.icon} alt="" aria-hidden draggable={false} />}
               {does.map(([text, run]) => (
                 <button key={text} type="button" onClick={run}>
                   {icon}
@@ -139,7 +148,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSumma
           <Permissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
           {takesUpdates(app) && <Updates app={app} />}
           {installed?.serves && <Tools app={app} full={installed.full} files={files.files} />}
-          <p className="about-note">
+          <p className="about-note text-ink-subtle text-[length:12.5px] leading-[18px] text-pretty">
             {app.name} runs in its own sandbox, apart from the other apps and from Alto, and asks the first time it needs something of Alto.
             {publisher.unsigned && " It has no publisher signature: Alto signed it on this device so it can run there."}
           </p>
@@ -156,7 +165,7 @@ function Pick<T extends string>({ label, value, choices, disabled, onPick }: { l
   const now = choices.find((c) => c.value === value)?.label ?? value;
   return (
     <>
-      <button ref={trigger} type="button" className="about-pick" aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${now}`} disabled={disabled} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className="about-pick [.about_&]:inline-flex [.about_&]:items-center [.about_&]:gap-1.5 [.about_&]:max-w-full [.about_&]:h-7 [.about_&]:py-0 [.about_&]:pr-2 [.about_&]:pl-3 [.about_&]:rounded-[999px] [.about_&]:bg-(color:--start-tile) [.about_&]:[transition:background-color_80ms_ease-out] [.about_&>span]:overflow-hidden [.about_&>span]:text-ellipsis [.about_&>span]:whitespace-nowrap [.about_&>svg]:flex-none [.about_&>svg]:text-muted-foreground [.about_&:is(:hover,_:focus-visible,_[aria-expanded='true']):not(:disabled)]:bg-(color:--start-tile-2)" aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${now}`} disabled={disabled} onClick={() => setOpen(!open)}>
         <span>{now}</span>
         <Icon name="arrow-down-01" size={14} />
       </button>
@@ -222,20 +231,20 @@ function Held({ app, files: all, onOpen, keeps }: { app: AppSummary; keeps: bool
         Files <span>{files.length}</span>
       </h4>
       {problem && (
-        <p className="about-problem" role="alert">
+        <p className="about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0" role="alert">
           {problem}
         </p>
       )}
       {files.length === 0 ? (
-        keeps && <p className="about-row">No files yet. New file starts one.</p>
+        keeps && <p className="about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2">No files yet. New file starts one.</p>
       ) : (
-        <ul className="new-app-cards" aria-label={`${app.name} files`}>
+        <ul className="new-app-cards grid grid-cols-[repeat(3,1fr)] gap-[24px_16px] m-0 pt-3 px-0 pb-0 list-none [&_button]:w-full [&_button]:text-inherit [&_button]:leading-[20px] [&_button]:text-center [&_button:disabled:not([aria-busy])]:opacity-50 [&.new-app-cards]:@max-[640px]:grid-cols-[repeat(2,1fr)] @max-[640px]:gap-[20px_12px] [&.new-app-cards]:[.app-info_&]:grid-cols-[repeat(4,1fr)] [.app-info_&]:gap-[20px_12px] [.app-info_&]:pt-3.5 [&.new-app-cards.new-app-cards]:@max-[640px]:[.app-info_&]:grid-cols-[repeat(3,1fr)] [&&.new-app-cards.new-app-cards.new-app-cards]:@max-[430px]:[.app-info_&]:grid-cols-[repeat(2,1fr)] [.app-info_&>li]:relative" aria-label={`${app.name} files`}>
           {files.map((f) => {
             const on = takes(f);
             return (
               <li key={f.key} data-host={f.host}>
                 <button type="button" onClick={() => onOpen(f)}>
-                  <span className="new-app-card" aria-hidden>
+                  <span className="new-app-card [--icon:72px] grid place-items-center aspect-[7/5] mb-3 border border-(color:--start-card-edge) rounded-[10px] [background:var(--start-card)_padding-box] [transition:background-color_80ms_ease-out] [.new-app-cards_button:is(:hover,_:active):not(:disabled)>&]:bg-(color:--start-tile-2) [.new-app-cards_button[aria-busy]>&]:bg-(color:--start-tile-2) [&.new-app-card]:[.new-app-cards_button:focus-visible>&]:bg-(color:--start-tile-3) @max-[430px]:[--icon:56px] [.app-info_&]:[--icon:56px] [.app-info_&]:mb-2.5" aria-hidden>
                     <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
                   </span>
                   {f.title}
@@ -260,7 +269,7 @@ function FileMore({ file, items }: { file: HomeFile; items: { label: string; run
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button ref={trigger} type="button" className="app-info-more" aria-label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className="app-info-more [.app-info_&]:absolute [.app-info_&]:top-1.5 [.app-info_&]:right-1.5 [.app-info_&]:grid [.app-info_&]:place-items-center [.app-info_&]:w-7 [.app-info_&]:h-7 [.app-info_&]:rounded-[50%] [.app-info_&]:text-muted-foreground [.app-info_&]:[transition:background-color_80ms_ease-out] [.app-info_&:is(:hover,_:focus-visible,_[aria-expanded='true'])]:bg-(color:--start-tile-2) [.app-info_.new-app-cards>li:not(:hover)>&:not(:focus-visible,_[aria-expanded='true'])]:opacity-0" aria-label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="more-horizontal" />
       </button>
       {open && (
@@ -311,14 +320,17 @@ function Sandbox({ app }: { app: InstalledApp }) {
   return (
     <section ref={part}>
       <h4>Sandbox</h4>
-      <Tabs label="Sandbox" className="about-sides" items={sides.map((value) => ({ value, label: SIDES[value] }))} value={side} onChange={setSide}>
+      {/* * An app's sandbox, after aiellie.apps' Sandbox tab: its sides, Preview and Code, then the one * that shows,
+         the app in a frame or the tree of its files beside the one open, a page's shape in its place until it * is
+         there; and under it a line that says what it is. */}
+      <Tabs label="Sandbox" className="about-sides pt-3 [&_[role='tab']]:h-7.5 [&_[role='tab']]:py-0 [&_[role='tab']]:px-3.5" items={sides.map((value) => ({ value, label: SIDES[value] }))} value={side} onChange={setSide}>
         {side === "preview" ? (
           <Try app={app} seen={seen} />
         ) : (
           seen && (
             <>
               {/* Developer's view of an app's code (DevWorkspace.tsx AppCode), to read; it comes the first time it is asked for. As Developer's page holds it (.dev), where its styles are. */}
-              <div className="about-sandbox about-code">
+              <div className="about-sandbox h-98 mt-2.5 overflow-hidden rounded-[12px] bg-background [box-shadow:0_0_0_1px_var(--start-tile-2)] [&[hidden]]:hidden [&>.reveal]:h-full [&_.reveal>*]:min-h-0 [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none [&_iframe]:bg-transparent [&_iframe]:[color-scheme:light_dark] [&+small]:mt-2.5 about-code [&&.about-code]:[&_.reveal-content]:flex">
                 <div className="dev">
                   <SkeletonReveal loading={read !== build} skeleton={<PageSkeleton />}>
                     <Suspense fallback={null}>
@@ -373,11 +385,11 @@ function Try({ app, seen }: { app: InstalledApp; seen: boolean }) {
   return (
     <>
       {problem && (
-        <p className="about-problem" role="alert">
+        <p className="about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0" role="alert">
           {problem}
         </p>
       )}
-      <div className="about-sandbox" hidden={!!problem}>
+      <div className="about-sandbox h-98 mt-2.5 overflow-hidden rounded-[12px] bg-background [box-shadow:0_0_0_1px_var(--start-tile-2)] [&[hidden]]:hidden [&>.reveal]:h-full [&_.reveal>*]:min-h-0 [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none [&_iframe]:bg-transparent [&_iframe]:[color-scheme:light_dark] [&+small]:mt-2.5" hidden={!!problem}>
         <SkeletonReveal loading={!loaded} skeleton={<PageSkeleton />}>
           {/* The app's page never learns this page's address from its referrer (AUI-856). */}
           <iframe ref={frame} referrerPolicy="no-referrer" title={`${app.name}, in a sandbox`} />
@@ -400,7 +412,7 @@ function About({ app }: { app: AppSummary }) {
   return (
     <section>
       <h4>Information</h4>
-      <dl className="about-facts">
+      <dl className="about-facts grid grid-cols-[148px_minmax(0,1fr)] items-center gap-[4px_16px] m-0 pt-2.5 [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:gap-1 [&_dd]:min-w-0 [&_dd]:min-h-7 [&_dd]:m-0 [&_dd]:select-text @max-[560px]:grid-cols-[minmax(0,1fr)] @max-[560px]:gap-0 @max-[560px]:[&_dd]:mb-1.5">
         {(app.version || app.build !== undefined) && <Fact label="Version">{releaseLabel(app)}</Fact>}
         {!bundleless(app) && <Fact label="Size">{formatSize(app.size)}</Fact>}
         <Fact label="Added">
@@ -494,7 +506,7 @@ function AppPin({ app }: { app: AppSummary }) {
   const did = parseDid(app.bundleId);
   const who = did?.method === "web" ? did.host : app.bundleId;
   return (
-    <div className="about-row" data-pinned={pin ? "" : undefined}>
+    <div className="about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2" data-pinned={pin ? "" : undefined}>
       <span>
         {pin
           ? `Pinned to one key: only builds it signed are installed. If ${who} stops listing the key, the app stops opening.`
@@ -523,7 +535,7 @@ function Permissions({ did, name, declared, network }: { did: string; name: stri
       <h4>Permissions</h4>
       {grants && <GrantList did={did} appName={name} grants={grants} />}
       {(declared?.length || reaches) && (
-        <ul className="about-list" aria-label="Declared by the app">
+        <ul className="about-list [&>li]:grid [&>li]:gap-0.5 [&>li]:py-2.5 [&>li]:px-0 [&>li]:text-[length:inherit] [&>li+li]:m-0 [&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [&>li>span:first-child]:flex [&>li>span:first-child]:flex-wrap [&>li>span:first-child]:items-center [&>li>span:first-child]:gap-2" aria-label="Declared by the app">
           {declared?.map((p) => (
             <li key={p}>
               <span>{DECLARED[p].label}</span>
@@ -592,7 +604,7 @@ function Updates({ app }: { app: AppSummary }) {
           <Icon name="refresh" />
         </Popover>
       </h4>
-      <dl className="about-facts">
+      <dl className="about-facts grid grid-cols-[148px_minmax(0,1fr)] items-center gap-[4px_16px] m-0 pt-2.5 [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:gap-1 [&_dd]:min-w-0 [&_dd]:min-h-7 [&_dd]:m-0 [&_dd]:select-text @max-[560px]:grid-cols-[minmax(0,1fr)] @max-[560px]:gap-0 @max-[560px]:[&_dd]:mb-1.5">
         <Fact label="Install updates">
           <Pick label="Install updates" value={updateMode(app)} choices={MODES} onPick={(mode) => void setUpdateMode(app.id, mode)} />
         </Fact>
@@ -602,10 +614,10 @@ function Updates({ app }: { app: AppSummary }) {
         </Fact>
       </dl>
       {(status || u?.updated) && (
-        <div className="about-row">
+        <div className="about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2">
           <span>
             {status && (
-              <span className={status === u?.lastError ? "about-wrong" : undefined} role="status">
+              <span className={status === u?.lastError ? "about-wrong text-danger" : undefined} role="status">
                 {status}
               </span>
             )}
@@ -657,8 +669,9 @@ function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Pr
       </Fact>
       {showUrl && (
         <Fact label="Feed URL">
+          {/* Another feed's address, and what takes it. */}
           <form
-            className="about-feed"
+            className="about-feed flex flex-1 gap-2 min-w-0 [&_input]:flex-1 [&_input]:min-w-0 [&_input]:h-7 [&_input]:py-0 [&_input]:px-3 [&_input]:border-0 [&_input]:rounded-[10px] [&_input]:outline-none [&_input]:bg-(color:--start-tile) [&_input]:text-inherit [&_input]:[font-family:inherit] [&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] pointer-coarse:[&_input]:text-[length:16px]"
             onSubmit={(e) => {
               e.preventDefault();
               setEditing(false);
@@ -690,7 +703,8 @@ function schemaLine(schema: unknown, none: string): string {
 /** A schema, folded: its shape in a line, and the whole JSON Schema when opened. */
 function SchemaFold({ label, schema, none }: { label: string; schema: unknown; none: string }) {
   return (
-    <details className="about-schema">
+    // A schema: its shape in a line, and the whole of it once opened.
+    <details className="about-schema mt-1 text-[length:13px] [&_summary]:flex [&_summary]:gap-2 [&_summary]:min-w-0 [&_summary]:text-muted-foreground [&_summary]:cursor-pointer [&_summary::marker]:content-[none] [&_summary::-webkit-details-marker]:hidden [&_summary_svg]:flex-none [&_summary_svg]:self-center [&_summary_svg]:[transition:transform_220ms_cubic-bezier(0.22,1,0.36,1)] [&:not([open])_summary_svg]:[transform:rotate(-90deg)] [&&.about-schema]:[&_summary>span]:flex-none [&_summary_code]:min-w-0 [&_summary_code]:overflow-hidden [&_summary_code]:text-ellipsis [&_summary_code]:whitespace-nowrap [&_pre]:max-h-80 [&_pre]:mt-1.5 [&_pre]:mx-0 [&_pre]:mb-0 [&_pre]:py-2 [&_pre]:px-2.5 [&_pre]:overflow-auto [&_pre]:rounded-[10px] [&_pre]:bg-(color:--start-tile) [&_pre]:text-[length:12px] [&_pre]:leading-[16px] [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere [&_pre]:select-text">
       <summary>
         <Icon name="arrow-down-01" size={14} />
         <span>{label}</span>
@@ -796,9 +810,9 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
     <small>From {file!.title}</small>
   );
   return (
-    <div ref={part} className="about-lists">
+    <div ref={part} className="about-lists [&>section]:grid grid gap-7">
       {failed && (
-        <p className="about-problem" role="alert">
+        <p className="about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0" role="alert">
           Couldn't read {file!.title}'s tools: {listing.error}
           {built && ` What ${app.name}'s build lists:`}
         </p>
@@ -806,13 +820,14 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
       {!file && built === null ? (
         <section>
           <h4>Tools</h4>
-          <p className="about-row">Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
+          <p className="about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2">Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
         </section>
       ) : (
         <SkeletonReveal
           loading={reading}
           skeleton={
-            <div className="about-wait">
+            // While the tools are read: the shape of a heading and its rows.
+            <div className="about-wait grid gap-3">
               <Skeleton width={56} height={14} />
               <Skeleton width="60%" />
               <Skeleton width="80%" />
@@ -830,20 +845,20 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
 /** A server's tools and events, each with its words and its schemas folded. `from`: what stands at the end of the tools' heading. */
 function ListingView({ listing, from }: { listing: McpListing; from: ReactNode }) {
   return (
-    <div className="about-lists">
+    <div className="about-lists [&>section]:grid grid gap-7">
       <section>
         <h4>
           Tools <span>{listing.tools.length}</span>
           {from}
         </h4>
         {listing.tools.length > 0 && (
-          <ul className="about-list" aria-label="Tools">
+          <ul className="about-list [&>li]:grid [&>li]:gap-0.5 [&>li]:py-2.5 [&>li]:px-0 [&>li]:text-[length:inherit] [&>li+li]:m-0 [&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [&>li>span:first-child]:flex [&>li>span:first-child]:flex-wrap [&>li>span:first-child]:items-center [&>li>span:first-child]:gap-2" aria-label="Tools">
             {listing.tools.map((t) => (
               <li key={t.name}>
                 <span>
                   <code>{t.name}</code>
-                  {t.annotations?.readOnlyHint && <span className="about-tag">Read-only</span>}
-                  {t.annotations?.destructiveHint && <span className="about-tag">Destructive</span>}
+                  {t.annotations?.readOnlyHint && <span className="about-tag py-0 px-1.5 rounded-[999px] bg-(color:--start-tile) text-muted-foreground text-[length:12px] leading-[18px]">Read-only</span>}
+                  {t.annotations?.destructiveHint && <span className="about-tag py-0 px-1.5 rounded-[999px] bg-(color:--start-tile) text-muted-foreground text-[length:12px] leading-[18px]">Destructive</span>}
                 </span>
                 {t.description && <small>{t.description}</small>}
                 <SchemaFold label="Input" schema={t.inputSchema ?? {}} none="No arguments" />
@@ -857,7 +872,7 @@ function ListingView({ listing, from }: { listing: McpListing; from: ReactNode }
           Events <span>{listing.events.length}</span>
         </h4>
         {listing.events.length > 0 && (
-          <ul className="about-list" aria-label="Events">
+          <ul className="about-list [&>li]:grid [&>li]:gap-0.5 [&>li]:py-2.5 [&>li]:px-0 [&>li]:text-[length:inherit] [&>li+li]:m-0 [&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [&>li>span:first-child]:flex [&>li>span:first-child]:flex-wrap [&>li>span:first-child]:items-center [&>li>span:first-child]:gap-2" aria-label="Events">
             {listing.events.map((e) => (
               <li key={e.name}>
                 <span>

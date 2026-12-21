@@ -75,7 +75,7 @@ const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCou
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
-/** The most the dock holds before Trash: its own icons and three more. On a phone its icons shrink to fit (styles.css .dock). */
+/** The most the dock holds before Trash: its own icons and three more. On a phone its icons shrink to fit. */
 const DOCK_MAX = 7;
 /**
  * What the dock starts with, in this order: the App Store, and two of the store's apps, Browse and Alto examples.
@@ -780,25 +780,30 @@ export function Dashboard() {
       {/* Home's own shape once it is known, loading again (a pull): its icons and widgets where they are; until then, any. */}
       <SkeletonReveal
         loading={waiting}
-        skeleton={apps && showAs === "grid" ? <AppGrid items={iconsAt(layout.grid)} className="home-grid" skeleton /> : <AppsSkeleton view={showAs === "list" ? "list" : "grid"} />}
+        skeleton={apps && showAs === "grid" ? <AppGrid items={iconsAt(layout.grid)} className="home-grid [&.home-grid]:[--icon:64px] [&.home-grid]:grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] [&.home-grid]:gap-1 w-full max-w-180 [&.home-grid]:mx-auto [.home-grid>&]:contents [&&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] [&.home-grid.home-grid]:max-sm:[--icon:60px] [&.home-grid.home-grid]:max-sm:grid-cols-4" skeleton /> : <AppsSkeleton view={showAs === "list" ? "list" : "grid"} />}
       >
         {!apps || waiting ? null : showAs === "list" ? (
           // The same apps as rows in a card, each with what it does.
-          <div className="home-column">
+          // Home's apps as a list (the header's View menu), as aiellie.apps' Apps has it (apps/apps/src/app.css
+          // .column, .apps-list): in a column down the middle, as rows in one card. A row is the app's icon, its name
+          // over what it is in one muted line, and at its end the button that opens its menu (HomeSheets.tsx AppList),
+          // there under the pointer or the keyboard, and always where there is no pointer to hover with.
+          <div className="home-column [--row:36px] w-full max-w-160 my-0 mx-auto">
             <AppList items={iconsAt(layout.grid)} />
           </div>
         ) : showAs === "grid" ? (
           // Home's apps.
-          <AppGrid items={iconsAt(layout.grid)} className="home-grid home-swap" drag={drag} listRef={drag.grid} />
+          // Home's icons as the library or the store takes Home's place, or gives it back: they come up into place.
+          <AppGrid items={iconsAt(layout.grid)} className="home-grid [&.home-grid]:[--icon:64px] [&.home-grid]:grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] [&.home-grid]:gap-1 w-full max-w-180 [&.home-grid]:mx-auto [.home-grid>&]:contents [&&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] [&.home-grid.home-grid]:max-sm:[--icon:60px] [&.home-grid.home-grid]:max-sm:grid-cols-4 home-swap [animation:home-swap_250ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!" drag={drag} listRef={drag.grid} />
         ) : (
           // With a set on (the View menu's Library and Store): the library is Home as it is, a drag and all, and
           // after its apps, in the same grid with nothing between them, the dock's apps (which are in the dock too),
           // then what isn't on Home: what Home leaves to the library or the person took off Home. The store's are
           // the store's apps. Only Home's own are the drag's.
-          <div key={sets[0]} className="app-grid home-grid home-swap">
-            {showLibrary && <AppGrid items={iconsAt(layout.grid)} className="home-grid" drag={drag} listRef={drag.grid} />}
-            {showLibrary && <AppGrid items={iconsAt(layout.dock)} className="home-grid" label="In the Dock" />}
-            <AppGrid items={notOnHome} className="home-grid" label="Not on Home" />
+          <div key={sets[0]} className="app-grid [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile:not(.monogram)]:rounded-none [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile_img]:object-contain list-none m-0 p-0 grid [&>li.is-dragging]:opacity-35 [&>li.is-lifted_.icon-tile]:[transform:scale(1.08)] max-sm:gap-[24px_4px] home-grid [--icon:64px] grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] gap-1 w-full max-w-180 mx-auto [.home-grid>&]:contents [&&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] max-sm:[--icon:60px] max-sm:grid-cols-4 home-swap [animation:home-swap_250ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!">
+            {showLibrary && <AppGrid items={iconsAt(layout.grid)} className="home-grid [&.home-grid]:[--icon:64px] [&.home-grid]:grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] [&.home-grid]:gap-1 w-full max-w-180 [&.home-grid]:mx-auto [.home-grid>&]:contents [&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] [&.home-grid.home-grid]:max-sm:[--icon:60px] [&.home-grid.home-grid]:max-sm:grid-cols-4" drag={drag} listRef={drag.grid} />}
+            {showLibrary && <AppGrid items={iconsAt(layout.dock)} className="home-grid [&.home-grid]:[--icon:64px] [&.home-grid]:grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] [&.home-grid]:gap-1 w-full max-w-180 [&.home-grid]:mx-auto [.home-grid>&]:contents [&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] [&.home-grid.home-grid]:max-sm:[--icon:60px] [&.home-grid.home-grid]:max-sm:grid-cols-4" label="In the Dock" />}
+            <AppGrid items={notOnHome} className="home-grid [&.home-grid]:[--icon:64px] [&.home-grid]:grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] [&.home-grid]:gap-1 w-full max-w-180 [&.home-grid]:mx-auto [.home-grid>&]:contents [&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] [&.home-grid.home-grid]:max-sm:[--icon:60px] [&.home-grid.home-grid]:max-sm:grid-cols-4" label="Not on Home" />
           </div>
         )}
       </SkeletonReveal>
@@ -808,53 +813,60 @@ export function Dashboard() {
           here, what makes one, and the library, which has the dock's and what was taken off Home. It says an app file
           can be dropped here: the tips' Drop an app file points at it, so it is there for that tip too. */}
       {apps && !waiting && (onPage === 0 || tipShows === "drop") && (
-        <div className="home-empty">
+        // Home with no apps: a line, "Drop an app file here", and Create and Library under it, in the middle of the
+        // whole pane, over it, whatever the grid above takes. Only the row of buttons takes a press, so the ground
+        // under the rest is still Home's (a drop, a right-click, the band).
+        <div className="home-empty absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-muted-foreground text-ui leading-ui text-center pointer-events-none [animation:home-empty-in_400ms_cubic-bezier(0.215,0.61,0.355,1)_both] [&_p]:m-0 [&>div]:flex [&>div]:flex-wrap [&>div]:justify-center [&>div]:gap-2 [&>div]:pointer-events-auto motion-reduce:[animation:none]!">
           <p>Drop an app file here</p>
           <div>
-            <button type="button" className="outline-btn" onClick={add.start}>
+            {/* The kit's outline button (packages/ui/src/kit/kit.css .outline-btn): a pill with a line around it. */}
+            <button type="button" className="outline-btn inline-flex items-center justify-center gap-1.5 h-9 py-0 px-3.5 border-none rounded-full [background:none] [box-shadow:inset_0_0_0_1px_var(--tile-edge)] text-inherit [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] whitespace-nowrap [&:is(:hover,_:focus-visible)]:outline-none [&:is(:hover,_:focus-visible)]:bg-hover" onClick={add.start}>
               Create
             </button>
-            <button type="button" className="outline-btn" onClick={() => setHomeView({ sets: ["library"] })}>
+            <button type="button" className="outline-btn inline-flex items-center justify-center gap-1.5 h-9 py-0 px-3.5 border-none rounded-full [background:none] [box-shadow:inset_0_0_0_1px_var(--tile-edge)] text-inherit [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] whitespace-nowrap [&:is(:hover,_:focus-visible)]:outline-none [&:is(:hover,_:focus-visible)]:bg-hover" onClick={() => setHomeView({ sets: ["library"] })}>
               Library
             </button>
           </div>
         </div>
       )}
 
-      {marquee.rect && <div className="marquee" style={marquee.rect} aria-hidden />}
+      {marquee.rect && <div className="marquee fixed z-5 rounded-[6px] bg-[color-mix(in_srgb,var(--kit-blue)_12%,transparent)] [box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_55%,transparent)] pointer-events-none" style={marquee.rect} aria-hidden />}
       {/* Once the band or the drag lets go, so it isn't in their way: how many are picked, what is done with them, and
           what lets them go, as aiellie.apps' Apps has it (apps/apps/src/chosen.tsx): the Dock and Home in words, the
           rest as icons. */}
       {selected.length > 0 && !marquee.rect && !dragging && (
         <SelectBar ids={selected}>
-          <span className="select-count" role="status">
+          {/* In it: how many are picked, a hairline, and what is done with them: the Dock and Home in words, the rest
+             as icons. */}
+          <span className="select-count flex-none py-0 pr-1.5 pl-2 text-kit-ink-2 text-[length:12px] whitespace-nowrap" role="status">
             {selected.length} selected
           </span>
-          <span className="select-line" />
+          <span className="select-line flex-none w-px h-5 my-0 mx-0.5 rounded-[1px] bg-kit-track" />
           {!pickedOff && (pickedInDock || dockTakes) && (
-            <button type="button" className="select-act" aria-label={pickedInDock ? "Remove from Dock" : "Add to Dock"} onClick={() => dockIcons(selected, !pickedInDock)}>
+            <button type="button" className="select-act [.select-bar_&]:flex [.select-bar_&]:items-center [.select-bar_&]:gap-1 [.select-bar_&]:py-0 [.select-bar_&]:px-1.5 [.select-bar_&]:text-[length:12px] [.select-bar_&]:font-normal [.select-bar_&]:whitespace-nowrap max-[520px]:[&>span]:hidden" aria-label={pickedInDock ? "Remove from Dock" : "Add to Dock"} onClick={() => dockIcons(selected, !pickedInDock)}>
               <Icon name="pin" />
               <span>{pickedInDock ? "Remove from Dock" : "Add to Dock"}</span>
             </button>
           )}
-          <button type="button" className="select-act" aria-label={pickedOff ? "Add to Home" : "Hide from Home"} onClick={() => hideIcons(selected, !pickedOff)}>
+          <button type="button" className="select-act [.select-bar_&]:flex [.select-bar_&]:items-center [.select-bar_&]:gap-1 [.select-bar_&]:py-0 [.select-bar_&]:px-1.5 [.select-bar_&]:text-[length:12px] [.select-bar_&]:font-normal [.select-bar_&]:whitespace-nowrap max-[520px]:[&>span]:hidden" aria-label={pickedOff ? "Add to Home" : "Hide from Home"} onClick={() => hideIcons(selected, !pickedOff)}>
             <Icon name={pickedOff ? "view" : "view-off"} />
             <span>{pickedOff ? "Add to Home" : "Hide from Home"}</span>
           </button>
           <IconButton label="Open" tip="Open" icon="arrow-up-right-01" onClick={() => void openPicked(selected).catch(fail)} />
           {removable && <IconButton label="Remove" tip="Remove" icon="delete-02" className="danger" onClick={() => void removePicked(selected).catch(fail)} />}
-          <span className="select-line" />
+          <span className="select-line flex-none w-px h-5 my-0 mx-0.5 rounded-[1px] bg-kit-track" />
           <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked([])} />
         </SelectBar>
       )}
       {/* A tour of how to get around, while Help's Tips are on (components/Help.tsx): a card a tip, beside what it is about. */}
       <Tips on={view.tips} onShows={setTipShows} />
-      <div className="dock-area">
+      {/* The dock: at the bottom of the pane while Home scrolls behind it. */}
+      <div className="dock-area sticky bottom-2 z-1 mt-auto pt-4 flex flex-col items-center gap-3 pointer-events-none max-desk:bottom-3 max-desk:pt-8">
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         {/* Ask Alto, the dock's last icon, past Trash: Alto's face, which opens the chat (components/Sidebar.tsx). */}
         {/* Loading again (a pull), it is its skeleton, as the rest of Home is. */}
-        <SkeletonReveal loading={reloading} skeleton={<AppGrid items={dockItems} end={dockEnd} className="dock" skeleton />}>
-          <AppGrid items={dockItems} end={dockEnd} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
+        <SkeletonReveal loading={reloading} skeleton={<AppGrid items={dockItems} end={dockEnd} className="dock [&.app-grid]:[--icon:46px] [--dock-pad:7px] [--dock-gap:4px] [--glass:#7878801a] [--glass-low:#78788033] [--glass-light:#fffffff2] [--glass-rim:#ffffff8c] [--glass-shade:#00000024] [--dock-line:#00000012] [&.app-grid]:flex items-end [&.app-grid]:gap-0 max-w-full h-[calc(var(--icon)_+_2_*_var(--dock-pad))] [&.app-grid]:py-[var(--dock-pad)] [&.app-grid]:px-[calc(var(--dock-pad)_-_var(--dock-gap)_/_2)] rounded-[21px] [background:linear-gradient(var(--glass),var(--glass-low))] [box-shadow:inset_0_1.5px_0.5px_var(--glass-light),inset_0_0_0_1px_var(--glass-rim),inset_0_-14px_16px_-12px_var(--glass-light),inset_0_14px_20px_-16px_var(--glass-light),inset_0_0_22px_#ffffff40,0_0_0_0.5px_var(--glass-shade),0_2px_5px_#0000000f,0_16px_40px_var(--glass-shade)] [-webkit-backdrop-filter:blur(22px)_saturate(2.4)_brightness(1.06)] [backdrop-filter:blur(22px)_saturate(2.4)_brightness(1.06)] pointer-events-auto [&.app-grid]:[transition:padding_140ms_cubic-bezier(0.22,1,0.36,1)] dark:[&.app-grid]:[--glass:#ffffff29] dark:[&.app-grid]:[--glass-low:#ffffff0f] dark:[&.app-grid]:[--glass-light:#ffffff59] dark:[&.app-grid]:[--glass-rim:#ffffff24] dark:[&.app-grid]:[--glass-shade:#00000073] dark:[&.app-grid]:[--dock-line:#ffffff21] data-over:[--glass:#78788033] data-over:[--glass-low:#7878804d] dark:[&.app-grid[data-over]]:[--glass:#ffffff3d] dark:[&.app-grid[data-over]]:[--glass-low:#ffffff1f] [&_li]:[--grow:1] [&_li]:[--shift:0px] [&_li]:relative [&_li]:[flex:0_1_calc(var(--icon)_+_var(--dock-gap))] [&_li]:w-[calc(var(--icon)_+_var(--dock-gap))] [&_li]:min-w-0 [&_li]:py-0 [&_li]:px-[calc(var(--dock-gap)_/_2)] [&_li_.icon-tile]:w-full [&_li_.icon-tile]:h-auto [&_li_.icon-tile]:aspect-square [&_li_.icon-tile]:[scale:var(--grow)] [&_li_.icon-tile]:[translate:var(--shift)_0] [&_li_.icon-tile]:[transform-origin:50%_100%] [&_li_.icon-tile]:[transition:scale_140ms_cubic-bezier(0.22,1,0.36,1),translate_140ms_cubic-bezier(0.22,1,0.36,1),transform_0.16s_ease,filter_0.16s_ease,box-shadow_0.16s_ease] [&_li::after]:[translate:var(--shift)_0] [&_li::after]:[transition:translate_140ms_cubic-bezier(0.22,1,0.36,1)] [&_:is(.update-badge,_.status-badge)]:[translate:var(--shift)_0] [&.dock]:[&_:is(.update-badge,_.status-badge)]:[transition:translate_140ms_cubic-bezier(0.22,1,0.36,1)] [&_li:has(:focus-visible)]:[--grow:1.08] [:root:not(.app-reordering)_&:has(li:hover)]:px-[calc(var(--dock-pad)_-_var(--dock-gap)_/_2_+_19px)] [:root:not(.app-reordering)_&_li:hover]:[--grow:1.36] [:root:not(.app-reordering)_&_li:hover~li]:[--shift:19px] [&&.dock]:[:root:not(.app-reordering)_&_li:has(~_li:hover)]:[--shift:-19px] [:root:not(.app-reordering)_&_li:hover+li+li]:[--grow:1.05] [&.dock]:[:root:not(.app-reordering)_&_li:hover+li+li]:[--shift:18px] [&&.dock]:[:root:not(.app-reordering)_&_li:has(+_li_+_li:hover)]:[--grow:1.05] [&&.dock.dock]:[:root:not(.app-reordering)_&_li:has(+_li_+_li:hover)]:[--shift:-18px] [:root:not(.app-reordering)_&_li:hover+li]:[--grow:1.16] [&&.dock.dock]:[:root:not(.app-reordering)_&_li:hover+li]:[--shift:13px] [&&.dock]:[:root:not(.app-reordering)_&_li:has(+_li:hover)]:[--grow:1.16] [&&.dock.dock.dock]:[:root:not(.app-reordering)_&_li:has(+_li:hover)]:[--shift:-13px] motion-reduce:[transition:none]! [&.dock]:motion-reduce:[&_li_.icon-tile]:[transition:none]! [&.dock.dock]:motion-reduce:[&_li::after]:[transition:none]! [&.dock.dock.dock]:motion-reduce:[&_:is(.update-badge,_.status-badge)]:[transition:none]! empty:min-w-[calc(var(--icon)_+_2_*_var(--dock-pad))] empty:invisible [.app-reordering_&:empty]:visible" skeleton />}>
+          <AppGrid items={dockItems} end={dockEnd} className="dock [&.app-grid]:[--icon:46px] [--dock-pad:7px] [--dock-gap:4px] [--glass:#7878801a] [--glass-low:#78788033] [--glass-light:#fffffff2] [--glass-rim:#ffffff8c] [--glass-shade:#00000024] [--dock-line:#00000012] [&.app-grid]:flex items-end [&.app-grid]:gap-0 max-w-full h-[calc(var(--icon)_+_2_*_var(--dock-pad))] [&.app-grid]:py-[var(--dock-pad)] [&.app-grid]:px-[calc(var(--dock-pad)_-_var(--dock-gap)_/_2)] rounded-[21px] [background:linear-gradient(var(--glass),var(--glass-low))] [box-shadow:inset_0_1.5px_0.5px_var(--glass-light),inset_0_0_0_1px_var(--glass-rim),inset_0_-14px_16px_-12px_var(--glass-light),inset_0_14px_20px_-16px_var(--glass-light),inset_0_0_22px_#ffffff40,0_0_0_0.5px_var(--glass-shade),0_2px_5px_#0000000f,0_16px_40px_var(--glass-shade)] [-webkit-backdrop-filter:blur(22px)_saturate(2.4)_brightness(1.06)] [backdrop-filter:blur(22px)_saturate(2.4)_brightness(1.06)] pointer-events-auto [&.app-grid]:[transition:padding_140ms_cubic-bezier(0.22,1,0.36,1)] dark:[&.app-grid]:[--glass:#ffffff29] dark:[&.app-grid]:[--glass-low:#ffffff0f] dark:[&.app-grid]:[--glass-light:#ffffff59] dark:[&.app-grid]:[--glass-rim:#ffffff24] dark:[&.app-grid]:[--glass-shade:#00000073] dark:[&.app-grid]:[--dock-line:#ffffff21] data-over:[--glass:#78788033] data-over:[--glass-low:#7878804d] dark:[&.app-grid[data-over]]:[--glass:#ffffff3d] dark:[&.app-grid[data-over]]:[--glass-low:#ffffff1f] [&_li]:[--grow:1] [&_li]:[--shift:0px] [&_li]:relative [&_li]:[flex:0_1_calc(var(--icon)_+_var(--dock-gap))] [&_li]:w-[calc(var(--icon)_+_var(--dock-gap))] [&_li]:min-w-0 [&_li]:py-0 [&_li]:px-[calc(var(--dock-gap)_/_2)] [&_li_.icon-tile]:w-full [&_li_.icon-tile]:h-auto [&_li_.icon-tile]:aspect-square [&_li_.icon-tile]:[scale:var(--grow)] [&_li_.icon-tile]:[translate:var(--shift)_0] [&_li_.icon-tile]:[transform-origin:50%_100%] [&_li_.icon-tile]:[transition:scale_140ms_cubic-bezier(0.22,1,0.36,1),translate_140ms_cubic-bezier(0.22,1,0.36,1),transform_0.16s_ease,filter_0.16s_ease,box-shadow_0.16s_ease] [&_li::after]:[translate:var(--shift)_0] [&_li::after]:[transition:translate_140ms_cubic-bezier(0.22,1,0.36,1)] [&_:is(.update-badge,_.status-badge)]:[translate:var(--shift)_0] [&.dock]:[&_:is(.update-badge,_.status-badge)]:[transition:translate_140ms_cubic-bezier(0.22,1,0.36,1)] [&_li:has(:focus-visible)]:[--grow:1.08] [:root:not(.app-reordering)_&:has(li:hover)]:px-[calc(var(--dock-pad)_-_var(--dock-gap)_/_2_+_19px)] [:root:not(.app-reordering)_&_li:hover]:[--grow:1.36] [:root:not(.app-reordering)_&_li:hover~li]:[--shift:19px] [&&.dock]:[:root:not(.app-reordering)_&_li:has(~_li:hover)]:[--shift:-19px] [:root:not(.app-reordering)_&_li:hover+li+li]:[--grow:1.05] [&.dock]:[:root:not(.app-reordering)_&_li:hover+li+li]:[--shift:18px] [&&.dock]:[:root:not(.app-reordering)_&_li:has(+_li_+_li:hover)]:[--grow:1.05] [&&.dock.dock]:[:root:not(.app-reordering)_&_li:has(+_li_+_li:hover)]:[--shift:-18px] [:root:not(.app-reordering)_&_li:hover+li]:[--grow:1.16] [&&.dock.dock]:[:root:not(.app-reordering)_&_li:hover+li]:[--shift:13px] [&&.dock]:[:root:not(.app-reordering)_&_li:has(+_li:hover)]:[--grow:1.16] [&&.dock.dock.dock]:[:root:not(.app-reordering)_&_li:has(+_li:hover)]:[--shift:-13px] motion-reduce:[transition:none]! [&.dock]:motion-reduce:[&_li_.icon-tile]:[transition:none]! [&.dock.dock]:motion-reduce:[&_li::after]:[transition:none]! [&.dock.dock.dock]:motion-reduce:[&_:is(.update-badge,_.status-badge)]:[transition:none]! empty:min-w-[calc(var(--icon)_+_2_*_var(--dock-pad))] empty:invisible [.app-reordering_&:empty]:visible" label="Dock" drag={drag} listRef={drag.dock} />
         </SkeletonReveal>
       </div>
       {add.dialogs}

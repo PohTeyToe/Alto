@@ -14,7 +14,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 
 /**
  * Alto's video (Help's Video, components/Help.tsx) alone in a dialog, playing as it opens: the press that opened it lets it play with its sound. Its controls
- * are Alto's own, glass over the picture (styles.css .video-bar, .video-play). Playing, one bar floats at its foot, there
+ * are Alto's own, glass over the picture. Playing, one bar floats at its foot, there
  * while the pointer moved a moment ago or the keyboard is in it. Paused, the bar is gone and one round Play is in the
  * middle.
  */
@@ -87,9 +87,11 @@ export function VideoDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog className="video-dialog" aria-label="Alto, the video" dismissOnBackdrop onClose={onClose}>
+    // Alto's video (components/AltoVideo.tsx, from Help's Video): the video alone, to the dialog's edges, as wide as
+    // the window and its height let 16:9 be.
+    <Dialog className="video-dialog [&.dialog]:w-[min(960px,100vw_-_32px,(var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))_*_16_/_9)] [&.dialog]:p-0 overflow-hidden" aria-label="Alto, the video" dismissOnBackdrop onClose={onClose}>
       <SkeletonReveal loading={!ready} skeleton={<Skeleton width="100%" height="100%" radius={0} />}>
-        <div ref={player} className="video-player" data-playing={playing || undefined} data-resting={resting || undefined} onPointerMove={stir} onPointerLeave={(e) => e.pointerType === "mouse" && leave()}>
+        <div ref={player} className="video-player [--video-glass:color-mix(in_srgb,var(--kit-surface)_40%,transparent)] relative grid bg-black [&_video]:block [&_video]:w-full [&_video]:aspect-[16/9] [&:fullscreen_video]:h-full [&:fullscreen_video]:aspect-[auto] [&[data-playing][data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))]:cursor-none" data-playing={playing || undefined} data-resting={resting || undefined} onPointerMove={stir} onPointerLeave={(e) => e.pointerType === "mouse" && leave()}>
           <video
             ref={video}
             src={VIDEO}
@@ -106,14 +108,26 @@ export function VideoDialog({ onClose }: { onClose: () => void }) {
             onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)}
             onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
           />
-          <button ref={play} type="button" className="video-play" aria-label="Play" inert={playing} onClick={toggle}>
+          {/* Its controls are glass, as Alto's chat is (.chat-float) and clearer: the picture shows through the bar's
+             surface, blurred. Of the two only one is there, and each comes in 150ms and leaves in 80. Paused: the bar
+             is gone and Play is in the middle, round, the bar's glass and shadow, its ground the bar's under the
+             pointer or the keyboard. */}
+          <button ref={play} type="button" className="video-play absolute [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [transition:opacity_150ms_ease-out,scale_150ms_ease-out] inset-0 w-16 h-16 m-auto p-0 grid place-items-center border-0 rounded-[50%] outline-none bg-(color:--video-glass) [box-shadow:var(--bar-shadow)] text-foreground cursor-pointer [&:is(:hover,_:focus-visible)]:[background:linear-gradient(var(--bar-hover),var(--bar-hover)),var(--video-glass)] [&&.video-play]:active:[background:linear-gradient(var(--bar-press),var(--bar-press)),var(--video-glass)] [&[inert]]:[scale:0.9] [&[inert]]:opacity-0 [&[inert]]:pointer-events-none [&[inert]]:[transition-duration:80ms] motion-reduce:[transition:none]!" aria-label="Play" inert={playing} onClick={toggle}>
             <Icon name="play" size={24} />
           </button>
-          <div ref={bar} className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none video-bar" inert={!playing}>
+          {/* Its controls are glass, as Alto's chat is (.chat-float) and clearer: the picture shows through the bar's
+             surface, blurred. Of the two only one is there, and each comes in 150ms and leaves in 80. Playing: one bar
+             floating over the picture's foot as the header's bars float over Home, 8px from its edges. It leaves once
+             the pointer has rested or gone off the video (data-resting), with the pointer, unless the pointer is on
+             the bar or the keyboard is in it. */}
+          <div ref={bar} className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none video-bar absolute [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [transition:opacity_150ms_ease-out,scale_150ms_ease-out] [--bar-surface:var(--video-glass)] top-auto right-2 bottom-2 left-2 max-w-180 mx-auto [&[inert]]:opacity-0 [&[inert]]:pointer-events-none [&[inert]]:[transition-duration:80ms] [.video-player[data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))_&]:opacity-0 [.video-player[data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))_&]:pointer-events-none [.video-player[data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))_&]:[transition-duration:80ms] motion-reduce:[transition:none]!" inert={!playing}>
             <IconButton label="Pause" tip="Pause" icon="pause" onClick={toggle} />
-            <span className="video-time">{clock(at)}</span>
+            {/* Where it is and how long it is, either side of the scrubber: the one in ink, the other in the second
+               ink. */}
+            <span className="video-time flex-none py-0 px-1.5 text-foreground text-ui tabular-nums">{clock(at)}</span>
+            {/* The video's scrubber is this slider, its track inked up to where the video is (--at). */}
             <input
-              className="video-seek"
+              className="video-seek flex-1 min-w-0 h-5 p-0 border-0 appearance-none [background:none] cursor-pointer [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&&.video-seek]:[&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:-mt-1.5 [&&.video-seek]:[&::-webkit-slider-thumb]:rounded-[50%] [&&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:[box-shadow:0_0_0_1px_#0000001a,0_2px_4px_#0000001a] [&&.video-seek.video-seek]:[&::-moz-range-track]:h-1 [&&.video-seek.video-seek]:[&::-moz-range-track]:rounded-full [&&.video-seek]:[&::-moz-range-track]:bg-input-line [&&.video-seek]:[&::-moz-range-thumb]:w-4 [&&.video-seek.video-seek.video-seek]:[&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:border-0 [&&.video-seek.video-seek.video-seek]:[&::-moz-range-thumb]:rounded-[50%] [&&.video-seek.video-seek]:[&::-moz-range-thumb]:bg-white [&&.video-seek]:[&::-moz-range-thumb]:[box-shadow:0_0_0_1px_#0000001a,0_2px_4px_#0000001a] focus-visible:outline-none [&:focus-visible::-webkit-slider-thumb]:[outline:2px_solid_var(--ring)] [&:focus-visible::-webkit-slider-thumb]:outline-offset-2 [&&.video-seek]:[&:focus-visible::-moz-range-thumb]:[outline:2px_solid_var(--ring)] [&&.video-seek]:[&:focus-visible::-moz-range-thumb]:outline-offset-2 my-0 mx-1.5 [&&.video-seek.video-seek.video-seek]:[&::-webkit-slider-runnable-track]:[background:linear-gradient(to_right,var(--fg)_var(--at),var(--input)_var(--at))] [&&.video-seek.video-seek.video-seek.video-seek]:[&::-moz-range-progress]:h-1 [&&.video-seek.video-seek.video-seek.video-seek]:[&::-moz-range-progress]:rounded-full [&&.video-seek.video-seek.video-seek.video-seek]:[&::-moz-range-progress]:bg-foreground"
               type="range"
               aria-label="Seek"
               aria-valuetext={`${clock(at)} of ${clock(length)}`}
@@ -124,7 +138,7 @@ export function VideoDialog({ onClose }: { onClose: () => void }) {
               style={{ "--at": `${length ? (at / length) * 100 : 0}%` } as CSSProperties}
               onChange={(e) => seek(Number(e.target.value))}
             />
-            <span className="video-time video-length">{clock(length)}</span>
+            <span className="video-time flex-none py-0 px-1.5 text-ui tabular-nums video-length text-muted-foreground">{clock(length)}</span>
             <IconButton
               label={muted ? "Unmute" : "Mute"}
               tip={muted ? "Unmute" : "Mute"}

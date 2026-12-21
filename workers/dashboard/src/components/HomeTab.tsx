@@ -13,7 +13,7 @@ export function HomeTab() {
     <Tooltip
       side="bottom"
       trigger={
-        <NavLink to="/" end className="home-tab" draggable={false} aria-label={`${PRODUCT_NAME} Home`}>
+        <NavLink to="/" end className="home-tab h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] [--icon:20px] flex-none flex items-center gap-1.5 py-0 pr-2.5 pl-1 text-foreground text-ui font-book no-underline outline-none [-webkit-touch-callout:none] select-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center max-desk:w-7 max-desk:p-0 [&_.icon-tile]:rounded-xs" draggable={false} aria-label={`${PRODUCT_NAME} Home`}>
           <AltoFace size={20} />
           <span className="bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden">{PRODUCT_NAME}</span>
         </NavLink>

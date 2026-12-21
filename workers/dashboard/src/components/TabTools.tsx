@@ -81,17 +81,22 @@ export function TabTools({ id, name }: { id: string; name: string }) {
   }, [open, file]);
   if (!file) return null;
   return (
+    // The list: under the tab, each tool's name and the first line of what it does.
+    // Over the end of the tab, so it takes no room of its own: it shows while the tab is hovered or it is focused from
+    // the keyboard, and the name fades out under it. A touch screen has no hover: there the tab that is shown has it.
+    // TabTools.tsx: the tools a tab's file serves agents, on a button as quiet as Close, just before it. A tab with it
+    // keeps some of its name while both show. A little more to hit than it shows.
     <Popover
-      className={`app-tab-tools${open ? " open" : ""}`}
+      className={`app-tab-tools absolute top-1 w-5 h-5 opacity-0 pointer-events-none p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent text-muted-foreground text-[length:15px] leading-none font-normal [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1),color_150ms_cubic-bezier(0.215,0.61,0.355,1),opacity_150ms_cubic-bezier(0.215,0.61,0.355,1)] right-6.5 after:content-[''] after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:[translate:-50%_-50%]${open ? " open" : ""}`}
       aria-label={`${name}'s tools`}
-      panelClassName="tab-tools"
+      panelClassName="tab-tools [&.popover]:[position-area:bottom_span-right] [&.popover]:mt-2 [&.popover]:mx-0 [&.popover]:mb-0 [&.popover]:w-90 [&.popover]:max-w-[calc(100vw_-_32px)] [&.popover]:p-1 [&.popover_p]:m-0 [&.popover_p]:py-1.5 [&.popover_p]:px-2 [&&.tab-tools]:[&.popover_ul]:m-0 [&&.tab-tools]:[&.popover_ul]:p-0 [&.popover_ul]:list-none [&.popover_li]:flex [&.popover_li]:flex-col [&.popover_li]:gap-0.5 [&&.tab-tools.tab-tools]:[&.popover_li]:py-1.5 [&&.tab-tools.tab-tools]:[&.popover_li]:px-2 [&.popover_li]:rounded-[calc(var(--radius-lg)_-_4px)] [&.popover_li_code]:text-ink [&.popover_li_span]:overflow-hidden [&.popover_li_span]:text-ellipsis [&.popover_li_span]:whitespace-nowrap [&&.tab-tools]:[&.popover_li_span]:text-muted-foreground"
       onOpenChange={setOpen}
       title=""
       onPointerDown={(e) => e.stopPropagation()}
       content={
         // In the tab's <li>: its name's tooltip and its press (drag, open) stay out of the list.
         <div title="" onPointerDown={(e) => e.stopPropagation()}>
-          <p className="tab-tools-head">Tools for agents</p>
+          <p className="tab-tools-head [.popover.tab-tools_&]:m-0 [.popover.tab-tools_&]:pt-1.5 [.popover.tab-tools_&]:px-2 [.popover.tab-tools_&]:pb-1 [.popover.tab-tools_&]:text-muted-foreground [.popover.tab-tools_&]:text-caption [.popover.tab-tools_&]:leading-caption">Tools for agents</p>
           {!tools ? (
             // The list's own lines, on their way.
             <SkeletonWait label="Reading the tools" className="tab-tools-wait">

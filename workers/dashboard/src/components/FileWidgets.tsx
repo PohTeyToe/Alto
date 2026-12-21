@@ -76,13 +76,16 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
     return () => sizes.disconnect();
   });
 
-  return <div ref={box} className="widget-frame" data-size={widget.size} data-shown={shown || undefined} />;
+  return /* The card: a file's is the file itself, whose frame is laid over it (.widget-frame); a folder's lists what it holds. */ <div ref={box} className="widget-frame overflow-hidden rounded-[22px] bg-popover [--k:0.34] absolute opacity-0 [transition:opacity_400ms_ease] data-[size=medium]:[--k:0.42] [&.widget-frame]:data-[size=large]:[--k:0.5] data-shown:opacity-100 [&_iframe]:block [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:border-0 [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0] [&_iframe]:pointer-events-none" data-size={widget.size} data-shown={shown || undefined} />;
 }
 
 /** `paused`: icons are in hand, so no frame shows till they settle. `onState`: what each widget's card should say under its frame. */
 export function FileWidgets({ widgets, paused, onState }: { widgets: FileWidget[]; paused: boolean; onState: (key: string, state: WidgetState | undefined) => void }) {
   return (
-    <div className="widget-frames" aria-hidden>
+    // The files shown as widgets: each frame over its widget's card, and nothing in it takes a press, so the widget
+    // under it opens and moves. The file is drawn small, to be seen whole: its frame is larger than the card by as
+    // much as it is scaled down. It comes in over the card's skeleton as a skeleton gives way (.reveal).
+    <div className="widget-frames absolute inset-0 pointer-events-none" aria-hidden>
       {widgets.map((w) => (
         <Frame key={w.key} widget={w} paused={paused} onState={onState} />
       ))}

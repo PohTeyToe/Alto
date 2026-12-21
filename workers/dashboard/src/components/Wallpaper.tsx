@@ -14,7 +14,9 @@ export function Wallpaper() {
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
   if (name === "none") return null;
   return (
-    <div className="wallpaper" aria-hidden style={{ background: bgGradient(bgColors(name, dark)) }}>
+    // Home's wallpaper: colour that flows slowly, the person's pick in Settings' Appearance. On the pane, behind the
+    // header and the page, so it stays put while Home scrolls over it; a press goes through it.
+    <div className="wallpaper absolute inset-0 overflow-hidden pointer-events-none" aria-hidden style={{ background: bgGradient(bgColors(name, dark)) }}>
       <Suspense fallback={null}>
         <Bg name={name} dark={dark} motion={motion} style={{ position: "absolute", inset: 0 }} />
       </Suspense>

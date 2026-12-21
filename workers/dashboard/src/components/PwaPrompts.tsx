@@ -27,7 +27,8 @@ export function PwaPrompts() {
   return (
     <>
       {updateReady && (
-        <div className="pwa-banner" role="region" aria-label="Update">
+        // PWA: the update prompt and the one-time iOS install hint.
+        <div className="pwa-banner fixed left-0 right-0 bottom-[calc(16px_+_var(--safe-bottom))] z-26 w-max max-w-[calc(100vw_-_24px)] my-0 mx-auto flex items-center gap-2 py-1 pr-1 pl-3.5 border border-border rounded-full bg-background [box-shadow:0_4px_16px_rgb(0_0_0_/_0.1)] text-ui [&>span]:min-w-0 [&_button.ghost]:flex-none [&_button.ghost]:rounded-full [&_span_svg]:[vertical-align:-2px]" role="region" aria-label="Update">
           <span>Update available</span>
           <button className={ghostButton} onClick={applyUpdate}>
             Reload
@@ -35,7 +36,7 @@ export function PwaPrompts() {
         </div>
       )}
       {iosHint && !updateReady && (
-        <div className="pwa-banner" role="region" aria-label={`Install ${PRODUCT_NAME}`}>
+        <div className="pwa-banner fixed left-0 right-0 bottom-[calc(16px_+_var(--safe-bottom))] z-26 w-max max-w-[calc(100vw_-_24px)] my-0 mx-auto flex items-center gap-2 py-1 pr-1 pl-3.5 border border-border rounded-full bg-background [box-shadow:0_4px_16px_rgb(0_0_0_/_0.1)] text-ui [&>span]:min-w-0 [&_button.ghost]:flex-none [&_button.ghost]:rounded-full [&_span_svg]:[vertical-align:-2px]" role="region" aria-label={`Install ${PRODUCT_NAME}`}>
           <span>
             Install {PRODUCT_NAME}: tap <Icon name="share-03" size={14} /> Share, then Add to Home Screen.
           </span>

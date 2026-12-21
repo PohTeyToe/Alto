@@ -202,7 +202,7 @@ export function useHomeDrag(options: Options) {
       follow(s);
       const to = place(s);
       if (to) move(s, to.zone, to.index);
-      // The dock lights up while what is in hand would land in it (styles.css .dock[data-over]).
+      // The dock lights up while what is in hand would land in it (its data-over).
       dock.current?.toggleAttribute("data-over", opts.current.layout.dock.includes(s.id));
     }
 
