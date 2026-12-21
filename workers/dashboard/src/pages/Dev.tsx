@@ -436,8 +436,6 @@ export function Dev() {
           ) : home ? (
             <AppPreview key={home.id} app={home} restart={restart} file={homeFile} onFile={(file) => setHomeFile(file && { app: home.id, file })} />
           ) : (homeId ? home : app) === null ? (
-            // /dev/<id>: the app's name in the main header, over its code; it runs in the right panel and logs in the
-            // bottom one.
             <div className="dev-missing flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_h2]:m-0 [&_h2]:text-heading [&_h2]:font-book [&_h2]:text-foreground [&_p]:m-0 [&_.button]:mt-3">
               <h2>This app isn&apos;t here</h2>
               <p>It may have been deleted, or the link may be wrong.</p>

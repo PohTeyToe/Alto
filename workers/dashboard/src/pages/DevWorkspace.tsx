@@ -540,8 +540,6 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
           {showing ? (
             <Editor key={showing} appId={id} path={showing} content={app.files[showing]} flush={flush} discard={discard} readOnly={readOnly} />
           ) : readOnly ? (
-            // /dev/<id>: the app's name in the main header, over its code; it runs in the right panel and logs in the
-            // bottom one.
             <div className={devEmpty}>
               <b>No files to read</b>
             </div>

@@ -141,12 +141,9 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
     </Fragment>
   );
   return (
-    // Search (src/components/QuickOpen.tsx, ⌘K), as aiellie.apps' Apps has it (apps/apps/src/app.css .find): a field
-    // over two parts, what was found at the left and the one that is looked at at the right. Gray like the glass it
-    // stands for, and what is looked at stands on a card a shade apart. Settings is drawn as it is. Settings: Search's
-    // dialog, as wide, a little taller and in the middle. Its field goes across the top with Close at its end; under
-    // it the panes' names and the pane on its card, a handle to drag between them (react-resizable-panels). On a phone
-    // the names run across, over the pane.
+    // Settings: Search's dialog, as wide, a little taller and in the middle. Its field goes across the top with Close
+    // at its end; under it the panes' names and the pane on its card, a handle to drag between them
+    // (react-resizable-panels). On a phone the names run across, over the pane.
     <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="settings-dialog [--dialog-width:760px] [&.settings-dialog]:[--bg:#e9e7e8] [--find-edge:#ebebeb] [--find-tile:#0000000b] [--find-tile-2:#00000014] [--find-card:#f3f3f3] [--find-card-edge:#0000000c] [--find-ink-2:#666666] [--find-ink-3:#8f8f8f] flex-col [&.settings-dialog]:p-0 overflow-hidden [&.settings-dialog]:[box-shadow:inset_0_0_0_1px_var(--find-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] [&.settings-dialog]:text-ui [&.settings-dialog]:leading-ui [&.settings-dialog]:[--dialog-line:var(--find-tile-2)] h-[min(560px,var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))] [&.settings-dialog]:max-h-none m-auto [&_:is(.settings-hint,_.settings-row,_.grant-list_li)]:text-[length:inherit] [&_:is(.settings-hint,_.settings-row,_.grant-list_li)]:leading-[inherit]" aria-label="Settings">
       <header className="settings-search flex items-center flex-none pr-3">
         <label className="find-field flex items-center gap-2.5 h-13 py-0 pr-3.5 pl-4.5 cursor-text [&>svg]:flex-none [&>svg]:text-(color:--find-ink-3) [&>input]:flex-1 [&>input]:min-w-0 [&>input]:p-0 [&>input]:[border:none] [&>input]:rounded-none [&>input]:[background:none] [&>input]:text-inherit [&>input]:[font-family:inherit] [&>input]:[font-weight:inherit] [&>input]:[font-style:inherit] [&.find-field]:[&>input]:text-[length:15px] [&>input]:leading-[20px] [&>input]:[outline:none] [&>input::placeholder]:text-(color:--find-ink-3) [&&.find-field]:pointer-coarse:[&>input]:text-[length:16px] flex-1 min-w-0">
@@ -187,7 +184,6 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
       {narrow ? (
         <>
           {names}
-          {/* The one that is looked at: larger, in the middle, and under it what Enter does. */}
           <div className={`settings [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-6 [&.settings]:[&_h1]:text-[length:22px] [&_section]:mt-0 [&_section]:mx-0 [&_section]:mb-8 [&_section]:pt-4 [&_section]:border-t [&_section]:border-t-border [&_h2]:mt-0 [&_h2]:mx-0 [&_h2]:mb-2 [&.settings]:[&_h2]:text-[length:15px] [&_h3]:mt-4 [&_h3]:mx-0 [&_h3]:mb-1.5 [&.settings]:[&_h3]:text-ui ${settingsPane}`}>{shown}</div>
         </>
       ) : (

@@ -196,19 +196,15 @@ export function Layout() {
     return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
   return (
-    // The header has no ground or line of its own: its bars float over the page, Home and then the open apps' tabs at
-    // its start, New app, Search and the account at its end. Home and Developer scroll under them (.main's padding
-    // keeps their start clear), and an app's pane starts below (.app-host). The bars are 32px with 8px around them; in
-    // an app on a desktop, the active tab is 42px and runs down into the app window's frame. --header-h is the
-    // header's height, with the status bar's inset. One of the header's bars: the app kit's pill
-    // (packages/ui/src/kit/kit.css .pill, as Decks' bar has them), drawn with the kit's own tokens (--kit-*,
-    // packages/ui/src/kit/shared.css). A solid surface under one soft shadow whose first ring is its edge: no border,
-    // no glass. What's in it is 28px, 2px in, 2px apart, its icons 16px in the kit's icon ink; under the pointer a
-    // control takes the kit's hover ground, and its press ground when pressed. The bars are 6px apart (.header).
     <div className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--header-h:calc(48px_+_var(--safe-top))] [--chrome-border:color-mix(in_srgb,var(--border)_60%,var(--bg))] [--chrome-inner-border:color-mix(in_srgb,var(--border)_50%,var(--bg))] [--chrome-shadow:0_1px_2px_rgb(0_0_0_/_0.04),0_8px_24px_rgb(0_0_0_/_0.06)] [--tab-surface:var(--bg)] [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)]${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
       {/* The shell in panels: the header and the page, and beside them the sidebar, which is the chat. */}
       <WithSidebar sidebar={sidebar}>
         {onHome && <Wallpaper />}
+        {/* The header has no ground or line of its own: its bars float over the page, Home and then the open apps'
+           tabs at its start, New app, Search and the account at its end. Home and Developer scroll under them
+           (.main's padding keeps their start clear), and an app's pane starts below (.app-host). The bars are 32px
+           with 8px around them; in an app on a desktop, the active tab is 42px and runs down into the app window's
+           frame. --header-h is the header's height, with the status bar's inset. */}
         <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto">
           {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create, Search, Home's View menu and the person, whose menu has Home's Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), Home and the open apps under one button (PhoneTabs), and View in the person's menu. */}
           {!sidebar.phone && <HistoryButtons />}
@@ -328,7 +324,7 @@ function PhoneTabs() {
     <div className={floatBar}>
       {/* A phone's Home and tabs under one button: Home's mark, or the open app's icon and name, then a chevron for the
          menu of them. A button, where the Home tab is a link. */}
-      {/* Back and Forward (components/HistoryButtons.tsx): faint where there is no step to take. Alto's mark and name
+      {/* Alto's mark and name
          (src/components/HomeTab.tsx): the link to Home. Filled on Home, as the tab that is shown. */}
       <button type="button" className={`${homeTab} tabs-button max-w-[44vw] border-none bg-transparent [font-family:inherit] [font-style:inherit] leading-[inherit] text-ui font-book [&>svg]:flex-none [&>svg]:text-(color:--bar-icon) max-desk:w-auto max-desk:py-0 max-desk:pr-1.5 max-desk:pl-1`} aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
         {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AltoFace size={20} />}
@@ -432,7 +428,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
     }
   };
   return (
-    // Back and Forward (components/HistoryButtons.tsx): faint where there is no step to take. Lifted, with a ring for
+    // Lifted, with a ring for
     // an edge, which is all the strip's clip has room for. A tab is quiet until it is the one shown, which is filled.
     // It is as wide as its icon and name, up to 180px. Tabs keep their width, and a full strip scrolls. A tab at its
     // narrowest keeps as much of its name as one without the tag.

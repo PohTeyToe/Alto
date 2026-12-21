@@ -82,7 +82,6 @@ export function TabTools({ id, name }: { id: string; name: string }) {
   }, [open, file]);
   if (!file) return null;
   return (
-    // The list: under the tab, each tool's name and the first line of what it does.
     // Over the end of the tab, so it takes no room of its own: it shows while the tab is hovered or it is focused from
     // the keyboard, and the name fades out under it. A touch screen has no hover: there the tab that is shown has it.
     // TabTools.tsx: the tools a tab's file serves agents, on a button as quiet as Close, just before it. A tab with it
