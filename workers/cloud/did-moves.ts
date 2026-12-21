@@ -92,8 +92,10 @@ export class DidMoves extends DurableObject<Env> {
     if (!ctx.storage.sql.exec(`PRAGMA table_info(moves)`).toArray().some((c) => c.name === "op")) ctx.storage.sql.exec(`ALTER TABLE moves ADD COLUMN op TEXT`);
     // A did:key's cancel (an op with `to: null`), kept for good.
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS cancels (from_did TEXT PRIMARY KEY, op TEXT NOT NULL)`);
-    // The newest op of each did:key posted here (taken or not): an op older than it, or as old but another, is refused.
+    // The newest op of each did:key posted here (taken or not): an op older than it, or as old but another, is refused,
+    // and each check of that DID's move checks it (#check).
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS newest (from_did TEXT PRIMARY KEY, at INTEGER NOT NULL, sig TEXT NOT NULL)`);
+    if (!ctx.storage.sql.exec(`PRAGMA table_info(newest)`).toArray().some((c) => c.name === "op")) ctx.storage.sql.exec(`ALTER TABLE newest ADD COLUMN op TEXT`);
   }
 
   /**
@@ -152,7 +154,7 @@ export class DidMoves extends DurableObject<Env> {
     const newest = sql.exec(`SELECT at, sig FROM newest WHERE from_did = ?`, from).toArray()[0];
     if (newest?.sig !== op.sig) {
       if (newest && op.at <= Number(newest.at)) return { state: "none", why: `${from}'s move to ${op.to} wasn't taken: an op of its key as new or newer (${new Date(Number(newest.at)).toISOString()}) was posted here before.` };
-      sql.exec(`INSERT OR REPLACE INTO newest (from_did, at, sig) VALUES (?, ?, ?)`, from, op.at, op.sig);
+      sql.exec(`INSERT OR REPLACE INTO newest (from_did, at, sig, op) VALUES (?, ?, ?, ?)`, from, op.at, op.sig, JSON.stringify(op));
     }
     // The same op again, read within the minute: what was found then.
     if (row && row.to === op.to && row.op?.sig === op.sig && Date.now() - row.checkedAt < WATCH_GAP_MS && Date.now() >= row.checkedAt) return row;
@@ -167,12 +169,22 @@ export class DidMoves extends DurableObject<Env> {
     await this.#schedule();
   }
 
-  /** Reads the documents and writes what follows (the table at the top). `posted`: a did:key's op, just verified. */
+  /** The newest op of the did:key `from` posted here (propose), taken or not. */
+  #newest(from: string): { sig: string; op?: MoveOp } | undefined {
+    const r = this.ctx.storage.sql.exec(`SELECT sig, op FROM newest WHERE from_did = ?`, from).toArray()[0];
+    return r && { sig: String(r.sig), ...(r.op ? { op: JSON.parse(String(r.op)) as MoveOp } : {}) };
+  }
+
+  /**
+   * Reads the documents and writes what follows (the table at the top). A did:key's move is checked by its key's newest
+   * op: `posted`, just verified, else the newest posted here, so a newer op that wasn't taken yet (its document
+   * unread, say) replaces the held one as soon as it checks out.
+   */
   async #check(from: string, row: DidMove | null, posted?: MoveOp): Promise<DidMove | null> {
     const now = Date.now();
     const fetcher = didFetcher(this.env, this.ctx.exports);
     const sql = this.ctx.storage.sql;
-    const op = posted ?? row?.op;
+    const op = posted ?? this.#newest(from)?.op ?? row?.op;
     let target: string | undefined;
     let checked: Awaited<ReturnType<typeof checkMove>> | { ok: true; proof?: undefined };
     if (parseDid(from)?.method === "key") {
@@ -189,13 +201,19 @@ export class DidMoves extends DurableObject<Env> {
       checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AltoMovedTo` };
     }
     // The object took other calls while the documents were read: what follows is written from what is here now, and a
-    // did:key's op counts only while it is still its key's newest and no cancel came (propose's checks, made again).
+    // did:key's op counts only while it is still its key's newest and no cancel came (propose's checks, made again). A
+    // newer op is checked in its place, so the move always comes to the key's newest word.
     row = this.status(from);
     if (row?.state === "committed") return row;
     if (op && parseDid(from)?.method === "key") {
-      const newest = sql.exec(`SELECT sig FROM newest WHERE from_did = ?`, from).toArray()[0];
-      if ((newest && newest.sig !== op.sig) || sql.exec(`SELECT 1 FROM cancels WHERE from_did = ?`, from).toArray().length) {
-        this.#why = "its key signed a newer op or a cancel while it was checked";
+      if (sql.exec(`SELECT 1 FROM cancels WHERE from_did = ?`, from).toArray().length) {
+        this.#why = "its key signed a cancel while it was checked";
+        return row;
+      }
+      const newest = this.#newest(from);
+      if (newest && newest.sig !== op.sig) {
+        if (newest.op) return this.#check(from, row, newest.op);
+        this.#why = "its key signed a newer op while it was checked";
         return row;
       }
     }
@@ -221,8 +239,10 @@ export class DidMoves extends DurableObject<Env> {
     }
     if (row?.state !== "pending") return row;
     // A publisher that couldn't be asked about the move it's pending: keep it, read again soon. (One whose old document
-    // was read and now names another DID has stopped pointing at this one: that cancels below.)
-    if (!result.ok && result.unreached && target === row.to) {
+    // was read and now names another DID has stopped pointing at this one: that cancels below.) A did:key's newest op
+    // to another DID whose document couldn't be read is read again the same way: the held move can't commit meanwhile,
+    // as each check reads only the newest op's DID, which becomes the move once it names this one back.
+    if (!result.ok && result.unreached && (target === row.to || parseDid(from)?.method === "key")) {
       const failures = (this.#unread.get(from)?.failures ?? 0) + 1;
       this.#unread.set(from, { failures, tried: now, next: now + Math.min(CHECK_MS, RETRY_MS * 2 ** (failures - 1)) });
       log(now - row.checkedAt >= UNREAD_ALERT_MS ? "did-move-unread-failed" : "did-move-unread", { from, to: row.to, message: `${result.why} (unread since ${new Date(row.checkedAt).toISOString()})`, failures });
