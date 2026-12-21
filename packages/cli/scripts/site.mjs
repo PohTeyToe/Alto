@@ -30,7 +30,7 @@ import { createPrivateKey } from "node:crypto";
 
 const cli = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** What goes in the package beside the compiled src. */
-const PACKAGE_FILES = ["bin", "plugin", "channel-plugin", ".claude-plugin", "README.md", "LICENSE"];
+const PACKAGE_FILES = ["bin", "plugin", "channel-plugin", "antigravity-plugin", ".claude-plugin", ".agents", "README.md", "LICENSE"];
 
 /**
  * The folder as npm pack writes it, without starting npm: each file under package/, 0755 when executable and 0644
@@ -69,8 +69,8 @@ function tgz(dir) {
 }
 
 /**
- * Every relative import in the package's own scripts (bin/, the compiled dist/, the plugins') names a file the package
- * ships: a CLI whose bin imports a file left out of PACKAGE_FILES dies on its first line, and so can't update itself
+ * Every relative import in the package's own scripts (bin/, the compiled dist/, the plugins'), and every file or folder
+ * of this folder's they read by a URL relative to themselves, names one the package ships: a CLI whose bin imports a file left out of PACKAGE_FILES dies on its first line, and so can't update itself
  * (0.1.0 shipped bin/alto.js without the bin/failure-log.js it imports). Throws, naming each one, so the deploy fails.
  */
 function importsResolve(dir) {
@@ -82,6 +82,12 @@ function importsResolve(dir) {
     for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s*)["'](\.\.?\/[^"']+)["']/gm)) {
       const target = resolve(dirname(file), m[1]);
       if (relative(dir, target).startsWith("..") || !statSync(target, { throwIfNoEntry: false })?.isFile()) missing.push(`${relative(dir, file)} imports ${m[1]}`);
+    }
+    // A file or folder of this package's that it reads by its place beside it (new URL("../antigravity-plugin",
+    // import.meta.url)): one this folder has must ship. (The Board CLI's own, such as monitor-plugin, aren't here.)
+    for (const m of text.matchAll(/\bnew URL\(\s*["'](\.\.?\/[^"']*)["']\s*,\s*import\.meta\.url\s*\)/g)) {
+      const at = relative(dir, resolve(dirname(file), m[1]));
+      if (at && !at.startsWith("..") && statSync(join(cli, at), { throwIfNoEntry: false }) && !statSync(join(dir, at), { throwIfNoEntry: false })) missing.push(`${relative(dir, file)} reads ${m[1]}`);
     }
   }
   if (missing.length) throw new Error(`The package doesn't ship what its scripts import (add it to PACKAGE_FILES):\n  ${missing.join("\n  ")}`);
