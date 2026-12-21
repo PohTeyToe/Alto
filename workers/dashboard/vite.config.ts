@@ -67,6 +67,8 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use((req, _res, next) => {
           if (pageAt(req.url?.split("?")[0] ?? "")) req.url = "/explore/index.html";
+          // The worker's pages' scripts (members-only.ts SIGN_IN_SCRIPT, handoff.ts HANDOFF_SCRIPT), from their sources.
+          else if (req.url === "/explore/members-only.js" || req.url === "/explore/handoff.js") req.url = req.url.replace(/\.js$/, ".ts");
           next();
         });
       },

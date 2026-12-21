@@ -18,9 +18,10 @@ export default defineConfig({
     emptyOutDir: false,
     assetsDir: "explore/assets",
     rollupOptions: {
-      // members-only: the refusal page's script (../members-only.ts SIGN_IN_SCRIPT), at a name the worker knows.
-      input: { index: join(root, "explore/index.html"), "members-only": join(root, "explore/members-only.ts") },
-      output: { entryFileNames: (chunk) => (chunk.name === "members-only" ? "explore/members-only.js" : "explore/assets/[name]-[hash].js") },
+      // members-only: the refusal page's script (../members-only.ts SIGN_IN_SCRIPT); handoff: an installed app's
+      // sign-in page's (../handoff.ts HANDOFF_SCRIPT). Each at a name the worker knows.
+      input: { index: join(root, "explore/index.html"), "members-only": join(root, "explore/members-only.ts"), handoff: join(root, "explore/handoff.ts") },
+      output: { entryFileNames: (chunk) => (chunk.name === "members-only" || chunk.name === "handoff" ? `explore/${chunk.name}.js` : "explore/assets/[name]-[hash].js") },
     },
   },
 });

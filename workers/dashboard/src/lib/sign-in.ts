@@ -39,6 +39,27 @@ function ownJar(): boolean {
   return standalone && /AppleWebKit\//.test(ua) && !/(Chrome|Chromium|Edg)\//.test(ua);
 }
 
+/**
+ * Finishes an installed app's sign-in through Safari (workers/dashboard/handoff.ts) wherever the app is when it comes
+ * back: iOS often starts a Home Screen app over at its start page, so the hand-off's own page may be gone. Its cookie
+ * marks one pending (the hand-off itself is in an HttpOnly one); when Safari finished it, the app goes to take it.
+ * Checks now, and each time the page is shown again.
+ */
+export function resumeHandoff() {
+  const check = async () => {
+    if (!/(^|;\s*)(__Host-)?alto\.handoff\.pending=1/.test(document.cookie)) return;
+    try {
+      const res = await fetch("/api/auth/handoff/status", { cache: "no-store", credentials: "same-origin" });
+      if (((await res.json()) as { state?: string }).state === "ready") leave("/api/auth/handoff");
+    } catch {
+      /* offline: the next return checks again */
+    }
+  };
+  void check();
+  addEventListener("pageshow", () => void check());
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void check());
+}
+
 /** After sign-in: puts back the #fragment the redirect dropped (a share link's key). */
 export function restoreReturnHash() {
   try {
