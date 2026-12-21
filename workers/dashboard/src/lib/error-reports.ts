@@ -38,9 +38,19 @@ export const SHELL_APP = "alto-shell";
  * The codes the shell files: its pages' (workers/sandbox/src/page-reports.ts PageCode) and its own (fileShellError
  * takes a ShellCode, so a new one fails the typecheck until it is here).
  */
-export const SHELL_CODES = ["uncaught", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "shell-css", "open-failed", "move-failed", "remove-failed", "remove-slow", "storage-move"] as const;
+export const SHELL_CODES = ["uncaught", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "shell-css", "open-failed", "move-failed", "remove-failed", "remove-slow", "storage-move", "key-move"] as const;
 export type ShellCode = (typeof SHELL_CODES)[number];
-const isShellCode = (code: string): code is ShellCode => (SHELL_CODES as readonly string[]).includes(code);
+/**
+ * What the shell counts, no error: they come the same way, and are logged as "shell-count", apart from the errors
+ * (reportEvent). The apps on a key from before Dec 19, 2026 (device-moves.ts), once a day per browser: installed, moved to
+ * a new key, without their key here, with something in the cloud, and failed at the last try.
+ */
+export const COUNT_CODES = ["old-key-apps/installed", "old-key-apps/moved", "old-key-apps/no-key", "old-key-apps/cloud", "old-key-apps/failed"] as const;
+export type CountCode = (typeof COUNT_CODES)[number];
+const isCount = (code: unknown) => (COUNT_CODES as readonly unknown[]).includes(code);
+const isShellCode = (code: string): boolean => (SHELL_CODES as readonly string[]).includes(code) || isCount(code);
+/** The log event of one of errorReportLines' lines. */
+export const reportEvent = (line: Record<string, unknown>): "shell-count" | "client-error" => (line.app === SHELL_APP && isCount(line.code) ? "shell-count" : "client-error");
 /** A shell build as index.html names it (error-filing.ts shellBuild): a commit's first 12 hex digits, or "dev". */
 const SHELL_BUILD = /^(?:[0-9a-f]{12}|dev)$/;
 /** The shell's name in a report before the Alto rename, which tabs on an older shell still send. */

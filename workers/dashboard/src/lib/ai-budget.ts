@@ -10,7 +10,7 @@ import { signedIn } from "./account-resource";
 import { loadAccount } from "./cloud";
 import { accountView, enqueue, onOutboxChanged } from "./grant-outbox";
 
-const LIMITS = "ai-limits";
+export const LIMITS = "ai-limits";
 const SPEND = "ai-spend";
 
 type Listener = (did: string, what: "limit" | "spend") => void;

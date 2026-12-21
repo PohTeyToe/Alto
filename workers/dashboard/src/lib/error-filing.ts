@@ -7,7 +7,7 @@ import { accountNow, loadAccount, signedInFetch } from "./cloud";
 import type { InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
-import { GUEST_REPORTS, SHELL_APP, errorFiler, urlAppReportId, type ErrorDest, type ErrorReport, type ShellCode } from "./error-reports";
+import { GUEST_REPORTS, SHELL_APP, errorFiler, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "./error-reports";
 import { perfFiler, type PerfDest, type PerfReport } from "./perf-reports";
 import { watchSlowSpots } from "../../../sandbox/src/slow-spots";
 import { watchPageReports } from "../../../sandbox/src/page-reports";
@@ -135,6 +135,11 @@ export function fileRemoveFailed(what: string, e: unknown, seconds: number): voi
 /** One of the shell's own errors, filed as app "alto-shell" with the shell's route. */
 export function fileShellError(code: ShellCode, message: string): void {
   fileErrorReport({ host: CLOUD, app: SHELL_APP, version: shellBuild().slice(0, 12) }, { code, message, route: location.pathname });
+}
+
+/** `n` of something the shell counts (error-reports.ts COUNT_CODES), with no message and no route. */
+export function fileShellCount(code: CountCode, n: number): void {
+  for (let i = 0; i < n; i++) fileErrorReport({ host: CLOUD, app: SHELL_APP, version: shellBuild().slice(0, 12) }, { code, message: "" });
 }
 
 /**

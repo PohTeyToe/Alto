@@ -36,7 +36,7 @@ import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { ROOT, type DriveFile } from "./drive";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { addressPath } from "../dashboard/src/lib/address";
-import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, urlAppReportId } from "../dashboard/src/lib/error-reports";
+import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/lib/error-reports";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
@@ -772,13 +772,13 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * Errors in the signed-in person's shell and its apps' pages (workers/dashboard/src/lib/error-reports.ts): { app, reports }, `app` a
-   * DID, an app from a URL's urlAppReportId or "alto-shell" ("appos-shell" from an older shell), each report one client-error line in Workers Logs. Who
+   * DID, an app from a URL's urlAppReportId or "alto-shell" ("appos-shell" from an older shell), each report one client-error line in Workers Logs (shell-count for one of the shell's counts). Who
    * sent it isn't logged.
    */
   async #errorReports(request: Request): Promise<Response> {
     const r = errorReportLines(await readRequestCapped(request, MAX_REPORTS_BYTES));
     if ("refused" in r) return fail(r.refused.code, r.refused.message, r.refused.status);
-    for (const line of r.lines) log("client-error", line);
+    for (const line of r.lines) log(reportEvent(line), line);
     return json({ kept: r.lines.length }, 202);
   }
 

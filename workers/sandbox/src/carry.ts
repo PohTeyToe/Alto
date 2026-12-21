@@ -27,7 +27,8 @@
 // copy as it was and the app on it; its data stays there after the switch too, until the app is removed.
 //
 // The sandbox trusts no page (frame-policy.md), the parent included, so each side checks the move itself:
-// - The new origin takes data only for its own DID, whose document must name `from` (AltoMovedFrom or alsoKnownAs), and only from
+// - The new origin takes data only for its own DID, whose document must name `from` (AltoMovedFrom or alsoKnownAs), or,
+//   for a did:key, whose key must have countersigned the op (identity.ts MoveOp ack), and only from
 //   the parent's copy of `from`, the origin it works out itself (labelIn, or labelInChain with the parent's key for
 //   `from`), through its frame there, which only the sandbox's page answers.
 // - The old origin hands it only to the parent's copy of `to`: its records must say it runs `from` for that parent, and
@@ -35,7 +36,7 @@
 //   toKey)), the chain naming the same parent. And the old publisher must have agreed: `proof` signed by a key it
 //   recorded when it last verified `from`, or `op`, a did:key's MoveOp signed by the DID itself (identity.ts verifyMove),
 //   or `from`'s document saying it moved to `to` now. A parent that names another `to` gets nothing.
-import { chainOf, isChain, labelIn, labelInChain, labelOnChain, legacyChainOf, legacyLabelInChain, movedFromDidDocument, movedToFromDidDocument, readDidDocument, verifyMove } from "../../dashboard/src/lib/swbn/identity";
+import { chainOf, isChain, labelIn, labelInChain, labelOnChain, legacyChainOf, legacyLabelInChain, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMove } from "../../dashboard/src/lib/swbn/identity";
 import { CARRY_PATH, originLabel, withLabel } from "./config";
 import { readOriginMeta } from "./store";
 import { clearAppData, missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
@@ -158,7 +159,7 @@ export interface Carried {
 export class CarryError extends Error {
   constructor(
     message: string,
-    readonly code: "carry-refused" | "carry-failed",
+    readonly code: "carry-refused" | "carry-failed" | "carry-busy",
   ) {
     super(message);
   }
@@ -172,7 +173,8 @@ const NOTED_MS = 30_000;
 /**
  * Carries the parent's copy of `from` to this origin, the parent's copy of `to` (its key `toKey` when salted, the
  * parent's key for `from` as `fromKey`): the protocol at the top. Throws CarryError: "carry-refused" when either side
- * won't (the parent should stop asking), "carry-failed" for anything worth another try.
+ * won't (the parent should stop asking), "carry-busy" while a page of the old copy is open, "carry-failed" for anything
+ * else worth another try.
  */
 export async function carryIn(parent: string, to: string, toKey: string | undefined, ask: { from?: unknown; fromKey?: unknown; proof?: unknown; op?: unknown; relabel?: unknown }): Promise<Carried> {
   const { from, fromKey, proof, op } = ask;
@@ -185,9 +187,13 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
   } else {
     if (typeof from !== "string" || from === to) throw new CarryError("Name the app's old DID.", "carry-refused");
     if (!!toKey !== isKey(fromKey)) throw new CarryError("A salted copy carries only from a salted copy: send the old DID's key.", "carry-refused");
-    const own = await readDidDocument(to);
-    if (!own.reached) throw new CarryError(`Couldn't read ${to}'s document.`, "carry-failed");
-    if (!movedFromDidDocument(own.doc, to).includes(from)) throw new CarryError(`${to}'s document doesn't say it moved from ${from}.`, "carry-refused");
+    if (parseDid(to)?.method === "key") {
+      if (!(await verifyMove(from, to, { op }, []))) throw new CarryError(`${to}'s key didn't sign that it moved from ${from}.`, "carry-refused");
+    } else {
+      const own = await readDidDocument(to);
+      if (!own.reached) throw new CarryError(`Couldn't read ${to}'s document.`, "carry-failed");
+      if (!movedFromDidDocument(own.doc, to).includes(from)) throw new CarryError(`${to}'s document doesn't say it moved from ${from}.`, "carry-refused");
+    }
     label = isKey(fromKey) ? await labelInChain(from, await chainOf(parent, fromKey)) : await labelIn(from, parent);
   }
   const old = withLabel(location.origin, label);
@@ -203,6 +209,7 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
       finished = true;
       clearTimeout(timer);
       removeEventListener("message", onMessage);
+      removeEventListener("messageerror", onUnreadable);
       frame.remove();
       if (error) reject(error);
       else resolve(carried);
@@ -241,14 +248,19 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
       } else if (d?.type === "alto:carry-noted") {
         finish();
       } else if (d?.type === "alto:carry-busy") {
-        finish(new CarryError("The app is open in another tab or window: it moves once it's closed.", "carry-failed"));
+        finish(new CarryError("The app is open in another tab or window: it moves once it's closed.", "carry-busy"));
       } else if (d?.type === "alto:carry-refused") {
         finish(new CarryError(`The app's old copy refused: ${typeof d.why === "string" ? d.why : "no reason"}.`, "carry-refused"));
       } else if (d?.type === "alto:carry-failed") {
         finish(new CarryError("The app's old copy couldn't read its data.", "carry-failed"));
       }
     };
+    // What the old copy sent holds something only its origin can (a handle on a file the person picked).
+    const onUnreadable = (e: MessageEvent) => {
+      if (e.source === frame.contentWindow && e.origin === old) finish(new CarryError("The app keeps something that can't leave its old copy, such as access to a file on this computer.", "carry-failed"));
+    };
     addEventListener("message", onMessage);
+    addEventListener("messageerror", onUnreadable);
     frame.src = `${old}${CARRY_PATH}`;
     document.body.append(frame);
   });

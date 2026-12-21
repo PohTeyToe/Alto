@@ -83,7 +83,8 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //   parent -> boot    alto:carry { to, from, fromKey?, proof?, op? }  an app moved from the DID `from` to `to`, this
 //                     origin's (AUI-1063): the parent's copy of `from` hands its data here (carry.ts says who checks
 //                     what); boot -> parent alto:carried { records, items, files }, or alto:error with code
-//                     "carry-refused" (don't ask again as is) or "carry-failed" (try later)
+//                     "carry-refused" (don't ask again as is), "carry-busy" (a page of the old copy is open) or
+//                     "carry-failed" (try later)
 //   parent -> boot    alto:keep-salt { salt }, on the keep origin (KEEP_LABEL): the salt kept for the parent's origin
 //                     (the first it gave), or `salt` kept now; boot -> parent alto:salt { salt? }
 //

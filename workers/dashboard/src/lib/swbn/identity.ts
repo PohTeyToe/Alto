@@ -612,7 +612,10 @@ export const canMoveFrom = (did: string): boolean => {
   return m === "web" || m === "key";
 };
 
-/** Whether an app can move to `did`: one whose document can name the old DID back. */
+/**
+ * Whether an app can move to `did` with the host's word: one whose document can name the old DID back. A did:key has
+ * none: only a move that never leaves a device goes to one, its op countersigned by the new key (MoveOp.ack).
+ */
 export const canMoveTo = (did: string): boolean => {
   const m = parseDid(did)?.method;
   return m === "web" || m === "plc";
@@ -674,6 +677,10 @@ export async function verifyMoveProof(from: string, to: string, proof: unknown, 
  * it was signed (ms since 1970), orders one DID's ops: the host takes a move only from an op newer than the one it holds
  * (workers/cloud/did-moves.ts propose), so a captured older op can't redirect a move. It goes verbatim where it is
  * kept: the host's DidMoves, and the committed list.
+ *
+ * A move to another did:key also carries `ack`: that key's signature over the whole op (ackBytes), its word that it
+ * takes the old DID's app, as a document's alsoKnownAs is a did:web's. Only an app made on a device moves so, on that
+ * device alone (workers/dashboard/src/lib/device-moves.ts); the host takes no such op (did-moves.ts propose).
  */
 export interface MoveOp {
   did: string;
@@ -681,6 +688,7 @@ export interface MoveOp {
   key: string;
   at: number;
   sig: string;
+  ack?: string;
 }
 
 /** RFC 8785 for what a MoveOp holds (strings, null, integers, plain objects): keys sorted by UTF-16 code units, no whitespace. */
@@ -697,23 +705,42 @@ function jcs(v: unknown): string {
 /** What a MoveOp's `key` signs. */
 export const moveOpBytes = (op: Omit<MoveOp, "sig">): Uint8Array => new TextEncoder().encode(jcs({ did: op.did, to: op.to, key: op.key, at: op.at }));
 
-/** Signs, as of now, the op moving the did:key `did` to `to` (null cancels) with its key: a sign over bytes (P-1363 for P-384). */
-export async function signMoveOp(did: string, to: string | null, sign: (data: Uint8Array) => Promise<Uint8Array>): Promise<MoveOp> {
+/** What a new did:key signs to take the move (MoveOp.ack): the op with its signature. */
+const ackBytes = (op: MoveOp): Uint8Array => new TextEncoder().encode(jcs({ did: op.did, to: op.to, key: op.key, at: op.at, sig: op.sig }));
+
+type Sign = (data: Uint8Array) => Promise<Uint8Array>;
+
+/**
+ * Signs, as of now, the op moving the did:key `did` to `to` (null cancels) with its key: a sign over bytes (P-1363 for
+ * P-384). `ack`: a sign by the key of `to`, when that is a did:key.
+ */
+export async function signMoveOp(did: string, to: string | null, sign: Sign, ack?: Sign): Promise<MoveOp> {
   const unsigned = { did, to, key: did, at: Date.now() };
-  return { ...unsigned, sig: toBase64Url(await sign(moveOpBytes(unsigned))) };
+  const op: MoveOp = { ...unsigned, sig: toBase64Url(await sign(moveOpBytes(unsigned))) };
+  return ack ? { ...op, ack: toBase64Url(await ack(ackBytes(op))) } : op;
 }
 
-/** `raw` as a did:key's MoveOp signed by that did:key, or undefined. Nothing but did, to, key, at and sig. */
+/**
+ * `raw` as a did:key's MoveOp signed by that did:key, and to a did:key, countersigned by that one (ack); or undefined.
+ * Nothing but did, to, key, at, sig and, to a did:key, ack.
+ */
 export async function verifyMoveOp(raw: unknown): Promise<MoveOp | undefined> {
   const op = raw as Partial<MoveOp> | null;
-  if (!op || typeof op !== "object" || Array.isArray(op) || Object.keys(op).some((k) => !["did", "to", "key", "at", "sig"].includes(k))) return undefined;
-  const { did, to, key, at, sig } = op;
+  if (!op || typeof op !== "object" || Array.isArray(op) || Object.keys(op).some((k) => !["did", "to", "key", "at", "sig", "ack"].includes(k))) return undefined;
+  const { did, to, key, at, sig, ack } = op;
   if (typeof did !== "string" || key !== did || typeof sig !== "string" || !PROOF_RE.test(sig) || !Number.isSafeInteger(at) || at! < 0) return undefined;
-  if (to !== null && (typeof to !== "string" || to === did || !canMoveTo(to))) return undefined;
+  if (to !== null && (typeof to !== "string" || to === did)) return undefined;
+  const target = to === null ? undefined : parseDid(to);
+  const taker = target?.method === "key" ? target.key : undefined;
+  if (to !== null && !taker && !canMoveTo(to)) return undefined;
+  if (taker ? typeof ack !== "string" || !PROOF_RE.test(ack) : ack !== undefined) return undefined;
   const signer = parseDid(did);
   if (signer?.method !== "key") return undefined;
   const ok = await verifySignature(signer.key, fromBase64(sig), moveOpBytes({ did, to, key, at: at! }));
-  return ok ? { did, to: to ?? null, key, at: at!, sig } : undefined;
+  if (!ok) return undefined;
+  const checked: MoveOp = { did, to: to ?? null, key, at: at!, sig };
+  if (!taker) return checked;
+  return (await verifySignature(taker, fromBase64(ack!), ackBytes(checked))) ? { ...checked, ack: ack! } : undefined;
 }
 
 /**

@@ -29,6 +29,7 @@ import { classesOf } from "../lib/picker";
 import { mayListFiles } from "../lib/files-app";
 import { appFileText, appManifest } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
+import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";
 import { appsElsewhere, holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
 import { runningApps } from "../lib/logs";
 import { releaseLabel } from "../lib/swbn/release";
@@ -475,6 +476,7 @@ function AppMove({ app }: { app: AppSummary }) {
     };
   }, [app.id, app.bundleId]);
   const to = (did: string) => <code>{did}</code>;
+  if (onOldKey(app.bundleId) && !move && (!app.moving || app.moving.to.startsWith("did:key:"))) return <OldKey app={app} />;
   if (move?.state === "pending") {
     return (
       <Fact label="Moving">
@@ -513,6 +515,40 @@ function AppMove({ app }: { app: AppSummary }) {
     );
   }
   return null;
+}
+
+const OLD_KEY_HOLDS: Record<Hold, string> = {
+  "no-key": "It can't move to a new key yet: its old one isn't in this browser, as the app was made somewhere else or this browser's data was cleared. It keeps working as it is.",
+  cloud: "It can't move to a new key yet: it has files or permissions in the cloud, on a host or in your account. It keeps working as it is.",
+  unknown: "Alto couldn't check whether it has anything in the cloud, so it hasn't moved to a new key. Alto checks again later, and the app keeps working.",
+  busy: "Alto moves it to a new key, with its data, once it's closed and any update is in.",
+};
+
+/** An app on a key from before Dec 19, 2026: that it moves to a new one by itself, or why it can't now (src/lib/device-moves.ts). */
+function OldKey({ app }: { app: AppSummary }) {
+  const [hold, setHold] = useState<Hold | "none">();
+  useEffect(() => {
+    let live = true;
+    void getApp(app.id)
+      .then((full) => full && deviceHold(full))
+      .then((h) => live && setHold(h ?? "none"), () => {});
+    return () => {
+      live = false;
+    };
+  }, [app.id, app.bundleId]);
+  // Without its key here and with a feed, it is its publisher's to move.
+  if (!hold || (hold === "no-key" && app.updateUrl)) return null;
+  return (
+    <Fact label="New key">
+      <span>
+        {hold !== "none"
+          ? OLD_KEY_HOLDS[hold]
+          : app.moving?.error
+            ? `Not moved yet: ${app.moving.error} Alto tries again later, and the app keeps working.`
+            : "Alto moves it to a new key shortly, with its data."}
+      </span>
+    </Fact>
+  );
 }
 
 /**

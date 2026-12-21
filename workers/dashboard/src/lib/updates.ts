@@ -882,6 +882,8 @@ export function startUpdateChecks(): () => void {
       movesAt = Date.now();
       await (await import("./did-moves")).followMoves();
     }
+    // Apps made here on an old key (src/lib/device-moves.ts): each scan, as one that's open waits until it's closed.
+    await (await import("./device-moves")).moveDeviceApps();
     const apps = await listApps().catch(() => [] as AppSummary[]);
     for (const app of apps) {
       if (stopped) return;

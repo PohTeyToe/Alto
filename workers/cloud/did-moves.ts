@@ -30,7 +30,7 @@
 // A cancel is reported (did-move-failed, which nomOS's errors read), and so is a pending move unread for UNREAD_ALERT_MS.
 // One object for the host: moves are few, and the committed list is one read.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { canMoveFrom, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
+import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
 import { didFetcher, log, type Env } from "./worker";
 
 /** How long both documents must keep pointing at each other before the move commits. */
@@ -140,7 +140,9 @@ export class DidMoves extends DurableObject<Env> {
    */
   async propose(raw: unknown): Promise<DidMove | { state: "none"; why: string }> {
     const op = await verifyMoveOp(raw);
-    if (!op) throw new Error("Not a did:key's move op signed by its key (did, to, key, at, sig).");
+    // Nor one to another did:key: an app made on a device moves there alone (dashboard/src/lib/device-moves.ts), and its
+    // DIDs, which nobody published, never come into the public list.
+    if (!op || (op.to !== null && !canMoveTo(op.to))) throw new Error("Not a did:key's move op signed by its key (did, to, key, at, sig), to a DID with a document.");
     const from = op.did;
     const row = this.status(from);
     if (row?.state === "committed") return row;

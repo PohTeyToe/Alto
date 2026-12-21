@@ -20,7 +20,7 @@
 import { authorLine, type PublisherOf } from "./publisher";
 import { shownName } from "./shown-name";
 import { META, committed, done, req, store } from "./db";
-import { allLimits, clearLimit, onBudgetChanged, setLimit } from "./ai-budget";
+import { allLimits, clearLimit, LIMITS, onBudgetChanged, setLimit } from "./ai-budget";
 import { accountView, enqueue, flush, onOutboxChanged } from "./grant-outbox";
 import { DEFAULT_LIMIT } from "./ai-spend";
 import { loadAccount } from "./cloud";
@@ -566,13 +566,13 @@ export function dismissLimitNotice() {
 }
 
 /**
- * An app moved to another DID (src/lib/did-moves.ts): this device's grants, their scopes and signed-out tags go from
+ * An app moved to another DID (src/lib/did-moves.ts): this device's grants, their scopes, signed-out tags and AI limit go from
  * `from` to `to`, unless `to` has its own already. The account's (AI, notifications, providers) follow in the cloud,
  * which keeps them for the app under either DID (workers/cloud/did-alias.ts).
  */
 export async function moveDeviceGrants(from: string, to: string): Promise<void> {
   const s = await store("readwrite", META);
-  for (const key of [KEY, SCOPES_KEY, SIGNED_OUT_KEY, SIGNED_OUT_AT_KEY]) {
+  for (const key of [KEY, SCOPES_KEY, SIGNED_OUT_KEY, SIGNED_OUT_AT_KEY, LIMITS]) {
     const byApp = (await req(s.get(key))) as Record<string, unknown> | undefined;
     if (!byApp || !(from in byApp)) continue;
     const next = { ...byApp };

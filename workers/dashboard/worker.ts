@@ -42,7 +42,7 @@ import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { sessionOfPath } from "../cloud/agent-sessions";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
-import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines } from "./src/lib/error-reports";
+import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "./src/lib/error-reports";
 import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
@@ -1134,7 +1134,7 @@ async function agentbaseDownload(request: Request, env: Env, pathname: string): 
 /**
  * POST /api/guest-error-reports: errors in a signed-out visitor's shell and its apps' pages (src/lib/error-filing.ts),
  * which the cloud's error-reports takes only signed in: the shell's own only, read as there (errorReportLines), each one
- * client-error line in this Worker's log with a code the shell files, its build and a count, marked guest (nomOS takes
+ * client-error line (shell-count for one of the shell's counts) in this Worker's log with a code the shell files, its build and a count, marked guest (nomOS takes
  * a guest's report as unverified: one case per kind, never a flush). No sign-in, so counted
  * per address (GUEST_REPORT_LIMIT). Who sent it isn't logged.
  */
@@ -1147,7 +1147,7 @@ async function guestErrorReports(request: Request, env: Env): Promise<Response> 
   if (!env.GUEST_REPORT_LIMIT || !(await env.GUEST_REPORT_LIMIT.limit({ key: ipKey(ip) })).success) return Response.json({ error: "too-many" }, { status: 429 });
   const r = errorReportLines(await readRequestCapped(request, MAX_REPORTS_BYTES), true);
   if ("refused" in r) return Response.json({ error: r.refused.code, message: r.refused.message }, { status: r.refused.status });
-  for (const line of r.lines) console.log(JSON.stringify({ src: "alto", event: "client-error", ...line }));
+  for (const line of r.lines) console.log(JSON.stringify({ src: "alto", event: reportEvent(line), ...line }));
   return Response.json({ kept: r.lines.length }, { status: 202 });
 }
 

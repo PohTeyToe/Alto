@@ -8,7 +8,7 @@ import { signBundle, webCryptoSigner, type Signer } from "./swbn/integrity";
 import { compressP384 } from "./swbn/keys";
 import { MAX_BUILD } from "./swbn/release";
 
-interface StoredKey {
+export interface StoredKey {
   did: string;
   privateKey: CryptoKey;
   publicRaw: Uint8Array;
@@ -16,19 +16,27 @@ interface StoredKey {
   build?: number;
 }
 
-/** Makes a new P-384 signing key. Returns its did:key (z82L…). */
-export async function createSigningKey(): Promise<string> {
+/** A new P-384 signing key, not kept yet. */
+export async function newSigningKey(): Promise<StoredKey> {
   const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-384" }, false, ["sign", "verify"])) as CryptoKeyPair;
   const publicRaw = compressP384(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)));
   const did = didKeyFor({ type: "p384", raw: publicRaw });
-  const record: StoredKey = { did, privateKey: pair.privateKey, publicRaw };
-  await committed((await store("readwrite", KEYS)).put(record));
-  return did;
+  return { did, privateKey: pair.privateKey, publicRaw };
 }
 
-async function getSigner(did: string): Promise<Signer | undefined> {
+/** Makes a new P-384 signing key and keeps it. Returns its did:key (z82L…). */
+export async function createSigningKey(): Promise<string> {
+  const record = await newSigningKey();
+  await committed((await store("readwrite", KEYS)).put(record));
+  return record.did;
+}
+
+export const signerOf = (record: StoredKey): Signer => webCryptoSigner(record.privateKey, record.publicRaw);
+
+/** The signer of a did:key whose key this device holds, else undefined. */
+export async function getSigner(did: string): Promise<Signer | undefined> {
   const record = (await req((await store("readonly", KEYS)).get(did))) as StoredKey | undefined;
-  return record && webCryptoSigner(record.privateKey, record.publicRaw);
+  return record && signerOf(record);
 }
 
 /** Deletes the key of `did` and its build counter: an app made with it is gone, and nothing signs as it again. */

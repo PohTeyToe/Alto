@@ -125,10 +125,11 @@ export interface InstalledApp {
    */
   trust?: Trust;
   /**
-   * A committed move of the app to another DID this device is carrying out (src/lib/did-moves.ts), and why its last try
-   * failed. Until it finishes the app stays on `from`.
+   * A move of the app to another DID this device is carrying out: one the host committed (src/lib/did-moves.ts), or, to
+   * a did:key, an app made here moving to its new key (src/lib/device-moves.ts). `error`: why its last try failed; and
+   * `retryAt`, a did:key's, when it is tried again. Until it finishes the app stays on `from`.
    */
-  moving?: { from: string; to: string; proof?: string; op?: MoveOp; error?: string };
+  moving?: { from: string; to: string; proof?: string; op?: MoveOp; error?: string; retryAt?: number };
   /**
    * Every DID the app ran as before the one it runs as now, oldest first (src/lib/did-moves.ts): the copy of each keeps
    * the app's data from then until the app is removed, which erases them (origins.ts formerOriginsOf). Read it with
@@ -448,12 +449,14 @@ function followChannel(
  * would only break the app.
  * `staged`: a bundle the app's copy took already (updates.ts stage, which checks it against its floor and stores it),
  * with verifySigned's answer for it: neither verified nor put to the copy again.
+ * `over`: the hash of the build it was made from; an app that has another by now keeps that one.
  */
 export async function replaceBundle(
   id: string,
   bytes: ArrayBuffer,
   source?: AppSource,
   staged?: VerifiedBundle,
+  over?: string,
 ): Promise<AppSummary> {
   const existing = await appStillHere(id);
   if (!existing) throw new Error(`No installed app with id ${id}`);
@@ -466,7 +469,12 @@ export async function replaceBundle(
   // A pinned app takes only its key's builds (src/lib/app-source.ts), asked before its copy sees this one.
   const refused = isSigned(input) ? pinRefuses(existing, parseSignedBundle(input)) : undefined;
   if (refused) throw new Error(refused);
+  if (over !== undefined && existing.hash !== over) throw new Error(`${existing.name} got another build meanwhile; it keeps that one.`);
   const ready = await prepare(input, existing.signedHere, staged);
+  // A build of a DID it moved from (one signed just before the move) would put it back on the copy it left.
+  if (movedFromOf(existing).includes(ready.bundleId) || (existing.moving?.to === existing.bundleId && existing.moving.from === ready.bundleId)) {
+    throw new Error(`${existing.name} moved to a new identity, and this build is signed as its old one.`);
+  }
   if (ready.bundleId === existing.bundleId && (await sha256Hex(ready.bundle)) !== existing.hash) {
     // Another build of the app: only one its copy may run (its floor, from alto.minimumBuild, and one bundle per build
     // number that ran there), which the copy says; the Dev page's promotions, each a new build, and a feed update the
@@ -890,14 +898,16 @@ export async function updateApp(
 }
 
 /**
- * Removes the app's record. A key this device signed it with goes too (an unsigned install's), unless a dev app
- * still holds it as its release key: that dev app's next promotion is the same app. Everything that can fail (reading
+ * Removes the app's record. The keys this device signed it with go too (an unsigned install's), unless a dev app
+ * still holds one as its release key: that dev app's next promotion is the same app. Everything that can fail (reading
  * the dev apps, deleting the key) comes before the record goes, so a failure leaves the app there to remove again.
  */
 export async function removeApp(id: string): Promise<void> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
-  const key = app?.signedHere;
-  if (key && !(await listDevApps()).some((d) => d.releaseKey === key)) await deleteKey(key);
+  // Its own key, and those a move here made or left (device-moves.ts).
+  const keys = app ? [...new Set([app.signedHere, app.moving?.to, ...movedFromOf(app)])] : [];
+  const releases = keys.some(Boolean) ? (await listDevApps()).map((d) => d.releaseKey) : [];
+  for (const key of keys) if (key?.startsWith("did:key:") && !releases.includes(key)) await deleteKey(key);
   await committed((await store("readwrite")).delete(id));
   notifyAppsChanged();
 }

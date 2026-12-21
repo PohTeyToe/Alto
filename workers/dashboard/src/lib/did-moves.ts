@@ -22,6 +22,9 @@
 // carry is left on the origin it leaves. The old copy also refuses the carry while any page of it is open
 // (workers/sandbox/src/carry.ts), which covers a frame that was open before the follow started.
 //
+// An app made on this device before Dec 19, 2026 moves to a new did:key here alone, with no host's word: device-moves.ts,
+// which shares this one's lock and its last step.
+//
 // An app with a cloud backend needs nothing more here: once the move commits, Alto Cloud runs the new DID on the old
 // one's LiveWorkers, store and Drive entries (workers/cloud/did-alias.ts), before any device hears of it.
 //
@@ -38,7 +41,7 @@ import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { moveDeviceGrants } from "./permissions";
 import { moveLiveFiles } from "./live-files";
-import { canMoveFrom, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "./swbn/identity";
+import { canMoveFrom, canMoveTo, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "./swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { DEV_ORIGINS } from "./remote-apps";
 import { appsOnSavedHosts } from "./live-workers/saved-hosts";
@@ -120,7 +123,7 @@ export function holdsBack(app: InstalledApp, running: readonly string[], elsewhe
 export const appsElsewhere = (): Promise<Map<string, string> | undefined> => appsOnSavedHosts().catch(() => undefined);
 
 /** The Web Lock a follow holds for the app `id`, which its opens wait on. */
-const moveLock = (id: string) => `alto:did-move:${id}`;
+export const moveLock = (id: string) => `alto:did-move:${id}`;
 
 /**
  * `app` as it should open: at once when no follow of it is running in any tab; else once that follow is done, read again
@@ -145,6 +148,8 @@ export async function followMoves(): Promise<void> {
   const elsewhere = apps.some((a) => a.moving ?? moves.has(a.bundleId)) ? await appsElsewhere() : undefined;
   for (const summary of apps) {
     const move = summary.moving ?? moves.get(summary.bundleId);
+    // To a did:key: an app made here, moving to its new key (device-moves.ts).
+    if (move && !canMoveTo(move.to)) continue;
     const app = move && (await getApp(summary.id));
     if (!move || !app || holdsBack(app, running, elsewhere)) continue;
     // The new DID installed here already, as an app of its own: its copy has run, and isn't this one's to overwrite.
@@ -208,7 +213,7 @@ async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" 
 }
 
 /** Step 4's rest, once the record names `to`: this device's grants and live files follow, and `from` joins movedFrom. */
-async function finish(id: string, from: string, to: string): Promise<void> {
+export async function finish(id: string, from: string, to: string): Promise<void> {
   await moveDeviceGrants(from, to);
   await moveLiveFiles(id, to);
   const app = await getApp(id);

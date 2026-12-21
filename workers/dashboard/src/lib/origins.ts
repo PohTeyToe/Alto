@@ -231,11 +231,11 @@ export interface OldCopy {
  * The origins besides the one it runs on (runsOn) where `app`'s copies may keep its data, for removing it, found again
  * each time from the DIDs it ran as (its own, and every one it moved from, movedFromOf): an unsalted one's own label,
  * and a salted one's under both tags while the legacy ones open (identity.ts), with each one's key. That covers a
- * relabel's legacy copy, each DID move's old copy, and the new label a relabel cut short may have filled.
+ * relabel's legacy copy, each DID move's old copy, and the new origin a relabel or a DID move cut short may have filled.
  */
-export async function formerOriginsOf(app: Placeable & Pick<InstalledApp, "movedFrom" | "formerOrigins">): Promise<OldCopy[]> {
+export async function formerOriginsOf(app: Placeable & Pick<InstalledApp, "movedFrom" | "formerOrigins" | "moving">): Promise<OldCopy[]> {
   const found: OldCopy[] = [];
-  for (const did of [app.bundleId, ...movedFromOf(app)]) {
+  for (const did of new Set([app.bundleId, ...movedFromOf(app), ...(app.moving ? [app.moving.from, app.moving.to] : [])])) {
     if (!salts({ remote: app.remote, bundleId: did })) {
       if (did !== app.bundleId) found.push({ bundleId: did, runsOn: await labelIn(did, location.origin) });
       continue;

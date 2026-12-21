@@ -547,7 +547,14 @@ export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
  * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts.
  * `mark`: called as each step starts.
  */
-export async function eraseAppData(given: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins">, mark?: (step: EraseMark) => void): Promise<void> {
+export async function eraseAppData(given: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins" | "moving">, mark?: (step: EraseMark) => void): Promise<void> {
+  // A move of it under way ends first, and none starts meanwhile: it would copy what is being erased.
+  const { moveLock } = await import("./did-moves");
+  if (!navigator.locks) return eraseAll(given, mark);
+  return navigator.locks.request(moveLock(given.id), { mode: "shared" }, () => eraseAll(given, mark));
+}
+
+async function eraseAll(given: Parameters<typeof eraseAppData>[0], mark?: (step: EraseMark) => void): Promise<void> {
   // As stored now: a relabel or a DID move in another tab may have changed where it runs since `given` was read.
   const app = (await getApp(given.id)) ?? given;
   await eraseOrigin(app, mark);

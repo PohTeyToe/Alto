@@ -210,7 +210,7 @@ export async function unpackOrigin(data: OriginData): Promise<void> {
 
 /**
  * What of `data` is missing here, by kind: every record key of every store, every localStorage key and every file path
- * it holds must be here (with what the app already wrote here winning, as unpackOrigin keeps it). Zeros: all of it is.
+ * it holds must be here, each item with its value and each file whole (onto an origin emptied first: carry.ts). Zeros: all of it is.
  */
 export async function missingHere(data: OriginData): Promise<{ records: number; items: number; files: number }> {
   let records = 0;
@@ -232,15 +232,16 @@ export async function missingHere(data: OriginData): Promise<{ records: number; 
       db.close();
     }
   }
-  const items = data.local.filter(([key]) => localStorage.getItem(key) === null).length;
+  const items = data.local.filter(([key, value]) => localStorage.getItem(key) !== value).length;
   let files = 0;
   if (data.files.length) {
     const root = await navigator.storage.getDirectory();
-    for (const { path } of data.files) {
+    for (const { path, file } of data.files) {
       const parts = path.split("/");
       let dir: FileSystemDirectoryHandle | undefined = root;
       for (const part of parts.slice(0, -1)) dir = await dir?.getDirectoryHandle(part).catch(() => undefined);
-      if (!(await dir?.getFileHandle(parts.at(-1)!).catch(() => undefined))) files++;
+      const here = await (await dir?.getFileHandle(parts.at(-1)!).catch(() => undefined))?.getFile();
+      if (here?.size !== file.size) files++;
     }
   }
   return { records, items, files };
