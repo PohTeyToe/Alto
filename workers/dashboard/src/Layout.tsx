@@ -435,7 +435,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
     // narrowest keeps as much of its name as one without the tag.
     <li
       ref={ref}
-      className={`app-tab h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] relative [-webkit-touch-callout:none] select-none [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [--icon:16px] flex-none max-w-45 inline-flex items-center text-ink-secondary [&_.icon-tile]:rounded-xs [&:has(.dev-tag)]:min-w-31 [&&.app-tab]:[&:has(.app-tab-tools)]:min-w-30 [&:hover_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 [&:hover_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto${active ? " active" : ""}${info?.error ? " has-error" : ""}`}
+      className={`app-tab h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] relative [-webkit-touch-callout:none] select-none [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [--icon:16px] flex-none max-w-45 inline-flex items-center text-ink-secondary [&_.icon-tile]:rounded-xs [&:has(.dev-tag)]:min-w-31 [&&.app-tab]:[&:has(.app-tab-tools)]:min-w-30 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto${active ? " active" : ""}${info?.error ? " has-error" : ""}`}
       role="tab"
       aria-selected={active}
       data-id={id}
@@ -461,7 +461,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
     >
       <NavLink
         to={`/apps/${id}`}
-        className="app-tab-link flex-1 min-w-0 h-full flex items-center gap-2 py-0 px-2.5 text-inherit text-body leading-body no-underline rounded-full outline-none focus-visible:[box-shadow:inset_0_0_0_2px_var(--muted)] [.app-tab:hover_&]:[mask-image:linear-gradient(to_left,transparent_24px,#000_40px)] [.app-tab:has(.app-tab-tools):hover_&]:[mask-image:linear-gradient(to_left,transparent_46px,#000_62px)] [&&.app-tab-link]:[.app-tab:has(.app-tab-close:focus-visible)_&]:[mask-image:linear-gradient(to_left,transparent_24px,#000_40px)]"
+        className="app-tab-link flex-1 min-w-0 h-full flex items-center gap-2 py-0 px-2.5 text-inherit text-body leading-body no-underline rounded-full outline-none focus-visible:[box-shadow:inset_0_0_0_2px_var(--muted)] can-hover:[.app-tab:hover_&]:[mask-image:linear-gradient(to_left,transparent_24px,#000_40px)] can-hover:[.app-tab:has(.app-tab-tools):hover_&]:[mask-image:linear-gradient(to_left,transparent_46px,#000_62px)] [&&.app-tab-link]:[.app-tab:has(.app-tab-close:focus-visible)_&]:[mask-image:linear-gradient(to_left,transparent_24px,#000_40px)]"
         draggable={false}
         onDragStart={(e) => e.preventDefault()}
         onClick={(e) => {

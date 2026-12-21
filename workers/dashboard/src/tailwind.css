@@ -12,6 +12,18 @@
 @source "../../../node_modules/@assistant-ui/trajectory/dist";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Hover only where a pointer hovers (a phone's tap leaves no hover behind), and its opposite: what a touch screen shows
+   without hover. Tailwind's hover: has the first built in; an arbitrary variant naming :hover needs can-hover:. */
+@custom-variant can-hover {
+  @media (hover: hover) {
+    @slot;
+  }
+}
+@custom-variant no-hover {
+  @media (hover: none) {
+    @slot;
+  }
+}
 
 @theme inline {
   --color-background: var(--bg);
