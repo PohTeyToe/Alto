@@ -1,4 +1,5 @@
-// A copy of assistant-ui/board packages/cli/src/codex-app-server.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-app-server.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
+import { cmd } from "./edition.ts";
 /**
  * A client of `codex app-server` over its WebSocket (JSON-RPC 2.0 without the "jsonrpc" field, one message per frame),
  * the protocol Codex's own TUI speaks to it with `--remote`. Board uses it for one thing: to put the board's events into
@@ -94,7 +95,7 @@ export function connectAppServer(url: string, options: AppServerOptions = {}): P
           result = options.onRequest?.(message.method, message.params);
         } catch {}
         try {
-          send(result === undefined ? { id: message.id, error: { code: -32601, message: `board codex doesn't answer ${message.method}` } } : { id: message.id, result });
+          send(result === undefined ? { id: message.id, error: { code: -32601, message: `${cmd("codex")} doesn't answer ${message.method}` } } : { id: message.id, result });
         } catch {
           // Closed meanwhile: the close listener settles the rest.
         }
@@ -113,7 +114,7 @@ export function connectAppServer(url: string, options: AppServerOptions = {}): P
     socket.addEventListener("error", () => {});
     socket.addEventListener("open", () => {
       open = true;
-      request<unknown>("initialize", { clientInfo: { name: "board", title: "board codex", version: "0.1.0" }, capabilities: { experimentalApi: true } })
+      request<unknown>("initialize", { clientInfo: { name: "board", title: `${cmd("codex")}`, version: "0.1.0" }, capabilities: { experimentalApi: true } })
         .then(() => {
           clearTimeout(connectTimer);
           send({ method: "initialized" });

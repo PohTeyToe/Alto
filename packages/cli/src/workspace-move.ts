@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A workspace moved whole to another host (AUI-1092; apps/board/src/actor/workspace-move.ts is the workspace's side):
  *
@@ -17,6 +17,7 @@
  * <dir>: meta.json, tables/<name>.jsonl (a row a line, `[rowid, …cells]` in `columns`' order), files/<blob>. The
  * workspace without --from: the one attached here.
  */
+import { cmd } from "./edition.ts";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -124,7 +125,7 @@ export async function exportWorkspace(client: MoveClient, dir: string, say: (lin
 /** `dir` into the empty workspace `client`; it checks itself, then both are compared again from here. */
 export async function importWorkspace(client: MoveClient, dir: string, say: (line: string) => void): Promise<boolean> {
   const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8")) as Written;
-  if (meta.kind !== "workspace-export") throw new Usage(`${dir} isn't a workspace export (board workspace export makes one).`);
+  if (meta.kind !== "workspace-export") throw new Usage(`${dir} isn't a workspace export (${cmd("workspace")} export makes one).`);
   await client.importStep({ begin: true });
   for (const t of meta.tables) {
     const text = readFileSync(tableFile(dir, t.name), "utf8");

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/pairing.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465, AUI-738): `board pair <code>`, `board attach <url> --pair
  * <code>`, `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`)
@@ -10,6 +10,7 @@
  * change what they name (asRoot). harness-launcher checks the key against the code again, and asks its owner yes or no
  * at their terminal.
  */
+import { cmd } from "./edition.ts";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
 import { executable } from "./proc.ts";
@@ -211,7 +212,7 @@ export function pairText(d: Found): string {
     "",
     commandText(pairCommand(d)),
     "",
-    "harness-launcher checks the key gives the code and asks you before it pairs it. From then on, your messages and answers signed on it reach your agent as yours; any other is marked unverified. Run board pair with this code again afterwards: the device's page then shows it paired.",
+    `harness-launcher checks the key gives the code and asks you before it pairs it. From then on, your messages and answers signed on it reach your agent as yours; any other is marked unverified. Run ${cmd("pair")} with this code again afterwards: the device's page then shows it paired.`,
   ].join("\n");
 }
 
@@ -254,13 +255,13 @@ export async function showPaired(board: Attached, now = Date.now()): Promise<voi
 
 /** `board devices`: each key paired here, its code and name, and when. */
 export function devicesText(list: readonly PairedKey[], problem = pairedProblem(), file = pairedFile()): string {
-  if (problem) return `The list of paired devices here can't be trusted, so no message is marked signed: ${problem}. Fix it with harness-launcher's run pair, with sudo (board pair <code> prints it), or remove the file.`;
-  if (!list.length) return "No device is paired here. Find one by the code its Board page shows (the menu, This device): board pair <code> prints the harness-launcher command to run, with sudo.";
+  if (problem) return `The list of paired devices here can't be trusted, so no message is marked signed: ${problem}. Fix it with harness-launcher's run pair, with sudo (${cmd("pair")} <code> prints it), or remove the file.`;
+  if (!list.length) return `No device is paired here. Find one by the code its Board page shows (the menu, This device): ${cmd("pair")} <code> prints the harness-launcher command to run, with sudo.`;
   return [
     `Paired here${file ? ` (${file})` : ""} (${list.length}): your messages and answers signed on ${list.length === 1 ? "it" : "these"} reach your agent as yours; any other is marked unverified.`,
     ...list.map((d) => `  ${d.kid.match(/.{1,4}/g)!.join("-")}  ${d.name}${d.pairedAt ? `  paired ${when(d.pairedAt)}` : ""}`),
     file === HARNESSD_PAIRED_KEYS
-      ? "That is harnessd's list, trusted while harness-launcher has none: board devices remove <code> prints what takes one out of it. Pairing a device with harness-launcher ends harnessd's list here."
-      : "Unpair one: board devices remove <code> prints the command.",
+      ? `That is harnessd's list, trusted while harness-launcher has none: ${cmd("devices")} remove <code> prints what takes one out of it. Pairing a device with harness-launcher ends harnessd's list here.`
+      : `Unpair one: ${cmd("devices")} remove <code> prints the command.`,
   ].join("\n");
 }

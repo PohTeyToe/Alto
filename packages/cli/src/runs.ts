@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/runs.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/runs.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * What a hook reads and decides on a board, run by the plugin's hooks (hooks.ts) and by the board's own hook tools
  * (apps/board/src/statewire/mcp.ts hookTools), which run this same code inside the board for the Alto CLI's hooks, so
@@ -6,6 +6,7 @@
  * goes on, a step of its own, or a note on a finished task), the agent as the board holds it (agentIn), its owner's
  * live agents' looks (liveLooks), and the runs given agents have going (openRuns).
  */
+import { cmd } from "./edition.ts";
 import { clip } from "./text.ts";
 import type { Agent, CommandResult, DocumentResponse, Task } from "./protocol.ts";
 
@@ -68,7 +69,7 @@ export async function bindRun(client: RunClient, key: string, { steps, ...run }:
   if (task.phase === "final_review" || task.phase === "completed") {
     const where = task.phase === "final_review" ? "Final review" : "Completed";
     // One note however many hooks bind the launch at the same time: the write's own key.
-    await client.op(key, [{ op: "note", body: `Started after this task was finished: “${clip(run.summary, 200)}” (${run.agent}). The task stays in ${where}; if this is more work on it, move it back: board move ${key} in_progress --why '…'` }], `run-noted:${key}:${run.agent}`);
+    await client.op(key, [{ op: "note", body: `Started after this task was finished: “${clip(run.summary, 200)}” (${run.agent}). The task stays in ${where}; if this is more work on it, move it back: ${cmd("move")} ${key} in_progress --why '…'` }], `run-noted:${key}:${run.agent}`);
     return "noted";
   }
   const index = stepForRun(task, run.agent, steps);

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -34,7 +34,7 @@ import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { Usage, cmd } from "./args.ts";
+import { Usage } from "./args.ts";
 import { SignedOut, auth, isLoopback, signInAt } from "./auth.ts";
 import { NONE } from "./boards.ts";
 import { CHANNEL_PLUGIN_ID, channelAfter, channelAllowlisted, channelInstalled, channelPreflight, readStatus } from "./channel-check.ts";
@@ -45,7 +45,7 @@ import { goodbyeLaunch } from "./presence.ts";
 import { reinstallCommand } from "./update.ts";
 import { shellLine } from "./shell.ts";
 import { stoppedBy } from "./wake.ts";
-import { alto } from "./edition.ts";
+import { alto, cmd } from "./edition.ts";
 
 /** The `board agent` subcommands that are the CLI's own; any other first argument launches a coding agent. */
 export const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign", "name"];

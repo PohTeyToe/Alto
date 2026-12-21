@@ -8,6 +8,7 @@
  * The first command on a machine that ran the Board CLI copies its config folder (setup.ts migrateConfig).
  */
 import { Usage, flag, has, parseArgs } from "./args.ts";
+import { OWN } from "./edition.ts";
 import { SignedOut, bearer } from "./auth.ts";
 import { agentAt } from "./client.ts";
 import type { BoardEntry } from "./config.ts";
@@ -33,32 +34,6 @@ followLanesWith(followOverMcp);
 callToolsWith({ call: callTool, caps: toolCaps, direct: callDirect, read: readLane });
 
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
-
-/**
- * The CLI's own commands, the same for every app: each runs in the Board module (cli.ts, the Board CLI's copy), since
- * the Board is the one app with events, hooks and a sign-in of its own here; edition.ts says which CLI it runs in.
- */
-export const OWN = new Set([
-  "login",
-  "logout",
-  "whoami",
-  "attach",
-  "detach",
-  "stream",
-  "monitor",
-  "events",
-  "ping",
-  "hook",
-  "pair",
-  "devices",
-  "rename",
-  "leave",
-  "connect",
-  "skill",
-  "agent",
-  "channel",
-  "update",
-]);
 
 /** The apps' commands this CLI has built in. */
 const APPS = new Set(["board"]);

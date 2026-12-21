@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Antigravity (Google's agent IDE and its CLI, `agy`) on the board (AUI-668). Checked against Antigravity CLI 1.5.24
  * with a stand-in model (docs/antigravity-integration.md). Three pieces, as for Codex:
@@ -18,6 +18,7 @@
  *
  * The agent registers with harness "antigravity".
  */
+import { cmd } from "./edition.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -105,18 +106,18 @@ export function antigravityOutput(event: string, result: HookResult): string {
 }
 
 /** The listener the agent starts: the command, as its start and `board connect` say it. */
-export const LISTEN_COMMAND = "board antigravity listen";
+export const LISTEN_COMMAND = `${cmd("antigravity")} listen`;
 
 /**
  * How an Antigravity conversation hears the board (the start's last part, in place of the board's line on how events
  * arrive): the listener, once it runs (`listening`), else how to start it.
  */
 export function antigravityHearing(listening: boolean, head = "## Hearing the board (from the board CLI on this machine)"): string {
-  if (listening) return [head, "", `This conversation hears the board already: \`${LISTEN_COMMAND}\` runs and puts the board's events into it as messages. Don't start it again, and don't start \`board stream\`.`].join("\n");
+  if (listening) return [head, "", `This conversation hears the board already: \`${LISTEN_COMMAND}\` runs and puts the board's events into it as messages. Don't start it again, and don't start \`${cmd("stream")}\`.`].join("\n");
   return [
     head,
     "",
-    `Start the board's listener now, before anything else: run \`${LISTEN_COMMAND}\` with your run_command tool as a daemon (IsDaemon: true, no NotificationTimeoutSeconds). It runs for the whole conversation and puts the board's events into it as messages: they wake you when you are idle and reach you mid-turn. Run it once; if it says one runs already, that one is yours. Don't start \`board stream\`.`,
+    `Start the board's listener now, before anything else: run \`${LISTEN_COMMAND}\` with your run_command tool as a daemon (IsDaemon: true, no NotificationTimeoutSeconds). It runs for the whole conversation and puts the board's events into it as messages: they wake you when you are idle and reach you mid-turn. Run it once; if it says one runs already, that one is yours. Don't start \`${cmd("stream")}\`.`,
     "Each message it sends is a list of board events. Act on each one: its `next` is the command to run. Until it runs, the board's news reaches you as each of your turns ends.",
     "Reply and act with the board commands, as the guide says.",
   ].join("\n");

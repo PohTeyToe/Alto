@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner
@@ -19,6 +19,7 @@
  * installed plugin starts with its `board:connect` skill (the skill runs `board connect --monitor`); in Codex its Stop
  * hook, as each turn ends. The plugin's hooks relay its approvals once it has joined.
  */
+import { cmd } from "./edition.ts";
 import { GUIDE, OWNER_WORDS_RULE, joinParts, type Served, type Wake } from "./prompts.ts";
 
 /** How long the stream a Claude Code Monitor runs lasts: under the tool's 30-minute cap, so the stream ends it. */
@@ -39,7 +40,7 @@ export const ALTO_INSTALL = "npm i -g --allow-remote=all 'https://alto-os.com/al
 const shellWord = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
 /** The command that connects a session: to this board (its URL), or to what is attached already. */
-const connectCommand = (url?: string) => `board connect${url ? ` ${shellWord(url)}` : ""}`;
+const connectCommand = (url?: string) => `${cmd("connect")}${url ? ` ${shellWord(url)}` : ""}`;
 
 /**
  * The one line an owner pastes into a running agent (Claude Code, Codex, any agent with a shell), as plain text.
@@ -57,7 +58,7 @@ export function durationMs(text: string): number | undefined {
 }
 
 /** The command a stream goes on with: the same one (its board, if it named one), which reads on from the position it kept. */
-const streamCommand = (forText: string, board?: string) => `board stream${board ? ` --board ${board}` : ""} --for ${forText}`;
+const streamCommand = (forText: string, board?: string) => `${cmd("stream")}${board ? ` --board ${board}` : ""} --for ${forText}`;
 
 /**
  * How a session hears the board already, so `board connect` starts nothing: the plugin's (its monitor, or the Codex
@@ -66,11 +67,11 @@ const streamCommand = (forText: string, board?: string) => `board stream${board 
 export type Hearing = "monitor" | "channel" | "app-server" | "host" | "stream" | "turn-end";
 
 const ALREADY: Record<Hearing, string> = {
-  monitor: "This session hears the board already: the board plugin's monitor brings its events. Don't start `board stream` yourself.",
+  monitor: `This session hears the board already: the board plugin's monitor brings its events. Don't start \`${cmd("stream")}\` yourself.`,
   channel: "This session hears the board already, through the board channel. Don't start `board stream` yourself.",
   "app-server": "This session hears the board already: `board codex` puts its events into this thread. Don't start `board stream` yourself.",
   host: "This session's host brings the board's events (BOARD_MONITOR=off). Don't start `board stream` yourself.",
-  stream: `Your board stream runs already (a Monitor on \`${streamCommand(STREAM_FOR)}\`): keep it, and start it again only when it says it stopped. Never run two at once.`,
+  stream: `Your ${cmd("stream")} runs already (a Monitor on \`${streamCommand(STREAM_FOR)}\`): keep it, and start it again only when it says it stopped. Never run two at once.`,
   "turn-end": "This session hears the board already: the board plugin's Stop hook hands you the board's news as each of your turns ends (nothing wakes you while idle). Don't run `board stream` or `board events --save` yourself.",
 };
 
@@ -118,7 +119,7 @@ export function joinListening(skill: string, head = "## Hearing the board (from 
   return [
     head,
     "",
-    `The board plugin is in this session, and its monitor brings you the board's events once it runs. Start it first, before anything else: invoke the skill \`${skill}\` with your Skill tool (your owner can type /${skill}). It runs for the whole session, wakes you when you are idle and reaches you mid-turn. Don't start \`board stream\` yourself.`,
+    `The board plugin is in this session, and its monitor brings you the board's events once it runs. Start it first, before anything else: invoke the skill \`${skill}\` with your Skill tool (your owner can type /${skill}). It runs for the whole session, wakes you when you are idle and reaches you mid-turn. Don't start \`${cmd("stream")}\` yourself.`,
     "Each line it prints is a list of board events, starting with what already waits on you. Act on each one: its `next` is the command to run.",
     "Reply and act with the board commands, as the guide says.",
   ].join("\n");
@@ -133,7 +134,7 @@ export const joinReminder = (skill: string) =>
 
 /** What `board connect --monitor` (the plugin's skill) says when the session is on the board already: one line, not its start again. */
 export const SKILL_STARTED =
-  "This session is on the board already, and this skill started the board plugin's monitor: nothing more to run. Its events come to you as they happen, each line a list of board events, starting with what already waits on you. Act on each one (its `next` is the command to run). Don't start `board stream` yourself.";
+  `This session is on the board already, and this skill started the board plugin's monitor: nothing more to run. Its events come to you as they happen, each line a list of board events, starting with what already waits on you. Act on each one (its \`next\` is the command to run). Don't start \`${cmd("stream")}\` yourself.`;
 
 /** What a pasted prompt doesn't give, said once and plainly (AUI-487: "don't fake it"). */
 const PLUGIN_ONLY = "Not through this: your permission prompts reaching the Board, and a session that starts on the board by itself. Those need the board plugin (`board agent` starts Claude Code with it).";
@@ -144,7 +145,7 @@ const PLUGIN_ONLY_CODEX = "Not through this: being woken while idle, your permis
  * place of the start's line on how events arrive. `already`: the session hears it another way, so nothing is started.
  */
 export function listening(harness: string, already?: Hearing, forText = STREAM_FOR, skill?: string): string {
-  const head = "## Hearing the board (from board connect, the board CLI on this machine)";
+  const head = `## Hearing the board (from ${cmd("connect")}, the board CLI on this machine)`;
   if (already) return [head, "", ALREADY[already]].join("\n");
   if (skill) return joinListening(skill, head);
   if (harness === "claude-code")
@@ -153,7 +154,7 @@ export function listening(harness: string, already?: Hearing, forText = STREAM_F
       "",
       "Start your Monitor tool now, with exactly:",
       `  command: ${streamCommand(forText)}`,
-      "  description: board events",
+      `  description: ${cmd("events")}`,
       `  timeout_ms: ${MONITOR_TIMEOUT_MS}`,
       "Each line it prints is a list of board events, starting with what already waits on you. Act on each one: its `next` is the command to run. The Monitor wakes you when you are idle and reaches you mid-turn. A background shell doesn't, so never run `board stream` there.",
       `The stream ends itself after ${forText} (the Monitor stops any watch at 30 minutes), and on any failure, with a last line of kind "paused". When it comes, start the Monitor again at once with the same command. It goes on from where it stopped, so nothing is missed. Run one at a time.`,
@@ -164,7 +165,7 @@ export function listening(harness: string, already?: Hearing, forText = STREAM_F
   return [
     head,
     "",
-    `Nothing wakes this session when the board has news: ${codex ? "Codex has" : "this agent has"} no background watch, so you won't be woken while idle. Look yourself: at the end of every turn, before you finish it, run \`board events --save\` and act on each event it prints (its \`next\` is the command to run). \`board tasks\` shows where things stand.`,
+    `Nothing wakes this session when the board has news: ${codex ? "Codex has" : "this agent has"} no background watch, so you won't be woken while idle. Look yourself: at the end of every turn, before you finish it, run \`${cmd("events")} --save\` and act on each event it prints (its \`next\` is the command to run). \`${cmd("tasks")}\` shows where things stand.`,
     "Reply and act with the board commands, as the guide says.",
     codex ? PLUGIN_ONLY_CODEX : PLUGIN_ONLY,
   ].join("\n");
@@ -182,13 +183,13 @@ export function pausedLine(options: { why: "time" | "stopped" | "failed"; forTex
   return JSON.stringify({
     kind: "paused",
     ...(where && { at: options.at }),
-    text: `board stream paused ${why}${where ? `, at ${where}` : ""}. Start your Monitor again now with the same command: ${next} (timeout_ms ${MONITOR_TIMEOUT_MS}, description: board events). It goes on from there, so nothing is missed.`,
+    text: `${cmd("stream")} paused ${why}${where ? `, at ${where}` : ""}. Start your Monitor again now with the same command: ${next} (timeout_ms ${MONITOR_TIMEOUT_MS}, description: ${cmd("events")}). It goes on from there, so nothing is missed.`,
     next,
   });
 }
 
 /** When `--for` is given in a session that hears the board another way: one line, and no stream (re-arming would loop). */
-export const NOT_NEEDED = JSON.stringify({ kind: "not-needed", text: "This session hears the board another way (its host, the board channel or the board plugin's monitor brings the events): no board stream is needed here. Don't start it again." });
+export const NOT_NEEDED = JSON.stringify({ kind: "not-needed", text: `This session hears the board another way (its host, the board channel or the board plugin's monitor brings the events): no ${cmd("stream")} is needed here. Don't start it again.` });
 
 /**
  * The session's start as `board connect` prints it: what the boards serve (`board skill`'s text), with its line on how

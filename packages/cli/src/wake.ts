@@ -1,8 +1,9 @@
-// A copy of assistant-ui/board packages/cli/src/wake.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/wake.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * What `board codex` and `board antigravity` share: each runs its harness as a child, follows its session's board
  * events into it (one at a time, each led by the same words), and stops when the child exits or the run is stopped.
  */
+import { cmd } from "./edition.ts";
 import type { ChildProcess } from "node:child_process";
 
 /** The variables that say which harness session a process is in: the harness started here is not that session. */
@@ -19,7 +20,7 @@ export function withoutOtherSessions(env: NodeJS.ProcessEnv, keep: string): Node
   return own;
 }
 
-export const NOT_REGISTERED = "didn't register on any attached board (is it signed in? board whoami). Its events won't reach it.";
+export const NOT_REGISTERED = `didn't register on any attached board (is it signed in? ${cmd("whoami")}). Its events won't reach it.`;
 
 /** One line of `board stream` as the harness is handed it: led by `lead`, and named by its first 120 characters. */
 export const eventsInto = (lead: string, send: (text: string, what: string) => void) => (line: string) => send(`${lead}\n${line}`, line.length > 120 ? `${line.slice(0, 117)}...` : line);

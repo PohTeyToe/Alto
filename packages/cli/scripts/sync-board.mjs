@@ -2,7 +2,8 @@
 // commit of the Board's main. This copies its src (but the tests, and the files each CLI has its own of: OWN), three of its
 // docs (DOCS) and its README (as docs/board-cli.md), each with the commit in its first line, and writes board.json: the commit and
 // each copy's SHA-256. Change them in the Board, then run this. Where the two CLIs differ, the code asks
-// src/edition.ts (in the Board). The Board's CI fails while the copy isn't its main's packages/cli (--check), and
+// src/edition.ts (in the Board), and anything that differs goes there: each CLI keeps its own (this one's is Alto's,
+// with its top-level commands, OWN, and cmd()), never a copy of the other's in shared code. The Board's CI fails while the copy isn't its main's packages/cli (--check), and
 // Alto's pre-push hook refuses a push to main while a copy was edited here (--verify).
 //
 //   pnpm -C packages/cli sync:board [<Board commit>]   (BOARD_REPO: a Board checkout, default ~/code/board; origin/main by default)

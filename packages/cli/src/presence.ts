@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/presence.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/presence.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * An agent's presence (AUI-447; the owner, Nov 27: "the agents when disconnecting should disappear", "how to allow
  * graceful disconnect"). Connected is its `board stream` open (the plugin's monitor, for the session's whole life);
@@ -14,6 +14,7 @@
  *
  * `board rename '<name>'`: the agent's own name on every attached board (`agent.update`), kept for its next sessions.
  */
+import { cmd } from "./edition.ts";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { attached, type Attached } from "./boards.ts";
@@ -53,7 +54,7 @@ export async function goodbye(identity: Identity, reason: GoodbyeReason, boards:
  */
 export async function leave(session: string | undefined, identity: Identity): Promise<{ agent: string; boards: number }> {
   const agent = identity.agent;
-  if (!agent) throw new Error("There is no agent here to leave: run board leave inside a registered session (or with BOARD_AGENT).");
+  if (!agent) throw new Error(`There is no agent here to leave: run ${cmd("leave")} inside a registered session (or with BOARD_AGENT).`);
   const boards = attached(identity);
   // Quiet first, so no beat of a hook or the stream after the goodbye brings it back; one already on its way lands first.
   const state = session ? sessionState(session) : undefined;
@@ -113,7 +114,7 @@ export async function goodbyeLaunch(launch: string): Promise<string[]> {
  */
 export async function rename(session: string | undefined, identity: Identity, name: string): Promise<{ agent: string; boards: string[]; refused: string[] }> {
   const agent = identity.agent;
-  if (!agent) throw new Error("There is no agent here to rename: run board rename inside a registered session (or with BOARD_AGENT).");
+  if (!agent) throw new Error(`There is no agent here to rename: run ${cmd("rename")} inside a registered session (or with BOARD_AGENT).`);
   const boards = attached(identity);
   const took: string[] = [];
   const refused: string[] = [];

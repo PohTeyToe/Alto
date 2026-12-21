@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/prompts.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/prompts.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Every text this CLI and its boards put in front of an agent (AUI-443, AUI-468, AUI-486), each once. A board serves the
  * session's start and the hooks' words from its own build of these (apps/board/src/prompts.ts adds each board's rule and
@@ -6,6 +6,7 @@
  * its own copy for a board it can't reach, and joins several boards' answers (joinParts). Nothing here imports Node:
  * the Board's Agent prompts page shows these too.
  */
+import { cmd } from "./edition.ts";
 import type { DocumentResponse } from "./protocol.ts";
 
 /**
@@ -90,7 +91,7 @@ export const WAKE_LINES = {
 } as const;
 
 /** How a launch names its task, said with each refusal ({prefixes}: the attached boards'). */
-const LAUNCH_HOW = `Name an open task on {prefixes}: end the description with "(KEY)" or put a line "Card: KEY" in the brief. None yet? File one first: board add '<title>' --start.`;
+const LAUNCH_HOW = `Name an open task on {prefixes}: end the description with "(KEY)" or put a line "Card: KEY" in the brief. None yet? File one first: ${cmd("add")} '<title>' --start.`;
 
 /** What the hooks say besides the start, each as it fires; the CLI fills each blank ({key}) in. */
 export const HOOKS: HookTexts = {
@@ -107,7 +108,7 @@ export const HOOKS: HookTexts = {
  * One outcome not acted on, as the Stop hook (this CLI's own line, AUI-465) and a start with no stream list it: {key},
  * {n} (the step's number), {step}, {outcome}.
  */
-export const OUTCOME = "{key} step {n} ({step}): {outcome}. Act on it, then: board step done {key} {n} --result '<what you did>'";
+export const OUTCOME = `{key} step {n} ({step}): {outcome}. Act on it, then: ${cmd("step")} done {key} {n} --result '<what you did>'`;
 
 /** Served hook texts over this CLI's own, so a text a board doesn't serve (an older build's) still says something. */
 export const hookTexts = (served?: Partial<HookTexts>): HookTexts => ({ ...HOOKS, ...served, launch: { ...HOOKS.launch, ...served?.launch } });

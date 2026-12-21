@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The coding agents `board agent` starts (AUI-488): Claude Code (the board plugin for that run, agent.ts), Codex (as
  * `board codex` runs it, codex-wake.ts) or Antigravity's CLI (as `board antigravity` runs it, antigravity-wake.ts). In
@@ -10,7 +10,7 @@
  * installer is a script piped to a shell), so it is named for the person to run. The last one picked on this machine
  * is the default (`coding-agent.json` in the CLI's config).
  */
-import { cmd } from "./args.ts";
+import { cmd } from "./edition.ts";
 import { execFile, spawn } from "node:child_process";
 import { onPath } from "./proc.ts";
 import { AGY_INSTALL, locateAgy } from "./antigravity.ts";
@@ -109,17 +109,17 @@ export function notInstalled(agent: CodingAgent, install: string): string {
     return [
       `${cmd("agent")} --antigravity runs Antigravity's CLI, and there is no agy on your PATH. Install it with Google's installer, then run ${cmd("agent")} again:`,
       `  ${AGY_INSTALL}`,
-      "Other ways: https://antigravity.google/docs/getting-started. An agy somewhere else: BOARD_ANTIGRAVITY=<path> board agent --antigravity",
+      `Other ways: https://antigravity.google/docs/getting-started. An agy somewhere else: BOARD_ANTIGRAVITY=<path> ${cmd("agent")} --antigravity`,
     ].join("\n");
   if (agent === "claude")
     return [
-      "board agent runs Claude Code, and there is no claude on your PATH. Install it, then run board agent again:",
+      `${cmd("agent")} runs Claude Code, and there is no claude on your PATH. Install it, then run ${cmd("agent")} again:`,
       `  ${install}`,
-      "Other ways (Homebrew, Windows): https://code.claude.com/docs/en/setup. A claude somewhere else: BOARD_CLAUDE=<path> board agent",
+      `Other ways (Homebrew, Windows): https://code.claude.com/docs/en/setup. A claude somewhere else: BOARD_CLAUDE=<path> ${cmd("agent")}`,
     ].join("\n");
   return [
-    "board agent --codex runs Codex, and there is no codex on your PATH (nor the Codex app). Install it, then run board agent again:",
+    `${cmd("agent")} --codex runs Codex, and there is no codex on your PATH (nor the Codex app). Install it, then run ${cmd("agent")} again:`,
     `  ${install}`,
-    "Other ways: the Codex app, brew install --cask codex. A codex somewhere else: BOARD_CODEX=<path> board agent --codex",
+    `Other ways: the Codex app, brew install --cask codex. A codex somewhere else: BOARD_CODEX=<path> ${cmd("agent")} --codex`,
   ].join("\n");
 }

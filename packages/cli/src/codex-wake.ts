@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board codex`: Codex, with the board's events put into its thread, so an idle Codex agent hears the board the way a
  * Claude Code session hears it from the plugin's monitor. A prototype (AUI-256), beside the Codex plugin, which it
@@ -23,6 +23,7 @@
  * Sub-agent runs and "Card: KEY" binding stay with the plugin's hooks (they need the tool calls, which only the
  * thread's subscriber sees): with the plugin installed both run, and the registration is the same agent.
  */
+import { cmd } from "./edition.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type AddressInfo } from "node:net";
@@ -138,7 +139,7 @@ export async function runCodexWake(options: CodexWakeOptions): Promise<number> {
         const how = await deliver(server!, target, text);
         if (options.headless) options.out(`board → codex (${how === "started" ? "new turn" : "into the running turn"}): ${what}`);
       } catch (error) {
-        say(`board codex: couldn't put ${what} into Codex's thread: ${error instanceof Error ? error.message : String(error)}`);
+        say(`${cmd("codex")}: couldn't put ${what} into Codex's thread: ${error instanceof Error ? error.message : String(error)}`);
       }
     });
   };
@@ -158,7 +159,7 @@ export async function runCodexWake(options: CodexWakeOptions): Promise<number> {
     const start = await hook("SessionStart", { session_id: session, cwd: threadCwd, source: "startup" }, { harness: "codex", wake: "app-server", env });
     const state = sessionState(session);
     if (!state) {
-      say(`board codex: the session ${NOT_REGISTERED}`);
+      say(`${cmd("codex")}: the session ${NOT_REGISTERED}`);
       return;
     }
     if (start.stdout) send(start.stdout, "the board's guide");
@@ -168,13 +169,13 @@ export async function runCodexWake(options: CodexWakeOptions): Promise<number> {
     const identity = { agent: state.agent, session };
     const inbox = inboxClient(identity);
     const running = stream(attached(identity), { signal: abort.signal, open: true, ...(inbox && { inbox }), write: eventsInto(EVENTS_LEAD, send) }).catch((error) => {
-      say(`board codex: the board's events stopped: ${error instanceof Error ? error.message : String(error)}`);
+      say(`${cmd("codex")}: the board's events stopped: ${error instanceof Error ? error.message : String(error)}`);
     });
     stopStream = async () => {
       abort.abort();
       await running;
     };
-    say(`board codex: ${state.name} (${state.agent}) hears ${attached().map((b) => b.prefix).join(", ")}: events go into Codex thread ${session}.`);
+    say(`${cmd("codex")}: ${state.name} (${state.agent}) hears ${attached().map((b) => b.prefix).join(", ")}: events go into Codex thread ${session}.`);
   };
   function notified(method: string, params: unknown) {
     if (method === "thread/started") {
@@ -206,7 +207,7 @@ export async function runCodexWake(options: CodexWakeOptions): Promise<number> {
   // turn); headless it is board, with nobody to ask, so it declines (the thread asks for none: HEADLESS_THREAD).
   function answer(method: string): unknown {
     if (method === "item/commandExecution/requestApproval" || method === "item/fileChange/requestApproval") {
-      say(`board codex: declined ${method} (no one to ask with --headless)`);
+      say(`${cmd("codex")}: declined ${method} (no one to ask with --headless)`);
       return { decision: "decline" };
     }
     return undefined;
@@ -216,11 +217,11 @@ export async function runCodexWake(options: CodexWakeOptions): Promise<number> {
     try {
       await step();
     } catch (error) {
-      say(`board codex: ${error instanceof Error ? error.message : String(error)}`);
+      say(`${cmd("codex")}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   async function closed() {
-    if (!finished) say("board codex: the connection to codex app-server closed.");
+    if (!finished) say(`${cmd("codex")}: the connection to codex app-server closed.`);
   }
 
   // 3. The thread: board's own (headless), or the TUI's.
@@ -258,12 +259,12 @@ export async function runCodexWake(options: CodexWakeOptions): Promise<number> {
   if (!options.headless) for (const line of held) options.err(line);
   if (outcome === "stopped") return 0;
   if ("server" in outcome) {
-    options.err(`board codex: codex app-server ended (${outcome.server.signal ?? `exit ${outcome.server.code}`}).${stderr ? ` It said: ${stderr.trim().slice(-600)}` : ""}`);
+    options.err(`${cmd("codex")}: codex app-server ended (${outcome.server.signal ?? `exit ${outcome.server.code}`}).${stderr ? ` It said: ${stderr.trim().slice(-600)}` : ""}`);
     return 1;
   }
   const t = outcome.tui;
   if (t.error) {
-    options.err(`board codex: Codex didn't start: ${t.error.message}`);
+    options.err(`${cmd("codex")}: Codex didn't start: ${t.error.message}`);
     return 1;
   }
   return t.code ?? 1;

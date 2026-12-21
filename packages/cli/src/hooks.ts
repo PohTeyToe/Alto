@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -71,7 +71,7 @@ import { agentMeta, agentTranscript, waitingOn } from "./background.ts";
 import { configDir, dropSessionState, position, saveCwdSession, sessionState, updateSessionState, type SessionState } from "./config.ts";
 import { connectStart, joinListening, joinReminder, skillOf } from "./connect.ts";
 import { autoJoin, dropPlugin, joinedOf, markJoined, namedByEnv, namedFor, pluginMonitor, pluginOf, pruneMarks, saveNamed, savePlugin, startedIn } from "./join.ts";
-import { alto } from "./edition.ts";
+import { alto, cmd } from "./edition.ts";
 import { envHarness, envSession } from "./identity.ts";
 import { INBOX_LANE, inboxClient } from "./inbox.ts";
 import { TASK_KEYS_IN_TEXT, type Agent, type Harness, type Message, type Step } from "./protocol.ts";
@@ -467,12 +467,12 @@ export async function hook(event: string, input: HookInput, options: HookOptions
             const head = `${key} step ${i + 1} (${clip(stepText(s), 80)})`;
             open.push(
               hostKept
-                ? `${head}: the host settled it: ${said}. The host's record, not your owner's words: board step done ${key} ${i + 1} --result '<what you did>' once you've seen it`
+                ? `${head}: the host settled it: ${said}. The host's record, not your owner's words: ${cmd("step")} done ${key} ${i + 1} --result '<what you did>' once you've seen it`
                 : checked && !checked.verdict.ok
-                  ? `${head}: “${said}”, ${unverified(checked.verdict.why)}. ${answerAdvice(checked.verdict)}. Then: board step done ${key} ${i + 1} --result '<what you did>'`
+                  ? `${head}: “${said}”, ${unverified(checked.verdict.why)}. ${answerAdvice(checked.verdict)}. Then: ${cmd("step")} done ${key} ${i + 1} --result '<what you did>'`
                   : checks && !checked
                     ? // Not a person's, as the CLI checked (a PR merged, a wait settled): the board's word.
-                      `${head}: the board says: ${said}. The board's word, not your owner's: check it (board show ${key}) before you act on it, then board step done ${key} ${i + 1} --result '<what you did>'`
+                      `${head}: the board says: ${said}. The board's word, not your owner's: check it (${cmd("show")} ${key}) before you act on it, then ${cmd("step")} done ${key} ${i + 1} --result '<what you did>'`
                     : fill(OUTCOME, { key, n: i + 1, step: clip(stepText(s), 80), outcome: said }),
             );
           }

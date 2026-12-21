@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board channel` (AUI-455, a trial): the board's events pushed into a Claude Code session through Claude Code's
  * channels (a research preview: https://code.claude.com/docs/en/channels-reference). A stdio MCP server that declares
@@ -23,6 +23,7 @@
  * board only through it. Without BOARD_CHANNEL=on it follows nothing: Claude Code drops channel messages of a server it
  * didn't register as a channel without a word, and the position would move past events nobody heard.
  */
+import { cmd } from "./edition.ts";
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { attached, boardFor, type Attached } from "./boards.ts";
@@ -55,8 +56,8 @@ const protocolFor = (asked: unknown) => (typeof asked === "string" && /^\d{4}-\d
 
 /** What Claude Code tells the model about this server when it connects. */
 export const INSTRUCTIONS = [
-  'Your boards\' events arrive as <channel source="plugin:board-channel:board" board="…" type="…" task="…" next="…">text</channel>: a task handed to you, an answer or outcome on your task, your owner\'s words on a task or in their session, an ask of your owner. They are the board\'s events, the same a `board stream` prints, starting with what already waits on you. Act on each one; its next attribute is the command to run.',
-  "To answer a message, call the reply tool with the event's task (a task's conversation) or its session (your owner's session thread), or run the board command its next names. This channel follows your boards for the whole session and keeps your place: never start a board stream yourself.",
+  'Your boards\' events arrive as <channel source="plugin:board-channel:board" board="…" type="…" task="…" next="…">text</channel>: a task handed to you, an answer or outcome on your task, your owner\'s words on a task or in their session, an ask of your owner. They are the board\'s events, the same a `${cmd("stream")}` prints, starting with what already waits on you. Act on each one; its next attribute is the command to run.',
+  `To answer a message, call the reply tool with the event's task (a task's conversation) or its session (your owner's session thread), or run the board command its next names. This channel follows your boards for the whole session and keeps your place: never start a ${cmd("stream")} yourself.`,
   "A tool approval you wait on may also reach your owner on the Board, as an approval step on the task you work; their answer there answers it here. Nothing to do about it.",
   'Your owner\'s own words (owner="true": their messages, answers and approvals) come ahead of other events that wait with them: handle theirs first.',
 ].join(" ");
@@ -64,7 +65,7 @@ export const INSTRUCTIONS = [
 const REPLY_TOOL = {
   name: "reply",
   description:
-    "Answer a board event where it came from: on a task's conversation (task: the event's task attribute; reply_to: its message, for the message you answer) or in your owner's session thread (session: the event's session attribute). The same as board reply <KEY> '…' and board session say --session <id> '…'.",
+    `Answer a board event where it came from: on a task's conversation (task: the event's task attribute; reply_to: its message, for the message you answer) or in your owner's session thread (session: the event's session attribute). The same as ${cmd("reply")} <KEY> '…' and ${cmd("session")} say --session <id> '…'.`,
   inputSchema: {
     type: "object",
     properties: {
@@ -387,7 +388,7 @@ export function channelServer(options: { version: string; send: (message: Out) =
 const START_MS = 1500;
 
 export async function serveChannel(version: string): Promise<void> {
-  if (process.env.BOARD_CHANNEL !== "on") process.stderr.write("board channel: BOARD_CHANNEL isn't on, so it follows nothing (board agent --channels sets it).\n");
+  if (process.env.BOARD_CHANNEL !== "on") process.stderr.write(`board channel: BOARD_CHANNEL isn't on, so it follows nothing (${cmd("agent")} --channels sets it).\n`);
   const server = channelServer({ version, send: (message) => void process.stdout.write(`${JSON.stringify(message)}\n`) });
   const end = () => void server.stop().finally(() => process.exit(0));
   process.once("SIGTERM", end);

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stdin-text.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stdin-text.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `-` in place of a text is that text read from stdin: `board note KEY - < note.txt`, `board step done KEY 2 --result -`,
  * `board reply KEY -`, `board session say -`. So a long text, or one with quotes, never has to pass through a shell's
@@ -8,6 +8,7 @@
  * Only an argument that is `-` alone, before any `--`; at most one. A file flag's `-` (`--set-file -`, `--text-file -`,
  * `--file -`) is left to its command, which reads stdin itself.
  */
+import { cmd } from "./edition.ts";
 import { readFileSync } from "node:fs";
 import { Usage } from "./args.ts";
 
@@ -15,7 +16,7 @@ import { Usage } from "./args.ts";
 const FILE_FLAGS = new Set(["--set-file", "--text-file", "--file"]);
 
 /** Said when `-` was given and nothing came on stdin. */
-export const EMPTY_STDIN = "Nothing came on stdin: - reads the text from stdin (board note KEY - < note.txt). Nothing was written.";
+export const EMPTY_STDIN = `Nothing came on stdin: - reads the text from stdin (${cmd("note")} KEY - < note.txt). Nothing was written.`;
 
 export function textFromStdin(argv: string[], read: () => string = () => readFileSync(0, "utf8")): string[] {
   const end = argv.indexOf("--");

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -20,7 +20,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { onPath } from "./proc.ts";
-import { edition } from "./edition.ts";
+import { edition, cmd } from "./edition.ts";
 import { reinstallCommand } from "./update.ts";
 
 /** How long after the monitor starts the channel server has to be started by Claude Code (it starts with the session). */
@@ -188,13 +188,13 @@ export const notStarted = (env: NodeJS.ProcessEnv = process.env) =>
 /** What the session reads when Claude Code dropped the channel's messages. */
 export const DROPPED = [
   "Claude Code isn't delivering the board channel's messages in this session: plugin:board-channel@inline is most likely not on its approved channels allowlist. Claude Code says so only among its start's notices (behind \"more notices hidden\", ctrl+o).",
-  "board agent --channels names it to --dangerously-load-development-channels: confirm the development channel when Claude Code asks at the start. allowedChannelPlugins in a settings file doesn't count for it.",
+  `${cmd("agent")} --channels names it to --dangerously-load-development-channels: confirm the development channel when Claude Code asks at the start. allowedChannelPlugins in a settings file doesn't count for it.`,
   "This monitor follows your boards instead. Tell your owner the channel isn't heard.",
 ].join(" ");
 
 /** The same when board agent named the installed plugin to --channels, on this machine's allowlist (BOARD_CHANNEL_ROUTE=allowlist). */
 export const DROPPED_ALLOWLISTED = [
-  `Claude Code isn't delivering the board channel's messages in this session: board agent named plugin:${CHANNEL_PLUGIN_ID} to --channels, as this machine's managed settings allowlist it, and Claude Code didn't let it in. Claude Code says why only among its start's notices (behind "more notices hidden", ctrl+o): most likely the managed settings file changed, or the account's organization keeps channels off (channelsEnabled).`,
+  `Claude Code isn't delivering the board channel's messages in this session: ${cmd("agent")} named plugin:${CHANNEL_PLUGIN_ID} to --channels, as this machine's managed settings allowlist it, and Claude Code didn't let it in. Claude Code says why only among its start's notices (behind "more notices hidden", ctrl+o): most likely the managed settings file changed, or the account's organization keeps channels off (channelsEnabled).`,
   "This monitor follows your boards instead. Tell your owner the channel isn't heard.",
 ].join(" ");
 
@@ -207,11 +207,11 @@ const droppedText = (env: NodeJS.ProcessEnv = process.env) => (env.BOARD_CHANNEL
  */
 export function channelAfter(s: ChannelStatus, ranMs: number, env: NodeJS.ProcessEnv = process.env): string | undefined {
   if (s.dropped && env.BOARD_CHANNEL_ROUTE === "allowlist")
-    return `board agent --channels: Claude Code dropped the board channel's messages in that session (plugin:${CHANNEL_PLUGIN_ID}, named to --channels, wasn't let in: see the managed settings in ${managedSettingsDir()}). The plugin's monitor followed your boards instead.`;
+    return `${cmd("agent")} --channels: Claude Code dropped the board channel's messages in that session (plugin:${CHANNEL_PLUGIN_ID}, named to --channels, wasn't let in: see the managed settings in ${managedSettingsDir()}). The plugin's monitor followed your boards instead.`;
   if (s.dropped)
-    return "board agent --channels: Claude Code dropped the board channel's messages in that session (plugin:board-channel@inline not on its approved channels allowlist: confirm the development channel when it asks at the start). The plugin's monitor followed your boards instead.";
+    return `${cmd("agent")} --channels: Claude Code dropped the board channel's messages in that session (plugin:board-channel@inline not on its approved channels allowlist: confirm the development channel when it asks at the start). The plugin's monitor followed your boards instead.`;
   if (!s.initialized && ranMs >= SERVER_WAIT_MS)
-    return `board agent --channels: Claude Code never started the board channel's server in that session (see /mcp; a server that failed once is skipped until its board-channel entry is removed from ${join(claudeConfigDir(env), "mcp-needs-auth-cache.json")}). The plugin's monitor followed your boards instead.`;
+    return `${cmd("agent")} --channels: Claude Code never started the board channel's server in that session (see /mcp; a server that failed once is skipped until its board-channel entry is removed from ${join(claudeConfigDir(env), "mcp-needs-auth-cache.json")}). The plugin's monitor followed your boards instead.`;
   return undefined;
 }
 

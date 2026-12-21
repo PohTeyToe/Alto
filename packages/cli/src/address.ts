@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/address.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/address.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A board by its file's address (AUI-432). Alto gives every file one: its owner's handle, its folders and its name on
  * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional; Alto
@@ -10,7 +10,8 @@
  * never changes, while the address then names nothing (Alto has no redirects). So boards.json keeps the CLI URL, never
  * the address, and the CLI prints a board by its prefix and name.
  */
-import { Usage, cmd } from "./args.ts";
+import { cmd } from "./edition.ts";
+import { Usage } from "./args.ts";
 import { BOARD_APP, SignedOut, deviceHeaders } from "./auth.ts";
 import { boards, saveBoards } from "./config.ts";
 

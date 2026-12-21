@@ -1,13 +1,14 @@
-// A copy of assistant-ui/board packages/cli/src/places.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/places.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The places a command that finds one thing by its id asks (`board attachment get`, `board redact`): `--board INBOX`
  * the workspace alone, `--board <PREFIX>` that board alone, nothing the workspace first and then every attached board.
  */
+import { cmd } from "./edition.ts";
 import { Usage } from "./args.ts";
 import { NONE, type Attached } from "./boards.ts";
 import { INBOX_LANE } from "./inbox.ts";
 
-export const NO_WORKSPACE = "No workspace of yours is attached here. Run: board workspace attach <url>   (its URL, from the Board page's Your workspace)";
+export const NO_WORKSPACE = `No workspace of yours is attached here. Run: ${cmd("workspace")} attach <url>   (its URL, from the Board page's Your workspace)`;
 
 /** The places to ask, in order, for `--board` (or none): the workspace as `own`, each board as `asBoard` makes it. */
 export function placesFor<P>(wanted: string | undefined, boards: Attached[], own: P | undefined, asBoard: (board: Attached) => P): P[] {

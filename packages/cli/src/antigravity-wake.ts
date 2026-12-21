@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board's events in an Antigravity conversation (AUI-668), and Antigravity started on the board.
  *
@@ -22,6 +22,7 @@
  * Code is. `--headless`: agy's stream-json mode with no terminal, for a standing agent; it prints what the agent says
  * and runs until stopped. Each conversation it ran that didn't say its goodbye says it once agy exits.
  */
+import { cmd } from "./edition.ts";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
@@ -101,7 +102,7 @@ export async function runListen(options: ListenOptions): Promise<number> {
   const session = env.ANTIGRAVITY_CONVERSATION_ID;
   const exe = env.ANTIGRAVITY_AGENTAPI_EXE;
   if (!session || !exe || !env.ANTIGRAVITY_LS_ADDRESS)
-    throw new Usage(`${LISTEN_COMMAND} runs inside an Antigravity conversation, as a background command its agent starts (run_command with IsDaemon: true): only there can it put messages into the conversation. Elsewhere: board antigravity starts Antigravity on the board.`);
+    throw new Usage(`${LISTEN_COMMAND} runs inside an Antigravity conversation, as a background command its agent starts (run_command with IsDaemon: true): only there can it put messages into the conversation. Elsewhere: ${cmd("antigravity")} starts Antigravity on the board.`);
   if (!attached().length) throw new Usage(NONE);
   const cwd = options.cwd ?? process.cwd();
   const say = (line: string) => options.err(`${LISTEN_COMMAND}: ${line}`);
@@ -130,7 +131,7 @@ export async function runListen(options: ListenOptions): Promise<number> {
   // On the board by itself once, and its reason is gone (join.ts, AUI-767): as its hooks, it follows nothing.
   const joined = () => !!joinedOf(session, env, cwd);
   if (!joined()) {
-    options.out(`${LISTEN_COMMAND}: this conversation is off the board: its join has ended, so there is nothing to follow. Only its owner puts it back on (they can run board connect).`);
+    options.out(`${LISTEN_COMMAND}: this conversation is off the board: its join has ended, so there is nothing to follow. Only its owner puts it back on (they can run ${cmd("connect")}).`);
     return 0;
   }
 
@@ -224,7 +225,7 @@ export async function runAntigravity(options: AntigravityOptions): Promise<numbe
   await goodbyeLaunch(launch).catch(() => []);
   const result = await exited;
   if (result.error) {
-    options.err(`board antigravity: agy didn't start: ${result.error.message}`);
+    options.err(`${cmd("antigravity")}: agy didn't start: ${result.error.message}`);
     return 1;
   }
   return first === "stopped" ? 0 : (result.code ?? 1);

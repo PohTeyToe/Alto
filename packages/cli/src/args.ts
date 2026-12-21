@@ -1,13 +1,5 @@
-// A copy of assistant-ui/board packages/cli/src/args.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
-import { edition } from "./edition.ts";
-
-/**
- * The Alto CLI's top-level commands (assistant-ui/alto packages/cli/src/alto.ts OWN, and help). The Board's other
- * commands run there as alto board <command>; in the Board CLI every command is board <command>.
- */
-const ALTO_TOP = new Set(["help", "login", "logout", "whoami", "attach", "detach", "stream", "monitor", "events", "ping", "hook", "pair", "devices", "rename", "leave", "connect", "skill", "agent", "channel", "update"]);
-/** The line that runs the Board command `line` ("attach <url>") in this CLI: every hint names a command through it. */
-export const cmd = (line: string) => (edition.cli === "board" ? `board ${line}` : `alto ${ALTO_TOP.has(line.split(" ")[0]!) ? "" : "board "}${line}`);
+// A copy of assistant-ui/board packages/cli/src/args.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
+import { cmd } from "./edition.ts";
 
 /**
  * `--flag value`, `--flag=value` and bare `--flag` (true); everything else is a positional. `--` ends the flags. A flag

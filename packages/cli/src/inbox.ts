@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/inbox.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -14,6 +14,7 @@
  *                                              them; --text: the board gets these words, the original stays here
  *   board place --back <entry id>              Move back: the board's copy deleted, the entry waits again
  */
+import { cmd } from "./edition.ts";
 import { join } from "node:path";
 import { Usage } from "./args.ts";
 import { BoardClient, Refused, type Identity } from "./client.ts";
@@ -63,7 +64,7 @@ export function followPersonal(entry: BoardEntry, to: { url?: string }): BoardEn
   // Only to a host this machine knows already (review 2084): one it has signed in to, or one of its attached boards'.
   // Anywhere else is the person's to choose: said, and not followed.
   if (!knownHost(url)) {
-    process.stderr.write(`Your workspace says it moved to ${url}, a host this machine doesn't know: not followed. If you moved it there, attach it: board workspace attach ${url}\n`);
+    process.stderr.write(`Your workspace says it moved to ${url}, a host this machine doesn't know: not followed. If you moved it there, attach it: ${cmd("workspace")} attach ${url}\n`);
     return undefined;
   }
   // A workspace on this machine (a dev server's) keeps the person it signs in as; any other signs in as a host's does.
@@ -191,6 +192,6 @@ export function inboxBrief(
     // Ids written into a command as one plain word each (text.ts word), never the board's text as it came.
     // Only the command (AUI-715): a follow-up goes where the one it follows went (the text says where); the guide says
     // the rest once (prompts.ts GUIDE).
-    next: `board place ${word(e.id, "<entry id>")} ${went ? word(went.task, "<KEY>") : "<KEY>"}`,
+    next: `${cmd("place")} ${word(e.id, "<entry id>")} ${went ? word(went.task, "<KEY>") : "<KEY>"}`,
   };
 }

@@ -1,8 +1,9 @@
-// A copy of assistant-ui/board packages/cli/src/boards.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/boards.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /** The boards attached on this machine and a client for each. A key's prefix picks its board. */
+import { cmd } from "./edition.ts";
 import { BoardClient, type Identity } from "./client.ts";
 import { boards, type BoardEntry } from "./config.ts";
-import { Usage, cmd } from "./args.ts";
+import { Usage } from "./args.ts";
 import { identityOf } from "./identity.ts";
 import { TASK_KEY_PATTERN } from "./protocol.ts";
 
@@ -44,7 +45,7 @@ export const boardsFor = (board: string | undefined, identity: Identity = identi
 
 /** What a command for one board says when several are attached and none is named. */
 export const severalAttached = (all: readonly Pick<Attached, "prefix">[]) =>
-  `Several boards are attached (${all.map((b) => b.prefix).join(", ")}): name one with --board <PREFIX>. For new work, "board routing" says which board takes what.`;
+  `Several boards are attached (${all.map((b) => b.prefix).join(", ")}): name one with --board <PREFIX>. For new work, "${cmd("routing")}" says which board takes what.`;
 
 /** A key as the board has it: `12` on the only board, `team-12` as `TEAM-12`. */
 export const fullKey = (key: string, board: Attached) => (/^\d+$/.test(key) ? `${board.prefix}-${key}` : key.toUpperCase());

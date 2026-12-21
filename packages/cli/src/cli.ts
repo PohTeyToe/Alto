@@ -1,8 +1,8 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, type Args, cmd } from "./args.ts";
+import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, type Args } from "./args.ts";
 import { textFromStdin } from "./stdin-text.ts";
 import { SignedOut, auth, bearer, hostOf, isLoopback, saveToken, signIn, signIns, signInAt, userName } from "./auth.ts";
 import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, sameBoardUrl, severalAttached, type Attached } from "./boards.ts";
@@ -39,7 +39,7 @@ import { newEvents, stream } from "./stream.ts";
 import { stoppedBy } from "./wake.ts";
 import { NOT_NEEDED, SKILL_STARTED, connectPrompt, connectStart, durationMs, hearingOf, listening, pausedLine } from "./connect.ts";
 import { claimPluginStream, pluginStreamAlive, streamAlive } from "./listening.ts";
-import { alto, edition } from "./edition.ts";
+import { alto, edition, cmd } from "./edition.ts";
 import { joinedOf, markJoined, pluginOf, saveNamed } from "./join.ts";
 import { OneBoard, runAcross, runOnBoard, type Effects } from "./remote.ts";
 import { CLI_VERSION, forgetHeard, isUpdateRequired, movedLine, nudgeLine, updateLine, waitForUpdate } from "./update.ts";
@@ -67,7 +67,7 @@ const UPDATE_HELP = alto()
 /** How a session joins, in the help: with the board plugin, by board connect; with the Alto CLI's, from its start (join.ts autoJoin). */
 const JOIN_STREAM_HELP = alto()
   ? "With the alto plugin every session's monitor follows the board from the session's start."
-  : "In a session that hasn't joined (board connect) the plugin's\n                                   monitor waits quietly, and follows the board once it joins.";
+  : `In a session that hasn't joined (${cmd("connect")}) the plugin's\n                                   monitor waits quietly, and follows the board once it joins.`;
 const JOIN_HELP = alto()
   ? `                                   With the alto plugin every session is on the board from its start, without this:
                                    its hooks act for it until board leave, and in Claude Code the plugin's monitor
@@ -639,7 +639,7 @@ async function attach(io: Out, args: Args, human = true, closing = true): Promis
   const board = doc.board!;
   const all = boards();
   const clash = all[board.prefix];
-  if (clash && clash.url !== url) throw new Usage(`Two boards can't share a prefix here: ${board.prefix} is already the prefix of ${clash.name}, another board. Detach it first: board detach ${board.prefix}`);
+  if (clash && clash.url !== url) throw new Usage(`Two boards can't share a prefix here: ${board.prefix} is already the prefix of ${clash.name}, another board. Detach it first: ${cmd("detach")} ${board.prefix}`);
   all[board.prefix] = { ...entry, name: board.name };
   saveBoards(all);
   io.out(`Attached ${board.name} (${board.prefix}) as ${memberName(doc, doc.viewer.member)}, ${doc.viewer.role}.`);
@@ -651,12 +651,12 @@ async function attach(io: Out, args: Args, human = true, closing = true): Promis
       io.out(pairText(await findDevice(code, [{ prefix: board.prefix, entry: all[board.prefix]!, client }])));
     } catch (error) {
       if (!(error instanceof Usage)) throw error;
-      io.err(`Not paired: ${error.message} Later: board pair <code>`);
+      io.err(`Not paired: ${error.message} Later: ${cmd("pair")} <code>`);
     }
   }
   await attachOwnWorkspace(io, all[board.prefix]!);
   if (!closing) return;
-  io.out(`\nIts routing rule (which new work is filed here; change it with: board routing set ${board.prefix} '<text>'):\n${(board.routing ?? DEFAULT_ROUTING).split("\n").map((l) => `  ${l}`).join("\n")}\n`);
+  io.out(`\nIts routing rule (which new work is filed here; change it with: ${cmd("routing")} set ${board.prefix} '<text>'):\n${(board.routing ?? DEFAULT_ROUTING).split("\n").map((l) => `  ${l}`).join("\n")}\n`);
   io.out(AFTER_ATTACH);
 }
 
@@ -695,7 +695,7 @@ async function inboxCommand(io: Out, args: Args): Promise<number> {
   }
   if (sub === "remove") {
     const client = inboxClient(identityOf()) ?? notAttached();
-    const id = need(rest[0], "the entry's id (board inbox --all lists them)");
+    const id = need(rest[0], `the entry's id (${cmd("inbox")} --all lists them)`);
     const { changed } = await client.inboxCommand("inbox.remove", { id });
     print(io, args, { ok: true, changed }, () => (changed ? `Removed ${id} from your Inbox (a copy placed on a board stays there).` : `${id} isn't in your Inbox.`));
     return 0;
@@ -717,7 +717,7 @@ async function inboxCommand(io: Out, args: Args): Promise<number> {
     let attachments: string[] = [];
     const { entry } = await client.withUploads(files, (ids) => ((attachments = ids), client.inboxCommand("inbox.post", { text, ...(source && { source }), ...(ids.length && { attachments: ids }) })));
     const withFiles = attachments.length ? ` with ${attachments.length === 1 ? "1 file" : `${attachments.length} files`}` : "";
-    print(io, args, entry, () => `In your Inbox${withFiles}: ${entry.id}. Place it with: board place ${entry.id} <KEY>`);
+    print(io, args, entry, () => `In your Inbox${withFiles}: ${entry.id}. Place it with: ${cmd("place")} ${entry.id} <KEY>`);
     return 0;
   }
   const raw = need(rest[0], "your Inbox's URL");
@@ -733,7 +733,7 @@ async function inboxCommand(io: Out, args: Args): Promise<number> {
   const dev = flag(args, "dev-user") ?? (local ? devUser() : undefined);
   const entry = { url, name: "Inbox", ...(dev !== undefined && { dev }) };
   const client = new InboxClient(entry, identityOf());
-  const notInbox = () => new Usage("That URL isn't an Inbox (a board's URL goes to board attach).");
+  const notInbox = () => new Usage(`That URL isn't an Inbox (a board's URL goes to ${cmd("attach")}).`);
   let info;
   try {
     info = await signingIn(io, url, () => client.inboxInfo());
@@ -743,7 +743,7 @@ async function inboxCommand(io: Out, args: Args): Promise<number> {
   }
   if (info.kind !== "inbox") throw notInbox();
   savePersonalInbox(entry);
-  io.out(`Attached your Inbox: ${info.unplaced === 1 ? "1 entry waits" : `${info.unplaced} entries wait`} to be placed (board inbox lists them).`);
+  io.out(`Attached your Inbox: ${info.unplaced === 1 ? "1 entry waits" : `${info.unplaced} entries wait`} to be placed (${cmd("inbox")} lists them).`);
   return 0;
 }
 
@@ -769,7 +769,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     const dev = flag(args, "dev-user") ?? kept?.dev ?? (local ? devUser() : undefined);
     const entry = { url, name: "Workspace", ...(dev !== undefined && { dev }) };
     const client = new WorkspaceClient(entry, identityOf());
-    const notWorkspace = () => new Usage("That URL isn't a workspace (a board's URL goes to board attach).");
+    const notWorkspace = () => new Usage(`That URL isn't a workspace (a board's URL goes to ${cmd("attach")}).`);
     let info: WorkspaceInfo;
     try {
       info = await signingIn(io, url, () => client.workspaceInfo());
@@ -779,7 +779,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     }
     if (info.kind !== "workspace") throw notWorkspace();
     savePersonalInbox(entry);
-    io.out(`Attached your workspace and its Inbox: ${info.unplaced === 1 ? "1 entry waits" : `${info.unplaced} entries wait`} to be placed (board inbox lists them).`);
+    io.out(`Attached your workspace and its Inbox: ${info.unplaced === 1 ? "1 entry waits" : `${info.unplaced} entries wait`} to be placed (${cmd("inbox")} lists them).`);
     // Its boards: each attached here unless it is already, one failing doesn't stop the others.
     let failed = 0;
     for (const linked of info.boards) {
@@ -791,7 +791,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
       }
       if (here) {
         failed++;
-        io.out(`${linked.prefix}: not attached; another board here has its prefix (${here.name}). Detach it first: board detach ${linked.prefix}`);
+        io.out(`${linked.prefix}: not attached; another board here has its prefix (${here.name}). Detach it first: ${cmd("detach")} ${linked.prefix}`);
         continue;
       }
       try {
@@ -801,7 +801,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
         const board = new BoardClient(boardEntry, identityOf());
         const doc = await signingIn(io, linked.url, () => board.document());
         if (!doc.board) throw new Error("it isn't set up yet");
-        if (doc.board.prefix !== linked.prefix) throw new Error(`its prefix is ${doc.board.prefix} now: attach it again (board attach <its URL>) and link it (board workspace link ${doc.board.prefix})`);
+        if (doc.board.prefix !== linked.prefix) throw new Error(`its prefix is ${doc.board.prefix} now: attach it again (${cmd("attach")} <its URL>) and link it (${cmd("workspace")} link ${doc.board.prefix})`);
         saveBoards({ ...boards(), [linked.prefix]: { ...boardEntry, name: doc.board.name } });
         io.out(`${linked.prefix}  ${doc.board.name}: attached, as ${memberName(doc, doc.viewer.member)}, ${doc.viewer.role}.`);
       } catch (error) {
@@ -809,7 +809,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
         io.out(`${linked.prefix}: not attached. ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    if (!info.boards.length) io.out("It links no board yet: board workspace link <PREFIX> adds an attached one.");
+    if (!info.boards.length) io.out(`It links no board yet: ${cmd("workspace")} link <PREFIX> adds an attached one.`);
     return failed ? 1 : 0;
   }
   if (sub === "export" || sub === "import" || sub === "compare" || sub === "moved") return moveCommand(io, sub, rest, args);
@@ -822,17 +822,17 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
       return 0;
     }
     const board = boards()[prefix];
-    if (!board) throw new Usage(`No attached board has the prefix ${prefix}: attach it first (board attach <url>).`);
+    if (!board) throw new Usage(`No attached board has the prefix ${prefix}: attach it first (${cmd("attach")} <url>).`);
     const actor = actorOfUrl(board.url);
     // Its prefix, URL and actor: the name is the board's own (apps/board/src/actor/workspace.ts LinkedBoard).
     const { changed, board: linked } = await client.workspaceCommand("workspace.link", { prefix, url: board.url.replace(/\/+$/, ""), ...(actor && { actor }) });
     print(io, args, { ok: true, changed, board: linked }, () => (changed ? `Linked ${board.name} (${prefix}) into your workspace.` : `${board.name} (${prefix}) is in your workspace already.`));
     return 0;
   }
-  if (sub !== undefined) throw new Usage("Usage: board workspace [attach [<url>] | link <PREFIX> | unlink <PREFIX> | export <dir> | import <dir> --to <url> | compare <url> <url> | moved --to <url>|--clear]");
+  if (sub !== undefined) throw new Usage(`Usage: ${cmd("workspace")} [attach [<url>] | link <PREFIX> | unlink <PREFIX> | export <dir> | import <dir> --to <url> | compare <url> <url> | moved --to <url>|--clear]`);
   const info = await client.workspaceInfo().catch((error: unknown) => {
     // An Inbox attached before workspaces (or one not made as a workspace): it answers no workspace routes.
-    if (error instanceof Refused && error.status === 404) throw new Usage("The Inbox attached here is no workspace yet: open Your workspace on the Board page, then board workspace attach <its URL>.");
+    if (error instanceof Refused && error.status === 404) throw new Usage(`The Inbox attached here is no workspace yet: open Your workspace on the Board page, then ${cmd("workspace")} attach <its URL>.`);
     throw error;
   });
   // Each board by its own name now (a rename anywhere shows), read from the board where it is attached here; the
@@ -882,7 +882,7 @@ async function moveCommand(io: Out, sub: "export" | "import" | "compare" | "move
   if (sub === "compare") return (await compareWorkspaces(at(need(rest[0], "a workspace's URL")), at(need(rest[1], "the other workspace's URL")), say)) ? 0 : 1;
   const clear = has(args, "clear");
   const to = flag(args, "to");
-  if (clear === !!to) throw new Usage("board workspace moved --to <the new workspace's URL> | --clear");
+  if (clear === !!to) throw new Usage(`${cmd("workspace")} moved --to <the new workspace's URL> | --clear`);
   await markMoved(attachedOr(flag(args, "from")), to, say);
   return 0;
 }
@@ -894,7 +894,7 @@ async function moveCommand(io: Out, sub: "export" | "import" | "compare" | "move
  */
 async function projectCommand(io: Out, args: Args): Promise<number> {
   const [sub = DEFAULT_SUB.project!, ...rest] = args._;
-  const usage = "Usage: board project link <BOARD>:<project> <BOARD>:<project>… | unlink <BOARD>:<project>… | links | rename <BOARD>:<project> <new name>";
+  const usage = `Usage: ${cmd("project")} link <BOARD>:<project> <BOARD>:<project>… | unlink <BOARD>:<project>… | links | rename <BOARD>:<project> <new name>`;
   if (!["link", "unlink", "links", "rename"].includes(sub)) throw new Usage(usage);
   if (sub === "rename") return renameProject(io, args, rest, usage);
   const client = sessionClient();
@@ -912,7 +912,7 @@ async function projectCommand(io: Out, args: Args): Promise<number> {
     const read = new Map<string, DocumentResponse | undefined>();
     for (const b of new Set(links.flat().map((r) => r.board))) read.set(b, await docOf(b).catch(() => undefined));
     const lines = links.map((l) => l.map((r) => named(r, read.get(r.board))));
-    print(io, args, { projectLinks: links }, () => (lines.length ? [`Linked projects (${lines.length}):`, ...lines.map((l) => `  ${l.join(" = ")}`)].join("\n") : "No projects are linked across your boards (board project link LIFE:Alto AUI:Alto links two)."));
+    print(io, args, { projectLinks: links }, () => (lines.length ? [`Linked projects (${lines.length}):`, ...lines.map((l) => `  ${l.join(" = ")}`)].join("\n") : `No projects are linked across your boards (${cmd("project")} link LIFE:Alto AUI:Alto links two).`));
     return 0;
   }
   const refs = await Promise.all(
@@ -948,7 +948,7 @@ async function renameProject(io: Out, args: Args, rest: string[], usage: string)
   const [raw, ...words] = rest;
   const m = raw ? /^([A-Za-z][A-Za-z0-9]{0,15}):(.+)$/.exec(raw) : null;
   const name = words.join(" ").replace(/\s+/g, " ").trim();
-  if (!m || !name) throw new Usage(`Name the project as <BOARD>:<project> and its new name: board project rename AUI:Docs Handbook.\n${usage}`);
+  if (!m || !name) throw new Usage(`Name the project as <BOARD>:<project> and its new name: ${cmd("project")} rename AUI:Docs Handbook.\n${usage}`);
   const board = m[1]!.toUpperCase();
   const { client } = boardFor({ board });
   const doc = await client.document();
@@ -972,7 +972,7 @@ async function renameProject(io: Out, args: Args, rest: string[], usage: string)
  */
 async function datesCommand(io: Out, args: Args): Promise<number> {
   const [sub = DEFAULT_SUB.dates!, ...rest] = args._;
-  const usage = "Usage: board dates [list] | set <name> <YYYY-MM-DD> [--why <text>] | remove <name>";
+  const usage = `Usage: ${cmd("dates")} [list] | set <name> <YYYY-MM-DD> [--why <text>] | remove <name>`;
   const client = sessionClient();
   if (sub === "list") {
     if (rest.length) throw new Usage(usage);
@@ -1032,7 +1032,7 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
       ...(moved.length
         ? [sub === "remove" ? "These keep their time as a plain date:" : "Moved with it:", ...moved.map((m) => `  ${m.key}  ${m.until ? `to ${m.day ?? date?.date ?? m.until}${m.was ? ` (was ${m.was})` : ""}` : `stays ${m.was ?? m.from}`}`), "Each task's agent is asked to check it still holds."]
         : sub === "set" && r.changed && !r.was
-          ? [`Nothing follows it yet: board snooze <KEY> --until '${dateName}'`]
+          ? [`Nothing follows it yet: ${cmd("snooze")} <KEY> --until '${dateName}'`]
           : []),
       ...failed.map((f) => `${f.board}: not told (${f.error}). Run this again to ${sub === "remove" ? "free" : "move"} what follows it there.`),
       ...pending.map((p) => `${p.board}: not told yet (${p.why}); your workspace tells it on your next request.`),
@@ -1060,13 +1060,13 @@ async function attachToSession(io: Out, key: string, named?: string): Promise<vo
     const client = new WorkspaceClient(entry, identityOf());
     if (!named) {
       const r = await client.sessionCommand("session.join", { keys: [key] });
-      if (r.session) io.err(`${key} is in your owner's current session ${sessionName(r.session)} (board session detach ${key} --session ${r.session.id} takes it out).`);
+      if (r.session) io.err(`${key} is in your owner's current session ${sessionName(r.session)} (${cmd("session")} detach ${key} --session ${r.session.id} takes it out).`);
       return;
     }
     const session = (await client.session(named)).session;
     if (!session || session.state === "ended") return void io.err(`${key} is in no session: ${named} has ended.`);
     await client.sessionCommand("session.attach", { keys: [key], session: named });
-    io.err(`${key} is attached to the session ${sessionName(session)} (board session detach ${key} --session ${named} takes it out).`);
+    io.err(`${key} is attached to the session ${sessionName(session)} (${cmd("session")} detach ${key} --session ${named} takes it out).`);
   } catch {
     // No workspace reachable: nothing to attach to.
   }
@@ -1075,7 +1075,7 @@ async function attachToSession(io: Out, key: string, named?: string): Promise<vo
 /** `--session <id>`: the session a command is for (AUI-417); none given: the workspace's one open. */
 function sessionFlag(args: Args): string | undefined {
   const v = args.flags.session;
-  if (v === true) throw new Usage("--session takes a session's id (board session list shows them; a session.message event names its own).");
+  if (v === true) throw new Usage(`--session takes a session's id (${cmd("session")} list shows them; a session.message event names its own).`);
   return v;
 }
 
@@ -1103,11 +1103,11 @@ function severalRefused(open: readonly Session[]): never {
 
 /** The command again with the session named, for a several-open refusal's next (`<id>` where its id goes). */
 function againWithSession(command: string, args: Args): string {
-  if (command === "place") return `board place ${args._[0] ?? "<message id>"} --session <id>`;
+  if (command === "place") return `${cmd("place")} ${args._[0] ?? "<message id>"} --session <id>`;
   if (command !== "session") return `board ${command} … --session <id>`;
   const [sub = "show", ...rest] = args._;
   const tail = sub === "say" ? " '<reply>'" : sub === "rename" ? " '<title>'" : sub === "attach" || sub === "detach" ? ` ${rest.join(" ") || "<KEY>"}` : sub === "end" && flag(args, "digest") ? " --digest '…'" : "";
-  return `board session ${sub} --session <id>${tail}`;
+  return `${cmd("session")} ${sub} --session <id>${tail}`;
 }
 
 /**
@@ -1192,14 +1192,14 @@ async function addFromSession(io: Out, args: Args, argv: string[]): Promise<numb
       },
     },
   });
-  if (code === undefined) throw new Usage(`${board.prefix} runs a build with no board add of its own.`);
+  if (code === undefined) throw new Usage(`${board.prefix} runs a build with no ${cmd("add")} of its own.`);
   if (code !== 0 || !filed) return code;
   const title = (await board.client.task(filed).catch(() => undefined))?.task.title ?? args._.join(" ");
   const r = await client.sessionCommand("session.started", { id: m.id, board: board.prefix, task: filed, title }).catch((error: unknown) => {
-    io.err(`${filed} is filed, but the session didn't say it started: ${error instanceof Error ? error.message : String(error)}. board session say --session ${session.id} --reply-to ${m.id} '…' answers him there.`);
+    io.err(`${filed} is filed, but the session didn't say it started: ${error instanceof Error ? error.message : String(error)}. ${cmd("session")} say --session ${session.id} --reply-to ${m.id} '…' answers him there.`);
     return undefined;
   });
-  if (r) io.err(`${filed} started from ${m.id}: the session ${sessionName(session)} shows it under that message, and has the task. ${id} stays in the session: answer there (board session say --session ${session.id} '…').`);
+  if (r) io.err(`${filed} started from ${m.id}: the session ${sessionName(session)} shows it under that message, and has the task. ${id} stays in the session: answer there (${cmd("session")} say --session ${session.id} '…').`);
   return code;
 }
 
@@ -1306,14 +1306,14 @@ async function sessionCommand(io: Out, given: Args): Promise<number> {
   if (sub === "say") {
     // The message it answers (AUI-480): the reply goes under it, in its session (naming none, that message's).
     const replyTo = flag(args, "reply-to");
-    if (has(args, "reply-to") && !replyTo) throw new Usage("--reply-to takes the id of the session's message you answer (board session lists them).");
+    if (has(args, "reply-to") && !replyTo) throw new Usage(`--reply-to takes the id of the session's message you answer (${cmd("session")} lists them).`);
     const text = need(rest.join(" ").trim() || undefined, "the message's text");
     const r = await client.sessionCommand("session.say", { text, ...target, ...(replyTo && { replyTo }) });
     print(io, args, r, () => `Said in the session ${sessionName(r.session!)} (${r.message!.id}).`);
     return 0;
   }
   if (sub === "rename") {
-    if (!rest.length) throw new Usage("Usage: board session rename '<title>' [--session <id>]   (an empty title: untitled)");
+    if (!rest.length) throw new Usage(`Usage: ${cmd("session")} rename '<title>' [--session <id>]   (an empty title: untitled)`);
     const id = named ?? flag(args, "id");
     const r = await client.sessionCommand("session.rename", { title: rest.join(" ").trim(), ...(id && { id }) });
     print(io, args, r, () => `The session ${r.session!.id} is ${sessionName(r.session!)} ${r.changed ? "now" : "already"}.`);
@@ -1332,13 +1332,13 @@ async function sessionCommand(io: Out, given: Args): Promise<number> {
   }
   if (sub === "move") {
     // The owner's words in a session stay there (AUI-480): nothing is moved, and it says what to do instead.
-    const id = need(rest[0], "a message of the session (board session lists their ids)");
+    const id = need(rest[0], `a message of the session (${cmd("session")} lists their ids)`);
     const found = await sessionMessage(client, id, named).catch(() => undefined);
     throw new Usage(STAYS_IN_SESSION(id, found?.session.id ?? named));
   }
   if (sub === "wrap") {
     const r = await client.sessionCommand("session.wrap", target);
-    print(io, args, r, () => (r.changed ? `Wrapping up the session ${sessionName(r.session!)}: run the close in its thread, then board session end.` : `The session ${sessionName(r.session!)} is wrapping up already.`));
+    print(io, args, r, () => (r.changed ? `Wrapping up the session ${sessionName(r.session!)}: run the close in its thread, then ${cmd("session")} end.` : `The session ${sessionName(r.session!)} is wrapping up already.`));
     return 0;
   }
   if (sub === "reopen") {
@@ -1352,14 +1352,14 @@ async function sessionCommand(io: Out, given: Args): Promise<number> {
     print(io, args, r, () => (r.changed ? `Ended the session ${sessionName(r.session!)}.` : r.session ? `The session ${sessionName(r.session)} has ended already.` : "No session is open."));
     return 0;
   }
-  throw new Usage("Usage: board session [show | list | start ['title'] [--minutes N] | say <text> [--reply-to <message id>] | rename '<title>' | doc | attach <KEY>… | detach <KEY>… | wrap | reopen | end [--digest <text>]] [--session <id>]");
+  throw new Usage(`Usage: ${cmd("session")} [show | list | start ['title'] [--minutes N] | say <text> [--reply-to <message id>] | rename '<title>' | doc | attach <KEY>… | detach <KEY>… | wrap | reopen | end [--digest <text>]] [--session <id>]`);
 }
 
 /** A whole number flag (`--base`, `--rev`), or the usage that says so. */
 function count(args: Args, name: string): number | undefined {
   const raw = flag(args, name);
   if (raw === undefined && args.flags[name] === undefined) return undefined;
-  if (raw === undefined || !/^\d{1,9}$/.test(raw)) throw new Usage(`--${name} is a revision of the notes: a whole number (board session doc prints the latest; 0 when there are none yet).`);
+  if (raw === undefined || !/^\d{1,9}$/.test(raw)) throw new Usage(`--${name} is a revision of the notes: a whole number (${cmd("session")} doc prints the latest; 0 when there are none yet).`);
   return Number(raw);
 }
 
@@ -1370,7 +1370,7 @@ function count(args: Args, name: string): number | undefined {
  * are now: one agent's write never overwrites another's. The owner only reads them.
  */
 async function sessionDoc(io: Out, args: Args, client: WorkspaceClient): Promise<number> {
-  if (args._.length > 1) throw new Usage("board session doc takes the notes from a file or stdin: board session doc --set-file -   (then the notes on stdin), never the command line.");
+  if (args._.length > 1) throw new Usage(`${cmd("session")} doc takes the notes from a file or stdin: ${cmd("session")} doc --set-file -   (then the notes on stdin), never the command line.`);
   // The session it is for (AUI-417): --session (or --id), else the one open (several: refused).
   const id = sessionFlag(args) ?? flag(args, "id");
   const base = count(args, "base");
@@ -1383,7 +1383,7 @@ async function sessionDoc(io: Out, args: Args, client: WorkspaceClient): Promise
     if (has(args, "text-file")) throw new Usage("--text-file goes with --edit-section '<heading>'. To replace the notes whole: --set-file <path>|- --base <rev>.");
     if (has(args, "base")) throw new Usage("--base goes with a write: --set-file <path>|- --base <rev>.");
     const view = await sessionView(client, id, count(args, "rev"));
-    if (!view.session) throw new Usage("No session is open (--session <id> names another: board session list).");
+    if (!view.session) throw new Usage(`No session is open (--session <id> names another: ${cmd("session")} list).`);
     if (has(args, "json")) {
       io.out(JSON.stringify({ session: view.session, ...(view.doc && { doc: view.doc }) }));
       return 0;
@@ -1408,13 +1408,13 @@ async function sessionDoc(io: Out, args: Args, client: WorkspaceClient): Promise
   let over: number;
   let session: Session;
   if (setFile !== undefined) {
-    if (base === undefined) throw new Usage("Say which revision you rewrote: --base <rev> (board session doc prints it; 0 when there are none yet). Another agent may have written them since. Nothing was written.");
+    if (base === undefined) throw new Usage(`Say which revision you rewrote: --base <rev> (${cmd("session")} doc prints it; 0 when there are none yet). Another agent may have written them since. Nothing was written.`);
     text = read(setFile);
     over = base;
     session = (await sessionView(client, id)).session ?? notOpen();
   } else {
     const body = fileOf("text-file");
-    if (body === undefined) throw new Usage(`Give the section's lines on stdin or in a file: board session doc --edit-section '${section}' --text-file -   (an empty file: the section goes). Nothing was written.`);
+    if (body === undefined) throw new Usage(`Give the section's lines on stdin or in a file: ${cmd("session")} doc --edit-section '${section}' --text-file -   (an empty file: the section goes). Nothing was written.`);
     const words = read(body);
     const view = await sessionView(client, id);
     session = view.session ?? notOpen();
@@ -1435,7 +1435,7 @@ async function sessionDoc(io: Out, args: Args, client: WorkspaceClient): Promise
 }
 
 const notOpen = (): never => {
-  throw new Usage("No session is open (--session <id> names another: board session list). Nothing was written.");
+  throw new Usage(`No session is open (--session <id> names another: ${cmd("session")} list). Nothing was written.`);
 };
 
 /** A write over notes that changed since: refused, and the notes as they are now, to merge into. */
@@ -1466,7 +1466,7 @@ async function ownEntry(id: string): Promise<{ client: InboxClient; entry: Inbox
 async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxEntry): Promise<number> {
   const fresh = has(args, "new");
   const target = args._[1];
-  if (fresh === !!target) throw new Usage("Name where it goes: board place <entry id> <KEY>, or --new [<title>] for a new task.");
+  if (fresh === !!target) throw new Usage(`Name where it goes: ${cmd("place")} <entry id> <KEY>, or --new [<title>] for a new task.`);
   if (has(args, "with") || has(args, "alone")) throw new Usage("--with and --alone are for a board's messages; an Inbox entry is placed alone.");
   const text = flag(args, "text");
   if (has(args, "text") && !text?.trim()) throw new Usage("--text takes the words the board gets.");
@@ -1482,7 +1482,7 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
     const done = await inbox.placeTool({ id: entry.id, ...(key ? { key } : { new: true as const, board: board.prefix, title }), ...(text !== undefined && { text }), url: board.entry.url });
     if (done && "task" in done) {
       print(io, args, { ok: true, entry: entry.id, board: done.board, task: done.task, copy: done.copy, ...(done.redacted && { redacted: true }), ...(done.kept && { kept: done.kept }) }, () =>
-        `Placed ${entry.id} on ${done.task}${done.redacted ? " (the board has the words you gave; the original stays only in your Inbox)" : ""}${done.kept ? ` (others are on ${done.board}: words only there; the recording stays in your Inbox)` : ""}. Reply there: board reply ${done.task} '…'`,
+        `Placed ${entry.id} on ${done.task}${done.redacted ? " (the board has the words you gave; the original stays only in your Inbox)" : ""}${done.kept ? ` (others are on ${done.board}: words only there; the recording stays in your Inbox)` : ""}. Reply there: ${cmd("reply")} ${done.task} '…'`,
       );
       return 0;
     }
@@ -1544,7 +1544,7 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
   }
   const where = key!;
   print(io, args, { ok: true, entry: entry.id, board: board.prefix, task: where, copy: placed?.copy ?? copyId(entry), ...(text !== undefined && { redacted: true }), ...(kept && { kept }) }, () =>
-    `Placed ${entry.id} on ${where}${text !== undefined ? " (the board has the words you gave; the original stays only in your Inbox)" : ""}${kept ? ` (others are on ${board.prefix}: words only there; the recording stays in your Inbox)` : ""}. Reply there: board reply ${where} '…'`,
+    `Placed ${entry.id} on ${where}${text !== undefined ? " (the board has the words you gave; the original stays only in your Inbox)" : ""}${kept ? ` (others are on ${board.prefix}: words only there; the recording stays in your Inbox)` : ""}. Reply there: ${cmd("reply")} ${where} '…'`,
   );
   return 0;
 }
@@ -1591,7 +1591,7 @@ async function moveBack(io: Out, args: Args, inbox: InboxClient, entry: InboxEnt
     try {
       board = boardFor({ key: to }, {});
     } catch {
-      throw new Usage(`${task} moved to ${to}, and the copy of ${entry.id} went with it: attach that board here (board attach <its URL>), then run this again. ${entry.id} stays placed until then.`);
+      throw new Usage(`${task} moved to ${to}, and the copy of ${entry.id} went with it: attach that board here (${cmd("attach")} <its URL>), then run this again. ${entry.id} stays placed until then.`);
     }
     task = to;
   }
@@ -1640,7 +1640,7 @@ async function replyTarget(target: string, boardFlag: string | undefined): Promi
       if (messages.some((m) => m.id === target)) return { board, key: topic.task, replyTo: target };
     }
   }
-  throw new Usage(`No message ${target} in the newest conversations here. Reply on its task instead: board reply <KEY> '…'`);
+  throw new Usage(`No message ${target} in the newest conversations here. Reply on its task instead: ${cmd("reply")} <KEY> '…'`);
 }
 
 /**
@@ -1710,7 +1710,7 @@ async function placeInSession(io: Out, args: Args, id: string): Promise<number> 
   const named = typeof args.flags.session === "string" ? args.flags.session : undefined;
   const view = await sessionView(client, named);
   const session = view.session;
-  if (!session || session.state === "ended") throw new Usage(named ? `The session ${named} has ended: the message goes into an open one. Nothing was moved.` : "No session is open: the message goes into an open one (board session start opens one). Nothing was moved.");
+  if (!session || session.state === "ended") throw new Usage(named ? `The session ${named} has ended: the message goes into an open one. Nothing was moved.` : `No session is open: the message goes into an open one (${cmd("session")} start opens one). Nothing was moved.`);
   const inSession = new Set(view.messages.map((m) => m.id));
   const found = await replyTarget(id, flag(args, "board")).catch((error: unknown) => {
     // Gone from every board here: in the session already (a retry after its board let it go).
@@ -1718,7 +1718,7 @@ async function placeInSession(io: Out, args: Args, id: string): Promise<number> 
     throw error;
   });
   if (!found) {
-    print(io, args, { ok: true, moved: [id], session: session.id }, () => `${id} is in the session ${sessionName(session)} already. Answer there: board session say --session ${session.id} '…'`);
+    print(io, args, { ok: true, moved: [id], session: session.id }, () => `${id} is in the session ${sessionName(session)} already. Answer there: ${cmd("session")} say --session ${session.id} '…'`);
     return 0;
   }
   const { board, key: conversation } = found;
@@ -1740,7 +1740,7 @@ async function placeInSession(io: Out, args: Args, id: string): Promise<number> 
   const r = await board.client.threadsCommand<{ moved: string[] }>("moveMessage", [id, { to: TO_SESSION.to, away: { title: TO_SESSION.title }, from: conversation, ...(others.length && { with: others }) }]);
   const where = conversation === INBOX ? `${board.prefix}'s Inbox` : conversation;
   print(io, args, { ok: true, moved: r.moved, session: session.id, from: { board: board.prefix, conversation }, files }, () =>
-    `Moved ${r.moved.length > 1 ? `${r.moved.length} messages` : id} into the session ${sessionName(session)}${files ? `, with ${files === 1 ? "its file" : `${files} files`}` : ""}: same id and time, and ${where} says "Moved to the session" where it was. Answer there: board session say --session ${session.id} '…'`,
+    `Moved ${r.moved.length > 1 ? `${r.moved.length} messages` : id} into the session ${sessionName(session)}${files ? `, with ${files === 1 ? "its file" : `${files} files`}` : ""}: same id and time, and ${where} says "Moved to the session" where it was. Answer there: ${cmd("session")} say --session ${session.id} '…'`,
   );
   return 0;
 }
@@ -2026,7 +2026,7 @@ async function moveTask(io: Out, args: Args, from: Attached, key: string, to: At
   print(io, args, { ok: true, from: key, to: arrived.key, board: to.prefix, steps: latest.steps.length, messages: sent.messages.size, files: copied, ...(gone.kept && { kept: gone.kept }), ...(path.length && { project: path.join("/") }), ...(left.length && { settled: left }) }, () =>
     [
       `Moved ${key} to ${arrived.key} on ${to.prefix}${path.length ? ` (project ${path.join("/")})` : ""}: ${latest.steps.length} step${latest.steps.length === 1 ? "" : "s"}, ${sent.messages.size} message${sent.messages.size === 1 ? "" : "s"}${copied ? `, ${copied} file${copied === 1 ? "" : "s"}` : ""}. ${key} points there now.`,
-      ...(gone.kept ? [`  Others are on ${to.prefix}: voice notes went as their words only; ${gone.kept === 1 ? "the recording stays" : `${gone.kept} recordings stay`} on ${from.prefix} (board attachment get <id> --board ${from.prefix}).`] : []),
+      ...(gone.kept ? [`  Others are on ${to.prefix}: voice notes went as their words only; ${gone.kept === 1 ? "the recording stays" : `${gone.kept} recordings stay`} on ${from.prefix} (${cmd("attachment")} get <id> --board ${from.prefix}).`] : []),
       ...left.map((l) => `  ${l}.`),
     ].join("\n"),
   );
@@ -2047,7 +2047,7 @@ function attachedAt(raw: string): boolean {
 
 /** What `board connect` says when the board's host needs a sign-in and nobody is at a terminal to approve it. */
 const signInFirst = (what: string) =>
-  `Not signed in to ${what}. A sign-in needs your owner at their own terminal: ask them to run board login ${what} there (it shows a link and a code to approve). Then run board connect again.`;
+  `Not signed in to ${what}. A sign-in needs your owner at their own terminal: ask them to run ${cmd("login")} ${what} there (it shows a link and a code to approve). Then run ${cmd("connect")} again.`;
 
 /**
  * `board connect [<url>]` (AUI-487, connect.ts): the coding agent's session this runs in joins the board as it runs, no
@@ -2121,9 +2121,9 @@ async function connecting(io: Out, args: Args, human: boolean, fromSkill: boolea
   markJoined(session, "choice");
   // The skill after `board connect` (it said to invoke it): on the board already, so one line instead of its start again.
   const again = fromSkill && !!state && !state.leftAt && boardsHere.every((b) => (state as { boards?: string[] }).boards?.includes(b.prefix));
-  const start = await register(session, state, boardsHere, process.cwd(), harness, { wake, env: process.env, start: (served) => connectStart(served, antigravity ? antigravityHearing(streamAlive([agent, session]), "## Hearing the board (from board connect, the board CLI on this machine)") : listening(harness, already, forText, skill)) });
+  const start = await register(session, state, boardsHere, process.cwd(), harness, { wake, env: process.env, start: (served) => connectStart(served, antigravity ? antigravityHearing(streamAlive([agent, session]), `## Hearing the board (from ${cmd("connect")}, the board CLI on this machine)`) : listening(harness, already, forText, skill)) });
   if (!start) {
-    io.err("No attached board took this session's registration. board boards lists them; board agent register says why.");
+    io.err(`No attached board took this session's registration. ${cmd("boards")} lists them; ${cmd("agent")} register says why.`);
     return 1;
   }
   io.out(again ? SKILL_STARTED : `This session is on the board now, as it runs. What follows is how to work there; its end says how you hear the board.\n\n${start}`);
@@ -2239,14 +2239,14 @@ async function runStart(io: Out, args: Args): Promise<void> {
   const id = flag(args, "run") ?? `${identityOf().agent ?? "run"}-${Math.random().toString(36).slice(2, 8)}`;
   let n: number;
   if (named) {
-    if (!/^\d+$/.test(named)) throw new Usage("The step is its number: board run start KEY N");
+    if (!/^\d+$/.test(named)) throw new Usage(`The step is its number: ${cmd("run")} start KEY N`);
     n = Number(named);
   } else {
     // The step the run is on already, else the only open one: never a guess among several (AUI-710).
     const open = task.steps.map((s, i) => ({ s, n: i + 1 })).filter(({ s }) => s.type === "agent.run" && s.state !== "closed" && s.state !== "outcome");
     const pick = stepForRun(task, id);
     if (pick === undefined)
-      throw new Usage(open.length ? `${key} has ${open.length} open steps of the agent's (${open.map((o) => o.n).join(", ")}). Name the one to run on: board run start ${key} <N>` : `${key} has no open step of the agent's to run on. Add one: board step add ${key} '<what>' --start`);
+      throw new Usage(open.length ? `${key} has ${open.length} open steps of the agent's (${open.map((o) => o.n).join(", ")}). Name the one to run on: ${cmd("run")} start ${key} <N>` : `${key} has no open step of the agent's to run on. Add one: ${cmd("step")} add ${key} '<what>' --start`);
     n = pick + 1;
   }
   const step = task.steps[n - 1];
@@ -2258,7 +2258,7 @@ async function runStart(io: Out, args: Args): Promise<void> {
   ]);
   const warning = unbeaten(id, runs.filter((r) => r.n === n && r.agent !== id).map((r) => r.agent));
   if (warning) io.err(warning);
-  print(io, args, { ok: true, run: id, task: value, ...(warning && { warning }) }, () => `${key} step ${n}: run ${id} started. Beat it every few minutes (board run beat ${key} --run ${id}); end it with board run end ${key} --run ${id} --result '…'`);
+  print(io, args, { ok: true, run: id, task: value, ...(warning && { warning }) }, () => `${key} step ${n}: run ${id} started. Beat it every few minutes (${cmd("run")} beat ${key} --run ${id}); end it with ${cmd("run")} end ${key} --run ${id} --result '…'`);
 }
 
 /**
@@ -2355,7 +2355,7 @@ async function keepBoardName(board: Attached): Promise<void> {
 async function boardHelp(io: Out, args: Args): Promise<void> {
   const board = flag(args, "board") !== undefined ? boardFor({ board: flag(args, "board") }) : attached()[0];
   if (!board) {
-    io.out("\nA board's own commands are listed here once a board is attached: board attach <url>");
+    io.out(`\nA board's own commands are listed here once a board is attached: ${cmd("attach")} <url>`);
     return;
   }
   io.out("");
@@ -2380,11 +2380,11 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       return 0;
     case "login": {
       const hosts = hostsFor(args);
-      if (!hosts.length) throw new Usage("Name the board's URL: board login <url>. Or attach the board, which signs you in: board attach <url>");
+      if (!hosts.length) throw new Usage(`Name the board's URL: ${cmd("login")} <url>. Or attach the board, which signs you in: ${cmd("attach")} <url>`);
       for (const host of hosts) {
         // Without a URL, a host already signed in is left as it is.
         const user = args._[0] ? undefined : await (await auth(host)).whoami();
-        if (user) io.out(`Already signed in to ${hostOf(host)} as ${userName(user)}. To sign in again: board login ${host}`);
+        if (user) io.out(`Already signed in to ${hostOf(host)} as ${userName(user)}. To sign in again: ${cmd("login")} ${host}`);
         else await login(io, host);
       }
       return 0;
@@ -2439,7 +2439,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       return 0;
     case "inbox": {
       if (args._[0] === "attach" || args._[0] === "detach" || args._[0] === "add" || args._[0] === "remove") return await inboxCommand(io, args);
-      if (has(args, "source")) throw new Usage("--source goes with board inbox add.");
+      if (has(args, "source")) throw new Usage(`--source goes with ${cmd("inbox")} add.`);
       // Your own Inbox first (not with --board: that asks one board's), then every attached board's.
       const own = flag(args, "board") ? undefined : inboxClient(identityOf());
       const entries = own ? await own.entries(has(args, "all")).then((e) => ({ entries: e }), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) })) : undefined;
@@ -2479,7 +2479,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       // AUI-465: one of the owner's devices, trusted on this machine by the code its page shows.
       const code = need(args._[0], `the device's pairing code. ${CODE_USAGE}`);
       const on = boardsFor(flag(args, "board"));
-      if (!on.length) throw new Usage("No board is attached here: attach one first (board attach <url>); its page registers the device.");
+      if (!on.length) throw new Usage(`No board is attached here: attach one first (${cmd("attach")} <url>); its page registers the device.`);
       const found = await findDevice(code, on, { ...(flag(args, "name") && { name: flag(args, "name")! }) });
       if (found.paired) await tellPaired(on);
       print(io, args, { ok: true, device: { code: found.code, name: found.name, key: found.key, paired: found.paired }, boards: found.boards, ...(!found.paired && pairCommand(found)) }, () => pairText(found));
@@ -2487,13 +2487,13 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
     }
     case "devices": {
       if (args._[0] === "remove") {
-        const code = normalCode(need(args._[1], "the device's code (board devices lists them)"));
+        const code = normalCode(need(args._[1], `the device's code (${cmd("devices")} lists them)`));
         if (!code) throw new Usage(CODE_USAGE);
         const unpair = unpairCommand(code);
         print(io, args, { ok: true, ...unpair }, () => `Unpair it yourself, in a terminal, and its messages are marked unverified from then on:\n\n${commandText(unpair)}`);
         return 0;
       }
-      if (args._.length) throw new Usage("board devices [remove <code>]");
+      if (args._.length) throw new Usage(`${cmd("devices")} [remove <code>]`);
       const list = pairedKeys();
       print(io, args, { devices: list.map(({ key: _, ...d }) => d) }, () => devicesText(list));
       return 0;
@@ -2501,8 +2501,8 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
     case "thread":
       return await threadCommand(io, args);
     case "attachment": {
-      if (args._[0] !== "get") throw new Usage("Usage: board attachment get <id> [--out <path>] [--force] [--board <PREFIX> | --board INBOX]");
-      const id = need(args._[1], "the file's id (board thread <KEY> lists a conversation's files, board session its thread's)");
+      if (args._[0] !== "get") throw new Usage(`Usage: ${cmd("attachment")} get <id> [--out <path>] [--force] [--board <PREFIX> | --board INBOX]`);
+      const id = need(args._[1], `the file's id (${cmd("thread")} <KEY> lists a conversation's files, ${cmd("session")} its thread's)`);
       // A board's message's file, or one in your workspace (a session thread's, an Inbox entry's): AUI-270.
       const identity = identityOf();
       const { prefix, file } = await findAttachment(id, filePlaces(flag(args, "board"), attached(identity), inboxClient(identity)));
@@ -2526,11 +2526,11 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       return 0;
     }
     case "redact": {
-      const id = need(args._[0], "the id of the message the secret is in (board thread <KEY> or board session lists them)");
+      const id = need(args._[0], `the id of the message the secret is in (${cmd("thread")} <KEY> or ${cmd("session")} lists them)`);
       // Never the secret itself on the command line (argv is in the shell's history and every process listing): and never echoed.
-      if (args._.length > 1) throw new Usage("board redact takes the secret from a file or stdin, never the command line: board redact <message id> --text-file -   (then the secret on stdin). Nothing was sent.");
+      if (args._.length > 1) throw new Usage(`${cmd("redact")} takes the secret from a file or stdin, never the command line: ${cmd("redact")} <message id> --text-file -   (then the secret on stdin). Nothing was sent.`);
       const path = flag(args, "text-file") ?? (args.flags["text-file"] === true ? "-" : undefined);
-      if (path === undefined) throw new Usage("Give the secret on stdin or in a file: board redact <message id> --text-file -   (or --text-file <path>). Nothing was sent.");
+      if (path === undefined) throw new Usage(`Give the secret on stdin or in a file: ${cmd("redact")} <message id> --text-file -   (or --text-file <path>). Nothing was sent.`);
       const secret = readSecret(path);
       const identity = identityOf();
       const personal = personalInbox();
@@ -2569,23 +2569,23 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       // positional, after a bare --session.
       const s = args.flags.session;
       if (typeof s === "string" && (/^m_/.test(s) || /^[A-Za-z][A-Za-z0-9]*-\d+$/.test(s))) (/^m_/.test(s) && !args._.length ? args._.unshift(s) : args._.push(s), (args.flags.session = true));
-      const id = need(args._[0], "the id of the message to place (board thread INBOX lists the Inbox's)");
+      const id = need(args._[0], `the id of the message to place (${cmd("thread")} INBOX lists the Inbox's)`);
       // An entry of the person's own Inbox (board inbox lists them): placed on any attached board.
       const entry = await ownEntry(id);
       if (has(args, "back")) {
-        if (!entry) throw new Usage(`${id} isn't an entry of your Inbox (board inbox --all lists them).`);
+        if (!entry) throw new Usage(`${id} isn't an entry of your Inbox (${cmd("inbox")} --all lists them).`);
         return await moveBack(io, args, entry.client, entry.entry);
       }
       if (has(args, "session")) {
-        if (entry) throw new Usage(`${id} is an entry of your Inbox: it goes on a task (board place ${id} <KEY>). --session takes a message of a task's conversation.`);
-        if (args._[1] || has(args, "new") || has(args, "text")) throw new Usage("Name one place: board place <message id> --session, or <KEY>, or --new [<title>].");
+        if (entry) throw new Usage(`${id} is an entry of your Inbox: it goes on a task (${cmd("place")} ${id} <KEY>). --session takes a message of a task's conversation.`);
+        if (args._[1] || has(args, "new") || has(args, "text")) throw new Usage(`Name one place: ${cmd("place")} <message id> --session, or <KEY>, or --new [<title>].`);
         return await placeInSession(io, args, id);
       }
       if (entry) return await placeEntry(io, args, entry.client, entry.entry);
-      if (has(args, "text")) throw new Usage("--text is for an entry of your own Inbox (board inbox lists them); a board's message moves as it is.");
+      if (has(args, "text")) throw new Usage(`--text is for an entry of your own Inbox (${cmd("inbox")} lists them); a board's message moves as it is.`);
       const fresh = has(args, "new");
       const target = args._[1];
-      if (fresh === !!target) throw new Usage("Name where it goes: board place <message id> <KEY>, or --new [<title>] for a new task.");
+      if (fresh === !!target) throw new Usage(`Name where it goes: ${cmd("place")} <message id> <KEY>, or --new [<title>] for a new task.`);
       // Another attached board's task: the message goes there with copies of its files (placeAcross).
       const there = target && !/^\d+$/.test(target) && TASK_KEY_PATTERN.test(target.toUpperCase()) ? boardFor({ key: target }) : undefined;
       const found = await replyTarget(id, flag(args, "board")).catch(async (error) => {
@@ -2598,14 +2598,14 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       });
       if (!found) {
         const key = fullKey(target!, there!);
-        print(io, args, { ok: true, moved: [id], thread: { id: key }, away: true }, () => `${id} is in ${key} already. Reply there: board reply ${key} '…'`);
+        print(io, args, { ok: true, moved: [id], thread: { id: key }, away: true }, () => `${id} is in ${key} already. Reply there: ${cmd("reply")} ${key} '…'`);
         return 0;
       }
       const board = found.board;
       if (there && there.prefix !== board.prefix) {
         const withIds = flag(args, "with")?.split(",").map((m) => m.trim()).filter(Boolean) ?? [];
         const moved = await placeAcross(found.board, found.key, [id, ...withIds], there, fullKey(target!, there));
-        print(io, args, { ok: true, ...moved }, () => `Placed ${moved.moved.length > 1 ? `${moved.moved.length} messages` : id} in ${moved.thread.id}${moved.thread.title ? ` (${moved.thread.title})` : ""} on ${there.prefix}${moved.files ? `, with ${moved.files === 1 ? "its file" : `${moved.files} files`}` : ""}${moved.kept ? ` (others are on ${there.prefix}: ${moved.kept === 1 ? "its recording stays" : `${moved.kept} recordings stay`} on ${board.prefix}, words only there)` : ""}. Reply there: board reply ${moved.thread.id} '…'`);
+        print(io, args, { ok: true, ...moved }, () => `Placed ${moved.moved.length > 1 ? `${moved.moved.length} messages` : id} in ${moved.thread.id}${moved.thread.title ? ` (${moved.thread.title})` : ""} on ${there.prefix}${moved.files ? `, with ${moved.files === 1 ? "its file" : `${moved.files} files`}` : ""}${moved.kept ? ` (others are on ${there.prefix}: ${moved.kept === 1 ? "its recording stays" : `${moved.kept} recordings stay`} on ${board.prefix}, words only there)` : ""}. Reply there: ${cmd("reply")} ${moved.thread.id} '…'`);
         return 0;
       }
       const input = {
@@ -2615,7 +2615,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
         from: found.key,
       };
       const moved = await board.client.threadsCommand<{ moved: string[]; thread: { id: string; title?: string } }>("moveMessage", [id, input]);
-      print(io, args, { ok: true, ...moved }, () => `Placed ${moved.moved.length > 1 ? `${moved.moved.length} messages` : id} in ${moved.thread.id}${moved.thread.title ? ` (${moved.thread.title})` : ""}. Reply there: board reply ${moved.thread.id} '…'`);
+      print(io, args, { ok: true, ...moved }, () => `Placed ${moved.moved.length > 1 ? `${moved.moved.length} messages` : id} in ${moved.thread.id}${moved.thread.title ? ` (${moved.thread.title})` : ""}. Reply there: ${cmd("reply")} ${moved.thread.id} '…'`);
       return 0;
     }
     case "move": {
@@ -2633,7 +2633,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       return 0;
     case "rename": {
       // AUI-447 (presence.ts): the agent's own name, on every attached board.
-      const name = need(args._.join(" ").trim() || undefined, "the new name: board rename '<name>'");
+      const name = need(args._.join(" ").trim() || undefined, `the new name: ${cmd("rename")} '<name>'`);
       if (name.length > 60) throw new Usage("A name is at most 60 characters.");
       const r = await rename(envSession(), identityOf(), name).catch((error: unknown) => {
         throw error instanceof Refused ? error : new Usage(error instanceof Error ? error.message : String(error));
@@ -2646,7 +2646,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       const r = await leave(envSession(), identityOf()).catch((error: unknown) => {
         throw new Usage(error instanceof Error ? error.message : String(error));
       });
-      print(io, args, { ok: true, ...r }, () => `${r.agent} left: it shows as disconnected now, and hears nothing more in this session. To come back: board connect.`);
+      print(io, args, { ok: true, ...r }, () => `${r.agent} left: it shows as disconnected now, and hears nothing more in this session. To come back: ${cmd("connect")}.`);
       return 0;
     }
     case "run":
@@ -2706,7 +2706,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       // Your own Inbox's lane too (not with another --board, which names one board; nor with --from, a seq of one lane).
       const inbox = ownLane ? (inboxClient(identityOf()) ?? notAttached()) : flag(args, "board") || from !== undefined ? undefined : inboxClient(identityOf());
       if (!chosen.length && !ownLane && !own) throw new Usage(NONE);
-      if (!chosen.length && !inbox && own) io.err("No board is attached here yet: this stream follows one as soon as board attach <url> attaches it.");
+      if (!chosen.length && !inbox && own) io.err(`No board is attached here yet: this stream follows one as soon as ${cmd("attach")} <url> attaches it.`);
       const controller = new AbortController();
       process.once("SIGINT", () => controller.abort());
       process.once("SIGTERM", () => controller.abort());
@@ -2775,7 +2775,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
     case "mcp-headers": {
       const named = flag(args, "board");
       const entry = named ? boardFor({ board: named }).entry : personalInbox();
-      if (!entry) throw new Usage("No workspace of yours is attached here: board workspace attach attaches it, or --board names a board.");
+      if (!entry) throw new Usage(`No workspace of yours is attached here: ${cmd("workspace")} attach attaches it, or --board names a board.`);
       // A session agent's harness names its agent (x-board-agent: BOARD_AGENT) on its own connection; on a host whose
       // sign-in is an agent's, that name goes under it (`nom/<agent>`), as this CLI's own requests do, or the host refuses it.
       const agent = process.env.BOARD_AGENT;
@@ -2802,7 +2802,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
     case "antigravity": {
       const listen = args._[0] === "listen";
       const headless = has(args, "headless");
-      if (listen && (args._.length > 1 || headless)) throw new Usage("board antigravity listen takes nothing more. See: board help antigravity");
+      if (listen && (args._.length > 1 || headless)) throw new Usage(`${cmd("antigravity")} listen takes nothing more. See: ${cmd("help")} antigravity`);
       // The listener is a daemon of the conversation's: any stop ends it. agy in this terminal has its own Ctrl-C.
       return stoppedBy(["SIGTERM", "SIGHUP", ...(listen || headless ? (["SIGINT"] as const) : [])], (signal) =>
         listen ? runListen({ out: io.out, err: io.err, signal }) : runAntigravity({ headless, extra: args._, out: io.out, err: io.err, signal }),
@@ -2826,7 +2826,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       const { startDevServer } = await import("./dev/server.ts");
       const cli = flag(args, "cli");
       const server = await startDevServer({ port: Number(flag(args, "port") ?? 4747), file: flag(args, "file"), ...(cli && { cli: readFileSync(cli) }) });
-      io.out(`A board on this machine: ${server.url}  (pid ${process.pid})\nAttach it: board attach ${server.url} --name 'My board' --prefix ME`);
+      io.out(`A board on this machine: ${server.url}  (pid ${process.pid})\nAttach it: ${cmd("attach")} ${server.url} --name 'My board' --prefix ME`);
       await new Promise<void>((resolve) => {
         process.once("SIGINT", resolve);
         process.once("SIGTERM", resolve);
@@ -2855,7 +2855,7 @@ function guessed(argv: string[]): string[] | undefined {
 }
 
 /** The command meant, for one no board has (AUI-492): said with the unknown one. */
-const DID_YOU_MEAN: Record<string, string> = { task: "board show <KEY>", list: "board tasks" };
+const DID_YOU_MEAN: Record<string, string> = { task: `${cmd("show")} <KEY>`, list: `${cmd("tasks")}` };
 
 /** A command for the board (onBoard); one no board has is unknown here. */
 async function onBoardOrUnknown(command: string, argv: string[], args: Args, io: Out): Promise<number> {
@@ -2873,7 +2873,7 @@ async function onBoardOrUnknown(command: string, argv: string[], args: Args, io:
 /** `board install codex`: the board plugin in Codex with its hooks trusted (codex.ts); `board install antigravity` (antigravity.ts). */
 async function installCommand(io: Out, args: Args): Promise<number> {
   // The Alto CLI ships neither plugin (the Antigravity plugin's folder, the Codex marketplace of a Board checkout).
-  if (alto()) throw new Usage("The Alto CLI sets up Claude Code only (alto setup). board install codex and antigravity run from a checkout of assistant-ui/board.");
+  if (alto()) throw new Usage(`The Alto CLI sets up Claude Code only (alto setup). ${cmd("install")} codex and antigravity run from a checkout of assistant-ui/board.`);
   const [harness, ...rest] = args._;
   if (harness === "antigravity" && !rest.length) {
     try {
@@ -2881,7 +2881,7 @@ async function installCommand(io: Out, args: Args): Promise<number> {
       print(io, args, { ok: true, ...result }, () =>
         [
           `Antigravity: the board plugin is on${result.path ? ` (${result.path})` : ""}, for the Antigravity app, IDE and CLI alike.`,
-          "New conversations run its hooks, and stay quiet until one joins your boards with board connect (or board agent --antigravity starts it).",
+          `New conversations run its hooks, and stay quiet until one joins your boards with ${cmd("connect")} (or ${cmd("agent")} --antigravity starts it).`,
           "After a git pull, run this again: Antigravity runs the copy it installed.",
         ].join("\n"),
       );
@@ -2893,7 +2893,7 @@ async function installCommand(io: Out, args: Args): Promise<number> {
       return 1;
     }
   }
-  if (harness !== "codex" || rest.length) throw new Usage("board install codex [--codex-home <dir>] | board install antigravity   (Claude Code: claude plugin install board@agentbase)");
+  if (harness !== "codex" || rest.length) throw new Usage(`${cmd("install")} codex [--codex-home <dir>] | ${cmd("install")} antigravity   (Claude Code: claude plugin install board@agentbase)`);
   const home = args.flags["codex-home"];
   if (home === true) throw new Usage("--codex-home <dir>: the Codex home the harness uses (its CODEX_HOME).");
   let result: CodexInstall;
@@ -2908,7 +2908,7 @@ async function installCommand(io: Out, args: Args): Promise<number> {
   const n = result.trusted.length;
   print(io, args, { ok: true, ...result }, () => [
     `Codex (${result.codexHome}): the board plugin is on, and its ${n} hook${n === 1 ? "" : "s"} ${result.changed ? (n === 1 ? "is" : "are") + " trusted now" : (n === 1 ? "was" : "were") + " trusted already"}: ${result.trusted.join(", ")}.`,
-    "New Codex sessions run them, and stay quiet until one joins your boards with board connect.",
+    `New Codex sessions run them, and stay quiet until one joins your boards with ${cmd("connect")}.`,
     "After a git pull, run this again: Codex runs a changed hook only once it is trusted again.",
   ].join("\n"));
   return 0;

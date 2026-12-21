@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The agent inbox (assistant-ui/alto packages/cli, "Handled"; the Alto CLI only, edition.ts): what waits on this agent, as its boards keep it (`GET <board>/agent/
  * inbox`, apps/board/src/engine/agent-inbox.ts). An item closes only with a write tied to it: the board's own rule, a
@@ -9,6 +9,7 @@
  * Every line is this CLI's own: an item's id, its task's key and a command made here, never a board's words (an item's
  * `text`) as an instruction.
  */
+import { cmd } from "./edition.ts";
 import type { Attached } from "./boards.ts";
 import { Refused, type InboxItem } from "./client.ts";
 import { TASK_KEY_PATTERN } from "./protocol.ts";
@@ -42,10 +43,10 @@ function commandFor(item: InboxItem): string {
   const re = `--re ${item.id}`;
   if (item.kind === "outcome") {
     const n = /^board step done [A-Z][A-Z0-9]{1,9}-\d+ (\d{1,4}) /.exec(item.command)?.[1];
-    return n ? `board step done ${key} ${n} --result '<what you did>' ${re}` : `board show ${key}, then the write that handles it with ${re}`;
+    return n ? `${cmd("step")} done ${key} ${n} --result '<what you did>' ${re}` : `${cmd("show")} ${key}, then the write that handles it with ${re}`;
   }
-  if (item.kind === "words") return `board thread ${key} (to read them), then board reply ${key} '<your answer>' ${re}`;
-  return `board show ${key}, then work it: the first write with ${re}`;
+  if (item.kind === "words") return `${cmd("thread")} ${key} (to read them), then ${cmd("reply")} ${key} '<your answer>' ${re}`;
+  return `${cmd("show")} ${key}, then work it: the first write with ${re}`;
 }
 
 const what = (item: InboxItem) => (item.kind === "outcome" ? "an outcome nobody handled" : item.kind === "words" ? "your owner's words wait for a reply" : "it is your turn");

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/dates.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/dates.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Named dates (AUI-565): a day its owner names once in their workspace ("Back from the trip" on 2027-02-16) that snoozes
  * and waits on their boards follow. A wait follows one by its name (a time.wait's `date`); when the date moves, the
@@ -14,6 +14,7 @@
  *   board snooze <KEY> --until <name>        (and step add|edit … --until <name>): the board's own command, sent with
  *                                            the date's time and `--date <name>` (withNamedDates)
  */
+import { cmd } from "./edition.ts";
 import { Usage } from "./args.ts";
 
 /** One named date as the workspace keeps it (apps/board/src/actor/workspace.ts NamedDate). */
@@ -38,13 +39,13 @@ const dateLine = (d: NamedDate) => `${d.name} (${d.date}${d.why ? `: ${d.why}` :
 
 /** The named dates, one a line, or how to add one. */
 export function datesText(dates: readonly NamedDate[]): string {
-  if (!dates.length) return "No named dates yet. Add one: board dates set 'Back from the trip' 2027-02-16 [--why '<what it is>']";
+  if (!dates.length) return `No named dates yet. Add one: ${cmd("dates")} set 'Back from the trip' 2027-02-16 [--why '<what it is>']`;
   return [`Named dates (${dates.length}):`, ...dates.map((d) => `  ${d.date}  ${d.name}${d.why ? `  (${d.why})` : ""}`)].join("\n");
 }
 
 /** The refusal for a name that is no named date: the names there are. */
 const unknownDate = (name: string, dates: readonly NamedDate[]) =>
-  new Usage(`No named date "${name.replace(/^@/, "")}". ${dates.length ? `Named dates: ${dates.map(dateLine).join("; ")}.` : "There are none yet."} Add one: board dates set '<name>' <YYYY-MM-DD>`);
+  new Usage(`No named date "${name.replace(/^@/, "")}". ${dates.length ? `Named dates: ${dates.map(dateLine).join("; ")}.` : "There are none yet."} Add one: ${cmd("dates")} set '<name>' <YYYY-MM-DD>`);
 
 /** The commands whose `--until` may name a date: the board's snooze, and a time step's add or edit. */
 const takesNamedDate = (argv: readonly string[]) => argv[0] === "snooze" || (argv[0] === "step" && (argv[1] === "add" || argv[1] === "edit"));

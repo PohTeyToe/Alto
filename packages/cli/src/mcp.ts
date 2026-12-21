@@ -1,9 +1,9 @@
-// A copy of assistant-ui/board packages/cli/src/mcp.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/mcp.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board mcp`: a stdio MCP server with the board's events for harnesses that can't follow a stream. Two read tools,
  * `events` and `tasks`; no write tools (writes go through the CLI).
  */
-import { cmd } from "./args.ts";
+import { cmd } from "./edition.ts";
 import { createInterface } from "node:readline";
 import { attached, type Attached } from "./boards.ts";
 import type { Identity } from "./client.ts";
@@ -52,7 +52,7 @@ export function mcpIdentity(cwd: string = process.cwd(), env: NodeJS.ProcessEnv 
 }
 
 /** What `events` says when it can't tell which agent it reads for. */
-export const NO_AGENT = "This MCP server can't tell which agent it reads for: no harness session in its environment and none started in its folder. It reads nothing rather than every agent's events. Start the session first (its SessionStart hook records it), or set BOARD_SESSION or BOARD_AGENT in the server's environment; meanwhile run board events in the session's shell.";
+export const NO_AGENT = `This MCP server can't tell which agent it reads for: no harness session in its environment and none started in its folder. It reads nothing rather than every agent's events. Start the session first (its SessionStart hook records it), or set BOARD_SESSION or BOARD_AGENT in the server's environment; meanwhile run ${cmd("events")} in the session's shell.`;
 
 const pick = (all: Attached[], prefix: unknown): Attached[] => (typeof prefix === "string" && prefix ? all.filter((b) => b.prefix === prefix.toUpperCase()) : all);
 

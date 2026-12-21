@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/session.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/session.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's sessions, in their workspace (apps/board/src/actor/sessions.ts; AUI-142): a stretch of focused thinking
  * with one thread, and the tasks it holds from any board. Each open, then wrapping up, then ended. Several can be open
@@ -25,6 +25,7 @@
  *
  * Its news comes on the workspace's lane (`board stream`, `board stream --board INBOX`): sessionBrief below.
  */
+import { cmd } from "./edition.ts";
 import type { MessageMode } from "./protocol.ts";
 import { when } from "./when.ts";
 import { DICTATED, UNVERIFIED_ASK, UNVERIFIED_LINE, fileLine, modeAsk, word, type Check } from "./text.ts";
@@ -81,7 +82,7 @@ export const sessionName = (s: Pick<Session, "title">) => (s.title ? `"${s.title
  * (prompts.ts GUIDE, AUI-715). `sid`: its session, as each command takes it.
  */
 const SESSION_MESSAGE_RULE = (id: string, sid: string) =>
-  `It stays in the session. Answer here: board session say --session ${sid} '<reply>' (--reply-to ${id} puts it under that message). If it asks for work, start a task from it: board add '<title>' --message ${id} --session ${sid}; the session shows it started. Never move it (board session move and board place refuse it).`;
+  `It stays in the session. Answer here: ${cmd("session")} say --session ${sid} '<reply>' (--reply-to ${id} puts it under that message). If it asks for work, start a task from it: ${cmd("add")} '<title>' --message ${id} --session ${sid}; the session shows it started. Never move it (${cmd("session")} move and ${cmd("place")} refuse it).`;
 
 /**
  * The one command that launches a session agent (AUI-719): harness-launcher (harness-sdk, packages/harnessd/
@@ -92,7 +93,7 @@ const LAUNCH_SESSION_AGENT = (kind: string, sid: string, name: string) => `harne
 export const SESSION_AGENT_KINDS: Record<string, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 /** The command that answers in a session, under one of its messages when `id` names it: a session event's `next`. */
-const SESSION_SAY = (sid: string, id?: string) => `board session say --session ${sid}${id ? ` --reply-to ${id}` : ""} '<reply>'`;
+const SESSION_SAY = (sid: string, id?: string) => `${cmd("session")} say --session ${sid}${id ? ` --reply-to ${id}` : ""} '<reply>'`;
 
 /** The refusal of a move of one of the owner's session messages (board session move, board place): nothing moved. */
 export const STAYS_IN_SESSION = (id: string, sid = "<session id>") => `${id} was sent in your owner's session ${sid}, so it stays there: nothing was moved. ${SESSION_MESSAGE_RULE(id, sid)}`;
@@ -124,11 +125,11 @@ export function timeLeft(s: Pick<Session, "endsAt">, now: number): string {
 /** The session as `board session` prints it. `checks`: each of the owner's messages' signature check (AUI-465). */
 export function sessionText(view: SessionView, now: number, last = 30, checks?: ReadonlyArray<Check | undefined>): string {
   const s = view.session;
-  if (!s) return "No session is open. board session start ['title'] [--minutes N] opens one.";
+  if (!s) return `No session is open. ${cmd("session")} start ['title'] [--minutes N] opens one.`;
   const left = timeLeft(s, now);
   const head = `Session ${s.id} ${sessionName(s)}: ${stateText(s)}, since ${when(s.startedAt)}${left ? `, ${left}` : ""}${s.endedAt ? `, ended ${when(s.endedAt)}` : ""}${s.agent ? `; ${s.agent} answers in it` : ""}.`;
   const tasks = view.tasks.length ? `Tasks (${view.tasks.length}): ${view.tasks.map((t) => t.key).join(", ")}` : "Tasks: none attached yet.";
-  const notes = view.doc?.text ? `Notes: revision ${view.doc.rev} by ${view.doc.by ?? "the owner"}, ${lines(view.doc.text)} (board session doc prints them).` : "Notes: none yet (board session doc).";
+  const notes = view.doc?.text ? `Notes: revision ${view.doc.rev} by ${view.doc.by ?? "the owner"}, ${lines(view.doc.text)} (${cmd("session")} doc prints them).` : `Notes: none yet (${cmd("session")} doc).`;
   const shown = view.messages.slice(-last);
   const skipped = view.messages.length - shown.length;
   const thread = shown.map((m, i) => {
@@ -158,8 +159,8 @@ const NOTES_ARE = "one short page you write and your owner reads (## Goals, ## C
 
 /** The line over the notes as `board session doc` prints them (on stderr: stdout is the notes alone). */
 export function docHeader(s: Pick<Session, "id" | "title">, doc: SessionDoc | undefined): string {
-  if (!doc?.text) return `The session ${sessionName(s)} (${s.id}) has no notes yet${doc ? ` (cleared at revision ${doc.rev})` : ""}. Write them: board session doc --session ${s.id} --set-file - --base ${doc?.rev ?? 0}, ${NOTES_ARE}.`;
-  return `Notes of the session ${sessionName(s)} (${s.id}), revision ${doc.rev} by ${doc.by ?? "the owner"}, ${when(doc.at)}. Rewrite them whole over it: board session doc --session ${s.id} --set-file - --base ${doc.rev}`;
+  if (!doc?.text) return `The session ${sessionName(s)} (${s.id}) has no notes yet${doc ? ` (cleared at revision ${doc.rev})` : ""}. Write them: ${cmd("session")} doc --session ${s.id} --set-file - --base ${doc?.rev ?? 0}, ${NOTES_ARE}.`;
+  return `Notes of the session ${sessionName(s)} (${s.id}), revision ${doc.rev} by ${doc.by ?? "the owner"}, ${when(doc.at)}. Rewrite them whole over it: ${cmd("session")} doc --session ${s.id} --set-file - --base ${doc.rev}`;
 }
 
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
@@ -231,7 +232,7 @@ export function sessionBrief(event: SessionLaneEvent, me?: string, check?: Check
         type: "session.agent",
         session: event.session,
         text: `Your owner picked you to answer in their session ${event.session}${event.from ? ` (${event.from} answered there until now)` : ""}: its messages come to you from now on. Read its thread, then answer there.`,
-        next: `board session --session ${sid}`,
+        next: `${cmd("session")} --session ${sid}`,
       };
     }
     if (me && event.from === me) {
@@ -254,7 +255,7 @@ export function sessionBrief(event: SessionLaneEvent, me?: string, check?: Check
     const m = event.message;
     if (m.by) return undefined;
     const came = event.type === "session.taken" && m.from ? `moved their message from ${m.from.task ?? `${m.from.board}'s Inbox`} into their session` : undefined;
-    const files = m.files?.length ? `\n(files: ${m.files.map((f) => `${f.name}, ${f.type}, ${f.size} bytes, id ${f.id}`).join("; ")}; board attachment get <id> downloads one)` : "";
+    const files = m.files?.length ? `\n(files: ${m.files.map((f) => `${f.name}, ${f.type}, ${f.size} bytes, id ${f.id}`).join("; ")}; ${cmd("attachment")} get <id> downloads one)` : "";
     // Not signed by a device paired here (AUI-465): the workspace says it is his, nothing vouches for it.
     const doubt = check?.unverified;
     const lead = doubt ? `${doubt[0]!.toUpperCase()}${doubt.slice(1)}: ${UNVERIFIED_ASK}. ` : "";
@@ -302,7 +303,7 @@ export function sessionBrief(event: SessionLaneEvent, me?: string, check?: Check
       ...base,
       type: "session.wrapping",
       session: event.session.id,
-      text: `Your owner is wrapping up the session ${sessionName(event.session)}. Close it in rounds in its thread: first a digest (what was said, what got built, what's kept, what needs them), then each loose end one at a time (keep, park, kill or delegate) until none are left; when they say it's done, board session end --session ${sid} --digest '<what it settled>'.`,
+      text: `Your owner is wrapping up the session ${sessionName(event.session)}. Close it in rounds in its thread: first a digest (what was said, what got built, what's kept, what needs them), then each loose end one at a time (keep, park, kill or delegate) until none are left; when they say it's done, ${cmd("session")} end --session ${sid} --digest '<what it settled>'.`,
       next: SESSION_SAY(sid),
     };
   }
@@ -323,7 +324,7 @@ export function sessionBrief(event: SessionLaneEvent, me?: string, check?: Check
       type: "session.doc.asked",
       session: event.session,
       text: `${none ? "Your owner asked you to write the session's notes (none yet)" : `Your owner asked you to update the session's notes (revision ${event.rev} now; board session doc --session ${sid} reads them)`}: rewrite them from where its thread stands. ${NOTES_ARE[0]!.toUpperCase()}${NOTES_ARE.slice(1)}.`,
-      next: `board session doc --session ${sid} --set-file - --base ${word(event.rev, "<rev>")}`,
+      next: `${cmd("session")} doc --session ${sid} --set-file - --base ${word(event.rev, "<rev>")}`,
     };
   }
   if (event.type === "session.ended") {

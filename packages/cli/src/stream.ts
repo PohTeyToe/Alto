@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 43e8511e5145b3d51a593ed5960307b965080c1f: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -28,6 +28,7 @@
  * line an agent would read. It starts where it is told (`from`, else the head), never reads or saves this agent's
  * position (the agent's own stream keeps its place), and never beats (it is not the agent's session).
  */
+import { cmd } from "./edition.ts";
 import type { Attached } from "./boards.ts";
 import { SignedOut } from "./auth.ts";
 import { Refused, type Identity } from "./client.ts";
@@ -301,7 +302,7 @@ export async function stream(
   // The output, in order. A step that fails is said on stderr and the next one still runs: one brief that throws never
   // stops every later line (its positions aren't saved, so its events come again at the next start).
   const queue = (step: () => Promise<void>) => {
-    out = out.then(step).catch((error: unknown) => void process.stderr.write(`board stream: a brief failed: ${error instanceof Error ? error.message : String(error)}\n`));
+    out = out.then(step).catch((error: unknown) => void process.stderr.write(`${cmd("stream")}: a brief failed: ${error instanceof Error ? error.message : String(error)}\n`));
   };
   let timer: NodeJS.Timeout | undefined;
   // How far each lane's lines went out, and under which agent its position is kept.
@@ -453,7 +454,7 @@ export async function stream(
                     }
                   }
                   const more = waiting.length - rows.length + (start.more ?? 0);
-                  if (more) pending.push(Promise.resolve({ seq: start.seq, board: board.prefix, type: "open.more", text: `${more} more waiting on you on ${board.prefix}.`, next: "board tasks" }));
+                  if (more) pending.push(Promise.resolve({ seq: start.seq, board: board.prefix, type: "open.more", text: `${more} more waiting on you on ${board.prefix}.`, next: `${cmd("tasks")}` }));
                   if (session) opened.push(() => saveOpenedIn(board.prefix, key, session));
                   timer ??= setTimeout(flush, DEBOUNCE_MS);
                 }
