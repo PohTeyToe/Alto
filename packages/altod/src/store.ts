@@ -95,15 +95,14 @@ export function checkPlace(path: string, ifMissing?: Error): void {
  */
 export function openStore(path: string, ifMissing?: Error) {
   checkPlace(path, ifMissing);
-  if (!ifMissing) {
-    const dir = dirname(path);
-    const present = (name: string) => lstatSync(join(dir, name), { throwIfNoEntry: false });
-    // An empty apposd.sqlite can hide an owner in altod.sqlite. Even opening it for setup writes a schema.
-    if (present(OLD_DB) && present("altod.sqlite")) {
-      throw new Error(
-        `Cannot initialize ${JSON.stringify(dir)} with both apposd.sqlite and altod.sqlite present. Stop all hosts, back up the folder and keep both files. For a new host, pass --data with an empty folder.`,
-      );
-    }
+  const dir = dirname(path);
+  const present = (name: string) => lstatSync(join(dir, name), { throwIfNoEntry: false });
+  // An empty apposd.sqlite can hide an owner in altod.sqlite: no command picks one (even opening it for setup writes a
+  // schema), and each says how to recover (README, "Keep the host's database").
+  if (present(OLD_DB) && present("altod.sqlite")) {
+    throw new Error(
+      `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files, and check the copy with altod devices --data <copy>. For a new host, pass --data with an empty folder.`,
+    );
   }
   let db: DatabaseSync;
   try {
@@ -126,6 +125,33 @@ export function openStore(path: string, ifMissing?: Error) {
       // Keep the original setup error if closing also fails.
     }
     throw e;
+  }
+}
+
+/**
+ * The schema's changes since the tables above, in order: the database's user_version counts those it has. A column or
+ * table a host made before must get goes here (an ALTER), never into a CREATE above, which a host that has the table
+ * skips. Each runs once, in a transaction with its new user_version.
+ */
+const MIGRATIONS: string[] = [];
+
+function migrate(db: DatabaseSync) {
+  const version = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+  for (let n = version; n < MIGRATIONS.length; n++) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      // Another host's process may have run it meanwhile.
+      if ((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version > n) {
+        db.exec("COMMIT");
+        continue;
+      }
+      db.exec(MIGRATIONS[n]!);
+      db.exec(`PRAGMA user_version = ${n + 1}`);
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
   }
 }
 
@@ -155,6 +181,7 @@ function initializeStore(db: DatabaseSync) {
   `);
   // The app tokens' record (the kit's DbatRecord): broker cookies, refresh families, the shells let in.
   for (const table of DBAT_TABLES) db.exec(table);
+  migrate(db);
 
   type Row = Record<string, unknown>;
   const fileOf = (r: Row): FileRow => ({

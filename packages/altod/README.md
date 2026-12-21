@@ -339,8 +339,8 @@ Run `altod help`, `altod --help`, or `altod -h` to list the commands and their o
   it. An earlier altod that stopped while moving it can have left both names linked to one file, which altod refuses
   to open. Stop all hosts and back up the folder. Remove `apposd.sqlite` only after verifying that both names are
   regular files with the same device and inode.
-  If the names refer to different files, `init` stops before changing either database, even if one is empty.
-  Commands for an existing host still use `apposd.sqlite`. Keep both originals and work on a copy of the entire
+  If the names refer to different files, every command stops before changing either database, even if one is empty.
+  Keep both originals and work on a copy of the entire
   folder. Once you've identified the database you want, move the other database and any matching `-wal`, `-shm`
   and `-journal` files out of the copy together. Run `altod devices --data <copy>` to check the sign-ins.
   For a new host, run `altod init --data <empty-folder>`.
