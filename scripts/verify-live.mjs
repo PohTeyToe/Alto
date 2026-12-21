@@ -12,8 +12,8 @@
 //      logs what it saw: the page's size, failed requests, console errors and a screenshot's path. A page that stops
 //      answering (a hung main thread) fails at once as hung, and every browser call has its own limit, so the check
 //      always ends with its summary. Without a browser it says so, and only the fetches count.
-// A deploy that passes spends ~1-5 s here; only one that fails waits out the build's and the files' 15 s and two loads
-// of a page, well inside deploy.mjs's 4-minute step.
+// A deploy that passes spends ~1-5 s here. Only a failing one waits: the build's and the files' 15 s each, then up to
+// two loads a page of ~46 s each at their limits, ~3.5 min if every wait ran out, under deploy.mjs's 4-minute step.
 //
 //   node scripts/verify-live.mjs [<site>]   (ALTO_DEPLOY_SHA set; default site https://alto-os.com)
 // Prints what it found, then `verify-live.mjs: {"ok":…,"problems":[…],"browser":…}`; exit 1 when a page failed.
@@ -116,25 +116,30 @@ const STUCK = Symbol("stuck");
  */
 const DRAW_MS = 15_000;
 async function loadOnce(page, attempt) {
-  const context = await within(5_000, browser.newContext(), STUCK);
+  const context = await within(3_000, browser.newContext(), STUCK);
   if (context === STUCK) return { loaded: false, drawn: false, thrown: [], hung: true };
   const say = (words) => console.log(`verify ${page} (load ${attempt}): ${words}`);
   const thrown = [];
   const consoleErrors = [];
   const bad = [];
   try {
-    const tab = await within(5_000, context.newPage(), STUCK);
+    const tab = await within(3_000, context.newPage(), STUCK);
     if (tab === STUCK) return { loaded: false, drawn: false, thrown, hung: true };
     tab.on("pageerror", (e) => thrown.push(String(e?.message ?? e).split("\n")[0].slice(0, 200)));
     tab.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text().split("\n")[0].slice(0, 200)));
     tab.on("requestfailed", (r) => bad.push(`${r.url()} ${r.failure()?.errorText ?? "failed"}`));
     tab.on("response", (r) => r.status() >= 400 && bad.push(`${r.url()} ${r.status()}`));
-    const loaded = await within(
+    // Its own error when goto failed (a DNS or TLS error, say, in milliseconds); 15 s only when the time ran out.
+    const went = await within(
       16_000,
-      tab.goto(SITE + page, { waitUntil: "load", timeout: 15_000 }).then(() => true),
-      false,
+      tab.goto(SITE + page, { waitUntil: "load", timeout: 15_000 }).then(
+        () => "loaded",
+        (e) => String(e?.message ?? e).split("\n")[0],
+      ),
+      "didn't load in 15 s",
     );
-    if (!loaded) say("didn't load in 15 s");
+    const loaded = went === "loaded";
+    if (!loaded) say(went);
     // Drawn: the app's own element holds something (a blocked or broken entry leaves #root empty). A cold isolate or a
     // file still reaching the edge can hold the first paint back for seconds, so it has DRAW_MS.
     const drawn =
@@ -150,55 +155,49 @@ async function loadOnce(page, attempt) {
     if (!drawn || thrown.length) {
       const seen = await within(
         2_000,
-        tab.evaluate(() => ({ state: document.readyState, elements: document.querySelectorAll("*").length, root: document.querySelector("#root")?.innerHTML.length ?? -1, build: document.querySelector('meta[name="alto-build"]')?.content })),
+        tab
+          .evaluate(() => ({ state: document.readyState, elements: document.querySelectorAll("*").length, root: document.querySelector("#root")?.innerHTML.length ?? -1, build: document.querySelector('meta[name="alto-build"]')?.content }))
+          .catch((e) => ({ error: String(e?.message ?? e).split("\n")[0] })),
         STUCK,
       );
-      hung = seen === STUCK;
+      // Hung: a page that loaded and then didn't answer in 2 s. One that never loaded is that, not hung.
+      hung = loaded && seen === STUCK;
       const shot = join(tmpdir(), `verify-live-${(process.env.ALTO_DEPLOY_SHA ?? "page").slice(0, 8)}-${page.replace(/\W+/g, "") || "home"}-${attempt}.png`);
       const shotTaken = !hung && (await within(3_000, tab.screenshot({ path: shot, timeout: 3_000 }).then(() => true), false));
-      say(`${drawn ? "drew" : "nothing drawn"}; ${hung ? "the page stopped answering (its main thread is busy)" : `saw ${JSON.stringify(seen)}`}; ${shotTaken ? `screenshot ${shot}` : "no screenshot"}`);
+      say(`${drawn ? "drew" : "nothing drawn"}; ${hung ? "the page stopped answering (its main thread is busy)" : `saw ${seen === STUCK ? "nothing (no answer in 2 s)" : JSON.stringify(seen)}`}; ${shotTaken ? `screenshot ${shot}` : "no screenshot"}`);
       for (const t of new Set(thrown)) say(`threw: ${t}`);
       for (const c of new Set(consoleErrors)) say(`console: ${c}`);
       for (const b of new Set(bad)) say(`request: ${b}`);
     }
     return { loaded, drawn, thrown, hung };
   } finally {
-    await within(3_000, context.close(), undefined);
+    await within(2_000, context.close(), undefined);
   }
 }
 
-/** The whole browser part's limit: a page that hangs Chromium (a busy main thread) fails here, and the summary still prints. */
-const BROWSER_MS = 90_000;
+// No limit over the whole: each browser call above has its own, so this ends (and a slow run isn't cut short and
+// called hung). A browser that breaks fails the page it was loading.
 if (browser) {
   let current;
-  const checks = (async () => {
+  try {
     for (const page of PAGES) {
       if (!html[page]) continue;
       current = page;
       // A load that didn't draw or threw is tried once more, fresh: only both failing counts (a healthy build was
-      // rolled back once for a first load that drew nothing in 8 s, 1495eb4c).
-      // A page that stopped answering isn't the edge lagging: no second load.
+      // rolled back once for a first load that drew nothing in 8 s, 1495eb4c). A page that stopped answering isn't the
+      // edge lagging: no second load.
       let r = await loadOnce(page, 1);
       if (!r.hung && (!r.drawn || r.thrown.length)) r = await loadOnce(page, 2);
       if (r.hung) problems.push(`${page} hung`);
-      else if (!r.loaded) problems.push(`${page} load-timeout`);
+      else if (!r.loaded) problems.push(`${page} load-failed`);
       else if (!r.drawn) problems.push(`${page} blank`);
       if (r.thrown.length) problems.push(`${page} page-error x${r.thrown.length}`);
     }
-    current = undefined;
-  })();
-  const ended = await Promise.race([
-    checks.then(
-      () => "done",
-      (e) => (console.log(`verify ${current}: the browser broke: ${String(e?.message ?? e).split("\n")[0]}`), "broke"),
-    ),
-    new Promise((r) => setTimeout(() => r("hung"), BROWSER_MS)),
-  ]);
-  if (ended === "hung") {
-    console.log(`verify ${current}: the browser's checks didn't end in ${BROWSER_MS / 1000} s`);
-    problems.push(`${current} hung`);
-  } else if (ended === "broke") problems.push(`${current} browser-error`);
-  await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 5_000))]);
+  } catch (e) {
+    console.log(`verify ${current}: the browser broke: ${String(e?.message ?? e).split("\n")[0]}`);
+    problems.push(`${current} browser-error`);
+  }
+  await within(5_000, browser.close(), undefined);
 }
 const summary = { ok: problems.length === 0, problems, browser: !!browser, ms: Date.now() - started };
 console.log(`verify-live.mjs: ${JSON.stringify(summary)}`);
