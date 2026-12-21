@@ -172,7 +172,10 @@ export interface BoxedLiveWorker {
    * for a method the class doesn't have or that can't be called.
    */
   rpc(method: string, args: readonly unknown[], caller: BoxCaller): Promise<unknown>;
-  /** The class's onUpgrade(from, to), once the host runs a new version of the backend. */
+  /**
+   * The class's onUpgrade(from, to), when the host runs a new version of the backend: at least once, since a host
+   * stopped between the hook and its record of it runs it again. Make each step safe to repeat.
+   */
   upgrade(from: string, to: string): Promise<unknown>;
 }
 /**
