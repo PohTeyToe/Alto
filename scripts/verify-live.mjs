@@ -10,8 +10,8 @@
 //      image has it, else Playwright's own): each page loads, throws nothing (an uncaught error or rejection) and draws
 //      something within 15 s; a load that fails is tried once more, fresh, and only both failing counts. A failed load
 //      logs what it saw: the page's size, failed requests, console errors and a screenshot's path. A page that stops
-//      answering (a hung main thread) fails at once as hung, and every browser call has its own limit, so the check
-//      always ends with its summary. Without a browser it says so, and only the fetches count.
+//      answering (a hung main thread) fails at once as hung, and every browser call has its own limit (Playwright's
+//      don't fire on a hung page). Without a browser it says so, and only the fetches count.
 // A deploy that passes spends ~1-5 s here. Only a failing one waits: the build's and the files' 15 s each, then up to
 // two loads a page of ~46 s each at their limits. All of it fits in ALTO_VERIFY_DEADLINE (a time in ms; deploy.mjs
 // gives its step's deadline less a margin for the rollback; else 200 s from the start): no wait is planned past it, a
@@ -19,7 +19,8 @@
 // a check is never cut off without one.
 //
 //   node scripts/verify-live.mjs [<site>]   (ALTO_DEPLOY_SHA set; default site https://alto-os.com)
-// Prints what it found, then `verify-live.mjs: {"ok":…,"problems":[…],"browser":…}`; exit 1 when a page failed.
+// Prints what it found, then `verify-live.mjs: {"ok":…,"problems":[…],"browser":…}`; exit 1 when a page failed or the
+// deadline came first.
 // Problems are fixed codes with the page ("/ build-mismatch", "/explore/ page-error x2"; a file's also name its path and
 // status: "/ asset-missing /assets/index-….js 404"): the deploy's error report carries them, never a page's own
 // words; those are in the output above it.
@@ -192,8 +193,9 @@ async function loadOnce(page, attempt) {
   }
 }
 
-// No limit over the whole: each browser call above has its own, so this ends (and a slow run isn't cut short and
-// called hung). A browser that breaks fails the page it was loading.
+// The whole check ends at DEADLINE (the timer above prints the summary then); within it each browser call has its
+// own limit, and a cut at the deadline is "out-of-time", never "hung". A browser that breaks fails the page it was
+// loading.
 if (browser) {
   try {
     for (const page of PAGES) {
