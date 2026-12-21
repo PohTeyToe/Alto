@@ -46,7 +46,7 @@ import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
-import { HANDOFF_ON, handoffRoute } from "./handoff";
+import { handoffRoute } from "./handoff";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -58,7 +58,8 @@ interface Env {
     /** Installed apps' sign-in hand-offs (handoff.ts, workers/cloud/renewals.ts). */
     handoffBegin(id: string, value: string, key: string): Promise<boolean>;
     handoffLook(id: string): Promise<{ value: string; done: boolean } | null>;
-    handoffKeep(id: string, result: string, code: string): Promise<string | null>;
+    handoffContinue(id: string, safari: string): Promise<boolean>;
+    handoffKeep(id: string, safari: string, result: string, code: string): Promise<string | null>;
     handoffRedeem(id: string, key: string, code: string): Promise<{ result: string } | { left: number } | null>;
     /** An app's builds uploaded to the App Store, newest first (workers/dashboard/store-uploads.ts). */
     storeFeed(did: string): Promise<Upload[]>;
@@ -1160,13 +1161,13 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname.startsWith("/api/auth/")) {
     // An installed app's sign-in through the browser (handoff.ts), then aui-auth's own routes.
     const cloud = env.CLOUD;
-    // Off until Safari's side carries a secret of its own (its cookie was the hand-off's public name: review 2614).
-    const handoff = cloud && HANDOFF_ON
+    const handoff = cloud
       ? await handoffRoute(request, {
           store: {
             begin: (id, v, key) => cloud.handoffBegin(id, v, key),
             look: (id) => cloud.handoffLook(id),
-            keep: (id, r, code) => cloud.handoffKeep(id, r, code),
+            continue: (id, safari) => cloud.handoffContinue(id, safari),
+            keep: (id, safari, r, code) => cloud.handoffKeep(id, safari, r, code),
             redeem: (id, key, code) => cloud.handoffRedeem(id, key, code),
           },
           auth: (r) => authRoute(r, env, ctx),

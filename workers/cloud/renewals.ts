@@ -9,7 +9,7 @@
 //
 // It also keeps the hand-offs of installed apps' sign-ins (workers/dashboard/handoff.ts): for ten minutes, the sign-in
 // an installed app started, under the name the app gave it, with the hash of the app's secret; once the browser
-// finished it, accounts' answer and the code the browser shows, which the app holding the secret takes once with that
+// finished it (only the browser that continued it, by the hash of its cookie's secret), accounts' answer and the code the browser shows, which the app holding the secret takes once with that
 // code (five wrong codes end the hand-off).
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 
@@ -34,6 +34,9 @@ export class SignInRenewals extends DurableObject {
     ctx.storage.sql.exec(
       `CREATE TABLE IF NOT EXISTS app_sign_in_handoffs (id TEXT PRIMARY KEY, value TEXT NOT NULL, key TEXT NOT NULL, code TEXT, result TEXT, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)`,
     );
+    // The hash of the secret in the cookie of the browser that continued a hand-off, which alone gets its code.
+    const columns = ctx.storage.sql.exec(`PRAGMA table_info(app_sign_in_handoffs)`).toArray();
+    if (!columns.some((c) => c.name === "safari")) ctx.storage.sql.exec(`ALTER TABLE app_sign_in_handoffs ADD COLUMN safari TEXT`);
   }
 
   get(id: string): string | null {
@@ -65,11 +68,22 @@ export class SignInRenewals extends DurableObject {
     return row ? { value: String(row.value), done: row.result !== null } : null;
   }
 
-  /** The browser's answer, kept once with the code it shows: the code kept (a reload gets the same), or null when the hand-off is gone. */
-  handoffKeep(id: string, result: string, code: string): string | null {
+  /** The browser's Continue, once per hand-off: binds it to the hash of the secret in that browser's cookie (`safari`). false: gone, or continued already. */
+  handoffContinue(id: string, safari: string): boolean {
+    const cursor = this.ctx.storage.sql.exec(`UPDATE app_sign_in_handoffs SET safari = ? WHERE id = ? AND safari IS NULL AND result IS NULL AND at > ?`, safari, id, Date.now() - HANDOFF_KEEP_MS);
+    cursor.toArray();
+    return cursor.rowsWritten > 0;
+  }
+
+  /**
+   * The answer in the browser that continued the hand-off (`safari`, the hash of its cookie's secret), kept once with the
+   * code it shows: the code, to that browser only (a reload there gets the same), or null for anyone else.
+   */
+  handoffKeep(id: string, safari: string, result: string, code: string): string | null {
     const sql = this.ctx.storage.sql;
-    sql.exec(`UPDATE app_sign_in_handoffs SET result = ?, code = ? WHERE id = ? AND result IS NULL AND at > ?`, result, code, id, Date.now() - HANDOFF_KEEP_MS);
-    const row = sql.exec(`SELECT code FROM app_sign_in_handoffs WHERE id = ? AND at > ?`, id, Date.now() - HANDOFF_KEEP_MS).toArray()[0];
+    const since = Date.now() - HANDOFF_KEEP_MS;
+    sql.exec(`UPDATE app_sign_in_handoffs SET result = ?, code = ? WHERE id = ? AND safari = ? AND result IS NULL AND at > ?`, result, code, id, safari, since);
+    const row = sql.exec(`SELECT code FROM app_sign_in_handoffs WHERE id = ? AND safari = ? AND at > ?`, id, safari, since).toArray()[0];
     return row?.code == null ? null : String(row.code);
   }
 

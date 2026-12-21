@@ -13,16 +13,21 @@
 //    /api/auth/handoff: paste the code Safari shows; Open Safari again, the link printed, Sign in here instead, Cancel.
 // 2. Safari (/open) says to continue only if its person just tapped Sign in in the Alto app (a page that reads no
 //    record: Safari may load it before the app's /start lands); Continue (this page's own POST, which looks the
-//    hand-off up) sets a cookie naming it in Safari's jar, and Safari goes to accounts, where its session
-//    (Google's included) signs in with a tap or none.
+//    hand-off up, once per hand-off) binds it to a new secret Safari keeps in a cookie (the record has its hash), and
+//    Safari goes to accounts, where its session (Google's included) signs in with a tap or none.
 // 3. accounts' answer comes back to Safari's /api/auth/callback; carrying that cookie, it is kept with the hand-off
-//    instead of signing Safari in, with a long one-time code (125 bits), which Safari shows with Copy and "never
-//    share it".
+//    instead of signing Safari in, with a long one-time code (125 bits), which only that response shows (and a reload
+//    in that Safari), with Copy and "never share it".
 // 4. The app takes the answer with that code and its secret cookie (POST /api/auth/handoff; five wrong codes end the
 //    hand-off) and runs aui-auth's callback with it in the app's jar, where the flow cookie is: the code is exchanged
 //    with its PKCE verifier, and the app is signed in. iOS often starts a Home Screen app over at its start page when
 //    it comes back, so the code's page may be gone: a page of the shell or the landing page that finds a hand-off
 //    pending (its marker cookie: src/lib/sign-in.ts resumeHandoff) goes back to it.
+//
+// Every cookie that unlocks something stored carries a secret of its own, never the hand-off's name alone: the name is
+// in the link anyone can be sent, and its starter knows the sign-in's state. (Safari's cookie once was the name, so the
+// starter could ask /api/auth/callback for the code Safari had just shown: review 2614.) No route shows the starter the
+// code; it is shown only to the Safari that continued the hand-off and came back from accounts.
 //
 // The answer is the app's only: it takes the app's secret cookie (made at its tap) and the code Safari showed, once,
 // within ten minutes (as the flow cookie lasts), and accounts' code inside is worth nothing without the app's flow
@@ -37,8 +42,6 @@ import { requestOrigin, sanitizeReturnPath } from "aui-auth";
 import { cookieOf } from "../cloud/oauth-signin";
 import { EXPLORE, page } from "./members-only";
 
-/** Whether the hand-off runs at all (worker.ts; src/lib/sign-in.ts says the same): off while it is fixed (review 2614). */
-export const HANDOFF_ON = false;
 export const HANDOFF = "/api/auth/handoff";
 /** The pages' one script (script-src 'self'), built with the landing page from explore/handoff.ts. */
 export const HANDOFF_SCRIPT = `${EXPLORE}handoff.js`;
@@ -55,8 +58,10 @@ export type HandoffStore = {
   /** false when the name is taken. */
   begin(id: string, value: string, key: string): Promise<boolean>;
   look(id: string): Promise<{ value: string; done: boolean } | null>;
-  /** Keeps Safari's answer with `code`, once: the code kept (the first one), or null when the hand-off is gone. */
-  keep(id: string, result: string, code: string): Promise<string | null>;
+  /** Binds the hand-off to the browser that continued it (`safari`, the hash of its cookie's secret), once: false when gone or taken. */
+  continue(id: string, safari: string): Promise<boolean>;
+  /** Keeps that browser's answer with `code`, once: the code kept, for that browser's `safari` only; null for anyone else. */
+  keep(id: string, safari: string, result: string, code: string): Promise<string | null>;
   /** The answer for the app holding `key` with the right code, once; a wrong code counts; null when there is none for it. */
   redeem(id: string, key: string, code: string): Promise<{ result: string } | { left: number } | null>;
 };
@@ -72,7 +77,7 @@ type Started = { authorize: string; state: string; back: string };
 
 /**
  * The app's cookies (`wait`: its hand-off's name and secret; `pending`: one waits, for the pages' scripts, naming
- * none) and Safari's (`ok`: the hand-off its person continued).
+ * none) and Safari's (`ok`: the name of the hand-off its person continued and its secret).
  */
 type Kind = "wait" | "pending" | "ok";
 function cookieName(request: Request, kind: Kind): string {
@@ -85,9 +90,9 @@ function setCookie(request: Request, kind: Kind, value: string, seconds: number)
 const cookie = (request: Request, kind: Kind) => cookieOf(request.headers.get("cookie"), cookieName(request, kind));
 const appCookies = (request: Request, wait: string, seconds: number) => [setCookie(request, "wait", wait, seconds), setCookie(request, "pending", seconds ? "1" : "", seconds)];
 
-/** The app's hand-off, from its `wait` cookie: its name and the hash of its secret. */
-async function waitOf(request: Request): Promise<{ id: string; key: string } | null> {
-  const [id, secret] = (cookie(request, "wait") ?? "").split(".");
+/** A hand-off's name and the hash of the secret beside it, from the app's `wait` cookie or Safari's `ok`. */
+async function secretOf(request: Request, kind: "wait" | "ok"): Promise<{ id: string; key: string } | null> {
+  const [id, secret] = (cookie(request, kind) ?? "").split(".");
   return id && secret && NAME.test(id) && NAME.test(secret) ? { id, key: await sha256(secret) } : null;
 }
 
@@ -219,7 +224,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
   // The app's page, and the code pasted in it: its own hand-off, by its cookie.
   if (url.pathname === HANDOFF) {
     if (method !== "GET" && method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
-    const wait = await waitOf(request);
+    const wait = await secretOf(request, "wait");
     const h = await started(deps.store, wait?.id);
     if (!wait || !h) {
       await log("page-ended", wait?.id, { cookie: !!wait });
@@ -264,21 +269,32 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
       await log("continue-ended", id, { found: !!h });
       return ended();
     }
+    const secret = base64url(random(32));
+    let bound: boolean;
+    try {
+      bound = await deps.store.continue(id, await sha256(secret));
+    } catch {
+      bound = false; // A cloud a deploy behind: no continuing.
+    }
+    if (!bound) {
+      await log("continue-taken", id);
+      return ended();
+    }
     await log("continue", id);
-    return noStore(new Response(null, { status: 303, headers: { Location: h.authorize } }), setCookie(request, "ok", id, COOKIE_SECONDS));
+    return noStore(new Response(null, { status: 303, headers: { Location: h.authorize } }), setCookie(request, "ok", `${id}.${secret}`, COOKIE_SECONDS));
   }
 
   if (url.pathname === CALLBACK && method === "GET") {
-    const id = cookie(request, "ok");
-    if (!id) return null;
-    const h = await started(deps.store, id);
+    const ok = await secretOf(request, "ok");
+    if (!ok) return null;
+    const h = await started(deps.store, ok.id);
     if (!h || h.state !== url.searchParams.get("state")) {
-      await log("callback-other-state", id, { found: !!h });
+      await log("callback-other-state", ok.id, { found: !!h });
       return null;
     }
-    // Kept once; a reload in Safari shows the same code.
-    const code = await deps.store.keep(id, url.search.slice(1), newCode());
-    await log(code ? "callback-kept" : "callback-not-kept", id, { error: url.searchParams.get("error") ?? "" });
+    // Kept once, for this Safari's secret only; a reload here shows the same code.
+    const code = await deps.store.keep(ok.id, ok.key, url.search.slice(1), newCode());
+    await log(code ? "callback-kept" : "callback-not-kept", ok.id, { error: url.searchParams.get("error") ?? "" });
     if (!code) return ended(setCookie(request, "ok", "", 0));
     return showCode(code);
   }
