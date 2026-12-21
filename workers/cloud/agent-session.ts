@@ -58,7 +58,7 @@ export class AgentSession extends DurableObject<Env> {
   view(user: string) {
     return this.#core.view(user);
   }
-  openFile(user: string, input: { alias: string; app: string; lw: string; name: string; role: Role; aud: string }) {
+  openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string }) {
     return this.#core.openFile(user, input);
   }
   openConnection(user: string, input: { alias?: string; connection: string }) {

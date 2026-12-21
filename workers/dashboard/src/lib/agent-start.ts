@@ -25,6 +25,7 @@ import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
 import { attachInSession, closeInSession, endSession, listHosts, listSessions, PROVIDER_NAMES, SessionError, startOnHost, type AgentbaseHostView, type AgentSessionView, type HostSessionView } from "./agent-sessions";
 import { promptQueue } from "./prompt-queue";
+import { newApp, oldDid } from "../../app-moves";
 import { shownName } from "./shown-name";
 import type { Asker } from "./delete-question";
 
@@ -106,7 +107,7 @@ function seen(s: AgentSessionView, hosts: AgentbaseHostView[], file: AgentsFile)
     host: on?.h.name ?? "",
     provider: on ? (PROVIDER_NAMES[on.hs.provider] ?? on.hs.provider) : "",
     state: on ? STATE[on.hs.state] : "idle",
-    startedHere: s.startedBy?.lw === file.lw && (!file.app || s.startedBy.app === file.app),
+    startedHere: s.startedBy?.lw === file.lw && (!file.app || sameApp(s.startedBy.app, file.app)),
   };
 }
 
@@ -119,8 +120,18 @@ export interface AgentsFile {
   app?: string;
 }
 
+/**
+ * Whether the app a session keeps a file under is the app `did`: the session names it by the DID its data is kept
+ * under (workers/cloud/did-alias.ts storageDid), which for a first-party app that moved to alto-os.com is its old one
+ * (app-moves.ts).
+ */
+const sameApp = (kept: string, did: string) => {
+  const moved = newApp(did);
+  return kept === did || (moved !== undefined && kept === oldDid(moved));
+};
+
 /** Whether a session's file is `file`. */
-const isFile = (f: AgentSessionView["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || f.app === file.app);
+const isFile = (f: AgentSessionView["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || sameApp(f.app, file.app));
 
 /** The person's live sessions with `file` open, newest first, and each one's view. */
 async function sessionsWith(file: AgentsFile): Promise<{ view: AgentSessionView; seen: AppAgentSession }[]> {

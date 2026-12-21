@@ -372,11 +372,21 @@ export class SessionCore {
   /**
    * Opens a file: lists its MCP server's tools and events as the owner's agent, keeps them under `alias`, tells the
    * agents (tools/list_changed, session.file.opened) and starts its events. The caller (ShellEntry) checked the person's
-   * role on the file; `role` is at most that.
+   * role on the file; `role` is at most that. The alias is the session's to pick: `alias` as asked, or with `suggested`
+   * (made from the file's name, nobody asked for it), the first of it, <alias>-2, … that is free here.
    */
-  async openFile(user: string, input: { alias: string; app: string; lw: string; name: string; role: Role; aud: string }): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
+  async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string }): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return { error: "open-already", message: "This file is open in this session already.", status: 409 };
-    return this.#open(user, { ...input, at: Date.now(), tools: [], events: [] });
+    const { suggested, ...file } = input;
+    return this.#open(user, { ...file, alias: suggested ? this.#freeAlias(file.alias) : file.alias, at: Date.now(), tools: [], events: [] });
+  }
+
+  /** `alias`, or <alias>-2, -3, … : the first no open file or connection here has. */
+  #freeAlias(alias: string): string {
+    const taken = new Set(this.#files().map((f) => f.alias));
+    let free = alias;
+    for (let n = 2; taken.has(free) && n < 100; n++) free = `${alias.slice(0, 28)}-${n}`;
+    return free;
   }
 
   /**
@@ -1148,11 +1158,8 @@ export class SessionCore {
       const role = args.role === "editor" || args.role === "owner" ? args.role : "viewer";
       const input = await this.#place.files.toOpen(args.file, role, m.owner, m.origin);
       if (!input) return textResult("Nothing there, or it isn't the person's to open.", true);
-      const taken = new Set(this.#files().map((f) => f.alias));
-      let alias = input.alias;
-      for (let n = 2; taken.has(alias) && n < 100; n++) alias = `${input.alias.slice(0, 28)}-${n}`;
       if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return textResult("This file is open in this session already.", true);
-      const r = await this.#open(m.owner, { ...input, alias, by: g.name, at: Date.now(), tools: [], events: [] });
+      const r = await this.#open(m.owner, { ...input, alias: this.#freeAlias(input.alias), by: g.name, at: Date.now(), tools: [], events: [] });
       if ("error" in r) return textResult(r.message, true);
       return textResult({ alias: r.file.alias, name: r.file.name, role: r.file.role, tools: visible(r.file).map((t) => `${r.file.alias}.${t.name}`) });
     }

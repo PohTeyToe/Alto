@@ -96,8 +96,8 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}), ...(open ? { startedBy: { app: open.app, lw: open.lw } } : {}) });
       // The file it starts from is open, and its agent hears that file, before the agent starts.
       if (open) {
-        const opened: { file: unknown } | { error: string; message: string; status: number } = await session(id).openFile(user, open);
-        const heard: boolean | { error: string; message: string; status: number } = "error" in opened ? opened : await session(id).setChannel(user, open.alias);
+        const opened: { file: { alias: string } } | { error: string; message: string; status: number } = await session(id).openFile(user, open);
+        const heard: boolean | { error: string; message: string; status: number } = "error" in opened ? opened : await session(id).setChannel(user, opened.file.alias);
         if (typeof heard === "object") {
           await session(id).end(user);
           return fail(heard.error, heard.message, heard.status);
@@ -195,11 +195,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     let alias = v.files.find((f) => !f.kind && f.app === input.app && f.lw === input.lw)?.alias;
     const opening = !alias;
     if (!alias) {
-      // Another file under the same name (a second Inbox) takes the next free alias, as an agent's files.open does.
-      const taken = new Set(v.files.map((f) => f.alias));
-      let free = input.alias;
-      for (let n = 2; taken.has(free) && n < 100; n++) free = `${input.alias.slice(0, 28)}-${n}`;
-      const r: { file: { alias: string } } | { error: string; message: string; status: number } = await stub.openFile(user, { ...input, alias: free });
+      const r: { file: { alias: string } } | { error: string; message: string; status: number } = await stub.openFile(user, input);
       if ("error" in r) return fail(r.error, r.message, r.status);
       alias = r.file.alias;
     }
@@ -255,7 +251,7 @@ export interface FileAsk {
  * The file `user` asks to open, as AgentSession.openFile takes it: only one they may open, at most at their own role
  * on it (the page's open and an agent's files.open alike). Undefined: nothing there, or not theirs to open.
  */
-export async function fileToOpen(ask: FileAsk, user: string, origin: string, exports: any): Promise<{ alias: string; app: string; lw: string; name: string; role: Role; aud: string } | undefined> {
+export async function fileToOpen(ask: FileAsk, user: string, origin: string, exports: any): Promise<{ alias: string; suggested?: true; app: string; lw: string; name: string; role: Role; aud: string } | undefined> {
   let app: string | undefined;
   let lw: string | undefined;
   let name = cleanText(ask.name, 120);
@@ -279,8 +275,9 @@ export async function fileToOpen(ask: FileAsk, user: string, origin: string, exp
   if (!mine) return undefined;
   const asked = ask.role === "viewer" || ask.role === "editor" || ask.role === "owner" ? (ask.role as Role) : mine;
   const role = RANK[asked] <= RANK[mine] ? asked : mine;
-  const alias = typeof ask.alias === "string" && ask.alias ? ask.alias : aliasFrom(name ?? ref.name);
-  return { alias, app, lw, name: name ?? ref.name, role, aud: `${origin}/api/cloud/cli/app/${encodeURIComponent(app)}/actor/${lw}/mcp` };
+  // An alias nobody asked for is the file's name, and the session takes the next free one if that is taken (openFile).
+  const named = typeof ask.alias === "string" && ask.alias ? ask.alias : undefined;
+  return { alias: named ?? aliasFrom(name ?? ref.name), ...(named ? {} : { suggested: true as const }), app, lw, name: name ?? ref.name, role, aud: `${origin}/api/cloud/cli/app/${encodeURIComponent(app)}/actor/${lw}/mcp` };
 }
 
 async function fileAtPath(raw: string, exports: any): Promise<{ app: string; lw: string; name: string } | undefined> {
