@@ -9,7 +9,8 @@
 //     a join or leave line in the welcome channel.
 //
 // A new file is seeded on its first request: its channels and the owner's welcome (Store.seed). Who calls is the person
-// the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets in without one.
+// the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets in without one, nor
+// does someone an admin removed (host.ts kick): every door answers them 403 "removed".
 import { DurableObject } from "cloudflare:workers";
 import { communityHost, Heard, Store, type AccessEvent, type Person } from "./host";
 
@@ -17,7 +18,7 @@ import { communityHost, Heard, Store, type AccessEvent, type Person } from "./ho
 const ACCESS_WAIT_MS = 10_000;
 
 /** The part of env.alto this file calls. */
-type Platform = { members(): Promise<{ owner: string }>; people(): Promise<Person[]> };
+type Platform = { members(): Promise<{ owner: string }>; people(): Promise<Person[]>; caller(): { user?: string } | undefined };
 
 export class Community extends DurableObject {
   #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
@@ -60,13 +61,21 @@ export class Community extends DurableObject {
     }
   }
 
+  /** A request for the host, unless an admin removed who sent it. */
+  async #serve(request: Request): Promise<Response> {
+    const user = this.#alto.caller()?.user;
+    const host = await this.#built();
+    if (user && this.#store.isRemoved(user)) return Response.json({ error: "removed", message: "You were removed from this community." }, { status: 403 });
+    return host(request);
+  }
+
   /** The file's MCP server: the platform's /mcp, with who calls. */
-  async onMcp(request: Request): Promise<Response> {
-    return (await this.#built())(request);
+  onMcp(request: Request): Promise<Response> {
+    return this.#serve(request);
   }
 
   /** The page's door: /sw, the host's state and commands (any other path is 404). */
-  async fetch(request: Request): Promise<Response> {
-    return (await this.#built())(request);
+  fetch(request: Request): Promise<Response> {
+    return this.#serve(request);
   }
 }

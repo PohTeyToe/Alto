@@ -12,7 +12,8 @@ export type Category = { id: string; name: string; pos: number };
 
 /**
  * A channel of messages. `category` is null for one above every category. `adminsOnly`:
- * only the owner and admins post in it. `last`: its newest message, for unread (its `n` against the reader's marker).
+ * only the owner and admins post in it. `slow`: slow mode, the seconds one person waits between two messages in it (0:
+ * none; the owner and admins never wait). `last`: its newest message, for unread (its `n` against the reader's marker).
  */
 export type Channel = {
   id: string;
@@ -21,6 +22,7 @@ export type Channel = {
   category: string | null;
   pos: number;
   adminsOnly: boolean;
+  slow: number;
   at: number;
   last?: { id: string; n: number; author: string };
 };
@@ -31,12 +33,19 @@ export type Channel = {
  */
 export type Member = { id: string; name?: string; image?: string; role: Role | null; admin: boolean; joinedAt?: number };
 
+/**
+ * Someone an admin removed: the file refuses them until the owner lets them back in. `onFile`: Alto still has them on
+ * it, which only the owner can end (their page does, alto.liveWorkers.revoke).
+ */
+export type Removed = { name?: string; at: number; onFile: boolean };
+
 /** A message pinned in its channel. */
 export type Pin = { channel: string; message: string; by: string; at: number };
 
 /**
  * The page's state. `reads`: read markers by user, then by stream (a channel's id): the `n` of the newest message they
- * have read. Each page receives only its own person's (the host's read filter).
+ * have read. Each page receives only its own person's (the host's read filter). `here`: who has the community open now.
+ * `removed`: who was removed, by id, for the owner's pages alone (null for anyone else's).
  */
 export type State = {
   community: Community;
@@ -45,6 +54,8 @@ export type State = {
   members: Member[];
   pins: Pin[];
   reads: Record<string, Record<string, number>>;
+  here: string[];
+  removed: Record<string, Removed> | null;
 };
 
 /** The words a reply quotes: the start of the message it answers, or that it was deleted. */
@@ -52,9 +63,12 @@ export type Quote = { id: string; author: string; authorKind: AuthorKind; text: 
 
 export type AuthorKind = "person" | "agent" | "system";
 
+/** One emoji on a message, and who reacted with it, the first one first. */
+export type Reaction = { emoji: string; users: string[] };
+
 /**
- * One message. `n` orders them (the file's own count). A system message's `text` is what happened ("joined", "left")
- * and its `author` who it happened to. `deleted`: kept as "Message deleted" because a reply quotes it.
+ * One message. `n` orders them (the file's own count). A system message's `text` is what happened ("joined", "left",
+ * "removed") and its `author` who it happened to. `deleted`: kept as "Message deleted" because a reply quotes it.
  */
 export type Message = {
   id: string;
@@ -67,6 +81,7 @@ export type Message = {
   editedAt?: number;
   replyTo?: string;
   reply?: Quote;
+  reactions?: Reaction[];
   deleted?: true;
 };
 
@@ -79,7 +94,10 @@ export const STREAM_PROTOCOL = "default";
 /** How many of a stream's newest messages its document holds, and the most history answers at once. */
 export const STREAM_SIZE = 100;
 
-export const LIMITS = { channels: 100, categories: 20, chars: 4000, name: 32, categoryName: 40, communityName: 60, about: 300, topic: 300 } as const;
+export const LIMITS = { channels: 100, categories: 20, chars: 4000, name: 32, categoryName: 40, communityName: 60, about: 300, topic: 300, reactions: 20, pins: 50 } as const;
+
+/** Slow mode's waits, in seconds; 0 is off. */
+export const SLOW = [0, 5, 30, 60, 300] as const;
 
 /** A thing's id, which whoever makes it picks: letters, digits, dashes and underscores. */
 export const ID = /^[A-Za-z0-9_-]{1,40}$/;

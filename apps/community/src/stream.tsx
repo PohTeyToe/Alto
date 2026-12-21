@@ -2,13 +2,14 @@
 // composer at its foot. The newest messages are the channel's document (the host's Stream, which view follows);
 // older ones come from history as the person scrolls up, and stay here while the page is open. What the person sends
 // shows at once and is marked "Not sent. Retry" if it fails; its words are never lost.
-import { ArrowTurnBackwardIcon, ArrowUp02Icon, Cancel01Icon, Copy01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { ArrowTurnBackwardIcon, ArrowUp02Icon, Cancel01Icon, Copy01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
 import { alto } from "@alto-os/sdk";
 import { Avatar, IconButton, Item, Menu, TextReveal } from "alto-ui/kit";
 import { copyText } from "alto-ui/clipboard";
 import { Markdown } from "alto-ui/markdown";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { LIMITS, type Channel, type Member, type Message, type Stream } from "../backend/src/community";
+import { ReactButton, Reactions, useReactions } from "./reactions";
 
 /** Whether the welcome's words came in already on this page: they do once. */
 let revealed = false;
@@ -20,7 +21,7 @@ export type Pending = { id: string; channel: string; text: string; replyTo?: str
 const RUN_MS = 5 * 60_000;
 
 /** "3:41 PM" today, "Yesterday 3:41 PM", or "Dec 3, 3:41 PM". */
-function when(at: number): string {
+export function when(at: number): string {
   const time = new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const day = new Date(at).setHours(0, 0, 0, 0);
   const today = new Date().setHours(0, 0, 0, 0);
@@ -38,7 +39,10 @@ function openLinks(e: MouseEvent) {
   if (/^https:\/\//i.test(href)) void alto.openExternal(href).catch(() => {});
 }
 
-export function StreamView({ channel, stream, older, read, me, members, canPost, cannotPost, pinned, firstRun, pending, onSend, onRetry, onEdit, onDelete, onSeen, onOlder, onInvite }: {
+/** What a system line says happened. */
+const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed" };
+
+export function StreamView({ channel, stream, older, read, me, members, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, onSend, onRetry, onEdit, onDelete, onReact, onPin, onSeen, onOlder, onInvite }: {
   channel: Channel;
   stream?: Stream;
   /** Older messages history read, oldest first, and whether it has more. */
@@ -47,10 +51,15 @@ export function StreamView({ channel, stream, older, read, me, members, canPost,
   read: number;
   me?: string;
   members: Member[];
+  /** Whether the person is more than a guest: they react. */
+  canWrite: boolean;
   /** Whether the person may write here; if not, why (shown where the composer would be), or nothing for a guest. */
   canPost: boolean;
   cannotPost?: string;
+  isAdmin: boolean;
   pinned: Set<string>;
+  /** A message to show, picked elsewhere (the pinned list); a new object shows it again. */
+  goTo?: { id: string };
   /** The community is new and the person is its owner: Invite people beside the welcome. */
   firstRun: boolean;
   pending: Pending[];
@@ -58,6 +67,8 @@ export function StreamView({ channel, stream, older, read, me, members, canPost,
   onRetry: (p: Pending) => void;
   onEdit: (m: Message, text: string) => Promise<boolean>;
   onDelete: (m: Message) => void;
+  onReact: (m: Message, emoji: string, on: boolean) => Promise<unknown>;
+  onPin: (m: Message, on: boolean) => void;
   onSeen: (m: Message) => void;
   /** Reads the messages before the one with id `before`; answers whether any came. */
   onOlder: (before: string) => Promise<boolean>;
@@ -116,9 +127,10 @@ export function StreamView({ channel, stream, older, read, me, members, canPost,
     return () => seen.disconnect();
   }, [more, messages[0]?.id]);
 
-  /** Shows the message a reply answers, reading older history until it is here (a few pages at most). */
+  /** Shows a message (one a reply answers, or a pinned one), reading older history until it is here. */
   async function jump(id: string) {
-    for (let i = 0; i < 10 && !document.getElementById(`m-${id}`); i++) {
+    atBottom.current = false;
+    while (!document.getElementById(`m-${id}`)) {
       const oldest = scroller.current?.querySelector<HTMLElement>("[data-id]")?.dataset.id;
       if (!oldest || !(await onOlder(oldest))) break;
       await new Promise((r) => requestAnimationFrame(r));
@@ -129,6 +141,10 @@ export function StreamView({ channel, stream, older, read, me, members, canPost,
     setFlash(id);
     setTimeout(() => setFlash((f) => (f === id ? undefined : f)), 1600);
   }
+
+  useEffect(() => {
+    if (goTo && stream) void jump(goTo.id);
+  }, [goTo, !!stream]);
 
   const newAt = messages.find((m) => m.n > readFrom && m.author !== me && m.authorKind !== "system")?.id;
 
@@ -162,7 +178,7 @@ export function StreamView({ channel, stream, older, read, me, members, canPost,
                   )}
                   {m.authorKind === "system" ? (
                     <li id={`m-${m.id}`} data-n={m.n} data-id={m.id} className="system-line">
-                      <span>{`${nameOf(m.author)} ${m.text === "joined" ? "joined" : "left"}.`}</span>
+                      <span>{`${nameOf(m.author)} ${HAPPENED[m.text] ?? m.text}.`}</span>
                       <time>{when(m.at)}</time>
                     </li>
                   ) : (
@@ -171,8 +187,11 @@ export function StreamView({ channel, stream, older, read, me, members, canPost,
                       run={!!run}
                       name={nameOf(m.author)}
                       image={author?.image}
-                      mine={m.author === me}
+                      me={me}
+                      canWrite={canWrite}
                       canPost={canPost}
+                      isAdmin={isAdmin}
+                      nameOf={nameOf}
                       pinned={pinned.has(m.id)}
                       flash={flash === m.id}
                       editing={editing === m.id}
@@ -185,7 +204,9 @@ export function StreamView({ channel, stream, older, read, me, members, canPost,
                       }}
                       onCancelEdit={() => setEditing(undefined)}
                       onDelete={() => onDelete(m)}
-                      onJump={jump}
+                      onReact={(emoji, on) => onReact(m, emoji, on)}
+                      onPin={(on) => onPin(m, on)}
+                      onJump={(id) => void jump(id)}
                     >
                       {firstRun && m.id === "welcome" && (
                         <button type="button" className="solid-btn invite" onClick={onInvite}>
@@ -221,7 +242,7 @@ export function StreamView({ channel, stream, older, read, me, members, canPost,
         </div>
       </div>
       {canPost ? (
-        <Composer key={channel.id} channel={channel} replying={replying} replyName={replying ? nameOf(replying.author) : ""} onCancelReply={() => setReplying(undefined)} onSend={(text) => {
+        <Composer key={channel.id} channel={channel} slow={isAdmin ? 0 : channel.slow} replying={replying} replyName={replying ? nameOf(replying.author) : ""} onCancelReply={() => setReplying(undefined)} onSend={(text) => {
           atBottom.current = true;
           onSend(text, replying?.id);
           setReplying(undefined);
@@ -241,13 +262,16 @@ const ChannelStart = ({ channel }: { channel: Channel }) => (
   </div>
 );
 
-function MessageRow({ m, run, name, image, mine, canPost, pinned, flash, editing, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onJump, children }: {
+function MessageRow({ m, run, name, image, me, canWrite, canPost, isAdmin, nameOf, pinned, flash, editing, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onReact, onPin, onJump, children }: {
   m: Message;
   run: boolean;
   name: string;
   image?: string;
-  mine: boolean;
+  me?: string;
+  canWrite: boolean;
   canPost: boolean;
+  isAdmin: boolean;
+  nameOf: (id: string) => string;
   pinned: boolean;
   flash: boolean;
   editing: boolean;
@@ -259,9 +283,13 @@ function MessageRow({ m, run, name, image, mine, canPost, pinned, flash, editing
   onEdited: (text: string) => Promise<void>;
   onCancelEdit: () => void;
   onDelete: () => void;
+  onReact: (emoji: string, on: boolean) => Promise<unknown>;
+  onPin: (on: boolean) => void;
   onJump: (id: string) => void;
   children?: ReactNode;
 }) {
+  const mine = m.author === me;
+  const { shown, toggle } = useReactions(m.reactions, me, onReact);
   // Kept from the row's first render: the page lets the welcome come in only once.
   const [revealing] = useState(reveal);
   const body = m.deleted ? <p className="message-gone">Message deleted</p> : <Markdown text={m.text} />;
@@ -291,10 +319,12 @@ function MessageRow({ m, run, name, image, mine, canPost, pinned, flash, editing
             {m.editedAt && !m.deleted && <small className="edited">(edited)</small>}
           </div>
         )}
+        <Reactions shown={shown} me={me} nameOf={nameOf} onToggle={canWrite ? toggle : undefined} />
         {children}
       </div>
       {!m.deleted && !editing && (
         <div className="message-tools pill">
+          {canWrite && <ReactButton onPick={(emoji) => toggle(emoji, true)} />}
           {canPost && <IconButton icon={ArrowTurnBackwardIcon} label="Reply" onClick={onReply} />}
           <Menu label="Message" align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
             {mine && (
@@ -305,7 +335,12 @@ function MessageRow({ m, run, name, image, mine, canPost, pinned, flash, editing
             <Item icon={Copy01Icon} onSelect={() => void copyText(m.text)}>
               Copy text
             </Item>
-            {mine && (
+            {isAdmin && (
+              <Item icon={pinned ? PinOffIcon : PinIcon} onSelect={() => onPin(!pinned)}>
+                {pinned ? "Unpin" : "Pin"}
+              </Item>
+            )}
+            {(mine || isAdmin) && (
               <Item icon={Delete02Icon} danger onSelect={onDelete}>
                 Delete
               </Item>
@@ -318,7 +353,7 @@ function MessageRow({ m, run, name, image, mine, canPost, pinned, flash, editing
 }
 
 /** A message's words without their Markdown, on one line: a reply's quote. */
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[*_`~#>|]+/g, "")
@@ -355,16 +390,33 @@ function EditField({ text, onSave, onCancel }: { text: string; onSave: (text: st
 
 /** What the person writes in a channel, kept per channel while the page is open. */
 const drafts = new Map<string, string>();
+/** When the person last wrote from this page in each channel in slow mode, for its wait. The file keeps its own. */
+const sentAt = new Map<string, number>();
 
-function Composer({ channel, replying, replyName, onCancelReply, onSend }: { channel: Channel; replying?: Message; replyName: string; onCancelReply: () => void; onSend: (text: string) => void }) {
+/** Seconds left of a channel's slow mode, counting down. */
+function useSlow(channel: string, slow: number): number {
+  const [, tick] = useState(0);
+  const left = slow ? Math.max(0, Math.ceil(((sentAt.get(channel) ?? 0) + slow * 1000 - Date.now()) / 1000)) : 0;
+  useEffect(() => {
+    if (!left) return;
+    const soon = setTimeout(() => tick((n) => n + 1), 1000);
+    return () => clearTimeout(soon);
+  });
+  return left;
+}
+
+function Composer({ channel, slow, replying, replyName, onCancelReply, onSend }: { channel: Channel; slow: number; replying?: Message; replyName: string; onCancelReply: () => void; onSend: (text: string) => void }) {
   const [text, setText] = useState(() => drafts.get(channel.id) ?? "");
+  const wait = useSlow(channel.id, slow);
+  const hint = wait ? `Slow mode: you can write again in ${wait} s` : slow ? `Message #${channel.name} (slow mode: one every ${slow < 60 ? `${slow} s` : `${slow / 60} min`})` : `Message #${channel.name}`;
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => void drafts.set(channel.id, text), [channel.id, text]);
   useEffect(() => {
     if (replying) box.current?.focus();
   }, [replying?.id]);
   function send() {
-    if (!text.trim()) return;
+    if (!text.trim() || wait) return;
+    if (slow) sentAt.set(channel.id, Date.now());
     onSend(text);
     setText("");
   }
@@ -383,8 +435,8 @@ function Composer({ channel, replying, replyName, onCancelReply, onSend }: { cha
         </div>
       )}
       <div className="field composer-field">
-        <textarea ref={box} aria-label="Message" rows={1} placeholder={`Message #${channel.name}`} maxLength={LIMITS.chars} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
-        <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim()} />
+        <textarea ref={box} aria-label="Message" rows={1} placeholder={hint} maxLength={LIMITS.chars} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
+        <IconButton type="submit" icon={ArrowUp02Icon} label={wait ? `Send in ${wait} s` : "Send"} className="send" disabled={!text.trim() || wait > 0} />
       </div>
     </form>
   );

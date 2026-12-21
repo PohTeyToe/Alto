@@ -2,21 +2,21 @@
 // messages in the middle (stream.tsx), and its members in the right panel (⌘I). The state and the commands are the
 // file's Statewire host's (backend/src/host.ts), over cloudTransport: the main state is every page's (each receives only
 // its own read markers), and the open channel's messages are its document, which view asks for. Invite is Alto's Share
-// sheet. The owner and admins make, change, order and delete channels and categories; the owner makes admins. Drawn
-// with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
+// sheet. The owner and admins make, change, order and delete channels and categories, pin messages, delete anyone's and
+// remove people; the owner makes admins and lets the removed back in. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
-import { Add01Icon, ArrowDown01Icon, ArrowUp01Icon, Delete02Icon, FolderAddIcon, HashtagIcon, MoreHorizontalIcon, PencilEdit02Icon, Settings01Icon, Share08Icon, UserAdd01Icon, UserGroupIcon, UserRemove01Icon, UserStar01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowDown01Icon, ArrowUp01Icon, Delete02Icon, FolderAddIcon, HashtagIcon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, Settings01Icon, Share08Icon, UserAdd01Icon, UserBlock01Icon, UserGroupIcon, UserRemove01Icon, UserStar01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Avatar, ChoiceField, Confirm, Dialog, GooeyPlus, IconButton, Item, Line, Menu, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
+import { Avatar, ChoiceField, Confirm, Dialog, GooeyPlus, IconButton, Item, Line, Menu, Pop, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { channelName, LIMITS, STREAM_PROTOCOL, STREAM_SIZE, type Category, type Channel, type Member, type Message, type State, type Stream } from "../backend/src/community";
+import { channelName, LIMITS, SLOW, STREAM_PROTOCOL, STREAM_SIZE, type Category, type Channel, type Member, type Message, type Removed, type State, type Stream } from "../backend/src/community";
 import type { Commands } from "../backend/src/host";
-import { StreamView, type Pending } from "./stream";
+import { plain, StreamView, when, type Pending } from "./stream";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
@@ -39,7 +39,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   }
   if (command.method === "channelNew") {
     const [id, name, category] = command.params;
-    if (!draft.channels.some((c) => c.id === id)) draft.channels.push({ id, name: channelName(name), topic: "", category, pos: draft.channels.filter((c) => c.category === category).length, adminsOnly: false, at: Date.now() });
+    if (!draft.channels.some((c) => c.id === id)) draft.channels.push({ id, name: channelName(name), topic: "", category, pos: draft.channels.filter((c) => c.category === category).length, adminsOnly: false, slow: 0, at: Date.now() });
   }
   if (command.method === "channelEdit") {
     const [id, changes] = command.params;
@@ -47,6 +47,11 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
     if (c && changes.name !== undefined) c.name = channelName(changes.name) || c.name;
     if (c && changes.topic !== undefined) c.topic = changes.topic.trim();
     if (c && changes.adminsOnly !== undefined) c.adminsOnly = changes.adminsOnly;
+    if (c && changes.slow !== undefined) c.slow = changes.slow;
+  }
+  if (command.method === "pin") {
+    const [id, on] = command.params;
+    if (!on) draft.pins = draft.pins.filter((p) => p.message !== id);
   }
   if (command.method === "categoryNew") {
     const [id, name] = command.params;
@@ -78,6 +83,21 @@ function LiveCommunity({ worker }: { worker: LiveWorker }) {
   useEffect(() => {
     if (live) void commands.me().then(({ id }) => ((self = id), setMe(id)), () => {});
   }, [live, commands]);
+  // Cut off, the page asks why: someone an admin removed is told so (the LiveWorker's door, index.ts), whatever they had open.
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (!connection.degraded) return;
+    let on = true;
+    void worker.fetch("/removed").then(
+      async (r) => {
+        const why = r.status === 403 ? ((await r.json().catch(() => ({}))) as { error?: string }).error : undefined;
+        if (on && (why === "removed" || why === "not-member")) setGone(true);
+      },
+      () => {},
+    );
+    return () => void (on = false);
+  }, [connection.degraded, worker]);
+  if (gone) return <Alone>You were removed from this community.</Alone>;
   if (!state) return <Waiting connection={connection} worker={worker} what="community" />;
   return <CommunityPage worker={worker} state={state} send={commands as unknown as Send} documents={documents} me={me} canEdit={canEdit} connection={connection} live={live} />;
 }
@@ -103,7 +123,8 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [picked, setPicked] = useState(lastShown);
   const [editing, setEditing] = useState<Editing>();
-  const [deleting, setDeleting] = useState<{ channel: Channel } | { category: Category } | { message: Message }>();
+  const [deleting, setDeleting] = useState<{ channel: Channel } | { category: Category } | { message: Message } | { member: Member }>();
+  const [goTo, setGoTo] = useState<{ id: string }>();
   const [pending, setPending] = useState<Pending[]>([]);
   const [older, setOlder] = useState<Record<string, Stream>>({});
 
@@ -125,12 +146,18 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
 
   // The community's name is the file's.
   useEffect(() => void alto.setTitle(state.community.name).catch(() => {}), [state.community.name]);
+  // Only the owner takes someone off the file (alto.liveWorkers.revoke), so their page does it for each person removed.
+  const leaving = Object.entries(state.removed ?? {}).flatMap(([id, r]) => (r.onFile ? [id] : []));
+  useEffect(() => {
+    if (live && rank === "owner") for (const id of leaving) void alto.liveWorkers.revoke(worker.id, id).catch(() => {});
+  }, [live, rank, leaving.join(" ")]);
   // The open channel's messages: its document, which this attach follows from view on (again after each reconnect).
   useEffect(() => {
     if (!channel) return;
     try {
       localStorage.setItem(LAST_KEY, channel.id);
     } catch {}
+    setGoTo(undefined);
     if (live) void send.view(channel.id).catch(problem);
   }, [channel?.id, live]);
   const stream = useSyncExternalStore(
@@ -179,7 +206,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
         sizes={{ right: ["296px", "240px", "420px"] }}
         headers={{
           left: <CommunityMenu name={state.community.name} isAdmin={isAdmin} canInvite={rank === "owner"} onInvite={invite} onSettings={() => setEditing({ what: "community" })} onNewChannel={() => setEditing({ what: "channel", category: null })} onNewCategory={() => setEditing({ what: "category" })} />,
-          main: channel && <Bar channel={channel} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onDelete={() => setDeleting({ channel })} onShare={invite} />,
+          main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).length} pinned={() => send.pinned(channel.id)} nameOf={(id) => state.members.find((m) => m.id === id)?.name ?? "Someone"} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onDelete={() => setDeleting({ channel })} onShare={invite} />,
           right: "Members",
         }}
         left={
@@ -203,7 +230,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             onInvite={rank === "owner" ? invite : undefined}
           />
         }
-        right={<MemberList members={state.members} me={me} isOwner={rank === "owner"} onAdmin={(m, on) => void run(send.setAdmin(m.id, on))} />}
+        right={<MemberList members={state.members} here={state.here} me={me} rank={rank} onAdmin={(m, on) => void run(send.setAdmin(m.id, on))} onRemove={(member) => setDeleting({ member })} />}
       >
         {channel ? (
           <StreamView
@@ -214,8 +241,11 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             read={marks[channel.id] ?? 0}
             me={me}
             members={state.members}
+            canWrite={canEdit}
             canPost={canEdit && !cannotPost}
             cannotPost={cannotPost}
+            isAdmin={isAdmin}
+            goTo={goTo}
             pinned={new Set(state.pins.filter((p) => p.channel === channel.id).map((p) => p.message))}
             firstRun={rank === "owner" && alone && channel.id === state.community.welcome}
             pending={pending.filter((p) => p.channel === channel.id)}
@@ -223,6 +253,8 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             onRetry={post}
             onEdit={(m, text) => run(send.edit(m.id, text))}
             onDelete={(m) => setDeleting({ message: m })}
+            onReact={(m, emoji, on) => run(send.react(m.id, emoji, on))}
+            onPin={(m, on) => void run(send.pin(m.id, on))}
             onSeen={(m) => {
               // Sent before the stream is up, it waits for it.
               if (m.n > (marks[channel.id] ?? 0)) void send.seen(channel.id, m.id).catch(() => {});
@@ -243,20 +275,21 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
       </Panels>
       {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={() => setEditing(undefined)} onDone={(id) => setPicked(id)} send={send} problem={problem} />}
       {editing?.what === "category" && <CategoryDialog category={editing.category} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
-      {editing?.what === "community" && <CommunityDialog name={state.community.name} about={state.community.about} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
+      {editing?.what === "community" && <CommunityDialog name={state.community.name} about={state.community.about} removed={state.removed ?? {}} onBack={(id) => void run(send.unkick(id))} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
       <Confirm
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(undefined)}
-        title={!deleting ? "" : "channel" in deleting ? `Delete #${deleting.channel.name}?` : "category" in deleting ? `Delete ${deleting.category.name}?` : "Delete this message?"}
-        action="Delete"
+        title={!deleting ? "" : "channel" in deleting ? `Delete #${deleting.channel.name}?` : "category" in deleting ? `Delete ${deleting.category.name}?` : "member" in deleting ? `Remove ${deleting.member.name ?? deleting.member.id}?` : "Delete this message?"}
+        action={deleting && "member" in deleting ? "Remove" : "Delete"}
         onAction={() => {
           if (!deleting) return;
           if ("channel" in deleting) return run(send.channelDelete(deleting.channel.id));
           if ("category" in deleting) return run(send.categoryDelete(deleting.category.id));
+          if ("member" in deleting) return run(send.kick(deleting.member.id));
           return run(send.delete(deleting.message.id));
         }}
       >
-        {!deleting ? "" : "channel" in deleting ? "Its messages are gone for everyone, for good." : "category" in deleting ? "Its channels stay, above every category." : "It's gone for everyone."}
+        {!deleting ? "" : "channel" in deleting ? "Its messages are gone for everyone, for good." : "category" in deleting ? "Its channels stay, above every category." : "member" in deleting ? "They can't read or write here any more, and an invite link doesn't let them back in. Their messages stay." : "It's gone for everyone."}
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
@@ -304,8 +337,8 @@ function CommunityMenu({ name, isAdmin, canInvite, onInvite, onSettings, onNewCh
   );
 }
 
-/** The main header: the open channel's name (an admin's menu) and its topic; Members and Share across from them. */
-function Bar({ channel, isAdmin, viewOnly, onEdit, onDelete, onShare }: { channel: Channel; isAdmin: boolean; viewOnly: boolean; onEdit: () => void; onDelete: () => void; onShare: () => void }) {
+/** The main header: the open channel's name (an admin's menu) and its topic; its pins, Members and Share across from them. */
+function Bar({ channel, pins, pinned, nameOf, onPinned, isAdmin, viewOnly, onEdit, onDelete, onShare }: { channel: Channel; pins: number; pinned: () => Promise<Message[]>; nameOf: (id: string) => string; onPinned: (id: string) => void; isAdmin: boolean; viewOnly: boolean; onEdit: () => void; onDelete: () => void; onShare: () => void }) {
   const { toggle, isOpen } = usePanels();
   const narrow = useNarrow();
   const name = (
@@ -344,6 +377,11 @@ function Bar({ channel, isAdmin, viewOnly, onEdit, onDelete, onShare }: { channe
           </p>
         )}
         <div className="pill">
+          {pins > 0 && (
+            <Pop label="Pinned messages" align="end" trigger={<IconButton icon={PinIcon} label="Pinned messages" />}>
+              {(close) => <PinnedList key={pins} read={pinned} nameOf={nameOf} onPick={(id) => (close(), onPinned(id))} />}
+            </Pop>
+          )}
           <IconButton icon={UserGroupIcon} label="Members" shortcut="mod+i" on={isOpen("right")} onClick={() => toggle("right")} />
         </div>
         {narrow ? (
@@ -356,6 +394,28 @@ function Bar({ channel, isAdmin, viewOnly, onEdit, onDelete, onShare }: { channe
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** What is pinned in the open channel, the newest pin first; a press shows it in its place. */
+function PinnedList({ read, nameOf, onPick }: { read: () => Promise<Message[]>; nameOf: (id: string) => string; onPick: (id: string) => void }) {
+  const [list, setList] = useState<Message[]>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => void read().then(setList, () => setFailed(true)), []);
+  return (
+    <div className="pinned">
+      <h3>Pinned messages</h3>
+      {failed && <p className="quiet">They didn't load. Close this and open it again.</p>}
+      {!list && !failed && <span className="spin" />}
+      {list?.map((m) => (
+        <button key={m.id} type="button" onClick={() => onPick(m.id)}>
+          <span>
+            <b>{nameOf(m.author)}</b> <time>{when(m.at)}</time>
+          </span>
+          <span>{plain(m.text)}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -516,14 +576,19 @@ function ChannelList({ categories, inCategory, open, unread, isAdmin, me, rank, 
 
 const RANK_WORDS: Record<Rank, string> = { owner: "Owner", admin: "Admin", member: "Member", guest: "Guest" };
 
-/** The right panel: who is here, as Owner, Admins, Members and Guests. The owner makes and unmakes admins. */
-function MemberList({ members, me, isOwner, onAdmin }: { members: Member[]; me?: string; isOwner: boolean; onAdmin: (m: Member, on: boolean) => void }) {
-  const here = members.filter((m) => m.role);
+/**
+ * The right panel: who is in the community, as Owner, Admins, Members and Guests, a dot on those who have it open now.
+ * The owner makes and unmakes admins and removes anyone; an admin removes members and guests.
+ */
+function MemberList({ members, here, me, rank, onAdmin, onRemove }: { members: Member[]; here: string[]; me?: string; rank: Rank; onAdmin: (m: Member, on: boolean) => void; onRemove: (m: Member) => void }) {
+  const isOwner = rank === "owner";
+  const removes = (m: Member) => m.role !== "owner" && (isOwner || (rank === "admin" && !m.admin));
+  const all = members.filter((m) => m.role).sort((a, b) => Number(here.includes(b.id)) - Number(here.includes(a.id)));
   const groups: [string, Member[]][] = [
-    ["Owner", here.filter((m) => m.role === "owner")],
-    ["Admins", here.filter((m) => m.role === "editor" && m.admin)],
-    ["Members", here.filter((m) => m.role === "editor" && !m.admin)],
-    ["Guests", here.filter((m) => m.role === "viewer")],
+    ["Owner", all.filter((m) => m.role === "owner")],
+    ["Admins", all.filter((m) => m.role === "editor" && m.admin)],
+    ["Members", all.filter((m) => m.role === "editor" && !m.admin)],
+    ["Guests", all.filter((m) => m.role === "viewer")],
   ];
   return (
     <div className="members">
@@ -535,14 +600,17 @@ function MemberList({ members, me, isOwner, onAdmin }: { members: Member[]; me?:
               <ul>
                 {list.map((m) => (
                   <li key={m.id} className="member">
-                    <Avatar name={m.name ?? m.id} image={m.image} size={28} />
+                    <span className="member-face" data-here={here.includes(m.id) || undefined}>
+                      <Avatar name={m.name ?? m.id} image={m.image} size={28} />
+                    </span>
                     <span className="member-name">
                       {m.name ?? m.id}
                       {m.id === me && <small> (you)</small>}
+                      {here.includes(m.id) && <span className="sr-only">, here now</span>}
                     </span>
-                    {isOwner && m.role === "editor" && (
+                    {removes(m) && (
                       <Menu label={m.name ?? m.id} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" size={16} />}>
-                        {m.admin ? (
+                        {!isOwner || m.role !== "editor" ? null : m.admin ? (
                           <Item icon={UserRemove01Icon} onSelect={() => onAdmin(m, false)}>
                             Remove admin
                           </Item>
@@ -551,6 +619,9 @@ function MemberList({ members, me, isOwner, onAdmin }: { members: Member[]; me?:
                             Make admin
                           </Item>
                         )}
+                        <Item icon={UserBlock01Icon} danger onSelect={() => onRemove(m)}>
+                          Remove from community
+                        </Item>
                       </Menu>
                     )}
                   </li>
@@ -607,18 +678,19 @@ function ChannelDialog({ editing, categories, send, problem, onClose, onDone }: 
   const [name, setName] = useState(c?.name ?? "");
   const [topic, setTopic] = useState(c?.topic ?? "");
   const [adminsOnly, setAdminsOnly] = useState(c?.adminsOnly ?? false);
+  const [slow, setSlow] = useState(String(c?.slow ?? 0));
   const [category, setCategory] = useState<string>(editing.category ?? "");
   const kept = channelName(name);
   async function submit(): Promise<boolean> {
     try {
       if (c) {
-        await send.channelEdit(c.id, { name, topic, adminsOnly });
+        await send.channelEdit(c.id, { name, topic, adminsOnly, slow: Number(slow) });
         if ((c.category ?? "") !== category) await send.channelMove(c.id, category || null, Number.MAX_SAFE_INTEGER);
         return true;
       }
       const id = crypto.randomUUID();
       await send.channelNew(id, name, category || null);
-      if (topic.trim() || adminsOnly) await send.channelEdit(id, { topic, adminsOnly });
+      if (topic.trim() || adminsOnly || slow !== "0") await send.channelEdit(id, { topic, adminsOnly, slow: Number(slow) });
       onDone(id);
       return true;
     } catch (e) {
@@ -647,6 +719,7 @@ function ChannelDialog({ editing, categories, send, problem, onClose, onDone }: 
       {categories.length > 0 && (
         <ChoiceField label="Category" value={category} options={[{ value: "", label: "No category" }, ...categories.map((x) => ({ value: x.id, label: x.name }))]} onChange={setCategory} />
       )}
+      <ChoiceField label="Slow mode" value={slow} options={SLOW.map((s) => ({ value: String(s), label: s === 0 ? "Off" : s < 60 ? `One message every ${s} seconds` : `One message every ${s === 60 ? "minute" : `${s / 60} minutes`}` }))} onChange={setSlow} />
       <label className="panel-switch">
         <span>Only admins post</span>
         <Switch label="Only admins post" on={adminsOnly} onChange={setAdminsOnly} />
@@ -670,7 +743,8 @@ function CategoryDialog({ category, send, problem, onClose }: { category?: Categ
   );
 }
 
-function CommunityDialog({ name: was, about: wasAbout, send, problem, onClose }: { name: string; about: string; send: Send; problem: (e: unknown) => void; onClose: () => void }) {
+/** The community's settings: its name, what it is for and, for the owner, who was removed. */
+function CommunityDialog({ name: was, about: wasAbout, removed, onBack, send, problem, onClose }: { name: string; about: string; removed: Record<string, Removed>; onBack: (id: string) => void; send: Send; problem: (e: unknown) => void; onClose: () => void }) {
   const [name, setName] = useState(was);
   const [about, setAbout] = useState(wasAbout);
   return (
@@ -687,6 +761,22 @@ function CommunityDialog({ name: was, about: wasAbout, send, problem, onClose }:
           <textarea rows={3} maxLength={LIMITS.about} placeholder="What this community is for" value={about} onChange={(e) => setAbout(e.target.value)} />
         </span>
       </label>
+      {Object.keys(removed).length > 0 && (
+        <section className="panel-named" aria-label="Removed">
+          <span>Removed</span>
+          <ul className="removed">
+            {Object.entries(removed).map(([id, r]) => (
+              <li key={id}>
+                <span>{r.name ?? id}</span>
+                <button type="button" className="tb" onClick={() => onBack(id)}>
+                  Let back in
+                </button>
+              </li>
+            ))}
+          </ul>
+          <small className="quiet">Someone let back in needs a new invite.</small>
+        </section>
+      )}
     </FormDialog>
   );
 }
