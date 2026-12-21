@@ -2,10 +2,11 @@
  * What a page reports as errors, one rule for an app's page and the shell: each uncaught error, unhandled rejection,
  * console.error and .warn, Content-Security-Policy violation and resource (script, style, image, font) that didn't
  * load is handed to `report` as a code ("uncaught", "rejection", "console-error", "console-warn", "csp", "resource")
- * and a message. Only what an error is, never what people wrote: a console line is its first argument's text and the
- * other arguments' types, a URL is without its query (a data: or blob: URL by its scheme). Another site's script's
- * errors, a browser extension's, and another site's fonts and pictures the CSP keeps out are noise: not reported. `skip` leaves out what the page files its own way (the
- * shell's stale chunks). Console lines are still printed.
+ * and a message; an app's page leaves its console-warn out (inject.ts: its own log panel's). Only what an error is,
+ * never what people wrote: a console line is its first argument's text and the other arguments' types, a URL is
+ * without its query (a data: or blob: URL by its scheme). Another site's script's errors, a browser extension's, and
+ * another site's fonts and pictures the CSP keeps out are noise: not reported. `skip` leaves out what the page files
+ * its own way (the shell's stale chunks). Console lines are still printed.
  *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
  * (workers/dashboard/src/lib/error-filing.ts).

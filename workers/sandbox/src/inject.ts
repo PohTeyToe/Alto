@@ -134,7 +134,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
       time: Date.now(),
       path: location.pathname,
     });
-  // Each uncaught error, rejection, console.error and .warn, Content-Security-Policy violation and resource that
+  // Each uncaught error, rejection, console.error, Content-Security-Policy violation and resource that
   // failed to load is also an alto:error-report for the shell to file (workers/dashboard/src/lib/error-reports.ts): a
   // code, the error's first line clipped, the page's path. Once per code and message per page, and 50 at most: a loop
   // can't flood. The shell names the app (the frame it came from), never this page. Another site's script's errors and
