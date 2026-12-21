@@ -3,9 +3,10 @@
 
 /**
  * The agent session a thread talks to (alto.agents on the page): its id and how the page names it. `owned`: the thread
- * started it, so deleting the thread ends it.
+ * started it, so deleting the thread ends it. `by` and `at`: who bound it (their user id; none before Dec 21, 2026) and
+ * when, as the file's host kept them (settle).
  */
-export type ThreadSession = { id: string; owned: boolean; name: string; host: string; provider: string };
+export type ThreadSession = { id: string; owned: boolean; name: string; host: string; provider: string; by?: string; at?: number };
 /**
  * A conversation between the person and one agent session. `lastAt`: its newest message, or when it was made.
  * `archived`: when the person archived it (it has no session then, and takes no words until it is unarchived).

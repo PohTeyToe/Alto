@@ -65,7 +65,9 @@ on a page drawn with the kit. Read the four files below before you change them, 
   what they say about it.
 - `alto.agents` (list, watch, end, show) answers with the viewer's own sessions that have the file open, not the
   file's: a page another editor opens sees none of the owner's. Never take a session missing from it as ended; act on
-  an end the page heard (watch's `"ended"`).
+  an end the page heard (watch's `"ended"`). For one that ended while no page looked, keep who bound it (the command's
+  `this.caller.auth`) and let the file drop only the caller's own that their `list()` no longer has (Inbox's `settle`).
+  Ending one already gone answers "no-session" or "forbidden": take that as ended.
 - `"mcpListing": "mcp.json"` in the manifest lets App info show the MCP tools and events of an app with no file yet.
   The build writes that file from the app's own server (`scripts/mcp-listing.mjs`): never write it by hand. Code that
   reads the listing takes its path from the manifest with `mcpListingPath`, never a fixed `/mcp.json`.

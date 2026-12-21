@@ -37,6 +37,7 @@ export type Commands = {
   unarchive(id: string): { id: string };
   bind(thread: string, session: ThreadSession): { id: string };
   unbind(thread: string): { id: string };
+  settle(live: string[]): { unbound: string[] };
   say(thread: string, id: string, text: string): { id: string };
   reply(thread: string, id: string, text: string, replyTo?: string): { id: string };
 };
@@ -106,6 +107,9 @@ interface InboxFile {
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
   events: FileEvents;
 }
+
+/** How new a bind settle leaves alone: the page's list of live sessions may be older. */
+const SETTLE_MS = 60_000;
 
 const MESSAGE_EVENT = {
   type: "object",
@@ -236,7 +240,7 @@ const InboxHost = resource((file: InboxFile) => {
       const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
       if (!session || typeof session.id !== "string" || !/^as_[A-Za-z0-9_-]{22}$/.test(session.id)) throw new StatewireReject("Send the session alto.agents gave.", { code: "bad-session" });
       const handed = thread.session?.id !== session.id;
-      thread.session = { id: session.id, owned: session.owned === true, name: str(session.name, 80), host: str(session.host, 80), provider: str(session.provider, 80) };
+      thread.session = { id: session.id, owned: session.owned === true, name: str(session.name, 80), host: str(session.host, 80), provider: str(session.provider, 80), by: String(this.caller.auth), at: Date.now() };
       file.store.setThread(thread);
       // Its agent hears that the thread is its own now, and reads what was said before it came.
       if (handed) file.events.emit("thread.bound", { thread: thread.id, title: thread.title, at: Date.now(), session: session.id }, this.caller);
@@ -249,6 +253,27 @@ const InboxHost = resource((file: InboxFile) => {
       delete thread.session;
       file.store.setThread(thread);
       return { id: thread.id };
+    },
+    /**
+     * The caller's own sessions that ended while no page of theirs looked: each thread they bound (or, bound before
+     * binds were recorded, any for the file's owner) whose session isn't among `live`, the ids their alto.agents.list()
+     * gave, lets go of it. alto.agents lists only the caller's own sessions, so another person's are never touched, and
+     * one bound in the last SETTLE_MS may be newer than that list.
+     */
+    settle(live: string[]) {
+      person(this, "settles threads' sessions");
+      if (!Array.isArray(live) || live.length > MAX_THREADS || !live.every((id) => typeof id === "string")) throw new StatewireReject("Send the ids alto.agents.list() gave.", { code: "bad-request" });
+      const me = String(this.caller.auth);
+      const owner = (this.caller.claims as AltoClaims).roles.includes("owner");
+      const unbound: string[] = [];
+      for (const thread of state.threads) {
+        const s = thread.session;
+        if (!s || live.includes(s.id) || (s.by !== undefined ? s.by !== me : !owner) || (s.at ?? 0) > Date.now() - SETTLE_MS) continue;
+        delete thread.session;
+        file.store.setThread(thread);
+        unbound.push(thread.id);
+      }
+      return { unbound };
     },
     say(threadId: string, id: string, text: string) {
       person(this, "writes in a thread");
