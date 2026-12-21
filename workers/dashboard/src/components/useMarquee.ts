@@ -68,7 +68,8 @@ export function useMarquee(picked: string[], onPick: (ids: string[]) => void) {
     };
     const up = () => {
       end();
-      if (!dragging && !turns) latest.current.onPick([]);
+      // A click on the ground with nothing picked changes nothing: no new empty list, which would draw Home again.
+      if (!dragging && !turns && latest.current.picked.length) latest.current.onPick([]);
     };
     const cancel = () => {
       end();
