@@ -1,13 +1,14 @@
 // The shell's own agents for a file: the person's live agent sessions that have a tab's file open, and adding or
-// removing one from Alto's UI (the tab's menu, Layout.tsx). The same calls an app's alto.agents makes (agent-start.ts),
-// without its sheets: the person picks here, in Alto's own menu. A session started or joined here has the file open
-// as editor and its agent hears it (its channel), as alto.agents.start and attach do.
+// removing one from Alto's UI (the tab's menu, Layout.tsx, and the agents pinned to the top bar, PinnedAgents.tsx).
+// The same calls an app's alto.agents makes (agent-start.ts), without its sheets: the person picks here, in Alto's own
+// menu. A session started or joined here has the file open as editor and its agent hears it (its channel), as
+// alto.agents.start and attach do.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { getApp, onAppsChanged, type InstalledApp } from "./apps";
 import { getLiveFile, onLiveFilesChanged } from "./live-files";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { isBuiltinId } from "./tab-ids";
-import { attachInSession, closeInSession, listHosts, listSessions, onSessionsChanged, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
+import { attachInSession, closeInSession, listHosts, listSessions, onSessionsChanged, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
 import { isFile, lastPick, seen, type AgentsFile, type AppAgentSession } from "./agent-start";
 
 /** A tab's file that runs as a LiveWorker (on any host): its app and its LiveWorker. Sessions open only the cloud's (inCloud). */
@@ -54,7 +55,7 @@ export function useTabFile(id: string): TabFile | null {
 }
 
 /** Only a file in the Alto cloud opens in a session (workers/cloud/agent-sessions-routes.ts). */
-const inCloud = (file: TabFile | null): file is TabFile => !!file && parseLiveWorkerId(file.lw)?.host === "cloud";
+export const inCloud = (file: TabFile | null): file is TabFile => !!file && parseLiveWorkerId(file.lw)?.host === "cloud";
 
 /** The person's sessions and hosts, as last read: one read for every tab, again as a host says they changed. */
 interface Known {
@@ -62,13 +63,17 @@ interface Known {
   hosts: AgentbaseHostView[];
 }
 let known: Known = { sessions: [], hosts: [] };
+/** Whether they were read since the page loaded: the pinned agents read them once at the start. */
+let read = false;
 const listeners = new Set<() => void>();
 let stopWatch: (() => void) | undefined;
+/** What watches the sessions now: each tab with a file in the Alto cloud shown, and the pinned agents while any are. */
+let watching = 0;
 let reading: Promise<void> | undefined;
 let again = false;
 
 /** Reads the sessions and hosts again (one read at a time; a change during it reads once more). */
-function refresh(): Promise<void> {
+export function refresh(): Promise<void> {
   if (reading) {
     again = true;
     return reading;
@@ -77,6 +82,7 @@ function refresh(): Promise<void> {
     try {
       const [sessions, hosts] = await Promise.all([listSessions(undefined), listHosts()]);
       known = { sessions, hosts };
+      read = true;
       for (const l of listeners) l();
     } catch {
       // Unread now (signed out, offline): the next change or the slow read tells it.
@@ -91,17 +97,29 @@ function refresh(): Promise<void> {
   return reading;
 }
 
-function subscribe(fn: () => void) {
-  listeners.add(fn);
-  if (!stopWatch) {
+/** One more (or one fewer) of what watches the sessions: the first starts the watch and reads them, the last stops it. */
+function watch(on: boolean) {
+  watching += on ? 1 : -1;
+  if (watching > 0 && !stopWatch) {
     stopWatch = onSessionsChanged(() => void refresh());
     void refresh();
-  }
-  return () => {
-    listeners.delete(fn);
-    if (listeners.size) return;
-    stopWatch?.();
+  } else if (watching === 0 && stopWatch) {
+    stopWatch();
     stopWatch = undefined;
+  }
+}
+
+function listen(fn: () => void) {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
+function subscribe(fn: () => void) {
+  const off = listen(fn);
+  watch(true);
+  return () => {
+    off();
+    watch(false);
   };
 }
 const none = () => known;
@@ -148,6 +166,39 @@ export async function startWithFile(file: TabFile, host: string, name: string): 
   const made = await startOnHost({ host, prompt: "", name, ...(last.host === host && last.folder ? { folder: last.folder } : {}), open: { app: file.app.bundleId, lw: file.lw, role: "editor" } });
   await refresh();
   return made.id;
+}
+
+/** A session pinned to the top bar: how it shows (AppAgentSession), and whether `file` is open in it. */
+export interface PinnedAgent {
+  session: AppAgentSession;
+  here: boolean;
+}
+
+/**
+ * The person's live sessions in the Alto cloud pinned to the top bar, in the order they were pinned, and for each
+ * whether `file` (the tab shown) is open in it. Read once as the page starts (`signedIn`), and watched while any is
+ * pinned, so their agents' states stay live.
+ */
+export function usePinnedAgents(signedIn: boolean, file: TabFile | null): PinnedAgent[] {
+  const { sessions, hosts } = useSyncExternalStore(signedIn ? listen : noop, none, none);
+  useEffect(() => {
+    if (signedIn && !read) void refresh();
+  }, [signedIn]);
+  const pinned = signedIn ? sessions.filter((s) => s.pinned !== undefined && s.ended === undefined && s.where === undefined).sort((a, b) => a.pinned! - b.pinned!) : [];
+  const any = pinned.length > 0;
+  useEffect(() => {
+    if (!any) return;
+    watch(true);
+    return () => watch(false);
+  }, [any]);
+  const f = inCloud(file) ? asFile(file) : undefined;
+  return pinned.map((s) => ({ session: seen(s, hosts, f ?? { lw: "" }), here: !!f && s.files.some((x) => isFile(x, f)) }));
+}
+
+/** Session `id` pinned to the top bar, or not; the bar shows it once read again. */
+export async function pin(id: string, on: boolean): Promise<void> {
+  await setPinned(id, on);
+  await refresh();
 }
 
 /** The file closed in session `id`, as alto.agents.detach does: nothing else changes there. */

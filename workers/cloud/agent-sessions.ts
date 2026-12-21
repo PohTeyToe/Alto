@@ -83,12 +83,12 @@ export function splitTool(name: string): { alias: string; tool: string } | undef
 /** The session's own events (events/list), beside one <alias>.<event> per open file's event. */
 export const SESSION_EVENTS: Record<string, string> = {
   "file.event": "Every open file's events, now and opened later: { file: <alias>, event, data }. _meta is the file event's own (a signature stays as signed) plus _meta[\"alto/source\"] = { file, event, aud }.",
-  "session.file.opened": "A file was opened in the session: { file: <alias>, name, app, role, aud }. aud is the file's stable MCP URL, which its signed events name.",
+  "session.file.opened": "A file was opened in the session: { file: <alias>, name, app, role, aud, by }. aud is the file's stable MCP URL, which its signed events name. by is who opened it: { kind: \"person\", name?: <their handle> } or { kind: \"agent\", name }. Its tools are <alias>.<tool>.",
   "session.file.closed": "A file was closed: { file: <alias> }. Its tools are gone and none of its events follow.",
   "session.ended": "The session ended: every grant on it is revoked and every file closed.",
   "session.message": "The person wrote to the session's agent from its page: { text }.",
   channel:
-    "The session's channel, as its page picks it: session.message and session.ended, and either every open file's events (file.event) or one open file's (<alias>.<event>). Each comes under its own name.",
+    "The session's channel, as its page picks it: session.message, session.file.opened and session.ended, and either every open file's events (file.event) or one open file's (<alias>.<event>). Each comes under its own name.",
   // No arguments in it: every agent in the session hears it, and arguments can hold private text (the owner's log has them).
   "session.called": "A call the session relayed, to a file or a connection: { id, at, file: <alias>, tool, by: { name, grant }, ok, ms }. Its arguments are in the owner's log only.",
 };
@@ -123,9 +123,10 @@ export interface LaneRow {
  * channel (some open files' aliases, or none: every file) passes it on under the row's own name.
  */
 export function occurrenceFor(name: string, row: LaneRow, epoch: string, channel?: readonly string[]): { eventId: string; name: string; timestamp: string; data: unknown; _meta?: unknown } | undefined {
-  // The channel: the person's messages and the end always, then the session's files or the ones it names (`channel`).
+  // The channel: the person's messages, a file opened and the end always, then the session's files or the ones it names
+  // (`channel`).
   if (name === "channel") {
-    if (row.name === "session.message" || row.name === "session.ended") return occurrenceFor(row.name, row, epoch);
+    if (row.name === "session.message" || row.name === "session.file.opened" || row.name === "session.ended") return occurrenceFor(row.name, row, epoch);
     if (row.name !== "file.event" || row.alias === null) return undefined;
     if (channel === undefined) return occurrenceFor("file.event", row, epoch);
     return channel.includes(row.alias) ? occurrenceFor(`${row.alias}.${row.event}`, row, epoch) : undefined;

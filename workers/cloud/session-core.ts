@@ -171,6 +171,8 @@ interface Meta {
    * opened it, and LiveWorker. Only that app's page, on that file, may end it (alto.agents.end).
    */
   startedBy?: { app: string; lw: string };
+  /** When the person pinned it to Alto's top bar (the shell's pinned agents, in this order); absent: not pinned. */
+  pinned?: number;
 }
 
 /** The aliases a session's channel carries (Meta.channel, either spelling); undefined: every file's. */
@@ -342,6 +344,7 @@ export class SessionCore {
       agentsOpen: m.agentsOpen === true && !!this.#place.files,
       ...(m.channel !== undefined ? { channel: channelOf(m) } : {}),
       ...(m.startedBy ? { startedBy: m.startedBy } : {}),
+      ...(m.pinned !== undefined ? { pinned: m.pinned } : {}),
       // The call log's rows (log() reads them): the page shows the count on its closed Log row.
       logCount: (this.#sql.exec(`SELECT COUNT(*) AS n FROM calls`).one() as { n: number }).n,
       files: this.#files().map((f) => ({
@@ -378,12 +381,13 @@ export class SessionCore {
    * Opens a file: lists its MCP server's tools and events as the owner's agent, keeps them under `alias`, tells the
    * agents (tools/list_changed, session.file.opened) and starts its events. The caller (ShellEntry) checked the person's
    * role on the file; `role` is at most that. The alias is the session's to pick: `alias` as asked, or with `suggested`
-   * (made from the file's name, nobody asked for it), the first of it, <alias>-2, … that is free here.
+   * (made from the file's name, nobody asked for it), the first of it, <alias>-2, … that is free here. `handle`: the
+   * person's, whom session.file.opened names as who opened it.
    */
-  async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string }): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
+  async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string }, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return { error: "open-already", message: "This file is open in this session already.", status: 409 };
     const { suggested, ...file } = input;
-    return this.#open(user, { ...file, alias: suggested ? this.#freeAlias(file.alias) : file.alias, at: Date.now(), tools: [], events: [] });
+    return this.#open(user, { ...file, alias: suggested ? this.#freeAlias(file.alias) : file.alias, at: Date.now(), tools: [], events: [] }, handle);
   }
 
   /** `alias`, or <alias>-2, -3, … : the first no open file or connection here has. */
@@ -409,7 +413,7 @@ export class SessionCore {
     return this.#open(user, { kind: "connection", connection: c.id, url: c.url, alias, app: new URL(c.url).hostname, lw: "", name: c.label, role: "owner", aud: c.url, at: Date.now(), tools: [], events: [] });
   }
 
-  async #open(user: string, draft: OpenFile): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
+  async #open(user: string, draft: OpenFile, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     const m = this.#live();
     if (!m || m.owner !== user) return { error: "no-session", message: "No such session.", status: 404 };
     const files = this.#files();
@@ -433,7 +437,9 @@ export class SessionCore {
     if (this.#file(input.alias) || !this.#live()) return { error: "open-already", message: `"${input.alias}" is open in this session already.`, status: 409 };
     const file: OpenFile = { ...draft, tools, events: events.map((e) => ({ name: e.name, ...(e.description ? { description: e.description } : {}), ...(e.payloadSchema ? { payloadSchema: e.payloadSchema } : {}) })) };
     this.#kv.put(`file:${file.alias}`, file);
-    this.#publish("session.file.opened", { file: file.alias, name: file.name, app: file.app, role: file.role, aud: file.aud });
+    // Who opened it: an agent by its name, or the person (by their handle, when the caller knows it).
+    const by = file.by !== undefined ? { kind: "agent", name: file.by } : { kind: "person", ...(handle ? { name: handle } : {}) };
+    this.#publish("session.file.opened", { file: file.alias, name: file.name, app: file.app, role: file.role, aud: file.aud, by });
     this.#listChanged();
     this.#keep();
     this.#place.log("session-file-opened", { tools: tools.length, events: events.length });
@@ -512,6 +518,15 @@ export class SessionCore {
     const m = this.#live();
     if (!m || m.owner !== user) return false;
     this.#kv.put("meta", { ...m, name } satisfies Meta);
+    return true;
+  }
+
+  /** Pinned to Alto's top bar, or not: a new pin goes after the others (its time). */
+  setPinned(user: string, on: boolean): boolean {
+    const m = this.#live();
+    if (!m || m.owner !== user) return false;
+    const { pinned: was, ...rest } = m;
+    this.#kv.put("meta", (on ? { ...rest, pinned: was ?? Date.now() } : rest) satisfies Meta);
     return true;
   }
 

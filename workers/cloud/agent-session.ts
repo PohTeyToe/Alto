@@ -59,8 +59,8 @@ export class AgentSession extends DurableObject<Env> {
   view(user: string) {
     return this.#core.view(user);
   }
-  openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string }) {
-    return this.#core.openFile(user, input);
+  openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string }, handle?: string) {
+    return this.#core.openFile(user, input, handle);
   }
   openConnection(user: string, input: { alias?: string; connection: string }) {
     return this.#core.openConnection(user, input);
@@ -76,6 +76,9 @@ export class AgentSession extends DurableObject<Env> {
   }
   setAgentsOpen(user: string, on: boolean) {
     return this.#core.setAgentsOpen(user, on);
+  }
+  setPinned(user: string, on: boolean) {
+    return this.#core.setPinned(user, on);
   }
   log(user: string, before?: number, after?: number) {
     return this.#core.log(user, before, after);

@@ -4,7 +4,8 @@
 //   POST   /agents { name? }                a new session: { session: view }
 //   GET    /agents/<id>                     { session: view }
 //   POST   /agents/<id>/end                 ends it and deletes it (can't be undone)
-//   PATCH  /agents/<id> { name?, agentsOpen? }  renames it; "Agents can open files" (files.open), on or off
+//   PATCH  /agents/<id> { name?, agentsOpen?, pinned? }  renames it; "Agents can open files" (files.open), on or off;
+//                                           pinned to Alto's top bar, or not
 //   POST   /agents/<id>/files { app, lw, name?, alias?, role? } | { path, alias?, role? }
 //                                           opens one of their files in it (path: its address, for the CLI)
 //                                           hear: true (alto.agents.attach): open already is fine, and its agent's
@@ -53,6 +54,8 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   const { exports, origin } = deps;
   const ws = exports.Workspace.getByName(user);
   const session = (id: string) => exports.AgentSession.getByName(id);
+  /** The person's handle, which a file they open names as who opened it (session.file.opened); none when they have none. */
+  const handle = async (): Promise<string | undefined> => ((await exports.Directory.getByName("all").handleOf(user)) as string | null) ?? undefined;
   /**
    * Deletes an ended session: its object's storage, then its agent's log (the trace, when it ran on a host), and then
    * the Workspace's pointer to it. A session object that couldn't delete (the build before forget, for a few minutes
@@ -104,7 +107,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}), ...(open ? { startedBy: { app: open.app, lw: open.lw } } : {}) });
       // The file it starts from is open, and its agent hears that file, before the agent starts.
       if (open) {
-        const opened: { file: { alias: string } } | { error: string; message: string; status: number } = await session(id).openFile(user, open);
+        const opened: { file: { alias: string } } | { error: string; message: string; status: number } = await session(id).openFile(user, open, await handle());
         const heard: boolean | { error: string; message: string; status: number } = "error" in opened ? opened : await session(id).setChannel(user, opened.file.alias);
         if (typeof heard === "object") {
           await session(id).end(user);
@@ -136,7 +139,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     return v ? json({ session: v }) : fail("no-session", "No such session.", 404);
   }
   if (rest === "" && request.method === "PATCH") {
-    const body = (await jsonBody(request)) as { name?: unknown; agentsOpen?: unknown; channel?: unknown } | null;
+    const body = (await jsonBody(request)) as { name?: unknown; agentsOpen?: unknown; channel?: unknown; pinned?: unknown } | null;
     const name = cleanText(body?.name, 80);
     if (body?.channel !== undefined) {
       const listed = Array.isArray(body.channel) && body.channel.length <= 30 && body.channel.every((a) => typeof a === "string");
@@ -146,11 +149,17 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if (r === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
       if (typeof r === "object") return fail(r.error, r.message, r.status);
       if (!r) return fail("no-session", "No such session, or it ended.", 404);
-      if (!name && typeof body.agentsOpen !== "boolean") return json({ session: await stub.view(user) });
+      if (!name && typeof body.agentsOpen !== "boolean" && typeof body.pinned !== "boolean") return json({ session: await stub.view(user) });
     }
-    if (!name && typeof body?.agentsOpen !== "boolean") return fail("bad-request", "Send { name }, { agentsOpen } or { channel }.", 400);
+    if (!name && typeof body?.agentsOpen !== "boolean" && typeof body?.pinned !== "boolean") return fail("bad-request", "Send { name }, { agentsOpen }, { pinned } or { channel }.", 400);
     if (name && !(await stub.rename(user, name))) return fail("no-session", "No such session, or it ended.", 404);
     if (typeof body?.agentsOpen === "boolean" && !(await stub.setAgentsOpen(user, body.agentsOpen))) return fail("no-session", "No such session, or it ended.", 404);
+    if (typeof body?.pinned === "boolean") {
+      // The session object may run the build before pins for a few minutes after a deploy.
+      const pinned: boolean | undefined = await stub.setPinned(user, body.pinned).catch(() => undefined);
+      if (pinned === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
+      if (!pinned) return fail("no-session", "No such session, or it ended.", 404);
+    }
     return json({ session: await stub.view(user) });
   }
   if (rest === "/end" && request.method === "POST") {
@@ -188,7 +197,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const input = await fileToOpen(body ?? {}, user, origin, exports);
     if (!input) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
     if (body?.hear === true) return attach(input);
-    const r: { file: unknown } | { error: string; message: string; status: number } = await stub.openFile(user, input);
+    const r: { file: unknown } | { error: string; message: string; status: number } = await stub.openFile(user, input, await handle());
     if ("error" in r) return fail(r.error, r.message, r.status);
     return json({ session: await stub.view(user) });
   }
@@ -203,7 +212,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     let alias = v.files.find((f) => !f.kind && f.app === input.app && f.lw === input.lw)?.alias;
     const opening = !alias;
     if (!alias) {
-      const r: { file: { alias: string } } | { error: string; message: string; status: number } = await stub.openFile(user, input);
+      const r: { file: { alias: string } } | { error: string; message: string; status: number } = await stub.openFile(user, input, await handle());
       if ("error" in r) return fail(r.error, r.message, r.status);
       alias = r.file.alias;
     }

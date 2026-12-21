@@ -998,13 +998,16 @@ export declare class SessionCore {
     }[];
     agents: { id: string; name: string; kind: "cimd" | "dcr" | "appos"; device?: string; at: number; used: number | undefined; connected: boolean }[];
   } | null;
-  openFile(user: string, input: FileToOpen): Promise<{ file: OpenFile } | SessionRefusal>;
+  /** handle: the person's, whom session.file.opened names as who opened it. */
+  openFile(user: string, input: FileToOpen, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
   openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
   closeFile(user: string, alias: string): boolean;
   /** refresh: its tools are read again first; a refusal when they can't be (it keeps the ones it had). */
   setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; refresh?: unknown }): Promise<boolean | SessionRefusal>;
   rename(user: string, name: string): boolean;
   setAgentsOpen(user: string, on: boolean): boolean;
+  /** Pinned to Alto's top bar, or not. */
+  setPinned(user: string, on: boolean): boolean;
   log(user: string, before?: number, after?: number): CallRow[] | null;
   disconnect(user: string, grant: string): boolean;
   end(user: string): Promise<boolean>;

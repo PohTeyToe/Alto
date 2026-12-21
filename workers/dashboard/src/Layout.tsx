@@ -16,6 +16,7 @@ import { AltoFace } from "./components/AltoFace";
 import { TabTools } from "./components/TabTools";
 import { AgentItems, TabMenu, showAgent } from "./components/TabMenu";
 import { AgentDots } from "./components/AgentDots";
+import { PinnedAgents } from "./components/PinnedAgents";
 import { useFileAgents, useTabFile } from "./lib/file-agents";
 import { WithSidebar, useSidebar } from "./components/Sidebar";
 import { Wallpaper } from "./components/Wallpaper";
@@ -209,12 +210,12 @@ export function Layout() {
       <WithSidebar sidebar={sidebar}>
         {onHome && <Wallpaper />}
         {/* The header has no ground or line of its own: its bars float over the page, Home and then the open apps'
-           tabs at its start, New app, Search and the account at its end. Home and Developer scroll under them
+           tabs at its start, New app, the pinned agents, Search and the account at its end. Home and Developer scroll under them
            (.main's padding keeps their start clear), and an app's pane starts below (.app-host). The bars are 32px
            with 8px around them; in an app on a desktop, the active tab is 42px and runs down into the app window's
            frame. --header-h is the header's height, with the status bar's inset. */}
         <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto">
-          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create, Search, Home's View menu and the person, whose menu has Home's Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), Home and the open apps under one button (PhoneTabs), and View in the person's menu. */}
+          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create, the agents pinned to the top bar (PinnedAgents), Search, Home's View menu and the person, whose menu has Home's Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), Home and the open apps under one button (PhoneTabs), and View in the person's menu. */}
           {!sidebar.phone && <HistoryButtons />}
           {sidebar.phone ? (
             <PhoneTabs />
@@ -229,6 +230,7 @@ export function Layout() {
             </>
           )}
           <NewAppMenu />
+          <PinnedAgents />
           <HeaderMenus onHome={onHome} />
         </header>
         {/* On a phone, Home pulls down to load again, drawn by Home itself (components/usePullToRefresh.ts), so it

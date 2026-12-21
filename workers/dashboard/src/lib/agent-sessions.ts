@@ -53,6 +53,8 @@ export interface AgentSessionView {
   channel?: string[] | string;
   /** The file an app started it from (alto.agents.start, src/lib/agent-start.ts): its app and LiveWorker. */
   startedBy?: { app: string; lw: string };
+  /** When the person pinned it to the top bar (components/PinnedAgents.tsx, in this order); absent: not pinned. */
+  pinned?: number;
   files: SessionFile[];
   agents: SessionAgent[];
 }
@@ -141,6 +143,8 @@ export function mergeCalls(a: SessionCall[], b: SessionCall[]): SessionCall[] {
 /** The log's page size (agent-session.ts log()). */
 export const LOG_PAGE = 200;
 export const renameSession = async (where: Where, id: string, name: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { name } })).session;
+/** Pins the session to the top bar (components/PinnedAgents.tsx), or unpins it: a session in Alto's cloud only. */
+export const setPinned = async (id: string, pinned: boolean) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { pinned } })).session;
 export const setAgentsOpen = async (where: Where, id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { agentsOpen } })).session;
 export const disconnectAgent = async (where: Where, id: string, grant: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;
 

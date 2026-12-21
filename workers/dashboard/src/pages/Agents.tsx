@@ -47,6 +47,7 @@ import {
   type AgentSessionView,
   type Where,
 } from "../lib/agent-sessions";
+import { pin } from "../lib/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook } from "../components/looks";
 
 const agentsOpenLook = "agents-open flex flex-wrap gap-2 items-center mt-3 [&_:is(input,_select)]:min-w-0 [&_:is(input,_select)]:[flex:1_1_160px] [&_:is(input,_select)]:py-1.5 [&_:is(input,_select)]:px-2.5 [&_:is(input,_select)]:border [&_:is(input,_select)]:border-input-line [&_:is(input,_select)]:rounded-sm [&_:is(input,_select)]:bg-transparent [&_:is(input,_select)]:text-inherit [&_:is(input,_select)]:[font-family:inherit] [&_:is(input,_select)]:text-[length:inherit] [&_:is(input,_select)]:[font-weight:inherit] [&_:is(input,_select)]:[font-style:inherit] [&_:is(input,_select)]:leading-[inherit]";
@@ -559,6 +560,13 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
                   <MenuItem icon="pencil-edit-02" onClick={() => setRenaming(true)}>
                     Rename
                   </MenuItem>
+                  {/* The top bar's pinned agents (components/PinnedAgents.tsx): sessions in Alto's cloud, whose files
+                     open from an app's tab. */}
+                  {!where && (
+                    <MenuItem icon="pin" onClick={() => void act(async () => (await pin(id, s.pinned === undefined), getSession(where, id)))}>
+                      {s.pinned === undefined ? "Pin to top bar" : "Unpin from top bar"}
+                    </MenuItem>
+                  )}
                   <MenuItem icon="cancel-01" danger onClick={end}>
                     End session…
                   </MenuItem>
@@ -662,7 +670,7 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases
   const button = useRef<HTMLButtonElement>(null);
   const withEvents = s.files.filter((f) => f.events.length > 0);
   const heard = channelOf(s);
-  const shown = heard ? heard.map((a) => s.files.find((f) => f.alias === a)?.name ?? a).join(", ") : "This session: your messages and every open file's events";
+  const shown = heard ? heard.map((a) => s.files.find((f) => f.alias === a)?.name ?? a).join(", ") : "This session: your messages, files opened and every open file's events";
   const toggle = (alias: string) => {
     const next = heard?.includes(alias) ? heard.filter((a) => a !== alias) : [...(heard ?? []), alias];
     onChange(next.length ? next : null);
@@ -671,7 +679,7 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases
     <p className={`${agentsStatus} agents-channel`}>
       <span>Hears</span>
       <button ref={button} className={ghostButton} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {heard ? `Only ${shown}, and your messages` : shown}
+        {heard ? `Only ${shown}, your messages and files opened` : shown}
         <Icon name="arrow-down-01" size={14} />
       </button>
       {open && (
