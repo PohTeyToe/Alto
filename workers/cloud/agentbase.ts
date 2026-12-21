@@ -51,6 +51,7 @@ import { log, platformKeys, type Env } from "./worker";
 import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
 import { OAUTH } from "./oauth";
 import { SESSION_APP } from "./agent-sessions";
+import { DISCORD_REQUIRED } from "./discord";
 import { AGENTBASE_CLIENT } from "./session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 
@@ -633,13 +634,14 @@ export async function removeHost(exports: any, user: string, id: string): Promis
   return true;
 }
 
-type Membership = "member" | "not-member" | "unknown";
+type Membership = "member" | "not-member" | "unknown" | "not-in-discord";
 
 /** A refusal when the host's owner is no longer a member (or that can't be told now); undefined when they are. */
 async function notMember(membership: (user: string) => Promise<Membership>, owner: string): Promise<Response | undefined> {
   const m = await membership(owner);
   if (m === "member") return undefined;
   log("agentbase-host-membership", { membership: m });
+  if (m === "not-in-discord") return fail("discord-required", DISCORD_REQUIRED, 403);
   return m === "not-member" ? fail("not-a-member", "This host's owner isn't a member of Alto now.", 403) : fail("try-again", "Alto couldn't check membership just now: try again in a minute.", 503);
 }
 

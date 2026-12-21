@@ -24,7 +24,10 @@
   // STORE_EXTRA_MEMBERS secret lists, set on both Workers (`wrangler secret put STORE_EXTRA_MEMBERS -c <each config> --env=""`).
   // ALTO_MOVED_TO: the shell lives at alto-os.com; this origin's page loads go there (worker.ts movedTo), and it keeps
   // serving what programs reach by its address (APIs, sign-in callbacks, DID documents, feeds, bundles, the CLI).
-  "vars": { "AUI_ENV": "production", "ALTO_MEMBERS_ONLY": "1", "ALTO_MOVED_TO": "https://alto-os.com", "ALTO_APPS_MOVED": "1" },
+  // ALTO_DISCORD_GATE: "1" is Alto's beta gate, using Alto takes being in Alto's Discord (discord-gate.ts,
+  // workers/cloud/discord.ts, which needs the cloud's DISCORD_CLIENT_SECRET and DISCORD_BOT_TOKEN). It locks out everyone
+  // signed in who isn't in the server: Simon's to turn on, and off after the beta.
+  "vars": { "AUI_ENV": "production", "ALTO_MEMBERS_ONLY": "1", "ALTO_DISCORD_GATE": "0", "ALTO_MOVED_TO": "https://alto-os.com", "ALTO_APPS_MOVED": "1" },
   // CLOUD_APP: /api/cloud/app/*, what apps send through their backend handle.
   "services": [
     { "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" },

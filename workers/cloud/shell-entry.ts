@@ -14,6 +14,7 @@ import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, par
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { membershipNow, oauthRoute } from "./oauth-routes";
 import { accountsMembership } from "./accounts-membership";
+import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinishError, type DiscordStore } from "./discord";
 import { liveFileRoute } from "./livefile";
 import { relayRoute } from "./relay";
 import { cutAnswer, isDropped, toRunner } from "./runner-reset";
@@ -95,6 +96,13 @@ let verifyShared: ReturnType<typeof sharedVerify> | undefined;
 
 /** Each person's membership as this isolate last kept it in the Directory (#person): it is written only when it changes. */
 const membershipSeen = new Map<string, string>();
+
+/** Who this isolate found in Alto's Discord lately (discord.ts), until when: a CLI's every call needn't ask the Directory. */
+const discordSeen = new Map<string, number>();
+const DISCORD_SEEN_MS = 60_000;
+
+/** The beta gate is on and this person isn't in Alto's Discord (discord.ts): a 403. */
+class NotInDiscord extends Error {}
 
 /** The few ops on a person's Drive, from a page's or a CLI's JSON; undefined for anything else. */
 function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
@@ -544,6 +552,36 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return r;
   }
 
+  // --- The beta gate (discord.ts): the dashboard asks these for a person whose sign-in it verified.
+
+  #discordStore = (): DiscordStore => this.ctx.exports.Directory.getByName("all");
+
+  async #discordAccess(user: string): Promise<DiscordAccess> {
+    if ((discordSeen.get(user) ?? 0) > Date.now()) return "member";
+    const access = await discordAccess(this.#discordStore(), this.env, user, log);
+    if (access !== "member") discordSeen.delete(user);
+    else {
+      if (discordSeen.size >= 10_000) discordSeen.clear();
+      discordSeen.set(user, Date.now() + DISCORD_SEEN_MS);
+    }
+    return access;
+  }
+
+  /** Whether `user` may use Alto now, while the gate is on. */
+  discordAccess(user: string): Promise<DiscordAccess> {
+    return this.#discordAccess(user);
+  }
+
+  /** Connect Discord: the Discord page to send `user` to, coming back to `redirect`, then to `back`. */
+  discordBegin(user: string, back: string, redirect: string): Promise<string> {
+    return discordBegin(this.#discordStore(), user, back, redirect);
+  }
+
+  /** Discord's callback, for `user` signed in on the browser that brought it. */
+  discordFinish(user: string, state: string, code: string, redirect: string): Promise<{ back: string } | { error: DiscordFinishError }> {
+    return discordFinish(this.#discordStore(), this.env, user, state, code, redirect, log, (p) => this.ctx.waitUntil(p));
+  }
+
   /** The dashboard's record of sign-in renewals (workers/dashboard/renewal.ts, workers/cloud/renewals.ts). */
   renewalGet(id: string): Promise<string | null> {
     return this.ctx.exports.SignInRenewals.getByName("host").get(id);
@@ -634,6 +672,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // sign-in only the cloud verifies. Only the dashboard's binding reaches this entrypoint, with headers it wrote.
     const members = request.headers.get(MEMBERS_ONLY);
     if (p && members !== null && !p.member?.(members)) throw new NotAMember();
+    // The beta gate (discord.ts), on the same requests.
+    if (p && request.headers.get(DISCORD_GATE) === "1" && (await this.#discordAccess(p.id)) !== "member") throw new NotInDiscord();
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
   }
 
@@ -839,6 +879,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     } catch (e) {
       // Never a bare 500 to the shell: JSON it can read, and retry.
       if (e instanceof NotAMember) return fail("not-a-member", "Alto is private for now, and this account has no access.", 403);
+      if (e instanceof NotInDiscord) return fail("discord-required", DISCORD_REQUIRED, 403);
       if (e instanceof SignInUnavailable) {
         log("sign-in-unavailable", { error: e.message.slice(0, 200) });
         return fail("sign-in-unavailable", "Alto couldn't check your sign-in just now. Try again.", 503);
@@ -1052,6 +1093,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       exports: this.ctx.exports,
       keys: () => platformKeys(this.ctx.exports),
       accounts: accountsMembership(this.env, log),
+      discord: (u) => this.#discordAccess(u),
       fetchDoc: (u, max) => getPublicWith(this.env, u, max, 5000, false),
       ownHost: (h) => {
         const hostOf = (o: string | undefined) => {
@@ -1080,7 +1122,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const dbcr = request.method === "GET" ? dbcrRoute(path) : undefined;
     if (dbcr) return this.#dbcr(request, dbcr.app, dbcr.route);
     // An Agentbase host's own calls (agentbase.ts): its token is the credential, no person's sign-in.
-    const host = await agentbaseHostRoute(request, path, this.ctx.exports, (user) => membershipNow(request, user, { exports: this.ctx.exports, accounts: accountsMembership(this.env, log), log }));
+    const host = await agentbaseHostRoute(request, path, this.ctx.exports, (user) => membershipNow(request, user, { exports: this.ctx.exports, accounts: accountsMembership(this.env, log), discord: (u) => this.#discordAccess(u), log }));
     if (host) return host;
     const person = await this.#person(request);
     const user = person?.sub;

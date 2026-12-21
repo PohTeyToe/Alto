@@ -1,4 +1,5 @@
 // Cloudflare Worker for Alto, for members only (ALTO_MEMBERS_ONLY; workers/dashboard/wrangler.jsonc), and a guest at Home.
+// During the beta, with ALTO_DISCORD_GATE, also only for people in Alto's Discord (discord-gate.ts).
 // Serves the built dashboard (dist/) from Workers static assets, with SPA
 // fallback, and adds security headers. The dev-only endpoints under
 // /__alto/ (relay, MCP, push, token) don't exist here: they answer 404
@@ -47,10 +48,12 @@ import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
 import { handoffRoute } from "./handoff";
+import { discordAuthRoute, discordGateOn, discordRefusal, type DiscordCloud } from "./discord-gate";
+import { DISCORD_GATE } from "../cloud/discord";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  CLOUD?: DbatCloud & {
+  CLOUD?: DbatCloud & DiscordCloud & {
     fetch(request: Request): Promise<Response>;
     /** The record of sign-in renewals (workers/cloud/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
     renewalGet(id: string): Promise<string | null>;
@@ -80,6 +83,8 @@ interface Env {
   STORE_EXTRA_MEMBERS?: string;
   /** Set: only App Store members load the shell or use the signed-in cloud routes (workers/dashboard/members-only.ts). */
   ALTO_MEMBERS_ONLY?: string;
+  /** "1": Alto's beta gate, using Alto takes being in Alto's Discord (discord-gate.ts, workers/cloud/discord.ts). */
+  ALTO_DISCORD_GATE?: string;
   /** Dynamic client registrations and device authorizations (POST /oauth/register, /oauth/device_authorization), one count per client IP (an IPv6 /64) per minute, before the cloud. */
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** The web shims apps run on, comma separated, `{key}` for the label: whose origins DBAT's broker serves (dbat.ts). */
@@ -574,29 +579,32 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // /explore is the landing page, for everyone (its Open Alto goes to Home for a member, and to sign-in for anyone
   // else), with its pages for Library, Bots and Chats under it; /explore/ is where its files are.
   const atLanding = isLandingPage(pathname) && read && isPageLoad(request);
-  if (!env.ALTO_MEMBERS_ONLY && !atLanding) return appFile(request, env);
+  if (!env.ALTO_MEMBERS_ONLY && !discordGateOn(env) && !atLanding) return appFile(request, env);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {
     const res = await appFile(request, env);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
   }
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies, refused = false, resolvedWithoutWebSession = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
-  const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
+  const members = env.ALTO_MEMBERS_ONLY ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
+  // The beta gate (discord-gate.ts), for a signed-in member.
+  const gate = members ? null : await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request));
+  const no = members ?? gate;
   if (atLanding) {
-    const member = Boolean(session) && (!env.ALTO_MEMBERS_ONLY || !no);
+    const member = Boolean(session) && !no;
     return withCookies(await landingPage(request, env, member), setCookies);
   }
   // A guest: signed out at Home, or fetching what Home runs on (its scripts, styles and fonts). Any other page of the
   // shell asks a guest to sign in first, and comes back to it.
   const guest = !session && (atHome || !isPageLoad(request));
-  if (no && session) noteRefusedSignIn(request, session, env, ctx);
+  if (members && session) noteRefusedSignIn(request, session, env, ctx);
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
   const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
   const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
   // A page that is refused is the landing page saying so, in the look of the rest (landingPage); a file is the refusal itself.
   const answer = guest ? null : no;
-  const refusedPage = answer && isPageLoad(request) ? await landingPage(request, env, false, { status: answer.status, who: session?.user.email }) : answer;
+  const refusedPage = answer && isPageLoad(request) && !gate ? await landingPage(request, env, false, { status: answer.status, who: session?.user.email }) : answer;
   return withCookies(refusedPage ?? (await appFile(request, env)), [...setCookies, ...broker]);
 }
 
@@ -628,7 +636,7 @@ async function landingPage(request: Request, env: Env, member: boolean, refused?
  */
 function noteRefusedSignIn(request: Request, session: { accessToken: string }, env: Env, ctx: Ctx): void {
   if (!env.CLOUD) return;
-  const note = new Request(new URL("/api/cloud/me", request.url), { headers: { Authorization: `Bearer ${session.accessToken}`, ...membersOnly(env) } });
+  const note = new Request(new URL("/api/cloud/me", request.url), { headers: { Authorization: `Bearer ${session.accessToken}`, ...gateHeaders(env) } });
   ctx.waitUntil(env.CLOUD.fetch(note).then((r) => r.body?.cancel(), () => {}));
 }
 
@@ -760,11 +768,15 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   const { session, setCookies } = await sessionOf(request, env, ctx);
   // Bundles stay public (share links, hosts and publish scripts read them), but for the hash of a store-only app's newest build.
   // So do apps' DID moves (workers/cloud/did-moves.ts): every device follows them, signed in or not.
-  const no = env.ALTO_MEMBERS_ONLY && !url.pathname.startsWith("/api/cloud/bundles/") && url.pathname !== "/api/cloud/did-moves" ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
+  const open = url.pathname.startsWith("/api/cloud/bundles/") || url.pathname === "/api/cloud/did-moves";
+  const no = env.ALTO_MEMBERS_ONLY && !open ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
   if (no) {
     if (session) noteRefusedSignIn(request, session, env, ctx);
     return withCookies(no, setCookies);
   }
+  // The beta gate (discord-gate.ts): a dbcr page load gets its page, any other call its 403.
+  const gate = open ? null : await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request));
+  if (gate) return withCookies(gate, setCookies);
   const headers = pickHeaders(request, ["content-type", "content-length", ...(upgrade ? SOCKET_HEADERS : [])]);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
@@ -804,8 +816,15 @@ async function hook(request: Request, env: Env): Promise<Response> {
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
 
-/** For the cloud, on a CLI's sign-in: with ALTO_MEMBERS_ONLY it lets only members through (workers/cloud/auth.ts MEMBERS_ONLY). */
-const membersOnly = (env: Env): Record<string, string> => (env.ALTO_MEMBERS_ONLY ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {});
+/**
+ * For the cloud, on a sign-in only it sees (a CLI's, an agent's refresh, an Agentbase host's owner): with ALTO_MEMBERS_ONLY
+ * it lets only members through (workers/cloud/auth.ts MEMBERS_ONLY), and with ALTO_DISCORD_GATE only those in Alto's
+ * Discord (workers/cloud/discord.ts DISCORD_GATE).
+ */
+const gateHeaders = (env: Env): Record<string, string> => ({
+  ...(env.ALTO_MEMBERS_ONLY ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {}),
+  ...(discordGateOn(env) ? { [DISCORD_GATE]: "1" } : {}),
+});
 
 /**
  * Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
@@ -830,7 +849,7 @@ async function agentbase(request: Request, env: Env): Promise<Response> {
   }
   const headers = pickHeaders(request, ["authorization", "content-type", "content-length", "offset", "prefix-digest", "complete", "restart", ...SOCKET_HEADERS]);
   // The cloud checks the host's owner is still a member where its token reaches past the host's own routes.
-  for (const [k, v] of Object.entries(membersOnly(env))) headers.set(k, v);
+  for (const [k, v] of Object.entries(gateHeaders(env))) headers.set(k, v);
   return env.CLOUD.fetch(new Request(request.url, { method: request.method, headers, body: isWrite(request) ? request.body : undefined }));
 }
 
@@ -882,7 +901,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
   // ("File paths") and Mint: the owner's accounts token, as on the token route.
   if (/^\/api\/cloud\/cli\/(relay|drive|path|mint|agents|agentbase)(\/|$)/.test(url.pathname)) {
     if (!device) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
-    const headers = new Headers({ Authorization: auth!, ...membersOnly(env) });
+    const headers = new Headers({ Authorization: auth!, ...gateHeaders(env) });
     if (dpop) headers.set("dpop", dpop);
     const type = h.get("content-type");
     if (type) headers.set("content-type", type);
@@ -896,7 +915,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
   const headers = pickHeaders(request, ["content-type", "content-length"]);
   headers.set("Authorization", auth!);
   if (dpop) headers.set("dpop", dpop);
-  for (const [k, v] of Object.entries(membersOnly(env))) headers.set(k, v);
+  for (const [k, v] of Object.entries(gateHeaders(env))) headers.set(k, v);
   return env.CLOUD.fetch(new Request(url, { method: "POST", headers, body: request.body }));
 }
 
@@ -1011,7 +1030,7 @@ async function oauth(request: Request, env: Env): Promise<Response> {
   // The cloud serves registration, tokens and revocation only with this (workers/cloud/oauth-routes.ts OAUTH_FRONT).
   headers.set(OAUTH_FRONT, "1");
   // Members only: an agent's refresh is asked again against today's list (workers/cloud/oauth-routes.ts membershipNow).
-  for (const [k, v] of Object.entries(membersOnly(env))) headers.set(k, v);
+  for (const [k, v] of Object.entries(gateHeaders(env))) headers.set(k, v);
   // Registration takes no sign-in: counted here, per address (an IPv6 /64), before it reaches the cloud's one store.
   // So does a device authorization (RFC 8628), which keeps a code for its person to approve.
   if ((url.pathname === "/oauth/register" || url.pathname === "/oauth/device_authorization") && env.REGISTER_LIMIT && !(await env.REGISTER_LIMIT.limit({ key: ipKey(ip) })).success) {
@@ -1069,7 +1088,7 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
       if (!signInReady(env)) return { session: null, setCookies: [] };
       const { session, setCookies, refused, resolvedWithoutWebSession } = await sessionOf(request, env, ctx);
       // Signed out is no refusal here: the sign-in page sends them to sign in.
-      const no = env.ALTO_MEMBERS_ONLY && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
+      const no = (env.ALTO_MEMBERS_ONLY && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null) ?? (await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request)));
       // No session, yet sign-in cookies that accounts didn't refuse: it couldn't be renewed now, not signed out.
       const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
       return { session: no ? null : dbatSession(session), setCookies, refusal: no, ...(unsure ? { unsure: true } : {}) };
@@ -1175,7 +1194,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
           auth: (r) => authRoute(r, env, ctx),
         })
       : null;
-    res = handoff ?? (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
+    // Connect Discord and its callback (discord-gate.ts), for the beta gate.
+    const discord = handoff ? null : await discordAuthRoute(request, { cloud: env.CLOUD, on: discordGateOn(env), session: () => sessionOf(request, env, ctx) });
+    res = handoff ?? discord ?? (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
   } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
     res = appAnswer(await cli(request, env));
     if (res.status === 101) return res;

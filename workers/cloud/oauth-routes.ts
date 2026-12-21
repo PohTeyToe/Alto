@@ -64,6 +64,7 @@ import {
 } from "./token";
 import { json } from "./answers";
 import { MEMBERS_ONLY } from "./auth";
+import { DISCORD_GATE, DISCORD_REQUIRED, type DiscordAccess } from "./discord";
 import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "./agent-sessions";
 import { membershipFrom, type AccountsAnswer } from "./accounts-membership";
 
@@ -81,6 +82,8 @@ interface OAuthDeps {
   log(event: string, fields: Record<string, unknown>): void;
   /** Asks accounts about a person (accounts-membership.ts); unset without the cloud's OIDC binding (wrangler dev). */
   accounts?: (user: string) => Promise<AccountsAnswer | undefined>;
+  /** Whether a person is in Alto's Discord, for the beta gate (discord.ts). */
+  discord?: (user: string) => Promise<DiscordAccess>;
 }
 
 /**
@@ -585,11 +588,19 @@ const MEMBERSHIP_FRESH_MS = 60 * 60 * 1000;
  * so this is what stops an ex-member's agent. When what's kept is over an hour old (or nothing is), accounts is asked
  * again and its answer kept: a disabled or deleted account is no member. Accounts out of reach (no key yet, a failed
  * call, an answer of the wrong shape): what's kept decides, and with nothing kept it is "unknown", which refuses this
- * refresh and keeps the grant (an outage at accounts never ends anyone's agents).
+ * refresh and keeps the grant (an outage at accounts never ends anyone's agents). While the beta gate is on (DISCORD_GATE),
+ * a member who isn't in Alto's Discord now is "not-in-discord": refused, the grant kept.
  */
-export async function membershipNow(request: Request, user: string, deps: Pick<OAuthDeps, "exports" | "accounts" | "log">): Promise<"member" | "not-member" | "unknown"> {
+export async function membershipNow(request: Request, user: string, deps: Pick<OAuthDeps, "exports" | "accounts" | "discord" | "log">): Promise<"member" | "not-member" | "unknown" | "not-in-discord"> {
   const members = request.headers.get(MEMBERS_ONLY);
-  if (members === null) return "member";
+  const now = members === null ? "member" : await keptMembership(user, members, deps);
+  // The beta gate (discord.ts), for whoever passes members-only: by their link, never "unknown" (a Discord outage keeps
+  // what was kept).
+  if (now !== "member" || request.headers.get(DISCORD_GATE) !== "1" || !deps.discord) return now;
+  return (await deps.discord(user)) === "member" ? "member" : "not-in-discord";
+}
+
+async function keptMembership(user: string, members: string, deps: Pick<OAuthDeps, "exports" | "accounts" | "log">): Promise<"member" | "not-member" | "unknown"> {
   const dir = deps.exports.Directory.getByName("all");
   if (deps.accounts) {
     const at: number | null = await dir.membershipAt(user);
@@ -668,6 +679,11 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
       await runner.stub.platformAgentRevoke(rt.grant, client, { verified: true });
       deps.log("oauth-refresh-not-member", {});
       return oauthError("invalid_grant", NOT_A_MEMBER);
+    }
+    // The beta gate: refused while they aren't in Alto's Discord, and the grant kept, so it works again once they are.
+    if (membership === "not-in-discord") {
+      deps.log("oauth-refresh-not-in-discord", {});
+      return oauthError("invalid_grant", DISCORD_REQUIRED);
     }
     if (membership === "unknown") {
       deps.log("oauth-refresh-membership-unknown", {});
