@@ -43,7 +43,7 @@ import {
   type AgentSessionView,
   type Where,
 } from "../lib/agent-sessions";
-import { errorLine, iconTile, monogramTile, switchToggle } from "../components/looks";
+import { iconTile, monogramTile, switchToggle } from "../components/looks";
 
 
 
