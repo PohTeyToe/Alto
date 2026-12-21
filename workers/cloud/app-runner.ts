@@ -65,6 +65,9 @@ function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
 const CALLER_TICKET_MS = 5 * 60_000;
 
 /** What a request runs as for env.alto's calls on the person's behalf (AppRunner #callerTicket). */
+/** A file's calls only Alto's shell makes (workers/dashboard/src/lib/shell-calls.ts), but for a CLI's Trash: the runner refuses any other caller. */
+const SHELL_ONLY_CALLS = new Set(["_delete", "_restore", "_purge", "_openweb", "_agents", "_storage"]);
+
 interface CallerTicket {
   user: string;
   role: Role;
@@ -480,6 +483,11 @@ export class AppRunner extends DurableObject<Env> {
     // A CLI (an agent on its person's device login) moves a file to Trash and back; deleting it for good is the
     // person's own act, in Alto (Simon, 2026-12-11: "deletions should go through after, say, 30 days in trash").
     if (target.call === "_purge" && call.via === "cli") return fail("shell-only", "Only Alto itself deletes a file for good. Trash keeps it 30 days, then deletes it.", 403);
+    // The shell's own calls (as shellOnlyCall lists them), held here too, not only by the shell's filter on what its
+    // frames send: Trash (and a CLI's move to Trash and back), opening to the web, agents and room.
+    if (SHELL_ONLY_CALLS.has(target.call ?? "") && !call.shell && !(call.via === "cli" && (target.call === "_delete" || target.call === "_restore"))) {
+      return fail("shell-only", "Only Alto itself makes this call. An app can't delete or restore a file, or change its web access, storage or agents.", 403);
+    }
     if (meta.deleted !== undefined && !(isOwner && trashCall)) {
       return fail("no-actor", "This file was deleted.", 404);
     }
@@ -1499,11 +1507,12 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The running build's onUpgrade(from, to), exactly once, before anything else reaches that build: "ran" is the build
+   * The running build's onUpgrade(from, to), at least once, before anything else reaches that build: "ran" is the build
    * that last ran here, kept in this supervisor's storage, and a call into the facet on a newer build runs the hook
    * first; every call that comes meanwhile waits for it. A hook that throws leaves "ran" where it was (its writes so
    * far stay: it should be safe to run again), and the next call runs it again; until it succeeds, nothing reaches
    * that build. No "ran" (a new LiveWorker, or one from before it was kept): the running build is recorded, no hook.
+   * The hook's writes are the facet's, and "ran" is this supervisor's: an eviction between the two runs the hook again.
    */
   async #upgraded(facet: FacetStub, running: Deployed): Promise<void> {
     // Another build's hook (an older facet's call that began first) finishes before this one starts.
@@ -2607,6 +2616,8 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta || !this.#isMint(meta.app) || name !== "mint") return { refused: { code: "no-service", message: "This host offers no such service." } };
     const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
     if (!held || held.exp < Date.now()) return { refused: { code: "no-caller", message: "Mint acts only for the person whose request this is." } };
+    // Mint acts on the person's whole store: an agent's grant on this file, or a session's relay, reaches none of it.
+    if (held.agent) return { refused: { code: "agent-grant", message: "Mint acts only for the person themselves, never for an agent on their file." } };
     const p = (payload ?? {}) as { op?: unknown; input?: unknown };
     try {
       return { ok: await mintCall(this.ctx.exports, held.user, p.op, p.input) };
