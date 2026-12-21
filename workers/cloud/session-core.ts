@@ -154,8 +154,11 @@ interface Meta {
    * the person turns it on. (agentsOpenOff, its first spelling, was on when absent: it is ignored, so off.)
    */
   agentsOpen?: boolean;
-  /** The channel (the `channel` event): one open file's alias, whose events alone it carries; none: every file's. */
-  channel?: string;
+  /**
+   * The channel (the `channel` event): the open files' aliases whose events alone it carries; none: every file's. A
+   * string: one alias, as it was kept before it became a list (channelOf reads both).
+   */
+  channel?: string[] | string;
   /** The grant of the host that runs the session's agent (hostGrant): its tokens are minted for it, never refreshed. */
   hostGrant?: string;
   /**
@@ -164,6 +167,11 @@ interface Meta {
    */
   startedBy?: { app: string; lw: string };
 }
+
+/** The aliases a session's channel carries (Meta.channel, either spelling); undefined: every file's. */
+const channelOf = (m: Meta | undefined): string[] | undefined => (m?.channel === undefined ? undefined : Array.isArray(m.channel) ? m.channel : [m.channel]);
+/** A channel as it is kept: one alias as a string, which a build from before lists reads too (a revert), else the list. */
+const keptChannel = (aliases: string[]): string[] | string => (aliases.length === 1 ? aliases[0]! : aliases);
 
 interface UpTool {
   name: string;
@@ -327,7 +335,7 @@ export class SessionCore {
       ...(m.ended !== undefined ? { ended: m.ended } : {}),
       // A place without files (a host's session opens connections only): agents never open any.
       agentsOpen: m.agentsOpen === true && !!this.#place.files,
-      ...(m.channel !== undefined ? { channel: m.channel } : {}),
+      ...(m.channel !== undefined ? { channel: channelOf(m) } : {}),
       ...(m.startedBy ? { startedBy: m.startedBy } : {}),
       // The call log's rows (log() reads them): the page shows the count on its closed Log row.
       logCount: (this.#sql.exec(`SELECT COUNT(*) AS n FROM calls`).one() as { n: number }).n,
@@ -425,10 +433,12 @@ export class SessionCore {
     if (!f) return false;
     this.#kv.delete(`file:${alias}`);
     this.#kv.delete(`mcpsid:${alias}`);
-    // Its channel was this file's: the session's own from now on.
-    if (m.channel === alias) {
+    // Its channel carried this file: not any more, and once it carries none, the session's own and every file's again.
+    const heard = channelOf(m);
+    if (heard?.includes(alias)) {
       const { channel: _, ...rest } = m;
-      this.#kv.put("meta", rest satisfies Meta);
+      const left = heard.filter((a) => a !== alias);
+      this.#kv.put("meta", (left.length ? { ...rest, channel: keptChannel(left) } : rest) satisfies Meta);
     }
     for (const [k, ac] of this.#readers) if (k.startsWith(`${alias}\n`)) ac.abort();
     for (const [k] of this.#kv.list({ prefix: `cursor:${alias}\n` })) this.#kv.delete(k);
@@ -508,13 +518,30 @@ export class SessionCore {
     return true;
   }
 
-  /** The channel the session's agent hears: one open file's events (its alias), or null for every file's. */
-  setChannel(user: string, alias: string | null): boolean | { error: string; message: string; status: number } {
+  /**
+   * The channel the session's agent hears: some open files' events (their aliases; one alias alone, as before it was a
+   * list), or null (or none listed) for every file's.
+   */
+  setChannel(user: string, aliases: string[] | string | null): boolean | { error: string; message: string; status: number } {
     const m = this.#live();
     if (!m || m.owner !== user) return false;
-    if (alias !== null && !this.#file(alias)) return { error: "not-open", message: "Nothing is open under that alias.", status: 404 };
+    const list = aliases === null ? [] : [...new Set(Array.isArray(aliases) ? aliases : [aliases])];
+    if (list.some((a) => typeof a !== "string" || !this.#file(a))) return { error: "not-open", message: "Nothing is open under that alias.", status: 404 };
     const { channel: _, ...rest } = m;
-    this.#kv.put("meta", (alias === null ? rest : { ...rest, channel: alias }) satisfies Meta);
+    this.#kv.put("meta", (list.length ? { ...rest, channel: keptChannel(list) } : rest) satisfies Meta);
+    return true;
+  }
+
+  /**
+   * The open file `alias` joins the channel (alto.agents.attach): its agent hears it as well as what it heard. A
+   * channel of every file's carries it already.
+   */
+  hear(user: string, alias: string): boolean | { error: string; message: string; status: number } {
+    const m = this.#live();
+    if (!m || m.owner !== user) return false;
+    if (!this.#file(alias)) return { error: "not-open", message: "Nothing is open under that alias.", status: 404 };
+    const heard = channelOf(m);
+    if (heard && !heard.includes(alias)) this.#kv.put("meta", { ...m, channel: keptChannel([...heard, alias]) } satisfies Meta);
     return true;
   }
 
@@ -1085,7 +1112,7 @@ export class SessionCore {
         const start = this.#start(p.cursor);
         const max = Math.min(100, Math.max(1, Number(p.maxEvents) || 100));
         const epoch = this.#meta()!.id;
-        const channel = this.#meta()!.channel;
+        const channel = channelOf(this.#meta()!);
         const matched = this.#after(start.from).flatMap((r) => {
           const o = occurrenceFor(name, r, epoch, channel);
           return o ? [{ r, o }] : [];
@@ -1260,7 +1287,7 @@ export class SessionCore {
       timer = setTimeout(() => send("notifications/events/heartbeat", { cursor: this.#cursor(this.#head()) }), heartbeatMs);
     };
     // The channel is read at each row: the page may pick another while the stream is open.
-    const occurrence = (r: LaneRow) => occurrenceFor(name, r, epoch, this.#meta()?.channel);
+    const occurrence = (r: LaneRow) => occurrenceFor(name, r, epoch, channelOf(this.#meta()));
     const deliver = (r: LaneRow) => {
       const o = occurrence(r);
       if (o) send("notifications/events/event", { ...o, cursor: this.#cursor(r.seq) });

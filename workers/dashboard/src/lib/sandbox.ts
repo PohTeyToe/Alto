@@ -123,6 +123,8 @@ const API_OF: Record<string, Api> = {
   "alto:agents-start": "agents",
   "alto:agents-list": "agents",
   "alto:agents-end": "agents",
+  "alto:agents-attach": "agents",
+  "alto:agents-detach": "agents",
 };
 
 /** Throws `refuse(message)` when the app's manifest has alto.apis without `api`. */
@@ -293,13 +295,17 @@ async function cloudRequest(
     }
     case "alto:agents-start":
     case "alto:agents-list":
-    case "alto:agents-end": {
+    case "alto:agents-end":
+    case "alto:agents-attach":
+    case "alto:agents-detach": {
       // alto.agents: the person's agent sessions with this frame's file open (src/lib/agent-start.ts), once they
-      // allowed the app (asked at its first call).
-      const actor = liveFile?.actor;
+      // allowed the app (asked at its first call). A frame that runs no file (alto dev's) names the one its page
+      // opened (`file`): only this app's own counts (agent-start.ts AgentsFile).
+      const named = !liveFile && typeof msg.file === "string" ? msg.file : undefined;
+      const actor = liveFile ? liveFile.actor : named;
       if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("no-file", "Agent sessions open files in the Alto cloud, and this page runs none.");
       if (!(await requestPermission(current, "agents"))) throw new CloudError("denied", `${current.name} isn't allowed to use your agent sessions. Allow it in Settings or App info.`);
-      return agentsCall(current, actor, msg);
+      return agentsCall(current, { lw: actor, ...(named ? { app: current.bundleId } : {}) }, msg);
     }
     case "alto:storage": {
       // alto.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner

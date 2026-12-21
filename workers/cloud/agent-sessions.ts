@@ -120,15 +120,15 @@ export interface LaneRow {
 /**
  * A lane row as the subscription `name` sees it, or undefined when it doesn't: "file.event" and the session's events
  * by their own name; a file's event also as <alias>.<event>, with the file's own data; "channel" as the session's
- * channel (one open file's alias, or none: every file) passes it on under the row's own name.
+ * channel (some open files' aliases, or none: every file) passes it on under the row's own name.
  */
-export function occurrenceFor(name: string, row: LaneRow, epoch: string, channel?: string): { eventId: string; name: string; timestamp: string; data: unknown; _meta?: unknown } | undefined {
-  // The channel: the person's messages and the end always, then the session's files or the one it names (`channel`).
+export function occurrenceFor(name: string, row: LaneRow, epoch: string, channel?: readonly string[]): { eventId: string; name: string; timestamp: string; data: unknown; _meta?: unknown } | undefined {
+  // The channel: the person's messages and the end always, then the session's files or the ones it names (`channel`).
   if (name === "channel") {
     if (row.name === "session.message" || row.name === "session.ended") return occurrenceFor(row.name, row, epoch);
     if (row.name !== "file.event" || row.alias === null) return undefined;
     if (channel === undefined) return occurrenceFor("file.event", row, epoch);
-    return row.alias === channel ? occurrenceFor(`${row.alias}.${row.event}`, row, epoch) : undefined;
+    return channel.includes(row.alias) ? occurrenceFor(`${row.alias}.${row.event}`, row, epoch) : undefined;
   }
   const meta = row.meta ? (JSON.parse(row.meta) as unknown) : undefined;
   const base = { eventId: `${epoch}.${row.seq}`, name, timestamp: row.at, ...(meta !== undefined ? { _meta: meta } : {}) };

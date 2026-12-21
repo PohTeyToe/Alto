@@ -10,7 +10,7 @@ import { currentConnectionPrompt, onConnectionPrompts } from "./connections-acco
 import { currentLeavePrompt, onLeavePrompts } from "./dbcr";
 import { currentConnectPrompt, onConnectPrompts } from "./dbat";
 import { currentNetworkPrompt, onNetworkPrompts } from "./network-question";
-import { currentAgentStartPrompt, onAgentStartPrompts } from "./agent-start";
+import { currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "./agent-start";
 
 /** In the order they show. */
 export const PROMPT_KINDS = [
@@ -25,6 +25,7 @@ export const PROMPT_KINDS = [
   { kind: "connect-host", current: currentConnectPrompt, on: onConnectPrompts },
   { kind: "network", current: currentNetworkPrompt, on: onNetworkPrompts },
   { kind: "agent-start", current: currentAgentStartPrompt, on: onAgentStartPrompts },
+  { kind: "agent-attach", current: currentAgentAttachPrompt, on: onAgentAttachPrompts },
 ] as const;
 
 export type PromptKind = (typeof PROMPT_KINDS)[number]["kind"];

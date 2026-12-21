@@ -2,7 +2,7 @@
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
 // agent's tools and events. Or a session whose agent runs on one of their Agentbase hosts (workers/cloud/agentbase.ts):
 // the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
-// person's messages and the channel the agent hears (the session's events, or one open file's). A host is a Mac running
+// person's messages and the channel the agent hears (the session's events, or some open files'). A host is a Mac running
 // Agentbase (harness-sdk's apps/agentbase-desktop), which GetAgentbase offers for download.
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -33,6 +33,7 @@ import {
   PROVIDER_NAMES,
   sendMessage,
   setChannel,
+  channelOf,
   type AgentbaseHostView,
   type HostSessionView,
   type SessionCall,
@@ -592,7 +593,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           <Suspense fallback={<p className={agentsEmpty}>Loading…</p>}>
             <AgentTranscript id={id} />
           </Suspense>
-          {!ended && <AgentChannel s={s} onChange={(alias) => act(() => setChannel(id, alias))} />}
+          {!ended && <AgentChannel s={s} onChange={(aliases) => act(() => setChannel(id, aliases))} />}
           {!ended && <Composer id={id} />}
         </section>
           ) : (
@@ -650,29 +651,35 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
 }
 
 /**
- * What a host session's agent hears (its channel): the session's own events and every open file's, or one open file's.
+ * What a host session's agent hears (its channel): the session's own events and every open file's, or some open files'
+ * (an app's alto.agents.attach adds its file). Picking a file adds it or takes it out; none left is every file's again.
  * The person's messages and the session's end reach it either way.
  */
-function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (alias: string | null) => void }) {
+function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases: string[] | null) => void }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const withEvents = s.files.filter((f) => f.events.length > 0);
-  const shown = s.channel ? (s.files.find((f) => f.alias === s.channel)?.name ?? s.channel) : "This session: your messages and every open file's events";
+  const heard = channelOf(s);
+  const shown = heard ? heard.map((a) => s.files.find((f) => f.alias === a)?.name ?? a).join(", ") : "This session: your messages and every open file's events";
+  const toggle = (alias: string) => {
+    const next = heard?.includes(alias) ? heard.filter((a) => a !== alias) : [...(heard ?? []), alias];
+    onChange(next.length ? next : null);
+  };
   return (
     <p className={`${agentsStatus} agents-channel`}>
       <span>Hears</span>
       <button ref={button} className={ghostButton} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {s.channel ? `Only ${shown}, and your messages` : shown}
+        {heard ? `Only ${shown}, and your messages` : shown}
         <Icon name="arrow-down-01" size={14} />
       </button>
       {open && (
         <Menu label="What the agent hears" anchor={button.current} align="start" onClose={() => setOpen(false)}>
-          <MenuItem icon={s.channel ? undefined : "tick-02"} onClick={() => (setOpen(false), onChange(null))}>
+          <MenuItem icon={heard ? undefined : "tick-02"} onClick={() => (setOpen(false), onChange(null))}>
             This session
           </MenuItem>
           {withEvents.map((f) => (
-            <MenuItem key={f.alias} icon={s.channel === f.alias ? "tick-02" : undefined} onClick={() => (setOpen(false), onChange(f.alias))}>
-              {`Only ${f.name}`}
+            <MenuItem key={f.alias} icon={heard?.includes(f.alias) ? "tick-02" : undefined} onClick={() => (setOpen(false), toggle(f.alias))}>
+              {f.name}
             </MenuItem>
           ))}
         </Menu>

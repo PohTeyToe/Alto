@@ -46,8 +46,11 @@ export interface AgentSessionView {
   agentsOpen: boolean;
   /** How many calls the session's log keeps. */
   logCount: number;
-  /** Its agent's channel: one open file's alias; none: the session's own and every file's events. */
-  channel?: string;
+  /**
+   * Its agent's channel: the open files' aliases it carries (channelOf); none: the session's own and every file's
+   * events. One alias as a string from a host whose kit is from before lists.
+   */
+  channel?: string[] | string;
   /** The file an app started it from (alto.agents.start, src/lib/agent-start.ts): its app and LiveWorker. */
   startedBy?: { app: string; lw: string };
   files: SessionFile[];
@@ -101,6 +104,9 @@ async function call<T>(where: Where, path: string, init: { method?: string; body
   return body;
 }
 
+/** The aliases a session's channel carries, or undefined for every file's. */
+export const channelOf = (s: Pick<AgentSessionView, "channel">): string[] | undefined => (s.channel === undefined ? undefined : Array.isArray(s.channel) ? s.channel : [s.channel]);
+
 /** A session view, with where it runs. */
 export type PlacedSession = AgentSessionView & { where: Where };
 
@@ -110,6 +116,9 @@ export const startSession = async (where: Where, name: string) => (await call<{ 
 export const endSession = async (where: Where, id: string) => void (await call(where, `/${id}/end`, { method: "POST", body: {} }));
 export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias: string; role?: string }) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/files`, { method: "POST", body: file })).session;
+/** alto.agents.attach (agent-start.ts): the file open in the session, as it is when it is already, and its agent hearing it. */
+export const attachInSession = async (id: string, file: { app: string; lw: string; role: "editor" }) =>
+  (await call<{ session: AgentSessionView }>(undefined, `/${id}/files`, { method: "POST", body: { ...file, hear: true } })).session;
 export const closeInSession = async (where: Where, id: string, alias: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { method: "DELETE" })).session;
 export const openConnection = async (where: Where, id: string, connection: string, alias?: string) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/connections`, { method: "POST", body: { connection, ...(alias ? { alias } : {}) } })).session;
@@ -179,8 +188,8 @@ export const startOnHost = async (input: { host: string; prompt: string; folder?
   (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { ...input, provider: "claude" } })).session;
 /** The person's words to the session's agent: session.message, which its channel carries. */
 export const sendMessage = async (id: string, text: string) => void (await call(undefined, `/${id}/messages`, { method: "POST", body: { text } }));
-/** What the session's agent's channel carries: one open file's events (its alias), or null for the session's own and every file's. */
-export const setChannel = async (id: string, channel: string | null) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { channel } })).session;
+/** What the session's agent's channel carries: open files' events (their aliases), or null for the session's own and every file's. */
+export const setChannel = async (id: string, channel: string[] | null) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { channel } })).session;
 /** The session's agent log after `after` (a row's seq); `more` when there is more to read now. */
 export const readTrace = (id: string, after: number) => call<{ rows: TraceRow[]; more: boolean }>(undefined, `/${id}/trace?after=${after}`);
 

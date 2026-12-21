@@ -7,6 +7,8 @@
 //   PATCH  /agents/<id> { name?, agentsOpen? }  renames it; "Agents can open files" (files.open), on or off
 //   POST   /agents/<id>/files { app, lw, name?, alias?, role? } | { path, alias?, role? }
 //                                           opens one of their files in it (path: its address, for the CLI)
+//                                           hear: true (alto.agents.attach): open already is fine, and its agent's
+//                                           channel carries that file too
 //   DELETE /agents/<id>/files/<alias>       closes it (a file or a connection)
 //   PATCH  /agents/<id>/files/<alias> { readOnly?, off?, refresh? }   its switches: read-only tools only, tools off; refresh reads its tools again
 //   POST   /agents/<id>/connections { connection, alias? }  opens one of their connections for agent sessions
@@ -23,7 +25,7 @@
 //   GET    /agents/<id>/trace?after=<seq>   { rows, more }: its agent's log, the chunks after `after`, to fold here
 //   POST   /agents/<id>/end                 also stops its agent on its host
 //   POST   /agents/<id>/messages { text }   the person's words to its agent: session.message, which its channel carries
-//   PATCH  /agents/<id> { channel }         what its agent's channel carries: an open file's alias, or null for every file's
+//   PATCH  /agents/<id> { channel }         what its agent's channel carries: open files' aliases (or one), or null for every file's
 // A session on a host starts with agents opening files off. Starting one, every change to one (ending it, messages,
 // files, grants) and removing a host take the person's browser session: a CLI's device login (/cli/agents), which any
 // agent on any of their machines can use, only reads them.
@@ -129,9 +131,10 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const body = (await jsonBody(request)) as { name?: unknown; agentsOpen?: unknown; channel?: unknown } | null;
     const name = cleanText(body?.name, 80);
     if (body?.channel !== undefined) {
-      if (body.channel !== null && typeof body.channel !== "string") return fail("bad-request", "channel is an open file's alias, or null.", 400);
+      const listed = Array.isArray(body.channel) && body.channel.length <= 30 && body.channel.every((a) => typeof a === "string");
+      if (body.channel !== null && typeof body.channel !== "string" && !listed) return fail("bad-request", "channel is a list of open files' aliases, or null.", 400);
       // The session object may run the build before channels for a few minutes after a deploy.
-      const r: boolean | { error: string; message: string; status: number } | undefined = await stub.setChannel(user, body.channel).catch(() => undefined);
+      const r: boolean | { error: string; message: string; status: number } | undefined = await stub.setChannel(user, body.channel as string[] | string | null).catch(() => undefined);
       if (r === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
       if (typeof r === "object") return fail(r.error, r.message, r.status);
       if (!r) return fail("no-session", "No such session, or it ended.", 404);
@@ -173,11 +176,35 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     return json({ refresh_token: formatSecret({ kind: "rt", app: SESSION_APP, id, grant: made.grant, secret: made.refresh }), url: `${origin}${sessionPath(id)}` });
   }
   if (rest === "/files" && request.method === "POST") {
-    const body = (await jsonBody(request)) as FileAsk | null;
+    const body = (await jsonBody(request)) as (FileAsk & { hear?: unknown }) | null;
     const input = await fileToOpen(body ?? {}, user, origin, exports);
     if (!input) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
+    if (body?.hear === true) return attach(input);
     const r: { file: unknown } | { error: string; message: string; status: number } = await stub.openFile(user, input);
     if ("error" in r) return fail(r.error, r.message, r.status);
+    return json({ session: await stub.view(user) });
+  }
+  /**
+   * alto.agents.attach: the file open in the session (as it is, when it is already), and its agent's channel carrying
+   * it. A session object on the build before hear (for a few minutes after a deploy) answers try-again, and a file
+   * opened for it closes again.
+   */
+  async function attach(input: NonNullable<Awaited<ReturnType<typeof fileToOpen>>>): Promise<Response> {
+    const v: { files: { kind?: string; app: string; lw: string; alias: string }[] } | null = await stub.view(user);
+    if (!v) return fail("no-session", "No such session.", 404);
+    let alias = v.files.find((f) => !f.kind && f.app === input.app && f.lw === input.lw)?.alias;
+    const opening = !alias;
+    if (!alias) {
+      const r: { file: { alias: string } } | { error: string; message: string; status: number } = await stub.openFile(user, input);
+      if ("error" in r) return fail(r.error, r.message, r.status);
+      alias = r.file.alias;
+    }
+    const heard: boolean | { error: string; message: string; status: number } | undefined = await stub.hear(user, alias).catch(() => undefined);
+    if (typeof heard !== "boolean" || !heard) {
+      if (opening) await stub.closeFile(user, alias);
+      if (heard === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
+      return heard ? fail(heard.error, heard.message, heard.status) : fail("no-session", "No such session, or it ended.", 404);
+    }
     return json({ session: await stub.view(user) });
   }
   if (rest === "/connections" && request.method === "POST") {

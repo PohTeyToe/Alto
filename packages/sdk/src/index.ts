@@ -1275,6 +1275,7 @@ const liveWorkers = {
     if (launchLink && launchLink.actor === id) return (await liveWorkers.launched())!;
     const a = new LiveWorker(id);
     await a.info();
+    opened.add(id);
     return a;
   },
   /** The LiveWorkers the user owns or holds a role in, on every host. */
@@ -1793,6 +1794,14 @@ export interface AgentSession {
   startedHere: boolean;
 }
 
+/** The LiveWorkers this page opened (liveWorkers.open): alto.agents names the one, in a frame that runs no file. */
+const opened = new Set<string>();
+/**
+ * The file an alto.agents call is for, as the page names it: the one LiveWorker it opened. The shell takes it only in
+ * a frame that runs no file (alto dev's), and only when it is this app's; a frame on a file always means that file.
+ */
+const pageFile = (): { file?: string } => (opened.size === 1 ? { file: [...opened][0]! } : {});
+
 const agents = {
   /**
    * Starts an agent session with this file open in it (as editor at most), its agent hearing this file's MCP events,
@@ -1801,18 +1810,33 @@ const agents = {
    * when they cancel. The app's agent hears it through the file's own MCP events, and answers through its tools (alto.mcp).
    */
   async start(opts: { name?: string; brief?: string } = {}): Promise<AgentSession | null> {
-    return (await ask<{ session: AgentSession | null }>("alto:agents-start", { ...(opts.name !== undefined ? { name: opts.name } : {}), ...(opts.brief !== undefined ? { brief: opts.brief } : {}) }, PERSON_MS)).session;
+    return (await ask<{ session: AgentSession | null }>("alto:agents-start", { ...pageFile(), ...(opts.name !== undefined ? { name: opts.name } : {}), ...(opts.brief !== undefined ? { brief: opts.brief } : {}) }, PERSON_MS)).session;
+  },
+  /**
+   * Opens this file in one of the person's live sessions (as editor at most), and its agent hears this file's MCP
+   * events as well as what it heard. A session that has this file open already (list()) joins at once. Any other only
+   * through Alto's picker, where the person picks one of their live sessions (`id` picked first); the app never sees
+   * the others. Resolves to the session, or null when they cancel. Rejects with CloudError "no-session" for an id that
+   * isn't one of their live sessions.
+   */
+  async attach(id?: string): Promise<AgentSession | null> {
+    return (await ask<{ session: AgentSession | null }>("alto:agents-attach", { ...pageFile(), ...(id !== undefined ? { session: id } : {}) }, PERSON_MS)).session;
   },
   /** The person's live sessions that have this file open, newest first. */
   async list(): Promise<AgentSession[]> {
-    return (await ask<{ sessions: AgentSession[] }>("alto:agents-list", {}, PERSON_MS)).sessions;
+    return (await ask<{ sessions: AgentSession[] }>("alto:agents-list", pageFile(), PERSON_MS)).sessions;
+  },
+  /** Closes this file in that session, nothing else: its agent no longer reads or hears it. One without it: nothing. */
+  async detach(id: string): Promise<void> {
+    await ask("alto:agents-detach", { ...pageFile(), session: id }, PERSON_MS);
   },
   /**
    * Ends a session this app started from this file, and Alto deletes it (its agent stops, and its log goes). Rejects
    * with CloudError "forbidden" for any other session.
    */
   async end(id: string): Promise<void> {
-    await ask("alto:agents-end", { id }, PERSON_MS);
+    // Not `id`: that names the request its reply answers.
+    await ask("alto:agents-end", { ...pageFile(), session: id }, PERSON_MS);
   },
 };
 
@@ -2217,7 +2241,7 @@ export const alto = {
   connections,
   /** GitHub through Alto, as the person: the "github" connection's fetch, and permission. */
   github,
-  /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, list, end. */
+  /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, attach, list, detach, end. */
   agents,
 };
 

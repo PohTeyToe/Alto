@@ -98,8 +98,11 @@ export class AgentSession extends DurableObject<Env> {
   message(user: string, text: string) {
     return this.#core.message(user, text);
   }
-  setChannel(user: string, alias: string | null) {
-    return this.#core.setChannel(user, alias);
+  setChannel(user: string, aliases: string[] | string | null) {
+    return this.#core.setChannel(user, aliases);
+  }
+  hear(user: string, alias: string) {
+    return this.#core.hear(user, alias);
   }
 
   // --- The Agentbase host that runs the session's agent (agentbase.ts)
