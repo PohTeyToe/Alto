@@ -224,16 +224,18 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
 
   /**
    * Archives `t`, and its session ends with it: Inbox's own is ended, one it joined is let go (detached), and one
-   * another thread still uses stays. While its agent works, only once the person says to stop it (`stop`).
+   * another thread still uses stays. Ending one whose agent works waits for the person to say stop it (`stop`); the
+   * others archive at once, since their agent goes on.
    */
   async function archive(t: Thread, stop = false) {
     try {
       const s = t.session;
       if (s) {
         const live = (await alto.agents.list()).find((x) => x.id === s.id);
-        if (live?.state === "working" && !stop) return setArchiving(t);
         const shared = state.threads.some((x) => x.id !== t.id && !x.archived && x.session?.id === s.id);
-        if (!shared && live?.startedHere) await alto.agents.end(s.id).catch(gone);
+        const ends = !shared && live?.startedHere === true;
+        if (ends && live?.state === "working" && !stop) return setArchiving(t);
+        if (ends) await alto.agents.end(s.id).catch(gone);
         else if (!shared && live) await alto.agents.detach(s.id);
       }
       if (t.id === thread?.id) setPicked(undefined);
