@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The coding agents `board agent` starts (AUI-488): Claude Code (the board plugin for that run, agent.ts), Codex (as
  * `board codex` runs it, codex-wake.ts) or Antigravity's CLI (as `board antigravity` runs it, antigravity-wake.ts). In
@@ -10,6 +10,7 @@
  * installer is a script piped to a shell), so it is named for the person to run. The last one picked on this machine
  * is the default (`coding-agent.json` in the CLI's config).
  */
+import { cmd } from "./args.ts";
 import { execFile, spawn } from "node:child_process";
 import { onPath } from "./proc.ts";
 import { AGY_INSTALL, locateAgy } from "./antigravity.ts";
@@ -106,7 +107,7 @@ export const runInstall: Installer = ([bin, ...args]) =>
 export function notInstalled(agent: CodingAgent, install: string): string {
   if (agent === "antigravity")
     return [
-      "board agent --antigravity runs Antigravity's CLI, and there is no agy on your PATH. Install it with Google's installer, then run board agent again:",
+      `${cmd("agent")} --antigravity runs Antigravity's CLI, and there is no agy on your PATH. Install it with Google's installer, then run ${cmd("agent")} again:`,
       `  ${AGY_INSTALL}`,
       "Other ways: https://antigravity.google/docs/getting-started. An agy somewhere else: BOARD_ANTIGRAVITY=<path> board agent --antigravity",
     ].join("\n");

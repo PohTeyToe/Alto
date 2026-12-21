@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -34,7 +34,7 @@ import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { Usage } from "./args.ts";
+import { Usage, cmd } from "./args.ts";
 import { SignedOut, auth, isLoopback, signInAt } from "./auth.ts";
 import { NONE } from "./boards.ts";
 import { CHANNEL_PLUGIN_ID, channelAfter, channelAllowlisted, channelInstalled, channelPreflight, readStatus } from "./channel-check.ts";
@@ -45,7 +45,7 @@ import { goodbyeLaunch } from "./presence.ts";
 import { reinstallCommand } from "./update.ts";
 import { shellLine } from "./shell.ts";
 import { stoppedBy } from "./wake.ts";
-import { alto, edition } from "./edition.ts";
+import { alto } from "./edition.ts";
 
 /** The `board agent` subcommands that are the CLI's own; any other first argument launches a coding agent. */
 export const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign", "name"];
@@ -190,7 +190,7 @@ async function readiness(): Promise<Readiness> {
 function missingLine(ready: Readiness): string {
   if (ready.none) return NONE;
   const [host] = ready.signedOut;
-  return ready.signedOut.length === 1 ? new SignedOut(host).message : `Not signed in to ${ready.signedOut.join(", ")}. Run: ${edition.cli} login`;
+  return ready.signedOut.length === 1 ? new SignedOut(host).message : `Not signed in to ${ready.signedOut.join(", ")}. Run: ${cmd("login")}`;
 }
 
 /** The URL in the form's answer: the URL, or the dialog's whole Run line (`board attach <url> && board agent`) pasted. */
@@ -259,7 +259,7 @@ class Form {
  */
 async function pick(form: Form, env: NodeJS.ProcessEnv, codexApp: string | undefined): Promise<CodingAgent | undefined> {
   const found = await detect(env, codexApp);
-  const p = await form.open("board agent");
+  const p = await form.open(cmd("agent"));
   const choice = await p.select<CodingAgent>({
     message: PICK_QUESTION,
     // A missing one's install is offered once it is picked (offerInstall).
@@ -298,12 +298,12 @@ async function offerInstall(agent: CodingAgent, form: Form, how: { tty: boolean;
   p.log.step(`Running ${command}`, { output: form.streams.output });
   const code = await how.install(INSTALL[agent]);
   if (code) {
-    form.cancel(`${command} didn't finish (exit ${code}). ${code === 127 ? "There's no npm on your PATH: install Node.js, which comes with it," : "See what npm said above,"} then run board agent again.`);
+    form.cancel(`${command} didn't finish (exit ${code}). ${code === 127 ? "There's no npm on your PATH: install Node.js, which comes with it," : "See what npm said above,"} then run ${cmd("agent")} again.`);
     return code;
   }
   const where = locate(agent, how.env, how.codexApp);
   if (!where) {
-    form.cancel(`${name} is installed, but there's no ${agent} on your PATH: add npm's global bin folder to it (npm prefix -g, then its bin), then run board agent again.`);
+    form.cancel(`${name} is installed, but there's no ${agent} on your PATH: add npm's global bin folder to it (npm prefix -g, then its bin), then run ${cmd("agent")} again.`);
     return 1;
   }
   const version = await versionOf(where.bin, how.env);
@@ -398,16 +398,16 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
   }
   const own = agentArgs(rest);
   if (Number(own.claude) + Number(own.codex) + Number(own.antigravity) > 1) {
-    io.err("board agent: one of --claude, --codex or --antigravity.");
+    io.err(`${cmd("agent")}: one of --claude, --codex or --antigravity.`);
     return 2;
   }
   // --channels is Claude Code's: it names Claude Code.
   if (own.codex && own.channels) {
-    io.err("board agent --channels is Claude Code's (its Board channel); Codex hears the board through board codex. Leave out --channels or --codex.");
+    io.err(`${cmd("agent")} --channels is Claude Code's (its Board channel); Codex hears the board through ${cmd("codex")}. Leave out --channels or --codex.`);
     return 2;
   }
   if (own.antigravity && own.channels) {
-    io.err("board agent --channels is Claude Code's (its Board channel); Antigravity hears the board through board antigravity listen. Leave out --channels or --antigravity.");
+    io.err(`${cmd("agent")} --channels is Claude Code's (its Board channel); Antigravity hears the board through ${cmd("antigravity listen")}. Leave out --channels or --antigravity.`);
     return 2;
   }
   const tty = options.tty ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
@@ -430,17 +430,17 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
   const route = own.channels && agent === "claude" ? channelRoute(env, options.managedDir) : undefined;
   const launch = claudeCommand(rest, { pluginDir, monitorDir, channelDir, env, ...(route && { route }) });
   if (agent === "claude") {
-    if (!existsSync(join(pluginDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board plugin isn't in ${pluginDir}. Install the CLI again: ${reinstallCommand()}`);
-    if (!alto() && !existsSync(join(monitorDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board-monitor plugin isn't in ${monitorDir}. Install the CLI again: ${reinstallCommand()}`);
+    if (!existsSync(join(pluginDir, ".claude-plugin", "plugin.json"))) return fail(1, `${cmd("agent")}: the board plugin isn't in ${pluginDir}. Install the CLI again: ${reinstallCommand()}`);
+    if (!alto() && !existsSync(join(monitorDir, ".claude-plugin", "plugin.json"))) return fail(1, `${cmd("agent")}: the board-monitor plugin isn't in ${monitorDir}. Install the CLI again: ${reinstallCommand()}`);
     if (launch.channels && route === "development") {
       // Claude Code ignores the development channel flag with -p: the session would hear nothing, monitor off.
       if (launch.args.some((a) => a === "-p" || a === "--print"))
-        return fail(2, "board agent --channels needs an interactive session: Claude Code ignores development channels with -p. Leave out --channels (the plugin's monitor) or -p.");
-      if (!existsSync(join(channelDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board-channel plugin isn't in ${channelDir}. Install the CLI again: ${reinstallCommand()}`);
+        return fail(2, `${cmd("agent")} --channels needs an interactive session: Claude Code ignores development channels with -p. Leave out --channels (the plugin's monitor) or -p.`);
+      if (!existsSync(join(channelDir, ".claude-plugin", "plugin.json"))) return fail(1, `${cmd("agent")}: the board-channel plugin isn't in ${channelDir}. Install the CLI again: ${reinstallCommand()}`);
       // Allowlisted here but not installed: the development channel, and what would take the dialog away.
       if (channelAllowlisted(options.managedDir))
         io.err(
-          `board agent --channels: this machine's managed settings allowlist ${CHANNEL_PLUGIN_ID}, but Claude Code doesn't have it installed, so it's the development channel (a confirmation at the start). To use the allowlist: claude plugin marketplace add assistant-ui/board; claude plugin install ${CHANNEL_PLUGIN_ID} && claude plugin disable ${CHANNEL_PLUGIN_ID} (board agent turns it on for its own runs only).`,
+          `${cmd("agent")} --channels: this machine's managed settings allowlist ${CHANNEL_PLUGIN_ID}, but Claude Code doesn't have it installed, so it's the development channel (a confirmation at the start). To use the allowlist: claude plugin marketplace add assistant-ui/board; claude plugin install ${CHANNEL_PLUGIN_ID} && claude plugin disable ${CHANNEL_PLUGIN_ID} (${cmd("agent")} turns it on for its own runs only).`,
         );
     }
   }
@@ -517,7 +517,7 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
     };
     child.on("error", (error: NodeJS.ErrnoException) => {
       const missing = error.code === "ENOENT";
-      io.err(missing && launch.bin === "claude" ? NO_CLAUDE : `board agent: ${launch.bin} didn't start${env.BOARD_CLAUDE ? " (BOARD_CLAUDE)" : ""}: ${error.message}`);
+      io.err(missing && launch.bin === "claude" ? NO_CLAUDE : `${cmd("agent")}: ${launch.bin} didn't start${env.BOARD_CLAUDE ? " (BOARD_CLAUDE)" : ""}: ${error.message}`);
       done(missing ? 127 : 1);
     });
     child.on("exit", (code, signal) => done(code ?? 128 + (signal ? (constants.signals[signal] ?? 0) : 0)));

@@ -1,8 +1,8 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
-import { Usage } from "./args.ts";
+import { Usage, cmd } from "./args.ts";
 import { when } from "./when.ts";
 import { DANGLING_MS, isOffline, type Agent, type BosunCondition, type BosunState, type DocumentResponse, type BoardEvent, type By, type LogEntry, type Message, type MessageMode, type Run, type Step, type Task, type TaskRow } from "./protocol.ts";
 
@@ -128,16 +128,16 @@ export const NEXT: Record<string, string> = {
   capability_off: "This board doesn't have that. board capabilities lists what it has.",
   pending_approval: "This board's owner hasn't let you in yet: they open the board once in Alto, then share it with you from Alto's Share sheet.",
   step_state: "Look at the step's state: board show KEY",
-  phase: "Look at what is still open: board show KEY",
+  phase: `Look at what is still open: ${cmd("show KEY")}`,
   forbidden: "The reason above says who may do it, or what to do instead.",
   renamed: "Use the new name from the message.",
-  no_file: "board thread <KEY> lists a conversation's files with their ids (--board <PREFIX> for another board).",
-  not_found: "Check the key or step number: board tasks, board show KEY",
+  no_file: `${cmd("thread <KEY>")} lists a conversation's files with their ids (--board <PREFIX> for another board).`,
+  not_found: `Check the key or step number: ${cmd("tasks")}, ${cmd("show KEY")}`,
   "not-member": "You are not on this board. Ask its owner for a share link and join in the app; then run the command again.",
   "no-actor": "No board is at that URL. Copy it again from the board's \"Connect an agent\" dialog.",
   "not-started": "The board has never been opened. Open it once in the app, then run the command again.",
-  "signed-out": "Sign in: board login",
-  "bad-token": "Sign in again: board login",
+  "signed-out": `Sign in: ${cmd("login")}`,
+  "bad-token": `Sign in again: ${cmd("login")}`,
 };
 
 /**

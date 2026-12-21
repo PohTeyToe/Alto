@@ -1,8 +1,8 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, type Args } from "./args.ts";
+import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, type Args, cmd } from "./args.ts";
 import { textFromStdin } from "./stdin-text.ts";
 import { SignedOut, auth, bearer, hostOf, isLoopback, saveToken, signIn, signIns, signInAt, userName } from "./auth.ts";
 import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, sameBoardUrl, severalAttached, type Attached } from "./boards.ts";
@@ -540,7 +540,7 @@ function checkFlags(command: string, given: Args): void {
 }
 
 const need = (value: string | undefined, what: string): string => {
-  if (!value) throw new Usage(`Missing ${what}. See: ${edition.cli} help`);
+  if (!value) throw new Usage(`Missing ${what}. See: ${cmd("help")}`);
   return value;
 };
 
@@ -629,7 +629,7 @@ async function attach(io: Out, args: Args, human = true, closing = true): Promis
   if (!doc.board) {
     const name = flag(args, "name");
     const prefix = flag(args, "prefix")?.toUpperCase();
-    if (!name || !prefix) throw new Usage(`This board is new: it needs a name and a task prefix (2–10 capitals, like TEAM; its tasks are TEAM-1, TEAM-2, …).\nRun: ${edition.cli} attach ${given} --name '<name>' --prefix <PREFIX>`);
+    if (!name || !prefix) throw new Usage(`This board is new: it needs a name and a task prefix (2–10 capitals, like TEAM; its tasks are TEAM-1, TEAM-2, …).\nRun: ${cmd(`attach ${given}`)} --name '<name>' --prefix <PREFIX>`);
     const template = flag(args, "routing-template") ?? "personal";
     const routing = ROUTING_TEMPLATES[template];
     if (!routing) throw new Usage(`No routing template "${template}". Templates: ${Object.keys(ROUTING_TEMPLATES).join(", ")}.`);
@@ -1446,7 +1446,7 @@ function stale(io: Out, args: Args, message: string, doc: SessionDoc | undefined
 }
 
 const notAttached = (): never => {
-  throw new Usage(`No Inbox of yours is attached here. Run: ${edition.cli} inbox attach <url>   (your Inbox's URL, from the Board page)`);
+  throw new Usage(`No Inbox of yours is attached here. Run: ${cmd("inbox attach <url>")}   (your Inbox's URL, from the Board page)`);
 };
 
 /** The entry of the person's own Inbox with this id, if one is attached and has it (any other id: a board's message). */
@@ -2090,14 +2090,14 @@ async function connecting(io: Out, args: Args, human: boolean, fromSkill: boolea
   }
   const session = envSession();
   if (!session) {
-    if (!attached().length) throw new Usage(`No board is attached here. Run: ${edition.cli} connect <url>, with the URL from the board's "Connect an agent" dialog.`);
+    if (!attached().length) throw new Usage(`No board is attached here. Run: ${cmd("connect <url>")}, with the URL from the board's "Connect an agent" dialog.`);
     io.out(`This shell isn't a coding agent's session, so there is nothing to connect here. Paste this into your agent (Claude Code, Codex, any agent with a shell):\n  ${connectPrompt(raw)}`);
     return 0;
   }
   const state = sessionState(session);
   const agent = state?.agent ?? session;
   let boardsHere = attached({ agent, session });
-  if (!boardsHere.length) throw new Usage(`No board is attached here. Run: ${edition.cli} connect <url>, with the URL from the board's "Connect an agent" dialog.`);
+  if (!boardsHere.length) throw new Usage(`No board is attached here. Run: ${cmd("connect <url>")}, with the URL from the board's "Connect an agent" dialog.`);
   // A board whose host wants a sign-in: signed in with someone at the terminal, else named, and the others go on.
   const reads = await Promise.all(boardsHere.map((b) => b.client.document().then(() => undefined, (error: unknown) => error)));
   const out: string[] = [];
@@ -2220,7 +2220,7 @@ async function agentCommand(io: Out, args: Args): Promise<void> {
     io.out(has(args, "json") ? JSON.stringify({ ok: true }) : "ok");
     return;
   }
-  throw new Usage(`Unknown: ${edition.cli} agent ${sub}. See: ${edition.cli} help`);
+  throw new Usage(`Unknown: ${cmd(`agent ${sub}`)}. See: ${cmd("help")}`);
 }
 
 /**
@@ -2291,7 +2291,7 @@ async function routing(io: Out, args: Args): Promise<void> {
     await board.client.command("board.update", { routing: text });
     return io.out(`${board.prefix}'s routing rule is set.`);
   }
-  throw new Usage(`Unknown: ${edition.cli} routing ${sub}. See: ${edition.cli} help`);
+  throw new Usage(`Unknown: ${cmd(`routing ${sub}`)}. See: ${cmd("help")}`);
 }
 
 /** What a board's own command asks of this machine (remote.ts): a task it filed, into your session here (board add). */
@@ -2867,7 +2867,7 @@ async function onBoardOrUnknown(command: string, argv: string[], args: Args, io:
     if (again !== undefined) return again;
   }
   const meant = DID_YOU_MEAN[command];
-  throw new Usage(`Unknown command "${command}".${meant ? ` Did you mean: ${meant}?` : ""} See: ${edition.cli} help${attached().length ? "" : `. No board is attached here to run it: ${edition.cli} attach <url>`}`);
+  throw new Usage(`Unknown command "${command}".${meant ? ` Did you mean: ${meant}?` : ""} See: ${cmd("help")}${attached().length ? "" : `. No board is attached here to run it: ${cmd("attach <url>")}`}`);
 }
 
 /** `board install codex`: the board plugin in Codex with its hooks trusted (codex.ts); `board install antigravity` (antigravity.ts). */

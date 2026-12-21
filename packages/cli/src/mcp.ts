@@ -1,8 +1,9 @@
-// A copy of assistant-ui/board packages/cli/src/mcp.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/mcp.ts at 90dd277f126ef4b57c05ff0d6799662cfa0c315a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board mcp`: a stdio MCP server with the board's events for harnesses that can't follow a stream. Two read tools,
  * `events` and `tasks`; no write tools (writes go through the CLI).
  */
+import { cmd } from "./args.ts";
 import { createInterface } from "node:readline";
 import { attached, type Attached } from "./boards.ts";
 import type { Identity } from "./client.ts";
@@ -67,7 +68,7 @@ export async function callTool(name: string, args: Record<string, any>, boards?:
     inbox = identity.agent ? inboxClient(identity) : undefined;
   }
   const chosen = pick(boards, args.board);
-  if (!chosen.length) return boards.length ? `No attached board has the prefix ${String(args.board)}.` : "No board is attached. In a shell: board attach <url>";
+  if (!chosen.length) return boards.length ? `No attached board has the prefix ${String(args.board)}.` : `No board is attached. In a shell: ${cmd("attach <url>")}`;
   if (name === "events") {
     if (chosen.every((b) => !b.client.identity.agent)) throw new Error(NO_AGENT);
     const since = typeof args.since === "number" ? args.since : undefined;
