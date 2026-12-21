@@ -11,8 +11,9 @@
 //    own login as for a tab, so the sign-in's flow cookie (its PKCE verifier and nonce) is in the app's jar, and writes
 //    the hand-off down with the hash of a secret it keeps in an HttpOnly cookie of the app's. The app then shows
 //    /api/auth/handoff: paste the code Safari shows; Open Safari again, the link printed, Sign in here instead, Cancel.
-// 2. Safari (/open) says to continue only if its person just tapped Sign in in the Alto app; Continue (this page's
-//    own POST) sets a cookie naming the hand-off in Safari's jar, and Safari goes to accounts, where its session
+// 2. Safari (/open) says to continue only if its person just tapped Sign in in the Alto app (a page that reads no
+//    record: Safari may load it before the app's /start lands); Continue (this page's own POST, which looks the
+//    hand-off up) sets a cookie naming it in Safari's jar, and Safari goes to accounts, where its session
 //    (Google's included) signs in with a tap or none.
 // 3. accounts' answer comes back to Safari's /api/auth/callback; carrying that cookie, it is kept with the hand-off
 //    instead of signing Safari in, with a long one-time code (125 bits), which Safari shows with Copy and "never
@@ -244,19 +245,11 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
 
   if (url.pathname === `${HANDOFF}/open`) {
     const id = url.searchParams.get("h");
-    // Safari can open before the app's /start lands (one tap sends both): it waits a moment for it.
-    let h = await started(deps.store, id);
-    for (let i = 0; !h && id && NAME.test(id) && i < 12; i++) {
-      await new Promise((r) => setTimeout(r, 250));
-      h = await started(deps.store, id);
-    }
-    if (!h || h.done) {
-      await log("open-ended", id, { found: !!h });
-      return ended();
-    }
+    if (!id || !NAME.test(id)) return ended();
+    // The warning reads no record: it needs only the name, and Safari may load it before the app's /start lands.
     if (method === "GET") {
       await log("open", id);
-      return askContinue(id!);
+      return askContinue(id);
     }
     if (method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
     // Only this page's own form continues: another site can't post it for the person.
@@ -264,8 +257,13 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
       await log("continue-cross-origin", id);
       return Response.json({ error: "cross_origin" }, { status: 403 });
     }
+    const h = await started(deps.store, id);
+    if (!h || h.done) {
+      await log("continue-ended", id, { found: !!h });
+      return ended();
+    }
     await log("continue", id);
-    return noStore(new Response(null, { status: 303, headers: { Location: h.authorize } }), setCookie(request, "ok", id!, COOKIE_SECONDS));
+    return noStore(new Response(null, { status: 303, headers: { Location: h.authorize } }), setCookie(request, "ok", id, COOKIE_SECONDS));
   }
 
   if (url.pathname === CALLBACK && method === "GET") {
