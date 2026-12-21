@@ -11,12 +11,11 @@ export type Community = { name: string; about: string; welcome: string; at: numb
 export type Category = { id: string; name: string; pos: number };
 
 /**
- * A channel: `text` holds messages, `forum` holds posts. `category` is null for one above every category. `adminsOnly`:
+ * A channel of messages. `category` is null for one above every category. `adminsOnly`:
  * only the owner and admins post in it. `last`: its newest message, for unread (its `n` against the reader's marker).
  */
 export type Channel = {
   id: string;
-  kind: "text" | "forum";
   name: string;
   topic: string;
   category: string | null;

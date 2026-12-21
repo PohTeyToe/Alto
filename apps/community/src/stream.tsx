@@ -147,7 +147,7 @@ export function StreamView({ channel, stream, older, read, me, members, canPost,
         <div className="stream-column">
           {more && <div ref={top} className="stream-more" aria-hidden />}
           {!more && stream && <ChannelStart channel={channel} />}
-          {stream && !messages.length && !waiting.length && <p className="quiet stream-empty">{channel.kind === "forum" ? "No posts yet." : "No messages yet. Say hello."}</p>}
+          {stream && !messages.length && !waiting.length && <p className="quiet stream-empty">No messages yet. Say hello.</p>}
           <ol className="messages" aria-label={`Messages in #${channel.name}`}>
             {messages.map((m) => {
               const run = previous && !m.replyTo && m.authorKind === "person" && previous.authorKind === m.authorKind && previous.author === m.author && m.at - previous.at < RUN_MS && newAt !== m.id;

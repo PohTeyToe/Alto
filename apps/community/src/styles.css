@@ -55,7 +55,7 @@ span.community-name {
   font-weight: 400;
 }
 
-/* The sidebar's rows: unread in ink and 500, the rest in second ink; a forum says so after its name. */
+/* The sidebar's rows: unread in ink and 500, the rest in second ink. */
 .channel-row + .channel-row {
   margin-top: 2px;
 }
@@ -71,10 +71,6 @@ span.community-name {
 }
 .channel-row[data-unread] .channel-name {
   font-weight: 500;
-}
-.channel-kind {
-  color: var(--ink-3);
-  font-size: 12px;
 }
 /* Where a dragged channel goes: above the row it is over. */
 .channel-row[data-over] {

@@ -74,6 +74,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
   open ends, however it ends (Inbox's backend unbinds that session's threads there); the page's checks are the fallback.
   `end` answers "no-session" for a session not among the viewer's (ended, or someone else's): take that as ended.
   "forbidden" is one of theirs the app didn't start, still live: never take it as ended.
+- A new file's first contents (seeded channels, a welcome) and its tables hold only what the shipped commands can use:
+  no table, column or kind of thing for a part not built yet, and no seeded text that points to one. The part adds them.
 - A change that removes a field's last reader removes the field and every writer of it too (old stored data may keep
   it, unread).
 - `"mcpListing": "mcp.json"` in the manifest lets App info show the MCP tools and events of an app with no file yet.

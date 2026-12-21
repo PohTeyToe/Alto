@@ -39,7 +39,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   }
   if (command.method === "channelNew") {
     const [id, name, category] = command.params;
-    if (!draft.channels.some((c) => c.id === id)) draft.channels.push({ id, kind: "text", name: channelName(name), topic: "", category, pos: draft.channels.filter((c) => c.category === category).length, adminsOnly: false, at: Date.now() });
+    if (!draft.channels.some((c) => c.id === id)) draft.channels.push({ id, name: channelName(name), topic: "", category, pos: draft.channels.filter((c) => c.category === category).length, adminsOnly: false, at: Date.now() });
   }
   if (command.method === "channelEdit") {
     const [id, changes] = command.params;
@@ -168,7 +168,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
 
   const unread = (c: Channel) => !!c.last && c.id !== channel?.id && c.last.author !== me && c.last.n > (marks[c.id] ?? 0);
   const alone = state.members.filter((m) => m.role).length <= 1;
-  const cannotPost = !canEdit ? undefined : channel?.kind === "forum" ? `#${channel.name} is a forum: posts come here.` : channel?.adminsOnly && !isAdmin ? `Only the owner and admins post in #${channel.name}.` : undefined;
+  const cannotPost = !canEdit ? undefined : channel?.adminsOnly && !isAdmin ? `Only the owner and admins post in #${channel.name}.` : undefined;
 
   return (
     <>
@@ -449,7 +449,6 @@ function ChannelList({ categories, inCategory, open, unread, isAdmin, me, rank, 
             #
           </span>
           {c.name}
-          {c.kind === "forum" && <span className="channel-kind">forum</span>}
         </span>
       </SidebarItem>
     </div>
