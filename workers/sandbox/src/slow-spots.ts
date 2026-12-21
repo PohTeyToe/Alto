@@ -6,9 +6,10 @@
  * most, 20 groups at a time and 120 an hour. Times, element shapes (tag and data-slot or role, never text) and script
  * URLs without queries only, and the device and page state as fixed words (`device`: cores, memory, browser engine and
  * form, power, and whether the frame came as the page was hidden or shown). A frame that overlaps a time the page was
- * away (hidden, frozen, in the back-forward cache) or runs past 30 s isn't one: its clock ran while nothing was drawn.
- * The same goes for the interactions INP is taken from. INP also says when its interaction began (`times`) and how
- * its time split (`phases`): waiting for the page to take the input, its handlers, and waiting for the next paint.
+ * away (hidden, frozen, in the back-forward cache, or held by a native dialog) or runs past 30 s isn't one: its clock
+ * ran while nothing was drawn. The same goes for the interactions INP is taken from. INP also says when its
+ * interaction began (`times`) and how its time split (`phases`): waiting for the page to take the input, its handlers,
+ * and waiting for the next paint.
  * A long frame after a tap or a key also names the element pressed (`target`, as INP's), and every long frame says how
  * its time split (`split`: its tasks before rendering, the rendering's animation-frame and observer callbacks, the
  * browser's style, layout and paint, and of all that the scripts' time) and how many frames (iframes) the page held
@@ -76,8 +77,9 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   // of a background tab. Frames (loaf, longtask) and INP's interaction are checked against it, by their own start; LCP
   // and CLS aren't: their time isn't a frame's.
   let shownAt = -Infinity;
-  // The spans the page was away (hidden, frozen or in the back-forward cache), the last few: a frame that overlaps one
-  // ran its clock while nothing was drawn (a hidden tab's throttling, a laptop asleep), so it isn't a slow frame.
+  // The spans the page was away (hidden, frozen, in the back-forward cache, or held by a native dialog), the last few: a
+  // frame that overlaps one ran its clock while nothing was drawn (a hidden tab's throttling, a laptop asleep, a person
+  // reading a dialog), so it isn't a slow frame.
   const away: [number, number][] = [];
   let awayFrom: number | undefined = document.visibilityState === "hidden" ? 0 : undefined;
   const leave = () => void (awayFrom ??= performance.now());
@@ -89,6 +91,21 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
     if (away.length > 20) away.shift();
     awayFrom = undefined;
   };
+  // A native dialog (alert, confirm, prompt) holds the page's thread while it's open: the frame that opened it timed the
+  // person reading it, not slow code (PF-803: ending an agent session's confirm, 1.1 s in one click). It is away too.
+  for (const name of ["alert", "confirm", "prompt"] as const) {
+    const native = window[name] as (...args: unknown[]) => unknown;
+    if (typeof native !== "function") continue;
+    (window as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => {
+      const from = performance.now();
+      try {
+        return native.apply(window, args);
+      } finally {
+        away.push([from, performance.now()]);
+        if (away.length > 20) away.shift();
+      }
+    };
+  }
   const wasAway = (start: number, end: number) => (awayFrom !== undefined && end >= awayFrom) || away.some(([from, to]) => start <= to && end >= from);
   addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? leave() : back()), { capture: true });
   for (const [ev, on] of [["freeze", leave], ["pagehide", leave], ["resume", back], ["pageshow", back]] as const) addEventListener(ev, on, { capture: true });
