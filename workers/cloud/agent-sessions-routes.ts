@@ -195,7 +195,11 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     let alias = v.files.find((f) => !f.kind && f.app === input.app && f.lw === input.lw)?.alias;
     const opening = !alias;
     if (!alias) {
-      const r: { file: { alias: string } } | { error: string; message: string; status: number } = await stub.openFile(user, input);
+      // Another file under the same name (a second Inbox) takes the next free alias, as an agent's files.open does.
+      const taken = new Set(v.files.map((f) => f.alias));
+      let free = input.alias;
+      for (let n = 2; taken.has(free) && n < 100; n++) free = `${input.alias.slice(0, 28)}-${n}`;
+      const r: { file: { alias: string } } | { error: string; message: string; status: number } = await stub.openFile(user, { ...input, alias: free });
       if ("error" in r) return fail(r.error, r.message, r.status);
       alias = r.file.alias;
     }
