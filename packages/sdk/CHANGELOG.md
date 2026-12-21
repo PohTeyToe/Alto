@@ -8,6 +8,11 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.3 (unreleased)
 
+- New `alto.apis` entry `"agents"` and `alto.agents` (`start`, `list`, `end`, and the `AgentSession` type): agent
+  sessions on the person's Agentbase hosts with the app's file open, which Alto asks for once per app and again in its
+  own sheet at every start. In a LiveWorker, `env.alto.caller().session` (`{ id }`) names the session that relayed a
+  call or event stream to the file's MCP server, and `@alto-os/sdk/statewire`'s `AltoClaims.session` carries it to
+  command handlers. The build adds the entry when the app's code calls `alto.agents`.
 - New `alto.apis` entry `"file-fetch"`: in the Alto cloud, `env.alto.files.fetch(fileId, path, init)` lets a
   LiveWorker call another file of its app as the person whose request it serves (README, "One file calling another").
   The build adds the entry when a built LiveWorker calls it. `LiveWorkerInfo.features` lists `"file-fetch"` where a

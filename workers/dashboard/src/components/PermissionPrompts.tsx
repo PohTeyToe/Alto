@@ -28,7 +28,9 @@ import { useArmed } from "./useArmed";
 import { answerLeavePrompt, type LeavePrompt } from "../lib/dbcr";
 import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
 import { DEVICE_PUSH_TEXT, turnOnPush, useDevicePush } from "../lib/push";
-import { noticeLine } from "./looks";
+import { errorLine, noticeLine } from "./looks";
+import { answerAgentStartPrompt, lastPick, type AgentStartPrompt } from "../lib/agent-start";
+import { listHosts, PROVIDER_NAMES, type AgentbaseHostView } from "../lib/agent-sessions";
 
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto";
 
@@ -37,7 +39,7 @@ const promptNote = "notice text-muted-foreground m-0";
 /**
  * Alto's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",
  * "Set up AI", a file owner's questions, an app's delete of a file, an app to install, a connection, a sign-in that leaves the tab, an update
- * that wants to reach new hosts. Then the AI spend limit's notice bar. Each question for an app says under its name who
+ * that wants to reach new hosts, an agent session an app starts. Then the AI spend limit's notice bar. Each question for an app says under its name who
  * the app is by, as Alto checked it (src/lib/publisher.ts authorLine), never what the app says of itself.
  */
 export function PermissionPrompts() {
@@ -94,6 +96,10 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
     case "network": {
       const p = value as NetworkUpdatePrompt;
       return <NetworkUpdateDialog key={p.id} prompt={p} />;
+    }
+    case "agent-start": {
+      const p = value as AgentStartPrompt;
+      return <AgentStartDialog key={p.id} prompt={p} />;
     }
   }
 }
@@ -607,6 +613,128 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
           Allow
         </button>
       </div>
+    </Dialog>
+  );
+}
+
+/**
+ * "Inbox wants to start an agent": an app's alto.agents.start (src/lib/agent-start.ts). The person picks one of their
+ * online hosts and a folder there (the last ones picked come first), and sees the session's name and the agent's first
+ * words, the app's brief. Start makes the session with the app's file open in it; what goes wrong (a host gone
+ * offline) shows here, to try again. Escape or Cancel: the app's call answers null.
+ */
+function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
+  const answered = useRef(false);
+  const armed = useArmed();
+  const [hosts, setHosts] = useState<AgentbaseHostView[]>();
+  const [host, setHost] = useState<string>();
+  const [folder, setFolder] = useState(() => lastPick().folder ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    listHosts().then(
+      (all) => {
+        setHosts(all);
+        const online = all.filter((h) => h.online);
+        const last = lastPick().host;
+        setHost(online.find((h) => h.id === last)?.id ?? online[0]?.id);
+        // The folder kept was on another host: none here.
+        if (last && online[0] && !online.some((h) => h.id === last)) setFolder("");
+      },
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
+  }, []);
+  const answer: typeof answerAgentStartPrompt = (id, session) => {
+    if (answered.current) return;
+    answered.current = true;
+    answerAgentStartPrompt(id, session);
+  };
+  const online = hosts?.filter((h) => h.online) ?? [];
+  const picked = online.find((h) => h.id === host);
+  const start = () => {
+    if (!picked) return;
+    setBusy(true);
+    setError(undefined);
+    prompt.start({ host: picked.id, ...(folder.trim() ? { folder: folder.trim() } : {}) }).then(
+      (session) => answer(prompt.id, session),
+      (e: unknown) => {
+        setError(e instanceof Error ? e.message : String(e));
+        setBusy(false);
+      },
+    );
+  };
+  return (
+    <Dialog
+      onClose={() => answer(prompt.id, null)}
+      heading={`${prompt.appName} wants to start an agent`}
+      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+      description={<p>{prompt.publisher}</p>}
+    >
+      <p className={noticeLine}>
+        {PROVIDER_NAMES.claude} starts on the computer you pick, in a session named “{prompt.name}” with {prompt.appName}’s file open. {prompt.appName} sees only that session, never your files or what the agent does on your computer.
+      </p>
+      {prompt.brief && (
+        <>
+          <p className={noticeLine}>Its first words:</p>
+          <blockquote className={installAddress}>{prompt.brief}</blockquote>
+        </>
+      )}
+      {hosts && !hosts.length && <p className={noticeLine}>No computers yet. On a computer of yours, run agentbase login, then agentbase daemon.</p>}
+      {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your computers is online. Start Agentbase on one (agentbase daemon), then try again.</p>}
+      {online.length > 0 && (
+        <form
+          className="agent-start mt-4 flex flex-col gap-3 [&_label]:flex [&_label]:items-center [&_label]:gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (armed) start();
+          }}
+        >
+          <fieldset className="m-0 p-0 border-0 flex flex-col gap-1.5" disabled={busy}>
+            <legend className="mb-1.5 text-muted-foreground">Computer</legend>
+            {online.map((h) => (
+              <label key={h.id}>
+                <input type="radio" name="agent-host" checked={h.id === host} onChange={() => setHost(h.id)} /> {h.name}
+              </label>
+            ))}
+          </fieldset>
+          <input
+            type="text"
+            className="w-full box-border"
+            aria-label="Folder"
+            placeholder={`Folder (a new one in ${picked?.hello?.folders?.[0] ?? "the computer's folder"})`}
+            value={folder}
+            disabled={busy}
+            onChange={(e) => setFolder(e.target.value)}
+          />
+          {error && (
+            <p className={errorLine} role="alert">
+              {error}
+            </p>
+          )}
+          <div className={dialogActions}>
+            <button type="button" className="ghost" onClick={() => answer(prompt.id, null)}>
+              Cancel
+            </button>
+            <button type="submit" disabled={!armed || busy || !picked}>
+              Start
+            </button>
+          </div>
+        </form>
+      )}
+      {!online.length && (
+        <>
+          {error && (
+            <p className={errorLine} role="alert">
+              {error}
+            </p>
+          )}
+          <div className={dialogActions}>
+            <button type="button" className="ghost" autoFocus onClick={() => answer(prompt.id, null)}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
     </Dialog>
   );
 }

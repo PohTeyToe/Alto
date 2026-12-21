@@ -27,6 +27,7 @@ import { requestOpenWeb } from "./open-web";
 import { requestInstall } from "./app-install";
 import { openApp } from "./files";
 import { requestStorage } from "./storage";
+import { agentsCall } from "./agent-start";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
@@ -119,6 +120,9 @@ const API_OF: Record<string, Api> = {
   "alto:open-grain": "files",
   "alto:share-file": "files",
   "alto:install": "install",
+  "alto:agents-start": "agents",
+  "alto:agents-list": "agents",
+  "alto:agents-end": "agents",
 };
 
 /** Throws `refuse(message)` when the app's manifest has alto.apis without `api`. */
@@ -286,6 +290,16 @@ async function cloudRequest(
       const installed = await requestInstall(current, msg.bundle);
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: await openApp(installed.id) }));
       return { app: { name: installed.name, did: installed.bundleId } };
+    }
+    case "alto:agents-start":
+    case "alto:agents-list":
+    case "alto:agents-end": {
+      // alto.agents: the person's agent sessions with this frame's file open (src/lib/agent-start.ts), once they
+      // allowed the app (asked at its first call).
+      const actor = liveFile?.actor;
+      if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("no-file", "Agent sessions open files in the Alto cloud, and this page runs none.");
+      if (!(await requestPermission(current, "agents"))) throw new CloudError("denied", `${current.name} isn't allowed to use your agent sessions. Allow it in Settings or App info.`);
+      return agentsCall(current, actor, msg);
     }
     case "alto:storage": {
       // alto.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
@@ -1354,9 +1368,9 @@ export function launch(
         const msg = event.data as { id?: unknown; cap?: unknown; request?: unknown };
         const reply = (body: Record<string, unknown>) =>
           post({ type: "alto:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
-        // Notifications are Alto's to ask about (as the app opens, or from its notice in the avatar's menu): the frame
-        // can neither ask nor read them.
-        if (!isCapability(msg.cap) || msg.cap === "notifications") {
+        // Notifications are Alto's to ask about (as the app opens, or from its notice in the avatar's menu), and agent
+        // sessions alto.agents' to (cloudRequest): the frame can neither ask for them here nor read them.
+        if (!isCapability(msg.cap) || msg.cap === "notifications" || msg.cap === "agents") {
           reply({ error: "bad-request", message: "Unknown capability." });
           break;
         }

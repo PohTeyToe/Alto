@@ -26,4 +26,7 @@ export const SDK_REQUESTS: ReadonlySet<string> = new Set([
   "alto:dbat-broker",
   "alto:dbat-build",
   "alto:dbat-connect",
+  "alto:agents-start",
+  "alto:agents-list",
+  "alto:agents-end",
 ]);

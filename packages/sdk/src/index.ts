@@ -1776,6 +1776,46 @@ async function githubPermission(owner: string, repo: string): Promise<GithubPerm
 
 const github = { fetch: githubFetch, permission: githubPermission };
 
+// Agent sessions for the file this frame runs (alto.agents, the "agents" entry of alto.apis): the person's sessions on
+// their Agentbase hosts, as the shell answers for them. The app sees only sessions with its file open, never a host's
+// id, a folder, a token or what the agent did; Alto's own sheet picks the host, the agent and the folder.
+
+/** One of the person's agent sessions that has this frame's file open. */
+export interface AgentSession {
+  id: string;
+  /** Its name, as Agents shows it. */
+  name: string;
+  /** The computer its agent runs on and the agent, as people call them ("Mac mini", "Claude Code"); "" for neither. */
+  host: string;
+  provider: string;
+  state: "starting" | "working" | "idle" | "ended" | "error";
+  /** This app started it, from this file: the only kind it may end. */
+  startedHere: boolean;
+}
+
+const agents = {
+  /**
+   * Starts an agent session with this file open in it (as editor at most), its agent hearing this file's MCP events,
+   * and `brief` its first words. Alto asks first: once per app for "agents", then in its own sheet each time, where the
+   * person picks the computer, the agent and the folder and sees `name` and `brief`. Resolves to the session, or null
+   * when they cancel. The app's agent hears it through the file's own MCP events, and answers through its tools (alto.mcp).
+   */
+  async start(opts: { name?: string; brief?: string } = {}): Promise<AgentSession | null> {
+    return (await ask<{ session: AgentSession | null }>("alto:agents-start", { ...(opts.name !== undefined ? { name: opts.name } : {}), ...(opts.brief !== undefined ? { brief: opts.brief } : {}) }, PERSON_MS)).session;
+  },
+  /** The person's live sessions that have this file open, newest first. */
+  async list(): Promise<AgentSession[]> {
+    return (await ask<{ sessions: AgentSession[] }>("alto:agents-list", {}, PERSON_MS)).sessions;
+  },
+  /**
+   * Ends a session this app started from this file, and Alto deletes it (its agent stops, and its log goes). Rejects
+   * with CloudError "forbidden" for any other session.
+   */
+  async end(id: string): Promise<void> {
+    await ask("alto:agents-end", { id }, PERSON_MS);
+  },
+};
+
 let launchLink = launchLinkOnce();
 /** The share link's join while it runs or once it has (liveWorkers.launched). */
 let joining: Promise<LiveWorker> | undefined;
@@ -2177,6 +2217,8 @@ export const alto = {
   connections,
   /** GitHub through Alto, as the person: the "github" connection's fetch, and permission. */
   github,
+  /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, list, end. */
+  agents,
 };
 
 // alto.files's calls are what the build tools look for (files-calls.ts): this fails to compile, naming the call,
@@ -2185,5 +2227,10 @@ type FilesCall = keyof typeof alto.files;
 type ListedFilesCall = (typeof import("./files-calls.ts").FILES_CALLS)[number];
 const filesCallsListed: [Exclude<FilesCall, ListedFilesCall>, Exclude<ListedFilesCall, FilesCall>] extends [never, never] ? true : [Exclude<FilesCall, ListedFilesCall>, Exclude<ListedFilesCall, FilesCall>] = true;
 void filesCallsListed;
+// So are alto.agents's (agents-calls.ts).
+type AgentsCall = keyof typeof alto.agents;
+type ListedAgentsCall = (typeof import("./agents-calls.ts").AGENTS_CALLS)[number];
+const agentsCallsListed: [Exclude<AgentsCall, ListedAgentsCall>, Exclude<ListedAgentsCall, AgentsCall>] extends [never, never] ? true : [Exclude<AgentsCall, ListedAgentsCall>, Exclude<ListedAgentsCall, AgentsCall>] = true;
+void agentsCallsListed;
 
 export default alto;

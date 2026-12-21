@@ -30,6 +30,7 @@ import {
   listHosts,
   removeHost,
   startOnHost,
+  PROVIDER_NAMES,
   sendMessage,
   setChannel,
   type AgentbaseHostView,
@@ -101,7 +102,6 @@ const AgentTranscript = lazy(() => import("../components/AgentTranscript"));
 
 /** What the Agents page calls a session's agent state on a host. */
 const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", stopped: "Stopped", ended: "Ended", error: "Couldn't start" };
-const PROVIDER: Record<string, string> = { claude: "Claude Code" };
 /** A host session's page: its agent's transcript (with the composer), or what is open in its session. */
 const SESSION_TABS = [
   { value: "transcript", label: "Transcript" },
@@ -315,7 +315,7 @@ function HostPage({ id }: { id: string }) {
               <Link className={agentsRow} to={`/agents/${v.id}`}>
                 <span className={agentsRowName}>{v.name}</span>
                 <span className={agentsRowMeta}>
-                  {`${PROVIDER[hs.provider] ?? hs.provider}: ${AGENT_STATE[hs.state]}`} · started {when(v.at)}
+                  {`${PROVIDER_NAMES[hs.provider] ?? hs.provider}: ${AGENT_STATE[hs.state]}`} · started {when(v.at)}
                   {hs.error ? ` · ${hs.error}` : ""}
                 </span>
               </Link>
@@ -569,7 +569,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           <p className={agentsStatus}>
             <span className={onHost.session.state === "working" || onHost.session.state === "idle" ? `${agentsDot} on [&.agents-dot]:bg-[#22a06b]` : onHost.session.state === "error" ? `${agentsDotLook2} agents-dot-bad bg-destructive` : agentsDot} aria-hidden />
             <span>
-              {`${PROVIDER[onHost.session.provider] ?? onHost.session.provider} on `}
+              {`${PROVIDER_NAMES[onHost.session.provider] ?? onHost.session.provider} on `}
               <Link className="agents-host-link text-inherit" to={`/agents/hosts/${onHost.host.id}`}>
                 {onHost.host.name}
               </Link>

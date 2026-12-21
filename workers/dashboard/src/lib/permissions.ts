@@ -11,6 +11,8 @@
 // "notifications" is the shell's alone: an app's frame can neither ask for it nor read it (sandbox.ts). Alto asks
 // as an app that lists it in alto.apis opens, or from its notice in the avatar's menu, and only signed in: the
 // account holds the grant, and the cloud pushes only for the apps the person allowed (src/lib/push.ts).
+// "agents" is asked by alto.agents' first call alone (sandbox.ts), never through alto.permissions, and kept on this
+// device: each start still takes the person's pick in Alto's own sheet (src/lib/agent-start.ts).
 //
 // Some grants also go into the app's frame (frameAllowFor): the browser keys
 // those on Alto's origin, not the app's, so the frame gets them only once
@@ -27,8 +29,8 @@ import { utcDay, type SpendLimit } from "./ai-spend";
 import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
 
 import type { Capability as AppCapability } from "@alto-os/sdk";
-/** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the one Alto asks about itself. */
-export type Capability = AppCapability | "notifications";
+/** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
+export type Capability = AppCapability | "notifications" | "agents";
 import { promptQueue } from "./prompt-queue";
 /** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
 export type ProviderCapability = "github" | "atproto";
@@ -69,6 +71,13 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
     label: "Local network",
     ask: "wants to reach devices on your local network",
     detail: "It can connect to devices and servers on your network or tailnet, like a camera, a printer or a home server. Your browser asks too, the first time.",
+  },
+  // For an app that lists "agents" in alto.apis, asked at its first alto.agents call.
+  agents: {
+    label: "Agent sessions",
+    ask: "wants to start and manage agent sessions on your computers",
+    detail:
+      "It can start a coding agent on one of your computers with its file open, after you pick the computer and the folder each time, and end the sessions it started. It sees only sessions with its file open, never what else is on your computers.",
   },
   // For an app that lists "notifications" in alto.apis, asked as it opens or from its notice in the avatar's menu.
   notifications: {

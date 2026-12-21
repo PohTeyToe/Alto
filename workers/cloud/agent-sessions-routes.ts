@@ -16,7 +16,10 @@
 // and for sessions on the person's Agentbase hosts (agentbase.ts):
 //   GET    /agents/hosts                    { hosts: [view] }  their hosts, each online or not, with its sessions
 //   DELETE /agents/hosts/<id>               removes one (its daemon stops dialing)
-//   POST   /agents { host, provider?, folder?, prompt?, name? }   a new session whose agent the host starts (online only)
+//   POST   /agents { host, provider?, folder?, prompt?, name?, open? }   a new session whose agent the host starts
+//                                           (online only). open { app, lw, role? }: an app's start (alto.agents.start,
+//                                           through the shell): that file opens in it first (role at most the person's),
+//                                           its channel is that file's, and the session is the file's (startedBy)
 //   GET    /agents/<id>/trace?after=<seq>   { rows, more }: its agent's log, the chunks after `after`, to fold here
 //   POST   /agents/<id>/end                 also stops its agent on its host
 //   POST   /agents/<id>/messages { text }   the person's words to its agent: session.message, which its channel carries
@@ -75,7 +78,11 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       // On one of their Agentbase hosts: checked, and the host online, before the session is made.
       const placed = body?.host === undefined ? undefined : hostStartOf(body);
       if (typeof placed === "string") return fail("bad-request", placed, 400);
-      if (placed && cli) return browserOnly();
+      const opens = body?.open !== undefined;
+      if ((placed || opens) && cli) return browserOnly();
+      const asked = (typeof body?.open === "object" && body.open ? body.open : {}) as FileAsk;
+      const open = opens ? await fileToOpen({ app: asked.app, lw: asked.lw, role: asked.role }, user, origin, exports) : undefined;
+      if (opens && !open) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
       const onHost = placed && exports.AgentbaseHost.getByName(placed.host);
       if (placed) {
         const v: { online: boolean; name: string } | null = await onHost.view(user);
@@ -84,7 +91,16 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       }
       const id = `as_${randomId(16)}`;
       await ws.noteSession(id);
-      await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}) });
+      await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}), ...(open ? { startedBy: { app: open.app, lw: open.lw } } : {}) });
+      // The file it starts from is open, and its agent hears that file, before the agent starts.
+      if (open) {
+        const opened: { file: unknown } | { error: string; message: string; status: number } = await session(id).openFile(user, open);
+        const heard: boolean | { error: string; message: string; status: number } = "error" in opened ? opened : await session(id).setChannel(user, open.alias);
+        if (typeof heard === "object") {
+          await session(id).end(user);
+          return fail(heard.error, heard.message, heard.status);
+        }
+      }
       if (placed) {
         await exports.AgentTrace.getByName(id).place({ owner: user, host: placed.host, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}) });
         const started: { ok: true } | { error: string; message: string; status: number } = await onHost.start(user, { id, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}), ...(placed.prompt ? { prompt: placed.prompt } : {}) });

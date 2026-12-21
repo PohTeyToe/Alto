@@ -503,6 +503,9 @@ const VIAS = new Set(["cli", "mcp", "git", "file"]);
 // The file of the app whose call this is (x-alto-from, with via "file"): its LiveWorker id, "<host>-<Class>-<key>".
 const FROM_RE = /^[a-z0-9.:-]{1,259}-[A-Z][A-Za-z0-9_]{0,63}-[A-Za-z0-9_-]{1,64}$/;
 const fromOf = (via, file) => (via === "file" && matches(FROM_RE, file) ? { from: freeze({ file }) } : {});
+// The agent session that relayed a call to the file's MCP server (x-alto-session, with via "mcp"): its id, as_….
+const SESSION_RE = /^as_[A-Za-z0-9_-]{22}$/;
+const sessionOf = (via, id) => (via === "mcp" && matches(SESSION_RE, id) ? { session: freeze({ id }) } : {});
 // An agent's grant on this file (x-alto-grant): its WebSockets carry it, so revoking it closes them.
 const GRANT_RE = /^[A-Za-z0-9_-]{16}$/;
 // The agent a host's login names (x-alto-agent): the caller is that agent of the user's.
@@ -544,6 +547,7 @@ function stampOf(headers) {
     roles,
     ...(VIAS.has(via) ? { via } : {}),
     ...fromOf(via, get("x-alto-from")),
+    ...sessionOf(via, get("x-alto-session")),
     ...agentOf(headers.get("x-alto-agent")),
     ...servingOf(get("x-alto-serving")),
     ...(grant && matches(GRANT_RE, grant) ? { grant } : {}),
@@ -718,7 +722,7 @@ function makeAlto(state) {
         credential: { header: "x-alto-user" },
         sub: stamp.user,
         scopes: [...stamp.roles],
-        claims: { app: state.info?.app, roles: [...stamp.roles], ...(stamp.via ? { via: stamp.via } : {}), ...(stamp.agent ? { agent: stamp.agent } : {}) },
+        claims: { app: state.info?.app, roles: [...stamp.roles], ...(stamp.via ? { via: stamp.via } : {}), ...(stamp.agent ? { agent: stamp.agent } : {}), ...(stamp.session ? { session: { id: stamp.session.id } } : {}) },
       };
     },
   });
@@ -758,7 +762,9 @@ function makeAlto(state) {
      * URL this LiveWorker signed (signUrl) has { roles: [], signed: true }: nobody signed in, only the URL's holder.
      * serving: { role, app } on the host's own call to the person's home file of this app, as the holder of an OS role
      * (role "ai-gateway"): the app it serves, as the host knows it. via "file" with from: { file } when another file of
-     * this app called this one's fetch() as the person whose request it served: that file's LiveWorker id.
+     * this app called this one's fetch() as the person whose request it served: that file's LiveWorker id. via "mcp"
+     * with session: { id } when an agent session of the person's relayed the call or event stream to the file's MCP
+     * server (onMcp): that session's id, the one alto.agents names on the page.
      */
     caller() {
       const c = current();
@@ -783,7 +789,7 @@ function makeAlto(state) {
     },
     /**
      * The platform's stamp on a request, as a Passport provider (harness-sdk pinboard/passport): validate(request)
-     * answers { provider: "appos", credential, sub, scopes, claims: { app, roles, via?, agent? } }, scopes being the roles,
+     * answers { provider: "appos", credential, sub, scopes, claims: { app, roles, via?, agent?, session? } }, scopes being the roles,
      * or null when no verified user stands behind the request (the open web, whose caller() says web: true; a
      * webhook). It reads the x-alto-* headers the supervisor set, never a token: the platform checked that before
      * the app ran, and a token never reaches it.

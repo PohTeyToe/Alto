@@ -191,6 +191,7 @@ and Alto asks the person nothing.
 | `"notifications"` | pushing the notices its LiveWorkers send with `env.alto.notify` to the person's devices, even with Alto closed (without it they stay in Alto's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.alto.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |
 | `"files"` | `alto.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |
 | `"install"` | `alto.install` | Alto's install prompt, as before |
+| `"agents"` | `alto.agents`: `start` (a session on one of the person's Agentbase hosts with this file open, its agent hearing this file's MCP events), `list` (their live sessions with this file open) and `end` (only one this app started from this file). The app must serve MCP (`alto.mcp`): its events are how it talks to the agent, its tools how the agent answers. A relayed call sees `env.alto.caller().session` (`{ id }`) | the first time it calls `alto.agents`, and every `start` again in Alto's own sheet, where the person picks the computer and the folder |
 | `"file-fetch"` | `env.alto.files.fetch(fileId, path, init)` in a LiveWorker: a request to another file of the same app (its id, `"cloud-<Class>-<key>"`) as the person whose request it serves; the build adds it when a built LiveWorker calls it. See below | never: declared is enough |
 | `"sign-in"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: Alto asks first, naming the app and the file |
 
@@ -203,7 +204,7 @@ sharing their files), `alto.server`, `alto.connections`, `alto.storage`,
 `openSettings`, `openExternal`, `embed` and `embedFile`.
 
 A manifest without `alto.apis` is from before it: Alto leaves every API open
-to it except `"notifications"`, which an app gets only by listing it. `alto()` and `withAlto` fill the list in the built manifest: they add
+to it except `"notifications"` and `"agents"`, which an app gets only by listing them. `alto()` and `withAlto` fill the list in the built manifest: they add
 each API the app's code calls (`alto()` reads every module the build reads,
 `withAlto` the app's own source files), keep what it lists, and say what they
 added. A manifest without the field gets one, so every build declares its

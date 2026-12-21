@@ -158,6 +158,11 @@ interface Meta {
   channel?: string;
   /** The grant of the host that runs the session's agent (hostGrant): its tokens are minted for it, never refreshed. */
   hostGrant?: string;
+  /**
+   * The file an app started the session from (alto.agents.start: POST /agents with `open`): its app, as the session
+   * opened it, and LiveWorker. Only that app's page, on that file, may end it (alto.agents.end).
+   */
+  startedBy?: { app: string; lw: string };
 }
 
 interface UpTool {
@@ -295,10 +300,13 @@ export class SessionCore {
 
   // --- The owner's calls (ShellEntry)
 
-  /** A new session: its owner, name and URL. Once. `agentsOpen` false: agents open no files until the person turns it on. */
-  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean }): boolean {
+  /**
+   * A new session: its owner, name and URL. Once. `agentsOpen` false: agents open no files until the person turns it on.
+   * `startedBy`: the file an app started it from.
+   */
+  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean; startedBy?: { app: string; lw: string } }): boolean {
     if (this.#meta()) return false;
-    this.#kv.put("meta", { id: input.id, owner: input.owner, name: input.name, at: Date.now(), url: input.url, origin: input.origin, agentsOpen: input.agentsOpen !== false && !!this.#place.files } satisfies Meta);
+    this.#kv.put("meta", { id: input.id, owner: input.owner, name: input.name, at: Date.now(), url: input.url, origin: input.origin, agentsOpen: input.agentsOpen !== false && !!this.#place.files, ...(input.startedBy ? { startedBy: input.startedBy } : {}) } satisfies Meta);
     this.#place.log("session-started", {});
     return true;
   }
@@ -320,6 +328,7 @@ export class SessionCore {
       // A place without files (a host's session opens connections only): agents never open any.
       agentsOpen: m.agentsOpen === true && !!this.#place.files,
       ...(m.channel !== undefined ? { channel: m.channel } : {}),
+      ...(m.startedBy ? { startedBy: m.startedBy } : {}),
       // The call log's rows (log() reads them): the page shows the count on its closed Log row.
       logCount: (this.#sql.exec(`SELECT COUNT(*) AS n FROM calls`).one() as { n: number }).n,
       files: this.#files().map((f) => ({

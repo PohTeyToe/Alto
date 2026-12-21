@@ -160,14 +160,16 @@ export interface ManifestInfo extends BootManifestInfo {
  *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (alto.LanguageModel, and the app's
  *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (alto.voice) and
  *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: Alto asks as the app
- *               opens, signed in; src/lib/push.ts). "notifications" counts only where listed: a manifest from before
- *               alto.apis doesn't have it (declares).
+ *               opens, signed in; src/lib/push.ts), and "agents" (alto.agents: agent sessions on the person's
+ *               Agentbase hosts with the app's file open; every start also takes the person's pick in Alto's own sheet,
+ *               src/lib/agent-start.ts). "notifications" and "agents" count only where listed: a manifest from before
+ *               alto.apis doesn't have them (declares).
  * What other fields declare stays theirs: alto.network, alto.actors (and sharing a file), alto.server,
  * alto.connections, alto.storage, alto.openWeb, alto.mcp, and alto.permissions' clipboard-read and local-network.
  * What every app has needs no entry: its own file (alto.liveFile, liveText), its title, errors, updates, restart,
  * Settings, external links and embeds.
  */
-export const APIS = { ai: "asked", microphone: "asked", notifications: "asked", files: "declared", install: "declared", "sign-in": "declared", "file-fetch": "declared" } as const;
+export const APIS = { ai: "asked", microphone: "asked", notifications: "asked", agents: "asked", files: "declared", install: "declared", "sign-in": "declared", "file-fetch": "declared" } as const;
 export type Api = keyof typeof APIS;
 
 /** alto.apis: the names it knows, once each; anything else is ignored (a newer Alto may know it). One that isn't a list declares none. */
@@ -176,10 +178,10 @@ export function parseApis(v: unknown): Api[] {
 }
 
 /**
- * Whether an app whose manifest lists `apis` (undefined: from before alto.apis: every API but "notifications", which
- * an app has only by listing it) may use `api`.
+ * Whether an app whose manifest lists `apis` (undefined: from before alto.apis: every API but "notifications" and
+ * "agents", which an app has only by listing them) may use `api`.
  */
-export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => (!apis && api !== "notifications") || !!apis?.includes(api);
+export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => (!apis && api !== "notifications" && api !== "agents") || !!apis?.includes(api);
 
 /** What a call to an API the manifest doesn't list answers ("not-declared"): the entry to add. */
 export const notDeclared = (api: Api): string =>

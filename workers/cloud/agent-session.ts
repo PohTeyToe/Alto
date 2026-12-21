@@ -52,7 +52,7 @@ export class AgentSession extends DurableObject<Env> {
 
   // --- The owner's calls (ShellEntry)
 
-  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean }) {
+  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean; startedBy?: { app: string; lw: string } }) {
     return this.#core.create(input);
   }
   view(user: string) {

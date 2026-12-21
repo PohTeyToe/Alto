@@ -607,6 +607,9 @@ export class AppRunner extends DurableObject<Env> {
     // The OS role this call serves and the app it serves (Call.serving): env.alto.caller().serving.
     if (call.serving) headers.set("x-alto-serving", `${call.serving.role} ${call.serving.app}`);
     else headers.delete("x-alto-serving");
+    // The agent session that relayed this call to the file's MCP server (Call.session): env.alto.caller().session.
+    if (call.session) headers.set("x-alto-session", call.session.id);
+    else headers.delete("x-alto-session");
     // env.alto's ticket for this request (#callerTicket), for a build that declares alto.connections or "file-fetch".
     const ticket = this.#callerTicket(user, roles[0]!, call);
     if (ticket) headers.set("x-alto-ticket", ticket);
