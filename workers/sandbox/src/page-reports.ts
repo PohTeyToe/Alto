@@ -11,7 +11,10 @@
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
  * (workers/dashboard/src/lib/error-filing.ts).
  */
-export function watchPageReports(report: (code: string, message: string) => void, skip: (reason: unknown) => boolean = () => false): void {
+/** What a page reports: workers/dashboard/src/lib/error-reports.ts SHELL_CODES holds each. */
+export type PageCode = "uncaught" | "rejection" | "console-error" | "console-warn" | "csp" | "resource";
+
+export function watchPageReports(report: (code: PageCode, message: string) => void, skip: (reason: unknown) => boolean = () => false): void {
   const text = (e: unknown) => {
     try {
       return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
@@ -71,7 +74,7 @@ export function watchPageReports(report: (code: string, message: string) => void
         inside = true;
         try {
           if (!foreign(firstFrame(args.find((a) => a instanceof Error))))
-            report(`console-${level}`, args.map((a, i) => (a instanceof Error ? text(a) : i === 0 && typeof a === "string" ? a : `[${a === null ? "null" : Array.isArray(a) ? "array" : typeof a}]`)).join(" "));
+            report(`console-${level}` as const, args.map((a, i) => (a instanceof Error ? text(a) : i === 0 && typeof a === "string" ? a : `[${a === null ? "null" : Array.isArray(a) ? "array" : typeof a}]`)).join(" "));
         } catch {
           // A line that can't be read is let go.
         } finally {

@@ -34,8 +34,13 @@ export interface ErrorDest {
 }
 
 export const SHELL_APP = "alto-shell";
-/** The codes the shell files: its pages' (workers/sandbox/src/page-reports.ts) and its own (fileShellError). */
-export const SHELL_CODES: ReadonlySet<string> = new Set(["uncaught", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "open-failed", "move-failed", "remove-failed", "remove-slow", "storage-move"]);
+/**
+ * The codes the shell files: its pages' (workers/sandbox/src/page-reports.ts PageCode) and its own (fileShellError
+ * takes a ShellCode, so a new one fails the typecheck until it is here).
+ */
+export const SHELL_CODES = ["uncaught", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "shell-css", "open-failed", "move-failed", "remove-failed", "remove-slow", "storage-move"] as const;
+export type ShellCode = (typeof SHELL_CODES)[number];
+const isShellCode = (code: string): code is ShellCode => (SHELL_CODES as readonly string[]).includes(code);
 /** A shell build as index.html names it (error-filing.ts shellBuild): a commit's first 12 hex digits, or "dev". */
 const SHELL_BUILD = /^(?:[0-9a-f]{12}|dev)$/;
 /** The shell's name in a report before the Alto rename, which tabs on an older shell still send. */
@@ -143,7 +148,7 @@ export function errorReportLines(raw: Uint8Array | undefined, guest = false): { 
   // A guest's are anyone's to send: a code and a count only, no text and no path, so nothing of theirs is read as words.
   if (guest) {
     const build = typeof body?.version === "string" && SHELL_BUILD.test(body.version) ? body.version : undefined;
-    return { lines: reports.map((r) => ({ app, ...(build && { version: build }), guest: true, code: SHELL_CODES.has(r.code) ? r.code : "other", count: r.count })) };
+    return { lines: reports.map((r) => ({ app, ...(build && { version: build }), guest: true, code: isShellCode(r.code) ? r.code : "other", count: r.count })) };
   }
   return { lines: reports.map((r) => ({ app, ...(version && { version }), code: r.code, message: r.message, route: r.route, count: r.count })) };
 }

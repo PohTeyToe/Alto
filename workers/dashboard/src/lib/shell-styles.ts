@@ -30,7 +30,7 @@ function loadAgain(link: HTMLLinkElement): Promise<boolean> {
   });
 }
 
-export function ensureShellStyles(fileError: (code: string, message: string) => void): void {
+export function ensureShellStyles(fileError: (code: "shell-css", message: string) => void): void {
   // In dev, Vite puts the styles in with the script that imports them.
   if (!import.meta.env.PROD || applied()) return;
   const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href^="/assets/"]')];
