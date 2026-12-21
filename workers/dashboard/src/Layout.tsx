@@ -324,8 +324,6 @@ function PhoneTabs() {
     <div className={floatBar}>
       {/* A phone's Home and tabs under one button: Home's mark, or the open app's icon and name, then a chevron for the
          menu of them. A button, where the Home tab is a link. */}
-      {/* Alto's mark and name
-         (src/components/HomeTab.tsx): the link to Home. Filled on Home, as the tab that is shown. */}
       <button type="button" className={`${homeTab} tabs-button max-w-[44vw] border-none bg-transparent [font-family:inherit] [font-style:inherit] leading-[inherit] text-ui font-book [&>svg]:flex-none [&>svg]:text-(color:--bar-icon) max-desk:w-auto max-desk:py-0 max-desk:pr-1.5 max-desk:pl-1`} aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
         {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AltoFace size={20} />}
         {active && <span className={appTabName}>{name}</span>}
