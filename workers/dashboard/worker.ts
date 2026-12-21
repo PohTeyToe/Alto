@@ -56,11 +56,10 @@ interface Env {
     renewalGet(id: string): Promise<string | null>;
     renewalPut(id: string, value: string): Promise<void>;
     /** Installed apps' sign-in hand-offs (handoff.ts, workers/cloud/renewals.ts). */
-    handoffStart(id: string, value: string, pin: string): Promise<void>;
-    handoffRead(id: string): Promise<{ value: string; pin: string; done: boolean } | null>;
-    handoffConfirm(id: string, pin: string): Promise<{ ok: true } | { ok: false; left: number } | null>;
-    handoffFinish(id: string, result: string): Promise<boolean>;
-    handoffTake(id: string): Promise<string | null>;
+    handoffBegin(id: string, value: string, key: string): Promise<boolean>;
+    handoffLook(id: string): Promise<{ value: string; done: boolean } | null>;
+    handoffKeep(id: string, result: string, code: string): Promise<string | null>;
+    handoffRedeem(id: string, key: string, code: string): Promise<{ result: string } | { left: number } | null>;
     /** An app's builds uploaded to the App Store, newest first (workers/dashboard/store-uploads.ts). */
     storeFeed(did: string): Promise<Upload[]>;
     storeHeads(dids: string[]): Promise<Record<string, Upload>>;
@@ -1164,11 +1163,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const handoff = cloud
       ? await handoffRoute(request, {
           store: {
-            start: (id, v, pin) => cloud.handoffStart(id, v, pin),
-            read: (id) => cloud.handoffRead(id),
-            confirm: (id, pin) => cloud.handoffConfirm(id, pin),
-            finish: (id, r) => cloud.handoffFinish(id, r),
-            take: (id) => cloud.handoffTake(id),
+            begin: (id, v, key) => cloud.handoffBegin(id, v, key),
+            look: (id) => cloud.handoffLook(id),
+            keep: (id, r, code) => cloud.handoffKeep(id, r, code),
+            redeem: (id, key, code) => cloud.handoffRedeem(id, key, code),
           },
           auth: (r) => authRoute(r, env, ctx),
         })

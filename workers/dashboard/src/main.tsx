@@ -49,7 +49,7 @@ start();
 function start() {
   // Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
   restoreReturnHash();
-  // An installed app back from signing in through Safari, which iOS started over here, finishes it (handoff.ts).
+  // An installed app back from signing in through Safari, which iOS started over here, goes back to paste its code (handoff.ts).
   resumeHandoff();
   watchShellErrors();
   ensureShellStyles(fileShellError);

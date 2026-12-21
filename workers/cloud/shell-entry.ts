@@ -554,24 +554,20 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /** Installed apps' sign-in hand-offs (workers/dashboard/handoff.ts, workers/cloud/renewals.ts). */
-  handoffStart(id: string, value: string, pin: string): Promise<void> {
-    return this.ctx.exports.SignInRenewals.getByName("host").handoffStart(id, value, pin);
+  handoffBegin(id: string, value: string, key: string): Promise<boolean> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffBegin(id, value, key);
   }
 
-  handoffRead(id: string): Promise<{ value: string; pin: string; done: boolean } | null> {
-    return this.ctx.exports.SignInRenewals.getByName("host").handoffRead(id);
+  handoffLook(id: string): Promise<{ value: string; done: boolean } | null> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffLook(id);
   }
 
-  handoffConfirm(id: string, pin: string): Promise<{ ok: true } | { ok: false; left: number } | null> {
-    return this.ctx.exports.SignInRenewals.getByName("host").handoffConfirm(id, pin);
+  handoffKeep(id: string, result: string, code: string): Promise<string | null> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffKeep(id, result, code);
   }
 
-  handoffFinish(id: string, result: string): Promise<boolean> {
-    return this.ctx.exports.SignInRenewals.getByName("host").handoffFinish(id, result);
-  }
-
-  handoffTake(id: string): Promise<string | null> {
-    return this.ctx.exports.SignInRenewals.getByName("host").handoffTake(id);
+  handoffRedeem(id: string, key: string, code: string): Promise<{ result: string } | { left: number } | null> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffRedeem(id, key, code);
   }
 
   /** An app's builds uploaded to the App Store, newest first: the dashboard lists them in the app's feed. */

@@ -25,7 +25,33 @@ export function signIn(path = location.pathname + location.search + location.has
   } catch {
     /* storage blocked: the fragment is lost */
   }
-  leave(`${ownJar() ? "/api/auth/handoff/start" : "/api/auth/login"}?return=${encodeURIComponent(url.pathname + url.search)}`);
+  const back = url.pathname + url.search;
+  if (ownJar()) handOff(back);
+  else leave(`/api/auth/login?return=${encodeURIComponent(back)}`);
+}
+
+/** The installed app's hand-off page (workers/dashboard/handoff.ts): paste the code Safari shows. */
+const HANDOFF_PAGE = "/api/auth/handoff";
+
+/**
+ * An installed Safari app's sign-in through Safari (workers/dashboard/handoff.ts), from the tap itself: iOS opens
+ * another app only from a tap, so Safari opens now, at the hand-off this names, as /start records it for this app (a
+ * keepalive post: it lands even as iOS sets the app aside). Then the app shows the page to paste Safari's code in; it
+ * signs in here when there is no hand-off to be had. From no tap (after a wait), Safari may not open: the page has
+ * Open Safari.
+ */
+function handOff(back: string) {
+  if (leaving) return;
+  leaving = true;
+  setTimeout(() => (leaving = false), 10_000);
+  const h = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const here = `/api/auth/login?return=${encodeURIComponent(back)}`;
+  const started = fetch(`${HANDOFF_PAGE}/start`, { method: "POST", keepalive: true, credentials: "same-origin", body: new URLSearchParams({ h, return: back }) });
+  location.href = `x-safari-${location.origin}${HANDOFF_PAGE}/open?h=${h}`;
+  started.then(
+    (res) => location.assign(res.ok ? HANDOFF_PAGE : here),
+    () => location.assign(here),
+  );
 }
 
 /**
@@ -40,45 +66,17 @@ export function ownJar(): boolean {
   return standalone && /AppleWebKit\//.test(ua) && !/(Chrome|Chromium|Edg)\//.test(ua);
 }
 
-/** The installed app's hand-off page (workers/dashboard/handoff.ts): it finishes a hand-off Safari finished, or says it ended. */
-const HANDOFF_PAGE = "/api/auth/handoff";
-
-let checking: Promise<string | undefined> | null = null;
-
 /**
- * One check of the installed app's sign-in through Safari (workers/dashboard/handoff.ts): its cookie marks one pending
- * (the hand-off itself is in an HttpOnly one). Ready (Safari finished it): the app goes to take it. Ended: the hand-off's
- * own page says so; anywhere else nothing shows, as the answer cleared the marker. The state, or undefined when none is
- * pending here or the check didn't get through. Checks at once share one request.
- */
-export function checkHandoff(): Promise<string | undefined> {
-  const onPage = location.pathname === HANDOFF_PAGE;
-  if (!onPage && !/(^|;\s*)(__Host-)?alto\.handoff\.pending=1/.test(document.cookie)) return Promise.resolve(undefined);
-  checking ??= (async () => {
-    try {
-      const res = await fetch(`${HANDOFF_PAGE}/status`, { cache: "no-store", credentials: "same-origin" });
-      const { state } = (await res.json()) as { state?: string };
-      if (state === "ready" || (state === "ended" && onPage)) leave(HANDOFF_PAGE);
-      return state;
-    } catch {
-      return undefined; // offline: the next return checks again
-    } finally {
-      checking = null;
-    }
-  })();
-  return checking;
-}
-
-/**
- * Finishes an installed app's sign-in through Safari wherever the app is when it comes back: iOS often starts a Home
- * Screen app over at its start page, so the hand-off's own page may be gone. Checks now, and each time the page is
- * shown again (iOS freezes a Home Screen app's timers while it is away).
+ * Back to the installed app's hand-off page when one is pending (its cookie marks it; the hand-off itself is in an
+ * HttpOnly one): iOS often starts a Home Screen app over at its start page when it comes back from Safari, and the
+ * page to paste Safari's code in is gone. Now, and each time the page is shown again.
  */
 export function resumeHandoff() {
-  void checkHandoff();
-  addEventListener("pageshow", () => void checkHandoff());
-  addEventListener("focus", () => void checkHandoff());
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void checkHandoff());
+  const resume = () => {
+    if (location.pathname !== HANDOFF_PAGE && /(^|;\s*)(__Host-)?alto\.handoff\.pending=1/.test(document.cookie)) leave(HANDOFF_PAGE);
+  };
+  resume();
+  addEventListener("pageshow", resume);
 }
 
 /** After sign-in: puts back the #fragment the redirect dropped (a share link's key). */
