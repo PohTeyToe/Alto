@@ -9,8 +9,8 @@
 // 1. The app (/start): aui-auth's own login runs as for a tab, so the sign-in's flow cookie (its PKCE verifier and
 //    nonce) is in the app's jar; the hand-off is written down under the flow's OAuth state, with a six-digit code,
 //    and the app waits at /api/auth/handoff: step one, copy the code; step two, open Safari (x-safari-https:, which
-//    leaves the app for Safari itself); step three, come back (explore/handoff.ts checks /status as the page comes back
-//    and on Check now).
+//    leaves the app for Safari itself); step three, come back (src/lib/sign-in.ts checkHandoff asks /status as the
+//    page comes back, every two seconds while shown, and on Check now: explore/handoff.ts).
 // 2. Safari (/open): the person types or pastes the code. Safari never shows it: what the link's page shows, whoever
 //    sent the link chose. The right code confirms the hand-off and sets a cookie naming the state in Safari's jar, and
 //    Safari goes to accounts, where its session (Google's included) signs in with a tap or none. Five wrong codes end

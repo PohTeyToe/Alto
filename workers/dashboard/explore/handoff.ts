@@ -1,6 +1,9 @@
-// The installed app's sign-in hand-off page's one script (workers/dashboard/handoff.ts HANDOFF_SCRIPT): Copy puts the
-// code on the clipboard, and the page checks whether Safari finished as it comes back (iOS freezes a Home Screen app's
-// timers while it is away), every two seconds while shown, and on Check now. Built with the landing page.
+// The installed app's sign-in hand-off page's one script (workers/dashboard/handoff.ts HANDOFF_SCRIPT), built with the
+// landing page: Copy puts the code on the clipboard; the page checks whether Safari finished as the shell does
+// (resumeHandoff: now and as the page comes back), every two seconds while shown, and on Check now.
+import { checkHandoff, resumeHandoff } from "../src/lib/sign-in";
+
+resumeHandoff();
 
 const status = document.getElementById("status");
 const say = (text: string) => status && (status.textContent = text);
@@ -15,24 +18,9 @@ document.getElementById("copy")?.addEventListener("click", async (e) => {
   }
 });
 
-let checking = false;
-async function check(asked = false) {
-  if (checking) return;
-  checking = true;
-  try {
-    const res = await fetch("/api/auth/handoff/status", { cache: "no-store", credentials: "same-origin" });
-    const { state } = (await res.json()) as { state?: string };
-    if (state === "ready" || state === "ended") return location.replace("/api/auth/handoff");
-    if (asked) say("Not yet: paste the code in Safari and sign in there first.");
-  } catch {
-    if (asked) say("Couldn't check. Try again in a moment.");
-  } finally {
-    checking = false;
-  }
-}
-
-document.getElementById("check")?.addEventListener("click", () => void check(true));
-addEventListener("pageshow", () => void check());
-addEventListener("focus", () => void check());
-document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void check());
-setInterval(() => document.visibilityState === "visible" && void check(), 2000);
+document.getElementById("check")?.addEventListener("click", async () => {
+  const state = await checkHandoff();
+  if (state === "waiting") say("Not yet: paste the code in Safari and sign in there first.");
+  else if (state === undefined) say("Couldn't check. Try again in a moment.");
+});
+setInterval(() => document.visibilityState === "visible" && void checkHandoff(), 2000);
