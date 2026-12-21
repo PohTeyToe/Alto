@@ -69,6 +69,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
   `this.caller.auth`) and let the file drop only the caller's own that their `list()` no longer has (Inbox's `settle`).
   `end` answers "no-session" for a session not among the viewer's (ended, or someone else's): take that as ended.
   "forbidden" is one of theirs the app didn't start, still live: never take it as ended.
+- A change that removes a field's last reader removes the field and every writer of it too (old stored data may keep
+  it, unread).
 - `"mcpListing": "mcp.json"` in the manifest lets App info show the MCP tools and events of an app with no file yet.
   The build writes that file from the app's own server (`scripts/mcp-listing.mjs`): never write it by hand. Code that
   reads the listing takes its path from the manifest with `mcpListingPath`, never a fixed `/mcp.json`.

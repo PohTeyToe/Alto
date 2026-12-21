@@ -240,7 +240,7 @@ const InboxHost = resource((file: InboxFile) => {
       const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
       if (!session || typeof session.id !== "string" || !/^as_[A-Za-z0-9_-]{22}$/.test(session.id)) throw new StatewireReject("Send the session alto.agents gave.", { code: "bad-session" });
       const handed = thread.session?.id !== session.id;
-      thread.session = { id: session.id, owned: session.owned === true, name: str(session.name, 80), host: str(session.host, 80), provider: str(session.provider, 80), by: String(this.caller.auth), at: Date.now() };
+      thread.session = { id: session.id, name: str(session.name, 80), host: str(session.host, 80), provider: str(session.provider, 80), by: String(this.caller.auth), at: Date.now() };
       file.store.setThread(thread);
       // Its agent hears that the thread is its own now, and reads what was said before it came.
       if (handed) file.events.emit("thread.bound", { thread: thread.id, title: thread.title, at: Date.now(), session: session.id }, this.caller);

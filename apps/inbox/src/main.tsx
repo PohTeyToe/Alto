@@ -23,7 +23,10 @@ import { useStatewire, type Statewire } from "statewire";
 import { MAX_CHARS, titleFrom, type Message, type State, type Thread, type ThreadSession } from "../backend/src/inbox";
 import type { Commands } from "../backend/src/host";
 
-/** A session that already ended is gone as far as its thread goes ("forbidden" is one that isn't ours): anything else throws. */
+/**
+ * What alto.agents.end answers that means the thread's session is gone: "no-session", one that ended or isn't the
+ * viewer's. "forbidden" is the viewer's own live session that Inbox didn't start, so it throws, as anything else does.
+ */
 const endedAlready = (e: unknown) => {
   if (!(e instanceof CloudError && e.code === "no-session")) throw e;
 };
@@ -179,7 +182,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
       if (!t.session) {
         const started = await alto.agents.start({ name: t.title || titleFrom(text), brief: BRIEF });
         if (!started) return false;
-        await send.bind(t.id, { id: started.id, owned: started.startedHere, name: started.name, host: started.host, provider: started.provider });
+        await send.bind(t.id, { id: started.id, name: started.name, host: started.host, provider: started.provider });
       }
       await send.say(t.id, crypto.randomUUID(), text);
       return true;
@@ -213,14 +216,11 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
     if (await run(alto.agents.end(t.session.id).catch(endedAlready))) await run(send.unbind(t.id));
   }
 
-  /**
-   * Hands `t` to `session` (the thread.bound event tells its agent), and lets go of the one it leaves. `owned`: this
-   * thread started it, so deleting the thread ends it.
-   */
-  async function bindTo(t: Thread, session: AgentSession, owned: boolean) {
+  /** Hands `t` to `session` (the thread.bound event tells its agent), and lets go of the one it leaves. */
+  async function bindTo(t: Thread, session: AgentSession) {
     const left = t.session;
     if (left?.id === session.id) return;
-    await send.bind(t.id, { id: session.id, owned, name: session.name, host: session.host, provider: session.provider });
+    await send.bind(t.id, { id: session.id, name: session.name, host: session.host, provider: session.provider });
     if (left) await release(left.id, t.id);
   }
   /**
@@ -237,7 +237,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
   async function startFor(t: Thread) {
     try {
       const started = await alto.agents.start({ name: t.title || "New thread", brief: BRIEF });
-      if (started) await bindTo(t, started, true);
+      if (started) await bindTo(t, started);
       if (started)
         setEnded((all) => {
           const left = new Map(all);
@@ -252,7 +252,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
   async function attachTo(t: Thread, id?: string) {
     try {
       const joined = await alto.agents.attach(id);
-      if (joined) await bindTo(t, joined, false);
+      if (joined) await bindTo(t, joined);
     } catch (e) {
       problem(e);
     }
