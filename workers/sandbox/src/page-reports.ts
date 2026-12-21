@@ -1,3 +1,6 @@
+/** What a page reports: workers/dashboard/src/lib/error-reports.ts SHELL_CODES holds each. */
+export type PageCode = "uncaught" | "rejection" | "console-error" | "console-warn" | "csp" | "resource";
+
 /**
  * What a page reports as errors, one rule for an app's page and the shell: each uncaught error, unhandled rejection,
  * console.error and .warn, Content-Security-Policy violation and resource (script, style, image, font) that didn't
@@ -11,9 +14,6 @@
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
  * (workers/dashboard/src/lib/error-filing.ts).
  */
-/** What a page reports: workers/dashboard/src/lib/error-reports.ts SHELL_CODES holds each. */
-export type PageCode = "uncaught" | "rejection" | "console-error" | "console-warn" | "csp" | "resource";
-
 export function watchPageReports(report: (code: PageCode, message: string) => void, skip: (reason: unknown) => boolean = () => false): void {
   const text = (e: unknown) => {
     try {
