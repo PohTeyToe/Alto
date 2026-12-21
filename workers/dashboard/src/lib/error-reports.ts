@@ -9,6 +9,9 @@
 // (POST /api/cloud/error-reports, with "app" and the app's "version" the shell ran in the body):
 //   { reports: [{ code, message, route?, count }] }   at most MAX_REPORTS → 202 { kept }
 //
+// Signed out, the shell's own go to the alto Worker's guest path instead (GUEST_REPORTS), which keeps only a code the
+// shell files (SHELL_CODES, else "other"), the shell's build and a count: anyone can send one.
+//
 // Pure: the cloud worker reads the wire with readErrorReports; the shell's sending is error-filing.ts.
 import { parseDid } from "./swbn/identity.ts";
 import { reportVersion } from "./perf-reports.ts";
@@ -31,6 +34,10 @@ export interface ErrorDest {
 }
 
 export const SHELL_APP = "alto-shell";
+/** The codes the shell files: its pages' (workers/sandbox/src/page-reports.ts) and its own (fileShellError). */
+export const SHELL_CODES: ReadonlySet<string> = new Set(["uncaught", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "open-failed", "move-failed", "remove-failed", "remove-slow", "storage-move"]);
+/** A shell build as index.html names it (error-filing.ts shellBuild): a commit's first 12 hex digits, or "dev". */
+const SHELL_BUILD = /^(?:[0-9a-f]{12}|dev)$/;
 /** The shell's name in a report before the Alto rename, which tabs on an older shell still send. */
 const OLD_SHELL_APP = "appos-shell";
 
@@ -116,8 +123,8 @@ type Refused = { refused: { code: string; message: string; status: number } };
 /**
  * A POST of error reports (`raw`: its body, undefined past MAX_REPORTS_BYTES), checked: one client-error line's fields
  * per report, or why it's refused. The cloud's /api/cloud/error-reports (signed in) and the alto Worker's guest path
- * (signed out: `guest`, which takes the shell's own reports only, SHELL_APP, keeps only each one's code and count, and
- * marks it guest) both log these.
+ * (signed out: `guest`, which takes the shell's own reports only, SHELL_APP, keeps only a code of SHELL_CODES (else
+ * "other"), the shell's build and a count, and marks it guest) both log these.
  */
 export function errorReportLines(raw: Uint8Array | undefined, guest = false): { lines: Record<string, unknown>[] } | Refused {
   const no = (code: string, message: string, status = 400): Refused => ({ refused: { code, message, status } });
@@ -134,7 +141,11 @@ export function errorReportLines(raw: Uint8Array | undefined, guest = false): { 
   if (!reports) return no("bad-request", `Send { app, reports }, at most ${MAX_REPORTS} reports.`);
   const version = reportVersion(body?.version);
   // A guest's are anyone's to send: a code and a count only, no text and no path, so nothing of theirs is read as words.
-  return { lines: reports.map((r) => (guest ? { app, ...(version && { version }), guest: true, code: r.code, count: r.count } : { app, ...(version && { version }), code: r.code, message: r.message, route: r.route, count: r.count })) };
+  if (guest) {
+    const build = typeof body?.version === "string" && SHELL_BUILD.test(body.version) ? body.version : undefined;
+    return { lines: reports.map((r) => ({ app, ...(build && { version: build }), guest: true, code: SHELL_CODES.has(r.code) ? r.code : "other", count: r.count })) };
+  }
+  return { lines: reports.map((r) => ({ app, ...(version && { version }), code: r.code, message: r.message, route: r.route, count: r.count })) };
 }
 
 /** A new report's wait before it goes, with any others that came meanwhile. */
