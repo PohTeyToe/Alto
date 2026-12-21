@@ -91,6 +91,8 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     const state = authorize?.searchParams.get("state");
     // Not a way to accounts (an origin accounts didn't take: aui-auth's error page): its own answer.
     if (!login || login.status !== 302 || !authorize || !state || !STATE.test(state)) return login;
+    // Off until Safari asks for the app's code instead of showing it (anyone sending the link could confirm it).
+    if (login) return login;
     const pin = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10_000).padStart(4, "0");
     try {
       await deps.store.start(state, JSON.stringify({ authorize: authorize.href, pin, back } satisfies Started));
