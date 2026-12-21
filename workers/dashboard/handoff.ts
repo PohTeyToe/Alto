@@ -6,21 +6,22 @@
 //
 // So the app hands its sign-in to Safari (src/lib/sign-in.ts sends such an app to /api/auth/handoff/start):
 // 1. The app (/start): aui-auth's own login runs as for a tab, so the sign-in's flow cookie (its PKCE verifier and
-//    nonce) is in the app's jar; the hand-off is written down under the flow's OAuth state, with a four-digit code,
+//    nonce) is in the app's jar; the hand-off is written down under the flow's OAuth state, with a six-digit code,
 //    and the app waits at /api/auth/handoff, which shows the code and reloads every two seconds.
-// 2. Safari (/open, opened with x-safari-https:, which leaves the app for Safari itself): the person sees the same
-//    code and confirms; that sets a cookie naming the state in Safari's jar, and Safari goes to accounts, where its
-//    session (Google's included) signs in with a tap or none.
+// 2. Safari (/open, opened with x-safari-https:, which leaves the app for Safari itself): the person types the code
+//    their app shows. Safari never shows it: what the link's page shows, whoever sent the link chose. The right code
+//    confirms the hand-off and sets a cookie naming the state in Safari's jar, and Safari goes to accounts, where its
+//    session (Google's included) signs in with a tap or none. Five wrong codes end the hand-off.
 // 3. accounts' answer comes back to Safari's /api/auth/callback with the state; carrying the confirmation's cookie,
 //    it is kept for the app (once) instead of signing Safari in, and Safari says to go back to the app.
 // 4. The app's next reload takes the answer (once, which ends the hand-off) and runs aui-auth's callback with it in
 //    the app's jar, where the flow cookie is: the code is exchanged with its PKCE verifier, and the app is signed in.
 //
-// The code is worth nothing without the app's flow cookie, and accounts takes it once. A hand-off lasts ten minutes,
-// as the flow cookie does. Only a browser whose person confirmed at /open lends it its sign-in: accounts' answer in
-// any other browser, or for any other state, goes to aui-auth as ever. Like any sign-in on another device (a CLI's
-// device login), someone could send a person their own /open link; the page says whose app it signs in (the one
-// showing this code, which they just started) and to close it otherwise.
+// accounts' code is worth nothing without the app's flow cookie, and accounts takes it once. A hand-off lasts ten
+// minutes, as the flow cookie does. Only a browser whose person typed the app's code at /open lends it its sign-in:
+// accounts' answer in any other browser, or for any other state, goes to aui-auth as ever. So someone who sends a
+// person their own /open link gets nothing unless the person also types the code from the sender's screen, as with a
+// device login's code; the page says to close it if they didn't just tap Sign in in the Alto app.
 import { requestOrigin, sanitizeReturnPath } from "aui-auth";
 import { cookieOf } from "../cloud/oauth-signin";
 import { page } from "./members-only";
@@ -30,11 +31,15 @@ const CALLBACK = "/api/auth/callback";
 /** aui-auth's state: 16 random bytes, base64url. */
 const STATE = /^[A-Za-z0-9_-]{16,64}$/;
 const COOKIE_SECONDS = 600;
+/** The app's code: six digits, typed in Safari. */
+const PIN = /^\d{6}$/;
 
 /** The record of hand-offs (workers/cloud/renewals.ts, through the cloud's ShellEntry). */
 export type HandoffStore = {
-  start(id: string, value: string): Promise<void>;
-  read(id: string): Promise<{ value: string; done: boolean } | null>;
+  start(id: string, value: string, pin: string): Promise<void>;
+  read(id: string): Promise<{ value: string; pin: string; done: boolean } | null>;
+  /** Whether `pin` is the app's code: a wrong one counts against the hand-off's tries; null when it has ended. */
+  confirm(id: string, pin: string): Promise<{ ok: true } | { ok: false; left: number } | null>;
   finish(id: string, result: string): Promise<boolean>;
   take(id: string): Promise<string | null>;
 };
@@ -45,8 +50,8 @@ export type HandoffDeps = {
   auth(request: Request): Promise<Response | null>;
 };
 
-/** What a hand-off was started with: accounts' page for the flow, the code both sides show, and where the app goes after. */
-type Started = { authorize: string; pin: string; back: string };
+/** What a hand-off was started with: accounts' page for the flow, and where the app goes after. */
+type Started = { authorize: string; back: string };
 
 /** The app's cookie (`wait`: which hand-off it waits on) or Safari's (`ok`: which one its person confirmed). */
 function cookieName(request: Request, kind: "wait" | "ok"): string {
@@ -71,10 +76,26 @@ function ended(): Response {
   return noStore(page(410, `<p>This sign-in has ended. Start it again in the Alto app.</p>`));
 }
 
-async function started(store: HandoffStore, id: string | null): Promise<(Started & { done: boolean }) | null> {
+async function started(store: HandoffStore, id: string | null): Promise<(Started & { pin: string; done: boolean }) | null> {
   if (!id || !STATE.test(id)) return null;
   const r = await store.read(id);
-  return r ? { ...(JSON.parse(r.value) as Started), done: r.done } : null;
+  return r ? { ...(JSON.parse(r.value) as Started), pin: r.pin, done: r.done } : null;
+}
+
+/** Safari's page: asks for the app's code, and never shows it. */
+function askPin(id: string, status: number, wrong?: number): Response {
+  const again = wrong === undefined ? "" : `<p>That isn't the code the Alto app shows. ${wrong === 1 ? "One more try." : `${wrong} more tries.`}</p>\n`;
+  return noStore(
+    page(
+      status,
+      `<p>Sign in to the Alto app on this device: type the code the Alto app shows.</p>
+${again}<form method="post" action="${HANDOFF}/open?h=${id}" style="display: flex; flex-direction: column; align-items: center; gap: 12px">
+<input name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required autofocus aria-label="Code" style="width: 9ch; height: 44px; border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); background: none; text-align: center; ${PIN_STYLE}">
+<nav><button>Continue</button></nav>
+</form>
+<p>If you didn't just tap Sign in in the Alto app, close this page.</p>`,
+    ),
+  );
 }
 
 /** /api/auth/handoff/* and a confirmed browser's /api/auth/callback; null for the rest of /api/auth. */
@@ -91,11 +112,9 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     const state = authorize?.searchParams.get("state");
     // Not a way to accounts (an origin accounts didn't take: aui-auth's error page): its own answer.
     if (!login || login.status !== 302 || !authorize || !state || !STATE.test(state)) return login;
-    // Off until Safari asks for the app's code instead of showing it (anyone sending the link could confirm it).
-    if (login) return login;
-    const pin = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10_000).padStart(4, "0");
+    const pin = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000).padStart(6, "0");
     try {
-      await deps.store.start(state, JSON.stringify({ authorize: authorize.href, pin, back } satisfies Started));
+      await deps.store.start(state, JSON.stringify({ authorize: authorize.href, back } satisfies Started), pin);
     } catch {
       // No record to hand off through (a cloud a deploy behind): signs in here, as before.
       return login;
@@ -124,7 +143,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
       200,
       `<p>Sign in with Safari, where you're already signed in to Google.</p>
 <p style="${PIN_STYLE}">${h.pin}</p>
-<p>Safari shows this code too. Confirm there, then come back here.</p>
+<p>Type this code in Safari, then come back here.</p>
 <nav><a href="x-safari-${escape(open)}">Continue in Safari</a><a href="${escape(here)}">Sign in here instead</a></nav>
 <p style="margin-top: 12px; font-size: 12px; line-height: 16px; overflow-wrap: anywhere">If Safari doesn't open, open this link there: ${escape(open)}</p>`,
     );
@@ -136,20 +155,19 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
   if (url.pathname === `${HANDOFF}/open`) {
     const h = await started(deps.store, id);
     if (!h || h.done) return ended();
-    if (method === "GET") {
-      return noStore(
-        page(
-          200,
-          `<p>Sign in to the Alto app on this device?</p>
-<p style="${PIN_STYLE}">${h.pin}</p>
-<p>Continue only if the Alto app shows this code. If you didn't just tap Sign in there, close this page.</p>
-<nav><form method="post" action="${HANDOFF}/open?h=${id}"><button>Continue</button></form></nav>`,
-        ),
-      );
-    }
+    if (method === "GET") return askPin(id!, 200);
     if (method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
     // Only this page's own form confirms: another site can't post it for the person.
     if (request.headers.get("origin") !== requestOrigin(request)) return Response.json({ error: "cross_origin" }, { status: 403 });
+    const typed = (new URLSearchParams(await request.text()).get("pin") ?? "").replace(/\s/g, "");
+    let check: Awaited<ReturnType<HandoffStore["confirm"]>>;
+    try {
+      check = await deps.store.confirm(id!, PIN.test(typed) ? typed : "");
+    } catch {
+      check = null; // A cloud a deploy behind: no confirming.
+    }
+    if (!check) return ended();
+    if (!check.ok) return check.left > 0 ? askPin(id!, 400, check.left) : ended();
     return noStore(new Response(null, { status: 303, headers: { Location: h.authorize } }), setCookie(request, "ok", id!, COOKIE_SECONDS));
   }
 

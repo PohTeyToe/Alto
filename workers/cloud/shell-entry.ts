@@ -554,12 +554,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /** Installed apps' sign-in hand-offs (workers/dashboard/handoff.ts, workers/cloud/renewals.ts). */
-  handoffStart(id: string, value: string): Promise<void> {
-    return this.ctx.exports.SignInRenewals.getByName("host").handoffStart(id, value);
+  handoffStart(id: string, value: string, pin: string): Promise<void> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffStart(id, value, pin);
   }
 
-  handoffRead(id: string): Promise<{ value: string; done: boolean } | null> {
+  handoffRead(id: string): Promise<{ value: string; pin: string; done: boolean } | null> {
     return this.ctx.exports.SignInRenewals.getByName("host").handoffRead(id);
+  }
+
+  handoffConfirm(id: string, pin: string): Promise<{ ok: true } | { ok: false; left: number } | null> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffConfirm(id, pin);
   }
 
   handoffFinish(id: string, result: string): Promise<boolean> {
