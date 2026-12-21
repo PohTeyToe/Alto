@@ -18,7 +18,10 @@
 // (propose). It is held the same way, with the old side's word fixed in the op: each check reads only the new document,
 // which must still name the old DID (AltoMovedFrom or alsoKnownAs). Each op posted must be newer (its `at`) than every
 // op of that DID posted before, or be the same op again: so only the key's latest word can start or redirect a move,
-// and a captured older op can't. An op with `to: null`, signed by the same key, cancels a pending move, and is kept:
+// and a captured older op can't. Invariant: every check of a did:key's move checks its key's newest op (the newest
+// table), never an older one the row still holds, and writes only while that op is still the newest after its reads;
+// the row's op becomes the newest once its DID names the old one back. A change to propose or #check keeps this, or a
+// pending move sticks on an old op. An op with `to: null`, signed by the same key, cancels a pending move, and is kept:
 // that DID's key has said no, so no op of it starts a move again here. The ops are kept verbatim and listed with the
 // committed move, for anyone to check against the did:key itself.
 //
