@@ -44,9 +44,10 @@ Object.assign(window, { altoStub: stub });
 
 // The stub's LiveWorker takes the page's requests as its owner (app-stub.mjs), so the page holds that role, as open() says.
 // ?role=editor (or viewer) has the page see itself so instead, and its requests come as someone else's with that role:
-// a file someone else shared with the person.
+// a file someone else shared with the person, "guest", or ?user=<id> to tell several such people apart.
 const role = new URLSearchParams(location.search).get("role");
 const shared = role === "editor" || role === "viewer" ? role : undefined;
+const sharedWith = new URLSearchParams(location.search).get("user") || "guest";
 
 // Every call goes to the stub, with no broker to ask for a token; `via` says which way it would go under Alto.
 backend.fetch = async (path: string | Request, init: RequestInit = {}) => {
@@ -55,7 +56,7 @@ backend.fetch = async (path: string | Request, init: RequestInit = {}) => {
   stub.calls.push({ via: controlCall(path, method) ? "shell" : "direct", method, path, ...(typeof init.body === "string" ? { body: init.body } : {}) });
   const headers = new Headers(init.headers);
   if (shared) {
-    headers.set("x-alto-user", "guest");
+    headers.set("x-alto-user", sharedWith);
     headers.set("x-alto-roles", shared);
   }
   return fetch(`/__alto${path}`, { ...init, headers });

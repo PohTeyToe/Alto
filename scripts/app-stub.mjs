@@ -38,7 +38,8 @@
 // It listens on the app's dev port, or the next free one, and prints the page's URL. The LiveWorker's env is the app's
 // apps/<app>/.env, if it has one (git ignores it): the secrets `alto secrets` gives it in the cloud, Calendar's
 // GOOGLE_* for a fake Google, say. A check script can import startStub(app, { env }) instead, which
-// answers { url, close }, and `storage`, the LiveWorker's ctx.storage, for an app that has one (`kept()`: the second one's).
+// answers { url, close }, and `storage`, the LiveWorker's ctx.storage, for an app that has one (`kept()`: the second one's),
+// and `access(event)`, which tells the LiveWorker someone's access changed as the platform does (its onAccess).
 // Its `platform` adds to or replaces what the stub's platform gives the LiveWorker: `connections(ticket, op, input)`, say,
 // for a GitHub that answers as the request's x-alto-ticket names its caller (the page's come with none).
 import { existsSync, readFileSync } from "node:fs";
@@ -324,7 +325,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     }
     return other;
   };
-  return { url, storage, kept: () => kept().storage, close: () => server.close() };
+  return { url, storage, kept: () => kept().storage, access: (event) => worker.__altoAccess(event), close: () => server.close() };
 }
 
 /** A door's middleware: what it throws answers 500 with the stack. */
