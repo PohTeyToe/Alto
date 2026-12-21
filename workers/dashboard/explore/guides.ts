@@ -12,6 +12,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { Plugin } from "vite";
 import { docPages, iconName, readme, render, type DocAssets, type DocHtml } from "../../../apps/examples/gallery/doc-pages.ts";
+import { ALTO_INSTALL } from "../../../packages/cli/src/connect.ts";
 
 const gallery = join(import.meta.dirname, "../../../apps/examples/gallery");
 const examples = join(gallery, "../examples");
@@ -101,11 +102,16 @@ function pages(read: (file: string) => string): Page[] {
 /** Where the docs are for people and agents: the site's own address, as llms.txt names it. */
 const SITE = "https://alto-os.com";
 
-/** A page's Markdown, its links to another of these pages made the address of that page's Markdown. */
+/**
+ * A page's Markdown with the links pages() keeps for its HTML: one to another of these pages is the address of that
+ * page's Markdown, one to a heading or the web stays, and any other (a file of an example's code) is left as its words.
+ */
 function markdown(p: Page, here: Set<string>): string {
-  return p.text.replace(/\]\(((?:\.\.\/)?(?:[\w-]+\/)?\d+-([\w-]+)\.md)(#[\w-]+)?\)/g, (whole, _file: string, slug: string, hash = "") =>
-    here.has(slug) ? `](${SITE}/explore/docs/${slug}.md${hash})` : whole,
-  );
+  return p.text.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, image: string, text: string, href: string) => {
+    if (image || /^(?:https:\/\/|#)/.test(href)) return whole;
+    const page = /^(?:\.\.\/)?(?:[\w-]+\/)?\d+-([\w-]+)\.md(#[\w-]+)?$/.exec(href);
+    return page && here.has(page[1]!) ? `[${text}](${SITE}/explore/docs/${page[1]}.md${page[2] ?? ""})` : text;
+  });
 }
 
 /**
@@ -124,7 +130,7 @@ function llms(all: Page[]): string {
     "",
     "Connect a coding agent (Claude Code, Codex) to Alto with the Alto CLI (Node.js 22.18 or later):",
     "",
-    "1. Install it: `npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'`",
+    `1. Install it: \`${ALTO_INSTALL}\``,
     "2. Add Alto to your agent: `alto setup` (Claude Code), or `alto setup --codex`",
     "3. Sign in: `alto login`",
     "4. Attach a file: `alto attach <the file's link, from Share in Alto>`",
