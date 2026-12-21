@@ -18,6 +18,7 @@ const gallery = join(import.meta.dirname, "../../../apps/examples/gallery");
 const examples = join(gallery, "../examples");
 const ID = "virtual:docs";
 const NUMBERED = /^\d+-([\w-]+)$/;
+const CONTRACT = join(import.meta.dirname, "../../../packages/cli/docs/contract.md");
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 /** The numbered names in a folder, in order. */
@@ -132,14 +133,17 @@ function llms(all: Page[]): string {
     "",
     `1. Install it: \`${ALTO_INSTALL}\``,
     "2. Add Alto to your agent: `alto setup` (Claude Code), or `alto setup --codex`",
-    "3. Sign in: `alto login`",
-    "4. Attach a file: `alto attach <the file's link, from Share in Alto>`",
+    "3. Attach a file, which signs you in the first time: `alto attach <the file's link, from Share in Alto>`",
     "",
     "`alto help` lists every command.",
     "",
     ...section("Docs", "concepts"),
     ...section("Reference", "api"),
     ...section("Examples", "examples"),
+    "## Boards",
+    "",
+    `- [The HTTP routes a board serves its CLI](${SITE}/explore/docs/board-contract.md): for an agent without a shell`,
+    "",
   ].join("\n");
 }
 
@@ -151,6 +155,8 @@ export function docs(): Plugin {
       const here = new Set(built.map((p) => p.slug));
       for (const p of built) this.emitFile({ type: "asset", fileName: `explore/docs/${p.slug}.md`, source: markdown(p, here) });
       this.emitFile({ type: "asset", fileName: "explore/llms.txt", source: llms(built) });
+      // The Board's CLI contract (the Board's Connect an agent links it), from the CLI's copy, without its copy note.
+      this.emitFile({ type: "asset", fileName: "explore/docs/board-contract.md", source: readFileSync(CONTRACT, "utf8").replace(/^<!--[\s\S]*?-->\n/, "") });
     },
     resolveId: (id) => (id === ID ? "\0" + ID : undefined),
     load(id) {
