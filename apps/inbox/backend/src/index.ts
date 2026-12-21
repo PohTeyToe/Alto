@@ -10,10 +10,7 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
-import { inboxHost, scopeEvents, Store } from "./host";
-
-/** The part of env.alto this class reads: who calls, and the agent session that relayed the call. */
-type Alto = { caller(): { session?: { id: string } } | undefined };
+import { inboxHost, Store } from "./host";
 
 export class Inbox extends DurableObject {
   #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
@@ -28,10 +25,8 @@ export class Inbox extends DurableObject {
   }
 
   /** The file's MCP server: the platform's /mcp, with who calls. An agent session reads only its own threads' events. */
-  async onMcp(request: Request): Promise<Response> {
-    const session = (this.env as { alto?: Alto }).alto?.caller()?.session?.id;
-    const response = await this.#serve(request);
-    return session ? scopeEvents(response, (thread) => typeof thread === "string" && this.#store.sessionOf(thread) === session) : response;
+  onMcp(request: Request): Promise<Response> {
+    return this.#serve(request);
   }
 
   /** The page's door: /sw, the host's state and commands (any other path is 404). */
