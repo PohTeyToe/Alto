@@ -15,6 +15,7 @@
 // DPoP, and the LiveWorker router) and test helpers (signing bundles), so a host
 // can test against the real client.
 export { didKeyFor, labelForId, parseDid } from "../../workers/dashboard/src/lib/swbn/identity";
+import { checkMove, movedToFromDidDocument, readDidDocument } from "../../workers/dashboard/src/lib/swbn/identity";
 import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/deploy";
 export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
 /** The cap on a signed bundle sent whole, in one request (workers/dashboard/src/lib/swbn/updates.ts BUNDLE_MAX_BYTES). */
@@ -59,6 +60,29 @@ import { parseSignedBundle } from "../../workers/dashboard/src/lib/swbn/integrit
  * Throws for bytes that aren't a signed bundle.
  */
 export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).did;
+
+/**
+ * Kit 42: the DID the app `from` moved to for good, or undefined. Its DID document says AltoMovedTo a DID whose document
+ * names it back, with the old key's proof (checkMove, read now through `fetcher`), and Alto's cloud lists the move
+ * committed, its 72 hours over (`moves`: GET /api/cloud/did-moves). A host that keeps the app under `from` takes that
+ * DID's builds for it from then on, its files staying under `from`, as the cloud keeps one storage identity across a move.
+ */
+export async function committedMove(
+  from: string,
+  {
+    fetcher,
+    load = globalThis.fetch.bind(globalThis),
+    moves = "https://alto-os.com/api/cloud/did-moves",
+  }: { fetcher: (url: string) => Promise<Response>; load?: typeof globalThis.fetch; moves?: string },
+): Promise<string | undefined> {
+  const old = await readDidDocument(from, fetcher);
+  const to = old.doc === undefined ? undefined : movedToFromDidDocument(old.doc, from)?.to;
+  if (!to || !(await checkMove(from, to, fetcher)).ok) return undefined;
+  const res = await load(moves, { signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) return undefined;
+  const listed = ((await res.json()) as { moves?: { from?: unknown; to?: unknown; state?: unknown }[] }).moves ?? [];
+  return listed.some((m) => m.from === from && m.to === to && m.state === "committed") ? to : undefined;
+}
 export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/digest";
 export { packFiles } from "../../workers/dashboard/src/lib/pack";
 
@@ -162,7 +186,7 @@ export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInf
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 41;
+export const KIT_VERSION = 42;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
