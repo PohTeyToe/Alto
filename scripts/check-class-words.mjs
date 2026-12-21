@@ -13,7 +13,7 @@ const twDir = dirname(createRequire(css).resolve("tailwindcss/package.json"));
 const ds = await __unstable__loadDesignSystem(readFileSync(css, "utf8"), {
   base: dirname(css),
   loadStylesheet: async (id, base) => {
-    const path = id.startsWith("tailwindcss/") ? join(twDir, id.slice("tailwindcss/".length)) : join(base, id);
+    const path = id.startsWith("tailwindcss/") ? join(twDir, id.slice("tailwindcss/".length)) : id.startsWith(".") ? join(base, id) : createRequire(css).resolve(id);
     return { path, base: dirname(path), content: readFileSync(path, "utf8") };
   },
 });

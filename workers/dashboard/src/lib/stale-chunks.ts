@@ -48,7 +48,7 @@ export function reloadOrNotice(): boolean {
 
 /**
  * "Alto updated." with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when
- * styles.css didn't load (shell-styles.ts). It looks like the shell's other notices (styles.css .ai-limit-notice).
+ * stylesheet didn't load (shell-styles.ts). It looks like the shell's other notices.
  */
 function showNotice() {
   if (noticed) return;

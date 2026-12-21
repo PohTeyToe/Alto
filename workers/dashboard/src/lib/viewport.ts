@@ -1,6 +1,6 @@
 /**
  * Keeps the shell pinned to what's on screen. The document itself never
- * scrolls (styles.css's html and body hide overflow; the shell is fixed); this covers
+ * scrolls (tailwind.css's html and body hide overflow; the shell is fixed); this covers
  * what CSS can't on iOS Safari:
  *
  * - The keyboard shrinks the visual viewport and Safari pans the layout

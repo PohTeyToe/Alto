@@ -1,7 +1,0 @@
-/* A file-based app's start page (StartPane.tsx). */
-.start {
-  container-type: inline-size;
-  /* Wider than the store's column: its files are a grid. */
-  max-width: 880px;
-}
-/* No pointer to hover with (a phone): Select and More are always there. */

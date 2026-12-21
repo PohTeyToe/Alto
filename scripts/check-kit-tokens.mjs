@@ -1,5 +1,5 @@
 // The kit's tokens and toasts as Alto's shell shares them (packages/ui/src/kit/shared.css, --kit-*). Three checks:
-//   - a token pasted into workers/dashboard/src/styles.css as its value instead of named (a shadow, the menu's glass
+//   - a token pasted into workers/dashboard/src/tailwind.css as its value instead of named (a shadow, the menu's glass
 //     or its blur), which drifts from the kit the day the kit changes. The other tokens (a common color, the easing
 //     curve) are left out: the shell has its own uses of those values;
 //   - every class packages/ui/src/kit/toasts.tsx gives defined in toasts.css, which alone draws the toasts;
@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..");
 const shared = readFileSync(join(root, "packages/ui/src/kit/shared.css"), "utf8");
-const shell = readFileSync(join(root, "workers/dashboard/src/styles.css"), "utf8");
+const shell = readFileSync(join(root, "workers/dashboard/src/tailwind.css"), "utf8");
 const tokens = new Map();
 for (const [, name, value] of shared.matchAll(/^\s*(--kit-[\w-]+):\s*([^;]+);/gm)) {
   const v = value.trim().toLowerCase();
@@ -23,7 +23,7 @@ shell.split("\n").forEach((line, i) => {
   for (const [v, name] of tokens)
     if (code.includes(v)) {
       bad++;
-      console.error(`workers/dashboard/src/styles.css:${i + 1}: ${v} is the kit's ${name}: use var(${name})`);
+      console.error(`workers/dashboard/src/tailwind.css:${i + 1}: ${v} is the kit's ${name}: use var(${name})`);
     }
 });
 // The kit's toasts are drawn by toasts.css alone (a page without kit.css shows them too, such as the shell): every class

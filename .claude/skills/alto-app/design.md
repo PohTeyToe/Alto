@@ -11,8 +11,14 @@ import { Confirm, Icon, IconButton, Item, Menu } from "alto-ui/kit";
 ```
 
 Use the kit's component or class when there is one, and its tokens for everything else. A color, shadow or font written
-out in an app's CSS is a mistake. Don't mix in `alto-ui` (its Button, Dialog...) or Tailwind classes: that is the older
-look. Its modules without one (`alto-ui/live`'s `useCanWrite`, `keys`, `clipboard`, `ago`) are fine.
+out in an app's CSS is a mistake. Don't mix in `alto-ui` (its Button, Dialog...) or Tailwind classes in an app: that is
+the older look, and an app's build makes no utilities. Its modules without one (`alto-ui/live`'s `useCanWrite`, `keys`,
+`clipboard`, `ago`) are fine.
+
+Alto's shell (`workers/dashboard`) is the one place styled with Tailwind: utilities in its class names over a theme of
+its tokens, looks it shares as constants in `src/components/looks.ts`, and no stylesheet of its own besides
+`src/tailwind.css`. `workers/dashboard/DESIGN.md` says how. It still draws the kit's look, and uses the kit's components
+and motion where it has them.
 
 When a kit component doesn't fit somewhere, Alto's shell included, change the component (an option, a module of its
 own the shell can load, as `alto-ui/kit/toasts` is); never copy its look.

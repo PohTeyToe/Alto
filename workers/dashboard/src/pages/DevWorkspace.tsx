@@ -169,7 +169,7 @@ function Name({ app }: { app: DevApp }) {
 // --- Code: the file tree beside the open files.
 
 // A file's glyph and colour by its kind, coloured as the examples app's source tree is (@pierre/trees' palette; the
-// colours are --file-* in styles.css).
+// colours are --file-*, set on the code panel).
 const web: [IconName, string] = ["html-5", "orange"];
 const script: [IconName, string] = ["java-script", "yellow"];
 const typed: [IconName, string] = ["java-script", "blue"];

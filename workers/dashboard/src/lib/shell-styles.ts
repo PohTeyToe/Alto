@@ -2,9 +2,9 @@
 // between the page and its files, or the file's request refused for a moment (the shell's files are for members, and
 // a sign-in renewing as the page loads can leave one request without it). Nothing keeps a failed answer, but the page
 // stays unstyled until it reloads, and an installed app on iOS has no reload. So as the shell starts it checks that
-// its sheet applied (styles.css sets --alto-shell-css); if not, it asks for the sheet once more, and if that fails too
+// its sheet applied (tailwind.css sets --alto-shell-css); if not, it asks for the sheet once more, and if that fails too
 // it reloads as for a stale chunk (once in 10 minutes; with an app open, a notice offers it). Either way it files that it happened.
-// What runs after this check can't rely on styles.css: the notice styles itself.
+// What runs after this check can't rely on the stylesheet: the notice styles itself.
 import { reloadOrNotice } from "./stale-chunks";
 
 const applied = () => getComputedStyle(document.documentElement).getPropertyValue("--alto-shell-css").trim() === "1";

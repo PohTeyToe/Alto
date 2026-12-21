@@ -1,4 +1,4 @@
-// Whether the person is on touch or the keyboard, as <html data-input="touch"> (styles.css): a dialog's first button
+// Whether the person is on touch or the keyboard, as <html data-input="touch"> (the dialogs' utilities read it): a dialog's first button
 // gets focus as it opens, and iOS shows that as :focus-visible, a ring on Cancel the person never tabbed to. Touch hides
 // those rings; a key press shows them again. A tap inside an app's frame never reaches this page, so a phone (coarse
 // pointer) starts on touch.

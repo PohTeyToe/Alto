@@ -2,7 +2,7 @@
 /* Light unless the theme button says dark (dark.css). */
 :root {
   color-scheme: light;
-  /* Selected text, as the shell has it (../src/styles.css --selection): a wash of blue, so the text under it keeps its colour. */
+  /* Selected text, as the shell has it (../src/tailwind.css --selection): a wash of blue, so the text under it keeps its colour. */
   --selection: color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent);
 }
 ::selection {

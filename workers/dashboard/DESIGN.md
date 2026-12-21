@@ -12,7 +12,7 @@ shadow, nothing bold, and no colour but one blue accent and the red and green th
 Base's hard rules win over everything here.
 
 1. No blue focus rings. A focused field shows a slightly darker border (`--focus-line`) and nothing more.
-2. No font weight above 500. The shell's three weights are 400, 450 and 500 (`type.css`).
+2. No font weight above 500. The shell's three weights are 400, 450 and 500 (`font-normal`, `font-book`, `font-medium`).
 3. Every one-line control is a full pill, 32px tall, or 28px where space is tight.
 4. Parts that do the same job look the same and take the same radius, from a radius token.
 5. Depth comes from tone. Only what floats (a menu, a dialog, a popover) takes a shadow.
@@ -39,8 +39,9 @@ labels, 14px body, 16px corners on panels. There is no setting to change it.
 
 ## Tokens
 
-Every rule in `src/styles.css` takes its colour, corner and shadow from these, and its type from `src/type.css`. A value
-written out in a rule is off the system.
+Every utility takes its colour, corner and shadow from these, by their names in the Tailwind theme (below), and its
+type from the type scale. Their values for light and dark are in `src/tailwind.css`. A value written out in a class is
+off the system.
 
 | Shell token | Base's Alto token | Light | Dark |
 |---|---|---|---|
@@ -67,14 +68,14 @@ popover), `--radius-xl` 20px (a dialog, the composer), `--radius-full` for every
 Shadow: only what floats. `--menu-shadow` and `--dialog-shadow` are a hairline ring under two soft layers, as the
 Alto layer draws them.
 
-Type: the system font. Sizes by name, in `type.css`: 12/16 caption, 13/18 ui, 14/20 body, 16/22 heading, 24 a page's
-title.
+Type: the system font. Sizes by name (`text-caption leading-caption` and so on): 12/16 caption, 13/18 ui, 14/20 body,
+16/22 heading, 24 a page's title (`text-title-lg`).
 
-## Tailwind
+## Styling: Tailwind
 
-The shell is styled with Tailwind v4 utilities (`src/tailwind.css`, through `@tailwindcss/vite`): its theme and
-utilities, each in its cascade layer, with no global preflight. Utilities are made for the classes in the shell's code
-and in `@assistant-ui/trajectory`'s transcript (`@source`).
+The shell is styled with Tailwind v4 utilities in its class names, and nothing else. `src/tailwind.css` (through
+`@tailwindcss/vite`) is its theme and what utilities don't express; there is no other stylesheet of the shell's own.
+Utilities are made for the words in the shell's code and in `@assistant-ui/trajectory`'s transcript (`@source`).
 
 The theme is the shell's tokens. Colours by name: shadcn's for the ones it has (`foreground` is `--fg`,
 `muted-foreground` `--muted`, `muted` `--fill`, `border`, `ring`, `popover`, `accent` `--fill-hover`, `destructive`
@@ -82,13 +83,37 @@ The theme is the shell's tokens. Colours by name: shadcn's for the ones it has (
 `bg-danger-soft`...), and the kit's shared ones as `kit-*`. Steps are 4px (`p-4` is 16px). Type by its names
 (`text-ui leading-ui`, `text-caption`), weights `font-normal` (400), `font-book` (450) and `font-medium` (500),
 corners `rounded-xs` to `rounded-xl` and `rounded-full`, shadows `shadow-menu` and `shadow-dialog`. `dark:` is
-`data-theme="dark"`. Breakpoints are where the layouts change: `max-desk:` is a phone or a narrow window (760px and
-under), `desk:` the rest; `max-xs:`, `max-sm:`, `max-md:`, `max-lg:` are 480, 520, 560 and 600px and under. A value a
+`data-theme="dark"`; a colour that differs in the dark can also be one `light-dark()` value. Breakpoints are where the
+layouts change: `max-desk:` is a phone or a narrow window (760px and under), `desk:` the rest; `max-xs:`, `max-sm:`,
+`max-md:`, `max-lg:` are 480, 520, 560 and 600px and under. Hover that a touch screen must not keep is `hover:`, or
+`can-hover:` before an arbitrary variant that names `:hover`; what only a touch screen shows is `no-hover:`. A value a
 token covers is written with its name, never a palette value or a number.
 
-A look used in many places is a constant beside its component, not a class in a stylesheet: `ghostButton`
-(Button.tsx), `dialogActions` (Dialog.tsx), Menu's rows. `src/styles.css` holds what isn't utilities yet; it is
-unlayered, so where both style one thing, its rule wins.
+- A look used in more than one place is one constant: beside its component when only that file uses it
+  (`menuItem` in Menu.tsx), in `src/components/looks.ts` when several do (`errorLine`, `settingsHint`, `floatBar`).
+  `looks.ts` imports nothing, so sharing a look never ties one module to another's imports. A component's variants are
+  its props (`<Button ghost>`, IconButton's `size`), not classes a caller adds.
+- A state names itself in a variant: `[&.active]:bg-selected`, `aria-expanded:`, `data-[phase=fade]:`, so it wins
+  over the base utility it changes. Two utilities for one property under the same variant on one element are a bug:
+  which wins is Tailwind's order, not the code's.
+- A class the code adds itself (`classList.add("shaking")`, NavLink's `active`) is styled where its element's class
+  list is written, with a variant that names it.
+- A utility is never written against a template's `${…}` or after its `}`: Tailwind reads words, and
+  `flex${x}` is none. `scripts/check-class-words.mjs` (pre-push) fails on one.
+- No global preflight. The shell leans on the browser's defaults where it sets nothing: a `<dialog>` centred by its auto
+  margin, a link's underline, a control's own look. Tailwind's reset applies only inside `.tw` (trajectory-ui's
+  transcript, which expects it), with Tailwind's own step and corners there.
+
+What `src/tailwind.css` keeps as CSS, and why:
+
+- The tokens' values, light and dark, under `:root` and `[data-theme="dark"]`, which the theme names (`@theme
+  inline`): utilities read them as variables, so a part can set its own (a dialog's `--bg`) and dark needs no variant.
+- The shell's type on `:root`, and element defaults in the base layer (a button's pill, a text field's edge, headings'
+  tracking, the native select's look with `appearance: base-select`, text selection): every utility wins over them.
+- `html` and `body`, unlayered, so they win over index.html's boot style.
+- Keyframes, which utilities name in `[animation:…]`.
+- The one state the code sets on the root, `.app-reordering` while something is dragged: it holds the grabbing cursor
+  on every element, which no element's utilities can say for the others.
 
 ## Where the shell keeps its own
 
@@ -99,7 +124,7 @@ unlayered, so where both style one thing, its rule wins.
 
 ## Before a change lands
 
-- Nothing above weight 500; no value a token covers written out.
+- Nothing above weight 500; no value a token covers written out; no look pasted twice.
 - Controls are pills at 32px or 28px; panels take `--radius-lg`.
 - One primary button; no shadow on anything that does not float.
 - Looked at in light and dark, at a phone's width and a desktop's.

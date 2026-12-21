@@ -23,7 +23,6 @@ import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
 import { renameScreen } from "../lib/windows";
 import { tabAt } from "../lib/file-addresses";
 import { startAppId } from "../lib/tab-ids";
-import "./start.css";
 import { errorLine, appMessage, appPane, appLoading, appStage, appFrame } from "../components/looks";
 
 /**
@@ -346,7 +345,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
         <OwnStart app={app} />
       ) : (
         app && (
-          <div className="start w-full max-w-160 my-0 mx-auto pt-8 px-4 pb-[calc(32px_+_var(--safe-bottom))]" aria-label={app.name} role="region">
+          <div className="start @container w-full max-w-220 my-0 mx-auto pt-8 px-4 pb-[calc(32px_+_var(--safe-bottom))]" aria-label={app.name} role="region">
             <header className="start-head [--icon:48px] flex items-center gap-3.5 [&_.icon-tile]:flex-none [&_.icon-tile]:rounded-[24%] [&_.icon-tile.monogram]:text-[length:22px] @max-[481px]:flex-wrap">
               <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
               <div className="start-title flex-1 min-w-0 [&_h1]:mt-0.5 [&_h1]:mx-0 [&_h1]:mb-0 [&_h1]:text-[length:22px] [&_h1]:font-book [&_h1]:tracking-[-0.01em] @max-[481px]:basis-[calc(100%_-_var(--icon)_-_14px)]">

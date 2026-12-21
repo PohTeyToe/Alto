@@ -1,6 +1,6 @@
 // The shell's look: its theme, Light, Dark, or System (the default), Home's background and whether it moves, all kept
 // per browser and picked in Settings' Appearance. startup.ts applies the kept theme before the first paint as
-// <html data-theme="light|dark">, which styles.css keys its dark set on; this keeps it current when a choice changes
+// <html data-theme="light|dark">, which tailwind.css keys its dark set and dark: on; this keeps it current when a choice changes
 // (here or in another tab) and, on System, when the system's does. Home's wallpaper is components/Wallpaper.tsx. The
 // shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing @alto-os/host
 // ships may import it.
@@ -102,7 +102,7 @@ function keep(key: string, value: string | null) {
 }
 
 /**
- * Shows a change of look: the page fades from the one to the other (styles.css ::view-transition), where the browser
+ * Shows a change of look: the page fades from the one to the other (tailwind.css ::view-transition), where the browser
  * can and motion isn't reduced; else at once. The fade starts once the page has drawn the change.
  */
 function shift(change: () => void): void {
