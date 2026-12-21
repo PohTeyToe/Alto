@@ -8,13 +8,11 @@ import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { STORE_ONLY_DIRS } from "../workers/dashboard/store.ts";
 import { FOR_EVERYONE } from "../workers/dashboard/src/lib/public-apps.ts";
+import { NEW_HOST, newApp, newFeedPath } from "../workers/dashboard/app-moves.ts";
 
 const APPS = join(import.meta.dirname, "../apps");
 const OWN_DID = "did:web:appos.assistant-ui.workers.dev:apps:";
 const FEEDS = "https://appos.assistant-ui.workers.dev/apps/";
-/** An app made on alto-os.com (pnpm app:new): its DID, and its feed (feed.json) and files there, beside its did.json. */
-const NEW_DID = "did:web:alto-os.com:apps:";
-const NEW_FEEDS = "https://alto-os.com/apps/";
 /** Listed with its feed here but public, not store-only (workers/dashboard/store.ts): Draw's links predate the store. */
 const PUBLIC_LISTED = new Set(["draw"]);
 
@@ -34,14 +32,15 @@ export function checkCatalog(publicDir: string) {
     if (existsSync(manifest)) {
       const { alto: fields } = JSON.parse(readFileSync(manifest, "utf8")) as { alto?: { did?: string; update?: string } };
       if (fields?.did !== app.id) wrong.push(`${app.name} is listed as ${app.id}; apps/${dir}/manifest.json says ${fields?.did}.`);
-      const feeds = app.id.startsWith(NEW_DID) ? NEW_FEEDS : FEEDS;
-      if (fields?.update !== feeds + app.feed) wrong.push(`${app.name}'s feed is listed as ${feeds + app.feed}; apps/${dir}/manifest.json says ${fields?.update}.`);
+      // An app made on alto-os.com (pnpm app:new) has its feed there (app-moves.ts newFeedPath).
+      const feed = newApp(app.id) ? `https://${NEW_HOST}/apps/${app.feed}` : FEEDS + app.feed;
+      if (fields?.update !== feed) wrong.push(`${app.name}'s feed is listed as ${feed}; apps/${dir}/manifest.json says ${fields?.update}.`);
     }
-    if (app.id.startsWith(NEW_DID)) {
-      const name = app.id.slice(NEW_DID.length);
-      if (app.feed !== `${name}/feed.json` || app.bundle !== `${name}/${name}.wbn`) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${name}/feed.json and ${name}/${name}.wbn.`);
-      const did = join(publicDir, "apps", name, "did.json");
-      if (!existsSync(did) || (JSON.parse(readFileSync(did, "utf8")) as { id?: string }).id !== app.id) wrong.push(`public/apps/${name}/did.json isn't ${app.id}'s.`);
+    const born = newApp(app.id);
+    if (born) {
+      if (`/apps/${app.feed}` !== newFeedPath(born) || app.bundle !== `${born}/${born}.wbn`) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${newFeedPath(born).slice("/apps/".length)} and ${born}/${born}.wbn.`);
+      const did = join(publicDir, "apps", born, "did.json");
+      if (!existsSync(did) || (JSON.parse(readFileSync(did, "utf8")) as { id?: string }).id !== app.id) wrong.push(`public/apps/${born}/did.json isn't ${app.id}'s.`);
       continue;
     }
     if (!app.id.startsWith(OWN_DID)) {
@@ -122,7 +121,7 @@ export function altoAppIcons(): Plugin {
         // open here, and fork into Drafts, from the builds production lists. An app made on alto-os.com: its feed.json there.
         const feed = /^\/apps\/([a-z0-9-]+\/(?:updates|feed)\.json)$/.exec(path)?.[1];
         if (feed && !existsSync(join(publicDir, "apps", feed))) {
-          return void fetch((feed.endsWith("/feed.json") ? NEW_FEEDS : FEEDS) + feed).then(
+          return void fetch(feed.endsWith("/feed.json") ? `https://${NEW_HOST}/apps/${feed}` : FEEDS + feed).then(
             async (from) => {
               res.statusCode = from.status;
               res.setHeader("Content-Type", from.headers.get("content-type") ?? "application/json");
