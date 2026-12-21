@@ -17,13 +17,11 @@ import type { Session } from "aui-auth";
 import { sanitizeReturnPath } from "aui-auth";
 import { page } from "./members-only";
 import type { DiscordAccess, DiscordFinishError } from "../cloud/discord";
-export type { DiscordAccess, DiscordFinishError };
 
 export const DISCORD_START = "/api/auth/discord/start";
 export const DISCORD_CALLBACK = "/api/auth/discord/callback";
 /** Where Discord sends people back: registered in the "nom" application's OAuth2 redirects. Only alto-os.com's. */
 const REDIRECT_ORIGIN = "https://alto-os.com";
-
 
 /** The cloud's side (workers/cloud/shell-entry.ts). */
 export interface DiscordCloud {
