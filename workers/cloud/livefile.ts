@@ -12,9 +12,12 @@
 //   GET  /api/cloud/files/<id>/connect  WebSocket; the key in the subprotocol alto.file-key.<key>
 //   PUT  /api/cloud/files/<id>          { data, baseRev? } → { rev }; the key in x-alto-file-key.
 //                                       With baseRev, 409 { rev, data } unless it is the current rev.
+//   GET  /api/cloud/files/<id>?revisions  { revisions: [{ rev, at, bytes }] }, newest first: the earlier texts kept
+//   PUT  /api/cloud/files/<id>          { restore: rev } → { rev }: that earlier text, as a new write
 //
-// There is no DELETE: the link is shared, and a link holder could wipe the board for everyone with nothing to restore
-// it from. Files nobody opened for GC_DAYS are deleted by their own alarm.
+// Whoever has the link may write, so may empty the file: each write first keeps the text it replaces as a revision
+// (SNAPSHOT_MS apart, and always before a write that halves it), the last MAX_SNAPSHOTS of them, and any of them can
+// be restored. There is no DELETE. Files nobody opened for GC_DAYS are deleted by their own alarm.
 import { DurableObject } from "cloudflare:workers";
 import { loggedAlarm } from "./alarm-error";
 import { readJson, readRequestCapped } from "./bodies";
@@ -52,6 +55,12 @@ interface Meta {
   openedAt: number;
 }
 
+/** Revisions kept, the oldest going first, and how far apart (but a write that halves the text always keeps one). */
+const MAX_SNAPSHOTS = 10;
+const SNAPSHOT_MS = 10 * 60_000;
+/** A kept revision, by its rev in "snapshot:<rev>"; "snapshots" lists them, newest first. */
+type Snapshot = { rev: number; at: number; bytes: number };
+
 /** When a write stored now is: the clock, or one past the write before if the clock isn't past it. */
 const nextAt = (meta: Meta) => Math.max(Date.now(), (meta.at ?? 0) + 1);
 
@@ -79,6 +88,23 @@ export class LiveFile extends DurableObject {
     return true;
   }
 
+  /**
+   * Before a write of `next` over the text now (`meta.rev`): keeps that text as a revision when the last one kept is
+   * SNAPSHOT_MS old, or `next` is less than half of it (a board emptied or cut down), and lets the oldest past
+   * MAX_SNAPSHOTS go. Synchronous, with the write after it: no other call comes between.
+   */
+  #keep(meta: Meta, current: string, next: string) {
+    if (!current) return;
+    const list = this.ctx.storage.kv.get<Snapshot[]>("snapshots") ?? [];
+    const now = Date.now();
+    const shrinks = byteLength(next) * 2 < byteLength(current);
+    if (list[0]?.rev === meta.rev || (!shrinks && list[0] && now - list[0].at < SNAPSHOT_MS)) return;
+    this.ctx.storage.kv.put(`snapshot:${meta.rev}`, current);
+    const kept = [{ rev: meta.rev, at: meta.at ?? now, bytes: byteLength(current) }, ...list];
+    for (const gone of kept.splice(MAX_SNAPSHOTS)) this.ctx.storage.kv.delete(`snapshot:${gone.rev}`);
+    this.ctx.storage.kv.put("snapshots", kept);
+  }
+
   /** Marks the file opened now: the GC clock starts again. */
   async #opened(meta: Meta) {
     meta.openedAt = Date.now();
@@ -100,6 +126,7 @@ export class LiveFile extends DurableObject {
     if (request.method === "PUT") return this.#put(meta, request);
     const at = (meta.at ??= Date.now());
     await this.#opened(meta);
+    if (!upgrade && new URL(request.url).searchParams.has("revisions")) return json({ revisions: this.ctx.storage.kv.get<Snapshot[]>("snapshots") ?? [] });
     const data = this.ctx.storage.kv.get<string>("data") ?? "";
     if (!upgrade) return json({ app: meta.app, hash: meta.hash ?? null, rev: meta.rev, data });
 
@@ -113,10 +140,17 @@ export class LiveFile extends DurableObject {
     return new Response(null, { status: 101, webSocket: client, headers: { "Sec-WebSocket-Protocol": FILE_PROTOCOL } } as ResponseInit);
   }
 
-  /** A write over plain HTTP (agents): compare-and-set when baseRev is given. */
-  async #put(meta: Meta, request: Request): Promise<Response> {
-    const body = (await request.json().catch(() => null)) as { data?: unknown; baseRev?: unknown } | null;
-    if (typeof body?.data !== "string") return fail("bad-request", "Send { data, baseRev? }.", 400);
+  /** A write over plain HTTP (agents): compare-and-set when baseRev is given; or { restore: rev }, a kept revision. */
+  async #put(checked: Meta, request: Request): Promise<Response> {
+    const body = (await request.json().catch(() => null)) as { data?: unknown; baseRev?: unknown; restore?: unknown } | null;
+    // Read again after the await: a write over a socket may have come meanwhile.
+    const meta = this.#meta() ?? checked;
+    if (body && typeof body.restore === "number") {
+      const kept = this.ctx.storage.kv.get<string>(`snapshot:${body.restore}`);
+      if (kept === undefined) return fail("no-revision", "This file keeps no such revision: GET ?revisions lists them.", 404);
+      body.data = kept;
+    }
+    if (typeof body?.data !== "string") return fail("bad-request", "Send { data, baseRev? } or { restore }.", 400);
     if (body.baseRev !== undefined && typeof body.baseRev !== "number") return fail("bad-request", "baseRev is a number.", 400);
     if (byteLength(body.data) > MAX_FILE_BYTES) return tooBig();
     const current = this.ctx.storage.kv.get<string>("data") ?? "";
@@ -124,6 +158,7 @@ export class LiveFile extends DurableObject {
       return json({ error: "conflict", message: "The file changed since baseRev.", rev: meta.rev, data: current }, 409);
     }
     if (body.data !== current) {
+      this.#keep(meta, current, body.data);
       meta.rev++;
       meta.at = nextAt(meta);
       this.ctx.storage.kv.put("data", body.data);
@@ -154,6 +189,7 @@ export class LiveFile extends DurableObject {
     if (byteLength(msg.data) > MAX_FILE_BYTES) {
       return this.#send(ws, { t: "error", code: "too-big", message: TOO_BIG });
     }
+    this.#keep(meta, this.ctx.storage.kv.get<string>("data") ?? "", msg.data);
     meta.rev++;
     meta.at = nextAt(meta);
     this.ctx.storage.kv.put("data", msg.data);
