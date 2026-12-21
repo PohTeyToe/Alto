@@ -6,7 +6,7 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
-## 0.0.3 (unreleased)
+## 0.0.3
 
 - A LiveWorker class's `onSessionEnded({ session, at })` runs when an agent session that had the file open ends, however
   it ends, with no caller (`session` as `alto.agents` names it). A throw runs it again before the file's next request.
