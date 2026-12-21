@@ -73,6 +73,10 @@
         font: inherit;
         padding: 4px 12px;
       }
+      /* The workbench is in the page (create() puts it there seconds after it starts). */
+      body:has(> .monaco-workbench) > #loading {
+        display: none;
+      }
     </style>
   </head>
   <body>
