@@ -456,7 +456,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         </div>
         {onHost ? (
           <p className="agents-status">
-            <span className={onHost.session.state === "working" || onHost.session.state === "idle" ? "agents-dot on" : onHost.session.state === errorLine ? "agents-dot agents-dot-bad" : "agents-dot"} aria-hidden />
+            <span className={onHost.session.state === "working" || onHost.session.state === "idle" ? "agents-dot on" : onHost.session.state === "error" ? "agents-dot agents-dot-bad" : "agents-dot"} aria-hidden />
             <span>
               {`${PROVIDER[onHost.session.provider] ?? onHost.session.provider} on `}
               <Link className="agents-host-link" to={`/agents/hosts/${onHost.host.id}`}>
