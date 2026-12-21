@@ -592,6 +592,8 @@ export async function checkIdentity(
 //   { "id": "<old>#moved-to", "type": "AltoMovedTo", "serviceEndpoint": "<new DID>", "proof": "<base64url>" }
 // and the new DID's document must name it back:
 //   { "id": "<new>#moved-from", "type": "AltoMovedFrom", "serviceEndpoint": "<old DID>" }
+// or list it in `alsoKnownAs`. A did:key has no document, so its move is a signed op instead (MoveOp, below), which the
+// host takes when it is posted to it (workers/cloud/did-moves.ts propose); the new document names it back the same way.
 // Alto's host (workers/cloud/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
 // committed one (workers/dashboard/src/lib/did-moves.ts), carrying each copy's data to the new DID's origin
 // (workers/sandbox/src/carry.ts). `proof`, a P-384 or Ed25519 signature by one of the old DID's assertion keys over
@@ -601,8 +603,14 @@ export async function checkIdentity(
 // can finish a committed move once the old host is retired. It is no defence against whoever holds the old domain:
 // they list the keys it is checked against. The 72 hours are.
 
-/** Whether an app on `did` can say it moved: a did:web (a did:key has no document; a did:plc's PLC log is its own). */
-export const canMoveFrom = (did: string): boolean => parseDid(did)?.method === "web";
+/**
+ * Whether an app on `did` can move: a did:web says so in its document, a did:key with an op its key signs (MoveOp). A
+ * did:plc's PLC log is its own.
+ */
+export const canMoveFrom = (did: string): boolean => {
+  const m = parseDid(did)?.method;
+  return m === "web" || m === "key";
+};
 
 /** Whether an app can move to `did`: one whose document can name the old DID back. */
 export const canMoveTo = (did: string): boolean => {
@@ -634,11 +642,12 @@ export function movedToFromDidDocument(doc: unknown, did: string): { to: string;
   return { to, ...(typeof proof === "string" && PROOF_RE.test(proof) ? { proof } : {}) };
 }
 
-/** The DIDs `did`'s document says the app moved from. */
+/** The DIDs `did`'s document says the app moved from: its AltoMovedFrom entries and its alsoKnownAs. */
 export function movedFromDidDocument(doc: unknown, did: string): string[] {
-  const out = servicesOf(doc, did, "AltoMovedFrom").flatMap((e) =>
-    typeof e.serviceEndpoint === "string" && e.serviceEndpoint !== did && canMoveFrom(e.serviceEndpoint) ? [e.serviceEndpoint] : [],
-  );
+  const named = servicesOf(doc, did, "AltoMovedFrom").map((e) => e.serviceEndpoint);
+  const d = doc as { id?: unknown; alsoKnownAs?: unknown } | null;
+  if (d && typeof d === "object" && d.id === did && Array.isArray(d.alsoKnownAs)) named.push(...d.alsoKnownAs);
+  const out = named.flatMap((n) => (typeof n === "string" && n !== did && canMoveFrom(n) ? [n] : []));
   return [...new Set(out)].slice(0, 16);
 }
 
@@ -656,6 +665,66 @@ export async function verifyMoveProof(from: string, to: string, proof: unknown, 
     if (await verifySignature(key, signature, data)) return true;
   }
   return false;
+}
+
+/**
+ * A move as one signed object (the gist's op, AUI-1139): `did` moves to `to` (null: a cancel of its move), signed by
+ * `key`, a did:key, over the JCS form (RFC 8785) of the op without `sig`; the key's own algorithm (P-384 or Ed25519)
+ * decides the signature. For a did:key, `key` is the DID itself: the op proves itself, now or years from now, with no
+ * document. It goes verbatim where it is kept: the host's DidMoves, the old feed's `migrate_to`.
+ */
+export interface MoveOp {
+  did: string;
+  to: string | null;
+  key: string;
+  sig: string;
+}
+
+/** RFC 8785 for what a MoveOp holds (strings, null, plain objects): keys sorted by UTF-16 code units, no whitespace. */
+function jcs(v: unknown): string {
+  if (v === null || typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(jcs).join(",")}]`;
+  if (v && typeof v === "object") {
+    const keys = Object.keys(v).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${jcs((v as Record<string, unknown>)[k])}`).join(",")}}`;
+  }
+  throw new Error("Not JSON.");
+}
+
+/** What a MoveOp's `key` signs. */
+export const moveOpBytes = (op: Omit<MoveOp, "sig">): Uint8Array => new TextEncoder().encode(jcs({ did: op.did, to: op.to, key: op.key }));
+
+/** Signs the op moving `did` to `to` (null cancels) with `signer`: its did:key and a sign over bytes (P-1363 for P-384). */
+export async function signMoveOp(did: string, to: string | null, signer: { key: string; sign: (data: Uint8Array) => Promise<Uint8Array> }): Promise<MoveOp> {
+  const unsigned = { did, to, key: signer.key };
+  return { ...unsigned, sig: toBase64Url(await signer.sign(moveOpBytes(unsigned))) };
+}
+
+/**
+ * `raw` as a MoveOp whose signature verifies, or undefined. A did:key's op is signed by the DID itself; any other DID's
+ * by a key among `keys` (formatKey's form: the old DID's keys as last verified). Nothing but did, to, key and sig.
+ */
+export async function verifyMoveOp(raw: unknown, keys: readonly string[] = []): Promise<MoveOp | undefined> {
+  const op = raw as Partial<MoveOp> | null;
+  if (!op || typeof op !== "object" || Array.isArray(op) || Object.keys(op).some((k) => !["did", "to", "key", "sig"].includes(k))) return undefined;
+  const { did, to, key, sig } = op;
+  if (typeof did !== "string" || !canMoveFrom(did) || typeof key !== "string" || typeof sig !== "string" || !PROOF_RE.test(sig)) return undefined;
+  if (to !== null && (typeof to !== "string" || to === did || !canMoveTo(to))) return undefined;
+  const signer = parseDid(key);
+  if (signer?.method !== "key") return undefined;
+  if (parseDid(did)!.method === "key" ? key !== did : !keys.includes(formatKey(signer.key))) return undefined;
+  const ok = await verifySignature(signer.key, fromBase64(sig), moveOpBytes({ did, to, key }));
+  return ok ? { did, to: to ?? null, key, sig } : undefined;
+}
+
+/**
+ * Whether the old publisher signed `from`'s move to `to`: `proof` over moveStatement by one of `keys` (a did:web's
+ * AltoMovedTo), or `op`, a MoveOp naming this move (a did:key's). What a device or host checks before it follows a move.
+ */
+export async function verifyMove(from: string, to: string, signed: { proof?: unknown; op?: unknown }, keys: readonly string[]): Promise<boolean> {
+  if (signed.proof !== undefined && (await verifyMoveProof(from, to, signed.proof, keys))) return true;
+  const op = signed.op === undefined ? undefined : await verifyMoveOp(signed.op, keys);
+  return !!op && op.did === from && op.to === to;
 }
 
 /** A DID's document, read as allowedKeys reads it: `reached` false when the publisher couldn't be asked. */

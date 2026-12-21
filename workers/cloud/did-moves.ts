@@ -14,12 +14,18 @@
 //   cancelled  watch(from) again, both pointing                                          -> pending, the 72 h from now
 //   committed  for good: never checked again, nothing in the documents undoes it
 //
+// A did:key has no document: its move is a MoveOp its own key signed (identity.ts), which anyone may POST here
+// (propose). It is held the same way, with the old side's word fixed in the op: each check reads only the new document,
+// which must still name the old DID (AltoMovedFrom or alsoKnownAs). An op with `to: null`, signed by the same key,
+// cancels a pending move, and is kept: that DID's key has said no, so no op of it starts a move again here. The ops
+// are kept verbatim and listed with the committed move, for anyone to check against the did:key itself.
+//
 // Every pending move is checked each hour (the alarm), and whenever anyone watches it (App info does, for the app it
 // shows; a publisher can GET /api/cloud/did-moves?from=<DID>): so a document that stops pointing cancels within the hour.
 // A cancel is reported (did-move-failed, which nomOS's errors read), and so is a pending move unread for UNREAD_ALERT_MS.
 // One object for the host: moves are few, and the committed list is one read.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { canMoveFrom, checkMove, movedToFromDidDocument, readDidDocument } from "../dashboard/src/lib/swbn/identity";
+import { canMoveFrom, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
 import { didFetcher, log, type Env } from "./worker";
 
 /** How long both documents must keep pointing at each other before the move commits. */
@@ -42,8 +48,10 @@ export interface DidMove {
   from: string;
   to: string;
   state: MoveState;
-  /** The old DID's signature for the move (identity.ts moveStatement). Every move since proofs became required has one. */
+  /** The old DID's signature for the move (identity.ts moveStatement). Every did:web move since proofs became required has one. */
   proof?: string;
+  /** A did:key's move: the op its key signed (identity.ts MoveOp), verbatim. */
+  op?: MoveOp;
   /** When both documents were first seen pointing, this time round. */
   since: number;
   /** When the documents were last read. */
@@ -61,6 +69,7 @@ const asMove = (r: Row): DidMove => ({
   to: String(r.to_did),
   state: String(r.state) as MoveState,
   ...(r.proof ? { proof: String(r.proof) } : {}),
+  ...(r.op ? { op: JSON.parse(String(r.op)) as MoveOp } : {}),
   since: Number(r.since),
   checkedAt: Number(r.checked_at),
   at: Number(r.at),
@@ -70,12 +79,17 @@ const asMove = (r: Row): DidMove => ({
 export class DidMoves extends DurableObject<Env> {
   /** Pending moves whose documents couldn't be read: failures in a row, when last tried, when to read again. In memory: an eviction only reads them sooner. */
   #unread = new Map<string, { failures: number; tried: number; next: number }>();
+  /** Why the last check found no move to hold, for propose's answer. */
+  #why = "";
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.storage.sql.exec(
       `CREATE TABLE IF NOT EXISTS moves (from_did TEXT PRIMARY KEY, to_did TEXT NOT NULL, state TEXT NOT NULL, proof TEXT, since INTEGER NOT NULL, checked_at INTEGER NOT NULL, at INTEGER NOT NULL, why TEXT)`,
     );
+    if (!ctx.storage.sql.exec(`PRAGMA table_info(moves)`).toArray().some((c) => c.name === "op")) ctx.storage.sql.exec(`ALTER TABLE moves ADD COLUMN op TEXT`);
+    // A did:key's cancel (an op with `to: null`), kept for good.
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS cancels (from_did TEXT PRIMARY KEY, op TEXT NOT NULL)`);
   }
 
   /**
@@ -102,11 +116,39 @@ export class DidMoves extends DurableObject<Env> {
    * "none" when there is no move to speak of: `from` names none, and the host had none for it.
    */
   async watch(from: string): Promise<DidMove | { state: "none"; why: string }> {
-    if (!canMoveFrom(from)) return { state: "none", why: "Only a did:web app can move." };
+    if (!canMoveFrom(from)) return { state: "none", why: "Only a did:web or did:key app can move." };
     const row = this.status(from);
+    if (!row && parseDid(from)?.method === "key") return { state: "none", why: `No move of ${from} was posted here (a did:key moves by an op its key signs).` };
     const read = Math.max(row?.checkedAt ?? 0, this.#unread.get(from)?.tried ?? 0);
     if (row?.state === "committed" || (row && Date.now() - read < WATCH_GAP_MS && Date.now() >= read)) return row;
     return (await this.#check(from, row)) ?? { state: "none", why: `${from}'s document names no AltoMovedTo.` };
+  }
+
+  /**
+   * A did:key's move op, posted (POST /api/cloud/did-moves): verified against the did:key itself, then held like any
+   * move from now (the table at the top), or, with `to: null`, the end of its pending move. Throws a why for an op that
+   * isn't one.
+   */
+  async propose(raw: unknown): Promise<DidMove | { state: "none"; why: string }> {
+    const op = await verifyMoveOp(raw);
+    if (!op || parseDid(op.did)?.method !== "key") throw new Error("Not a did:key's move op signed by its key (did, to, key, sig).");
+    const from = op.did;
+    const row = this.status(from);
+    if (row?.state === "committed") return row;
+    const sql = this.ctx.storage.sql;
+    if (op.to === null) {
+      sql.exec(`INSERT OR REPLACE INTO cancels (from_did, op) VALUES (?, ?)`, from, JSON.stringify(op));
+      if (row?.state !== "pending") return row ?? { state: "none", why: `${from}'s key cancelled any move of it.` };
+      const now = Date.now();
+      sql.exec(`UPDATE moves SET state = 'cancelled', checked_at = ?, at = ?, why = ? WHERE from_did = ?`, now, now, "its key signed a cancel", from);
+      this.#unread.delete(from);
+      log("did-move-failed", { from, to: row.to, message: `${from}'s move to ${row.to} was cancelled: its key signed a cancel` });
+      return this.status(from)!;
+    }
+    // The same op again, read within the minute: what was found then.
+    if (row && row.to === op.to && row.op?.sig === op.sig && Date.now() - row.checkedAt < WATCH_GAP_MS && Date.now() >= row.checkedAt) return row;
+    const after = await this.#check(from, row, op);
+    return after?.to === op.to && after.state !== "cancelled" ? after : { state: "none", why: `${from}'s move to ${op.to} wasn't taken: ${this.#why}.` };
   }
 
   /** The hourly re-read of every pending move. */
@@ -116,19 +158,32 @@ export class DidMoves extends DurableObject<Env> {
     await this.#schedule();
   }
 
-  /** Reads the documents and writes what follows (the table at the top). */
-  async #check(from: string, row: DidMove | null): Promise<DidMove | null> {
+  /** Reads the documents and writes what follows (the table at the top). `posted`: a did:key's op, just verified. */
+  async #check(from: string, row: DidMove | null, posted?: MoveOp): Promise<DidMove | null> {
     const now = Date.now();
     const fetcher = didFetcher(this.env, this.ctx.exports);
-    const old = await readDidDocument(from, fetcher);
-    const to = old.doc === undefined ? undefined : movedToFromDidDocument(old.doc, from)?.to;
-    const target = to ?? row?.to;
-    const checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AltoMovedTo` };
     const sql = this.ctx.storage.sql;
+    const op = posted ?? row?.op;
+    let target: string | undefined;
+    let checked: Awaited<ReturnType<typeof checkMove>> | { ok: true; proof?: undefined };
+    if (parseDid(from)?.method === "key") {
+      target = op?.to ?? undefined;
+      checked = !target
+        ? { ok: false, why: `${from} has no move op here` }
+        : sql.exec(`SELECT 1 FROM cancels WHERE from_did = ?`, from).toArray().length
+          ? { ok: false, why: `${from}'s key signed a cancel` }
+          : await namesBack(from, target, fetcher);
+    } else {
+      const old = await readDidDocument(from, fetcher);
+      const to = old.doc === undefined ? undefined : movedToFromDidDocument(old.doc, from)?.to;
+      target = to ?? row?.to;
+      checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AltoMovedTo` };
+    }
     // The cloud keeps one storage identity for a chain of moves (did-alias.ts), so a move may only go to a DID that is
     // in no committed move yet: no cycles, no two apps on one storage.
     const taken = target && sql.exec(`SELECT 1 FROM moves WHERE state = 'committed' AND (to_did = ? OR from_did = ?) AND from_did != ?`, target, target, from).toArray().length > 0;
-    const result: Awaited<ReturnType<typeof checkMove>> = taken ? { ok: false as const, why: `${target} has a move of its own already` } : checked;
+    const result = taken ? { ok: false as const, why: `${target} has a move of its own already` } : checked;
+    if (!result.ok) this.#why = result.why;
     if (result.ok && target) {
       this.#unread.delete(from);
       const fresh = !row || row.state !== "pending" || row.to !== target;
@@ -137,8 +192,8 @@ export class DidMoves extends DurableObject<Env> {
       const state: MoveState = commit ? "committed" : "pending";
       const at = commit ? now : since + MOVE_HOLD_MS;
       sql.exec(
-        `INSERT OR REPLACE INTO moves (from_did, to_did, state, proof, since, checked_at, at, why) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
-        from, target, state, result.proof, since, now, at,
+        `INSERT OR REPLACE INTO moves (from_did, to_did, state, proof, since, checked_at, at, why, op) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+        from, target, state, result.proof ?? null, since, now, at, op && op.to === target ? JSON.stringify(op) : null,
       );
       if (fresh || commit) log(commit ? "did-move-committed" : "did-move-pending", { from, to: target });
       if (!commit) await this.#schedule();
@@ -173,4 +228,13 @@ export class DidMoves extends DurableObject<Env> {
     const current = await this.ctx.storage.getAlarm();
     if (current === null || current > next) await this.ctx.storage.setAlarm(next);
   }
+}
+
+/** A did:key's move, the op checked already: `to`'s document names `from` back now. */
+async function namesBack(from: string, to: string, fetcher: (url: string) => Promise<Response>): Promise<{ ok: true } | { ok: false; why: string; unreached?: true }> {
+  const next = await readDidDocument(to, fetcher);
+  if (!next.reached) return { ok: false, why: `couldn't read ${to}'s document`, unreached: true };
+  if (!next.doc) return { ok: false, why: `${to} has no document` };
+  if (!movedFromDidDocument(next.doc, to).includes(from)) return { ok: false, why: `${to}'s document doesn't name ${from} (alsoKnownAs or AltoMovedFrom)` };
+  return { ok: true };
 }

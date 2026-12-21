@@ -30,7 +30,8 @@
 //   mint key carry <old did> <new did>  the key Mint holds for an app's old DID, held for the DID it moves to as well: the
 //                                      new DID's document names the old one (AltoMovedFrom) and lists the key
 //   mint key sign-move <old did> <new did>
-//                                      the old DID's proof for its move (scripts/did-move-proof.mjs signs one with a key file)
+//                                      the old DID's proof for its move (scripts/did-move-proof.mjs signs one with a key file);
+//                                      for a did:key, the move op it moves by (identity.ts MoveOp)
 //   mint key remove <did>               Mint forgets it
 //   mint key share|unshare <did> <@handle>
 //                                      who else may sign with it (not manage it)
@@ -332,10 +333,11 @@ async function main() {
         return out(answer, () => say(`Mint holds the key it held for ${did} for ${member} too (${answer.key}).`));
       }
       if (sub === "sign-move") {
-        // mint key sign-move <old DID> <new DID>: the old DID's proof for its AltoMovedTo entry.
+        // mint key sign-move <old DID> <new DID>: the old DID's proof for its AltoMovedTo entry; for a did:key, the op
+        // it moves by (identity.ts MoveOp). An older Mint answers no op.
         if (!member) die(USAGE, 2);
         const answer = await call("key-sign-move", { did, to: member });
-        return out(answer, () => say(answer.proof));
+        return out(answer, () => say(did.startsWith("did:key:") && answer.op ? JSON.stringify(answer.op) : answer.proof));
       }
       if (sub === "remove") {
         const answer = await call("key-remove", { did });

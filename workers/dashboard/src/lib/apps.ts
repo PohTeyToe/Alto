@@ -3,7 +3,7 @@ import { readBundleMeta } from "./bundle-meta";
 import { APPS, committed, done, META, req, store, transaction } from "./db";
 import { listDevApps } from "./dev-store";
 import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
-import { labelForId, parseDid, type Trust } from "./swbn/identity";
+import { labelForId, parseDid, type MoveOp, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
 import { releaseLabel } from "./swbn/release";
@@ -128,7 +128,7 @@ export interface InstalledApp {
    * A committed move of the app to another DID this device is carrying out (src/lib/did-moves.ts), and why its last try
    * failed. Until it finishes the app stays on `from`.
    */
-  moving?: { from: string; to: string; proof?: string; error?: string };
+  moving?: { from: string; to: string; proof?: string; op?: MoveOp; error?: string };
   /**
    * Every DID the app ran as before the one it runs as now, oldest first (src/lib/did-moves.ts): the copy of each keeps
    * the app's data from then until the app is removed, which erases them (origins.ts formerOriginsOf). Read it with
@@ -378,6 +378,9 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     if (existing) {
       return replaceBundle(existing.id, bytes, source);
     }
+    // A build of the DID an app here moved from: that app, as it moved (did-moves.ts).
+    const moved = (await (await import("./did-moves")).movedApp(id)).app;
+    if (moved && moved.bundleId !== id) return moved;
   }
   const ready = await prepare(input);
   const app: InstalledApp = {

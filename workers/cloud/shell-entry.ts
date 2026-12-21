@@ -17,7 +17,7 @@ import { accountsMembership } from "./accounts-membership";
 import { liveFileRoute } from "./livefile";
 import { relayRoute } from "./relay";
 import { cutAnswer, isDropped, toRunner } from "./runner-reset";
-import { leaving, readRequestCapped } from "./bodies";
+import { leaving, readJson, readRequestCapped } from "./bodies";
 import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parsePolicy } from "./ai-account";
@@ -869,13 +869,28 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     // Apps moving to another DID (did-moves.ts, AUI-1063). Public: the committed moves, which every device follows; with
     // ?from=<DID>, that app's move, its documents read again first (at most once a minute): App info asks it for the
-    // app it shows, and a publisher can, to see where their move stands.
+    // app it shows, and a publisher can, to see where their move stands. POST: a did:key's move op (identity.ts MoveOp),
+    // which anyone may bring: it proves itself (DidMoves.propose).
     if (path === "/did-moves" && request.method === "GET") {
       const moves = this.ctx.exports.DidMoves.getByName("all");
       const from = url.searchParams.get("from");
       if (from === null) return json({ moves: await moves.committed() }, 200, { "Cache-Control": "public, max-age=300" });
       if (!parseDid(from)) return fail("bad-did", "Not a supported DID.", 400);
       return json({ move: await moves.watch(from) });
+    }
+    if (path === "/did-moves" && request.method === "POST") {
+      const op = await readJson(request, 4096);
+      if (!op || typeof op !== "object") return fail("bad-request", "Send the move op as JSON (did, to, key, sig).", 400);
+      let move: unknown;
+      try {
+        move = await this.ctx.exports.DidMoves.getByName("all").propose(op);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : "";
+        if (message.startsWith("Not a did:key's move op")) return fail("bad-op", message, 400);
+        // DidMoves from before propose, for the minutes a deploy takes, or a failed read: the op is good again later.
+        return json({ error: "try-again", message: "The host couldn't take the move now. Try again." }, 503, { "Retry-After": "60" });
+      }
+      return json({ move });
     }
     // Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
     // bundles by hash: the sandbox resolves the DIDs, Alto reads the feeds; a store's catalog is

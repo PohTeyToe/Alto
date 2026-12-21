@@ -1,5 +1,6 @@
 // Following an app that moved to another DID (AUI-1063). The host (Alto Cloud, workers/cloud/did-moves.ts) commits a
-// move once the old DID's document said AltoMovedTo and the new one's AltoMovedFrom (swbn/identity.ts) for 72 hours;
+// move once the old DID's document said AltoMovedTo and the new one's AltoMovedFrom (swbn/identity.ts) for 72 hours, or,
+// for a did:key, once its key's signed op and the new document's alsoKnownAs have stood as long (AUI-1139);
 // this shell trusts what it commits, as it trusts the host that serves it. Pending moves change nothing here: App info
 // only shows them (moveStatus).
 //
@@ -37,7 +38,7 @@ import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { moveDeviceGrants } from "./permissions";
 import { moveLiveFiles } from "./live-files";
-import { canMoveFrom, movedToFromDidDocument, readDidDocument, updateFeedsFromDidDocument } from "./swbn/identity";
+import { canMoveFrom, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "./swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { DEV_ORIGINS } from "./remote-apps";
 import { appsOnSavedHosts } from "./live-workers/saved-hosts";
@@ -48,6 +49,8 @@ export interface DidMove {
   to: string;
   state: "pending" | "committed" | "cancelled";
   proof?: string;
+  /** A did:key's move: the op its key signed. */
+  op?: MoveOp;
   since: number;
   checkedAt: number;
   /** Pending: when it commits if both documents keep pointing. Committed or cancelled: when it did. */
@@ -68,16 +71,33 @@ async function committedMoves(): Promise<Map<string, DidMove>> {
 /**
  * Where `did`'s move stands, for App info. Its document is read here, in the browser; only one that says AltoMovedTo
  * is asked of the host (which reads both documents again first), so the host learns nothing of apps that aren't moving.
- * Otherwise a committed move from the public list. Undefined: no move, or nobody can say now.
+ * Otherwise a committed move from the public list, which is all a did:key's says here: it has no document to ask by.
+ * Undefined: no move, or nobody can say now.
  */
 export async function moveStatus(did: string): Promise<DidMove | undefined> {
   if (!canMoveFrom(did)) return undefined;
+  if (parseDid(did)?.method === "key") return (await committedMoves().catch(() => undefined))?.get(did);
   const doc = await readDidDocument(did);
   if (doc.doc === undefined || !movedToFromDidDocument(doc.doc, did)) return (await committedMoves().catch(() => undefined))?.get(did);
   const res = await fetch(`${MOVES_URL}?from=${encodeURIComponent(did)}`, { credentials: "omit" }).catch(() => undefined);
   if (!res?.ok) return undefined;
   const move = ((await res.json()) as { move?: DidMove | { state: "none" } | null }).move;
   return move && move.state !== "none" ? move : undefined;
+}
+
+/**
+ * The app `did` names now: the app here that runs as it or ran as it before (movedFrom), else the newest DID of its
+ * committed moves, with the app here that runs as that. So a link to, or a build of, an app's old DID opens the app as
+ * it moved, never a second copy on the old DID. The public list is read only when no app here has `did`.
+ */
+export async function movedApp(did: string): Promise<{ did: string; app?: AppSummary }> {
+  const apps = await listApps().catch(() => [] as AppSummary[]);
+  const here = apps.find((a) => a.bundleId === did) ?? apps.find((a) => movedFromOf(a).includes(did));
+  if (here) return { did: here.bundleId, app: here };
+  const moves = await committedMoves().catch(() => undefined);
+  let at = did;
+  for (let i = 0; i < 16 && moves?.has(at); i++) at = moves.get(at)!.to;
+  return { did: at, app: at === did ? undefined : apps.find((a) => a.bundleId === at) };
 }
 
 /**
@@ -132,20 +152,20 @@ export async function followMoves(): Promise<void> {
     // One tab at a time per app; another tab's follow finishes it. Opens of the app in any tab wait on the lock.
     await navigator.locks
       .request(moveLock(app.id), { ifAvailable: true }, async (lock) => {
-        if (lock) await follow(app.id, move.from, move.to, move.proof);
+        if (lock) await follow(app.id, move);
       })
       .catch(() => {});
   }
 }
 
 /** Follows the app `id` from `from` to `to` (steps 1-4 at the top). Records a failure on the app and returns. */
-async function follow(id: string, from: string, to: string, proof: string | undefined): Promise<void> {
+async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" | "to" | "proof" | "op">): Promise<void> {
   const stored = await getApp(id);
   if (!stored || from === to) return;
   // Switched already, and stopped before what this device keeps by DID moved: that, then done.
   if (stored.bundleId === to) return finish(id, from, to);
   if (stored.bundleId !== from) return updateApp(id, { moving: undefined }, { notify: true });
-  const moving = { from, to, ...(proof ? { proof } : {}) };
+  const moving = { from, to, ...(proof ? { proof } : {}), ...(op ? { op } : {}) };
   await updateApp(id, { moving }, { when: (a) => a.bundleId === from });
   try {
     // 0. The old copy, where it runs now: its data and key are there.
@@ -174,7 +194,7 @@ async function follow(id: string, from: string, to: string, proof: string | unde
     const fromKey = old.key;
     await hiddenBootFrame(
       url,
-      (post) => post({ type: "alto:carry", to, from, ...(key ? { key } : {}), ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}) }),
+      (post) => post({ type: "alto:carry", to, from, ...(key ? { key } : {}), ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}), ...(op ? { op } : {}) }),
       ["alto:carried"],
       { timeoutMs: 180_000 },
     ).done;

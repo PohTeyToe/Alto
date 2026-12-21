@@ -14,6 +14,7 @@ import { parseLiveWorkerId } from "../lib/live-workers/model";
 import { launchLinks } from "../lib/sandbox";
 import { parseDid } from "../lib/swbn/identity";
 import { fromDidFeeds } from "../lib/app-source";
+import { movedApp } from "../lib/did-moves";
 import { compareReleases } from "../lib/swbn/release";
 import { checkUpdateUrl, fetchPublished } from "../lib/swbn/updates";
 import { closeTab, getTabs, setStartPath } from "../lib/tabs";
@@ -84,7 +85,10 @@ async function linkedApp(did: string, url: string, hash: string | undefined, lin
  * when the cloud holds a newer build), else a verified bundle from the cloud
  * or the publisher's feed, cached out of sight (its file goes to Recent).
  */
-export async function appForLink(did: string, hint: string | undefined, link: string): Promise<Pick<AppSummary, "id" | "bundleId" | "name">> {
+export async function appForLink(linked: string, linkedHint: string | undefined, link: string): Promise<Pick<AppSummary, "id" | "bundleId" | "name">> {
+  // A link to an app's old DID (from before a move: did-moves.ts) opens the app as it moved; its hint names an old build.
+  const did = (await movedApp(linked)).did;
+  const hint = did === linked ? linkedHint : undefined;
   let app: Pick<AppSummary, "id" | "bundleId" | "name"> | undefined = (await listApps()).find((a) => a.bundleId === did);
   // The newest build the cloud holds beats an older hint (links outlive builds).
   const latest = await latestCloudBundle(did);

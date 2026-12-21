@@ -3,10 +3,10 @@
 // (AltoMovedTo, AltoMovedFrom: identity.ts) runs on another origin, where what it kept is out of its reach. The
 // parent asks once the move is committed (workers/dashboard/src/lib/did-moves.ts), before it switches to the new copy:
 //
-//   parent -> new boot page (boot.ts)   alto:carry { from, fromKey?, proof? }
+//   parent -> new boot page (boot.ts)   alto:carry { from, fromKey?, proof?, op? }
 //   new boot page                       frames CARRY_PATH on the old origin: the parent's copy of `from`
 //   old (carry-page.ts)  -> new         alto:carry-ready
-//   new                  -> old         alto:carry-out { from, to, toKey?, proof? }
+//   new                  -> old         alto:carry-out { from, to, toKey?, proof?, op? }
 //   old                  -> new         alto:carry-out { data? } (none when no app ever ran there),
 //                                       alto:carry-refused { why }, alto:carry-busy (a page of it is open: later),
 //                                       alto:carry-failed (try again)
@@ -27,15 +27,15 @@
 // copy as it was and the app on it; its data stays there after the switch too, until the app is removed.
 //
 // The sandbox trusts no page (frame-policy.md), the parent included, so each side checks the move itself:
-// - The new origin takes data only for its own DID, whose document must name `from` (AltoMovedFrom), and only from
+// - The new origin takes data only for its own DID, whose document must name `from` (AltoMovedFrom or alsoKnownAs), and only from
 //   the parent's copy of `from`, the origin it works out itself (labelIn, or labelInChain with the parent's key for
 //   `from`), through its frame there, which only the sandbox's page answers.
 // - The old origin hands it only to the parent's copy of `to`: its records must say it runs `from` for that parent, and
 //   the asker's origin, as the browser reports it, must be labelIn(to, parent) or labelInChain(to, chainOf(parent,
 //   toKey)), the chain naming the same parent. And the old publisher must have agreed: `proof` signed by a key it
-//   recorded when it last verified `from` (verifyMoveProof), or `from`'s document saying it moved to `to` now. A parent
-//   that names another `to` gets nothing.
-import { chainOf, isChain, labelIn, labelInChain, labelOnChain, legacyChainOf, legacyLabelInChain, movedFromDidDocument, movedToFromDidDocument, readDidDocument, verifyMoveProof } from "../../dashboard/src/lib/swbn/identity";
+//   recorded when it last verified `from`, or `op`, a did:key's MoveOp signed by the DID itself (identity.ts verifyMove),
+//   or `from`'s document saying it moved to `to` now. A parent that names another `to` gets nothing.
+import { chainOf, isChain, labelIn, labelInChain, labelOnChain, legacyChainOf, legacyLabelInChain, movedFromDidDocument, movedToFromDidDocument, readDidDocument, verifyMove } from "../../dashboard/src/lib/swbn/identity";
 import { CARRY_PATH, originLabel, withLabel } from "./config";
 import { readOriginMeta } from "./store";
 import { clearAppData, missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
@@ -65,13 +65,15 @@ interface CarryAsk {
   to?: unknown;
   toKey?: unknown;
   proof?: unknown;
+  /** A did:key's move (identity.ts MoveOp). */
+  op?: unknown;
   /** The same app (from === to), from its copy on the legacy label to its copy on the new one (AUI-1105). */
   relabel?: unknown;
 }
 
 /** Why this origin won't hand its data to `asker` for `ask`, or undefined when it will. */
 async function refusal(db: IDBDatabase, asker: string, ask: CarryAsk): Promise<string | undefined> {
-  const { from, to, toKey, proof } = ask;
+  const { from, to, toKey, proof, op } = ask;
   const relabel = ask.relabel === true;
   if (typeof from !== "string" || typeof to !== "string" || (from === to) !== relabel) return "bad request";
   const meta = await readOriginMeta(db);
@@ -94,7 +96,7 @@ async function refusal(db: IDBDatabase, asker: string, ask: CarryAsk): Promise<s
     : await labelIn(to, meta.parent).catch(() => undefined);
   if (!label || withLabel(location.origin, label) !== asker) return "not this page's copy of the new app";
   const keys = meta.range?.identity.id === from ? meta.range.identity.keys : [];
-  if (await verifyMoveProof(from, to, proof, keys)) return undefined;
+  if (await verifyMove(from, to, { proof, op }, keys)) return undefined;
   const live = await readDidDocument(from);
   if (live.doc !== undefined && movedToFromDidDocument(live.doc, from)?.to === to) return undefined;
   return live.reached ? `${from} doesn't say it moved to ${to}` : `couldn't read ${from}'s document`;
@@ -172,8 +174,8 @@ const NOTED_MS = 30_000;
  * parent's key for `from` as `fromKey`): the protocol at the top. Throws CarryError: "carry-refused" when either side
  * won't (the parent should stop asking), "carry-failed" for anything worth another try.
  */
-export async function carryIn(parent: string, to: string, toKey: string | undefined, ask: { from?: unknown; fromKey?: unknown; proof?: unknown; relabel?: unknown }): Promise<Carried> {
-  const { from, fromKey, proof } = ask;
+export async function carryIn(parent: string, to: string, toKey: string | undefined, ask: { from?: unknown; fromKey?: unknown; proof?: unknown; op?: unknown; relabel?: unknown }): Promise<Carried> {
+  const { from, fromKey, proof, op } = ask;
   const relabel = ask.relabel === true;
   let label: string;
   if (relabel) {
@@ -205,7 +207,7 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
       if (error) reject(error);
       else resolve(carried);
     };
-    const post = (type: string) => frame.contentWindow?.postMessage({ type, from, to, ...(isKey(toKey) ? { toKey } : {}), ...(typeof proof === "string" ? { proof } : {}), ...(relabel ? { relabel } : {}) }, old);
+    const post = (type: string) => frame.contentWindow?.postMessage({ type, from, to, ...(isKey(toKey) ? { toKey } : {}), ...(op && typeof op === "object" ? { op } : {}), ...(typeof proof === "string" ? { proof } : {}), ...(relabel ? { relabel } : {}) }, old);
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || e.origin !== old) return;
       const d = e.data as { type?: unknown; data?: OriginData; why?: unknown } | null;

@@ -240,6 +240,9 @@ export async function installFrom(
   options: { did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer> } = {},
 ): Promise<AppSummary> {
   const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url) } = options;
+  // The DID an app here moved from: that app, as it moved (did-moves.ts), not a second copy on the old DID.
+  const moved = did ? (await (await import("./did-moves")).movedApp(did)).app : undefined;
+  if (moved && moved.bundleId !== did) return moved;
   if (servedFrom(url)) {
     const hosted = installHosted(url, source, did, { followsUrl, expectedHash: hash });
     const got = await (fallBack ? hosted.catch(() => null) : hosted);

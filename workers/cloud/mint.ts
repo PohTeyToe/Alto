@@ -52,7 +52,7 @@ import { readManifest } from "../dashboard/src/lib/swbn/manifest";
 import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
-import { allowedKeys, movedFromDidDocument, moveStatement, parseDid, readDidDocument } from "../dashboard/src/lib/swbn/identity";
+import { allowedKeys, didKeyFor, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "./secrets";
 
@@ -703,16 +703,20 @@ export class MintStore extends DurableObject<MintEnv> {
     });
   }
 
-  /** key-sign-move: the proof of `did`'s move to `to` (identity.ts moveStatement), for its key's owner, base64url. */
-  heldSignMove(user: string, did: string, to: string): Promise<Answer<{ did: string; to: string; proof: string }>> {
+  /**
+   * key-sign-move: the proof of `did`'s move to `to` (identity.ts moveStatement), for its key's owner, base64url; and
+   * the same move as an op (identity.ts MoveOp), what a did:key moves by.
+   */
+  heldSignMove(user: string, did: string, to: string): Promise<Answer<{ did: string; to: string; proof: string; op: MoveOp }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
       const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
       const raw = fromBase64(h.publicRaw);
       const key = await importMintPrivateKey(pkcs8, raw);
       const sig = await signWithMintKey(key, moveStatement(did, to));
+      const op = await signMoveOp(did, to, { key: didKeyFor(storedPublicKey(raw)), sign: (data) => signWithMintKey(key, data) });
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-move-signed", did, to }));
-      return { did, to, proof: toBase64Url(sig) };
+      return { did, to, proof: toBase64Url(sig), op };
     });
   }
 
@@ -721,7 +725,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const h = this.#owned(user, did);
     const next = await readDidDocument(to, this.#didFetcher());
     if (next.doc === undefined || !movedFromDidDocument(next.doc, to).includes(did)) {
-      throw new MintError("not-moved", `${to}'s DID document doesn't name ${did} as moved from (AltoMovedFrom), or can't be read.`, 403);
+      throw new MintError("not-moved", `${to}'s DID document doesn't name ${did} as moved from (AltoMovedFrom or alsoKnownAs), or can't be read.`, 403);
     }
     return h;
   }

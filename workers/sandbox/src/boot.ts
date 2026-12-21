@@ -80,7 +80,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //   parent -> boot    alto:erase { id }          erases the parent's copy of `id` (its DID, or URL): the origin,
 //                     whole (erase.ts), what the sandbox kept there too
 //   boot   -> parent  alto:erased
-//   parent -> boot    alto:carry { to, from, fromKey?, proof? }  an app moved from the DID `from` to `to`, this
+//   parent -> boot    alto:carry { to, from, fromKey?, proof?, op? }  an app moved from the DID `from` to `to`, this
 //                     origin's (AUI-1063): the parent's copy of `from` hands its data here (carry.ts says who checks
 //                     what); boot -> parent alto:carried { records, items, files }, or alto:error with code
 //                     "carry-refused" (don't ask again as is) or "carry-failed" (try later)
@@ -657,7 +657,7 @@ async function handle(origin: string, message: unknown) {
       const to = (data as { to?: unknown }).to;
       if (typeof to !== "string" || !(await owns(to))) throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
       say("Bringing over this app's data…");
-      const carried = await carryIn(origin, to, key, data as { from?: unknown; fromKey?: unknown; proof?: unknown; relabel?: unknown });
+      const carried = await carryIn(origin, to, key, data as { from?: unknown; fromKey?: unknown; proof?: unknown; op?: unknown; relabel?: unknown });
       // This origin is the parent's copy of `to` now, before the app first runs here: a relabel stages nothing, and a
       // DID move from here before the app opens (carry.ts refusal) reads who this copy is from these records.
       const db = await openStore();

@@ -15,7 +15,7 @@
 // DPoP, and the LiveWorker router) and test helpers (signing bundles), so a host
 // can test against the real client.
 export { didKeyFor, labelForId, parseDid } from "../../workers/dashboard/src/lib/swbn/identity";
-import { verifyMoveProof } from "../../workers/dashboard/src/lib/swbn/identity";
+import { verifyMove } from "../../workers/dashboard/src/lib/swbn/identity";
 import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/deploy";
 export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
 /** The cap on a signed bundle sent whole, in one request (workers/dashboard/src/lib/swbn/updates.ts BUNDLE_MAX_BYTES). */
@@ -62,11 +62,12 @@ import { parseSignedBundle } from "../../workers/dashboard/src/lib/swbn/integrit
 export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).did;
 
 /**
- * Kit 42: the DID the app `from` moved to for good, or undefined: Alto's cloud lists the move committed, its 72 hours
+ * Kit 42 (43: a did:key's op): the DID the app `from` moved to for good, or undefined: Alto's cloud lists the move committed, its 72 hours
  * over (`moves`: GET /api/cloud/did-moves). A committed move is permanent and the old DID's host may be retired, so
  * nothing is read from either DID's document now (checkMove is the pending move's check). `keys`: the old DID's keys
- * the host last verified (a kept build's identity.keys); the entry's proof must verify against them, so the host takes
- * the old publisher's word for the move, not the list's alone. A host that keeps the app under `from`
+ * the host last verified (a kept build's identity.keys); the entry's proof must verify against them, or, for a did:key,
+ * its op (MoveOp) be signed by that did:key, so the host takes the old publisher's word for the move, not the list's
+ * alone. A host that keeps the app under `from`
  * takes the new DID's builds for it from then on, its files staying under `from`, as the cloud keeps one storage
  * identity across a move.
  */
@@ -76,11 +77,11 @@ export async function committedMove(
 ): Promise<string | undefined> {
   const res = await load(moves, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) return undefined;
-  const listed = ((await res.json()) as { moves?: { from?: unknown; to?: unknown; state?: unknown; proof?: unknown }[] }).moves ?? [];
+  const listed = ((await res.json()) as { moves?: { from?: unknown; to?: unknown; state?: unknown; proof?: unknown; op?: unknown }[] }).moves ?? [];
   const move = listed.find((m) => m.from === from && m.state === "committed" && typeof m.to === "string");
   if (!move) return undefined;
   const to = move.to as string;
-  if (!(await verifyMoveProof(from, to, move.proof, keys))) return undefined;
+  if (!(await verifyMove(from, to, { proof: move.proof, op: move.op }, keys))) return undefined;
   return to;
 }
 export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/digest";
@@ -186,7 +187,7 @@ export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInf
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 42;
+export const KIT_VERSION = 43;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
