@@ -79,7 +79,7 @@ export const appFieldError = "app-field-error [.create-app-name+&]:ml-15 mt-1.5 
 
 export const panelTitle = "panel-title min-w-0 py-0 px-1 font-book overflow-hidden text-ellipsis whitespace-nowrap";
 
-export const homeTab = "home-tab [&.active]:bg-selected h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] [--icon:20px] flex-none flex items-center gap-1.5 py-0 pr-2.5 pl-1 text-foreground no-underline outline-none [-webkit-touch-callout:none] select-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center [&_.icon-tile]:rounded-xs";
+export const homeTab = "home-tab hover:bg-(color:--bar-hover) [&.active]:bg-selected h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] [--icon:20px] flex-none flex items-center gap-1.5 py-0 pr-2.5 pl-1 text-foreground no-underline outline-none [-webkit-touch-callout:none] select-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center [&_.icon-tile]:rounded-xs";
 
 export const chatError = "chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5";
 
@@ -97,7 +97,7 @@ export const agentsEmpty = "agents-empty mt-1 mx-0 mb-2 text-muted-foreground te
 
 export const appPane = "app-pane absolute inset-0 flex flex-col bg-background invisible";
 
-export const appLoading = "app-loading [&.app-message]:items-stretch [&.app-message]:justify-start [&.app-message]:p-0 [&.app-message]:text-start [&.app-message]:[background:linear-gradient(var(--bg),var(--bg))] [&>.page-skeleton]:opacity-0 [&>.page-skeleton]:[animation:app-loading-in_0.3s_ease_0.4s_forwards] absolute inset-0 grid [&.app-loading.app-loading]:place-items-center [.app-stage_&]:text-muted-foreground text-ui";
+export const appLoading = "app-loading [&.app-message]:items-stretch [&.app-message]:justify-start [&.app-message]:p-0 [&.app-message]:text-start [&.app-message]:[background:linear-gradient(var(--bg),var(--bg))] [&>.page-skeleton]:opacity-0 [&>.page-skeleton]:[animation:app-loading-in_0.3s_ease_0.4s_forwards] [.app-stage_&]:absolute [.app-stage_&]:inset-0 [.app-stage_&]:grid [.app-stage_&]:place-items-center [.app-stage_&]:text-muted-foreground [.app-stage_&]:text-ui";
 
 export const appStage = "app-stage relative flex-1 flex bg-background";
 
@@ -105,3 +105,6 @@ export const appStage = "app-stage relative flex-1 flex bg-background";
 export const appFrame = "app-frame [&.loaded]:visible [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible! [.app-pane_&]:visible [.app-host_.app-pane.behind_&]:visible! flex-1 w-full [border:none] bg-transparent [color-scheme:light_dark] invisible";
 
 export const shareOpen = "share-open flex-1 min-w-0 grid place-items-center p-4 text-center";
+
+/** Home's page, and an agent session's, which is a Home too: a column under the bar, its icons sized by the View menu. */
+export const homeLook = "home w-full relative pt-6 px-4 pb-2 flex flex-col max-desk:pb-3 desk:[&[data-size='small']_.home-grid]:[--icon:48px] [&.home]:desk:[&[data-size='large']_.home-grid]:[--icon:88px] [&[data-size='small']_.home-column]:[--row:28px] [&&.home]:[&[data-size='large']_.home-column]:[--row:48px]";

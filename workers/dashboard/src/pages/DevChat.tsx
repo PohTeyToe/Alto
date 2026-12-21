@@ -27,6 +27,10 @@ import type { StoreItem } from "../lib/use-open-app";
 import { toolWords, Why } from "./DevAsk";
 import { chatShimmer, pageSkeletonLines, pageSkeletonRow } from "../components/looks";
 
+const chatMic = "chat-mic w-7 h-7 rounded-[50%]";
+
+const chatAdd = "chat-add w-7 h-7 rounded-[50%]";
+
 
 const chatMsgBody = "chat-msg-body min-w-0 max-w-full text-ink leading-[22.5px] wrap-anywhere [.chat-msg-user_&]:max-w-[min(643px,100%)] [.chat-msg-user_&]:py-2.5 [.chat-msg-user_&]:px-4 [.chat-msg-user_&]:rounded-xl [.chat-msg-user_&]:bg-selected [.chat-msg-user_&]:whitespace-pre-wrap [.chat-msg-assistant_&]:flex-1 [&_p]:mt-0 [&_p]:mx-0 [&_p]:mb-3.5 [&_p]:whitespace-pre-wrap [&>:last-child]:mb-0";
 
@@ -34,7 +38,7 @@ const chatMsg = "chat-msg flex mb-4";
 
 const chatStopGlyph = "chat-stop-glyph block w-2.5 h-2.5 rounded-[2px] bg-current";
 
-const chatStop = "chat-stop [button&.icon-button]:bg-danger-soft [button&.icon-button]:text-danger [button&.icon-button:hover]:bg-danger-soft [button&.icon-button:hover]:text-danger";
+const chatStop = "chat-stop [button&.icon-button]:w-7 [button&.icon-button]:h-7 [button&.icon-button]:rounded-[50%] [button&.icon-button]:bg-danger-soft [button&.icon-button]:text-danger [button&.icon-button:hover]:bg-danger-soft [button&.icon-button:hover]:text-danger";
 
 const chatAttachments = "chat-attachments flex flex-wrap gap-1.5 empty:hidden [.chat-composer>&]:pt-0 [.chat-composer>&]:px-0 [.chat-composer>&]:pb-1.5 [.chat:not([data-empty])_.chat-composer>&]:flex-none [.chat:not([data-empty])_.chat-composer>&]:w-full [.chat-msg-user>&]:justify-end";
 
@@ -183,13 +187,13 @@ export function ChatComposer({ placeholder, autoFocus, model, onModel, gateway, 
       <div className="chat-composer-bar flex-none flex items-center gap-2 h-7 mt-auto [.chat:not([data-empty])_&]:contents">
         {add ? (
           <>
-            <IconButton icon="add-01" label="Add" tip="Add" className="chat-add" aria-haspopup="menu" aria-expanded={add.open} onClick={(e) => add.onPress(e.currentTarget)} />
+            <IconButton icon="add-01" label="Add" tip="Add" className={chatAdd} aria-haspopup="menu" aria-expanded={add.open} onClick={(e) => add.onPress(e.currentTarget)} />
             {/* The device's file picker, which Files' first row opens. */}
             <ComposerPrimitive.AddAttachment ref={add.upload} hidden tabIndex={-1} aria-hidden />
           </>
         ) : (
           <ComposerPrimitive.AddAttachment asChild>
-            <IconButton icon="add-01" label="Attach" tip="Attach" className="chat-add" />
+            <IconButton icon="add-01" label="Attach" tip="Attach" className={chatAdd} />
           </ComposerPrimitive.AddAttachment>
         )}
         <span className="chat-composer-space flex-1 [.chat:not([data-empty])_&]:hidden" />
@@ -200,13 +204,13 @@ export function ChatComposer({ placeholder, autoFocus, model, onModel, gateway, 
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           {listening ? (
             <ComposerPrimitive.StopDictation asChild>
-              <IconButton label="Stop dictating" tip="Stop dictating" className={`${chatStop} chat-mic`}>
+              <IconButton label="Stop dictating" tip="Stop dictating" className={`${chatStop} ${chatMic}`}>
                 <span className={chatStopGlyph} />
               </IconButton>
             </ComposerPrimitive.StopDictation>
           ) : (
             <ComposerPrimitive.Dictate asChild>
-              <IconButton icon="mic-01" label="Dictate" tip="Dictate" className="chat-mic" />
+              <IconButton icon="mic-01" label="Dictate" tip="Dictate" className={chatMic} />
             </ComposerPrimitive.Dictate>
           )}
         </AuiIf>
@@ -218,7 +222,7 @@ export function ChatComposer({ placeholder, autoFocus, model, onModel, gateway, 
           </ComposerPrimitive.Cancel>
         ) : (
           <ComposerPrimitive.Send asChild>
-            <IconButton icon="arrow-up-02" label="Send" className="chat-send [button&.icon-button]:bg-ink [button&.icon-button]:text-background [button&.icon-button:hover:not(:disabled)]:text-background [button&.icon-button:hover:not(:disabled)]:bg-solid chat-primary" />
+            <IconButton icon="arrow-up-02" label="Send" className="chat-send w-7 h-7 rounded-[50%] [button&.icon-button]:bg-ink [button&.icon-button]:text-background [button&.icon-button:hover:not(:disabled)]:text-background [button&.icon-button:hover:not(:disabled)]:bg-solid chat-primary" />
           </ComposerPrimitive.Send>
         )}
       </div>
@@ -289,7 +293,7 @@ function Answer() {
       <div className={chatMsgBody}>
         <MessagePrimitive.Parts components={{ Text: Said, tools: { Fallback: ToolRow } }} />
         {thinking && (
-          <div className="chat-thinking flex items-center gap-2 min-w-0 h-7" role="status">
+          <div className="chat-thinking [&+p]:mt-2.5 flex items-center gap-2 min-w-0 h-7" role="status">
             <span className="chat-shimmer inline-block text-ink-subtle [background:linear-gradient(90deg,var(--ink-subtle)_42%,var(--ink)_50%,var(--ink-subtle)_58%)_100%_0_/_300%_100%_no-repeat] [-webkit-background-clip:text] [background-clip:text] [-webkit-text-fill-color:transparent] [animation:chat-shimmer_2s_linear_infinite,chat-thinking-in_350ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:[animation:none]!">Thinking</span>
           </div>
         )}
@@ -368,7 +372,7 @@ function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement;
 
 /** A picker's rows while they are read: three of them, as skeletons, never words. */
 const MenuWait = ({ label }: { label: string }) => (
-  <SkeletonWait label={label} className="chat-pick-wait pt-1 px-2 pb-2">
+  <SkeletonWait label={label} className="chat-pick-wait [&_.reveal-skeleton]:flex [&_.reveal-skeleton]:flex-col [&_.reveal-skeleton]:gap-2 pt-1 px-2 pb-2">
     {[120, 88, 104].map((w) => (
       <span key={w} className={pageSkeletonRow}>
         <Skeleton width={24} height={24} radius="var(--radius-sm)" />
@@ -434,7 +438,7 @@ function ToolRow({ toolName, args, result, isError, status }: ToolCallMessagePar
   const steps = toolName === "plan" && Array.isArray(args.steps) ? (args.steps as unknown[]).filter((s): s is string => typeof s === "string") : [];
   return (
     // ToolCall: a row of its state, what the call does and to what, opening to what it was sent and what came back.
-    <div className="chat-tool flex flex-col min-w-0 text-ink-subtle leading-body" data-state={state}>
+    <div className="chat-tool [&+p]:mt-2.5 flex flex-col min-w-0 text-ink-subtle leading-body" data-state={state}>
       <button type="button" className="chat-tool-trigger [.chat_&]:flex [.chat_&]:items-center [.chat_&]:gap-2 [.chat_&]:min-w-0 [.chat_&]:h-7 [.chat_&]:w-fit [.chat_&]:max-w-full [.chat_&]:rounded-md [.chat_&]:border-0 [.chat_&]:p-0 [.chat_&]:[background:none] [.chat_&]:text-inherit [.chat_&]:[font-family:inherit] [.chat_&]:text-[length:inherit] [.chat_&]:[font-weight:inherit] [.chat_&]:[font-style:inherit] [.chat_&]:leading-[inherit] [.chat_&]:text-left [.chat_&]:[transition:color_150ms_ease-in-out] [.chat_&:hover]:text-muted-foreground focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 [.chat-tool[data-state='failed']_&]:text-danger" aria-expanded={open} onClick={() => setChosen(!open)}>
         <span className="chat-tool-state flex-none inline-flex items-center justify-center w-4 h-4 [.chat-tool[data-state='done']_&]:text-success">{state === "running" ? <span className="chat-spinner inline-block w-3.5 h-3.5 border-[1.5px] border-muted-foreground [border-right-color:transparent] rounded-[50%] [animation:chat-spin_1s_linear_infinite] motion-reduce:[animation-duration:1.6s]" role="img" aria-label="Running" /> : <Icon name={state === "done" ? "tick-02" : state === "failed" ? "alert-02" : "cancel-01"} />}</span>
         <span className="chat-tool-label min-w-0 overflow-hidden text-ellipsis whitespace-nowrap [.chat-tool[data-state='cancelled']_&]:line-through">

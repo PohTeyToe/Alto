@@ -158,64 +158,9 @@ body {
     transform: translateY(8px);
   }
 }
-.chat-float :is(.chat-suggest, .ask-ai-user) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
-}
-/* Back and Forward (components/HistoryButtons.tsx): faint where there is no step to take. */
-:is(.home-tab, .app-tab):hover {
-  background: var(--bar-hover);
-}
 /* A phone's bars: the pictures alone, each round. Its Home and tabs button keeps its app's name and its chevron. */
 
-.avatar-stack {
-  display: flex;
-  flex: none;
-}
-
 /* On a desktop (the app window's frame is there only: .app-host). */
-@media (min-width: 761px) {
-  /* When an app window is open, the active tab merges into the window frame with concave outer + inner bezel flares,
-     sharing the tab bar's double-ring border around the window. */
-
-  .shell.in-app .app-tab:not(.active) {
-    height: 32px;
-    padding: 1px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-full);
-  }
-
-  .shell.in-app .app-tab:not(.active):hover {
-    border-color: var(--chrome-border);
-    background: color-mix(in srgb, var(--bg) 70%, transparent);
-  }
-
-  .shell.in-app .app-tab:not(.active):hover .app-tab-link {
-    background: var(--hover);
-  }
-
-  .shell.in-app .app-tab:not(.active) .app-tab-close {
-    top: 5px;
-    right: 5px;
-  }
-
-  .shell.in-app .app-tab:not(.active) .app-tab-tools {
-    top: 5px;
-    right: 27px;
-  }
-}
-:is(.app-tab-close, .app-tab-tools):focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-.app-tab:has(.app-tab-tools:is(:focus-visible, .open)) .app-tab-link {
-  mask-image: linear-gradient(to left, transparent 46px, #000 62px);
-}
-
-.app-tab-tools:is(:hover, .open) {
-  background: var(--hover);
-  color: var(--ink);
-}
 
 /* A button's default look, in the base layer (src/tailwind.css): every class's rule wins over it, as before, and so do
    Tailwind's utilities and the reset inside .tw. */
@@ -372,11 +317,6 @@ select:disabled {
   }
 }
 
-.app-name {
-  color: var(--fg);
-  font-weight: var(--weight-bold);
-}
-
 /* A change of theme or of Home's background (src/lib/theme.ts): the page fades from the one to the other. */
 @layer base {
 ::view-transition-old(root),
@@ -468,59 +408,6 @@ select:disabled {
     transform: translateY(4px);
   }
 }
-.drag-ghost {
-  position: fixed;
-  z-index: 60;
-  top: 0;
-  left: 0;
-  width: var(--icon, 64px);
-  height: var(--icon, 64px);
-  margin: calc(var(--icon, 64px) / -2) 0 0 calc(var(--icon, 64px) / -2);
-  pointer-events: none;
-}
-.drag-ghost > .icon-tile {
-  position: absolute;
-  inset: 0;
-  scale: 1.06;
-  transition:
-    translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    rotate 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    scale 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.drag-ghost > .icon-tile:nth-last-of-type(2) {
-  translate: -12px 3px;
-  rotate: -9deg;
-  opacity: 0.9;
-}
-.drag-ghost > .icon-tile:nth-last-of-type(3) {
-  translate: 12px 5px;
-  rotate: 9deg;
-  opacity: 0.8;
-}
-.drag-ghost > b {
-  position: absolute;
-  top: -8px;
-  right: -12px;
-  min-width: 22px;
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--badge);
-  color: #fff;
-  font-size: var(--text-caption);
-  font-weight: var(--weight-extra-bold);
-  line-height: 22px;
-  text-align: center;
-  transition: opacity 150ms ease-out;
-}
-/* Let go, it goes to where the pressed icon stands: the pile closes up on the way, and its count fades. */
-.drag-ghost.is-settling > .icon-tile {
-  translate: none;
-  rotate: none;
-  scale: 1;
-}
-.drag-ghost.is-settling > b {
-  opacity: 0;
-}
 
 .app-reordering,
 .app-reordering * {
@@ -557,32 +444,12 @@ select:disabled {
   }
 }
 
-/* Other apps' pages an app shows (src/lib/embeds.ts, which places each box over the slot the app keeps for it and
-   hides it until loaded): the page's frame fills its box, and hides with the frame's pane. */
-.app-embed iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: none;
-  background: transparent;
-}
-
-.app-host:not(.active) .app-embed,
-.app-pane:not(.active) .app-embed {
-  visibility: hidden !important;
-}
-
 @layer base {
 
 h1,
 h2 {
   letter-spacing: -0.02em;
 }
-}
-
-.muted {
-  color: var(--muted);
-  margin: 0;
 }
 
 /* Dev viewer */
@@ -615,10 +482,6 @@ textarea:focus-visible {
   outline: none;
   border-color: var(--focus-line);
 }
-:is(.create-app-grid, .create-app-colors) > button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
 @keyframes alto-blink {
   0%,
   94%,
@@ -628,16 +491,6 @@ textarea:focus-visible {
   97% {
     transform: scaleY(0.12);
   }
-}
-button.icon-button:is(.chat-add, .chat-mic) {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-}
-button.icon-button:is(.chat-send, .chat-stop) {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
 }
 @keyframes chat-suggest-in {
   from {
@@ -650,9 +503,6 @@ button.icon-button:is(.chat-send, .chat-stop) {
     opacity: 0;
     transform: scale(0.95);
   }
-}
-:is(.chat-tool, .chat-thinking) + p {
-  margin-top: 10px;
 }
 @keyframes chat-spin {
   to {
@@ -672,9 +522,6 @@ button.icon-button:is(.chat-send, .chat-stop) {
 }
 
 /* Files' tabs, one for each place files are kept, under the page's top. */
-.dev-tabs {
-  margin-top: 20px;
-}
 
 /* A main panel drawn very narrow keeps the name: where the app stands goes. */
 
@@ -721,64 +568,9 @@ button.icon-button:is(.chat-send, .chat-stop) {
     transform: translateY(-4px);
   }
 }
-/* Search (src/components/QuickOpen.tsx, ⌘K), as aiellie.apps' Apps has it (apps/apps/src/app.css .find): a field over
-   two parts, what was found at the left and the one that is looked at at the right. Gray like the glass it stands for,
-   and what is looked at stands on a card a shade apart. Settings (Settings.tsx) is drawn as it is. */
-:root[data-theme="dark"] :is(.find, .settings-dialog) {
-  --bg: #2b2b2c;
-  --find-edge: #ffffff14;
-  --find-tile: #ffffff12;
-  --find-tile-2: #ffffff1c;
-  --find-card: #353536;
-  --find-card-edge: #ffffff0f;
-  --find-ink-2: #b0b0b0;
-}
-:is(.find, .settings-dialog)[open] {
-  display: flex;
-}
-:is(.find, .settings-dialog)::backdrop {
-  background: #0000004d;
-}
-
-/* Appearance's choices (Settings.tsx): each a group of radios, the inputs out of sight under their labels. */
-:is(.segmented, .background-choices) input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.agents-dots {
-  display: flex;
-  gap: 4px;
-}
 /* Close and Disconnect show on hover where there is one; on touch they stay. */
 
 /* Agentbase hosts (Agents.tsx HostsStrip, StartOnHost), and the box a host session's live transcript scrolls in (AgentTranscript.tsx). */
-.agents-host-list {
-  list-style: none;
-  margin: 0 0 8px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.agents-host {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.agents-host-name {
-  font-weight: var(--weight-bold);
-}
-/* Lists on their way: a sheet's people, a tab's tools, a picker's rows. */
-:is(.sharing-wait, .tab-tools-wait, .chat-pick-wait) .reveal-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 /* A phone: a sheet that rises from the bottom. */
 @keyframes new-app-sheet-in {
   from {

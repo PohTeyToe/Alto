@@ -449,7 +449,7 @@ function Turn() {
     return message.status?.type === "running" && (!last || (last.type === "tool-call" && last.result !== undefined));
   });
   const copied = useAuiState((s) => s.message.isCopied);
-  if (asked !== undefined) return <MessagePrimitive.Root className="ask-ai-user self-end max-w-[85%] py-2 px-3 rounded-lg bg-selected whitespace-pre-wrap wrap-anywhere">{asked}</MessagePrimitive.Root>;
+  if (asked !== undefined) return <MessagePrimitive.Root className="ask-ai-user [.chat-float_&]:border-transparent [.chat-float_&]:bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] self-end max-w-[85%] py-2 px-3 rounded-lg bg-selected whitespace-pre-wrap wrap-anywhere">{asked}</MessagePrimitive.Root>;
   return (
     <MessagePrimitive.Root className="ask-ai-reply flex flex-col gap-2.5 min-w-0 wrap-anywhere [&_p]:m-0 [&_p]:whitespace-pre-wrap">
       <MessagePrimitive.GroupedParts groupBy={STEPS} indicator="never">

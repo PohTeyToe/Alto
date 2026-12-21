@@ -43,7 +43,7 @@ import {
   type AgentSessionView,
   type Where,
 } from "../lib/agent-sessions";
-import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty } from "../components/looks";
+import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook } from "../components/looks";
 
 const agentsOpenLook = "agents-open flex flex-wrap gap-2 items-center mt-3 [&_:is(input,_select)]:min-w-0 [&_:is(input,_select)]:[flex:1_1_160px] [&_:is(input,_select)]:py-1.5 [&_:is(input,_select)]:px-2.5 [&_:is(input,_select)]:border [&_:is(input,_select)]:border-input-line [&_:is(input,_select)]:rounded-sm [&_:is(input,_select)]:bg-transparent [&_:is(input,_select)]:text-inherit [&_:is(input,_select)]:[font-family:inherit] [&_:is(input,_select)]:text-[length:inherit] [&_:is(input,_select)]:[font-weight:inherit] [&_:is(input,_select)]:[font-style:inherit] [&_:is(input,_select)]:leading-[inherit]";
 
@@ -87,7 +87,6 @@ const agentsHint = "agents-hint mt-1 mx-0 mb-2 text-muted-foreground text-ui";
 
 const agentsPageEmpty = "agents-page-empty flex-1 flex flex-col items-center justify-center gap-3 p-6 text-muted-foreground text-ui leading-ui text-center [animation:home-empty-in_400ms_cubic-bezier(0.215,0.61,0.355,1)_both] motion-reduce:[animation:none]!";
 
-const homeLook = "home w-full relative pt-6 px-4 pb-2 flex flex-col max-desk:pb-3 desk:[&[data-size='small']_.home-grid]:[--icon:48px] [&.home]:desk:[&[data-size='large']_.home-grid]:[--icon:88px] [&[data-size='small']_.home-column]:[--row:28px] [&&.home]:[&[data-size='large']_.home-column]:[--row:48px] agents";
 
 
 
@@ -127,10 +126,10 @@ export function Agents() {
   const { id, host } = useParams();
   const [query] = useSearchParams();
   const account = useAccount();
-  if (account.status === "loading") return <div className={homeLook} />;
+  if (account.status === "loading") return <div className={`${homeLook} agents`} />;
   if (account.status !== "signed-in") {
     return (
-      <div className={homeLook}>
+      <div className={`${homeLook} agents`}>
         <AgentsHead />
         {/* The Agents page's own empty states (pages/Agents.tsx Agents and SessionList): signed out, a line and Sign
            in; no sessions yet, a line. In the page's flow, filling the room under its head, centred; every part of it
@@ -141,7 +140,7 @@ export function Agents() {
       </div>
     );
   }
-  return <div className={homeLook}>{host ? <HostPage key={host} id={host} /> : id ? <SessionPage key={`${query.get("on") ?? ""} ${id}`} id={id} where={query.get("on") ?? undefined} /> : <HostList />}</div>;
+  return <div className={`${homeLook} agents`}>{host ? <HostPage key={host} id={host} /> : id ? <SessionPage key={`${query.get("on") ?? ""} ${id}`} id={id} where={query.get("on") ?? undefined} /> : <HostList />}</div>;
 }
 
 function AgentsHead({ children }: { children?: ReactNode }) {

@@ -263,7 +263,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
       if (shown.size >= MAX_EMBEDS) return;
       // The page's frame goes in here, hidden until it has loaded, the slot's light or dark around it.
       const box = document.createElement("div");
-      box.className = "app-embed";
+      box.className = "app-embed [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:[border:none] [&_iframe]:bg-transparent [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible!";
       Object.assign(box.style, { position: "absolute", pointerEvents: "auto", visibility: "hidden", colorScheme: "light dark" });
       place(box, rect);
       layer.append(box);

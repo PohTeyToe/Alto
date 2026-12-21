@@ -60,7 +60,7 @@ import { StorePane } from "../store/StorePane";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../components/ForkButton";
 import { ghostButton } from "../components/Button";
-import { appMessage, activeLook, appFrame, appPane } from "../components/looks";
+import { appLoading, appMessage, activeLook, appFrame, appPane } from "../components/looks";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{
@@ -685,10 +685,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         </div>
       ) : (
         !loaded && (
-          // Over the frame until the app has painted: a page's skeleton, never words.
           // Over the frame until the app has painted: a page's skeleton (PageSkeleton), never words. It fades in late,
           // so an open that would show it only for a moment doesn't flash it.
-          <div className="app-message absolute inset-0 z-1 flex flex-col gap-3 text-muted-foreground text-ui [&_h2]:m-0 [&_h2]:text-foreground [&_h2]:text-heading [&_p]:max-w-130 [&_p]:m-0 [&_p]:wrap-anywhere [&[role='alert']_p]:text-danger [&&_p[role='alert']]:text-danger [&_button.danger]:border-transparent [&_button.danger]:bg-danger-soft [&_button.danger]:text-danger app-loading items-stretch justify-start p-0 text-start [background:linear-gradient(var(--bg),var(--bg))] [&>.page-skeleton]:opacity-0 [&>.page-skeleton]:[animation:app-loading-in_0.3s_ease_0.4s_forwards] [.app-stage_&]:absolute [.app-stage_&]:inset-0 [.app-stage_&]:grid [.app-stage_&]:place-items-center [.app-stage_&]:text-muted-foreground [.app-stage_&]:text-ui" role="status" aria-label={`Opening ${shown?.name ?? "app"}`}>
+          <div className={`${appMessage} ${appLoading}`} role="status" aria-label={`Opening ${shown?.name ?? "app"}`}>
             <PageSkeleton />
           </div>
         )

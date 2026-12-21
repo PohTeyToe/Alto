@@ -298,7 +298,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     >
       {!state && !error && (
         // The sheet's own shape, on its way: the field that invites, and the people under it.
-        <SkeletonWait label="Loading who it is shared with" className="sharing-wait">
+        <SkeletonWait label="Loading who it is shared with" className="sharing-wait [&_.reveal-skeleton]:flex [&_.reveal-skeleton]:flex-col [&_.reveal-skeleton]:gap-2">
           <Skeleton width="100%" height={32} radius="var(--radius-full)" />
           {[120, 88].map((w) => (
             // A page that is coming (components/SkeletonReveal.tsx PageSkeleton): a title, lines, a field and rows, in

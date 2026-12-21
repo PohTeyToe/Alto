@@ -16,7 +16,7 @@ export function ChatHello({ face, greeting, pills }: { face: ReactNode; greeting
          lift a pixel under the pointer and give when pressed. */}
       <div className="chat-suggestions flex flex-wrap justify-center gap-2 mb-5">
         {pills.map((p, i) => (
-          <button key={p.label} type="button" className="chat-suggest h-auto py-2 px-4 border border-[color-mix(in_srgb,var(--border)_60%,transparent)] rounded-full bg-popover text-ink [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-[length:13px] leading-[20px] [animation:chat-suggest-in_500ms_ease_both] [transition:transform_500ms_cubic-bezier(0.4,0,0.2,1)] hover:[transform:translateY(-1px)] [&.chat-suggest]:active:[transform:scale(0.96)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 motion-reduce:[animation:none]!" style={{ animationDelay: `${120 + i * 70}ms` }} onClick={p.onPick}>
+          <button key={p.label} type="button" className="chat-suggest [.chat-float_&]:border-transparent [.chat-float_&]:bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] h-auto py-2 px-4 border border-[color-mix(in_srgb,var(--border)_60%,transparent)] rounded-full bg-popover text-ink [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-[length:13px] leading-[20px] [animation:chat-suggest-in_500ms_ease_both] [transition:transform_500ms_cubic-bezier(0.4,0,0.2,1)] hover:[transform:translateY(-1px)] [&.chat-suggest]:active:[transform:scale(0.96)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 motion-reduce:[animation:none]!" style={{ animationDelay: `${120 + i * 70}ms` }} onClick={p.onPick}>
             {p.label}
           </button>
         ))}

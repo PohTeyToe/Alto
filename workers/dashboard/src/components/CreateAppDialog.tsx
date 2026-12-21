@@ -12,7 +12,7 @@ import { appFieldError, sheetLook } from "./looks";
 
 const createAppAnother = "create-app-another focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 self-start p-0 border-0 [background:none] text-muted-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui underline underline-offset-[2px] hover:text-foreground";
 
-const createAppGrid = "create-app-grid grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-0.5 max-h-37.5 overflow-y-auto [scrollbar-width:thin] [&>button]:grid [&>button]:place-items-center [&>button]:h-9 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-md [&>button]:[background:none] [&>button]:text-ink-secondary [&>button]:text-[length:20px] [&>button]:leading-none [&>button:hover]:bg-accent [&&>button[aria-pressed='true']]:bg-selected [&>button[aria-pressed='true']]:text-ink";
+const createAppGrid = "create-app-grid [&>button:focus-visible]:[outline:2px_solid_var(--ring)] [&>button:focus-visible]:outline-offset-2 grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-0.5 max-h-37.5 overflow-y-auto [scrollbar-width:thin] [&>button]:grid [&>button]:place-items-center [&>button]:h-9 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-md [&>button]:[background:none] [&>button]:text-ink-secondary [&>button]:text-[length:20px] [&>button]:leading-none [&>button:hover]:bg-accent [&&>button[aria-pressed='true']]:bg-selected [&>button[aria-pressed='true']]:text-ink";
 
 type Kind = "glyph" | "emoji" | "svg" | "image";
 
@@ -108,7 +108,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
   const colors = (
     // Two rows of nine, under the grid's columns. A swatch is the tile it makes: the wash with a dot of the glyph's
     // colour.
-    <div className="create-app-colors grid grid-cols-[repeat(9,1fr)] justify-items-center gap-[10px_0] [&>button]:w-5.5 [&>button]:h-5.5 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-[50%] [&>button]:[background:radial-gradient(circle,var(--tint)_0_4.5px,var(--wash)_5px)] [&>button]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--tint)_25%,transparent)] [&>button[aria-pressed='true']]:[box-shadow:0_0_0_2px_var(--bg),0_0_0_3.5px_var(--tint)]" role="group" aria-label="Colour">
+    <div className="create-app-colors [&>button:focus-visible]:[outline:2px_solid_var(--ring)] [&>button:focus-visible]:outline-offset-2 grid grid-cols-[repeat(9,1fr)] justify-items-center gap-[10px_0] [&>button]:w-5.5 [&>button]:h-5.5 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-[50%] [&>button]:[background:radial-gradient(circle,var(--tint)_0_4.5px,var(--wash)_5px)] [&>button]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--tint)_25%,transparent)] [&>button[aria-pressed='true']]:[box-shadow:0_0_0_2px_var(--bg),0_0_0_3.5px_var(--tint)]" role="group" aria-label="Colour">
       {ICON_COLORS.map((c) => (
         <button
           key={c.name}

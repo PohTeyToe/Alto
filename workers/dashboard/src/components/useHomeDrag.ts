@@ -105,7 +105,7 @@ export function useHomeDrag(options: Options) {
     /** What goes under the pointer: copies of the icons in hand, the pressed one over two of the others at most, and how many they are. */
     function pile(s: Gesture) {
       const ghost = document.createElement("div");
-      ghost.className = "drag-ghost";
+      ghost.className = "drag-ghost fixed z-60 top-0 left-0 w-[var(--icon,64px)] h-[var(--icon,64px)] mt-[calc(var(--icon,64px)_/_-2)] mr-0 mb-0 ml-[calc(var(--icon,64px)_/_-2)] pointer-events-none [&>.icon-tile]:absolute [&>.icon-tile]:inset-0 [&>.icon-tile]:[scale:1.06] [&>.icon-tile]:[transition:translate_200ms_cubic-bezier(0.2,0.8,0.2,1),rotate_200ms_cubic-bezier(0.2,0.8,0.2,1),scale_200ms_cubic-bezier(0.2,0.8,0.2,1)] [&>.icon-tile:nth-last-of-type(2)]:[translate:-12px_3px] [&>.icon-tile:nth-last-of-type(2)]:[rotate:-9deg] [&>.icon-tile:nth-last-of-type(2)]:opacity-90 [&&>.icon-tile:nth-last-of-type(3)]:[translate:12px_5px] [&&>.icon-tile:nth-last-of-type(3)]:[rotate:9deg] [&&>.icon-tile:nth-last-of-type(3)]:opacity-80 [&>b]:absolute [&>b]:-top-2 [&>b]:-right-3 [&>b]:min-w-5.5 [&>b]:py-0 [&>b]:px-1.5 [&>b]:rounded-full [&>b]:bg-badge [&>b]:text-white [&>b]:text-caption [&>b]:font-medium [&>b]:leading-[22px] [&>b]:text-center [&>b]:[transition:opacity_150ms_ease-out] [&&.is-settling>.icon-tile]:[translate:none] [&&.is-settling>.icon-tile]:[rotate:none] [&.is-settling>.icon-tile]:[scale:1] [&.is-settling>b]:opacity-0";
       ghost.setAttribute("aria-hidden", "true");
       const tile = (id: string) => find(id)?.querySelector<HTMLElement>(".icon-tile");
       const size = tile(s.id)?.offsetWidth;
