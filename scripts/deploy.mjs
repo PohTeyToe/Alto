@@ -234,6 +234,8 @@ async function promoteAll(uploaded, previous) {
   }
   const p = await parts([["dashboard promote", "node", ["scripts/deploy-dashboard.mjs", "promote", versions]]]);
   if (!p.ok) finish({ parts: { ...all, ...p.parts }, errors: p.errors }, 1);
+  // Its own deadline: the step's, less 30 s for the rollback, so it always ends with its summary before the step does.
+  env.ALTO_VERIFY_DEADLINE = String(DEADLINE - 30_000);
   const v = await parts([["verify", "node", ["scripts/verify-live.mjs"]]]);
   const done = { ...all, ...p.parts, ...v.parts };
   if (v.ok) finish({ parts: done });

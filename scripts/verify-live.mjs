@@ -13,7 +13,10 @@
 //      answering (a hung main thread) fails at once as hung, and every browser call has its own limit, so the check
 //      always ends with its summary. Without a browser it says so, and only the fetches count.
 // A deploy that passes spends ~1-5 s here. Only a failing one waits: the build's and the files' 15 s each, then up to
-// two loads a page of ~46 s each at their limits, ~3.5 min if every wait ran out, under deploy.mjs's 4-minute step.
+// two loads a page of ~46 s each at their limits. All of it fits in ALTO_VERIFY_DEADLINE (a time in ms; deploy.mjs
+// gives its step's deadline less a margin for the rollback; else 200 s from the start): no wait is planned past it, a
+// second load that wouldn't fit isn't made, and at it the summary prints with what was found and "out-of-time", so
+// a check is never cut off without one.
 //
 //   node scripts/verify-live.mjs [<site>]   (ALTO_DEPLOY_SHA set; default site https://alto-os.com)
 // Prints what it found, then `verify-live.mjs: {"ok":…,"problems":[…],"browser":…}`; exit 1 when a page failed.
@@ -30,6 +33,21 @@ const PAGES = ["/", "/explore/"];
 const BUILD_WAIT_MS = 15_000;
 const started = Date.now();
 const problems = [];
+const DEADLINE = Number(process.env.ALTO_VERIFY_DEADLINE) || started + 200_000;
+/** The page being checked, for a problem found at the deadline. */
+let current;
+let browser;
+const report = () => {
+  const summary = { ok: problems.length === 0, problems, browser: !!browser, ms: Date.now() - started };
+  console.log(`verify-live.mjs: ${JSON.stringify(summary)}`);
+  process.exit(summary.ok ? 0 : 1);
+};
+// At the deadline, whatever is still waiting: the summary, failing.
+setTimeout(() => {
+  console.log(`verify ${current ?? ""}: out of time (the deploy's step ends soon)`);
+  problems.push(`${current ?? "verify"} out-of-time`);
+  report();
+}, Math.max(0, DEADLINE - Date.now()));
 const problem = (page, code, detail) => {
   problems.push(`${page} ${code}`);
   console.log(`verify ${page}: ${code}${detail ? `: ${detail}` : ""}`);
@@ -41,7 +59,7 @@ const html = {};
 for (const page of PAGES) {
   let res;
   let text = "";
-  const until = Date.now() + (page === "/" && BUILD ? BUILD_WAIT_MS : 0);
+  const until = Math.min(Date.now() + (page === "/" && BUILD ? BUILD_WAIT_MS : 0), DEADLINE - 5_000);
   for (;;) {
     res = await get(SITE + page).catch((e) => ({ ok: false, status: 0, error: e }));
     text = res.ok ? await res.text() : "";
@@ -70,7 +88,7 @@ for (const [page, text] of Object.entries(html)) {
 const ASSET_WAIT_MS = 15_000;
 await Promise.all(
   [...assets].map(async ([url, { page, type }]) => {
-    const until = Date.now() + ASSET_WAIT_MS;
+    const until = Math.min(Date.now() + ASSET_WAIT_MS, DEADLINE - 5_000);
     let pause = 250;
     let tries = 0;
     for (;;) {
@@ -97,7 +115,6 @@ await Promise.all(
 console.log(`verify: ${Object.keys(html).length} page(s) and ${assets.size} file(s) fetched in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 
 // 2. A browser, signed out (a context of its own per page).
-let browser;
 let chromium;
 const executablePath = process.env.ALTO_VERIFY_CHROMIUM ?? (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined);
 try {
@@ -178,7 +195,6 @@ async function loadOnce(page, attempt) {
 // No limit over the whole: each browser call above has its own, so this ends (and a slow run isn't cut short and
 // called hung). A browser that breaks fails the page it was loading.
 if (browser) {
-  let current;
   try {
     for (const page of PAGES) {
       if (!html[page]) continue;
@@ -187,7 +203,8 @@ if (browser) {
       // rolled back once for a first load that drew nothing in 8 s, 1495eb4c). A page that stopped answering isn't the
       // edge lagging: no second load.
       let r = await loadOnce(page, 1);
-      if (!r.hung && (!r.drawn || r.thrown.length)) r = await loadOnce(page, 2);
+      // A second load only when its ~46 s at the limits fit before the deadline.
+      if (!r.hung && (!r.drawn || r.thrown.length) && DEADLINE - Date.now() > 50_000) r = await loadOnce(page, 2);
       if (r.hung) problems.push(`${page} hung`);
       else if (!r.loaded) problems.push(`${page} load-failed`);
       else if (!r.drawn) problems.push(`${page} blank`);
@@ -199,6 +216,4 @@ if (browser) {
   }
   await within(5_000, browser.close(), undefined);
 }
-const summary = { ok: problems.length === 0, problems, browser: !!browser, ms: Date.now() - started };
-console.log(`verify-live.mjs: ${JSON.stringify(summary)}`);
-process.exit(summary.ok ? 0 : 1);
+report();
