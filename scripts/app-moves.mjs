@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The first-party apps' move to alto-os.com (AUI-1063, workers/dashboard/app-moves.ts): every app whose DID is
 // did:web:appos.assistant-ui.workers.dev:apps:<app> (a did.json in workers/dashboard/public/apps/<app>/) moves to
-// did:web:alto-os.com:apps:<app>, which the same Worker serves on alto-os.com with the same keys and AltoMovedFrom.
+// did:web:alto-os.com:apps:<app>, which the same Worker serves on alto-os.com with the key Mint holds and AltoMovedFrom.
 //
 //   node scripts/app-moves.mjs prove     signs the proof of each app's move that has none yet with the key Mint holds
 //                                        (once the new document is live), into workers/dashboard/app-moves.json,
@@ -109,10 +109,6 @@ async function readDoc(did) {
   return res.ok ? res.json() : undefined;
 }
 
-function sameSet(a, b) {
-  return a.length === b.length && a.every((k) => b.includes(k));
-}
-
 /** The newest build the new DID's feed lists, checked as signed by the new DID; or why not. */
 async function newestOnFeed(app, did) {
   const res = await fetch(`https://${NEW_HOST}${newFeedPath(app)}`).catch(() => undefined);
@@ -144,10 +140,12 @@ async function readiness({ app, doc }) {
   const after = old && entry ? oldDocument(old, true) : undefined;
   const proofOk = !!after && (await verifyMoveProof(from, to, entry.proof, keysFromDidDocument(old, from)));
   if (entry) lines.push(`proof: ${proofOk ? "verifies against the old document's keys" : "DOESN'T verify"}`);
-  const sameKeys = !!next && !!old && sameSet(keysFromDidDocument(next, to), keysFromDidDocument(old, from));
+  // The new document lists the old one's keys, less those kept as files (newDocument).
+  const newKeys = next ? keysFromDidDocument(next, to) : [];
+  const sameKeys = !!old && newKeys.length > 0 && newKeys.every((k) => keysFromDidDocument(old, from).includes(k));
   const backed = !!next && movedFromDidDocument(next, to).includes(from);
   const expected = JSON.stringify(newDocument(doc)) === JSON.stringify(next);
-  lines.push(`new document (https://${NEW_HOST}/apps/${app}/did.json): ${next ? `${sameKeys ? "same keys" : "OTHER KEYS"}, ${backed ? "AltoMovedFrom the old DID" : "NO AltoMovedFrom"}${expected ? "" : ", not what this checkout makes"}` : "couldn't read it"}`);
+  lines.push(`new document (https://${NEW_HOST}/apps/${app}/did.json): ${next ? `${sameKeys ? "the old document's keys" : "OTHER KEYS"}, ${backed ? "AltoMovedFrom the old DID" : "NO AltoMovedFrom"}${expected ? "" : ", not what this checkout makes"}` : "couldn't read it"}`);
   const build = await newestOnFeed(app, to);
   lines.push(`new feed (https://${NEW_HOST}${newFeedPath(app)}): ${build}`);
   // What the host would find once the old document says it moved: the documents pointing at each other.
