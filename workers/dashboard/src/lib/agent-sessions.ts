@@ -178,15 +178,15 @@ export interface TraceRow {
 
 export const listHosts = async () => (await call<{ hosts: AgentbaseHostView[] }>(undefined, "/hosts")).hosts;
 export const removeHost = async (id: string) => void (await call(undefined, `/hosts/${encodeURIComponent(id)}`, { method: "DELETE" }));
-/** The agents a host runs, by the names people call them. */
+/** The agents a host runs, by the names people call them: the cloud starts these alone (workers/cloud/agentbase.ts PROVIDERS). */
 export const PROVIDER_NAMES: Record<string, string> = { claude: "Claude Code" };
 
 /**
- * A new session whose agent (Claude Code) the host starts, with `prompt` as its first message. `open`: an app's start
- * (src/lib/agent-start.ts): that file opens in it first, and its agent hears that file.
+ * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message.
+ * `open`: an app's start (src/lib/agent-start.ts): that file opens in it first, and its agent hears that file.
  */
-export const startOnHost = async (input: { host: string; prompt: string; folder?: string; name?: string; open?: { app: string; lw: string; role: "editor" } }) =>
-  (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { ...input, provider: "claude" } })).session;
+export const startOnHost = async ({ provider = "claude", ...input }: { host: string; prompt: string; provider?: string; folder?: string; name?: string; open?: { app: string; lw: string; role: "editor" } }) =>
+  (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { ...input, provider } })).session;
 /** The person's words to the session's agent: session.message, which its channel carries. */
 export const sendMessage = async (id: string, text: string) => void (await call(undefined, `/${id}/messages`, { method: "POST", body: { text } }));
 /** What the session's agent's channel carries: open files' events (their aliases), or null for the session's own and every file's. */

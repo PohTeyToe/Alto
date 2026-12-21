@@ -622,9 +622,9 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
 }
 
 /**
- * "Inbox wants to start an agent": an app's alto.agents.start (src/lib/agent-start.ts). The person picks one of their
- * online hosts and a folder there (the last ones picked come first), and sees the session's name and the agent's first
- * words, the app's brief. Start makes the session with the app's file open in it; what goes wrong (a host gone
+ * "Inbox wants to start an agent": an app's alto.agents.start (src/lib/agent-start.ts). The person picks the agent
+ * (the app's provider first), one of their online hosts and a folder there (the last ones picked come first), and sees
+ * the session's name and the agent's first words, the app's brief. Start makes the session with the app's file open in it; what goes wrong (a host gone
  * offline) shows here, to try again. Escape or Cancel: the app's call answers null.
  */
 function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
@@ -633,6 +633,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
   const [hosts, setHosts] = useState<AgentbaseHostView[]>();
   const [host, setHost] = useState<string>();
   const [folder, setFolder] = useState(() => lastPick().folder ?? "");
+  const [provider, setProvider] = useState(prompt.provider);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -659,7 +660,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
     if (!picked) return;
     setBusy(true);
     setError(undefined);
-    prompt.start({ host: picked.id, ...(folder.trim() ? { folder: folder.trim() } : {}) }).then(
+    prompt.start({ host: picked.id, provider, ...(folder.trim() ? { folder: folder.trim() } : {}) }).then(
       (session) => answer(prompt.id, session),
       (e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));
@@ -675,7 +676,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
       description={<p>{prompt.publisher}</p>}
     >
       <p className={noticeLine}>
-        {PROVIDER_NAMES.claude} starts on the computer you pick, in a session named “{prompt.name}” with {prompt.appName}’s file open. {prompt.appName} sees only that session, never your files or what the agent does on your computer.
+        {PROVIDER_NAMES[provider] ?? provider} starts on the computer you pick, in a session named “{prompt.name}” with {prompt.appName}’s file open. {prompt.appName} sees only that session, never your files or what the agent does on your computer.
       </p>
       {prompt.brief && (
         <>
@@ -693,6 +694,14 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             if (armed) start();
           }}
         >
+          <fieldset className="m-0 p-0 border-0 flex flex-col gap-1.5" disabled={busy}>
+            <legend className="mb-1.5 text-muted-foreground">Agent</legend>
+            {Object.entries(PROVIDER_NAMES).map(([kind, label]) => (
+              <label key={kind}>
+                <input type="radio" name="agent-provider" checked={kind === provider} onChange={() => setProvider(kind)} /> {label}
+              </label>
+            ))}
+          </fieldset>
           <fieldset className="m-0 p-0 border-0 flex flex-col gap-1.5" disabled={busy}>
             <legend className="mb-1.5 text-muted-foreground">Computer</legend>
             {online.map((h) => (

@@ -63,6 +63,9 @@ on a page drawn with the kit. Read the four files below before you change them, 
 - People and agents share the commands. A tool's description says what it does and what it answers, so an agent needs
   nothing else. After moving where data lives, reread the MCP server's instructions and every tool's description for
   what they say about it.
+- `alto.agents.start({ provider })` names the agent ("claude", "codex", "antigravity"): Alto's sheet offers it first and
+  the person may pick another, so read the session's `provider` rather than assume yours. One no host runs yet rejects
+  with "unsupported": have a way to do without it.
 - `alto.agents` (list, watch, end, show) answers with the viewer's own sessions that have the file open, not the
   file's: a page another editor opens sees none of the owner's. Never take a session missing from it as ended; act on
   an end the page heard (watch's `"ended"`). For one that ended while no page looked, keep who bound it (the command's
