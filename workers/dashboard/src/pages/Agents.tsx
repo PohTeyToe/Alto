@@ -166,18 +166,30 @@ const AGENTBASE_ZIP = "/agentbase/Agentbase-mac.zip";
 const AGENTBASE_MANIFEST = "/agentbase/Agentbase-mac.json";
 
 /**
- * How a Mac becomes a host: download Agentbase, open it, sign in with Alto. Gatekeeper's Open Anyway step shows until
- * the published build is notarized (its manifest says).
+ * How a Mac becomes a host: download Agentbase, open it, sign in with Alto. The download shows only once a build is
+ * published (its manifest answers); Gatekeeper's Open Anyway step, while the published build isn't notarized.
  */
 function GetAgentbase() {
-  const [published, setPublished] = useState<{ size?: number; notarized?: boolean } | null>();
+  /** The published build's manifest: undefined while it's read, null when there is none. */
+  const [published, setPublished] = useState<{ size: number; notarized?: boolean } | null>();
   useEffect(() => {
     let dead = false;
-    void fetch(AGENTBASE_MANIFEST)
+    void fetch(AGENTBASE_MANIFEST, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((m: { size?: number; notarized?: boolean } | null) => !dead && setPublished(m), () => !dead && setPublished(null));
+      .then(
+        (m: { size?: unknown; notarized?: unknown } | null) => !dead && setPublished(m && typeof m.size === "number" ? { size: m.size, notarized: m.notarized === true } : null),
+        () => !dead && setPublished(null),
+      );
     return () => void (dead = true);
   }, []);
+  if (published === undefined) return null;
+  if (published === null) {
+    return (
+      <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground" aria-label="Agentbase for Mac">
+        Agentbase for Mac, which runs coding agents on your Mac for you to start and follow here, is coming soon.
+      </section>
+    );
+  }
   return (
     <section className="agents-get flex flex-col gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="get-agentbase">
       <h2 id="get-agentbase">Get Agentbase for Mac</h2>
@@ -187,11 +199,11 @@ function GetAgentbase() {
           <Icon name="download-01" />
           Download for Mac
         </a>
-        <span className="text-muted-foreground">Apple silicon, macOS 13 or later{published?.size ? ` · ${Math.round(published.size / 1e6)} MB` : ""}</span>
+        <span className="text-muted-foreground">Apple silicon, macOS 13 or later · {Math.round(published.size / 1e6)} MB</span>
       </div>
       <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
         <li>Unzip it, move Agentbase to Applications and open it. It needs Node.js 22.18 or later.</li>
-        {published !== undefined && !published?.notarized && (
+        {!published.notarized && (
           <li>The first time, macOS says it can't check Agentbase for malware. Choose Done, then open System Settings, Privacy & Security, and choose Open Anyway.</li>
         )}
         <li>In Agentbase, choose Sign in with Alto.</li>
