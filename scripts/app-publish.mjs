@@ -5,6 +5,8 @@
 // be reached the publish fails, and no key file on this machine is used. It is live once the upload answers: the
 // dashboard Worker lists it in https://appos.assistant-ui.workers.dev/apps/<app>/updates.json, the feed every
 // installed copy checks, and serves it at /apps/<app>/<app>.wbn. Nothing to commit.
+// Before it is signed, the build's page is loaded in a stand-in for the shell's frame (scripts/check-app-load.mjs): one
+// that throws, shows an SDK sheet, renders nothing or never asks for its backend releases nothing.
 // The DID document in workers/dashboard/public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app> and
 // lists that feed, so /a/<DID>/… links find the app on devices that don't have it. Riff keeps the did:key in its manifest.json.
 //
@@ -29,6 +31,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { changedSinceNewest, newestBuild, releasedBuild, upload } from "./app-store.mjs";
+import { checkAppLoad } from "./check-app-load.mjs";
 import { MintRefused, signWithMint } from "../apps/mint/cli/sign-client.ts";
 import { SignedOut } from "../packages/cli/src/auth.ts";
 
@@ -96,6 +99,8 @@ const version = `0.0.${build}`;
 const out = mkdtempSync(join(tmpdir(), `app-publish-${name}-`));
 try {
   const node = buildAs(version, build);
+  const problems = await checkAppLoad(join(app, "dist"));
+  if (problems.length) throw new Error(`app publish ${name}: its page failed in the shell's frame (scripts/check-app-load.mjs), so nothing was released: ${problems.join("; ")}.`);
   // The same .wbn --if-changed compares: packed here, signed by Mint.
   node([join(repo, "scripts/alto.mjs"), "pack", app, "--no-build", "--out", join(out, "app.wbn")]);
   let signed;
