@@ -18,6 +18,8 @@
 // and for sessions on the person's Agentbase hosts (agentbase.ts):
 //   GET    /agents/hosts                    { hosts: [view] }  their hosts, each online or not, with its sessions
 //   DELETE /agents/hosts/<id>               removes one (its daemon stops dialing)
+//   GET    /agents/hosts/<id>/watch         a WebSocket that hears {"t":"changed"} each time one of its sessions' state
+//                                           changes (agentbase.ts): the shell's alto.agents.watch reads the sessions then
 //   POST   /agents { host, provider?, folder?, prompt?, name?, open? }   a new session whose agent the host starts
 //                                           (online only). open { app, lw, role? }: an app's start (alto.agents.start,
 //                                           through the shell): that file opens in it first (role at most the person's),
@@ -38,7 +40,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath } from "./agent-sessions";
-import { HOST_ID, hostStartOf, hostViews, removeHost } from "./agentbase";
+import { HOST_ID, WATCH_OWNER, WATCH_URL, hostStartOf, hostViews, removeHost } from "./agentbase";
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 /** A message to a session's agent, at most (characters). */
@@ -63,6 +65,12 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     await ws.forgetSession(sid);
   };
   if (path === "/agents/hosts" && request.method === "GET") return json({ hosts: await hostViews(exports, user) });
+  const watch = /^\/agents\/hosts\/([^/]+)\/watch$/.exec(path);
+  if (watch && request.method === "GET") {
+    if (cli) return browserOnly();
+    if (!HOST_ID.test(watch[1]!)) return fail("no-host", "No such host.", 404);
+    return exports.AgentbaseHost.getByName(watch[1]).fetch(new Request(WATCH_URL, { headers: { upgrade: request.headers.get("upgrade") ?? "", [WATCH_OWNER]: user } }));
+  }
   const host = /^\/agents\/hosts\/([^/]+)$/.exec(path);
   if (host && request.method === "DELETE" && cli) return browserOnly();
   if (host && request.method === "DELETE") return (await removeHost(exports, user, host[1]!)) ? json({ removed: true }) : fail("no-host", "No such host.", 404);

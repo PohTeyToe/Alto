@@ -1802,6 +1802,61 @@ const opened = new Set<string>();
  */
 const pageFile = (): { file?: string } => (opened.size === 1 ? { file: [...opened][0]! } : {});
 
+/** alto.agents.watch's listeners, and the sessions they heard last, by id. */
+const agentWatchers = new Set<(s: AgentSession) => void>();
+let watchedAgents = new Map<string, AgentSession>();
+/** How often a shell from before watch is read instead (it never answers the watch), once it hasn't for AGENTS_POLL_AFTER_MS. */
+const AGENTS_POLL_MS = 15_000;
+const AGENTS_POLL_AFTER_MS = 20_000;
+let agentsPoll: ReturnType<typeof setInterval> | undefined;
+let agentsPollAfter: ReturnType<typeof setTimeout> | undefined;
+
+/** The sessions as they are now: each listener hears each one that differs from the last heard, and each gone as ended. */
+function heardAgents(sessions: AgentSession[]) {
+  const now = new Map(sessions.map((s) => [s.id, s]));
+  const changed = [
+    ...sessions.filter((s) => JSON.stringify(watchedAgents.get(s.id)) !== JSON.stringify(s)),
+    ...[...watchedAgents.values()].filter((s) => !now.has(s.id)).map((s) => ({ ...s, state: "ended" as const })),
+  ];
+  watchedAgents = now;
+  for (const s of changed) for (const fn of [...agentWatchers]) fn(s);
+}
+
+function onAgentsMessage(e: MessageEvent) {
+  const d = e.data as { type?: unknown; sessions?: unknown } | null;
+  if (fromShell(e) && d?.type === "alto:agents" && Array.isArray(d.sessions)) heardAgents(d.sessions as AgentSession[]);
+}
+
+/**
+ * The shell's watch, for the first listener: its answer is the sessions now (it may wait on the person's Allow), then it
+ * posts them as they change. A shell from before watch never answers: while it hasn't, they are read now and then.
+ */
+function startWatchingAgents() {
+  addEventListener("message", onAgentsMessage);
+  const read = () => void agents.list().then((all) => agentWatchers.size && heardAgents(all), () => {});
+  agentsPollAfter = setTimeout(() => {
+    read();
+    agentsPoll = setInterval(read, AGENTS_POLL_MS);
+  }, AGENTS_POLL_AFTER_MS);
+  const answered = () => {
+    clearTimeout(agentsPollAfter);
+    clearInterval(agentsPoll);
+  };
+  ask<{ sessions: AgentSession[] }>("alto:agents-watch", pageFile(), PERSON_MS).then(
+    ({ sessions }) => (answered(), agentWatchers.size && heardAgents(sessions)),
+    (e: unknown) => (answered(), console.warn("alto.agents.watch:", e)),
+  );
+}
+
+function stopWatchingAgents() {
+  removeEventListener("message", onAgentsMessage);
+  clearTimeout(agentsPollAfter);
+  clearInterval(agentsPoll);
+  agentsPoll = undefined;
+  watchedAgents = new Map();
+  void ask("alto:agents-unwatch", pageFile()).catch(() => {});
+}
+
 const agents = {
   /**
    * Starts an agent session with this file open in it (as editor at most), its agent hearing this file's MCP events,
@@ -1837,6 +1892,27 @@ const agents = {
   async end(id: string): Promise<void> {
     // Not `id`: that names the request its reply answers.
     await ask("alto:agents-end", { ...pageFile(), session: id }, PERSON_MS);
+  },
+  /**
+   * Calls `fn` with each of list()'s sessions as it is now, then with each one whose state (or name) changes, as it
+   * changes; a session that ends, or whose file is closed in it, comes once more with state "ended". Returns the
+   * unsubscribe.
+   */
+  watch(fn: (session: AgentSession) => void): () => void {
+    agentWatchers.add(fn);
+    if (agentWatchers.size === 1) startWatchingAgents();
+    else for (const s of watchedAgents.values()) queueMicrotask(() => agentWatchers.has(fn) && fn(s));
+    return () => {
+      if (!agentWatchers.delete(fn) || agentWatchers.size) return;
+      stopWatchingAgents();
+    };
+  },
+  /**
+   * Opens one of list()'s sessions on its page in Alto's Agents, where the person sees what its agent did. Only from the
+   * person's click or key press in the app (CloudError "needs-user-gesture"); "no-session" for any other session.
+   */
+  async show(id: string): Promise<void> {
+    await ask("alto:agents-show", { ...pageFile(), session: id });
   },
 };
 
@@ -2241,7 +2317,7 @@ export const alto = {
   connections,
   /** GitHub through Alto, as the person: the "github" connection's fetch, and permission. */
   github,
-  /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, attach, list, detach, end. */
+  /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, attach, list, detach, end, watch, show. */
   agents,
 };
 

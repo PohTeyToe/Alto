@@ -751,8 +751,10 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
     }
   }
   const write = isWrite(request);
-  // Writes from other origins never act as the person.
-  if (write && request.headers.get("origin") !== url.origin) {
+  // A WebSocket (the shell's watch of an Agentbase host, GET /agents/hosts/<id>/watch): its handshake passes on.
+  const upgrade = request.headers.get("upgrade")?.toLowerCase() === "websocket";
+  // Writes and sockets from other origins never act as the person.
+  if ((write || upgrade) && request.headers.get("origin") !== url.origin) {
     return Response.json({ error: "cross-origin" }, { status: 403 });
   }
   const { session, setCookies } = await sessionOf(request, env, ctx);
@@ -763,7 +765,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
     if (session) noteRefusedSignIn(request, session, env, ctx);
     return withCookies(no, setCookies);
   }
-  const headers = pickHeaders(request, ["content-type", "content-length"]);
+  const headers = pickHeaders(request, ["content-type", "content-length", ...(upgrade ? SOCKET_HEADERS : [])]);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
   // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer.

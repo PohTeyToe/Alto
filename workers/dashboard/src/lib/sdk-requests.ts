@@ -31,4 +31,7 @@ export const SDK_REQUESTS: ReadonlySet<string> = new Set([
   "alto:agents-end",
   "alto:agents-attach",
   "alto:agents-detach",
+  "alto:agents-watch",
+  "alto:agents-unwatch",
+  "alto:agents-show",
 ]);

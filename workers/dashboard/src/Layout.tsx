@@ -21,6 +21,7 @@ import { HeaderMenus } from "./components/HeaderMenus";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { NewAppMenu } from "./components/NewApp";
 import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPane } from "./lib/sandbox";
+import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { toggleTheme } from "./lib/theme";
 import { currentPick, onPicks } from "./lib/picker";
@@ -120,7 +121,11 @@ export function Layout() {
     // Home's or the Files app's "Share…" (with the file's title), or an app's alto.share(id); with no liveWorker, a file still on this device.
     const share = (e: Event) => setShare((e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail);
     window.addEventListener(OPEN_SHARE, share);
+    // An app's alto.agents.show: that session's page in Agents.
+    const agent = (e: Event) => navigate(`/agents/${encodeURIComponent((e as CustomEvent<string>).detail)}`);
+    window.addEventListener(OPEN_AGENT_SESSION, agent);
     return () => {
+      window.removeEventListener(OPEN_AGENT_SESSION, agent);
       window.removeEventListener(OPEN_LIVE_FILE, open);
       window.removeEventListener(OPEN_SETTINGS, settings);
       window.removeEventListener(OPEN_SHARE, share);

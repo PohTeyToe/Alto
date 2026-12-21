@@ -37,6 +37,10 @@
 // `{"t":"pong"}` without waking the object. To the host: session.start { id, provider, folder?, prompt? } and
 // session.stop { id }. A start or stop waits in `pending` until the host says the session's state, and goes again
 // on its next hello: a socket can die without either side noticing for a while.
+//
+// The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, agent-sessions-routes.ts): a socket tagged
+// "watch" that only hears `{"t":"changed"}` each time a session's state here changes (an ended one once Alto ended it),
+// and the same ping answer. It says nothing else, and nothing it sends is read: the page reads the sessions again.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { randomId } from "./b64";
 import { fail, json } from "./answers";
@@ -51,6 +55,10 @@ import { AGENTBASE_CLIENT } from "./session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 
 export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
+/** A page's watch of a host: the tag of its socket, the URL only agent-sessions-routes.ts asks for, and the header naming its owner. */
+const WATCH = "watch";
+export const WATCH_URL = "https://agentbase.internal/watch";
+export const WATCH_OWNER = "x-alto-watch-owner";
 const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
 /** A host is online while its socket is open and it was heard from within this long (its pings come every 30 s). */
 const ONLINE_MS = 60_000;
@@ -122,8 +130,17 @@ export class AgentbaseHost extends DurableObject<Env> {
   #pending() {
     return this.#kv.get<Pending[]>("pending") ?? [];
   }
+  /** The daemon's socket: the newest that isn't a page's watch. */
   #socket(): WebSocket | undefined {
-    return this.ctx.getWebSockets().at(-1);
+    return this.#daemons().at(-1);
+  }
+  #daemons(): WebSocket[] {
+    return this.ctx.getWebSockets().filter((ws) => !this.ctx.getTags(ws).includes(WATCH));
+  }
+
+  /** Tells the owner's pages that watch this host that a session's state changed. */
+  #changed() {
+    for (const ws of this.ctx.getWebSockets(WATCH)) this.#send(ws, { t: "changed" });
   }
   #lastSeen(): number | undefined {
     const ws = this.#socket();
@@ -231,9 +248,20 @@ export class AgentbaseHost extends DurableObject<Env> {
     return true;
   }
 
-  /** The daemon's socket: its token, checked here. A newer socket replaces the one before. */
+  /**
+   * The daemon's socket: its token, checked here. A newer socket replaces the one before. Or the owner's page's watch
+   * (WATCH_URL, which only agent-sessions-routes.ts makes, naming the signed-in person; the daemon's route passes its
+   * own request on, at its own path).
+   */
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return fail("websocket", "Connect with a WebSocket.", 426);
+    if (request.url === WATCH_URL) {
+      const h = this.#host();
+      if (!h || h.owner !== request.headers.get(WATCH_OWNER)) return fail("no-host", "No such host.", 404);
+      const pair = new WebSocketPair();
+      this.ctx.acceptWebSocket(pair[1], [WATCH]);
+      return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+    }
     const token = parseToken(request);
     const h = this.#host();
     if (token && !h) {
@@ -244,7 +272,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
     }
     if (!token || !h || h.id !== token.host || (await this.ownerOf(token.secret)) === null) return fail("signed-out", "This host's token isn't good: sign in to Agentbase again.", 401);
-    for (const old of this.ctx.getWebSockets()) {
+    for (const old of this.#daemons()) {
       try {
         old.close(4000, "replaced");
       } catch {
@@ -260,7 +288,8 @@ export class AgentbaseHost extends DurableObject<Env> {
   }
 
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    if (typeof raw !== "string" || raw.length > 256 * 1024) return;
+    // A page's watch only listens.
+    if (typeof raw !== "string" || raw.length > 256 * 1024 || this.ctx.getTags(ws).includes(WATCH)) return;
     let m: Record<string, unknown>;
     try {
       m = JSON.parse(raw) as Record<string, unknown>;
@@ -273,37 +302,41 @@ export class AgentbaseHost extends DurableObject<Env> {
       const folders = Array.isArray(m.folders) ? m.folders.slice(0, 16).flatMap((f) => (typeof f === "string" ? [f.slice(0, 512)] : [])) : [];
       this.#kv.put("hello", { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders } satisfies Hello);
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
+      this.#changed();
       // What the host may have missed: each in order, on this socket.
       for (const p of this.#pending()) this.#send(ws, p);
       return;
     }
-    if (m.t === "session.state") this.#state(m);
+    if (m.t === "session.state" && this.#state(m)) this.#changed();
   }
 
   webSocketClose() {}
   webSocketError() {}
 
-  #state(m: Record<string, unknown>) {
+  /** Keeps a session's state as its host said it. True when its watchers may hear now (an end: once Alto ended it). */
+  #state(m: Record<string, unknown>): boolean {
     const id = str(m.id, 64);
     const state = str(m.state, 16) as HostState | undefined;
-    if (!id || !state || !STATES.includes(state)) return;
+    if (!id || !state || !STATES.includes(state)) return false;
     // The host has it: a start once it says any state, a stop once it says ended (also of a session forgotten here).
     this.#kv.put("pending", this.#pending().filter((p) => !(p.id === id && (p.t === "session.start" || state === "ended"))));
     const sessions = this.#sessions();
     const s = sessions[id];
-    if (!s) return;
+    if (!s) return false;
     // An ended session is deleted (agent-sessions-routes.ts): the host forgets it too. Its agent ended here, so the
     // session ends in Alto, and its grants with it (the Agents page's list then deletes it).
     if (state === "ended") {
       delete sessions[id];
       const owner = this.#host()?.owner;
-      if (owner) this.ctx.waitUntil(this.ctx.exports.AgentSession.getByName(id).end(owner).catch(() => {}));
+      // Its watchers hear it once Alto ended it, so a page that reads the sessions again finds it gone.
+      if (owner) this.ctx.waitUntil(this.ctx.exports.AgentSession.getByName(id).end(owner).catch(() => {}).then(() => this.#changed()));
     } else {
       const conversation = str(m.conversation, 64);
       const error = str(m.error, 300);
       sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), at: s.at };
     }
     this.#keepSessions(sessions);
+    return state !== "ended";
   }
 
   #ask(p: Pending) {

@@ -2,4 +2,4 @@
 // lists alto.files's. Nothing to import: index.ts reads it as a type, apis.ts in Node.
 
 /** Every call of alto.agents: index.ts fails to compile while this and alto.agents differ. */
-export const AGENTS_CALLS = ["start", "attach", "list", "detach", "end"] as const;
+export const AGENTS_CALLS = ["start", "attach", "list", "detach", "end", "watch", "show"] as const;

@@ -206,3 +206,80 @@ export function aliasFrom(name: string): string {
     .replace(/-+$/, "");
   return s && !["session", "files", "wait_for_events", "file"].includes(s) ? s : "file";
 }
+
+/** How often the sessions are read again while something watches them, besides each host's word (onSessionsChanged). */
+const WATCH_POLL_MS = 60_000;
+/** The same while a host's watch isn't open (one going, or a cloud from before watches): as often as Agents reads. */
+const WATCH_FALLBACK_MS = 15_000;
+/** A watch's ping, so no proxy on the way closes it for being quiet. */
+const WATCH_PING_MS = 30_000;
+/** A burst of changes (a reconnect's hello, two sessions at once) is one read. */
+const WATCH_SETTLE_MS = 300;
+
+const sessionWatchers = new Set<() => void>();
+let unwatchHosts: (() => void) | undefined;
+
+/**
+ * Calls `fn` when the person's agent sessions may have changed: each time one of their hosts says a session's state
+ * changed (its watch, workers/cloud/agentbase.ts), and on a slow read besides for what no host says (a host's sessions
+ * ended while the watch was down, a file opened or closed elsewhere). The caller reads the sessions again. One watch per
+ * host, however many watch. Returns the unsubscribe.
+ */
+export function onSessionsChanged(fn: () => void): () => void {
+  sessionWatchers.add(fn);
+  unwatchHosts ??= watchHosts(() => {
+    for (const w of [...sessionWatchers]) w();
+  });
+  return () => {
+    sessionWatchers.delete(fn);
+    if (sessionWatchers.size) return;
+    unwatchHosts?.();
+    unwatchHosts = undefined;
+  };
+}
+
+/** Each of the person's hosts' watch, dialed again on the next read once it closes; `changed` (settled) as they say. */
+function watchHosts(changed: () => void): () => void {
+  let stopped = false;
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  let next: ReturnType<typeof setTimeout> | undefined;
+  const sockets = new Map<string, WebSocket>();
+  const soon = () => {
+    clearTimeout(settle);
+    settle = setTimeout(() => !stopped && changed(), WATCH_SETTLE_MS);
+  };
+  const dial = (id: string) => {
+    const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/cloud/agents/hosts/${encodeURIComponent(id)}/watch`);
+    sockets.set(id, ws);
+    ws.onmessage = soon;
+    // What it missed while it was down is read now; it is dialed again on the next read.
+    ws.onclose = () => {
+      if (sockets.get(id) !== ws) return;
+      sockets.delete(id);
+      if (!stopped) soon();
+    };
+  };
+  const ping = setInterval(() => {
+    for (const ws of sockets.values()) if (ws.readyState === WebSocket.OPEN) ws.send('{"t":"ping"}');
+  }, WATCH_PING_MS);
+  const read = async () => {
+    const hosts = await listHosts().catch(() => undefined);
+    if (stopped) return;
+    for (const h of hosts ?? []) if (!sockets.has(h.id)) dial(h.id);
+    const all = [...sockets.values()];
+    next = setTimeout(tick, all.length && all.every((ws) => ws.readyState === WebSocket.OPEN) ? WATCH_POLL_MS : WATCH_FALLBACK_MS);
+  };
+  const tick = () => {
+    if (stopped) return;
+    changed();
+    void read();
+  };
+  void read();
+  return () => {
+    stopped = true;
+    clearTimeout(settle);
+    clearTimeout(next);
+    clearInterval(ping);
+    for (const ws of sockets.values()) ws.close();
+  };
+}

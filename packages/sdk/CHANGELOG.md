@@ -8,6 +8,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.3 (unreleased)
 
+- `alto.agents.watch(fn)` and `alto.agents.show(id)`: `fn` hears each session `list()` gives as it is now, then each
+  one as its state changes, as its host says so (an ended one, or one this file was closed in, once more as
+  `"ended"`); `show` opens a session's page in Agents, from the person's click in the app. Under `alto dev`, too.
 - `alto.agents.attach(id?)` and `alto.agents.detach(id)`: this file into one of the person's live agent sessions (a
   session that has it open already joins at once; any other through Alto's picker, which shows the app none of the
   others) and out of one. An agent's channel now carries several files, so a session attached to a second file hears

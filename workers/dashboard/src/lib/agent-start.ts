@@ -13,6 +13,9 @@
 //   list    the person's live sessions with the file open, each with its agent's state on its host.
 //   detach  the file closed in that session, nothing else (a session without it open: nothing to do).
 //   end     only a session started from this file (startedBy), which Alto then deletes.
+//   watch   list's sessions as they change: the frame hears `alto:agents` with them all each time they differ, while it
+//           watches (watchAgents): as a host says a session's state changed (agent-sessions.ts onSessionsChanged).
+//   show    one of list's sessions, on its page in Agents (OPEN_AGENT_SESSION), from the person's click in the app.
 //
 // Each call needs the "agents" grant first (sandbox.ts asks it once per app). The sheet remembers the last host and
 // folder picked, on this device, to offer them first.
@@ -20,10 +23,10 @@
 // The file is the one the frame runs, or in a frame that runs none (alto dev's), the one the page names (`file`: the
 // LiveWorker it opened): then only a file of this app counts, and the cloud opens one only where the person has a
 // role on it in this app's store (agent-sessions-routes.ts fileToOpen).
-import type { InstalledApp } from "./apps";
+import { movedFromOf, type InstalledApp } from "./apps";
 import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
-import { attachInSession, closeInSession, endSession, listHosts, listSessions, PROVIDER_NAMES, SessionError, startOnHost, type AgentbaseHostView, type AgentSessionView, type HostSessionView } from "./agent-sessions";
+import { attachInSession, closeInSession, endSession, listHosts, listSessions, onSessionsChanged, PROVIDER_NAMES, SessionError, startOnHost, type AgentbaseHostView, type AgentSessionView, type HostSessionView } from "./agent-sessions";
 import { promptQueue } from "./prompt-queue";
 import { newApp, oldDid } from "../../app-moves";
 import { shownName } from "./shown-name";
@@ -107,31 +110,32 @@ function seen(s: AgentSessionView, hosts: AgentbaseHostView[], file: AgentsFile)
     host: on?.h.name ?? "",
     provider: on ? (PROVIDER_NAMES[on.hs.provider] ?? on.hs.provider) : "",
     state: on ? STATE[on.hs.state] : "idle",
-    startedHere: s.startedBy?.lw === file.lw && (!file.app || sameApp(s.startedBy.app, file.app)),
+    startedHere: s.startedBy?.lw === file.lw && (!file.app || file.app.includes(s.startedBy.app)),
   };
 }
 
 /**
  * The file an alto.agents call is for: its LiveWorker, and `app` when the page named it (a frame that runs no file),
- * the app's DID a session's file must have to count as it.
+ * the app's DIDs (appDids), one of which a session's file must have to count as it.
  */
 export interface AgentsFile {
   lw: string;
-  app?: string;
+  app?: string[];
 }
 
 /**
- * Whether the app a session keeps a file under is the app `did`: the session names it by the DID its data is kept
- * under (workers/cloud/did-alias.ts storageDid), which for a first-party app that moved to alto-os.com is its old one
+ * Every DID a session may keep `app`'s files under: a session names a file's app by the DID its data is kept under
+ * (workers/cloud/did-alias.ts storageDid), which for an app that moved is the one it moved from first. So its own, each
+ * it ran as before (a committed move it followed: movedFrom), and for a first-party app on alto-os.com its old one
  * (app-moves.ts).
  */
-const sameApp = (kept: string, did: string) => {
-  const moved = newApp(did);
-  return kept === did || (moved !== undefined && kept === oldDid(moved));
-};
+export function appDids(app: Pick<InstalledApp, "bundleId" | "movedFrom" | "formerOrigins">): string[] {
+  const moved = newApp(app.bundleId);
+  return [...new Set([app.bundleId, ...movedFromOf(app), ...(moved !== undefined ? [oldDid(moved)] : [])])];
+}
 
 /** Whether a session's file is `file`. */
-const isFile = (f: AgentSessionView["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || sameApp(f.app, file.app));
+const isFile = (f: AgentSessionView["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || file.app.includes(f.app));
 
 /** The person's live sessions with `file` open, newest first, and each one's view. */
 async function sessionsWith(file: AgentsFile): Promise<{ view: AgentSessionView; seen: AppAgentSession }[]> {
@@ -167,13 +171,68 @@ async function askToStart(app: InstalledApp, file: AgentsFile, name: string, bri
   return session;
 }
 
+/** The shell's own event: open this agent session's page in Agents (Layout.tsx). */
+export const OPEN_AGENT_SESSION = "alto:open-agent-session";
+
+/**
+ * The frame's watch of `file`'s sessions: `tell` hears them all each time they differ from the last told (`first`, what
+ * the watch's answer gave). Returns the stop.
+ */
+export function watchAgents(file: AgentsFile, first: AppAgentSession[], tell: (sessions: AppAgentSession[]) => void): () => void {
+  let last = JSON.stringify(first);
+  let reading = false;
+  let again = false;
+  const read = async () => {
+    if (reading) return void (again = true);
+    reading = true;
+    try {
+      const now = await sessionsOf(file);
+      const key = JSON.stringify(now);
+      if (key !== last) {
+        last = key;
+        tell(now);
+      }
+    } catch {
+      // Unread now: the next change or the slow read tells it.
+    } finally {
+      reading = false;
+      if (again) {
+        again = false;
+        void read();
+      }
+    }
+  };
+  return onSessionsChanged(() => void read());
+}
+
+/** What a frame's alto.agents.watch starts and stops (sandbox.ts launch): it posts to that frame alone. */
+export interface AgentsWatch {
+  watch(file: AgentsFile, first: AppAgentSession[]): void;
+  unwatch(): void;
+}
+
 /** Why a call to Alto's agent sessions failed, as the app's CloudError. */
 const asCloudError = (e: unknown) => (e instanceof SessionError ? new CloudError(e.code, e.message) : e);
 
 /** One alto.agents call from the frame of `app` on `file` (a LiveWorker in the Alto cloud), granted "agents". */
-export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Record<string, unknown>, frame?: AgentsWatch): Promise<Record<string, unknown>> {
   try {
     if (msg.type === "alto:agents-list") return { sessions: await sessionsOf(file) };
+    if (msg.type === "alto:agents-watch") {
+      const sessions = await sessionsOf(file);
+      frame?.watch(file, sessions);
+      return { sessions };
+    }
+    if (msg.type === "alto:agents-unwatch") {
+      frame?.unwatch();
+      return {};
+    }
+    if (msg.type === "alto:agents-show") {
+      const id = typeof msg.session === "string" ? msg.session : "";
+      if (!(await sessionsOf(file)).some((s) => s.id === id)) throw new CloudError("no-session", "No such session with this file open, or it ended.");
+      window.dispatchEvent(new CustomEvent(OPEN_AGENT_SESSION, { detail: id }));
+      return {};
+    }
     // The session a call names (`session`; the message's `id` names the request).
     if (msg.type === "alto:agents-end") {
       const id = typeof msg.session === "string" ? msg.session : "";

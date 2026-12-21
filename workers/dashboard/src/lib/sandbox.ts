@@ -27,7 +27,7 @@ import { requestOpenWeb } from "./open-web";
 import { requestInstall } from "./app-install";
 import { openApp } from "./files";
 import { requestStorage } from "./storage";
-import { agentsCall } from "./agent-start";
+import { agentsCall, appDids, watchAgents, type AgentsWatch } from "./agent-start";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
@@ -90,6 +90,7 @@ const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's c
 const TAP_MS = 2 * 60_000;
 
 const NEEDS_SHARE_GESTURE = "The Share sheet opens only from the person's click or key press in the app, within a few seconds of it.";
+const NEEDS_SHOW_GESTURE = "alto.agents.show opens Agents only from the person's click or key press in the app, within a few seconds of it.";
 
 /**
  * Whether the person just clicked or typed in `iframe`: this page has transient user activation (a click or key press
@@ -125,6 +126,9 @@ const API_OF: Record<string, Api> = {
   "alto:agents-end": "agents",
   "alto:agents-attach": "agents",
   "alto:agents-detach": "agents",
+  "alto:agents-watch": "agents",
+  "alto:agents-unwatch": "agents",
+  "alto:agents-show": "agents",
 };
 
 /** Throws `refuse(message)` when the app's manifest has alto.apis without `api`. */
@@ -156,6 +160,7 @@ async function cloudRequest(
   embed?: EmbedOf,
   loadCurrent?: () => Promise<InstalledApp>,
   open: (id: string) => void = (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
+  agents?: AgentsWatch,
 ): Promise<Record<string, unknown>> {
   if (isShellAction(msg) && !mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
@@ -297,7 +302,10 @@ async function cloudRequest(
     case "alto:agents-list":
     case "alto:agents-end":
     case "alto:agents-attach":
-    case "alto:agents-detach": {
+    case "alto:agents-detach":
+    case "alto:agents-watch":
+    case "alto:agents-unwatch":
+    case "alto:agents-show": {
       // alto.agents: the person's agent sessions with this frame's file open (src/lib/agent-start.ts), once they
       // allowed the app (asked at its first call). A frame that runs no file (alto dev's) names the one its page
       // opened (`file`): only this app's own counts (agent-start.ts AgentsFile).
@@ -305,7 +313,7 @@ async function cloudRequest(
       const actor = liveFile ? liveFile.actor : named;
       if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("no-file", "Agent sessions open files in the Alto cloud, and this page runs none.");
       if (!(await requestPermission(current, "agents"))) throw new CloudError("denied", `${current.name} isn't allowed to use your agent sessions. Allow it in Settings or App info.`);
-      return agentsCall(current, { lw: actor, ...(named ? { app: current.bundleId } : {}) }, msg);
+      return agentsCall(current, { lw: actor, ...(named ? { app: appDids(current) } : {}) }, msg, agents);
     }
     case "alto:storage": {
       // alto.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
@@ -770,6 +778,18 @@ export function launch(
   // Set once the app is placed (src/lib/origins.ts): an app still on an old label is put on its origin first, where it
   // starts fresh. Until then no message is the app's.
   let origin = "";
+  // The frame's alto.agents.watch: its sessions, posted to it alone as they change, until it stops watching or closes.
+  let unwatchAgents: (() => void) | undefined;
+  const agentsWatch: AgentsWatch = {
+    watch: (file, first) => {
+      unwatchAgents?.();
+      unwatchAgents = watchAgents(file, first, (sessions) => iframe.contentWindow?.postMessage({ type: "alto:agents", sessions }, origin));
+    },
+    unwatch: () => {
+      unwatchAgents?.();
+      unwatchAgents = undefined;
+    },
+  };
   const start = takeOpenStart();
   let disposed = false;
   const abort = new AbortController();
@@ -1116,9 +1136,14 @@ export function launch(
         reply({ error: "needs-user-gesture", message: NEEDS_SHARE_GESTURE });
         return;
       }
+      // So does an agent session's page in Agents, which takes the person away from the app.
+      if (msg.type === "alto:agents-show" && !clickedIn(iframe)) {
+        reply({ error: "needs-user-gesture", message: NEEDS_SHOW_GESTURE });
+        return;
+      }
       const releaseHold = msg.type === "alto:hello" && msg.preflight === true ? undefined : hold?.();
       void (isShellAction(msg) ? seen : Promise.resolve())
-        .then(() => cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile))
+        .then(() => cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch))
         .then(reply, (e: unknown) =>
           reply({
             ...(e instanceof CloudError ? e.details : {}),
@@ -1644,6 +1669,7 @@ export function launch(
     stopChecking?.();
     unmark();
     offApps();
+    agentsWatch.unwatch();
     offSelection?.();
     embeds?.dispose();
     clearInterval(tapWatch);
