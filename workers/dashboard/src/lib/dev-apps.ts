@@ -6,7 +6,7 @@ import { createSigningKey, deleteKey, signBuild } from "./signing";
 import { labelForId } from "./swbn/identity";
 import { innerBundle } from "./swbn/integrity";
 import { readWbn } from "./swbn/wbn";
-import { codeKey, DEV_ICON, listDevApps, newDevAppId, notify, store, type DevApp } from "./dev-store";
+import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
 import { forgetKept } from "./use-kept";
 import { platformFields } from "./swbn/platform-key.ts";
 
@@ -188,13 +188,6 @@ export async function forkToDraft(bytes: ArrayBuffer, from: ForkedFrom & { name:
   const wbn = forkWbn(innerBundle(new Uint8Array(bytes)), from);
   if (!wbn) throw new Error(`${from.name} can't be forked yet: its bundle wasn't packed with Alto's packer.`);
   return createDevApp(from.name, "empty", buildFiles(wbn));
-}
-
-/** The app a dev app was promoted to moved to its new key `to` (device-moves.ts): the next promotion signs with that. */
-export async function moveReleaseKey(from: string, to: string): Promise<void> {
-  for (const { id, releaseKey } of await listDevApps()) {
-    if (releaseKey === from) await change(id, (app) => void (app.releaseKey === from && (app.releaseKey = to)));
-  }
 }
 
 export async function getDevApp(id: string): Promise<DevApp | undefined> {

@@ -64,13 +64,12 @@ export interface SavedHosts {
 const clientId = () => `${location.origin}/oauth-client.json`;
 const redirectUri = () => `${location.origin}/accounts`;
 
-export async function loadHosts(): Promise<SavedHosts> {
-  let saved: Partial<SavedHosts> | undefined;
-  try {
-    saved = (await req((await store("readonly", META)).get(SAVED_HOSTS))) as Partial<SavedHosts> | undefined;
-  } catch {
-    /* no database: no hosts */
-  }
+/** The saved hosts; none when this browser has no database, or it didn't answer. */
+export const loadHosts = (): Promise<SavedHosts> => readHosts().catch(() => ({ hosts: [], default: CLOUD }));
+
+/** loadHosts, but a read that fails throws. */
+async function readHosts(): Promise<SavedHosts> {
+  const saved = (await req((await store("readonly", META)).get(SAVED_HOSTS))) as Partial<SavedHosts> | undefined;
   const hosts = Array.isArray(saved?.hosts) ? saved.hosts : [];
   const def = saved?.default && hosts.some((h) => h.id === saved.default) ? saved.default : CLOUD;
   return { hosts, default: def };
@@ -200,13 +199,13 @@ const FILES_WAIT_MS = 5_000;
 
 /**
  * The apps with files on a saved host, by DID, each with the first host that listed one (GET /files on every saved
- * host, with its token). Throws when one of them doesn't answer within FILES_WAIT_MS: then nobody here can say an app
+ * host, with its token). Throws when the saved hosts can't be read or one of them doesn't answer within FILES_WAIT_MS: then nobody here can say an app
  * has no files there.
  */
 export async function appsOnSavedHosts(): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const listed = await Promise.all((await loadHosts()).hosts.map(async (h) => ({ id: h.id, files: await new LiveWorkerHostClient(h).files(AbortSignal.timeout(FILES_WAIT_MS)) })));
-  for (const { id, files } of listed) for (const f of files) if (!out.has(f.app.did)) out.set(f.app.did, id);
+  const listed = await Promise.all((await readHosts()).hosts.map(async (h) => ({ id: h.id, apps: await new LiveWorkerHostClient(h).fileApps(AbortSignal.timeout(FILES_WAIT_MS)) })));
+  for (const { id, apps } of listed) for (const did of apps) if (!out.has(did)) out.set(did, id);
   return out;
 }
 

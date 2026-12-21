@@ -520,6 +520,22 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return out;
   }
 
+  /**
+   * The DIDs of the apps with files here, from every row, one `files` leaves out as unreadable too. Throws when the
+   * host doesn't answer, or lists a file without saying whose it is.
+   */
+  async fileApps(signal?: AbortSignal): Promise<Set<string>> {
+    const res = await this.#send(undefined, "GET", "/files", { signal });
+    if (!res.ok) throw await errorOf(res);
+    const { files } = (await res.json()) as { files: { app?: { did?: unknown } }[] };
+    return new Set(
+      files.map((f) => {
+        if (typeof f?.app?.did !== "string") throw new Error("The host lists a file without its app.");
+        return f.app.did;
+      }),
+    );
+  }
+
   /** The person's agents signed in here (none on a host from before sign-ins were listed to the shell). */
   async logins(): Promise<HostLogin[]> {
     const res = await this.#send(undefined, "GET", "/logins");

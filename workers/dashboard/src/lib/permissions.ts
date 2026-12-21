@@ -138,7 +138,7 @@ async function accountGrants(force = false): Promise<{ grants: Record<string, Gr
   const grants: Record<string, Grants> = {};
   const scopes: GrantedScopes = {};
   for (const [did, p] of Object.entries(view.ai)) (grants[did] ??= {}).ai = p.allowed ? "granted" : "denied";
-  for (const [did, p] of Object.entries(view.notifications)) (grants[did] ??= {}).notifications = p.allowed ? "granted" : "denied";
+  for (const [did, p] of Object.entries(view.notifications ?? {})) (grants[did] ??= {}).notifications = p.allowed ? "granted" : "denied";
   for (const cap of ["github", "atproto"] as const) {
     for (const [did, p] of Object.entries(view.providers[cap])) {
       (grants[did] ??= {})[cap] = p.allowed ? "granted" : "denied";
@@ -179,7 +179,7 @@ export async function refreshAccountGrants(): Promise<void> {
   const view = await accountView(true);
   if (!view) return;
   void flush();
-  const dids = new Set([...Object.keys(view.ai), ...Object.keys(view.notifications), ...Object.values(view.providers).flatMap((p) => Object.keys(p))]);
+  const dids = new Set([...Object.keys(view.ai), ...Object.keys(view.notifications ?? {}), ...Object.values(view.providers).flatMap((p) => Object.keys(p))]);
   for (const did of dids) for (const fn of listeners) fn(did, "ai");
 }
 

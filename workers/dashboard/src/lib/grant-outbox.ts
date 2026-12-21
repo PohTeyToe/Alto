@@ -34,7 +34,8 @@ const KEY = "grant-outbox";
 export interface AccountView {
   ai: Record<string, AppPolicy>;
   providers: Record<"github" | "atproto", Record<string, ConnectionPolicy>>;
-  notifications: Record<string, PushPolicy>;
+  /** Undefined when only these couldn't be read: that isn't an account with none. */
+  notifications?: Record<string, PushPolicy>;
 }
 
 async function read(): Promise<Op[]> {
@@ -103,6 +104,7 @@ export async function pendingOf(did: string): Promise<Partial<Record<AccountCap,
 }
 
 const apply = (view: AccountView, op: Op) => {
+  if (op.cap === "notifications" && !view.notifications) return;
   const into = (op.cap === "ai" ? view.ai : op.cap === "notifications" ? view.notifications : view.providers[op.cap]) as Record<string, Policy>;
   if (op.kind === "set") into[op.did] = op.policy;
   else if (op.kind === "reset") delete into[op.did];
@@ -119,7 +121,7 @@ export async function accountView(force = false): Promise<AccountView | undefine
   if (!ai || !conns) return undefined;
   // Notifications' grants only where the account's pushes read: AI and connections don't wait on them, and an app is
   // asked about notifications only once they read (requestPermission).
-  const view: AccountView = { ai: {}, providers: { github: {}, atproto: {} }, notifications: { ...push?.apps } };
+  const view: AccountView = { ai: {}, providers: { github: {}, atproto: {} }, ...(push ? { notifications: { ...push.apps } } : {}) };
   for (const [did, a] of Object.entries(ai.apps)) if (a.policy) view.ai[did] = a.policy;
   for (const cap of ["github", "atproto"] as const) Object.assign(view.providers[cap], conns.providers[cap]?.apps ?? {});
   for (const op of await read()) if (op.account === account.user.id) apply(view, op);

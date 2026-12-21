@@ -22,7 +22,7 @@ import { getApp, listApps, movedFromOf, replaceBundle, updateApp, verifySigned, 
 import { utcDay } from "./ai-spend";
 import { loadAccount } from "./cloud";
 import { APPS, KEYS, META, done, req, transaction } from "./db";
-import { listDevApps } from "./dev-store";
+import { listDevApps, moveReleaseKey } from "./dev-store";
 import { appsElsewhere, finish, moveLock } from "./did-moves";
 import { fileShellCount, fileShellError } from "./error-filing";
 import { liveFilesOf } from "./live-files";
@@ -51,6 +51,12 @@ const RETRY_MS = 24 * 60 * 60 * 1000;
  */
 export type Hold = "no-key" | "cloud" | "unknown" | "busy";
 
+/** How long asking outside this device may take, all of it. */
+const ASK_MS = 15_000;
+
+/** Why each app stayed at its last scan in this tab, by app id: what the daily count says. */
+const holds = new Map<string, Hold>();
+
 /** Apps known to have something in the cloud, by DID: that doesn't go away, so a tab asks once. */
 const inCloud = new Set<string>();
 
@@ -63,13 +69,20 @@ export async function holdsBack(app: InstalledApp): Promise<Hold | undefined> {
 
 /** Whether anything outside this device is kept under the app's DID: "unknown" when anyone who'd know didn't answer. */
 async function keptElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise<"cloud" | "unknown" | undefined> {
+  // Any of the reads below that fails or takes too long says nothing: the app stays.
+  return Promise.race([askElsewhere(app).catch(() => "unknown" as const), new Promise<"unknown">((done) => setTimeout(done, ASK_MS, "unknown"))]);
+}
+
+/** Whether a file of the app here is on a host, names ones there, or is shared by link. */
+const filesElsewhere = async (id: string): Promise<boolean> => (await liveFilesOf(id)).some((f) => f.kind === "cloud" || !!f.actor || !!f.actors || !!f.live);
+
+async function askElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise<"cloud" | "unknown" | undefined> {
   const did = app.bundleId;
   if (inCloud.has(did)) return "cloud";
-  // Files here that are on a host, name ones there, or are shared by link.
   const yes = () => (inCloud.add(did), "cloud" as const);
-  if ((await liveFilesOf(app.id)).some((f) => f.kind === "cloud" || f.actor || f.actors || f.live)) return yes();
+  if (await filesElsewhere(app.id)) return yes();
   // The cloud keeps nothing for an app until it has a build of it, and says of any whether it has (signed out too).
-  const res = await fetch(`/api/cloud/bundles/${encodeURIComponent(did)}/latest`, { credentials: "same-origin", cache: "no-store" }).catch(() => undefined);
+  const res = await fetch(`/api/cloud/bundles/${encodeURIComponent(did)}/latest`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
   if (res?.ok) return yes();
   if (res?.status !== 404 || ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error !== "not-found") return "unknown";
   const hosts = await appsElsewhere();
@@ -79,8 +92,9 @@ async function keptElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promis
   const account = await loadAccount();
   if (account.status === "signed-out") return undefined;
   if (account.status !== "signed-in") return "unknown";
-  const view = await (await import("./grant-outbox")).accountView();
-  if (!view) return "unknown";
+  // Read again now: a grant may have been made on another device.
+  const view = await (await import("./grant-outbox")).accountView(true);
+  if (!view?.notifications) return "unknown";
   return [view.ai, view.notifications, ...Object.values(view.providers)].some((p) => did in p) ? "cloud" : undefined;
 }
 
@@ -90,13 +104,25 @@ export async function moveDeviceApps(): Promise<void> {
   for (const { id, bundleId, moving } of await listApps().catch(() => [] as AppSummary[])) {
     const switched = moving?.to === bundleId && onOldKey(moving.from) && !onOldKey(moving.to);
     if (!switched && (!onOldKey(bundleId) || (moving?.retryAt ?? 0) > Date.now())) continue;
+    // Asked before the lock, which the app's opens wait on; only what is on this device is asked again under it.
+    if (!switched) {
+      const asked = await getApp(id).catch(() => undefined);
+      if (!asked || asked.remote) continue;
+      const hold = await holdsBack(asked).catch(() => "unknown" as const);
+      if (hold) {
+        holds.set(id, hold);
+        continue;
+      }
+      holds.delete(id);
+    }
     await navigator.locks
       .request(moveLock(id), { ifAvailable: true }, async (lock) => {
         const app = lock && (await getApp(id));
         if (!app || removalOf(id)) return;
         // Switched, and stopped before what this device keeps by DID followed.
         if (app.moving?.to === app.bundleId) return settle(id, app.moving.from, app.bundleId);
-        if (onOldKey(app.bundleId) && !app.remote && !(await holdsBack(app))) await move(app);
+        if (switched || app.bundleId !== bundleId || app.pendingBundle || app.bundleUrl || runningApps().includes(id) || (await filesElsewhere(id))) return;
+        await move(app);
       })
       .catch(() => fileShellError("key-move", "An app's move to its new key couldn't finish; the next scan goes on with it"));
   }
@@ -180,7 +206,7 @@ async function move(stored: InstalledApp): Promise<void> {
 
 /** The rest, once the record names `to`: a dev app it was promoted from signs with the new key, then did-moves.ts finish. */
 async function settle(id: string, from: string, to: string): Promise<void> {
-  await (await import("./dev-apps")).moveReleaseKey(from, to);
+  await moveReleaseKey(from, to);
   await finish(id, from, to);
 }
 
@@ -211,10 +237,10 @@ async function countDaily(): Promise<void> {
   if (last !== utcDay()) meta.put(utcDay(), COUNTED_KEY);
   await done(tx);
   if (last === utcDay()) return;
-  const keyless = (await Promise.all(old.map((a) => hasKey(a.bundleId)))).filter((has) => !has).length;
+  const held = (why: Hold) => old.filter((a) => holds.get(a.id) === why).length;
   fileShellCount("old-key-apps/installed", old.length);
   fileShellCount("old-key-apps/moved", moved.length);
-  fileShellCount("old-key-apps/no-key", keyless);
-  fileShellCount("old-key-apps/cloud", old.filter((a) => inCloud.has(a.bundleId)).length);
+  fileShellCount("old-key-apps/no-key", held("no-key"));
+  fileShellCount("old-key-apps/cloud", held("cloud"));
   fileShellCount("old-key-apps/failed", old.filter((a) => a.moving?.error).length);
 }

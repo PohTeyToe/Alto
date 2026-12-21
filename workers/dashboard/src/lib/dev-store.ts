@@ -1,5 +1,5 @@
 // Home lists drafts without loading the bundle packer or the Developer workspace.
-import { connection, req } from "./db.ts";
+import { connection, done, req } from "./db.ts";
 import { nameFor } from "./storage-move";
 
 /**
@@ -118,4 +118,12 @@ function summarize({ files, assets: _, ...rest }: DevApp): DevAppSummary {
 export async function listDevApps(): Promise<DevAppSummary[]> {
   const all = (await req((await store("readonly")).getAll())) as DevApp[];
   return all.map(summarize).sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/** The app a dev app was promoted to moved to its new key `to` (device-moves.ts): the next promotion signs with that. */
+export async function moveReleaseKey(from: string, to: string): Promise<void> {
+  const s = await store("readwrite");
+  // One transaction, so a file saved meanwhile (dev-apps.ts change) is never written over.
+  for (const app of (await req(s.getAll())) as DevApp[]) if (app.releaseKey === from) s.put({ ...app, releaseKey: to });
+  await done(s.transaction);
 }
