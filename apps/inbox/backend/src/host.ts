@@ -13,7 +13,8 @@
 //
 // A thread talks to one agent session (thread.session), which the page starts with alto.agents and binds. A call that
 // an agent session relays (this.caller.claims.session, Alto's caller().session) reads and answers only the threads bound
-// to that session, and its `message` stream carries only theirs (scopeEvents, in index.ts's onMcp): an agent in one
+// to that session, and every event it reads (a stream, a poll, wait_for_events) is only theirs (scopeEvents, in
+// index.ts's onMcp): an agent in one
 // session never reads another's threads. The person's own calls (the page, a CLI) see every thread; only the person
 // writes in one (say), and only the bound session's agent answers (reply).
 //
@@ -265,44 +266,82 @@ const InboxHost = resource((file: InboxFile) => {
 export const inboxHost = (file: InboxFile, env: unknown, sql: FileSql): ((request: Request) => Promise<Response>) => statewireFile(() => InboxHost(file), env, sql);
 
 /**
- * An event stream for an agent session (index.ts onMcp), without the `message` events of threads not bound to that
- * session (`heard`): statewire's event filter sees only who subscribed, not which session they came through, so the
- * file drops the others from the stream itself. Every other line passes as it came; a dropped event's cursor is passed
- * over, so a stream resumed later drops it again.
+ * What an agent session gets back from the file's MCP server (index.ts onMcp), without the `message` events of threads
+ * not bound to that session (`heard`), on every path that hands out events: an events/stream's notifications, an
+ * events/poll's result, and statewire's wait_for_events tool (its structured result and its text), whether the answer
+ * comes as JSON or as an event stream. Statewire's event filter sees only who subscribed, not the session they came
+ * through, so the file scrubs its own answers. Everything else passes as it came; a dropped event's cursor is passed
+ * over, so a read resumed later drops it again.
  */
-export function scopeEvents(response: Response, heard: (thread: unknown) => boolean): Response {
-  if (!response.body || !(response.headers.get("content-type") ?? "").includes("text/event-stream")) return response;
+export async function scopeEvents(response: Response, heard: (thread: unknown) => boolean): Promise<Response> {
+  const type = response.headers.get("content-type") ?? "";
+  if (!response.body || !(type.includes("text/event-stream") || type.includes("application/json"))) return response;
+  type Occurrence = { name?: unknown; data?: { thread?: unknown } };
+  const kept = (e: Occurrence) => e?.name !== "message" || heard(e.data?.thread);
+  /** One JSON-RPC message, scrubbed; null when it is an event this session doesn't hear. */
+  const scrub = (msg: { method?: string; params?: Occurrence; result?: { events?: Occurrence[]; structuredContent?: { events?: Occurrence[] }; content?: { type?: string; text?: string }[] } }) => {
+    if (msg.method === "notifications/events/event") return msg.params && !kept(msg.params) ? null : msg;
+    const r = msg.result;
+    if (Array.isArray(r?.events)) r.events = r.events.filter(kept);
+    const waited = r?.structuredContent;
+    if (Array.isArray(waited?.events)) {
+      waited.events = waited.events.filter(kept);
+      // The text is the same result, as statewire writes it.
+      r!.content = (r!.content ?? []).map((c) => (c.type === "text" ? { ...c, text: JSON.stringify(waited, null, 2) } : c));
+    }
+    return msg;
+  };
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  if (type.includes("application/json")) {
+    const text = await response.text();
+    let out = text;
+    try {
+      const msg = scrub(JSON.parse(text));
+      out = msg ? JSON.stringify(msg) : "";
+    } catch {
+      // Not JSON-RPC: as it came.
+    }
+    return new Response(out, { status: response.status, statusText: response.statusText, headers });
+  }
   const enc = new TextEncoder();
   let buf = "";
-  const keep = (frame: string) => {
-    for (const line of frame.split("\n")) {
-      const m = /^data: ?(.*)$/.exec(line.replace(/\r$/, ""));
-      if (!m) continue;
+  /** One SSE frame, scrubbed: undefined drops it. */
+  const frame = (f: string): string | undefined => {
+    let out = "";
+    for (const line of f.split(/(?<=\n)/)) {
+      const m = /^data: ?(.*?)(\r?\n)?$/.exec(line);
+      if (!m) {
+        out += line;
+        continue;
+      }
       try {
-        const msg = JSON.parse(m[1]!) as { method?: string; params?: { name?: string; data?: { thread?: unknown } } };
-        if (msg.method === "notifications/events/event" && msg.params?.name === "message" && !heard(msg.params.data?.thread)) return false;
+        const msg = scrub(JSON.parse(m[1]!));
+        if (!msg) return undefined;
+        out += `data: ${JSON.stringify(msg)}${m[2] ?? ""}`;
       } catch {
-        // Not JSON: not an event of ours.
+        out += line;
       }
     }
-    return true;
+    return out;
   };
   const body = response.body.pipeThrough(new TextDecoderStream()).pipeThrough(
     new TransformStream<string, Uint8Array>({
       transform(chunk, out) {
         buf += chunk;
-        let end: number;
-        while ((end = buf.search(/\r?\n\r?\n/)) !== -1) {
-          const sep = /\r?\n\r?\n/.exec(buf.slice(end))![0];
-          const frame = buf.slice(0, end + sep.length);
-          buf = buf.slice(end + sep.length);
-          if (keep(frame)) out.enqueue(enc.encode(frame));
+        let m: RegExpExecArray | null;
+        while ((m = /\r?\n\r?\n/.exec(buf))) {
+          const f = buf.slice(0, m.index + m[0].length);
+          buf = buf.slice(m.index + m[0].length);
+          const kept = frame(f);
+          if (kept !== undefined) out.enqueue(enc.encode(kept));
         }
       },
       flush(out) {
-        if (buf && keep(buf)) out.enqueue(enc.encode(buf));
+        const kept = buf && frame(buf);
+        if (kept) out.enqueue(enc.encode(kept));
       },
     }),
   );
-  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }

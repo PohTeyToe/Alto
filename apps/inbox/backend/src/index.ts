@@ -27,7 +27,7 @@ export class Inbox extends DurableObject {
     return this.#host(request);
   }
 
-  /** The file's MCP server: the platform's /mcp, with who calls. An agent session's streams carry only its threads. */
+  /** The file's MCP server: the platform's /mcp, with who calls. An agent session reads only its own threads' events. */
   async onMcp(request: Request): Promise<Response> {
     const session = (this.env as { alto?: Alto }).alto?.caller()?.session?.id;
     const response = await this.#serve(request);
