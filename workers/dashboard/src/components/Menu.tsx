@@ -1,5 +1,7 @@
 // The shell's one menu: Home's (an app's, Add, Filter), the avatar's and Share's pickers.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+// A press or a right-click in a menu stays in it: React passes events up its tree through the portal, and the element
+// that opened the menu (a tab that drags, preloads or opens its own menu) never hears them.
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 
@@ -36,6 +38,14 @@ export interface MenuProps {
 }
 
 const DismissMenu = createContext<() => void>(() => {});
+
+/** A press in a menu isn't its opener's (the file's header says why). */
+const keepIn = (e: SyntheticEvent) => e.stopPropagation();
+/** Nor is a right-click, which opens no other menu over it. */
+const keepContextIn = (e: SyntheticEvent) => {
+  e.preventDefault();
+  e.stopPropagation();
+};
 
 /**
  * A menu, kept on screen. Arrow keys, Home and End move between its items; Escape, Tab, a press elsewhere, a scroll
@@ -102,6 +112,8 @@ export function Menu({ label, width, children, anchor, x = 0, y = 0, align = "st
       role="menu"
       tabIndex={-1}
       aria-label={label}
+      onPointerDown={keepIn}
+      onContextMenu={keepContextIn}
       onBlur={(e) => {
         // Reset disables itself while the filter menu stays open.
         if (e.target.matches(":disabled")) (rows()[0] ?? e.currentTarget).focus();
@@ -270,6 +282,8 @@ export function MenuSub({ label, icon, media, description, children }: { label: 
             role="menu"
             tabIndex={-1}
             aria-label={label}
+            onPointerDown={keepIn}
+            onContextMenu={keepContextIn}
             onBlur={(e) => {
               // Focus went back to the menu's other rows, or away: this one is done.
               const to = e.relatedTarget as Node | null;

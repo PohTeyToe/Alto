@@ -25,14 +25,20 @@ async function tabFile(id: string): Promise<TabFile | undefined> {
   return app ? { app, lw: g.actor } : undefined;
 }
 
+/** Each tab's file as last read, so a component that reads it next (the tab's menu) has it from its first paint. */
+const lastFile = new Map<string, TabFile | null>();
+
 /** The file tab `id` runs (tabFile), read again as apps and files change; null while there is none. */
 export function useTabFile(id: string): TabFile | null {
-  const [file, setFile] = useState<TabFile | null>(null);
+  const [file, setFile] = useState<TabFile | null>(() => lastFile.get(id) ?? null);
   useEffect(() => {
     let gone = false;
     const sync = () =>
       void tabFile(id).then(
-        (next = null) => !gone && setFile((was) => (was?.app === next?.app && was?.lw === next?.lw ? was : next)),
+        (next = null) => {
+          lastFile.set(id, next);
+          if (!gone) setFile((was) => (was?.app === next?.app && was?.lw === next?.lw ? was : next));
+        },
         () => {},
       );
     sync();

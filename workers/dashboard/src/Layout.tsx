@@ -406,8 +406,9 @@ function AppTabs() {
     onReorder: reorderTabs,
   });
   return (
-    // Open apps: the bar after Home's, as wide as its tabs up to the room there is. Then it scrolls sideways, and its
-    // round ends cut the tabs that scroll off.
+    <>
+    {/* Open apps: the bar after Home's, as wide as its tabs up to the room there is. Then it scrolls sideways, and its
+       round ends cut the tabs that scroll off. */}
     <ul
       className="float-bar h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none app-tabs flex-initial min-w-0 m-0 list-none overflow-x-auto [overscroll-behavior-x:contain] [scroll-padding:0_1px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&[hidden]]:hidden desk:[.shell.in-app_&]:self-end desk:[.shell.in-app_&]:h-10.5 desk:[.shell.in-app_&]:-mb-0.5 desk:[.shell.in-app_&]:py-0 desk:[.shell.in-app_&]:px-3.5 desk:[.shell.in-app_&]:-mx-3.5 desk:[.shell.in-app_&]:items-start desk:[.shell.in-app_&]:gap-1 desk:[.shell.in-app_&]:border-none desk:[.shell.in-app_&]:rounded-none desk:[.shell.in-app_&]:bg-transparent desk:[.shell.in-app_&]:[-webkit-backdrop-filter:none] desk:[.shell.in-app_&]:[backdrop-filter:none] desk:[.shell.in-app_&]:shadow-none desk:[.shell.in-app_&]:[scroll-padding:0_14px]"
       ref={reorder.gridRef}
@@ -416,13 +417,39 @@ function AppTabs() {
       hidden={tabs.length === 0}
     >
       {tabs.map((id) => (
-        <AppTab key={id} id={id} active={id === active} reorder={reorder} menu={menu?.id === id ? menu : null} onMenu={(x, y) => setMenu({ id, x, y })} onMenuClose={() => setMenu(null)} />
+        <AppTab key={id} id={id} active={id === active} reorder={reorder} onMenu={(x, y) => setMenu({ id, x, y })} />
       ))}
     </ul>
+    {/* Outside the tabs: no press in the menu reaches a tab's drag or preload. */}
+    {menu && tabs.includes(menu.id) && <AppTabMenu key={menu.id} id={menu.id} active={menu.id === active} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
+    </>
   );
 }
 
-function AppTab({ id, active, reorder, menu, onMenu, onMenuClose }: { id: string; active: boolean; reorder: Reorder; menu: { x: number; y: number } | null; onMenu: (x: number, y: number) => void; onMenuClose: () => void }) {
+/** Closes tab `id`; the one shown gives way to the last one used, or Home. */
+function useCloseTab() {
+  const navigate = useNavigate();
+  return (id: string, active: boolean) => {
+    // A tab closed as it wakes doesn't come back when its app paints.
+    abandon(id);
+    closeTab(id);
+    if (active) {
+      const next = lastUsedTab(id);
+      navigate(next ? `/apps/${next}` : "/");
+    }
+  };
+}
+
+/** Tab `id`'s menu (TabMenu), at the point it was asked for. */
+function AppTabMenu({ id, active, x, y, onClose }: { id: string; active: boolean; x: number; y: number; onClose: () => void }) {
+  const name = useTabInfo(id)?.name ?? "…";
+  const file = useTabFile(id);
+  const agents = useFileAgents(file);
+  const closeIt = useCloseTab();
+  return <TabMenu name={name} file={file} agents={agents} x={x} y={y} onClose={onClose} onCloseTab={() => closeIt(id, active)} />;
+}
+
+function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; reorder: Reorder; onMenu: (x: number, y: number) => void }) {
   const info = useTabInfo(id);
   const file = useTabFile(id);
   const agents = useFileAgents(file);
@@ -438,16 +465,11 @@ function AppTab({ id, active, reorder, menu, onMenu, onMenuClose }: { id: string
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [active, names]);
-  const close = (e?: MouseEvent) => {
-    e?.preventDefault();
-    e?.stopPropagation();
-    // A tab closed as it wakes doesn't come back when its app paints.
-    abandon(id);
-    closeTab(id);
-    if (active) {
-      const next = lastUsedTab(id);
-      navigate(next ? `/apps/${next}` : "/");
-    }
+  const closeIt = useCloseTab();
+  const close = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeIt(id, active);
   };
   return (
     // Lifted, with a ring for
@@ -540,7 +562,6 @@ function AppTab({ id, active, reorder, menu, onMenu, onMenuClose }: { id: string
       >
         <Icon name="cancel-01" size={14} />
       </button>
-      {menu && <TabMenu name={name} file={file} agents={agents} x={menu.x} y={menu.y} onClose={onMenuClose} onCloseTab={() => close()} />}
       {active && (
         <>
           <TabFlare side="left" />
