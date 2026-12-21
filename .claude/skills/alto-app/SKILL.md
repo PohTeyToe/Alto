@@ -103,7 +103,8 @@ and where the part then reads data of its own, one SkeletonReveal outside the Su
 declaration goes above the doc comment of the one after it, never between them. Before wrapping a component another page already shows, rg its callers: use it as they do,
 with an option if it needs one, never a copy of what it does. A fix to a write that several paths share goes where the write
 is, not in the path that showed it: grep the write's callers first, and name them in your report. When what the page
-shows follows the DOM (a line hidden once another element is in), write it in CSS (`:has()`) before a MutationObserver.
+shows follows the DOM (a line hidden once another element is in), write it in CSS (`:has()`) before a MutationObserver. When moving or deleting code, rg its file's name for comments
+that point there, and fix each.
 
 ## 4. Look at it
 
