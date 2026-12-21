@@ -123,4 +123,6 @@ try {
   rmSync(out, { recursive: true, force: true });
 }
 console.log(`\n${title} ${version} is live in the App Store as ${did}, signed by Mint.${asDid || !did.startsWith("did:web:appos.assistant-ui.workers.dev:") ? "" : `\nInstall: https://alto-os.com/?install=/apps/${name}/${name}.wbn`}`);
-for (const command of clis) console.log(`CLI: https://appos.assistant-ui.workers.dev/apps/${name}/${command}.mjs`);
+// An app made on alto-os.com (pnpm app:new) serves its CLI there; the others, the old host's DIDs, on their host.
+const cliHost = did.startsWith("did:web:alto-os.com:") ? "alto-os.com" : "appos.assistant-ui.workers.dev";
+for (const command of clis) console.log(`CLI: https://${cliHost}/apps/${name}/${command}.mjs`);

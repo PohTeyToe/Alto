@@ -413,8 +413,18 @@ async function appFile(request: Request, env: Env): Promise<Response> {
   const read = request.method === "GET" || request.method === "HEAD";
   const didDoc = read ? /^\/apps\/([a-z0-9][a-z0-9-]{0,62})\/did\.json$/.exec(normalize(pathname))?.[1] : undefined;
   if (didDoc) return appDidDocument(request, env, didDoc);
-  const file = read ? appFileAt(pathname, new URL(request.url).hostname) : undefined;
-  if (!file || (file.own && !(await isAsset(env, `/apps/${file.own}/did.json`, request.url)))) return env.ASSETS.fetch(request);
+  const host = new URL(request.url).hostname;
+  let file = read ? appFileAt(pathname, host) : undefined;
+  if (file?.own) {
+    const id = await ownDocumentId(env, file.own, request.url);
+    if (id === undefined) return env.ASSETS.fetch(request);
+    // An app made on alto-os.com (pnpm app:new): its files there are its own DID's, not the old host's.
+    if (id === newDid(file.own)) {
+      if (host !== NEW_HOST) return NOT_FOUND();
+      file = { ...file, did: id };
+    }
+  }
+  if (!file) return env.ASSETS.fetch(request);
   if (!env.CLOUD) return NOT_FOUND();
   let hash: string | undefined;
   if (file.kind === "build") hash = buildHashes.get(`${file.did}#${file.build}`);
@@ -455,10 +465,12 @@ async function appDidDocument(request: Request, env: Env, app: string): Promise<
   return new Response(request.method === "HEAD" ? null : `${JSON.stringify(doc, null, 2)}\n`, { headers: { "Content-Type": "application/did+json" } });
 }
 
-/** Whether public/ has this file: a missing one falls back to the SPA's index.html. */
-async function isAsset(env: Env, path: string, base: string): Promise<boolean> {
-  const res = await env.ASSETS.fetch(new Request(new URL(path, base)));
-  return res.ok && !(res.headers.get("Content-Type") ?? "").startsWith("text/html");
+/** The id of public/apps/<app>/did.json; undefined when there is none (a missing file falls back to the SPA's index.html). */
+async function ownDocumentId(env: Env, app: string, base: string): Promise<string | null | undefined> {
+  const res = await env.ASSETS.fetch(new Request(new URL(`/apps/${app}/did.json`, base)));
+  if (!res.ok || (res.headers.get("Content-Type") ?? "").startsWith("text/html")) return undefined;
+  const id = ((await res.json().catch(() => null)) as { id?: unknown } | null)?.id;
+  return typeof id === "string" ? id : null;
 }
 
 const NOT_FOUND = () => new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });

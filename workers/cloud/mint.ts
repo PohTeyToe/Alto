@@ -621,7 +621,7 @@ export class MintStore extends DurableObject<MintEnv> {
         if (!now.reached || now.doc !== undefined) {
           throw new MintError("no-proof", "Prove you control the app's DID: sign a key-challenge with a key its DID document lists (mint key create <did> --key <file.pem>).", 403);
         }
-        return this.#create(user, did);
+        return this.#create(user, did, false);
       }
       const [kind, cDid, cUser, nonce, expires] = challenge.split("\n");
       const open = kv.get<Record<string, { user: string; expires: number }>>(`challenges:${user}`) ?? {};
@@ -636,15 +636,16 @@ export class MintStore extends DurableObject<MintEnv> {
       if (!(await signedByDid(did, challenge, sig, this.#didFetcher()))) {
         throw new MintError("bad-proof", `The challenge isn't signed by a key ${did}'s DID document lists now, or the document can't be read.`, 403);
       }
-      return this.#create(user, did);
+      return this.#create(user, did, true);
     });
   }
 
-  async #create(user: string, did: string): Promise<unknown> {
+  /** A new key Mint makes for `did`; `proved` when the caller proved control of the DID (else it replaces no one's). */
+  async #create(user: string, did: string, proved: boolean): Promise<unknown> {
     const mine = this.ctx.storage.kv.get<Held>("held");
     if (mine?.owner === user) throw new MintError("has-key", `You hold a key for ${did} here already (${toMultikey(storedPublicKey(fromBase64(mine.publicRaw)))}). Remove it first for a new one.`, 409);
     const { pkcs8, raw } = await generateP384Key();
-    const out = (await this.#hold(user, did, pkcs8, raw, "created")) as { key: string; replaced?: true };
+    const out = (await this.#hold(user, did, pkcs8, raw, "created", proved)) as { key: string; replaced?: true };
     return { did, key: out.key, created: true, ...(out.replaced ? { replaced: true } : {}) };
   }
 
@@ -652,14 +653,19 @@ export class MintStore extends DurableObject<MintEnv> {
    * Keeps `pkcs8` sealed as the key `user` holds for `did`; the caller has shown it controls the DID (an added key the
    * document lists, or key-create's proof). Another account's key is the app's while the document lists it: one the
    * app rotated out (a leaked key, a collaborator's who left), or one Mint created that was never listed, gives way. A
-   * document that can't be read keeps it.
+   * document that can't be read keeps it. That rule rests on the caller's proof of control: a caller with none
+   * (`proved` false: key-create for a DID with no document yet) never replaces another account's key, or anyone signed
+   * in could take a new app's key before its document lands.
    */
-  async #hold(user: string, did: string, pkcs8: Uint8Array, raw: Uint8Array, how: "added" | "created"): Promise<unknown> {
+  async #hold(user: string, did: string, pkcs8: Uint8Array, raw: Uint8Array, how: "added" | "created", proved = true): Promise<unknown> {
     const kv = this.ctx.storage.kv;
     const at = Date.now();
     const taken = () => new MintError("held", `Mint holds a key for ${did} under another account already, one its DID document still lists; its owner removes it first.`, 409);
     const other = kv.get<Held>("held");
     let rotated = false;
+    if (other && other.owner !== user && !proved) {
+      throw new MintError("held", `Mint holds a key for ${did} under another account already. Pick another name, or prove control of the DID with a key its document lists.`, 409);
+    }
     if (other && other.owner !== user) {
       const now = await allowedKeys(parseDid(did)!, this.#didFetcher());
       if (!now.reached || now.keys.includes(formatKey(storedPublicKey(fromBase64(other.publicRaw))))) throw taken();
