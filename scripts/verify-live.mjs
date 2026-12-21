@@ -4,16 +4,18 @@
 // and /explore/ (the landing page, its own build).
 //   1. By fetch: / carries this commit's <meta name="alto-build"> (ALTO_DEPLOY_SHA's first 12; asked again for up to
 //      BUILD_WAIT_MS while Cloudflare's edge takes the new version), and each page and every script, preloaded module
-//      and stylesheet it names answers 200 with its type.
+//      and stylesheet it names answers 200 with its type (a file that doesn't is asked again for up to ASSET_WAIT_MS:
+//      it can lag the page on the edge).
 //   2. In a headless Chromium, when there is one (ALTO_VERIFY_CHROMIUM, else /usr/bin/chromium as the deploy runner's
 //      image has it, else Playwright's own): each page loads, throws nothing (an uncaught error or rejection) and draws
 //      something. Without one it says so, and only the fetches count.
-// The whole of it stays well under 30 s; a deploy that passes spends ~2-4 s here.
+// A deploy that passes spends ~1-4 s here; only one that fails waits out the build's and the files' 15 s each.
 //
 //   node scripts/verify-live.mjs [<site>]   (ALTO_DEPLOY_SHA set; default site https://alto-os.com)
 // Prints what it found, then `verify-live.mjs: {"ok":…,"problems":[…],"browser":…}`; exit 1 when a page failed.
-// Problems are fixed codes with the page ("/ build-mismatch", "/explore/ page-error x2"): the deploy's error report
-// carries them, never a page's own words; those are in the output above it.
+// Problems are fixed codes with the page ("/ build-mismatch", "/explore/ page-error x2"; a file's also name its path and
+// status: "/ asset-missing /assets/index-….js 404"): the deploy's error report carries them, never a page's own
+// words; those are in the output above it.
 import { existsSync } from "node:fs";
 
 const SITE = (process.argv[2] ?? "https://alto-os.com").replace(/\/$/, "");
@@ -56,13 +58,34 @@ for (const [page, text] of Object.entries(html)) {
   if (!refs.some(([, type]) => type === "javascript")) problem(page, "no-script", "the page names no script");
   for (const [href, type] of refs) assets.set(new URL(href, SITE + page).href, { page, type });
 }
+// A file the new version names can lag the page on Cloudflare's edge for a few seconds after the promote (ER-3932: two
+// of /'s files missed right after one, and were there 11 s later): one that fails is asked again, with a growing pause,
+// for up to ASSET_WAIT_MS before it counts. Its path and answer go in the problem, so a real miss says which file.
+const ASSET_WAIT_MS = 15_000;
 await Promise.all(
   [...assets].map(async ([url, { page, type }]) => {
-    const res = await get(url).catch((e) => ({ ok: false, status: 0, error: e }));
-    const got = res.headers?.get("content-type") ?? "";
-    if (!res.ok) problem(page, "asset-missing", `${url} answered ${res.status || res.error?.message}`);
-    else if (!got.includes(type)) problem(page, "asset-type", `${url} is ${got || "untyped"}, not ${type}`);
-    await res.body?.cancel?.().catch(() => {});
+    const until = Date.now() + ASSET_WAIT_MS;
+    let pause = 250;
+    let tries = 0;
+    for (;;) {
+      tries++;
+      const res = await get(url).catch((e) => ({ ok: false, status: 0, error: e }));
+      const got = res.headers?.get("content-type") ?? "";
+      await res.body?.cancel?.().catch(() => {});
+      const fault = !res.ok ? ["asset-missing", res.status || "unreachable"] : !got.includes(type) ? ["asset-type", got || "untyped"] : undefined;
+      if (!fault) {
+        if (tries > 1) console.log(`verify ${page}: ${url} answered after ${tries} tries`);
+        return;
+      }
+      if (Date.now() + pause > until) {
+        const path = new URL(url).pathname;
+        problems.push(`${page} ${fault[0]} ${path} ${fault[1]}`);
+        console.log(`verify ${page}: ${fault[0]}: ${url} answered ${res.status || res.error?.message} (${got || "no type"}) after ${tries} tries`);
+        return;
+      }
+      await new Promise((r) => setTimeout(r, pause));
+      pause = Math.min(pause * 2, 4_000);
+    }
   }),
 );
 console.log(`verify: ${Object.keys(html).length} page(s) and ${assets.size} file(s) fetched in ${((Date.now() - started) / 1000).toFixed(1)}s`);
