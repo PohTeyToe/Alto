@@ -350,7 +350,7 @@ export function AllowSheet() {
     createElement(
       "div",
       { className: `${dialogSurface} allow-sheet [--dialog-width:400px]`, role: "dialog", "aria-label": `Allow ${host}` },
-      createElement("p", { className: "notice [.dialog_&]:mt-4 [.dialog_&]:mx-0 [.dialog_&]:mb-0 [.dialog_&]:text-muted-foreground [&&.notice]:[.connection-key_&]:m-0" }, `${browserName()} needs your OK for Alto to reach ${host}.`),
+      createElement("p", { className: "notice [.dialog_&]:mt-4 [.dialog_&]:mx-0 [.dialog_&]:mb-0 [.dialog_&]:text-muted-foreground [.connection-key_&]:m-0" }, `${browserName()} needs your OK for Alto to reach ${host}.`),
       createElement("div", { ref: slot, className: "allow-sheet-slot h-14 my-3 mx-0" }),
       createElement("div", { className: dialogActions }, createElement("button", { type: "button", className: "ghost", onClick: () => allowNeeded(want.host, false) }, "Not now")),
     ),

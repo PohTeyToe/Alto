@@ -329,7 +329,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     if (r.kind === "host") {
       const n = files?.filter((f) => hostOf(f) === r.host).length;
       return (
-        <button type="button" className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground" data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={`Host ${hostLabel(r.host)}`} onClick={() => go({ host: r.host, folder: "" })}>
+        <button type="button" className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 [border:none] rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:[outline:none] hover:bg-hover [&.picker-row]:focus-visible:[outline:none] [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:[outline:none] [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground" data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={`Host ${hostLabel(r.host)}`} onClick={() => go({ host: r.host, folder: "" })}>
           {r.host === CLOUD ? <Icon name="cloud" /> : <Icon name="server-stack-01" />}
           <span className="picker-row-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{hostLabel(r.host)}</span>
           {n !== undefined && <span className="picker-row-meta flex-none text-caption text-muted-foreground">{fileCount(n)}</span>}
@@ -341,7 +341,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       return (
         <button
           type="button"
-          className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground"
+          className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 [border:none] rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:[outline:none] hover:bg-hover [&.picker-row]:focus-visible:[outline:none] [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:[outline:none] [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground"
           data-row={r.key}
           tabIndex={tabIndexOf(r)}
           aria-label={`Folder ${r.folder.name}`}
@@ -359,7 +359,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     const role = roleWords(f.role);
     if (mode === "new") {
       return (
-        <div className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-ui font-normal text-left hover:outline-none [&.picker-row]:focus-visible:outline-none focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground dim cursor-default text-muted-foreground [&.picker-row:hover]:[background:none]" aria-disabled="true">
+        <div className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 [border:none] rounded-md [background:none] text-ui font-normal text-left hover:[outline:none] [&.picker-row]:focus-visible:[outline:none] focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:[outline:none] [&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground dim cursor-default text-muted-foreground [&.picker-row:hover]:[background:none]" aria-disabled="true">
           <Icon name="file-01" />
           <Named name={title} ext={app?.extension} />
         </div>
@@ -367,7 +367,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     }
     if (multiple) {
       return (
-        <label className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground">
+        <label className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 [border:none] rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:[outline:none] hover:bg-hover [&.picker-row]:focus-visible:[outline:none] [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:[outline:none] [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground">
           <input type="checkbox" data-row={r.key} tabIndex={tabIndexOf(r)} checked={chosen.includes(f.id)} onChange={() => toggle(f.id)} aria-label={label} />
           <Named name={title} ext={app?.extension} />
           {role && <span className="picker-row-meta flex-none text-caption text-muted-foreground">{role}</span>}
@@ -375,7 +375,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       );
     }
     return (
-      <button type="button" className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground" data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={label} onClick={() => open([f.id])}>
+      <button type="button" className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 [border:none] rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:[outline:none] hover:bg-hover [&.picker-row]:focus-visible:[outline:none] [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:[outline:none] [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground" data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={label} onClick={() => open([f.id])}>
         <Icon name="file-01" />
         <Named name={title} ext={app?.extension} />
         {role && <span className="picker-row-meta flex-none text-caption text-muted-foreground">{role}</span>}
@@ -398,7 +398,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     // breadcrumbs, this app's files there), then one primary action.
     <Dialog
       ref={ref}
-      className="file-picker [&_h2]:min-w-0 [&_h2]:overflow-hidden [&_h2]:text-ellipsis [&_h2]:whitespace-nowrap [--dialog-width:500px] open:flex open:flex-col open:gap-4 focus:outline-none [&_.dialog-header]:[--icon:32px]"
+      className="file-picker [&_h2]:min-w-0 [&_h2]:overflow-hidden [&_h2]:text-ellipsis [&_h2]:whitespace-nowrap [--dialog-width:500px] open:flex open:flex-col open:gap-4 focus:[outline:none] [&_.dialog-header]:[--icon:32px]"
       heading={heading}
       icon={app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
       tabIndex={-1}
@@ -431,7 +431,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
               </span>
               <div className="picker-apps flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="picker-app-label">
                 {(choices ?? []).map((a) => (
-                  <button key={a.id} type="button" role="radio" aria-checked={a.id === app?.id} className="picker-app h-8 inline-flex items-center gap-1.5 py-0 pr-3.5 pl-2 border border-border rounded-full bg-background text-foreground [button&]:text-ui font-normal [button&]:[--icon:18px] hover:bg-hover aria-checked:border-transparent [button&[aria-checked='true']]:bg-selected aria-checked:font-book" onClick={() => setApp(a)}>
+                  <button key={a.id} type="button" role="radio" aria-checked={a.id === app?.id} className="picker-app h-8 inline-flex items-center gap-1.5 py-0 pr-3.5 pl-2 border border-border rounded-full bg-background text-foreground [&.picker-app]:[button&]:text-ui font-normal [button&]:[--icon:18px] hover:bg-hover aria-checked:border-transparent [button&[aria-checked='true']]:bg-selected aria-checked:font-book" onClick={() => setApp(a)}>
                     <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
                     {a.name}
                   </button>
@@ -443,7 +443,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
             Name
           </label>
           {/* Home's field (.app-field), the input filling it so a click anywhere in it types. */}
-          <div className="app-field [.create-app-name_&]:flex-1 [.create-app-name_&]:min-w-0 flex items-center gap-2 h-9 border border-border rounded-full bg-background text-muted-foreground cursor-text [transition:border-color_150ms_ease-in-out,box-shadow_150ms_ease-in-out] focus-within:border-focus-line [&.app-field]:data-invalid:border-danger data-invalid:[box-shadow:inset_0_0_0_0.5px_var(--danger)] [&_svg]:flex-none [&_input]:flex-1 [&_input]:min-w-0 [&_input]:h-full [&_input]:border-none [&_input]:outline-none [&_input]:[background:none] [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:text-body [&_input]:font-normal [&_input::placeholder]:text-placeholder [&_input::placeholder]:font-normal picker-name relative min-w-0 p-0 [&_input]:py-0 [&_input]:px-3.5 [&_input:disabled]:text-muted-foreground [&:has(input:disabled)]:bg-muted">
+          <div className="app-field [.create-app-name_&]:flex-1 [.create-app-name_&]:min-w-0 flex items-center gap-2 h-9 border border-border rounded-full bg-background text-muted-foreground cursor-text [transition:border-color_150ms_ease-in-out,box-shadow_150ms_ease-in-out] focus-within:border-focus-line [&.app-field]:data-invalid:border-danger data-invalid:[box-shadow:inset_0_0_0_0.5px_var(--danger)] [&.shaking]:[animation:field-shake_400ms_ease-in-out] [&_svg]:flex-none [&_input]:flex-1 [&.app-field]:[&_input]:min-w-0 [&_input]:h-full [&_input]:[border:none] [&_input]:[outline:none] [&_input]:[background:none] [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&.app-field]:[&_input]:text-body [&_input]:font-normal [&_input::placeholder]:text-placeholder [&_input::placeholder]:font-normal motion-reduce:[&.shaking]:[animation:none]! picker-name relative min-w-0 p-0 [&_input]:py-0 [&_input]:px-3.5 [&_input:disabled]:text-muted-foreground [&:has(input:disabled)]:bg-muted">
             <input
               id="picker-name"
               ref={nameField}
@@ -486,15 +486,15 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
             </Fragment>
           ))}
         </nav>
-        <div className="picker-pane h-57 p-1.5 overflow-y-auto [overscroll-behavior:contain] focus:outline-none max-xs:h-[min(228px,36dvh)]" ref={pane} tabIndex={-1} onKeyDown={onListKey}>
+        <div className="picker-pane h-57 p-1.5 overflow-y-auto [overscroll-behavior:contain] focus:[outline:none] max-xs:h-[min(228px,36dvh)]" ref={pane} tabIndex={-1} onKeyDown={onListKey}>
           {!loading && (
             <ul className="picker-list list-none m-0 p-0 grid gap-px" aria-label={mode === "open" ? `${appName} files` : "Folders"}>
               {making && (
                 <li>
-                  <div className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground making cursor-default">
+                  <div className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 [border:none] rounded-md [background:none] text-foreground text-ui font-normal text-left hover:[outline:none] hover:bg-hover [&.picker-row]:focus-visible:[outline:none] [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:[outline:none] [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground making cursor-default">
                     <Icon name="folder-01" />
                     <input
-                      className="picker-folder-name [input&]:flex-1 [input&]:h-6.5 [input&]:-ml-1.5 py-0 px-1.5 [input&]:text-ui [input&:focus-visible]:outline-none focus-visible:border-focus-line"
+                      className="picker-folder-name [input&]:flex-1 [input&]:h-6.5 [input&]:-ml-1.5 py-0 px-1.5 [&.picker-folder-name]:[input&]:text-ui [&.picker-folder-name]:[input&:focus-visible]:[outline:none] focus-visible:border-focus-line"
                       aria-label="New folder name"
                       defaultValue="untitled folder"
                       maxLength={120}
