@@ -109,8 +109,6 @@ const build = (asDid ? ((await newestBuild(did)) ?? (await releasedBuild(manifes
 const version = `0.0.${build}`;
 const out = mkdtempSync(join(tmpdir(), `app-publish-${name}-`));
 let by = "Mint";
-/** Why the automatic release left this app, if it did. */
-let skipped;
 try {
   const node = buildAs(version, build);
   /** Signs on this machine with the key file, and uploads with its proof. */
@@ -132,9 +130,9 @@ try {
     } catch (e) {
       if (e instanceof SignedOut) throw new Error(`app publish ${name}: not signed in to Alto for Mint. Run: node apps/mint/cli/mint.ts login (or publish with --local-key).`);
       // The automatic release (--changed runs --if-changed) can't release an app whose key Mint doesn't hold: it fails
-      // (exit 1, so the release job reports it) with what to do, and the app is published by hand, --local-key.
+      // with what to do (its "skipped:" line is in the release job's summary), and the app is published by hand.
       if (e instanceof MintRefused && e.code === "not-held" && args.includes("--if-changed")) {
-        skipped = `app publish ${name}: skipped: ${e.message} Publish it by hand (pnpm app publish ${name} --local-key, with its key).`;
+        throw new Error(`app publish ${name}: skipped: ${e.message} Publish it by hand (pnpm app publish ${name} --local-key, with its key).`);
       } else if (!(e instanceof MintUnreachable)) {
         throw new Error(`app publish ${name}: Mint refused to sign it: ${e instanceof Error ? e.message : String(e)} (--local-key signs with this machine's key).`);
       } else {
@@ -143,9 +141,7 @@ try {
         by = "this machine's key (Mint unreachable)";
       }
     }
-    if (skipped) {
-      // Nothing to upload.
-    } else if (signed) {
+    if (signed) {
       if (signed.did !== did) throw new Error(`app publish ${name}: Mint signed it as ${signed.did}, not ${did}.`);
       const file = join(out, `${name}.wbn`);
       writeFileSync(file, signed.bundle);
@@ -154,10 +150,6 @@ try {
   }
 } finally {
   rmSync(out, { recursive: true, force: true });
-}
-if (skipped) {
-  console.error(skipped);
-  process.exit(1);
 }
 console.log(`\n${title} ${version} is live in the App Store as ${did}, signed by ${by}.${asDid ? "" : `\nInstall: https://alto-os.com/?install=/apps/${name}/${name}.wbn`}`);
 for (const command of clis) console.log(`CLI: https://appos.assistant-ui.workers.dev/apps/${name}/${command}.mjs`);
