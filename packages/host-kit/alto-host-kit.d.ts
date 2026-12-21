@@ -357,7 +357,7 @@ export declare function parseHostInput(raw: string): { origin: string; loginHint
 export declare function discoverHost(origin: string, doFetch?: typeof fetch): Promise<HostSignIn>;
 export declare function authorizeUrl(
   signIn: HostSignIn,
-  p: { clientId: string; redirectUri: string; challenge: string; state: string; loginHint?: string },
+  p: { clientId: string; redirectUri: string; challenge: string; state: string; loginHint?: string; ownJar?: boolean },
 ): string;
 export declare function hostAccount(raw: unknown): HostAccount | undefined;
 export declare function newDpopKey(): Promise<CryptoKeyPair>;

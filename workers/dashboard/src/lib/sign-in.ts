@@ -31,9 +31,10 @@ export function signIn(path = location.pathname + location.search + location.has
 /**
  * An installed app with cookies of its own, apart from the browser's, where a sign-in finds no Google session: Safari's
  * (any Home Screen web app on iPhone and iPad, and a Mac's Dock web apps). It signs in through Safari instead
- * (workers/dashboard/handoff.ts). Chrome's installed apps share the browser's cookies, and a tab is the browser.
+ * (workers/dashboard/handoff.ts), and says so to a host it signs in to (live-workers/host-client.ts authorizeUrl,
+ * alto_own_jar). Chrome's installed apps share the browser's cookies, and a tab is the browser.
  */
-function ownJar(): boolean {
+export function ownJar(): boolean {
   const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const ua = navigator.userAgent;
   return standalone && /AppleWebKit\//.test(ua) && !/(Chrome|Chromium|Edg)\//.test(ua);

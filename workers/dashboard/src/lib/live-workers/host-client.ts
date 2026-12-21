@@ -41,6 +41,8 @@
 //   GET  <authorization_endpoint>?response_type=code&client_id=<doc URL>
 //        &redirect_uri=<one of its redirect_uris>&code_challenge=…
 //        &code_challenge_method=S256&state=…[&login_hint=<what was typed>]
+//        [&alto_own_jar=1: the shell runs in an installed Safari app, which keeps cookies apart from Safari's, so a
+//        sign-in here finds none of the browser's; a host may sign its user in through Safari instead, as nomOS does]
 //        the host fetches the document, signs its user in however it likes,
 //        asks them ("<client_name> (<origin>) wants to run apps here"), and
 //        redirects back with ?code=…&state=… (or ?error=…&state=…)
@@ -302,7 +304,7 @@ function sameOrigin(raw: string, origin: string): string | undefined {
 /** Where the shell sends the user to sign in on the host and approve it: the host's authorization endpoint. */
 export function authorizeUrl(
   signIn: HostSignIn,
-  p: { clientId: string; redirectUri: string; challenge: string; state: string; loginHint?: string },
+  p: { clientId: string; redirectUri: string; challenge: string; state: string; loginHint?: string; ownJar?: boolean },
 ): string {
   const url = sameOrigin(signIn.authorizationEndpoint, hostOrigin(signIn.origin) ?? "-");
   if (!url) throw new Error("A host signs in on its own https origin (or http on localhost or 127.0.0.1).");
@@ -315,6 +317,7 @@ export function authorizeUrl(
     code_challenge_method: "S256",
     state: p.state,
     ...(p.loginHint && { login_hint: p.loginHint }),
+    ...(p.ownJar && { alto_own_jar: "1" }),
   };
   for (const [k, v] of Object.entries(q)) u.searchParams.set(k, v);
   return u.href;

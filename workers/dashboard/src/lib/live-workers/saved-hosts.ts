@@ -31,6 +31,7 @@ import {
   type HostLogin,
 } from "./host-client";
 import { CLOUD, parseLiveWorkerId } from "./model";
+import { ownJar } from "../sign-in";
 
 const PENDING = "alto-host-pending";
 const listeners = new Set<() => void>();
@@ -161,7 +162,7 @@ export async function addHost(raw: string, then?: string): Promise<void> {
   const signIn = await discoverHost(typed.origin);
   const { verifier, challenge, state } = await newAuthorization();
   sessionStorage.setItem(PENDING, JSON.stringify({ url: typed.origin, verifier, state, iss: signIn.iss, localNetwork: signIn.localNetwork, ...(then && { then }) }));
-  location.assign(authorizeUrl(signIn, { clientId: clientId(), redirectUri: redirectUri(), challenge, state, loginHint: typed.loginHint }));
+  location.assign(authorizeUrl(signIn, { clientId: clientId(), redirectUri: redirectUri(), challenge, state, loginHint: typed.loginHint, ownJar: ownJar() }));
 }
 
 /**
