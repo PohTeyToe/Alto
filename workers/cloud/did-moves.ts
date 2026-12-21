@@ -188,6 +188,17 @@ export class DidMoves extends DurableObject<Env> {
       target = to ?? row?.to;
       checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AltoMovedTo` };
     }
+    // The object took other calls while the documents were read: what follows is written from what is here now, and a
+    // did:key's op counts only while it is still its key's newest and no cancel came (propose's checks, made again).
+    row = this.status(from);
+    if (row?.state === "committed") return row;
+    if (op && parseDid(from)?.method === "key") {
+      const newest = sql.exec(`SELECT sig FROM newest WHERE from_did = ?`, from).toArray()[0];
+      if ((newest && newest.sig !== op.sig) || sql.exec(`SELECT 1 FROM cancels WHERE from_did = ?`, from).toArray().length) {
+        this.#why = "its key signed a newer op or a cancel while it was checked";
+        return row;
+      }
+    }
     // The cloud keeps one storage identity for a chain of moves (did-alias.ts), so a move may only go to a DID that is
     // in no committed move yet: no cycles, no two apps on one storage.
     const taken = target && sql.exec(`SELECT 1 FROM moves WHERE state = 'committed' AND (to_did = ? OR from_did = ?) AND from_did != ?`, target, target, from).toArray().length > 0;
