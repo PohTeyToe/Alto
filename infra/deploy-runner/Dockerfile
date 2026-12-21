@@ -3,10 +3,11 @@
 # The clone, node_modules and pnpm's store live in the /data volume, so a deploy installs only when the lockfile moved.
 FROM node:26-bookworm-slim
 
-# The repo's pnpm (its workflows' PNPM_VERSION), as its standalone binary.
+# The repo's pnpm (its workflows' PNPM_VERSION), as its standalone binary. Chromium: scripts/verify-live.mjs loads
+# alto-os.com in it after each promote (without it, that check only fetches).
 ARG PNPM_VERSION=12.28.0
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl \
+  && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl chromium \
   && rm -rf /var/lib/apt/lists/* \
   && arch=$(dpkg --print-architecture | sed 's/amd64/x64/') \
   && mkdir -p /opt/pnpm \

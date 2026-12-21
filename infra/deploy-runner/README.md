@@ -9,6 +9,9 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
 - `runner.mjs`: the runner: events, the warm checkout, the install (only when the lockfile, a package.json or pnpm
   moved) and the secrets. One deploy at a time, at most one more queued, of the newest main. The deploy's steps are
   the commit's own `scripts/deploy.mjs` (build, sign, deploy), so a changed step ships with its commit; it deploys newest-wins. Every command has a time limit.
+  After the promote, `scripts/verify-live.mjs` loads alto-os.com signed out (by fetch, and in the image's Chromium);
+  when it fails, the deploy puts the versions live before it back (`deploy.mjs` says which) and fails, its `deploy
+  failed` line saying `rolled back`.
 - Two users, so build code can't reach a secret: `builder` (uid 1001) installs and builds, with no secret, in a tree,
   pnpm store and home of its own; `node` signs and deploys from its own checkout of the same commit, with its own
   install, and only the build's output (the dashboard's and sandbox's `dist`, the packed CLI) copied in by root, plain
