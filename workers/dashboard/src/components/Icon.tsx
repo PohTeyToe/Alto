@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+const iconSwapIn = "icon-swap-in absolute inset-0 flex items-center justify-center";
+
 // The Alto design system's glyphs, as the shell uses them: Hugeicons, free stroke rounded, on a 24-unit grid at a 1.5
 // stroke. Another glyph comes from the same set, never a second icon family.
 const PATHS = {
@@ -124,7 +126,7 @@ export function IconSwap({ name, size = 16 }: { name: IconName; size?: number })
           <Icon name={s.prev} size={size} />
         </span>
       )}
-      <span key={`i${s.n}`} className={s.n > 0 ? "icon-swap-in absolute inset-0 flex items-center justify-center swapping [&.icon-swap-in]:[animation:icon-swap-in_250ms_ease-in-out_both] motion-reduce:[&.icon-swap-in]:[animation:none]!" : "icon-swap-in absolute inset-0 flex items-center justify-center"}>
+      <span key={`i${s.n}`} className={s.n > 0 ? `${iconSwapIn} swapping [&.icon-swap-in]:[animation:icon-swap-in_250ms_ease-in-out_both] motion-reduce:[&.icon-swap-in]:[animation:none]!` : iconSwapIn}>
         <Icon name={s.cur} size={size} />
       </span>
     </span>

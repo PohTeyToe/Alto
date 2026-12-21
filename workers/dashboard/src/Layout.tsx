@@ -10,14 +10,14 @@ import { PwaPrompts } from "./components/PwaPrompts";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { closeTab, getTabInfo, getTabs, isAwake, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
-import { HomeTab } from "./components/HomeTab";
+import { HomeTab, homeTab } from "./components/HomeTab";
 import { Menu, MenuItem, MenuSeparator } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
 import { TabTools } from "./components/TabTools";
 import { WithSidebar, useSidebar } from "./components/Sidebar";
 import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
-import { HeaderMenus } from "./components/HeaderMenus";
+import { HeaderMenus, floatBar, headerMenu } from "./components/HeaderMenus";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { NewAppMenu } from "./components/NewApp";
 import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPane } from "./lib/sandbox";
@@ -27,6 +27,8 @@ import { currentPick, onPicks } from "./lib/picker";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandon, abandonOpenings, cancelPreload, hover, openWhenReady, preload, unhover } from "./lib/opening";
+
+const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./components/ShareSheet").then((m) => ({ default: m.ShareSheet })));
@@ -215,7 +217,7 @@ export function Layout() {
             <>
               {/* A dot on a bar's button: the View menu's, while Home is shown another way than it starts
                  (HeaderMenus.tsx). */}
-              <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
+              <div className={floatBar}>
                 <HomeTab />
               </div>
               <AppTabs />
@@ -307,7 +309,7 @@ function PhoneTabs() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   if (!tabs.length) {
     return (
-      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
+      <div className={floatBar}>
         <HomeTab />
       </div>
     );
@@ -322,14 +324,14 @@ function PhoneTabs() {
     navigate(next ? `/apps/${next}` : "/");
   };
   return (
-    <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
+    <div className={floatBar}>
       {/* A phone's Home and tabs under one button: Home's mark, or the open app's icon and name, then a chevron for the
          menu of them. A button, where the Home tab is a link. */}
       {/* Back and Forward (components/HistoryButtons.tsx): faint where there is no step to take. Alto's mark and name
          (src/components/HomeTab.tsx): the link to Home. Filled on Home, as the tab that is shown. */}
-      <button type="button" className="home-tab h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] [--icon:20px] flex-none flex items-center gap-1.5 py-0 pr-2.5 pl-1 text-foreground no-underline outline-none [-webkit-touch-callout:none] select-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center [&_.icon-tile]:rounded-xs tabs-button max-w-[44vw] border-none bg-transparent [font-family:inherit] [font-style:inherit] leading-[inherit] text-ui font-book [&>svg]:flex-none [&>svg]:text-(color:--bar-icon) max-desk:w-auto max-desk:py-0 max-desk:pr-1.5 max-desk:pl-1" aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
+      <button type="button" className={`${homeTab} tabs-button max-w-[44vw] border-none bg-transparent [font-family:inherit] [font-style:inherit] leading-[inherit] text-ui font-book [&>svg]:flex-none [&>svg]:text-(color:--bar-icon) max-desk:w-auto max-desk:py-0 max-desk:pr-1.5 max-desk:pl-1`} aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
         {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AltoFace size={20} />}
-        {active && <span className="app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger">{name}</span>}
+        {active && <span className={appTabName}>{name}</span>}
         <Icon name="arrow-down-01" size={14} />
       </button>
       {anchor && (
@@ -337,7 +339,7 @@ function PhoneTabs() {
         // the kit's glass over the page (--kit-*, packages/ui/src/kit/shared.css), its rows a line each with an icon
         // or a face before the words. Over the shell's dark menu shadow (.menu, further down): the kit's, which is
         // dark there too.
-        <Menu label="Open apps" anchor={anchor} width={220} className="header-menu mt-1.5 [&.menu]:z-30 [&.menu]:max-w-[calc(100vw_-_24px)] [&.menu]:max-h-[calc(100dvh_-_72px_-_var(--safe-top))] [&.menu]:p-1.5 [&.menu]:rounded-[var(--kit-menu-radius)] [&.menu]:bg-(color:--kit-glass) [&.menu]:shadow-kit-menu [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] [scrollbar-width:none] dark:[&.menu]:shadow-kit-menu [&_.menu-item]:gap-1.5 [&_.menu-item]:min-h-[28.57px] [&.header-menu]:[&_.menu-item]:rounded-[12px] [&_.menu-item>svg:first-child]:text-inherit [&_.menu-separator]:my-1 [&_.menu-separator]:mx-2 [&_.menu-label]:text-caption [&_.menu-label]:leading-caption [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&&.header-menu]:[&_.avatar]:text-[length:10px]" onClose={() => setAnchor(null)}>
+        <Menu label="Open apps" anchor={anchor} width={220} className={headerMenu} onClose={() => setAnchor(null)}>
           <MenuItem media={<AltoFace size={20} />} checked={!active} onClick={() => navigate("/")}>
             Home
           </MenuItem>
@@ -484,7 +486,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         onAuxClick={(e) => e.button === 1 && close(e)}
       >
         <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />
-        <span className="app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger">{name}</span>
+        <span className={appTabName}>{name}</span>
         {info?.dev && <span className="dev-tag flex-none h-4 py-0 px-1.5 rounded-full bg-accent-soft text-caption leading-[16px] font-book text-accent-ink select-none">dev</span>}
       </NavLink>
       <TabTools id={id} name={name} />

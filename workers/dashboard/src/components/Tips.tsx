@@ -11,6 +11,16 @@ import { setHomeView } from "../lib/home-view";
 import { AltoFace } from "./AltoFace";
 import { Icon } from "./Icon";
 
+const homeTips = "home-tips fixed z-15 w-62 h-47 p-0 border-0 rounded-lg [background:none] text-ink [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-ui leading-ui text-start cursor-pointer outline-none [-webkit-tap-highlight-color:transparent] opacity-0 invisible [translate:0_8px] [scale:0.96] [transition:opacity_80ms_ease-out,translate_80ms_ease-out,scale_80ms_ease-out,visibility_0s_80ms] data-on:opacity-100 data-on:visible data-on:[translate:none] data-on:[scale:none] data-on:[transition:opacity_150ms_var(--kit-ease),translate_150ms_var(--kit-ease),scale_150ms_var(--kit-ease)] motion-reduce:[transition:none]! motion-reduce:[animation:none]!";
+
+const homeTipsRing = "home-tips-ring fixed z-15 [box-shadow:0_0_0_2px_var(--kit-blue)] pointer-events-none opacity-0 [transition:opacity_80ms_ease-out] [&[data-on]:not([data-none])]:opacity-100 [&[data-on]:not([data-none])]:[transition:opacity_150ms_var(--kit-ease)] motion-reduce:[transition:none]! motion-reduce:[animation:none]!";
+
+const tipDrop = "tip-drop grid place-items-center w-6 h-6 rounded-[50%] bg-kit-surface shadow-kit-pill text-kit-ink-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-t:-12px_0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.5] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_300ms_var(--kit-ease)_600ms_both] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(3)]:[animation-delay:700ms] [&.tip-drop]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(4)]:[animation-delay:800ms]";
+
+const tipArt = "tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px]";
+
+const tipTile = "tip-tile [--size:28px] relative flex-none w-[var(--size)] h-[var(--size)] rounded-[22%] bg-[oklch(0.62_0.11_var(--hue))] [.tip-open>&]:[--size:32px] [&&.tip-tile]:[.tip-tab>&]:[--size:14px] [&&.tip-tile.tip-tile]:[.tip-dock>&]:[--size:22px] [&&.tip-tile.tip-tile.tip-tile]:[.tip-more>&]:[--size:32px] [.tip-more>&]:mr-24 [.tip-select>&:not(:nth-child(3))]:[outline:2px_solid_var(--kit-blue)] [.tip-select>&:not(:nth-child(3))]:outline-offset-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[animation:tip-press_250ms_ease-in-out_900ms_both] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-select>&:nth-child(1)]:[animation:tip-picked_150ms_ease-out_600ms_both] [&.tip-tile]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-select>&:nth-child(2)]:[animation:tip-picked_150ms_ease-out_800ms_both] [&.tip-tile]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-pin>&]:[animation:tip-press_250ms_ease-in-out_600ms_both]";
+
 const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform);
 
 const all = (selector: string) => [...document.querySelectorAll(selector)];
@@ -22,7 +32,7 @@ const icons = () => {
 
 /** An app's icon in a picture: a tile in one of the hues a monogram has (AppIcon.tsx). */
 const Tile = ({ hue, className, children }: { hue: number; className?: string; children?: ReactNode }) => (
-  <i className={className ? `tip-tile [--size:28px] relative flex-none w-[var(--size)] h-[var(--size)] rounded-[22%] bg-[oklch(0.62_0.11_var(--hue))] [.tip-open>&]:[--size:32px] [&&.tip-tile]:[.tip-tab>&]:[--size:14px] [&&.tip-tile.tip-tile]:[.tip-dock>&]:[--size:22px] [&&.tip-tile.tip-tile.tip-tile]:[.tip-more>&]:[--size:32px] [.tip-more>&]:mr-24 [.tip-select>&:not(:nth-child(3))]:[outline:2px_solid_var(--kit-blue)] [.tip-select>&:not(:nth-child(3))]:outline-offset-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[animation:tip-press_250ms_ease-in-out_900ms_both] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-select>&:nth-child(1)]:[animation:tip-picked_150ms_ease-out_600ms_both] [&.tip-tile]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-select>&:nth-child(2)]:[animation:tip-picked_150ms_ease-out_800ms_both] [&.tip-tile]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-pin>&]:[animation:tip-press_250ms_ease-in-out_600ms_both] ${className}` : "tip-tile [--size:28px] relative flex-none w-[var(--size)] h-[var(--size)] rounded-[22%] bg-[oklch(0.62_0.11_var(--hue))] [.tip-open>&]:[--size:32px] [&&.tip-tile]:[.tip-tab>&]:[--size:14px] [&&.tip-tile.tip-tile]:[.tip-dock>&]:[--size:22px] [&&.tip-tile.tip-tile.tip-tile]:[.tip-more>&]:[--size:32px] [.tip-more>&]:mr-24 [.tip-select>&:not(:nth-child(3))]:[outline:2px_solid_var(--kit-blue)] [.tip-select>&:not(:nth-child(3))]:outline-offset-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[animation:tip-press_250ms_ease-in-out_900ms_both] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-select>&:nth-child(1)]:[animation:tip-picked_150ms_ease-out_600ms_both] [&.tip-tile]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-select>&:nth-child(2)]:[animation:tip-picked_150ms_ease-out_800ms_both] [&.tip-tile]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-pin>&]:[animation:tip-press_250ms_ease-in-out_600ms_both]"} style={{ "--hue": hue } as CSSProperties}>
+  <i className={className ? `${tipTile} ${className}` : tipTile} style={{ "--hue": hue } as CSSProperties}>
     {children}
   </i>
 );
@@ -45,7 +55,7 @@ function tips(touch: boolean): Tip[] {
       // The pointer presses an icon, and its tab comes.
       art: (
         // Open an app: the pointer comes to an icon and presses it, and its tab comes in beside it.
-        <span className="tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px] tip-open gap-7">
+        <span className={`${tipArt} tip-open gap-7`}>
           <Tile hue={255} />
           <span className="tip-tab flex items-center gap-1.5 h-6 py-0 pr-2.5 pl-[5px] rounded-full bg-kit-surface shadow-kit-pill [&>i:last-child]:w-8 [&>i:last-child]:h-1 [&>i:last-child]:rounded-[2px] [&>i:last-child]:bg-kit-press [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-t:-8px_0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_300ms_var(--kit-ease)_1100ms_both]">
             <Tile hue={255} />
@@ -62,7 +72,7 @@ function tips(touch: boolean): Tip[] {
       // An icon comes down into the dock, in hand.
       art: (
         // Make Home yours: an icon comes down into the dock, in hand.
-        <span className="tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px] tip-arrange items-end pb-2">
+        <span className={`${tipArt} tip-arrange items-end pb-2`}>
           <span className="tip-dock flex gap-[5px] p-[5px] rounded-[11px] bg-kit-surface shadow-kit-pill">
             <Tile hue={25} />
             <Tile hue={165} />
@@ -79,7 +89,7 @@ function tips(touch: boolean): Tip[] {
       text: "On an app for its info or a fork. On the background to add an app.",
       // An app's menu opens from under the pointer.
       art: (
-        <span className="tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px] tip-more">
+        <span className={`${tipArt} tip-more`}>
           <Tile hue={320} />
           {pointer}
           <span className="tip-menu absolute left-[calc(50%_-_24px)] top-2 flex flex-col w-22 p-[3px] rounded-[10px] bg-kit-surface shadow-kit-menu [transform-origin:0_50%] [&>span]:flex [&>span]:items-center [&>span]:gap-[5px] [&>span]:h-[17px] [&>span]:py-0 [&>span]:px-[5px] [&>span]:rounded-[7px] [&>span:first-child]:bg-kit-hover [&_svg]:text-kit-ink-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.9] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_150ms_var(--kit-ease)_950ms_both]">
@@ -109,7 +119,7 @@ function tips(touch: boolean): Tip[] {
             // The band grows over two icons, which are picked.
             art: (
               // Select several: the band grows from its corner over two of three icons, and they are picked.
-              <span className="tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px] tip-select gap-3.5">
+              <span className={`${tipArt} tip-select gap-3.5`}>
                 <Tile hue={255} />
                 <Tile hue={25} />
                 <Tile hue={165} />
@@ -125,7 +135,7 @@ function tips(touch: boolean): Tip[] {
       // A file's icon is pressed, and its widget opens out beside it.
       art: (
         // Keep files on Home: a file's icon, and the widget it opens out into beside it.
-        <span className="tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px] tip-pin gap-2.5">
+        <span className={`${tipArt} tip-pin gap-2.5`}>
           <Tile hue={205} />
           <span className="tip-widget flex flex-col justify-center gap-[5px] w-19 h-11 py-0 px-2.5 rounded-[10px] bg-kit-surface shadow-kit-pill [transform-origin:0_50%] [&>i]:h-1 [&>i]:rounded-full [&>i]:bg-kit-press [&>i:first-child]:w-[55%] [&&.tip-widget]:[&>i:last-child]:w-[80%] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.9] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_200ms_var(--kit-ease)_800ms_both]">
             <i />
@@ -145,7 +155,7 @@ function tips(touch: boolean): Tip[] {
       text: "Drag an app file onto Alto from your computer to add the app.",
       // A file comes in, in hand, and the window says what a drop does (DropToInstall.tsx).
       art: (
-        <span className="tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px] tip-drop grid place-items-center w-6 h-6 rounded-[50%] bg-kit-surface shadow-kit-pill text-kit-ink-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-t:-12px_0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.5] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_300ms_var(--kit-ease)_600ms_both] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(3)]:[animation-delay:700ms] [&.tip-drop]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(4)]:[animation-delay:800ms]">
+        <span className={`${tipArt} ${tipDrop}`}>
           {/* Drop an app file: a file comes in, in hand, and the dashed line of a drop (.drop-overlay) shows with its
              words. */}
           <span className="tip-drop-zone absolute inset-1.5 flex items-end justify-center pb-1 [border:1.5px_dashed_var(--kit-ink-2)] rounded-[6px] text-kit-ink-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_200ms_var(--kit-ease)_800ms_both]">Drop to install</span>
@@ -165,7 +175,7 @@ function tips(touch: boolean): Tip[] {
       text: touch ? "The magnifier finds apps, files and settings by name." : `Press ${MAC ? "⌘K" : "Ctrl+K"} to find apps, files and settings by name.`,
       // A name is typed into the search field.
       art: (
-        <span className="tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px] tip-find">
+        <span className={`${tipArt} tip-find`}>
           {/* Find anything: a name is typed into the search field. */}
           <span className="tip-field flex items-center gap-1.5 w-42 h-7.5 py-0 pr-1.5 pl-2.5 rounded-full bg-kit-surface shadow-kit-pill text-caption [&_svg]:flex-none [&_svg]:text-kit-ink-2 [&>span]:max-w-[4ch] [&>span]:overflow-hidden [&>span]:whitespace-nowrap [&>kbd]:ml-auto [&>kbd]:h-4.5 [&>kbd]:py-0 [&>kbd]:px-[7px] [&>kbd]:rounded-full [&>kbd]:bg-kit-track [&&.tip-field]:[&>kbd]:text-kit-ink-2 [&>kbd]:[font-family:inherit] [&>kbd]:[font-weight:inherit] [&>kbd]:[font-style:inherit] [&>kbd]:text-[length:11px] [&>kbd]:leading-[18px] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&>span]:[animation:tip-type_600ms_steps(4)_600ms_both]">
             <Icon name="search-01" size={14} />
@@ -183,7 +193,7 @@ function tips(touch: boolean): Tip[] {
       // Alto asks what the Chat page asks (pages/DevChat.tsx).
       art: (
         // Ask Alto: its face, and what it asks.
-        <span className="tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px] tip-alto gap-2">
+        <span className={`${tipArt} tip-alto gap-2`}>
           <AltoFace size={32} />
           <span className="tip-bubble h-7 py-0 px-3 rounded-full bg-kit-surface shadow-kit-pill text-caption leading-[28px] [transform-origin:0_50%] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.9] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_200ms_var(--kit-ease)_600ms_both]">What do you want to make?</span>
         </span>
@@ -197,15 +207,15 @@ function tips(touch: boolean): Tip[] {
       // Help's actions come out from the account, one after another (components/Help.tsx).
       art: (
         // Help is in your menu: the account's face, and Help's actions out beside it.
-        <span className="tip-art [.home-tip>&]:relative [.home-tip>&]:flex-none [.home-tip>&]:h-18 [.home-tip>&]:m-0 [.home-tip>&]:flex [.home-tip>&]:items-center [.home-tip>&]:justify-center [.home-tip>&]:overflow-hidden [.home-tip>&]:rounded-[calc(var(--radius-lg)_-_6px)] [.home-tip>&]:bg-kit-track [.home-tip>&]:text-ink [.home-tip>&]:text-[length:11px] [.home-tip>&]:leading-[16px] tip-help gap-1.5">
+        <span className={`${tipArt} tip-help gap-1.5`}>
           <span className="tip-face w-6 h-6 rounded-[50%] bg-ink" />
-          <span className="tip-drop grid place-items-center w-6 h-6 rounded-[50%] bg-kit-surface shadow-kit-pill text-kit-ink-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-t:-12px_0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.5] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_300ms_var(--kit-ease)_600ms_both] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(3)]:[animation-delay:700ms] [&.tip-drop]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(4)]:[animation-delay:800ms]">
+          <span className={tipDrop}>
             <Icon name="bulb" size={12} />
           </span>
-          <span className="tip-drop grid place-items-center w-6 h-6 rounded-[50%] bg-kit-surface shadow-kit-pill text-kit-ink-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-t:-12px_0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.5] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_300ms_var(--kit-ease)_600ms_both] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(3)]:[animation-delay:700ms] [&.tip-drop]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(4)]:[animation-delay:800ms]">
+          <span className={tipDrop}>
             <Icon name="book-open-01" size={12} />
           </span>
-          <span className="tip-drop grid place-items-center w-6 h-6 rounded-[50%] bg-kit-surface shadow-kit-pill text-kit-ink-2 [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-t:-12px_0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.5] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_300ms_var(--kit-ease)_600ms_both] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(3)]:[animation-delay:700ms] [&.tip-drop]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_&:nth-child(4)]:[animation-delay:800ms]">
+          <span className={tipDrop}>
             <Icon name="play-circle" size={12} />
           </span>
         </span>
@@ -315,7 +325,7 @@ export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) 
   return createPortal(
     <>
       {/* The ring around what the tip is about, in the blue of what is picked. */}
-      <span ref={ring} className={going ? "home-tips-ring fixed z-15 [box-shadow:0_0_0_2px_var(--kit-blue)] pointer-events-none opacity-0 [transition:opacity_80ms_ease-out] [&[data-on]:not([data-none])]:opacity-100 [&[data-on]:not([data-none])]:[transition:opacity_150ms_var(--kit-ease)] motion-reduce:[transition:none]! motion-reduce:[animation:none]! is-going [&&.is-going]:[&.home-tips-ring[data-on]]:[transition:opacity_150ms_var(--kit-ease),left_400ms_var(--kit-ease),top_400ms_var(--kit-ease),width_400ms_var(--kit-ease),height_400ms_var(--kit-ease),border-radius_400ms_var(--kit-ease)]" : "home-tips-ring fixed z-15 [box-shadow:0_0_0_2px_var(--kit-blue)] pointer-events-none opacity-0 [transition:opacity_80ms_ease-out] [&[data-on]:not([data-none])]:opacity-100 [&[data-on]:not([data-none])]:[transition:opacity_150ms_var(--kit-ease)] motion-reduce:[transition:none]! motion-reduce:[animation:none]!"} data-on={on || undefined} aria-hidden />
+      <span ref={ring} className={going ? `${homeTipsRing} is-going [&&.is-going]:[&.home-tips-ring[data-on]]:[transition:opacity_150ms_var(--kit-ease),left_400ms_var(--kit-ease),top_400ms_var(--kit-ease),width_400ms_var(--kit-ease),height_400ms_var(--kit-ease),border-radius_400ms_var(--kit-ease)]` : homeTipsRing} data-on={on || undefined} aria-hidden />
       {/* Home's tips, while the light bulb in the bottom left corner is lit: a tour, a card a tip, in a pile beside
          what its top tip is about, which has a ring around it (Tips.tsx places both, over the header too: they are the
          page's own, not Home's). The pile is the kit's CardStack of three (packages/ui/src/kit/motion.css
@@ -325,7 +335,7 @@ export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) 
       <button
         ref={pile}
         type="button"
-        className={going ? "home-tips fixed z-15 w-62 h-47 p-0 border-0 rounded-lg [background:none] text-ink [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-ui leading-ui text-start cursor-pointer outline-none [-webkit-tap-highlight-color:transparent] opacity-0 invisible [translate:0_8px] [scale:0.96] [transition:opacity_80ms_ease-out,translate_80ms_ease-out,scale_80ms_ease-out,visibility_0s_80ms] data-on:opacity-100 data-on:visible data-on:[translate:none] data-on:[scale:none] data-on:[transition:opacity_150ms_var(--kit-ease),translate_150ms_var(--kit-ease),scale_150ms_var(--kit-ease)] motion-reduce:[transition:none]! motion-reduce:[animation:none]! is-going [&.home-tips[data-on]]:[transition:left_400ms_var(--kit-ease),top_400ms_var(--kit-ease)]" : "home-tips fixed z-15 w-62 h-47 p-0 border-0 rounded-lg [background:none] text-ink [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-ui leading-ui text-start cursor-pointer outline-none [-webkit-tap-highlight-color:transparent] opacity-0 invisible [translate:0_8px] [scale:0.96] [transition:opacity_80ms_ease-out,translate_80ms_ease-out,scale_80ms_ease-out,visibility_0s_80ms] data-on:opacity-100 data-on:visible data-on:[translate:none] data-on:[scale:none] data-on:[transition:opacity_150ms_var(--kit-ease),translate_150ms_var(--kit-ease),scale_150ms_var(--kit-ease)] motion-reduce:[transition:none]! motion-reduce:[animation:none]!"}
+        className={going ? `${homeTips} is-going [&.home-tips[data-on]]:[transition:left_400ms_var(--kit-ease),top_400ms_var(--kit-ease)]` : homeTips}
         data-on={on || undefined}
         inert={!on}
         onClick={() => {

@@ -8,6 +8,13 @@ import { Dialog, dialogActions } from "./Dialog";
 import { FileInput } from "./FileInput";
 import { ImageCropper, cropImage, type ImageCrop } from "./ImageCropper";
 import { Tabs } from "./Tabs";
+import { sheetLook } from "./HomeSheets";
+
+const createAppAnother = "create-app-another focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 self-start p-0 border-0 [background:none] text-muted-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui underline underline-offset-[2px] hover:text-foreground";
+
+const createAppGrid = "create-app-grid grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-0.5 max-h-37.5 overflow-y-auto [scrollbar-width:thin] [&>button]:grid [&>button]:place-items-center [&>button]:h-9 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-md [&>button]:[background:none] [&>button]:text-ink-secondary [&>button]:text-[length:20px] [&>button]:leading-none [&>button:hover]:bg-accent [&&>button[aria-pressed='true']]:bg-selected [&>button[aria-pressed='true']]:text-ink";
+
+export const appFieldError = "app-field-error [.create-app-name+&]:ml-15 mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-danger [animation:field-error-in_150ms_ease-out] motion-reduce:[animation:none]!";
 
 type Kind = "glyph" | "emoji" | "svg" | "image";
 
@@ -118,7 +125,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
   );
 
   return (
-    <Dialog ref={dialog} className="sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5 create-app [&_.tabs_[role='tab']]:h-8 [&_.tabs_[role='tab']]:py-0 [&_.tabs_[role='tab']]:px-3.5 [&_[role='tabpanel']:not(:empty)]:flex [&_[role='tabpanel']:not(:empty)]:flex-col [&_[role='tabpanel']:not(:empty)]:gap-3 [&_[role='tabpanel']:not(:empty)]:mt-3" dismissOnBackdrop onClose={onClose} heading="Create app">
+    <Dialog ref={dialog} className={`${sheetLook} create-app [&_.tabs_[role='tab']]:h-8 [&_.tabs_[role='tab']]:py-0 [&_.tabs_[role='tab']]:px-3.5 [&_[role='tabpanel']:not(:empty)]:flex [&_[role='tabpanel']:not(:empty)]:flex-col [&_[role='tabpanel']:not(:empty)]:gap-3 [&_[role='tabpanel']:not(:empty)]:mt-3`} dismissOnBackdrop onClose={onClose} heading="Create app">
       <form
         // SVG code pasted anywhere in the dialog is the icon.
         onPaste={(e) => {
@@ -167,14 +174,14 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
           </label>
         </div>
         {error && (
-          <p id="app-field-error" className="app-field-error [.create-app-name+&]:ml-15 mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-danger [animation:field-error-in_150ms_ease-out] motion-reduce:[animation:none]!" role="alert">
+          <p id="app-field-error" className={appFieldError} role="alert">
             {error}
           </p>
         )}
         <Tabs label="Icon" items={KINDS} value={kind} onChange={setKind} className="create-app-kinds [.create-app_&]:mt-4">
           {kind === "glyph" && (
             <>
-              <div className="create-app-grid grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-0.5 max-h-37.5 overflow-y-auto [scrollbar-width:thin] [&>button]:grid [&>button]:place-items-center [&>button]:h-9 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-md [&>button]:[background:none] [&>button]:text-ink-secondary [&>button]:text-[length:20px] [&>button]:leading-none [&>button:hover]:bg-accent [&&>button[aria-pressed='true']]:bg-selected [&>button[aria-pressed='true']]:text-ink" role="group" aria-label="Icon">
+              <div className={createAppGrid} role="group" aria-label="Icon">
                 {Object.entries(APP_GLYPHS).map(([label, paths]) => (
                   <button key={label} type="button" aria-label={label} aria-pressed={label === glyph} onClick={() => setGlyph(label === glyph ? null : label)}>
                     <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -190,7 +197,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
           )}
           {kind === "emoji" && (
             <>
-              <div className="create-app-grid grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-0.5 max-h-37.5 overflow-y-auto [scrollbar-width:thin] [&>button]:grid [&>button]:place-items-center [&>button]:h-9 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-md [&>button]:[background:none] [&>button]:text-ink-secondary [&>button]:text-[length:20px] [&>button]:leading-none [&>button:hover]:bg-accent [&&>button[aria-pressed='true']]:bg-selected [&>button[aria-pressed='true']]:text-ink" role="group" aria-label="Emoji">
+              <div className={createAppGrid} role="group" aria-label="Emoji">
                 {EMOJI.map((e) => (
                   <button key={e} type="button" aria-pressed={e === emoji} onClick={() => setEmoji(e === emoji ? null : e)}>
                     {e}
@@ -202,7 +209,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
           )}
           {kind === "svg" &&
             (svg ? (
-              <button type="button" className="create-app-another focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 self-start p-0 border-0 [background:none] text-muted-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui underline underline-offset-[2px] hover:text-foreground" onClick={() => setSvg(null)}>
+              <button type="button" className={createAppAnother} onClick={() => setSvg(null)}>
                 Choose another SVG
               </button>
             ) : (
@@ -221,7 +228,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
                 <ImageCropper src={image.src} alt={image.file.name} label="App icon" onChange={setCrop} />
                 <button
                   type="button"
-                  className="create-app-another focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 self-start p-0 border-0 [background:none] text-muted-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui underline underline-offset-[2px] hover:text-foreground"
+                  className={createAppAnother}
                   onClick={() => {
                     setImage(null);
                     setCrop(null);
@@ -241,7 +248,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
             ))}
         </Tabs>
         {iconError && (
-          <p className="app-field-error [.create-app-name+&]:ml-15 mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-danger [animation:field-error-in_150ms_ease-out] motion-reduce:[animation:none]!" role="alert">
+          <p className={appFieldError} role="alert">
             {iconError}
           </p>
         )}

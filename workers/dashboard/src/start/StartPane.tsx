@@ -25,6 +25,8 @@ import { tabAt } from "../lib/file-addresses";
 import { startAppId } from "../lib/tab-ids";
 import "./start.css";
 
+export const errorLine = "error text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui";
+
 /**
  * An app's own start page (alto.startPage): the app itself, run without a file. It lists its files and asks the
  * shell to open or make one, which opens in a tab of its own; this one stays, the app's home.
@@ -56,7 +58,7 @@ function OwnStart({ app }: { app: InstalledApp }) {
   return (
     <div className="app-stage">
       {problem && (
-        <div className="app-loading error text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" role="alert">
+        <div className={`app-loading ${errorLine}`} role="alert">
           {problem}
         </div>
       )}
@@ -357,13 +359,13 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               </div>
             </header>
             {failed && (
-              <p className="error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui start-error" role="alert">
+              <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft start-error`} role="alert">
                 {failed}
               </p>
             )}
             {listError ? (
               <div className="start-error" role="alert">
-                <p className="error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui">Couldn't list the files: {listError}</p>
+                <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`}>Couldn't list the files: {listError}</p>
                 <button type="button" className={ghostButton} onClick={() => setRelist((n) => n + 1)}>
                   Try again
                 </button>

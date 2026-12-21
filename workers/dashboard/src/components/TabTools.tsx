@@ -8,6 +8,7 @@ import { appManifest } from "../lib/hosted";
 import { backendApp, mcpListing, mcpToolsChanged } from "../lib/backend";
 import { isBuiltinId } from "../lib/tab-ids";
 import type { McpTool } from "../lib/swbn/mcp-listing";
+import { errorLine } from "../start/StartPane";
 
 /** A tab's file whose app serves agents tools (alto.mcp): its app and its LiveWorker. */
 interface ToolsFile {
@@ -105,7 +106,7 @@ export function TabTools({ id, name }: { id: string; name: string }) {
               <Skeleton width={72} />
             </SkeletonWait>
           ) : "error" in tools ? (
-            <p className="error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" role="alert">
+            <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`} role="alert">
               Couldn't read them: {tools.error}
             </p>
           ) : tools.length === 0 ? (

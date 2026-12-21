@@ -22,6 +22,12 @@ import { HelpGoo, TipsBar } from "./Help";
 import { useIsMobile } from "./Panels";
 import { Icon } from "./Icon";
 
+export const barWords = "bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden";
+
+export const headerMenu = "header-menu mt-1.5 [&.menu]:z-30 [&.menu]:max-w-[calc(100vw_-_24px)] [&.menu]:max-h-[calc(100dvh_-_72px_-_var(--safe-top))] [&.menu]:p-1.5 [&.menu]:rounded-[var(--kit-menu-radius)] [&.menu]:bg-(color:--kit-glass) [&.menu]:shadow-kit-menu [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] [scrollbar-width:none] dark:[&.menu]:shadow-kit-menu [&_.menu-item]:gap-1.5 [&_.menu-item]:min-h-[28.57px] [&.header-menu]:[&_.menu-item]:rounded-[12px] [&_.menu-item>svg:first-child]:text-inherit [&_.menu-separator]:my-1 [&_.menu-separator]:mx-2 [&_.menu-label]:text-caption [&_.menu-label]:leading-caption [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&&.header-menu]:[&_.avatar]:text-[length:10px]";
+
+export const floatBar = "float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none";
+
 /**
  * Search, on Home the View menu and, while Home's tips are on, their lit bulb (components/Help.tsx TipsBar), then the person (the first signed-in account's face or letters and its name, or
  * Guest; a phone's has the face alone) and Alto's menu, laid out as aiellie.apps' is (apps/apps/src/me.tsx): Settings, on Home Help (which lets its actions out from under the account's bar, components/Help.tsx HelpGoo) and Install Alto (Chromium's install dialog, or the iOS hint); the
@@ -45,7 +51,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   const shown = useSyncExternalStore(onThemeChanged, theme);
   return (
     <>
-      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
+      <div className={floatBar}>
         <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
           Search
         </Tooltip>
@@ -56,7 +62,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
          the header's bars, as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast
          after the goo runs them together. It has no plus: it lies under the account's bar, at the end its face is at,
          until the menu's Help lets the actions out from under it. */}
-      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none account-bar relative">
+      <div className={`${floatBar} account-bar relative`}>
         {onHome && (
           <HelpGoo
             open={help}
@@ -83,7 +89,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
               {/* Words in a bar's button, as aiellie.apps' bar has them (packages/ui/src/kit/kit.css .pill.is-words):
                  Alto's name by its mark, Create, the person's name. A long one is cut short. A phone's bars keep the
                  pictures alone. */}
-              <span className="bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden">{who}</span>
+              <span className={barWords}>{who}</span>
             </button>
           }
         >
@@ -92,7 +98,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
       </div>
       {viewing && onHome && phone && <ViewPopup anchor={button.current} onClose={() => setViewing(false)} />}
       {open && (
-        <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={220} className="header-menu mt-1.5 [&.menu]:z-30 [&.menu]:max-w-[calc(100vw_-_24px)] [&.menu]:max-h-[calc(100dvh_-_72px_-_var(--safe-top))] [&.menu]:p-1.5 [&.menu]:rounded-[var(--kit-menu-radius)] [&.menu]:bg-(color:--kit-glass) [&.menu]:shadow-kit-menu [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] [scrollbar-width:none] dark:[&.menu]:shadow-kit-menu [&_.menu-item]:gap-1.5 [&_.menu-item]:min-h-[28.57px] [&.header-menu]:[&_.menu-item]:rounded-[12px] [&_.menu-item>svg:first-child]:text-inherit [&_.menu-separator]:my-1 [&_.menu-separator]:mx-2 [&_.menu-label]:text-caption [&_.menu-label]:leading-caption [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&&.header-menu]:[&_.avatar]:text-[length:10px]" onClose={() => setOpen(false)}>
+        <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={220} className={headerMenu} onClose={() => setOpen(false)}>
           <MenuItem icon="settings-01" onClick={() => openSettings()}>
             Settings
           </MenuItem>
@@ -241,7 +247,7 @@ function useViewChanged() {
 function ViewPopup({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   const changed = useViewChanged();
   return (
-    <Menu label="View" anchor={anchor} align="end" width={200} className="header-menu mt-1.5 [&.menu]:z-30 [&.menu]:max-w-[calc(100vw_-_24px)] [&.menu]:max-h-[calc(100dvh_-_72px_-_var(--safe-top))] [&.menu]:p-1.5 [&.menu]:rounded-[var(--kit-menu-radius)] [&.menu]:bg-(color:--kit-glass) [&.menu]:shadow-kit-menu [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] [scrollbar-width:none] dark:[&.menu]:shadow-kit-menu [&_.menu-item]:gap-1.5 [&_.menu-item]:min-h-[28.57px] [&.header-menu]:[&_.menu-item]:rounded-[12px] [&_.menu-item>svg:first-child]:text-inherit [&_.menu-separator]:my-1 [&_.menu-separator]:mx-2 [&_.menu-label]:text-caption [&_.menu-label]:leading-caption [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&&.header-menu]:[&_.avatar]:text-[length:10px]" onClose={onClose}>
+    <Menu label="View" anchor={anchor} align="end" width={200} className={headerMenu} onClose={onClose}>
       <ViewRows />
       <MenuSeparator />
       <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ sets: [], show: "grid", sort: "manual", size: "medium" })}>
@@ -255,7 +261,7 @@ function ViewMenu() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const changed = useViewChanged();
   return (
-    <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none" data-badge={changed ? "" : undefined}>
+    <div className={floatBar} data-badge={changed ? "" : undefined}>
       <Tooltip side="bottom" trigger={<IconButton label={changed ? "View: filters on" : "View"} icon="filter-horizontal" aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)} />}>
         View
       </Tooltip>

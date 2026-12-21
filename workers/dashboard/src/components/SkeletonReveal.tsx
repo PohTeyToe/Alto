@@ -1,5 +1,6 @@
 // The design system's SkeletonReveal: a placeholder that gives way to the real thing, with no jump in layout.
 import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { pageSkeletonRow, pageSkeletonLines } from "./ShareSheet";
 
 /** How long loading goes on before the skeleton shows: faster than this, nothing shows and the content just appears. */
 const WAIT_MS = 300;
@@ -59,9 +60,9 @@ export function PageSkeleton() {
       <Skeleton width="56%" />
       <Skeleton width="100%" height={32} radius="var(--radius-full)" />
       {[64, 48, 72].map((width) => (
-        <span key={width} className="page-skeleton-row flex items-center gap-3 mt-2">
+        <span key={width} className={pageSkeletonRow}>
           <Skeleton width={36} height={36} radius="var(--radius-md)" />
-          <span className="page-skeleton-lines flex-1 min-w-0 flex flex-col gap-2">
+          <span className={pageSkeletonLines}>
             <Skeleton width={72} />
             <Skeleton width={`${width}%`} />
           </span>

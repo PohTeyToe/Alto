@@ -10,6 +10,8 @@ import { loadCloudAi, onCloudAiChanged } from "../lib/ai-account";
 import { useAccount } from "../lib/cloud";
 import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "../lib/permissions";
 import { ghostButton } from "./Button";
+import { settingsHint, settingsAside, settingsSaved } from "./Settings";
+import { noticeLine } from "./PermissionPrompts";
 
 type Choice = number | "none" | "custom";
 
@@ -104,9 +106,9 @@ export function AiSpendRow({ did, appName }: { did: string; appName: string }) {
       <li className="ai-spend [.grant-list_&_strong]:font-book">
         <span>
           Today <strong>{formatMicros(spend.spent)}</strong>
-          <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{spend.limit === null ? " · No limit" : ` of ${formatLimit(spend.limit)}`}</span>
+          <span className={settingsAside}>{spend.limit === null ? " · No limit" : ` of ${formatLimit(spend.limit)}`}</span>
         </span>
-        <span className="settings-saved [.settings-dialog_&_input]:border-(color:--dialog-line) [.settings-dialog_&_input]:bg-kit-surface flex items-center gap-2 min-w-0 [&_button]:flex-none [&_button]:whitespace-nowrap [&_input]:h-8 [&_input]:py-0 [&_input]:px-3 [&_input]:border [&_input]:border-border [&_input]:rounded-md [&_input]:bg-background [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:min-w-0 [&_input]:w-[min(260px,50vw)]">
+        <span className={settingsSaved}>
           <button type="button" className={ghostButton} onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
             Change limit
           </button>
@@ -141,7 +143,7 @@ function LimitEditor({ did, value, label, onDone }: { did: string; value: SpendL
     >
       <LimitPicker value={value} onChange={setDraft} label={label} />
       {error && (
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]" role="alert">
+        <p className={settingsHint} role="alert">
           {error}
         </p>
       )}
@@ -191,7 +193,7 @@ function RaiseDialog({ notice, onClose }: { notice: LimitNotice; onClose: () => 
       heading={`${notice.appName}'s AI spend limit`}
       icon={<AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />}
     >
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">It reached {formatLimit(value)} today. A higher limit lets it keep going; limits reset at midnight UTC.</p>
+      <p className={noticeLine}>It reached {formatLimit(value)} today. A higher limit lets it keep going; limits reset at midnight UTC.</p>
       <LimitEditor did={notice.did} value={value === null ? null : nextUp(value)} label="New limit" onDone={() => ref.current?.close()} />
     </Dialog>
   );

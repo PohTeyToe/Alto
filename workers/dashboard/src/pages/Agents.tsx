@@ -5,7 +5,7 @@
 // person's messages and the channel the agent hears (the session's events, or one open file's).
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { AppIcon } from "../components/AppIcon";
+import { AppIcon, monogramTile } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
@@ -43,6 +43,9 @@ import {
   type AgentSessionView,
   type Where,
 } from "../lib/agent-sessions";
+import { iconTile } from "../components/HomeSheets";
+import { errorLine } from "../start/StartPane";
+import { switchToggle } from "../components/Settings";
 
 const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const ROLE: Record<string, string> = { owner: "Can edit", editor: "Can edit", viewer: "Can view" };
@@ -363,7 +366,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
               Agents can open files
               <span className="agents-setting-hint">Any of yours, read-only unless they ask for more, never beyond your own access.</span>
             </span>
-            <input type="checkbox" role="switch" className="switch appearance-none flex-none relative w-8 h-5 m-0 rounded-full bg-overlay cursor-pointer [transition:background-color_250ms_cubic-bezier(0.22,1,0.36,1)] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-[50%] after:bg-background after:shadow-thumb after:[transition:transform_250ms_cubic-bezier(0.22,1,0.36,1)] checked:bg-solid checked:[&::after]:[transform:translateX(12px)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2" checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(where, id, e.target.checked))} />
+            <input type="checkbox" role="switch" className={switchToggle} checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(where, id, e.target.checked))} />
           </label>
         )}
       </section>
@@ -453,7 +456,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         </div>
         {onHost ? (
           <p className="agents-status">
-            <span className={onHost.session.state === "working" || onHost.session.state === "idle" ? "agents-dot on" : onHost.session.state === "error text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" ? "agents-dot agents-dot-bad" : "agents-dot"} aria-hidden />
+            <span className={onHost.session.state === "working" || onHost.session.state === "idle" ? "agents-dot on" : onHost.session.state === errorLine ? "agents-dot agents-dot-bad" : "agents-dot"} aria-hidden />
             <span>
               {`${PROVIDER[onHost.session.provider] ?? onHost.session.provider} on `}
               <Link className="agents-host-link" to={`/agents/hosts/${onHost.host.id}`}>
@@ -716,7 +719,7 @@ function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: A
         <button className="agents-chevron" aria-expanded={tools} aria-label={`${f.name}'s tools`} disabled={ended} onClick={() => setTools(!tools)}>
           <Icon name={tools ? "arrow-down-01" : "arrow-right-01"} size={14} />
         </button>
-        <span className="agents-item-icon">{f.kind ? <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover monogram bg-[oklch(0.62_0.11_var(--hue))] text-white text-[length:calc(var(--icon,72px)_*_0.42)] font-book tracking-[-0.02em] agents-conn-icon">{[...f.name][0]?.toUpperCase() ?? "?"}</span> : <AppIcon name={name} icon={app?.icon} appKey={app?.key ?? f.app} />}</span>
+        <span className="agents-item-icon">{f.kind ? <span className={`${iconTile} ${monogramTile} agents-conn-icon`}>{[...f.name][0]?.toUpperCase() ?? "?"}</span> : <AppIcon name={name} icon={app?.icon} appKey={app?.key ?? f.app} />}</span>
         <span className="agents-item-name" title={f.kind ? f.url : `${f.alias} · ${f.app}`}>
           {f.name}
         </span>

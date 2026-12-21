@@ -50,6 +50,34 @@ import {
   updateStatus,
 } from "../lib/updates";
 
+const aboutTag = "about-tag py-0 px-1.5 rounded-[999px] bg-(color:--start-tile) text-muted-foreground text-[length:12px] leading-[18px]";
+
+const aboutLists = "about-lists [&>section]:grid grid gap-7";
+
+const aboutList = "about-list [&>li]:grid [&>li]:gap-0.5 [&>li]:py-2.5 [&>li]:px-0 [&>li]:text-[length:inherit] [&>li+li]:m-0 [&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [&>li>span:first-child]:flex [&>li>span:first-child]:flex-wrap [&>li>span:first-child]:items-center [&>li>span:first-child]:gap-2";
+
+const aboutFacts = "about-facts grid grid-cols-[148px_minmax(0,1fr)] items-center gap-[4px_16px] m-0 pt-2.5 [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:gap-1 [&_dd]:min-w-0 [&_dd]:min-h-7 [&_dd]:m-0 [&_dd]:select-text @max-[560px]:grid-cols-[minmax(0,1fr)] @max-[560px]:gap-0 @max-[560px]:[&_dd]:mb-1.5";
+
+const aboutSandbox = "about-sandbox h-98 mt-2.5 overflow-hidden rounded-[12px] bg-background [box-shadow:0_0_0_1px_var(--start-tile-2)] [&[hidden]]:hidden [&>.reveal]:h-full [&_.reveal>*]:min-h-0 [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none [&_iframe]:bg-transparent [&_iframe]:[color-scheme:light_dark] [&+small]:mt-2.5";
+
+export const appInfoMore = "app-info-more [.app-info_&]:absolute [.app-info_&]:top-1.5 [.app-info_&]:right-1.5 [.app-info_&]:grid [.app-info_&]:place-items-center [.app-info_&]:w-7 [.app-info_&]:h-7 [.app-info_&]:rounded-[50%] [.app-info_&]:text-muted-foreground [.app-info_&]:[transition:background-color_80ms_ease-out] [.app-info_&:is(:hover,_:focus-visible,_[aria-expanded='true'])]:bg-(color:--start-tile-2) can-hover:[.app-info_.new-app-cards>li:not(:hover)>&:not(:focus-visible,_[aria-expanded='true'])]:opacity-0";
+
+export const newAppCard = "new-app-card [--icon:72px] grid place-items-center aspect-[7/5] mb-3 border border-(color:--start-card-edge) rounded-[10px] [background:var(--start-card)_padding-box] [transition:background-color_80ms_ease-out] [.new-app-cards_button:is(:hover,_:active):not(:disabled)>&]:bg-(color:--start-tile-2) [.new-app-cards_button[aria-busy]>&]:bg-(color:--start-tile-2) [&.new-app-card]:[.new-app-cards_button:focus-visible>&]:bg-(color:--start-tile-3) @max-[430px]:[--icon:56px] [.app-info_&]:[--icon:56px] [.app-info_&]:mb-2.5";
+
+export const newAppCards = "new-app-cards grid grid-cols-[repeat(3,1fr)] gap-[24px_16px] m-0 pt-3 px-0 pb-0 list-none [&_button]:w-full [&_button]:text-inherit [&_button]:leading-[20px] [&_button]:text-center [&_button:disabled:not([aria-busy])]:opacity-50 [&.new-app-cards]:@max-[640px]:grid-cols-[repeat(2,1fr)] @max-[640px]:gap-[20px_12px] [&.new-app-cards]:[.app-info_&]:grid-cols-[repeat(4,1fr)] [.app-info_&]:gap-[20px_12px] [.app-info_&]:pt-3.5 [&.new-app-cards.new-app-cards]:@max-[640px]:[.app-info_&]:grid-cols-[repeat(3,1fr)] [&&.new-app-cards.new-app-cards.new-app-cards]:@max-[430px]:[.app-info_&]:grid-cols-[repeat(2,1fr)] [.app-info_&>li]:relative";
+
+const aboutRow = "about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2";
+
+const aboutProblem = "about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0";
+
+export const newAppClose = "new-app-close [.new-app_&]:sticky z-2 top-3.5 float-right [.new-app_&]:w-8 [.new-app_&]:h-8 mt-3.5 -mr-0.5 -mb-10.5 ml-0 [.new-app_&]:rounded-[50%] [.new-app_&]:text-(color:--start-close) [.new-app_&:is(:hover,_:focus-visible)]:bg-(color:--start-tile) [&&.new-app-close]:[.new-app_&:active]:bg-(color:--start-tile-3)";
+
+export const newAppScroll = "new-app-scroll [&_button]:h-auto [&_button]:p-0 [&_button]:border-0 [&_button]:rounded-none [&_button]:[background:none] [&_button]:text-inherit [&_button]:[font-family:inherit] [&_button]:text-[length:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] h-full pt-0 px-4 pb-6 [overflow:hidden_auto] [overscroll-behavior:contain] [scroll-padding:64px_0_24px] [scrollbar-color:var(--start-tile-2)_transparent] [scrollbar-width:thin] [container-type:inline-size] max-xs:pb-[calc(24px_+_env(safe-area-inset-bottom))]";
+
+export const appInfo = "app-info [&_small]:block [&_small]:text-muted-foreground [&_small]:text-[length:12.5px] [&_small]:leading-[17px] [&_button.ghost]:flex-none [&_button.ghost]:min-h-7 [&_button.ghost]:py-1 [&_button.ghost]:px-3 [&_button.ghost]:rounded-[999px] [&_button.ghost]:bg-(color:--start-tile) [&_button.ghost]:text-ink [&_button.ghost]:text-[length:13px] [&_button.ghost]:leading-[18px] [&_button.ghost]:whitespace-nowrap [&_button.ghost]:[transition:background-color_80ms_ease-out] [&_button.ghost:is(:hover,_:focus-visible):not(:disabled)]:bg-(color:--start-tile-2) [&_button.ghost:disabled]:text-ink-subtle";
+
+export const newApp = "new-app [--start-ground:#e9e7e8] [--start-edge:#ebebeb] [--start-tile:#0000000b] [--start-tile-2:#00000014] [--start-tile-3:#0000001f] [--start-card:#f3f3f3] [--start-card-edge:#0000000c] [--start-close:#7f7d7e] [&.dialog]:w-[min(800px,100vw_-_32px)] h-[min(560px,var(--vv-height,100dvh)_-_32px)] [&.dialog]:max-h-none m-auto [&.dialog]:p-0 overflow-hidden [&.dialog]:bg-(color:--start-ground) [&.dialog]:[box-shadow:inset_0_0_0_1px_var(--start-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] dark:[&.dialog]:[--start-ground:#2b2b2c] dark:[&.dialog]:[--start-edge:#ffffff14] dark:[&.dialog]:[--start-tile:#ffffff12] dark:[&.dialog]:[--start-tile-2:#ffffff1c] dark:[&.dialog]:[--start-tile-3:#ffffff29] dark:[&.dialog]:[--start-card:#353536] dark:[&.dialog]:[--start-card-edge:#ffffff0f] dark:[&.dialog]:[--start-close:#9c9c9c] [&.dialog::backdrop]:bg-[#0000004d] max-xs:top-auto max-xs:right-0 max-xs:bottom-0 max-xs:left-0 [&.new-app.new-app]:max-xs:w-full max-xs:h-[calc(var(--vv-height,100dvh)_-_44px)] max-xs:m-0 max-xs:rounded-[20px_20px_0_0] max-xs:open:[animation:new-app-sheet-in_320ms_cubic-bezier(0.22,1,0.36,1)_backwards]";
+
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -97,9 +125,9 @@ export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSumma
     // * New app (components/StartDialog.tsx), as aiellie.apps' Apps draws it (apps/apps/src/start.css): 800 by 560,
     // gray like * glass, its tiles and cards a shade apart from it. A phone gets it as a sheet from the bottom, two
     // cards a row.
-    <Dialog className="new-app [--start-ground:#e9e7e8] [--start-edge:#ebebeb] [--start-tile:#0000000b] [--start-tile-2:#00000014] [--start-tile-3:#0000001f] [--start-card:#f3f3f3] [--start-card-edge:#0000000c] [--start-close:#7f7d7e] [&.dialog]:w-[min(800px,100vw_-_32px)] h-[min(560px,var(--vv-height,100dvh)_-_32px)] [&.dialog]:max-h-none m-auto [&.dialog]:p-0 overflow-hidden [&.dialog]:bg-(color:--start-ground) [&.dialog]:[box-shadow:inset_0_0_0_1px_var(--start-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] dark:[&.dialog]:[--start-ground:#2b2b2c] dark:[&.dialog]:[--start-edge:#ffffff14] dark:[&.dialog]:[--start-tile:#ffffff12] dark:[&.dialog]:[--start-tile-2:#ffffff1c] dark:[&.dialog]:[--start-tile-3:#ffffff29] dark:[&.dialog]:[--start-card:#353536] dark:[&.dialog]:[--start-card-edge:#ffffff0f] dark:[&.dialog]:[--start-close:#9c9c9c] [&.dialog::backdrop]:bg-[#0000004d] max-xs:top-auto max-xs:right-0 max-xs:bottom-0 max-xs:left-0 [&.new-app.new-app]:max-xs:w-full max-xs:h-[calc(var(--vv-height,100dvh)_-_44px)] max-xs:m-0 max-xs:rounded-[20px_20px_0_0] max-xs:open:[animation:new-app-sheet-in_320ms_cubic-bezier(0.22,1,0.36,1)_backwards] app-info [&_small]:block [&_small]:text-muted-foreground [&_small]:text-[length:12.5px] [&_small]:leading-[17px] [&_button.ghost]:flex-none [&_button.ghost]:min-h-7 [&_button.ghost]:py-1 [&_button.ghost]:px-3 [&_button.ghost]:rounded-[999px] [&_button.ghost]:bg-(color:--start-tile) [&_button.ghost]:text-ink [&_button.ghost]:text-[length:13px] [&_button.ghost]:leading-[18px] [&_button.ghost]:whitespace-nowrap [&_button.ghost]:[transition:background-color_80ms_ease-out] [&_button.ghost:is(:hover,_:focus-visible):not(:disabled)]:bg-(color:--start-tile-2) [&_button.ghost:disabled]:text-ink-subtle" dismissOnBackdrop onClose={onClose} aria-labelledby={title}>
-      <div className="new-app-scroll [&_button]:h-auto [&_button]:p-0 [&_button]:border-0 [&_button]:rounded-none [&_button]:[background:none] [&_button]:text-inherit [&_button]:[font-family:inherit] [&_button]:text-[length:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] h-full pt-0 px-4 pb-6 [overflow:hidden_auto] [overscroll-behavior:contain] [scroll-padding:64px_0_24px] [scrollbar-color:var(--start-tile-2)_transparent] [scrollbar-width:thin] [container-type:inline-size] max-xs:pb-[calc(24px_+_env(safe-area-inset-bottom))]">
-        <IconButton icon="cancel-01" label="Close" className="new-app-close [.new-app_&]:sticky z-2 top-3.5 float-right [.new-app_&]:w-8 [.new-app_&]:h-8 mt-3.5 -mr-0.5 -mb-10.5 ml-0 [.new-app_&]:rounded-[50%] [.new-app_&]:text-(color:--start-close) [.new-app_&:is(:hover,_:focus-visible)]:bg-(color:--start-tile) [&&.new-app-close]:[.new-app_&:active]:bg-(color:--start-tile-3)" onClick={onClose} />
+    <Dialog className={`${newApp} ${appInfo}`} dismissOnBackdrop onClose={onClose} aria-labelledby={title}>
+      <div className={newAppScroll}>
+        <IconButton icon="cancel-01" label="Close" className={newAppClose} onClick={onClose} />
         {/* The app: its icon, its name and who it is by; and the one main button. */}
         {/* * App info, as aiellie.apps' Apps draws an app's dialog (apps/apps/src/files.tsx, info.tsx, * app.css): New
            app's dialog above, with the app at its head, then one page of what is known of it. */}
@@ -117,7 +145,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSumma
         </header>
         {app.problem && (
           // What went wrong, as the kit's Notice says a problem: dark red words on the lightest red.
-          <p className="about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0" role="alert">
+          <p className={aboutProblem} role="alert">
             {app.problem}
           </p>
         )}
@@ -231,20 +259,20 @@ function Held({ app, files: all, onOpen, keeps }: { app: AppSummary; keeps: bool
         Files <span>{files.length}</span>
       </h4>
       {problem && (
-        <p className="about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0" role="alert">
+        <p className={aboutProblem} role="alert">
           {problem}
         </p>
       )}
       {files.length === 0 ? (
-        keeps && <p className="about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2">No files yet. New file starts one.</p>
+        keeps && <p className={aboutRow}>No files yet. New file starts one.</p>
       ) : (
-        <ul className="new-app-cards grid grid-cols-[repeat(3,1fr)] gap-[24px_16px] m-0 pt-3 px-0 pb-0 list-none [&_button]:w-full [&_button]:text-inherit [&_button]:leading-[20px] [&_button]:text-center [&_button:disabled:not([aria-busy])]:opacity-50 [&.new-app-cards]:@max-[640px]:grid-cols-[repeat(2,1fr)] @max-[640px]:gap-[20px_12px] [&.new-app-cards]:[.app-info_&]:grid-cols-[repeat(4,1fr)] [.app-info_&]:gap-[20px_12px] [.app-info_&]:pt-3.5 [&.new-app-cards.new-app-cards]:@max-[640px]:[.app-info_&]:grid-cols-[repeat(3,1fr)] [&&.new-app-cards.new-app-cards.new-app-cards]:@max-[430px]:[.app-info_&]:grid-cols-[repeat(2,1fr)] [.app-info_&>li]:relative" aria-label={`${app.name} files`}>
+        <ul className={newAppCards} aria-label={`${app.name} files`}>
           {files.map((f) => {
             const on = takes(f);
             return (
               <li key={f.key} data-host={f.host}>
                 <button type="button" onClick={() => onOpen(f)}>
-                  <span className="new-app-card [--icon:72px] grid place-items-center aspect-[7/5] mb-3 border border-(color:--start-card-edge) rounded-[10px] [background:var(--start-card)_padding-box] [transition:background-color_80ms_ease-out] [.new-app-cards_button:is(:hover,_:active):not(:disabled)>&]:bg-(color:--start-tile-2) [.new-app-cards_button[aria-busy]>&]:bg-(color:--start-tile-2) [&.new-app-card]:[.new-app-cards_button:focus-visible>&]:bg-(color:--start-tile-3) @max-[430px]:[--icon:56px] [.app-info_&]:[--icon:56px] [.app-info_&]:mb-2.5" aria-hidden>
+                  <span className={newAppCard} aria-hidden>
                     <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
                   </span>
                   {f.title}
@@ -269,7 +297,7 @@ function FileMore({ file, items }: { file: HomeFile; items: { label: string; run
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button ref={trigger} type="button" className="app-info-more [.app-info_&]:absolute [.app-info_&]:top-1.5 [.app-info_&]:right-1.5 [.app-info_&]:grid [.app-info_&]:place-items-center [.app-info_&]:w-7 [.app-info_&]:h-7 [.app-info_&]:rounded-[50%] [.app-info_&]:text-muted-foreground [.app-info_&]:[transition:background-color_80ms_ease-out] [.app-info_&:is(:hover,_:focus-visible,_[aria-expanded='true'])]:bg-(color:--start-tile-2) can-hover:[.app-info_.new-app-cards>li:not(:hover)>&:not(:focus-visible,_[aria-expanded='true'])]:opacity-0" aria-label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className={appInfoMore} aria-label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="more-horizontal" />
       </button>
       {open && (
@@ -330,7 +358,7 @@ function Sandbox({ app }: { app: InstalledApp }) {
           seen && (
             <>
               {/* Developer's view of an app's code (DevWorkspace.tsx AppCode), to read; it comes the first time it is asked for. As Developer's page holds it (.dev), where its styles are. */}
-              <div className="about-sandbox h-98 mt-2.5 overflow-hidden rounded-[12px] bg-background [box-shadow:0_0_0_1px_var(--start-tile-2)] [&[hidden]]:hidden [&>.reveal]:h-full [&_.reveal>*]:min-h-0 [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none [&_iframe]:bg-transparent [&_iframe]:[color-scheme:light_dark] [&+small]:mt-2.5 about-code [&&.about-code]:[&_.reveal-content]:flex">
+              <div className={`${aboutSandbox} about-code [&&.about-code]:[&_.reveal-content]:flex`}>
                 {/* Developer (src/pages/Dev.tsx), in panels: the dev apps in the left one, beside all of them (/dev) or
                    the one open to work on (/dev/<id>, src/pages/DevWorkspace.tsx). Its rules start at .dev, so they
                    hold over the shell's later ones. */}
@@ -388,11 +416,11 @@ function Try({ app, seen }: { app: InstalledApp; seen: boolean }) {
   return (
     <>
       {problem && (
-        <p className="about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0" role="alert">
+        <p className={aboutProblem} role="alert">
           {problem}
         </p>
       )}
-      <div className="about-sandbox h-98 mt-2.5 overflow-hidden rounded-[12px] bg-background [box-shadow:0_0_0_1px_var(--start-tile-2)] [&[hidden]]:hidden [&>.reveal]:h-full [&_.reveal>*]:min-h-0 [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none [&_iframe]:bg-transparent [&_iframe]:[color-scheme:light_dark] [&+small]:mt-2.5" hidden={!!problem}>
+      <div className={aboutSandbox} hidden={!!problem}>
         <SkeletonReveal loading={!loaded} skeleton={<PageSkeleton />}>
           {/* The app's page never learns this page's address from its referrer (AUI-856). */}
           <iframe ref={frame} referrerPolicy="no-referrer" title={`${app.name}, in a sandbox`} />
@@ -415,7 +443,7 @@ function About({ app }: { app: AppSummary }) {
   return (
     <section>
       <h4>Information</h4>
-      <dl className="about-facts grid grid-cols-[148px_minmax(0,1fr)] items-center gap-[4px_16px] m-0 pt-2.5 [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:gap-1 [&_dd]:min-w-0 [&_dd]:min-h-7 [&_dd]:m-0 [&_dd]:select-text @max-[560px]:grid-cols-[minmax(0,1fr)] @max-[560px]:gap-0 @max-[560px]:[&_dd]:mb-1.5">
+      <dl className={aboutFacts}>
         {(app.version || app.build !== undefined) && <Fact label="Version">{releaseLabel(app)}</Fact>}
         {!bundleless(app) && <Fact label="Size">{formatSize(app.size)}</Fact>}
         <Fact label="Added">
@@ -509,7 +537,7 @@ function AppPin({ app }: { app: AppSummary }) {
   const did = parseDid(app.bundleId);
   const who = did?.method === "web" ? did.host : app.bundleId;
   return (
-    <div className="about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2" data-pinned={pin ? "" : undefined}>
+    <div className={aboutRow} data-pinned={pin ? "" : undefined}>
       <span>
         {pin
           ? `Pinned to one key: only builds it signed are installed. If ${who} stops listing the key, the app stops opening.`
@@ -538,7 +566,7 @@ function Permissions({ did, name, declared, network }: { did: string; name: stri
       <h4>Permissions</h4>
       {grants && <GrantList did={did} appName={name} grants={grants} />}
       {(declared?.length || reaches) && (
-        <ul className="about-list [&>li]:grid [&>li]:gap-0.5 [&>li]:py-2.5 [&>li]:px-0 [&>li]:text-[length:inherit] [&>li+li]:m-0 [&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [&>li>span:first-child]:flex [&>li>span:first-child]:flex-wrap [&>li>span:first-child]:items-center [&>li>span:first-child]:gap-2" aria-label="Declared by the app">
+        <ul className={aboutList} aria-label="Declared by the app">
           {declared?.map((p) => (
             <li key={p}>
               <span>{DECLARED[p].label}</span>
@@ -607,7 +635,7 @@ function Updates({ app }: { app: AppSummary }) {
           <Icon name="refresh" />
         </Popover>
       </h4>
-      <dl className="about-facts grid grid-cols-[148px_minmax(0,1fr)] items-center gap-[4px_16px] m-0 pt-2.5 [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:gap-1 [&_dd]:min-w-0 [&_dd]:min-h-7 [&_dd]:m-0 [&_dd]:select-text @max-[560px]:grid-cols-[minmax(0,1fr)] @max-[560px]:gap-0 @max-[560px]:[&_dd]:mb-1.5">
+      <dl className={aboutFacts}>
         <Fact label="Install updates">
           <Pick label="Install updates" value={updateMode(app)} choices={MODES} onPick={(mode) => void setUpdateMode(app.id, mode)} />
         </Fact>
@@ -617,7 +645,7 @@ function Updates({ app }: { app: AppSummary }) {
         </Fact>
       </dl>
       {(status || u?.updated) && (
-        <div className="about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2">
+        <div className={aboutRow}>
           <span>
             {status && (
               <span className={status === u?.lastError ? "about-wrong text-danger" : undefined} role="status">
@@ -813,9 +841,9 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
     <small>From {file!.title}</small>
   );
   return (
-    <div ref={part} className="about-lists [&>section]:grid grid gap-7">
+    <div ref={part} className={aboutLists}>
       {failed && (
-        <p className="about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0" role="alert">
+        <p className={aboutProblem} role="alert">
           Couldn't read {file!.title}'s tools: {listing.error}
           {built && ` What ${app.name}'s build lists:`}
         </p>
@@ -823,7 +851,7 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
       {!file && built === null ? (
         <section>
           <h4>Tools</h4>
-          <p className="about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2">Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
+          <p className={aboutRow}>Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
         </section>
       ) : (
         <SkeletonReveal
@@ -848,20 +876,20 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
 /** A server's tools and events, each with its words and its schemas folded. `from`: what stands at the end of the tools' heading. */
 function ListingView({ listing, from }: { listing: McpListing; from: ReactNode }) {
   return (
-    <div className="about-lists [&>section]:grid grid gap-7">
+    <div className={aboutLists}>
       <section>
         <h4>
           Tools <span>{listing.tools.length}</span>
           {from}
         </h4>
         {listing.tools.length > 0 && (
-          <ul className="about-list [&>li]:grid [&>li]:gap-0.5 [&>li]:py-2.5 [&>li]:px-0 [&>li]:text-[length:inherit] [&>li+li]:m-0 [&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [&>li>span:first-child]:flex [&>li>span:first-child]:flex-wrap [&>li>span:first-child]:items-center [&>li>span:first-child]:gap-2" aria-label="Tools">
+          <ul className={aboutList} aria-label="Tools">
             {listing.tools.map((t) => (
               <li key={t.name}>
                 <span>
                   <code>{t.name}</code>
-                  {t.annotations?.readOnlyHint && <span className="about-tag py-0 px-1.5 rounded-[999px] bg-(color:--start-tile) text-muted-foreground text-[length:12px] leading-[18px]">Read-only</span>}
-                  {t.annotations?.destructiveHint && <span className="about-tag py-0 px-1.5 rounded-[999px] bg-(color:--start-tile) text-muted-foreground text-[length:12px] leading-[18px]">Destructive</span>}
+                  {t.annotations?.readOnlyHint && <span className={aboutTag}>Read-only</span>}
+                  {t.annotations?.destructiveHint && <span className={aboutTag}>Destructive</span>}
                 </span>
                 {t.description && <small>{t.description}</small>}
                 <SchemaFold label="Input" schema={t.inputSchema ?? {}} none="No arguments" />
@@ -875,7 +903,7 @@ function ListingView({ listing, from }: { listing: McpListing; from: ReactNode }
           Events <span>{listing.events.length}</span>
         </h4>
         {listing.events.length > 0 && (
-          <ul className="about-list [&>li]:grid [&>li]:gap-0.5 [&>li]:py-2.5 [&>li]:px-0 [&>li]:text-[length:inherit] [&>li+li]:m-0 [&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [&>li>span:first-child]:flex [&>li>span:first-child]:flex-wrap [&>li>span:first-child]:items-center [&>li>span:first-child]:gap-2" aria-label="Events">
+          <ul className={aboutList} aria-label="Events">
             {listing.events.map((e) => (
               <li key={e.name}>
                 <span>

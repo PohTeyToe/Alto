@@ -6,7 +6,7 @@ import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { Accounts } from "./Accounts";
 import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";
-import { useIsMobile } from "./Panels";
+import { useIsMobile, panelHandle } from "./Panels";
 import { AiSpendRow } from "./SpendLimit";
 import { useArmed } from "./useArmed";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
@@ -48,6 +48,28 @@ import { Icon } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
 import { ghostButton } from "./Button";
+
+export const switchToggle = "switch appearance-none flex-none relative w-8 h-5 m-0 rounded-full bg-overlay cursor-pointer [transition:background-color_250ms_cubic-bezier(0.22,1,0.36,1)] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-[50%] after:bg-background after:shadow-thumb after:[transition:transform_250ms_cubic-bezier(0.22,1,0.36,1)] checked:bg-solid checked:[&::after]:[transform:translateX(12px)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2";
+
+export const settingsSaved = "settings-saved [.settings-dialog_&_input]:border-(color:--dialog-line) [.settings-dialog_&_input]:bg-kit-surface flex items-center gap-2 min-w-0 [&_button]:flex-none [&_button]:whitespace-nowrap [&_input]:h-8 [&_input]:py-0 [&_input]:px-3 [&_input]:border [&_input]:border-border [&_input]:rounded-md [&_input]:bg-background [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:min-w-0 [&_input]:w-[min(260px,50vw)]";
+
+const settingsRow = "settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3";
+
+const settingsPane = "settings-pane flex-1 min-w-0 mt-0 mr-2 mb-2 ml-0.5 rounded-[14px] bg-(color:--find-card) [box-shadow:0_0_0_1px_var(--find-card-edge)] min-h-0 py-6 px-7 overflow-y-auto [&>section:has(>_.settings-empty)]:flex [&>section:has(>_.settings-empty)]:flex-col [&>section:has(>_.settings-empty)]:min-h-full [&>section:first-child]:pt-0 [&>section:first-child]:border-t-0 [&>section:last-child]:mb-0 [&_section_section:not(.add-account)]:mt-8 [&_section_section:not(.add-account)]:mx-0 [&_section_section:not(.add-account)]:mb-0 [&_section_section:not(.add-account)]:p-0 [&_section_section:not(.add-account)]:border-t-0 [&_section_section>h3]:m-0 [&_section_section>h3]:font-book max-desk:mt-0 max-desk:mx-1.5 max-desk:mb-1.5 max-desk:pt-5 max-desk:px-4 max-desk:pb-6";
+
+export const settingsDialog = "settings [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-6 [&_h1]:text-[length:22px] [&_section]:mt-0 [&_section]:mx-0 [&_section]:mb-8 [&_section]:pt-4 [&_section]:border-t [&_section]:border-t-border [&_h2]:mt-0 [&_h2]:mx-0 [&_h2]:mb-2 [&_h2]:text-[length:15px] [&_h3]:mt-4 [&_h3]:mx-0 [&_h3]:mb-1.5 [&_h3]:text-ui";
+
+export const settingsAside = "settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]";
+
+const settingsFieldHint = "settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [&.settings-hint.settings-hint]:[.settings-pane_&]:-mt-2 [&.settings-hint.settings-hint]:[.settings-pane_&]:mx-0 [&.settings-hint.settings-hint]:[.settings-pane_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mt-0.5 [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mx-0 [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]";
+
+const settingsRowHint = "settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]";
+
+export const settingsLead = "settings-hint [.settings-head>&]:col-span-full [.settings_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]";
+
+export const settingsHint = "settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]";
+
+export const settingsHead = "settings-head grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-center mt-0 mx-0 mb-5 [&>h2]:col-[1] [&>:not(h2,_.settings-hint)]:col-[2] [&>:not(h2,_.settings-hint)]:row-[1] [.settings_&_h2]:m-0 [.settings_&_h2]:text-[length:15px] [.settings_&_h2]:font-medium [.settings_&_h2]:leading-[20px]";
 
 const byName = (typed: string) => (typed ? findByName(SETTINGS_FINDS, typed, (f) => f.name) : SETTINGS_FINDS.filter((f) => !f.within));
 
@@ -175,7 +197,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
         <>
           {names}
           {/* The one that is looked at: larger, in the middle, and under it what Enter does. */}
-          <div className="settings [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-6 [&.settings]:[&_h1]:text-[length:22px] [&_section]:mt-0 [&_section]:mx-0 [&_section]:mb-8 [&_section]:pt-4 [&_section]:border-t [&_section]:border-t-border [&_h2]:mt-0 [&_h2]:mx-0 [&_h2]:mb-2 [&.settings]:[&_h2]:text-[length:15px] [&_h3]:mt-4 [&_h3]:mx-0 [&_h3]:mb-1.5 [&.settings]:[&_h3]:text-ui settings-pane flex-1 min-w-0 mt-0 mr-2 mb-2 ml-0.5 rounded-[14px] bg-(color:--find-card) [box-shadow:0_0_0_1px_var(--find-card-edge)] min-h-0 py-6 px-7 overflow-y-auto [&>section:has(>_.settings-empty)]:flex [&>section:has(>_.settings-empty)]:flex-col [&>section:has(>_.settings-empty)]:min-h-full [&>section:first-child]:pt-0 [&>section:first-child]:border-t-0 [&>section:last-child]:mb-0 [&_section_section:not(.add-account)]:mt-8 [&_section_section:not(.add-account)]:mx-0 [&_section_section:not(.add-account)]:mb-0 [&_section_section:not(.add-account)]:p-0 [&_section_section:not(.add-account)]:border-t-0 [&_section_section>h3]:m-0 [&_section_section>h3]:font-book max-desk:mt-0 max-desk:mx-1.5 max-desk:mb-1.5 max-desk:pt-5 max-desk:px-4 max-desk:pb-6">{shown}</div>
+          <div className={`settings [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-6 [&.settings]:[&_h1]:text-[length:22px] [&_section]:mt-0 [&_section]:mx-0 [&_section]:mb-8 [&_section]:pt-4 [&_section]:border-t [&_section]:border-t-border [&_h2]:mt-0 [&_h2]:mx-0 [&_h2]:mb-2 [&.settings]:[&_h2]:text-[length:15px] [&_h3]:mt-4 [&_h3]:mx-0 [&_h3]:mb-1.5 [&.settings]:[&_h3]:text-ui ${settingsPane}`}>{shown}</div>
         </>
       ) : (
         <Group className="settings-parts flex-1 min-h-0">
@@ -183,8 +205,8 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
             {names}
           </Panel>
           {/* No line of its own: the card's edge is the line. Its grip still shows under the pointer. */}
-          <Separator className="panel-handle relative z-2 flex-none flex items-center justify-center w-px bg-border outline-none after:content-[''] after:absolute after:inset-y-0 after:-inset-x-1 [&.panel-handle]:before:content-[''] before:flex-none before:w-1 before:h-6 before:rounded-sm before:bg-border before:opacity-0 before:[transition:opacity_100ms_ease-in-out] [&:is([data-separator='hover'],_[data-separator='active'],_[data-separator='focus'],_:focus-visible)::before]:opacity-100 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:[&::after]:-inset-y-1 aria-[orientation=horizontal]:[&::after]:inset-x-0 aria-[orientation=horizontal]:[&::before]:w-6 aria-[orientation=horizontal]:[&::before]:h-1 settings-handle [background:none] [&::before]:bg-(color:--find-ink-3)" />
-          <Panel id="settings-pane" className="settings [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-6 [&_h1]:text-[length:22px] [&_section]:mt-0 [&_section]:mx-0 [&_section]:mb-8 [&_section]:pt-4 [&_section]:border-t [&_section]:border-t-border [&_h2]:mt-0 [&_h2]:mx-0 [&_h2]:mb-2 [&_h2]:text-[length:15px] [&_h3]:mt-4 [&_h3]:mx-0 [&_h3]:mb-1.5 [&_h3]:text-ui settings-pane flex-1 min-w-0 mt-0 mr-2 mb-2 ml-0.5 rounded-[14px] bg-(color:--find-card) [box-shadow:0_0_0_1px_var(--find-card-edge)] min-h-0 py-6 px-7 overflow-y-auto [&>section:has(>_.settings-empty)]:flex [&>section:has(>_.settings-empty)]:flex-col [&>section:has(>_.settings-empty)]:min-h-full [&>section:first-child]:pt-0 [&>section:first-child]:border-t-0 [&>section:last-child]:mb-0 [&_section_section:not(.add-account)]:mt-8 [&_section_section:not(.add-account)]:mx-0 [&_section_section:not(.add-account)]:mb-0 [&_section_section:not(.add-account)]:p-0 [&_section_section:not(.add-account)]:border-t-0 [&_section_section>h3]:m-0 [&_section_section>h3]:font-book max-desk:mt-0 max-desk:mx-1.5 max-desk:mb-1.5 max-desk:pt-5 max-desk:px-4 max-desk:pb-6">
+          <Separator className={`${panelHandle} settings-handle [background:none] [&::before]:bg-(color:--find-ink-3)`} />
+          <Panel id="settings-pane" className={`${settingsDialog} ${settingsPane}`}>
             {shown}
           </Panel>
         </Group>
@@ -216,9 +238,9 @@ function ConnectionsPane() {
   const signedIn = useAccount().status === "signed-in";
   return (
     <section aria-labelledby="connections-pane">
-      <header className="settings-head grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-center mt-0 mx-0 mb-5 [&>h2]:col-[1] [&>:not(h2,_.settings-hint)]:col-[2] [&>:not(h2,_.settings-hint)]:row-[1] [.settings_&_h2]:m-0 [.settings_&_h2]:text-[length:15px] [.settings_&_h2]:font-medium [.settings_&_h2]:leading-[20px]">
+      <header className={settingsHead}>
         <h2 id="connections-pane">Connections</h2>
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Connect once. Apps ask before using it, and Alto acts for them as you; they never see your sign-in.</p>
+        <p className={settingsLead}>Connect once. Apps ask before using it, and Alto acts for them as you; they never see your sign-in.</p>
       </header>
       {signedIn ? (
         <>
@@ -295,17 +317,17 @@ function NotificationsSection() {
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   return (
     <section aria-labelledby="notifications">
-      <header className="settings-head grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-center mt-0 mx-0 mb-5 [&>h2]:col-[1] [&>:not(h2,_.settings-hint)]:col-[2] [&>:not(h2,_.settings-hint)]:row-[1] [.settings_&_h2]:m-0 [.settings_&_h2]:text-[length:15px] [.settings_&_h2]:font-medium [.settings_&_h2]:leading-[20px]">
+      <header className={settingsHead}>
         <h2 id="notifications">Notifications</h2>
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Apps you allow notify each device where this is on, even with Alto closed. They can show on your lock screen. Recent notices also show in the avatar menu.</p>
+        <p className={settingsLead}>Apps you allow notify each device where this is on, even with Alto closed. They can show on your lock screen. Recent notices also show in the avatar menu.</p>
       </header>
       {!signedIn ? (
         <SignedOut>Sign in to get notifications.</SignedOut>
       ) : (
         <>
-          <div className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+          <div className={settingsRow}>
             <span>
-              This device <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{state ? DEVICE_PUSH_TEXT[state] : "Checking…"}</span>
+              This device <span className={settingsRowHint}>{state ? DEVICE_PUSH_TEXT[state] : "Checking…"}</span>
             </span>
             {(state === "off" || state === "on") && (
               <button type="button" className={state === "on" ? `${ghostButton} danger` : undefined} disabled={busy} onClick={() => act(state === "on" ? turnOffPush : turnOnPush)}>
@@ -316,14 +338,14 @@ function NotificationsSection() {
           {devices && devices.list.length > 0 && (
             <>
               <h3 id="push-devices">Your devices</h3>
-              <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Notifications are on for these. Remove one you lost or no longer use, and it gets no more.</p>
+              <p className={settingsHint}>Notifications are on for these. Remove one you lost or no longer use, and it gets no more.</p>
               {devices.list.map((d) => {
                 const name = d.label ?? "Unknown device";
                 const added = `${d.id === devices.here ? "This device, added" : "Added"} ${day(d.at)}`;
                 return (
-                  <div key={d.id} className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+                  <div key={d.id} className={settingsRow}>
                     <span>
-                      {name} <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{added}</span>
+                      {name} <span className={settingsRowHint}>{added}</span>
                     </span>
                     <button type="button" className={ghostButton} disabled={busy} aria-label={`Remove ${name} (${added})`} onClick={() => act(() => removePushDevice(d.id))}>
                       Remove
@@ -336,7 +358,7 @@ function NotificationsSection() {
         </>
       )}
       {error && (
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]" role="alert">
+        <p className={settingsHint} role="alert">
           {error}
         </p>
       )}
@@ -363,11 +385,11 @@ function AppearanceSection() {
   const step = (by: number) => row.current?.querySelector(".background-choices")?.scrollBy({ left: by * 280, behavior: "smooth" });
   return (
     <section aria-labelledby="appearance">
-      <header className="settings-head grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-center mt-0 mx-0 mb-5 [&>h2]:col-[1] [&>:not(h2,_.settings-hint)]:col-[2] [&>:not(h2,_.settings-hint)]:row-[1] [.settings_&_h2]:m-0 [.settings_&_h2]:text-[length:15px] [.settings_&_h2]:font-medium [.settings_&_h2]:leading-[20px]">
+      <header className={settingsHead}>
         <h2 id="appearance">Appearance</h2>
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">How Alto looks in this browser.</p>
+        <p className={settingsLead}>How Alto looks in this browser.</p>
       </header>
-      <div className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+      <div className={settingsRow}>
         <span id="theme-choice">Theme</span>
         {/* One of a few, side by side (the theme): the avatar menu's toggle, with each choice's name. */}
         <div className="segmented flex gap-0.5 p-0.5 rounded-full bg-muted [&_label]:relative [&_label]:flex [&_label]:items-center [&_label]:gap-1.5 [&_label]:h-7 [&_label]:py-0 [&_label]:px-3 [&_label]:rounded-full [&_label]:text-ink-subtle [&_label]:text-ui [&_label]:font-normal [&_label]:cursor-pointer [&_label]:[transition:color_150ms_cubic-bezier(0.22,1,0.36,1)] [&_label:hover]:text-ink [&_label:has(:checked)]:bg-popover [&&_label:has(:checked)]:text-ink [&_label:has(:checked)]:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] [&_label:has(:focus-visible)]:[outline:2px_solid_var(--ring)] [&_label:has(:focus-visible)]:outline-offset-1" role="radiogroup" aria-labelledby="theme-choice">
@@ -380,11 +402,11 @@ function AppearanceSection() {
           ))}
         </div>
       </div>
-      <div ref={row} className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3 background-row [&_button.ghost]:flex-none [&_button.ghost]:w-7 [&_button.ghost]:p-0 [&_button.ghost]:justify-center [.settings-pane_&]:grid [.settings-pane_&]:grid-cols-[minmax(0,1fr)_auto]">
+      <div ref={row} className={`${settingsRow} background-row [&_button.ghost]:flex-none [&_button.ghost]:w-7 [&_button.ghost]:p-0 [&_button.ghost]:justify-center [.settings-pane_&]:grid [.settings-pane_&]:grid-cols-[minmax(0,1fr)_auto]`}>
         <span id="background-choice">
-          Background <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Behind your apps on Home.</span>
+          Background <span className={settingsRowHint}>Behind your apps on Home.</span>
         </span>
-        <span className="settings-saved [.settings-dialog_&_input]:border-(color:--dialog-line) [.settings-dialog_&_input]:bg-kit-surface flex items-center gap-2 min-w-0 [&_button]:flex-none [&_button]:whitespace-nowrap [&_input]:h-8 [&_input]:py-0 [&_input]:px-3 [&_input]:border [&_input]:border-border [&_input]:rounded-md [&_input]:bg-background [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:min-w-0 [&_input]:w-[min(260px,50vw)]">
+        <span className={settingsSaved}>
           <button type="button" className={ghostButton} aria-label="Earlier backgrounds" onClick={() => step(-1)}>
             <Icon name="arrow-left-01" size={14} />
           </button>
@@ -406,11 +428,11 @@ function AppearanceSection() {
           ))}
         </ScrollFade>
       </div>
-      <label className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+      <label className={settingsRow}>
         <span>
-          Motion <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">The background flows slowly.</span>
+          Motion <span className={settingsRowHint}>The background flows slowly.</span>
         </span>
-        <input type="checkbox" role="switch" className="switch appearance-none flex-none relative w-8 h-5 m-0 rounded-full bg-overlay cursor-pointer [transition:background-color_250ms_cubic-bezier(0.22,1,0.36,1)] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-[50%] after:bg-background after:shadow-thumb after:[transition:transform_250ms_cubic-bezier(0.22,1,0.36,1)] checked:bg-solid checked:[&::after]:[transform:translateX(12px)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2" checked={motion} onChange={(e) => setBackgroundMotion(e.target.checked)} />
+        <input type="checkbox" role="switch" className={switchToggle} checked={motion} onChange={(e) => setBackgroundMotion(e.target.checked)} />
       </label>
     </section>
   );
@@ -425,14 +447,14 @@ function AiSection() {
   }, []);
   return (
     <section aria-labelledby="ai-voice">
-      <header className="settings-head grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-center mt-0 mx-0 mb-5 [&>h2]:col-[1] [&>:not(h2,_.settings-hint)]:col-[2] [&>:not(h2,_.settings-hint)]:row-[1] [.settings_&_h2]:m-0 [.settings_&_h2]:text-[length:15px] [.settings_&_h2]:font-medium [.settings_&_h2]:leading-[20px]">
+      <header className={settingsHead}>
         <h2 id="ai-voice">AI &amp; voice</h2>
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Apps call AI and transcription through Alto and never see your keys. Each app spends up to the daily limit you set.</p>
+        <p className={settingsLead}>Apps call AI and transcription through Alto and never see your keys. Each app spends up to the daily limit you set.</p>
       </header>
       {ai && (
         <>
           <AiKeyField local={ai.anthropicKey} />
-          <div className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+          <div className={settingsRow}>
             <span>Transcription</span>
             <Choice label="Transcription provider" value={(ai.voice ?? "device") as VoiceChoice} choices={VOICE_PROVIDERS.map((p) => ({ value: p.id, label: p.label }))} onPick={(voice) => void saveAiSettings({ voice })} />
           </div>
@@ -478,9 +500,9 @@ function RolesSection() {
   const done = (p: Promise<void>) => void p.then(() => setError(undefined), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   return (
     <section aria-labelledby="roles">
-      <header className="settings-head grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-center mt-0 mx-0 mb-5 [&>h2]:col-[1] [&>:not(h2,_.settings-hint)]:col-[2] [&>:not(h2,_.settings-hint)]:row-[1] [.settings_&_h2]:m-0 [.settings_&_h2]:text-[length:15px] [.settings_&_h2]:font-medium [.settings_&_h2]:leading-[20px]">
+      <header className={settingsHead}>
         <h2 id="roles">Roles</h2>
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Pick the app that does a job for all your apps, like serving AI calls. Only you can change it.</p>
+        <p className={settingsLead}>Pick the app that does a job for all your apps, like serving AI calls. Only you can change it.</p>
       </header>
       {!signedIn ? (
         <SignedOut>Sign in to pick one. Until then, Alto does each job.</SignedOut>
@@ -493,7 +515,7 @@ function RolesSection() {
           const shown = holder && !offered.some((a) => a.bundleId === holder) ? (apps.find((a) => a.bundleId === holder)?.name ?? "An app not installed here") : undefined;
           return (
             <Fragment key={role}>
-              <div className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+              <div className={settingsRow}>
                 <span>{ROLES[role].title}</span>
                 <Choice
                   label={ROLES[role].title}
@@ -503,7 +525,7 @@ function RolesSection() {
                   onPick={(to) => done(setRoleHolder(role, to || null))}
                 />
               </div>
-              <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">
+              <p className={settingsHint}>
                 {ROLES[role].hint}
                 {role === "ai-gateway" && holder ? " It uses its own keys, so your key and limits here apply only when signed out. Apps still ask before using AI." : ""}
                 {role === "ai-gateway" && offered.length === 0 && (
@@ -518,7 +540,7 @@ function RolesSection() {
         })
       )}
       {error && (
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]" role="alert">
+        <p className={settingsHint} role="alert">
           {error}
         </p>
       )}
@@ -571,12 +593,12 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
   return (
     <section aria-labelledby={id}>
       <h3 id={id}>{title}</h3>
-      <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{hint}</p>
+      <p className={settingsHint}>{hint}</p>
       {!p ? null : !p.configured ? (
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{title} isn't set up on this Alto yet.</p>
+        <p className={settingsHint}>{title} isn't set up on this Alto yet.</p>
       ) : p.connected ? (
-        <div className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
-          <span className="settings-saved [.settings-dialog_&_input]:border-(color:--dialog-line) [.settings-dialog_&_input]:bg-kit-surface flex items-center gap-2 min-w-0 [&_button]:flex-none [&_button]:whitespace-nowrap [&_input]:h-8 [&_input]:py-0 [&_input]:px-3 [&_input]:border [&_input]:border-border [&_input]:rounded-md [&_input]:bg-background [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:min-w-0 [&_input]:w-[min(260px,50vw)]">
+        <div className={settingsRow}>
+          <span className={settingsSaved}>
             {p.connected.avatar && <img src={p.connected.avatar} alt="" draggable={false} width={20} height={20} style={{ borderRadius: "50%" }} />}
             <span>@{p.connected.login}</span>
           </span>
@@ -586,7 +608,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
         </div>
       ) : handle ? (
         <form
-          className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3"
+          className={settingsRow}
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
             act(() => startConnect(id, as));
@@ -598,7 +620,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
           </button>
         </form>
       ) : (
-        <div className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+        <div className={settingsRow}>
           <span>Not connected</span>
           <button type="button" disabled={busy} onClick={() => act(() => startConnect(id))}>
             Connect {name}
@@ -606,12 +628,12 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
         </div>
       )}
       {p?.connected && p.install && (
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">
+        <p className={settingsHint}>
           For private repos, <a href={p.install} target="_blank" rel="noreferrer">install Alto's GitHub App</a> on their owner.
         </p>
       )}
       {error && (
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]" role="alert">
+        <p className={settingsHint} role="alert">
           {error}
         </p>
       )}
@@ -656,11 +678,11 @@ function ConnectionsSection() {
   return (
     <section aria-labelledby="connections">
       <h3 id="connections">Servers</h3>
-      <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Servers you connected for an app. Each key goes only to its own server; apps never see it.</p>
+      <p className={settingsHint}>Servers you connected for an app. Each key goes only to its own server; apps never see it.</p>
       {custom.map((c) => (
-        <div key={c.id} className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+        <div key={c.id} className={settingsRow}>
           <span>
-            {c.label} <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{new URL(c.url).hostname}, {how[c.auth]}, for {appName(c.app)}</span>
+            {c.label} <span className={settingsRowHint}>{new URL(c.url).hostname}, {how[c.auth]}, for {appName(c.app)}</span>
             {(c.uses || c.former) && <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit] connection-uses block [&.connection-uses.connection-uses]:mt-0.5 [&.connection-uses.connection-uses]:mx-0 [&.connection-uses.connection-uses]:mb-0">Used through its file by {usesLine(c, me)}</span>}
           </span>
           <button type="button" className={ghostButton} onClick={() => remove(c.id)}>
@@ -668,11 +690,11 @@ function ConnectionsSection() {
           </button>
         </div>
       ))}
-      {shared.length > 0 && <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Added with their own key by people you share a file with. Remove takes it off your file.</p>}
+      {shared.length > 0 && <p className={settingsHint}>Added with their own key by people you share a file with. Remove takes it off your file.</p>}
       {shared.map((c) => (
-        <div key={c.id} className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+        <div key={c.id} className={settingsRow}>
           <span>
-            {c.label} <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{new URL(c.url).hostname}, for a file of {appName(c.app)}, added by an editor</span>
+            {c.label} <span className={settingsRowHint}>{new URL(c.url).hostname}, for a file of {appName(c.app)}, added by an editor</span>
           </span>
           <button type="button" className={ghostButton} onClick={() => remove(c.id)}>
             Remove
@@ -680,7 +702,7 @@ function ConnectionsSection() {
         </div>
       ))}
       {error && (
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]" role="alert">
+        <p className={settingsHint} role="alert">
           {error}
         </p>
       )}
@@ -779,10 +801,10 @@ function KeyField({
   };
   return (
     <form className="settings-key" onSubmit={submit}>
-      <label className="settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3">
+      <label className={settingsRow}>
         <span>{label}</span>
         {value || display ? (
-          <span className="settings-saved [.settings-dialog_&_input]:border-(color:--dialog-line) [.settings-dialog_&_input]:bg-kit-surface flex items-center gap-2 min-w-0 [&_button]:flex-none [&_button]:whitespace-nowrap [&_input]:h-8 [&_input]:py-0 [&_input]:px-3 [&_input]:border [&_input]:border-border [&_input]:rounded-md [&_input]:bg-background [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:min-w-0 [&_input]:w-[min(260px,50vw)]">
+          <span className={settingsSaved}>
             <code>{display ?? maskKey(value)}</code>
             {action && (
               <button type="button" onClick={() => void done(action.run())}>
@@ -794,7 +816,7 @@ function KeyField({
             </button>
           </span>
         ) : (
-          <span className="settings-saved [.settings-dialog_&_input]:border-(color:--dialog-line) [.settings-dialog_&_input]:bg-kit-surface flex items-center gap-2 min-w-0 [&_button]:flex-none [&_button]:whitespace-nowrap [&_input]:h-8 [&_input]:py-0 [&_input]:px-3 [&_input]:border [&_input]:border-border [&_input]:rounded-md [&_input]:bg-background [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:min-w-0 [&_input]:w-[min(260px,50vw)]">
+          <span className={settingsSaved}>
             <input
               type="password"
               autoComplete="off"
@@ -808,9 +830,9 @@ function KeyField({
           </span>
         )}
       </label>
-      <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [&.settings-hint.settings-hint]:[.settings-pane_&]:-mt-2 [&.settings-hint.settings-hint]:[.settings-pane_&]:mx-0 [&.settings-hint.settings-hint]:[.settings-pane_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mt-0.5 [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mx-0 [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{help}</p>
+      <p className={settingsFieldHint}>{help}</p>
       {error && (
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [&.settings-hint.settings-hint]:[.settings-pane_&]:-mt-2 [&.settings-hint.settings-hint]:[.settings-pane_&]:mx-0 [&.settings-hint.settings-hint]:[.settings-pane_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mt-0.5 [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mx-0 [&.settings-hint]:[.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]" role="alert">
+        <p className={settingsFieldHint} role="alert">
           {error}
         </p>
       )}
@@ -834,15 +856,15 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
   }, [did]);
   const change = (cap: Capability, grant: "granted" | "denied" | undefined) => void setGrant(did, cap, grant);
   const caps = Object.keys(grants) as Capability[];
-  if (caps.length === 0) return <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Nothing asked for yet.</p>;
+  if (caps.length === 0) return <p className={settingsHint}>Nothing asked for yet.</p>;
   return (
     <ul className="grant-list [.settings-pane_&_li]:min-h-12 [.settings-pane_&_li]:m-0 [.settings-pane_&_li]:py-3 [.settings-pane_&_li]:px-0 [.settings-pane_&_li]:border-t [.settings-pane_&_li]:border-t-(color:--dialog-line) [.settings-pane_&_li+li]:mt-0 [&_li]:flex [&_li]:items-center [&_li]:justify-between [&_li]:gap-3 [&_li]:text-body m-0 p-0 list-none [&_li+li]:mt-1.5 [.about_&>li]:py-2.5 [.about_&>li]:px-0 [.about_&>li]:text-[length:inherit] [.about_&>li+li]:m-0 [.about_&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [.about_&+.about-list>li:first-child]:[box-shadow:inset_0_1px_var(--start-tile)] [.about_&>li]:flex [.about_&>li]:flex-wrap [.about_&>li]:items-center [.about_&>li]:justify-between [.about_&>li]:gap-[8px_12px]">
       {caps.map((cap) => (
         <Fragment key={cap}>
         <li>
           <span>{CAPABILITIES[cap].label}</span>
-          <span className="settings-saved [.settings-dialog_&_input]:border-(color:--dialog-line) [.settings-dialog_&_input]:bg-kit-surface flex items-center gap-2 min-w-0 [&_button]:flex-none [&_button]:whitespace-nowrap [&_input]:h-8 [&_input]:py-0 [&_input]:px-3 [&_input]:border [&_input]:border-border [&_input]:rounded-md [&_input]:bg-background [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:min-w-0 [&_input]:w-[min(260px,50vw)]">
-            <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{GRANT_LABEL[grants[cap]!]}</span>
+          <span className={settingsSaved}>
+            <span className={settingsAside}>{GRANT_LABEL[grants[cap]!]}</span>
             {/* A yes whose prompt has a choice (a provider's scopes, AI's daily limit) only that prompt gives, and an app not on this device has no prompt here: Turn off and Ask again, then the app asks. */}
             {!((away || isProvider(cap) || cap === "ai") && grants[cap] !== "granted") && (
               <button
@@ -864,7 +886,7 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
         </li>
         {pending[cap as AccountCap] && (
           <li>
-            <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]" role={pending[cap as AccountCap]!.error ? "alert" : "status"}>
+            <p className={settingsHint} role={pending[cap as AccountCap]!.error ? "alert" : "status"}>
               {pending[cap as AccountCap]!.error
                 ? `Not saved to your account yet: ${pending[cap as AccountCap]!.error} Trying again.`
                 : "Saving to your account…"}
@@ -915,16 +937,16 @@ function AppPermissions() {
   const asked = [...(grants[DEV_ASSISTANT.bundleId] ? [DEV_ASSISTANT] : []), ...apps.filter((a) => grants[a.bundleId]), ...away];
   return (
     <section aria-labelledby="app-permissions">
-      <header className="settings-head grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-center mt-0 mx-0 mb-5 [&>h2]:col-[1] [&>:not(h2,_.settings-hint)]:col-[2] [&>:not(h2,_.settings-hint)]:row-[1] [.settings_&_h2]:m-0 [.settings_&_h2]:text-[length:15px] [.settings_&_h2]:font-medium [.settings_&_h2]:leading-[20px]">
+      <header className={settingsHead}>
         <h2 id="app-permissions">App permissions</h2>
       </header>
       {asked.length === 0 ? (
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">No app has asked for a permission yet.</p>
+        <p className={settingsHint}>No app has asked for a permission yet.</p>
       ) : (
         asked.map((a) => (
           <div key={a.id} className="settings-app [.settings-pane_.settings-app+&]:mt-6 [.settings-pane_&_h3]:mt-0 [.settings-pane_&_h3]:mx-0 [.settings-pane_&_h3]:mb-1 [.settings-pane_&_h3]:font-book [.settings-pane_&_h3]:wrap-anywhere">
             <h3>{a.name}</h3>
-            {"away" in a && <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Not on this device.</p>}
+            {"away" in a && <p className={settingsHint}>Not on this device.</p>}
             <GrantList did={a.bundleId} appName={a.name} grants={grants[a.bundleId]!} away={"away" in a} />
           </div>
         ))

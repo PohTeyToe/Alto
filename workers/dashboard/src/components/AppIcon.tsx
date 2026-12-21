@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { iconTile } from "./HomeSheets";
+
+export const monogramTile = "monogram bg-[oklch(0.62_0.11_var(--hue))] text-white text-[length:calc(var(--icon,72px)_*_0.42)] font-book tracking-[-0.02em]";
 
 /** Hues that read well as tiles in both themes (no olive or mustard). */
 const MONOGRAM_HUES = [255, 285, 320, 25, 50, 165, 145, 220];
@@ -26,7 +29,7 @@ export function AppIcon({
     const letter = [...name.trim()][0]?.toUpperCase() ?? "?";
     return (
       <span
-        className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover monogram bg-[oklch(0.62_0.11_var(--hue))] text-white text-[length:calc(var(--icon,72px)_*_0.42)] font-book tracking-[-0.02em]"
+        className={`${iconTile} ${monogramTile}`}
         style={{ "--hue": keyHue(appKey) } as React.CSSProperties}
         aria-hidden
       >
@@ -35,7 +38,7 @@ export function AppIcon({
     );
   }
   return (
-    <span className={`icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover${small ? " small [&.small_img]:w-1/2 [&.small_img]:h-1/2 [&.small_img]:object-contain [&.small_img]:[image-rendering:auto]" : ""}`} aria-hidden>
+    <span className={`${iconTile}${small ? " small [&.small_img]:w-1/2 [&.small_img]:h-1/2 [&.small_img]:object-contain [&.small_img]:[image-rendering:auto]" : ""}`} aria-hidden>
       <img
         src={icon}
         alt=""

@@ -25,7 +25,7 @@ import { AskAI } from "../components/AskAI";
 import { IconButton } from "../components/Button";
 import { IconSwap, type IconName } from "../components/Icon";
 import { AllowAiCard, SettingsCard } from "../components/SettingsCard";
-import { Trace, TraceStep } from "../components/Trace";
+import { Trace, TraceStep, chatShimmer } from "../components/Trace";
 import type { SettingsPane } from "../lib/sandbox";
 import type { WireMessage } from "../lib/dev-assistant";
 import { deleteChat, getChat, keepMessage, listChats, updateChat, type ChatMessage } from "../lib/chats";
@@ -34,6 +34,8 @@ import { chatModel, DEFAULT_CHAT_MODEL } from "../lib/dev-models";
 import { loadRoles, onRolesChanged } from "../lib/roles-account";
 import { useKept } from "../lib/use-kept";
 import { NOT_RUN } from "../../../../packages/sdk/src/tool-loop.ts";
+
+export const chatError = "chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5";
 
 /**
  * A tool call in words, as the design system's ToolCall says one: what it does while it is on its way, once it ran
@@ -370,7 +372,7 @@ export function stopped(error: unknown): Stopped {
 export function Why() {
   const error = useAuiState(({ message }) => (message.status?.type === "incomplete" && message.status.reason === "error" ? message.status.error : undefined));
   const { message, pane, allow } = stopped(error);
-  return pane ? <SettingsCard pane={pane} /> : allow ? <AllowAiCard /> : <ErrorPrimitive.Root className="chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5">{message}</ErrorPrimitive.Root>;
+  return pane ? <SettingsCard pane={pane} /> : allow ? <AllowAiCard /> : <ErrorPrimitive.Root className={chatError}>{message}</ErrorPrimitive.Root>;
 }
 
 /** A tool's glyph in the trace. */
@@ -405,7 +407,7 @@ function Step({ toolName, args, result, isError, status }: Pick<ToolCallMessageP
     <TraceStep icon={TOOL_ICON[toolName] ?? "wrench-01"} title={`${state === "failed" ? words.failed : state ? words.doing : words.done} ${words.what}`} status={state} open={open} onOpenChange={setChosen}>
       <>
         {drawn && <pre tabIndex={0}>{shown(args)}</pre>}
-        {drawn && result !== undefined && (isError ? <p className="chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5">{String(result)}</p> : <pre tabIndex={0}>{shown(result)}</pre>)}
+        {drawn && result !== undefined && (isError ? <p className={chatError}>{String(result)}</p> : <pre tabIndex={0}>{shown(result)}</pre>)}
       </>
     </TraceStep>
   );
@@ -460,7 +462,7 @@ function Turn() {
         }
       </MessagePrimitive.GroupedParts>
       {thinking && (
-        <p className="chat-shimmer inline-block text-ink-subtle [background:linear-gradient(90deg,var(--ink-subtle)_42%,var(--ink)_50%,var(--ink-subtle)_58%)_100%_0_/_300%_100%_no-repeat] [-webkit-background-clip:text] [background-clip:text] [-webkit-text-fill-color:transparent] [animation:chat-shimmer_2s_linear_infinite] [.chat-thinking_&]:[animation:chat-shimmer_2s_linear_infinite,chat-thinking-in_350ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:[animation:none]! [&.chat-shimmer]:motion-reduce:[.chat-thinking_&]:[animation:none]!" role="status">
+        <p className={chatShimmer} role="status">
           Thinking
         </p>
       )}

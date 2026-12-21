@@ -8,6 +8,11 @@ import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMe
 import { IconButton } from "./Button";
 import { useKept } from "../lib/use-kept";
 import { IconSwap, type IconName } from "./Icon";
+import { panelTitle } from "./AskAI";
+
+const panelLook = "panel flex flex-col relative h-full bg-background";
+
+export const panelHandle = "panel-handle relative z-2 flex-none flex items-center justify-center w-px bg-border outline-none after:content-[''] after:absolute after:inset-y-0 after:-inset-x-1 [&.panel-handle]:before:content-[''] before:flex-none before:w-1 before:h-6 before:rounded-sm before:bg-border before:opacity-0 before:[transition:opacity_100ms_ease-in-out] [&:is([data-separator='hover'],_[data-separator='active'],_[data-separator='focus'],_:focus-visible)::before]:opacity-100 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:[&::after]:-inset-y-1 aria-[orientation=horizontal]:[&::after]:inset-x-0 aria-[orientation=horizontal]:[&::before]:w-6 aria-[orientation=horizontal]:[&::before]:h-1";
 
 export type Side = "left" | "right" | "bottom";
 /** A panel's size when it opens, its smallest and its largest. */
@@ -75,7 +80,7 @@ export function PanelHeader({ title, start, end }: { title: ReactNode; start?: R
     // Over the panel's body; and what's in it can go by the header's own width.
     <header className="panel-header relative z-1 flex-none h-10 flex items-center gap-2 py-0 px-2 text-body leading-body text-foreground [container-type:inline-size]">
       {start}
-      <div className="panel-header-title flex-1 min-w-0 flex items-center gap-1">{typeof title === "string" ? title && <span className="panel-title min-w-0 py-0 px-1 font-book overflow-hidden text-ellipsis whitespace-nowrap">{title}</span> : title}</div>
+      <div className="panel-header-title flex-1 min-w-0 flex items-center gap-1">{typeof title === "string" ? title && <span className={panelTitle}>{title}</span> : title}</div>
       {end ? <div className="panel-header-end flex-none flex items-center gap-1">{end}</div> : null}
     </header>
   );
@@ -119,7 +124,7 @@ function CollapsiblePanel({ id, side, size, open, children }: {
     elementRef.current?.toggleAttribute("inert", !open);
   }, [open]);
 
-  const handle = <Separator disabled={!open} className={open ? "panel-handle relative z-2 flex-none flex items-center justify-center w-px bg-border outline-none after:content-[''] after:absolute after:inset-y-0 after:-inset-x-1 [&.panel-handle]:before:content-[''] before:flex-none before:w-1 before:h-6 before:rounded-sm before:bg-border before:opacity-0 before:[transition:opacity_100ms_ease-in-out] [&:is([data-separator='hover'],_[data-separator='active'],_[data-separator='focus'],_:focus-visible)::before]:opacity-100 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:[&::after]:-inset-y-1 aria-[orientation=horizontal]:[&::after]:inset-x-0 aria-[orientation=horizontal]:[&::before]:w-6 aria-[orientation=horizontal]:[&::before]:h-1" : "panel-handle relative z-2 flex-none flex items-center justify-center bg-border outline-none after:content-[''] after:absolute after:inset-y-0 after:-inset-x-1 [&.panel-handle]:before:content-[''] before:flex-none before:w-1 before:h-6 before:rounded-sm before:bg-border before:opacity-0 before:[transition:opacity_100ms_ease-in-out] [&:is([data-separator='hover'],_[data-separator='active'],_[data-separator='focus'],_:focus-visible)::before]:opacity-100 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:[&::after]:-inset-y-1 aria-[orientation=horizontal]:[&::after]:inset-x-0 aria-[orientation=horizontal]:[&::before]:w-6 aria-[orientation=horizontal]:[&::before]:h-1 panel-handle-off w-0 invisible pointer-events-none aria-[orientation=horizontal]:h-0"} />;
+  const handle = <Separator disabled={!open} className={open ? panelHandle : "panel-handle relative z-2 flex-none flex items-center justify-center bg-border outline-none after:content-[''] after:absolute after:inset-y-0 after:-inset-x-1 [&.panel-handle]:before:content-[''] before:flex-none before:w-1 before:h-6 before:rounded-sm before:bg-border before:opacity-0 before:[transition:opacity_100ms_ease-in-out] [&:is([data-separator='hover'],_[data-separator='active'],_[data-separator='focus'],_:focus-visible)::before]:opacity-100 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:[&::after]:-inset-y-1 aria-[orientation=horizontal]:[&::after]:inset-x-0 aria-[orientation=horizontal]:[&::before]:w-6 aria-[orientation=horizontal]:[&::before]:h-1 panel-handle-off w-0 invisible pointer-events-none aria-[orientation=horizontal]:h-0"} />;
 
   // `defaultSize` and `minSize` are only read on mount, so they have to agree with the first render.
   const panel = (
@@ -134,7 +139,7 @@ function CollapsiblePanel({ id, side, size, open, children }: {
       minSize={open ? minSize : 0}
       maxSize={maxSize}
       groupResizeBehavior="preserve-pixel-size"
-      className="panel flex flex-col relative h-full bg-background"
+      className={panelLook}
       style={{ overflow: "hidden" }}
     >
       {/* No narrower than the panel's smallest, so what's in it holds its shape while the panel closes over it. */}
@@ -284,7 +289,7 @@ export function Split({ id, side, at = "left", size, open, onOpenChange, childre
       }}
     >
       {at === "left" && pane}
-      <Panel id={`${id}-main`} className="panel flex flex-col relative h-full bg-background" style={{ overflow: "hidden" }}>
+      <Panel id={`${id}-main`} className={panelLook} style={{ overflow: "hidden" }}>
         {children}
       </Panel>
       {at === "right" && pane}
@@ -408,7 +413,7 @@ export function Panels({ left, right, bottom, headers = {}, names, sizes, defaul
             data-animating={animating || undefined}
             onLayoutChanged={syncFrom(["bottom"])}
           >
-            <Panel id="panel-main" className="panel flex flex-col relative h-full bg-background" style={{ overflow: "hidden" }}>
+            <Panel id="panel-main" className={panelLook} style={{ overflow: "hidden" }}>
               <PanelHeader
                 title={headers.main}
                 start={has.left && !leftOpen ? <PanelToggle side="left" /> : null}

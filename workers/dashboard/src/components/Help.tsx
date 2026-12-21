@@ -7,6 +7,7 @@ import { IconButton } from "./Button";
 import { GooeyPlus, type GooeyAction } from "./GooeyPlus";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { useTipsLeft } from "./Tips";
+import { floatBar } from "./HeaderMenus";
 
 /**
  * Home's Help: an item in the account's menu (components/HeaderMenus.tsx) that lets out, from under the account's bar,
@@ -48,7 +49,7 @@ export function TipsBar() {
     // badge does. On it: how many tips are left, in the badge's blue with the bar's surface for its edge (as
     // .float-bar[data-badge]'s dot has it). A new number drops in from over the old, as the kit's NumberPop has a
     // number that shrinks (packages/ui/src/kit/motion.css number-down).
-    <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none tips-bar relative [animation:tips-count-in_150ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!">
+    <div className={`${floatBar} tips-bar relative [animation:tips-count-in_150ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!`}>
       <IconButton label={`Tips: ${left} left`} tip="Tips" icon="idea-01" aria-pressed onClick={() => setHomeView({ tips: false })} />
       {left > 0 && (
         <span className="tips-count absolute -top-[5px] -right-[5px] min-w-4 h-4 py-0 px-1 grid place-items-center rounded-full bg-badge [box-shadow:0_0_0_2px_var(--bar-surface)] text-white text-[length:10px] [font-weight:600] leading-none tabular-nums [perspective:300px] pointer-events-none [animation:tips-count-in_150ms_cubic-bezier(0.4,0,0.2,1)] [&>span]:block [&>span]:[transform-origin:50%_60%] [&>span]:[animation:tips-count-down_400ms_cubic-bezier(0.34,1.36,0.64,1)_both] motion-reduce:[animation:none]! [&.tips-count]:motion-reduce:[&>span]:[animation:none]!" aria-hidden>

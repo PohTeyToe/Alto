@@ -10,6 +10,21 @@ import type { HostLogin } from "../lib/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../lib/dbat";
 import { ghostButton } from "./Button";
+import { settingsHead, settingsHint, settingsLead } from "./Settings";
+
+const hostChoiceIcon = "host-choice-icon w-8 h-8 flex-none rounded-sm";
+
+const hostChoice = "host-choice w-full h-auto min-h-14 flex items-center gap-3 py-2.5 px-3 border border-border rounded-md bg-background text-foreground font-normal text-left [&:hover:not(:disabled)]:[outline:none] [&:hover:not(:disabled)]:border-muted-foreground [&:hover:not(:disabled)]:bg-subtle focus-visible:[outline:none] focus-visible:border-muted-foreground focus-visible:bg-subtle [&>span:last-child]:grid [&>span:last-child]:min-w-0 [&_small]:text-muted-foreground [&_small]:text-caption [&_small]:overflow-hidden [&_small]:text-ellipsis [&_small]:whitespace-nowrap";
+
+const accountAgent = "account-agent flex items-start justify-between gap-2 py-1.5 px-0 border-t border-t-border [&>div]:min-w-0 [&>div]:wrap-anywhere [&.account-agent]:[&_p]:m-0 [&_button]:flex-none";
+
+const accountLabel = "account-label m-0 text-muted-foreground text-caption";
+
+const accountAgents = "account-agents mt-3.5 text-caption [&_ul]:list-none [&_ul]:mt-1 [&_ul]:mx-0 [&_ul]:mb-0 [&_ul]:p-0";
+
+const accountDetail = "account-detail flex items-center justify-between gap-4 min-h-11 py-1.5 px-0 border-t border-t-(color:--dialog-line) text-ui last:pb-0 [&_dt]:flex-none [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:justify-end [&_dd]:gap-[4px_8px] [&_dd]:min-w-0 [&_dd]:m-0 [&_dd_code]:min-w-0 [&_dd_code]:overflow-hidden [&_dd_code]:text-ellipsis [&_dd_code]:whitespace-nowrap [&_dd_code]:text-caption [&_dd_form]:flex [&_dd_form]:items-center [&_dd_form]:gap-1 [&_dd_input]:w-45 [&_dd_input]:h-7 [&_dd_input]:py-0 [&_dd_input]:px-2 [&_dd_input]:border [&_dd_input]:border-input-line [&_dd_input]:rounded-sm [&_dd_input]:bg-background [&_dd_input]:text-foreground [&_dd_input]:[font-family:inherit] [&_dd_input]:text-[length:inherit] [&_dd_input]:[font-weight:inherit] [&_dd_input]:[font-style:inherit] [&_dd_input]:leading-[inherit] [&_button.ghost]:min-w-16 [&_button.ghost]:justify-center [&_dd:has(.accounts-error)]:flex-wrap";
+
+const accountsError = "accounts-error mt-0 mx-0 mb-4 py-2.5 px-3 border border-[color-mix(in_srgb,var(--danger)_40%,var(--border))] rounded-sm text-danger text-body [.account-detail_&]:basis-full [.account-detail_&]:m-0 [.account-detail_&]:text-right";
 
 /**
  * A host's answer to Add account → Custom, read once at load (it's in the URL), as the page to go to next: the file's
@@ -52,9 +67,9 @@ export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => v
   return (
     <section aria-labelledby="accounts">
       {/* A pane's head, after assistant-cloud's PageHeader: its title, what it's for, and its one action on the right. */}
-      <header className="settings-head grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 items-center mt-0 mx-0 mb-5 [&>h2]:col-[1] [&>:not(h2,_.settings-hint)]:col-[2] [&>:not(h2,_.settings-hint)]:row-[1] [.settings_&_h2]:m-0 [.settings_&_h2]:text-[length:15px] [.settings_&_h2]:font-medium [.settings_&_h2]:leading-[20px]">
+      <header className={settingsHead}>
         <h2 id="accounts">Accounts</h2>
-        <p className="settings-hint [.settings-head>&]:col-span-full [.settings_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Where your files are kept. Each file opens with its host's account; new files go to the default.</p>
+        <p className={settingsLead}>Where your files are kept. Each file opens with its host's account; new files go to the default.</p>
         {ready && !adding && (
           <button className="accounts-add" onClick={() => (setError(undefined), setAdding(true))}>
             Add account
@@ -62,7 +77,7 @@ export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => v
         )}
       </header>
       {error && (
-        <p className="accounts-error mt-0 mx-0 mb-4 py-2.5 px-3 border border-[color-mix(in_srgb,var(--danger)_40%,var(--border))] rounded-sm text-danger text-body [.account-detail_&]:basis-full [.account-detail_&]:m-0 [.account-detail_&]:text-right" role="alert">
+        <p className={accountsError} role="alert">
           {error}
         </p>
       )}
@@ -120,7 +135,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         // right.
         <dl className="account-details mt-3.5 mx-0 mb-0">
           {a.host === CLOUD && <HandleRow />}
-          <div className="account-detail flex items-center justify-between gap-4 min-h-11 py-1.5 px-0 border-t border-t-(color:--dialog-line) text-ui last:pb-0 [&_dt]:flex-none [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:justify-end [&_dd]:gap-[4px_8px] [&_dd]:min-w-0 [&_dd]:m-0 [&_dd_code]:min-w-0 [&_dd_code]:overflow-hidden [&_dd_code]:text-ellipsis [&_dd_code]:whitespace-nowrap [&_dd_code]:text-caption [&_dd_form]:flex [&_dd_form]:items-center [&_dd_form]:gap-1 [&_dd_input]:w-45 [&_dd_input]:h-7 [&_dd_input]:py-0 [&_dd_input]:px-2 [&_dd_input]:border [&_dd_input]:border-input-line [&_dd_input]:rounded-sm [&_dd_input]:bg-background [&_dd_input]:text-foreground [&_dd_input]:[font-family:inherit] [&_dd_input]:text-[length:inherit] [&_dd_input]:[font-weight:inherit] [&_dd_input]:[font-style:inherit] [&_dd_input]:leading-[inherit] [&_button.ghost]:min-w-16 [&_button.ghost]:justify-center [&_dd:has(.accounts-error)]:flex-wrap">
+          <div className={accountDetail}>
             <dt>Alto ID</dt>
             <dd>
               <code>{a.id}</code>
@@ -151,22 +166,22 @@ function AgentSignIns({ host }: { host: string }) {
   useEffect(() => void load(), [host]);
   if (!logins.length && !error) return null;
   return (
-    <div className="account-agents mt-3.5 text-caption [&_ul]:list-none [&_ul]:mt-1 [&_ul]:mx-0 [&_ul]:mb-0 [&_ul]:p-0">
-      <p className="account-label m-0 text-muted-foreground text-caption">Agents signed in here</p>
-      {error && <p className="accounts-error mt-0 mx-0 mb-4 py-2.5 px-3 border border-[color-mix(in_srgb,var(--danger)_40%,var(--border))] rounded-sm text-danger text-body [.account-detail_&]:basis-full [.account-detail_&]:m-0 [.account-detail_&]:text-right">{error}</p>}
+    <div className={accountAgents}>
+      <p className={accountLabel}>Agents signed in here</p>
+      {error && <p className={accountsError}>{error}</p>}
       <ul aria-label={`Agents signed in to ${host}`}>
         {logins.map((l) => {
           const last = l.actions[0];
           return (
-            <li key={l.id} className="account-agent flex items-start justify-between gap-2 py-1.5 px-0 border-t border-t-border [&>div]:min-w-0 [&>div]:wrap-anywhere [&.account-agent]:[&_p]:m-0 [&_button]:flex-none">
+            <li key={l.id} className={accountAgent}>
               <div>
                 <p className="account-agent-name font-book">
                   {l.agent}
                   {l.device && <span className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]"> · on {l.device}</span>}
                 </p>
-                <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">{loginReach(l)}</p>
+                <p className={settingsHint}>{loginReach(l)}</p>
                 {last && (
-                  <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">
+                  <p className={settingsHint}>
                     Last: {last.action}
                     {last.file && <> · <code>{last.file}</code></>} · {new Date(last.at).toLocaleString()}
                   </p>
@@ -196,18 +211,18 @@ function CloudAgents() {
   useEffect(() => void load(), []);
   if (!agents.length && !error) return null;
   return (
-    <div className="account-agents mt-3.5 text-caption [&_ul]:list-none [&_ul]:mt-1 [&_ul]:mx-0 [&_ul]:mb-0 [&_ul]:p-0">
-      <p className="account-label m-0 text-muted-foreground text-caption">Agents in your files</p>
-      {error && <p className="accounts-error mt-0 mx-0 mb-4 py-2.5 px-3 border border-[color-mix(in_srgb,var(--danger)_40%,var(--border))] rounded-sm text-danger text-body [.account-detail_&]:basis-full [.account-detail_&]:m-0 [.account-detail_&]:text-right">{error}</p>}
+    <div className={accountAgents}>
+      <p className={accountLabel}>Agents in your files</p>
+      {error && <p className={accountsError}>{error}</p>}
       <ul aria-label="Agents in your files">
         {agents.map((g) => (
-          <li key={`${g.lw} ${g.id}`} className="account-agent flex items-start justify-between gap-2 py-1.5 px-0 border-t border-t-border [&>div]:min-w-0 [&>div]:wrap-anywhere [&.account-agent]:[&_p]:m-0 [&_button]:flex-none">
+          <li key={`${g.lw} ${g.id}`} className={accountAgent}>
             <div>
               <p className="account-agent-name font-book">{g.device ?? g.name}</p>
-              <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">
+              <p className={settingsHint}>
                 In <strong>{g.file}</strong> as {g.role}, by {AGENT_VIA[g.via]}
               </p>
-              <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">
+              <p className={settingsHint}>
                 Since {new Date(g.at).toLocaleString()}
                 {g.used && <> · last used {new Date(g.used).toLocaleString()}</>}
               </p>
@@ -243,7 +258,7 @@ function HandleRow() {
     }
   };
   return (
-    <div className="account-detail flex items-center justify-between gap-4 min-h-11 py-1.5 px-0 border-t border-t-(color:--dialog-line) text-ui last:pb-0 [&_dt]:flex-none [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:justify-end [&_dd]:gap-[4px_8px] [&_dd]:min-w-0 [&_dd]:m-0 [&_dd_code]:min-w-0 [&_dd_code]:overflow-hidden [&_dd_code]:text-ellipsis [&_dd_code]:whitespace-nowrap [&_dd_code]:text-caption [&_dd_form]:flex [&_dd_form]:items-center [&_dd_form]:gap-1 [&_dd_input]:w-45 [&_dd_input]:h-7 [&_dd_input]:py-0 [&_dd_input]:px-2 [&_dd_input]:border [&_dd_input]:border-input-line [&_dd_input]:rounded-sm [&_dd_input]:bg-background [&_dd_input]:text-foreground [&_dd_input]:[font-family:inherit] [&_dd_input]:text-[length:inherit] [&_dd_input]:[font-weight:inherit] [&_dd_input]:[font-style:inherit] [&_dd_input]:leading-[inherit] [&_button.ghost]:min-w-16 [&_button.ghost]:justify-center [&_dd:has(.accounts-error)]:flex-wrap account-handle">
+    <div className={`${accountDetail} account-handle`}>
       <dt>Handle</dt>
       <dd>
         {editing ? (
@@ -306,15 +321,15 @@ function AddAccount({
       <h2 id="add-account">Add account</h2>
       {!custom ? (
         <>
-          <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">Where is your account?</p>
+          <p className={settingsHint}>Where is your account?</p>
           <ul className="host-choices mt-0 mx-0 mb-3 p-0 list-none grid gap-2" aria-label="Hosts">
             <li>
               <button
-                className="host-choice w-full h-auto min-h-14 flex items-center gap-3 py-2.5 px-3 border border-border rounded-md bg-background text-foreground font-normal text-left [&:hover:not(:disabled)]:[outline:none] [&:hover:not(:disabled)]:border-muted-foreground [&:hover:not(:disabled)]:bg-subtle focus-visible:[outline:none] focus-visible:border-muted-foreground focus-visible:bg-subtle [&>span:last-child]:grid [&>span:last-child]:min-w-0 [&_small]:text-muted-foreground [&_small]:text-caption [&_small]:overflow-hidden [&_small]:text-ellipsis [&_small]:whitespace-nowrap"
+                className={hostChoice}
                 disabled={cloudState !== "signed-out"}
                 onClick={() => signIn("/accounts")}
               >
-                <img className="host-choice-icon w-8 h-8 flex-none rounded-sm" src="/icons/icon.svg" alt="" draggable={false} />
+                <img className={hostChoiceIcon} src="/icons/icon.svg" alt="" draggable={false} />
                 <span>
                   <strong>{CLOUD_NAME}</strong>
                   <small>{cloudNote}</small>
@@ -322,8 +337,8 @@ function AddAccount({
               </button>
             </li>
             <li>
-              <button className="host-choice w-full h-auto min-h-14 flex items-center gap-3 py-2.5 px-3 border border-border rounded-md bg-background text-foreground font-normal text-left [&:hover:not(:disabled)]:[outline:none] [&:hover:not(:disabled)]:border-muted-foreground [&:hover:not(:disabled)]:bg-subtle focus-visible:[outline:none] focus-visible:border-muted-foreground focus-visible:bg-subtle [&>span:last-child]:grid [&>span:last-child]:min-w-0 [&_small]:text-muted-foreground [&_small]:text-caption [&_small]:overflow-hidden [&_small]:text-ellipsis [&_small]:whitespace-nowrap" onClick={() => setCustom(true)}>
-                <span className="host-choice-icon w-8 h-8 flex-none rounded-sm host-choice-custom grid place-items-center [border:1px_dashed_var(--muted)] text-muted-foreground text-[length:18px]" aria-hidden>
+              <button className={hostChoice} onClick={() => setCustom(true)}>
+                <span className={`${hostChoiceIcon} host-choice-custom grid place-items-center [border:1px_dashed_var(--muted)] text-muted-foreground text-[length:18px]`} aria-hidden>
                   +
                 </span>
                 <span>
@@ -353,7 +368,7 @@ function AddAccount({
               spellCheck={false}
             />
           </label>
-          <p className="settings-hint [.settings-head>&]:col-span-full [.settings_.settings-head_&]:max-w-[64ch] [.settings_.settings-head_&]:mt-0.5 [.settings_.settings-head_&]:mx-0 [.settings_.settings-head_&]:mb-0 [.settings_.settings-head_&]:text-pretty [.settings-pane_&]:max-w-[64ch] [.settings-pane_&]:text-pretty [.settings-pane_.settings-row+&]:-mt-2 [.settings-pane_.settings-row+&]:mx-0 [.settings-pane_.settings-row+&]:mb-3 [.settings-pane_.settings-key_&]:-mt-2 [.settings-pane_.settings-key_&]:mx-0 [.settings-pane_.settings-key_&]:mb-3 [.settings-pane_.settings-row>span>&]:block [.settings-pane_.settings-row>span>&]:mt-0.5 [.settings-pane_.settings-row>span>&]:mx-0 [.settings-pane_.settings-row>span>&]:mb-0 [.settings-pane_section_section>h3+&]:mt-0.5 [.settings-pane_section_section>h3+&]:mx-0 [.settings-pane_section_section>h3+&]:mb-3 mt-1 mx-0 mb-3 text-muted-foreground text-body leading-body [.settings-key_&]:mt-0.5 [.grant-list_&]:m-0 [.accounts-empty_&]:mt-1 [.accounts-empty_&]:mx-0 [.accounts-empty_&]:mb-0 [.about_&]:text-muted-foreground [.about_&]:text-[length:inherit] [.about_&]:leading-[inherit]">The host's address, or your account on it (you@home.example.com). You'll sign in there and approve Alto.</p>
+          <p className={settingsHint}>The host's address, or your account on it (you@home.example.com). You'll sign in there and approve Alto.</p>
           <span className="add-account-actions flex justify-end gap-2">
             <button type="button" className={ghostButton} onClick={() => (onError(undefined), setCustom(false))}>
               Back

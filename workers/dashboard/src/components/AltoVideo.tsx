@@ -3,6 +3,7 @@ import { IconButton } from "./Button";
 import { Dialog } from "./Dialog";
 import { Icon, IconSwap } from "./Icon";
 import { Skeleton, SkeletonReveal } from "./SkeletonReveal";
+import { floatBar } from "./HeaderMenus";
 
 /** Alto in under a minute (public/static/alto.mp4; the worker answers it by the byte range, worker.ts `ranged`). */
 const VIDEO = "/static/alto.mp4";
@@ -120,7 +121,7 @@ export function VideoDialog({ onClose }: { onClose: () => void }) {
              floating over the picture's foot as the header's bars float over Home, 8px from its edges. It leaves once
              the pointer has rested or gone off the video (data-resting), with the pointer, unless the pointer is on
              the bar or the keyboard is in it. */}
-          <div ref={bar} className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none video-bar absolute [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [transition:opacity_150ms_ease-out,scale_150ms_ease-out] [--bar-surface:var(--video-glass)] top-auto right-2 bottom-2 left-2 max-w-180 mx-auto [&[inert]]:opacity-0 [&[inert]]:pointer-events-none [&[inert]]:[transition-duration:80ms] [.video-player[data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))_&]:opacity-0 [.video-player[data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))_&]:pointer-events-none [.video-player[data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))_&]:[transition-duration:80ms] motion-reduce:[transition:none]!" inert={!playing}>
+          <div ref={bar} className={`${floatBar} video-bar absolute [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [transition:opacity_150ms_ease-out,scale_150ms_ease-out] [--bar-surface:var(--video-glass)] top-auto right-2 bottom-2 left-2 max-w-180 mx-auto [&[inert]]:opacity-0 [&[inert]]:pointer-events-none [&[inert]]:[transition-duration:80ms] [.video-player[data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))_&]:opacity-0 [.video-player[data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))_&]:pointer-events-none [.video-player[data-resting]:not(:has(.video-bar:hover,_.video-bar_:focus-visible))_&]:[transition-duration:80ms] motion-reduce:[transition:none]!`} inert={!playing}>
             <IconButton label="Pause" tip="Pause" icon="pause" onClick={toggle} />
             {/* Where it is and how long it is, either side of the scrubber: the one in ink, the other in the second
                ink. */}

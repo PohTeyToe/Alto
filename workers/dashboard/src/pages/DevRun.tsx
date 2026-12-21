@@ -7,6 +7,8 @@ import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
 import { ghostButton } from "../components/Button";
 
+const devRun = "dev-run relative flex-1 min-w-0 min-h-0 flex flex-col";
+
 export function DevRun() {
   // The link's key leaves the address bar at once (history, a shared screen); the tab keeps it for a reload.
   useLayoutEffect(() => {
@@ -18,7 +20,7 @@ export function DevRun() {
   if (!state.link) {
     return (
       // An app alto dev serves: the bar that says it is dev mode, over its frame.
-      <div className="dev-run relative flex-1 min-w-0 min-h-0 flex flex-col">
+      <div className={devRun}>
         <div className="app-message">
           <h2>Open the link alto dev printed</h2>
           <p>
@@ -30,7 +32,7 @@ export function DevRun() {
     );
   }
   return (
-    <div className="dev-run relative flex-1 min-w-0 min-h-0 flex flex-col">
+    <div className={devRun}>
       {state.app && <DevBar state={state} />}
       {state.app ? <DevFrame key={state.app.bundleId} state={state} /> : <Connect state={state} />}
     </div>

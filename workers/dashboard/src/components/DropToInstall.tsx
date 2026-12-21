@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { installFromFile, openFile } from "../lib/apps";
 import { consumeLaunchQueue } from "../lib/pwa";
+import { errorLine } from "../start/StartPane";
 
 const INSTALL_FILES = "alto:install-files";
 
@@ -151,7 +152,7 @@ export function DropToInstall() {
         </div>
       )}
       {message && (
-        <div className={`toast${message.error ? " error text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" : ""}`} role="status">
+        <div className={`toast${message.error ? errorLine : ""}`} role="status">
           {message.text}
         </div>
       )}

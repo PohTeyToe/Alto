@@ -16,6 +16,8 @@ import type { McpTool } from "../lib/swbn/mcp-listing";
 import { setTabInfo } from "../lib/tabs";
 import { BUILTIN_APPS } from "../lib/tab-ids";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
+import { floatBar } from "../components/HeaderMenus";
+import { errorLine } from "../start/StartPane";
 
 /** The shelves, in order: System first, then as the explore page has them (explore/Apps.tsx): an app's `category` in the catalog, and the shelf's name. An app with another category is on the last. */
 const SHELVES: [key: string, label: string][] = [["system", "System"], ["create", "Create"], ["voice", "Voice"], ["accounts", "Personal"], ["agents", "Agents"], ["developer", "Developer"], ["other", "Other"]];
@@ -238,7 +240,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
       <Panels right={detailed ? <Details item={detailed} /> : null} names={{ right: "details" }} sizes={{ right: ["22rem", "18rem", "32rem"] }}>
       {/* The bar: the kit's pills, floating over the column that scrolls under them. */}
       <header className="store-bar">
-        <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none">
+        <div className={floatBar}>
           <IconButton
             label="Search"
             tip="Search"
@@ -264,7 +266,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
       <div className="store">
         <h1>App Store</h1>
         {error && (
-          <p className="error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" role="alert">
+          <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`} role="alert">
             {error}
           </p>
         )}

@@ -18,6 +18,8 @@ import { SETTINGS_FINDS } from "../lib/settings-panes";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { PRODUCT_NAME } from "../name";
 
+const findNote = "find-note m-0 p-2.5 text-(color:--find-ink-2) [&.error]:text-danger";
+
 /** The most it lists: enough to pick from; more of the name finds the rest. */
 const SHOWN = 50;
 
@@ -139,7 +141,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     tree instanceof Error && `Couldn't list your files: ${tree.message}`,
     error,
   ].map((text, i) => text && (
-    <p key={i} className={i ? "error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui find-note m-0 p-2.5 text-(color:--find-ink-2) [&.error]:text-danger" : "find-note m-0 p-2.5 text-(color:--find-ink-2) [&.error]:text-danger"} role={i ? "alert" : undefined}>
+    <p key={i} className={i ? `error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui ${findNote}` : findNote} role={i ? "alert" : undefined}>
       {text}
     </p>
   ));

@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
+const popoverLook = "popover fixed inset-auto [position-area:top_span-left] [position-try-fallbacks:flip-block,flip-inline] mt-0 mx-0 mb-2 w-max max-w-[min(300px,calc(100vw_-_32px))] max-h-[40dvh] overflow-auto wrap-anywhere p-3 border-0 rounded-lg bg-popover shadow-menu text-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-ui leading-ui [&_p]:mt-0.5 [&_p]:mx-0 [&_p]:mb-0 [&_p]:text-muted-foreground [&_strong]:font-book";
+
 type PopoverProps = Omit<ComponentPropsWithoutRef<"button">, "content"> & {
   content: ReactNode;
   /** The panel's own class, beside "popover". */
@@ -59,7 +61,7 @@ export function Popover({ content, panelClassName, onOpenChange, children, onCli
       <div
         id={id}
         ref={panel}
-        className={panelClassName ? `popover fixed inset-auto [position-area:top_span-left] [position-try-fallbacks:flip-block,flip-inline] mt-0 mx-0 mb-2 w-max max-w-[min(300px,calc(100vw_-_32px))] max-h-[40dvh] overflow-auto wrap-anywhere p-3 border-0 rounded-lg bg-popover shadow-menu text-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-ui leading-ui [&_p]:mt-0.5 [&_p]:mx-0 [&_p]:mb-0 [&_p]:text-muted-foreground [&_strong]:font-book ${panelClassName}` : "popover fixed inset-auto [position-area:top_span-left] [position-try-fallbacks:flip-block,flip-inline] mt-0 mx-0 mb-2 w-max max-w-[min(300px,calc(100vw_-_32px))] max-h-[40dvh] overflow-auto wrap-anywhere p-3 border-0 rounded-lg bg-popover shadow-menu text-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-ui leading-ui [&_p]:mt-0.5 [&_p]:mx-0 [&_p]:mb-0 [&_p]:text-muted-foreground [&_strong]:font-book"}
+        className={panelClassName ? `${popoverLook} ${panelClassName}` : popoverLook}
         role="tooltip"
         popover="auto"
         onPointerEnter={stay}

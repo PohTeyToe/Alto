@@ -7,7 +7,7 @@ import { AppsEmpty } from "../components/AppsEmpty";
 import { Button, IconButton } from "../components/Button";
 import { useAppFilePicker } from "../components/DropToInstall";
 import { GooeyPlus, type GooeyAction } from "../components/GooeyPlus";
-import { ConfirmDialog, Trash } from "../components/HomeSheets";
+import { ConfirmDialog, Trash, iconTile } from "../components/HomeSheets";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { Panels, usePanels } from "../components/Panels";
@@ -31,6 +31,40 @@ import { SKILLS, type Skill } from "../lib/dev-skills";
 import { DevAsk, threadSlug, useChatAddress, useDevAssistant } from "./DevAsk";
 import { DevChat } from "./DevChat";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
+
+const devHomeNone = "dev-home-none mt-6 mx-0 mb-0 text-muted-foreground";
+
+const devGroup = "dev-group [&_h3]:m-0 [&_h3]:text-body [&_h3]:leading-body [&_h3]:font-book [&_h3]:text-ink [.dev-tabs+[role='tabpanel']>&]:mt-2 mt-6";
+
+const devHomeColumn = "dev-home-column w-full max-w-180 h-max min-h-full flex flex-col [container-type:inline-size]";
+
+const devHome = "dev-home flex-1 min-w-0 flex justify-center pt-4 px-6 pb-6 overflow-y-auto [&_.apps-empty]:mt-6 max-desk:pt-2 max-desk:px-4 max-desk:pb-4";
+
+const devCardDesc = "dev-card-desc text-ui leading-ui text-muted-foreground";
+
+const devCardTitle = "dev-card-title text-body leading-body font-book";
+
+const devCardText = "dev-card-text min-w-0 flex flex-col [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap";
+
+const devCardOpen = "dev-card-open focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_.dev-cards[data-view='list']_&]:[--icon:28px] [.dev_.dev-cards[data-view='list']_&]:py-2 [.dev_.dev-cards[data-view='list']_&]:pr-11 [.dev_.dev-cards[data-view='list']_&]:pl-2.5 [.dev_.dev-cards[data-view='list']_&]:border-transparent [.dev-cards[data-view='list']_&_.icon-tile]:rounded-sm [.dev_&]:[--icon:36px] [.dev_&]:w-full [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-3 [.dev_&]:py-3 [.dev_&]:pr-11 [.dev_&]:pl-3.5 [.dev_&]:border [.dev_&]:border-border [.dev_&]:rounded-lg [.dev_&]:text-foreground [.dev_&]:[transition:border-color_150ms_ease-in-out,background-color_150ms_ease-in-out] [.dev_&:hover]:border-[color-mix(in_srgb,var(--fg)_20%,transparent)] [.dev_&:hover]:bg-muted [&_.icon-tile]:rounded-md [&&.dev-card-open]:[.dev_&[aria-current='true']]:bg-muted";
+
+const devCard = "dev-card relative min-w-0 [.dev_&>.icon-button]:right-3";
+
+const devCards = "dev-cards data-[view=list]:grid-cols-[1fr] data-[view=list]:gap-0.5 list-none mt-2 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2";
+
+export const devCount = "dev-count [:is(.dev-head_h2,_.dev-group_h3)>&]:ml-1.5 [:is(.dev-head_h2,_.dev-group_h3)>&]:font-normal [:is(.dev-head_h2,_.dev-group_h3)>&]:tracking-[0] text-muted-foreground text-ui tabular-nums";
+
+const devSideFold = "dev-side-fold focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1 [.dev_&]:rounded-sm [.dev_&]:text-ink-subtle [.dev_&]:[transition:color_150ms_ease-in-out] [&&.dev-side-fold]:hover:text-foreground [&>svg]:[transition:transform_150ms_cubic-bezier(0.4,0,0.2,1)] [&[aria-expanded='true']>svg]:[transform:rotate(90deg)] motion-reduce:[&>svg]:[transition:none]!";
+
+const devSideHead = "dev-side-head flex-none h-7.5 flex items-center justify-between gap-1 py-0 pr-0.5 pl-2 [&>.icon-button]:opacity-0 [.dev-side-list:is(:hover,_:focus-within)_&>.icon-button]:opacity-100 [&>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&>.icon-button]:opacity-100";
+
+const devSideNav = "dev-side-nav flex-none flex flex-col gap-0.5 last:my-0 last:-mx-2 last:p-2 last:border-t last:border-t-border";
+
+const devSideLink = "dev-side-row [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_.dev-side-nav>&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8";
+
+const devSideRow = "dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8";
+
+const devSideItem = "dev-side-item relative flex";
 
 /** A menu under the button that opened it: Add's, the Chat page's Add tab's, a dev app's, an installed app's or a store app's. `side`: opened from the sidebar, not the page. */
 type DevMenu = { anchor: HTMLElement; side: boolean } & ({ kind: "add" } | { kind: "tabs" } | { kind: "app"; id: string } | { kind: "home"; id: string } | { kind: "store"; app: CatalogApp });
@@ -602,8 +636,8 @@ function DevSideChat({ at }: { at: boolean }) {
   const title = useAuiState((s) => s.threadListItem.title) || "New chat";
   const current = useAuiState((s) => s.threadListItem.id === s.threads.mainThreadId);
   return (
-    <ThreadListItemPrimitive.Root className="dev-side-item relative flex">
-      <Link to={`/dev/chat/${threadSlug(id)}`} className="dev-side-row [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_.dev-side-nav>&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={at && current ? "page" : undefined} onClick={closeSheet}>
+    <ThreadListItemPrimitive.Root className={devSideItem}>
+      <Link to={`/dev/chat/${threadSlug(id)}`} className={devSideLink} aria-current={at && current ? "page" : undefined} onClick={closeSheet}>
         <span>{title}</span>
       </Link>
       <ThreadListItemPrimitive.Delete asChild>
@@ -658,21 +692,21 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
     // Add and Home's places at the top, Resources and Trash at the bottom, and the drafts scroll between them.
     <div className="dev-side flex-1 min-h-0 flex flex-col pt-1 px-2 pb-0">
       {/* Resources and Trash, under a line the panel's width. */}
-      <div className="dev-side-nav flex-none flex flex-col gap-0.5 last:my-0 last:-mx-2 last:p-2 last:border-t last:border-t-border">
-        <Link to="/dev/chat" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={at === "chat" && fresh ? "page" : undefined} onClick={closeSheet}>
+      <div className={devSideNav}>
+        <Link to="/dev/chat" className={devSideRow} aria-current={at === "chat" && fresh ? "page" : undefined} onClick={closeSheet}>
           <Icon name="message-01" />
           Chat
         </Link>
-        <button ref={addRow} type="button" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor === addRow.current} onClick={(e) => onAdd(e.currentTarget)}>
+        <button ref={addRow} type="button" className={devSideRow} aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor === addRow.current} onClick={(e) => onAdd(e.currentTarget)}>
           <Icon name="add-01" />
           Add
         </button>
-        <Link to="/dev/connectors" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={at === "connectors" ? "page" : undefined} onClick={closeSheet}>
+        <Link to="/dev/connectors" className={devSideRow} aria-current={at === "connectors" ? "page" : undefined} onClick={closeSheet}>
           <Icon name="plug-01" />
           Connectors
         </Link>
         {/* Agent sessions (Agents.tsx), which ask a person who is signed out to sign in. */}
-        <Link to="/agents" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8">
+        <Link to="/agents" className={devSideRow}>
           <Icon name="ai-magic" />
           Agents
         </Link>
@@ -681,8 +715,8 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
         {anyChats && (
           // Drafts, which folds its apps away, and Add at the row's end: there on hover, focus, an open menu or a
           // touch screen.
-          <div className="dev-side-head flex-none h-7.5 flex items-center justify-between gap-1 py-0 pr-0.5 pl-2 [&>.icon-button]:opacity-0 [.dev-side-list:is(:hover,_:focus-within)_&>.icon-button]:opacity-100 [&>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&>.icon-button]:opacity-100">
-            <button type="button" className="dev-side-fold focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1 [.dev_&]:rounded-sm [.dev_&]:text-ink-subtle [.dev_&]:[transition:color_150ms_ease-in-out] [&&.dev-side-fold]:hover:text-foreground [&>svg]:[transition:transform_150ms_cubic-bezier(0.4,0,0.2,1)] [&[aria-expanded='true']>svg]:[transform:rotate(90deg)] motion-reduce:[&>svg]:[transition:none]!" aria-expanded={chats} onClick={() => setChats(!chats)}>
+          <div className={devSideHead}>
+            <button type="button" className={devSideFold} aria-expanded={chats} onClick={() => setChats(!chats)}>
               Chats
               <Icon name="arrow-right-01" size={14} />
             </button>
@@ -690,24 +724,24 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
         )}
         {chats && <ThreadListPrimitive.Items>{() => <DevSideChat at={at === "chat"} />}</ThreadListPrimitive.Items>}
         {(repo ?? installed).length > 0 && (
-          <div className="dev-side-head flex-none h-7.5 flex items-center justify-between gap-1 py-0 pr-0.5 pl-2 [&>.icon-button]:opacity-0 [.dev-side-list:is(:hover,_:focus-within)_&>.icon-button]:opacity-100 [&>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&>.icon-button]:opacity-100">
-            <button type="button" className="dev-side-fold focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1 [.dev_&]:rounded-sm [.dev_&]:text-ink-subtle [.dev_&]:[transition:color_150ms_ease-in-out] [&&.dev-side-fold]:hover:text-foreground [&>svg]:[transition:transform_150ms_cubic-bezier(0.4,0,0.2,1)] [&[aria-expanded='true']>svg]:[transform:rotate(90deg)] motion-reduce:[&>svg]:[transition:none]!" aria-expanded={installs} onClick={() => setInstalls(!installs)}>
+          <div className={devSideHead}>
+            <button type="button" className={devSideFold} aria-expanded={installs} onClick={() => setInstalls(!installs)}>
               Apps
               <Icon name="arrow-right-01" size={14} />
             </button>
           </div>
         )}
         {installs && repo?.map((c) => (
-          <div key={c.dir} className="dev-side-item relative flex">
-            <button type="button" className="dev-side-row [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_.dev-side-nav>&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" onClick={pick(() => onRepoOpen(c))}>
+          <div key={c.dir} className={devSideItem}>
+            <button type="button" className={devSideLink} onClick={pick(() => onRepoOpen(c))}>
               <AppIcon name={c.name} icon={c.icon} appKey={c.dir} />
               <span>{c.name}</span>
             </button>
           </div>
         ))}
         {installs && !repo && installed.map((a) => (
-          <div key={a.id} className="dev-side-item relative flex">
-            <Link to={`/dev/${a.id}`} className="dev-side-row [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_.dev-side-nav>&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
+          <div key={a.id} className={devSideItem}>
+            <Link to={`/dev/${a.id}`} className={devSideLink} aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
               <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
               <span>{a.name}</span>
             </Link>
@@ -721,8 +755,8 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
             />
           </div>
         ))}
-        <div className="dev-side-head flex-none h-7.5 flex items-center justify-between gap-1 py-0 pr-0.5 pl-2 [&>.icon-button]:opacity-0 [.dev-side-list:is(:hover,_:focus-within)_&>.icon-button]:opacity-100 [&>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&>.icon-button]:opacity-100">
-          <button type="button" className="dev-side-fold focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1 [.dev_&]:rounded-sm [.dev_&]:text-ink-subtle [.dev_&]:[transition:color_150ms_ease-in-out] [&&.dev-side-fold]:hover:text-foreground [&>svg]:[transition:transform_150ms_cubic-bezier(0.4,0,0.2,1)] [&[aria-expanded='true']>svg]:[transform:rotate(90deg)] motion-reduce:[&>svg]:[transition:none]!" aria-expanded={drafts} onClick={() => setDrafts(!drafts)}>
+        <div className={devSideHead}>
+          <button type="button" className={devSideFold} aria-expanded={drafts} onClick={() => setDrafts(!drafts)}>
             Drafts
             <Icon name="arrow-right-01" size={14} />
           </button>
@@ -735,8 +769,8 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
           />
         </div>
         {drafts && apps?.map((a) => (
-          <div key={a.id} className="dev-side-item relative flex">
-            <Link to={`/dev/${a.id}`} className="dev-side-row [.dev_&]:flex-1 [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_.dev-side-nav>&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
+          <div key={a.id} className={devSideItem}>
+            <Link to={`/dev/${a.id}`} className={devSideLink} aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
               <AppIcon name={a.name} icon={a.icon} appKey={a.id} />
               <span>{a.name}</span>
             </Link>
@@ -752,12 +786,12 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
         ))}
         {drafts && apps?.length === 0 && <p>No apps yet.</p>}
       </nav>
-      <div className="dev-side-nav flex-none flex flex-col gap-0.5 last:my-0 last:-mx-2 last:p-2 last:border-t last:border-t-border">
-        <a className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" href={EXAMPLES_APP} target="_blank" rel="noopener noreferrer" onClick={closeSheet}>
+      <div className={devSideNav}>
+        <a className={devSideRow} href={EXAMPLES_APP} target="_blank" rel="noopener noreferrer" onClick={closeSheet}>
           <Icon name="book-open-01" />
           Resources
         </a>
-        <button type="button" className="dev-side-row [.dev_&]:min-w-0 [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-1.5 [.dev_&]:text-ink [.dev_&]:no-underline [.dev_&]:h-7.5 [.dev_&]:py-0 [.dev_&]:px-2 [.dev_&]:rounded-md [.dev_&]:[transition:background-color_150ms_ease-in-out] [.dev_&]:flex-none [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>svg]:flex-none [&>svg]:text-ink-secondary [&:is(:hover,_[aria-expanded='true'])]:bg-hover [&[aria-current]]:bg-fill-selected [&&.dev-side-row]:[&[aria-current]]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [&_.icon-tile]:[--icon:18px] [&_.icon-tile]:rounded-xs [.dev-side-item:is(:hover,_:focus-within)_&]:pr-8" onClick={pick(onTrash)}>
+        <button type="button" className={devSideRow} onClick={pick(onTrash)}>
           <Icon name="delete-02" />
           Trash
         </button>
@@ -835,7 +869,7 @@ function DevHead({ title, count, lede, search, query, onQuery, sides, on = NO_SI
       <div className="dev-head-text flex-1 min-w-0 flex flex-col gap-0.5">
         <h2>
           {title}
-          {count !== undefined && <span className="dev-count [:is(.dev-head_h2,_.dev-group_h3)>&]:ml-1.5 [:is(.dev-head_h2,_.dev-group_h3)>&]:font-normal [:is(.dev-head_h2,_.dev-group_h3)>&]:tracking-[0] text-muted-foreground text-ui tabular-nums">{count}</span>}
+          {count !== undefined && <span className={devCount}>{count}</span>}
         </h2>
         <p>{lede}</p>
       </div>
@@ -918,14 +952,14 @@ function StoreCards({ items, view, opening, onMenu, menuOpen }: {
 }) {
   return (
     // As list rows: one to a line, with no edge until hovered.
-    <ul className="dev-cards data-[view=list]:grid-cols-[1fr] data-[view=list]:gap-0.5 list-none mt-2 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2" data-view={view}>
+    <ul className={devCards} data-view={view}>
       {items.map(({ app: c, added, description, open }) => (
-        <li key={c.id} className="dev-card relative min-w-0 [.dev_&>.icon-button]:right-3">
-          <button type="button" className="dev-card-open focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_.dev-cards[data-view='list']_&]:[--icon:28px] [.dev_.dev-cards[data-view='list']_&]:py-2 [.dev_.dev-cards[data-view='list']_&]:pr-11 [.dev_.dev-cards[data-view='list']_&]:pl-2.5 [.dev_.dev-cards[data-view='list']_&]:border-transparent [.dev-cards[data-view='list']_&_.icon-tile]:rounded-sm [.dev_&]:[--icon:36px] [.dev_&]:w-full [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-3 [.dev_&]:py-3 [.dev_&]:pr-11 [.dev_&]:pl-3.5 [.dev_&]:border [.dev_&]:border-border [.dev_&]:rounded-lg [.dev_&]:text-foreground [.dev_&]:[transition:border-color_150ms_ease-in-out,background-color_150ms_ease-in-out] [.dev_&:hover]:border-[color-mix(in_srgb,var(--fg)_20%,transparent)] [.dev_&:hover]:bg-muted [&_.icon-tile]:rounded-md [&&.dev-card-open]:[.dev_&[aria-current='true']]:bg-muted" disabled={!open || opening.includes(c.id)} onClick={open}>
+        <li key={c.id} className={devCard}>
+          <button type="button" className={devCardOpen} disabled={!open || opening.includes(c.id)} onClick={open}>
             <AppIcon name={c.name} icon={c.icon} appKey={c.id} />
-            <span className="dev-card-text min-w-0 flex flex-col [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap">
-              <span className="dev-card-title text-body leading-body font-book">{c.name}</span>
-              <span className="dev-card-desc text-ui leading-ui text-muted-foreground">
+            <span className={devCardText}>
+              <span className={devCardTitle}>{c.name}</span>
+              <span className={devCardDesc}>
                 {opening.includes(c.id) ? "Opening…" : `${added ? "Added · " : ""}${description ?? ""}`}
               </span>
             </span>
@@ -1065,33 +1099,33 @@ function DevConnectors({ open, onOpen }: { open: string | undefined; onOpen: (sk
   const shown = SKILLS.filter((s) => `${s.title} ${s.description}`.toLowerCase().includes(wanted));
   return (
     // /dev: a column of cards under the title's line.
-    <div className="dev-home flex-1 min-w-0 flex justify-center pt-4 px-6 pb-6 overflow-y-auto [&_.apps-empty]:mt-6 max-desk:pt-2 max-desk:px-4 max-desk:pb-4">
-      <div className="dev-home-column w-full max-w-180 h-max min-h-full flex flex-col [container-type:inline-size]">
+    <div className={devHome}>
+      <div className={devHomeColumn}>
         <DevHead title="Connectors" lede="What the assistant brings to its work." search="Search connectors" query={query} onQuery={setQuery} view={view} onView={setView} />
         {shown.length > 0 && (
-          <section className="dev-group [&_h3]:m-0 [&_h3]:text-body [&_h3]:leading-body [&_h3]:font-book [&_h3]:text-ink [.dev-tabs+[role='tabpanel']>&]:mt-2 mt-6" aria-label="Skills">
+          <section className={devGroup} aria-label="Skills">
             <h3>
               Skills
-              <span className="dev-count [:is(.dev-head_h2,_.dev-group_h3)>&]:ml-1.5 [:is(.dev-head_h2,_.dev-group_h3)>&]:font-normal [:is(.dev-head_h2,_.dev-group_h3)>&]:tracking-[0] text-muted-foreground text-ui tabular-nums">{shown.length}</span>
+              <span className={devCount}>{shown.length}</span>
             </h3>
-            <ul className="dev-cards data-[view=list]:grid-cols-[1fr] data-[view=list]:gap-0.5 list-none mt-2 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2" data-view={view}>
+            <ul className={devCards} data-view={view}>
               {shown.map((s) => (
-                <li key={s.name} className="dev-card relative min-w-0 [.dev_&>.icon-button]:right-3">
+                <li key={s.name} className={devCard}>
                   <button
                     type="button"
-                    className="dev-card-open focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_.dev-cards[data-view='list']_&]:[--icon:28px] [.dev_.dev-cards[data-view='list']_&]:py-2 [.dev_.dev-cards[data-view='list']_&]:pr-11 [.dev_.dev-cards[data-view='list']_&]:pl-2.5 [.dev_.dev-cards[data-view='list']_&]:border-transparent [.dev-cards[data-view='list']_&_.icon-tile]:rounded-sm [.dev_&]:[--icon:36px] [.dev_&]:w-full [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-3 [.dev_&]:py-3 [.dev_&]:pr-11 [.dev_&]:pl-3.5 [.dev_&]:border [.dev_&]:border-border [.dev_&]:rounded-lg [.dev_&]:text-foreground [.dev_&]:[transition:border-color_150ms_ease-in-out,background-color_150ms_ease-in-out] [.dev_&:hover]:border-[color-mix(in_srgb,var(--fg)_20%,transparent)] [.dev_&:hover]:bg-muted [&_.icon-tile]:rounded-md [&&.dev-card-open]:[.dev_&[aria-current='true']]:bg-muted"
+                    className={devCardOpen}
                     aria-current={open === s.name ? "true" : undefined}
                     onClick={() => {
                       onOpen(s.name);
                       setPressed((n) => n + 1);
                     }}
                   >
-                    <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover dev-skill-tile bg-muted [.dev-card-open_&.icon-tile]:text-muted-foreground">
+                    <span className={`${iconTile} dev-skill-tile bg-muted [.dev-card-open_&.icon-tile]:text-muted-foreground`}>
                       <Icon name="sparkles" size={18} />
                     </span>
-                    <span className="dev-card-text min-w-0 flex flex-col [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap">
-                      <span className="dev-card-title text-body leading-body font-book">{s.title}</span>
-                      <span className="dev-card-desc text-ui leading-ui text-muted-foreground">{s.description}</span>
+                    <span className={devCardText}>
+                      <span className={devCardTitle}>{s.title}</span>
+                      <span className={devCardDesc}>{s.description}</span>
                     </span>
                   </button>
                 </li>
@@ -1099,7 +1133,7 @@ function DevConnectors({ open, onOpen }: { open: string | undefined; onOpen: (sk
             </ul>
           </section>
         )}
-        {shown.length === 0 && <p className="dev-home-none mt-6 mx-0 mb-0 text-muted-foreground">No connectors match.</p>}
+        {shown.length === 0 && <p className={devHomeNone}>No connectors match.</p>}
       </div>
     </div>
   );
@@ -1137,8 +1171,8 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen, 
   const shown = apps?.filter((a) => a.name.toLowerCase().includes(wanted) && passes(on, Boolean(promotedApp(a, installed)))).sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
-    <div className="dev-home flex-1 min-w-0 flex justify-center pt-4 px-6 pb-6 overflow-y-auto [&_.apps-empty]:mt-6 max-desk:pt-2 max-desk:px-4 max-desk:pb-4">
-      <div className="dev-home-column w-full max-w-180 h-max min-h-full flex flex-col [container-type:inline-size]">
+    <div className={devHome}>
+      <div className={devHomeColumn}>
         <DevHead title="Developer" lede="Make apps and run them, each in its own sandbox." search="Search apps" query={query} onQuery={setQuery} sides={["On the home screen", "Not on the home screen"]} on={on} onSides={setOn} view={view} onView={setView}>
           <Button icon="add-01" className="dev-add [.dev_&]:py-0 [.dev_&]:pr-2.5 [.dev_&]:pl-3 [.dev_.dev-head_&]:min-h-8 [.dev_.dev-head_&]:gap-1 [.dev_.dev-head_&]:py-0 [.dev_.dev-head_&]:pr-2 [.dev_.dev-head_&]:pl-2.5 [&>svg:last-child]:opacity-70" aria-haspopup="menu" aria-expanded={addAnchor !== undefined} onClick={(e) => onAdd(e.currentTarget)}>
             Add
@@ -1148,16 +1182,16 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen, 
         {status && <p className="dev-home-status mt-6 mx-0 mb-0 text-muted-foreground" role="status">{status}</p>}
 
         {shown && shown.length > 0 && (
-          <section className="dev-group [&_h3]:m-0 [&_h3]:text-body [&_h3]:leading-body [&_h3]:font-book [&_h3]:text-ink [.dev-tabs+[role='tabpanel']>&]:mt-2 mt-6" aria-label="Drafts">
+          <section className={devGroup} aria-label="Drafts">
             <h3>Drafts</h3>
-            <ul className="dev-cards data-[view=list]:grid-cols-[1fr] data-[view=list]:gap-0.5 list-none mt-2 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2" data-view={view}>
+            <ul className={devCards} data-view={view}>
               {shown.map((a) => (
-                <li key={a.id} className="dev-card relative min-w-0 [.dev_&>.icon-button]:right-3">
-                  <button type="button" className="dev-card-open focus-visible:[outline:2px_solid_var(--ring)] focus-visible:-outline-offset-2 [.dev_.dev-cards[data-view='list']_&]:[--icon:28px] [.dev_.dev-cards[data-view='list']_&]:py-2 [.dev_.dev-cards[data-view='list']_&]:pr-11 [.dev_.dev-cards[data-view='list']_&]:pl-2.5 [.dev_.dev-cards[data-view='list']_&]:border-transparent [.dev-cards[data-view='list']_&_.icon-tile]:rounded-sm [.dev_&]:[--icon:36px] [.dev_&]:w-full [.dev_&]:flex [.dev_&]:items-center [.dev_&]:gap-3 [.dev_&]:py-3 [.dev_&]:pr-11 [.dev_&]:pl-3.5 [.dev_&]:border [.dev_&]:border-border [.dev_&]:rounded-lg [.dev_&]:text-foreground [.dev_&]:[transition:border-color_150ms_ease-in-out,background-color_150ms_ease-in-out] [.dev_&:hover]:border-[color-mix(in_srgb,var(--fg)_20%,transparent)] [.dev_&:hover]:bg-muted [&_.icon-tile]:rounded-md [&&.dev-card-open]:[.dev_&[aria-current='true']]:bg-muted" onClick={() => navigate(`/dev/${a.id}`)}>
+                <li key={a.id} className={devCard}>
+                  <button type="button" className={devCardOpen} onClick={() => navigate(`/dev/${a.id}`)}>
                     <AppIcon name={a.name} icon={a.icon} appKey={a.id} />
-                    <span className="dev-card-text min-w-0 flex flex-col [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap">
-                      <span className="dev-card-title text-body leading-body font-book">{a.name}</span>
-                      <span className="dev-card-desc text-ui leading-ui text-muted-foreground">
+                    <span className={devCardText}>
+                      <span className={devCardTitle}>{a.name}</span>
+                      <span className={devCardDesc}>
                         {promotedApp(a, installed) ? "On the home screen · " : ""}Edited {ago(a.updatedAt)}
                       </span>
                     </span>
@@ -1178,10 +1212,10 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen, 
         {apps?.length === 0 ? (
           <AppsEmpty title="No apps yet">Create one, drop an app file here, or have an agent build one.</AppsEmpty>
         ) : (
-          shown?.length === 0 && repo.length === 0 && <p className="dev-home-none mt-6 mx-0 mb-0 text-muted-foreground">No apps match.</p>
+          shown?.length === 0 && repo.length === 0 && <p className={devHomeNone}>No apps match.</p>
         )}
         {repo.length > 0 && (
-          <section className="dev-group [&_h3]:m-0 [&_h3]:text-body [&_h3]:leading-body [&_h3]:font-book [&_h3]:text-ink [.dev-tabs+[role='tabpanel']>&]:mt-2 mt-6" aria-label="Unpublished">
+          <section className={devGroup} aria-label="Unpublished">
             <h3>Unpublished</h3>
             <StoreCards items={repo} view={view} opening={opening} onMenu={onStoreMenu} menuOpen={storeMenuOpen} />
           </section>

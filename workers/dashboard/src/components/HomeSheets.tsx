@@ -14,6 +14,34 @@ import { chooses } from "./useMarquee";
 import { listApps } from "../lib/apps";
 import { listAllLiveWorkers, purgeFile, restoreFile, trashFiles, type TrashFile } from "../lib/files";
 import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
+import { newApp, appInfo, newAppScroll, newAppClose, appInfoMore } from "./AppInfo";
+import { appFieldError } from "./CreateAppDialog";
+
+export const newAppProblem = "new-app-problem mt-0 mx-0 mb-2 text-danger";
+
+export const newAppHead = "new-app-head flex items-center gap-2 m-0 text-[length:14px] [font-weight:inherit] leading-[20px] h-18 [&.new-app-head]:-ml-1 pb-4 [&.new-app-head]:[&_h2]:m-0 [&_h2]:[font-family:inherit] [&_h2]:text-[length:inherit] [&_h2]:[font-weight:inherit] [&_h2]:[font-style:inherit] [&_h2]:leading-[inherit] [&_svg]:w-4 [&_svg]:h-4";
+
+export const homeGridCells = "home-grid [--icon:64px] grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] gap-1 w-full max-w-180 mx-auto [.home-grid>&]:contents [&&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] max-sm:[--icon:60px] max-sm:grid-cols-4";
+
+const appRowDesc = "app-row-desc [.home-column_&]:text-[length:12px] [.home-column_&]:leading-[16px] overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-ui text-muted-foreground";
+
+const appRowText = "app-row-text flex-1 min-w-0 flex flex-col";
+
+const appRow = "app-row [.home-column_&]:gap-0 [.home-column_&]:min-h-0 [.home-column_&]:py-0 [.home-column_&]:pr-1.5 [.home-column_&]:pl-0 [.home-column_&]:border-none [.home-column_&]:rounded-[10px] [.home-column_&:is(:hover,_:focus-within)]:bg-kit-hover min-h-0 border border-[color-mix(in_srgb,var(--fg)_7%,transparent)] rounded-lg gap-3 pr-3 [transition:background-color_80ms_ease-out] [.app-list>&:not(:has(>_.app-row-open))]:py-2.5 [.app-list>&:not(:has(>_.app-row-open))]:pr-3 [.app-list>&:not(:has(>_.app-row-open))]:pl-2.5 [.app-list>&:has(>_.app-row-open:hover)]:bg-muted flex items-center min-w-0";
+
+const appList = "app-list [.home-column_&]:grid-cols-[1fr] [.home-column_&]:gap-0.5 [.home-column_&]:m-0 [.home-column_&]:p-1.5 [.home-column_&]:rounded-[16px] [.home-column_&]:bg-popover [.home-column_&]:shadow-menu [.home-column_&:empty]:hidden list-none mt-4 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2";
+
+const widgetSays = "widget-says place-self-center text-muted-foreground text-[length:12px] leading-[16px]";
+
+const appLabel = "app-label max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-caption leading-caption [&>.skeleton]:my-[3px] [&>.skeleton]:mx-auto [.home-grid_&]:max-w-full [.home-grid_&]:text-[length:13px] [.home-grid_&]:font-normal [.home-grid_&]:leading-[18px] [.home-grid_.app-widget_&]:justify-self-center";
+
+const widgetCard = "widget-card overflow-hidden rounded-[22px] bg-popover grid min-h-0 shadow-menu text-left [&>.skeleton]:block";
+
+export const appGrid = "app-grid [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile:not(.monogram)]:rounded-none [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile_img]:object-contain list-none m-0 p-0 grid [&>li.is-dragging]:opacity-35 [&>li.is-lifted_.icon-tile]:[transform:scale(1.08)] max-sm:gap-[24px_4px]";
+
+export const iconTile = "icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover";
+
+export const sheetLook = "sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5";
 
 /** Home's grid of apps: as many cells across as fit, an icon over its name in each; a widget spans more. */
 export const homeGrid = "home-grid [&.home-grid]:[--icon:64px] [&.home-grid]:grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] [&.home-grid]:gap-1 w-full max-w-180 [&.home-grid]:mx-auto [.home-grid>&]:contents [&&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] [&.home-grid.home-grid]:max-sm:[--icon:60px] [&.home-grid.home-grid]:max-sm:grid-cols-4";
@@ -77,21 +105,21 @@ export interface AppsItem {
 function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" | "file" | "face"> }) {
   if (a.face)
     return (
-      <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover face-tile [&>svg]:block [&>svg]:w-[78%] [&>svg]:h-[78%]" aria-hidden>
+      <span className={`${iconTile} face-tile [&>svg]:block [&>svg]:w-[78%] [&>svg]:h-[78%]`} aria-hidden>
         <AltoFace size={52} />
       </span>
     );
   if (a.folder)
     return (
       // A folder on Home (lib/apps.ts HomePin): a folder on a quiet tile, where an app has its icon.
-      <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover folder-tile bg-muted [box-shadow:inset_0_0_0_1px_var(--tile-edge)] text-muted-foreground [&_svg]:w-1/2 [&_svg]:h-1/2" aria-hidden>
+      <span className={`${iconTile} folder-tile bg-muted [box-shadow:inset_0_0_0_1px_var(--tile-edge)] text-muted-foreground [&_svg]:w-1/2 [&_svg]:h-1/2`} aria-hidden>
         <Icon name="folder-01" size={24} />
       </span>
     );
   const icon = <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />;
   return a.file ? (
     // A file on Home: its app's icon, small on a sheet, so it isn't taken for the app beside it.
-    <span className="icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover file-tile [--sheet:var(--icon,72px)] bg-popover [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [&>.icon-tile]:[--icon:calc(var(--sheet)_*_0.56)] [.dock_li_&>.icon-tile]:w-[56%] [.dock_li_&>.icon-tile]:[scale:none] [.dock_li_&>.icon-tile]:[translate:none]" aria-hidden>
+    <span className={`${iconTile} file-tile [--sheet:var(--icon,72px)] bg-popover [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [&>.icon-tile]:[--icon:calc(var(--sheet)_*_0.56)] [.dock_li_&>.icon-tile]:w-[56%] [.dock_li_&>.icon-tile]:[scale:none] [.dock_li_&>.icon-tile]:[translate:none]`} aria-hidden>
       {icon}
     </span>
   ) : (
@@ -172,7 +200,7 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
   // pointer (19px, the dock's own).
   const dock = className.split(/\s+/).includes("dock");
   return (
-    <ul className={`app-grid [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile:not(.monogram)]:rounded-none [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile_img]:object-contain [--icon:72px] list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-[28px_8px] [&>li.is-dragging]:opacity-35 [&>li.is-lifted_.icon-tile]:[transform:scale(1.08)] max-sm:[--icon:60px] max-sm:grid-cols-[repeat(4,1fr)] max-sm:gap-[24px_4px] ${className}`.trim()} aria-label={skeleton ? undefined : label} ref={skeleton ? undefined : listRef} inert={skeleton || undefined} aria-hidden={skeleton || undefined}>
+    <ul className={`${appGrid} [--icon:72px] grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-[28px_8px] max-sm:[--icon:60px] max-sm:grid-cols-[repeat(4,1fr)] ${className}`.trim()} aria-label={skeleton ? undefined : label} ref={skeleton ? undefined : listRef} inert={skeleton || undefined} aria-hidden={skeleton || undefined}>
       {[...items, ...end].map((a, at) => {
         // One at the end is not the drag's: it has no data-id, which is how useHomeDrag knows its cells.
         const fixed = at >= items.length;
@@ -208,7 +236,7 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
                 {widget ? (
                   // The card: a file's is the file itself, whose frame is laid over it (.widget-frame); a folder's
                   // lists what it holds.
-                  <span className="widget-card overflow-hidden rounded-[22px] bg-popover grid min-h-0 shadow-menu text-left [&>.skeleton]:block">
+                  <span className={widgetCard}>
                     <Skeleton width="100%" height="100%" radius={0} />
                   </span>
                 ) : (
@@ -217,7 +245,7 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
                   <span className="icon-tile w-[var(--icon,72px)] place-items-center overflow-hidden relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover skeleton block flex-none bg-accent [animation:skeleton-pulse_900ms_ease-in-out_infinite_alternate] h-[var(--icon,72px)] rounded-[22.5%] motion-reduce:[animation:none]!" />
                 )}
                 {!dock && (
-                  <span className="app-label max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-caption leading-caption [&>.skeleton]:my-[3px] [&>.skeleton]:mx-auto [.home-grid_&]:max-w-full [.home-grid_&]:text-[length:13px] [.home-grid_&]:font-normal [.home-grid_&]:leading-[18px] [.home-grid_.app-widget_&]:justify-self-center">
+                  <span className={appLabel}>
                     <Skeleton width={Math.min(64, 12 + a.name.length * 5)} />
                   </span>
                 )}
@@ -226,7 +254,7 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
               // A widget: its card, and its name under it. Its own picture is the drag's, for what is in hand.
               <>
                 <Tile a={a} />
-                <span className={widget.rows ? "widget-card overflow-hidden rounded-[22px] bg-popover grid min-h-0 shadow-menu text-left [&>.skeleton]:block widget-list [--icon:18px] grid-flow-col grid-rows-[repeat(5,auto)] [grid-auto-columns:minmax(0,1fr)] [align-content:start] gap-[10px_16px] p-4 [.home-grid>li[data-widget='large']_&]:grid-rows-[repeat(12,auto)]" : "widget-card overflow-hidden rounded-[22px] bg-popover grid min-h-0 shadow-menu text-left [&>.skeleton]:block"} {...{ [WIDGET_SLOT]: a.key }}>
+                <span className={widget.rows ? `${widgetCard} widget-list [--icon:18px] grid-flow-col grid-rows-[repeat(5,auto)] [grid-auto-columns:minmax(0,1fr)] [align-content:start] gap-[10px_16px] p-4 [.home-grid>li[data-widget='large']_&]:grid-rows-[repeat(12,auto)]` : widgetCard} {...{ [WIDGET_SLOT]: a.key }}>
                   {widget.rows ? (
                     widget.rows.length ? (
                       widget.rows.map((row) => (
@@ -236,22 +264,22 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
                         </span>
                       ))
                     ) : (
-                      <span className="widget-says place-self-center text-muted-foreground text-[length:12px] leading-[16px]">Nothing in it</span>
+                      <span className={widgetSays}>Nothing in it</span>
                     )
                   ) : widget.state === "failed" ? (
-                    <span className="widget-says place-self-center text-muted-foreground text-[length:12px] leading-[16px]">Can't show this file</span>
+                    <span className={widgetSays}>Can't show this file</span>
                   ) : (
                     widget.state !== "shown" && <Skeleton width="100%" height="100%" radius={0} />
                   )}
                 </span>
-                <span className="app-label max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-caption leading-caption [&>.skeleton]:my-[3px] [&>.skeleton]:mx-auto [.home-grid_&]:max-w-full [.home-grid_&]:text-[length:13px] [.home-grid_&]:font-normal [.home-grid_&]:leading-[18px] [.home-grid_.app-widget_&]:justify-self-center">{a.name}</span>
+                <span className={appLabel}>{a.name}</span>
               </>
             ) : (
               <>
                 <Tile a={a} />
                 <AddedMark added={a.added} size={12} />
                 {a.update && <span className="update-badge absolute top-0 left-[calc(50%_+_var(--icon,72px)_/_2_-_10px)] w-3.5 h-3.5 border-2 border-background rounded-[50%] bg-badge [.home-grid_&]:top-3" aria-hidden="true" title={`Update available: ${a.update}`} />}
-                {!dock && <span className="app-label max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-caption leading-caption [&>.skeleton]:my-[3px] [&>.skeleton]:mx-auto [.home-grid_&]:max-w-full [.home-grid_&]:text-[length:13px] [.home-grid_&]:font-normal [.home-grid_&]:leading-[18px] [.home-grid_.app-widget_&]:justify-self-center">{a.name}</span>}
+                {!dock && <span className={appLabel}>{a.name}</span>}
                 {a.status && <span className="status-badge absolute top-[calc(var(--icon)_-_13px)] py-px px-1.5 rounded-full bg-background [box-shadow:0_0_0_1px_var(--tile-edge)] text-foreground text-[length:11px] leading-[14px] font-book [.home-grid_&]:top-[calc(var(--icon)_+_3px)]">{a.status}</span>}
               </>
             )}
@@ -278,19 +306,19 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
   return (
     // The App Store's apps as cards, each as the chat's Settings item (.settings-card) with a border for its ground: a
     // 36px icon, the name and one muted line, then Open or Add.
-    <ul className="app-list [.home-column_&]:grid-cols-[1fr] [.home-column_&]:gap-0.5 [.home-column_&]:m-0 [.home-column_&]:p-1.5 [.home-column_&]:rounded-[16px] [.home-column_&]:bg-popover [.home-column_&]:shadow-menu [.home-column_&:empty]:hidden list-none mt-4 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2" aria-label={label}>
+    <ul className={appList} aria-label={label}>
       {items.map((a) => (
-        <li key={a.key} className={a.selected ? "app-row [.home-column_&]:gap-0 [.home-column_&]:min-h-0 [.home-column_&]:py-0 [.home-column_&]:pr-1.5 [.home-column_&]:pl-0 [.home-column_&]:border-none [.home-column_&]:rounded-[10px] [.home-column_&:is(:hover,_:focus-within)]:bg-kit-hover min-h-0 border border-[color-mix(in_srgb,var(--fg)_7%,transparent)] rounded-lg gap-3 pr-3 [transition:background-color_80ms_ease-out] [.app-list>&:not(:has(>_.app-row-open))]:py-2.5 [.app-list>&:not(:has(>_.app-row-open))]:pr-3 [.app-list>&:not(:has(>_.app-row-open))]:pl-2.5 [.app-list>&:has(>_.app-row-open:hover)]:bg-muted flex items-center min-w-0 is-selected [.home-column_.app-list>&.app-row]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] [.home-column_&.app-row]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_30%,transparent)] [&.app-row]:bg-selected" : "app-row [.home-column_&]:gap-0 [.home-column_&]:min-h-0 [.home-column_&]:py-0 [.home-column_&]:pr-1.5 [.home-column_&]:pl-0 [.home-column_&]:border-none [.home-column_&]:rounded-[10px] [.home-column_&:is(:hover,_:focus-within)]:bg-kit-hover min-h-0 border border-[color-mix(in_srgb,var(--fg)_7%,transparent)] rounded-lg gap-3 pr-3 [transition:background-color_80ms_ease-out] [.app-list>&:not(:has(>_.app-row-open))]:py-2.5 [.app-list>&:not(:has(>_.app-row-open))]:pr-3 [.app-list>&:not(:has(>_.app-row-open))]:pl-2.5 [.app-list>&:has(>_.app-row-open:hover)]:bg-muted flex items-center min-w-0"}>
+        <li key={a.key} className={a.selected ? `${appRow} is-selected [.home-column_.app-list>&.app-row]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] [.home-column_&.app-row]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_30%,transparent)] [&.app-row]:bg-selected` : appRow}>
           <button type="button" className="app-row-open [.home-column_&]:[--icon:var(--row)] [.home-column_&]:gap-3 [.home-column_&]:py-1.5 [.home-column_&]:pr-2 [.home-column_&]:pl-1.5 [.home-column_&:focus-visible]:outline-none gap-3 py-2.5 pr-0 pl-2.5 rounded-[inherit] focus-visible:[outline-offset:0] focus-visible:rounded-[inherit] [--icon:36px] flex-1 min-w-0 h-auto flex items-center border-none [background:none] text-foreground [font-family:inherit] text-[length:inherit] [font-style:inherit] leading-[inherit] font-normal text-left cursor-pointer [-webkit-touch-callout:none] select-none focus-visible:[outline:2px_solid_var(--ring)]" aria-description={note(a)} aria-pressed={a.details ? Boolean(a.selected) : undefined} {...openHandlers(a.details ? { ...a, open: a.details } : a, longPress)}>
             <span className="app-row-media flex-none inline-flex">
               <Tile a={a} />
             </span>
-            <span className="app-row-text flex-1 min-w-0 flex flex-col">
+            <span className={appRowText}>
               <span className="app-row-title [.home-column_&]:text-[length:13px] [.home-column_&]:leading-[18px] overflow-hidden text-ellipsis whitespace-nowrap text-body leading-body font-normal">{a.name}</span>
               {(a.update || a.status || a.description) && (
                 // What the app is, on one line: an app's description leads with a sentence short enough to fit
                 // (Dashboard's snippet).
-                <span className={a.update ? "app-row-desc [.home-column_&]:text-[length:12px] [.home-column_&]:leading-[16px] overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-ui text-muted-foreground update [&.app-row-desc]:text-foreground" : "app-row-desc [.home-column_&]:text-[length:12px] [.home-column_&]:leading-[16px] overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-ui text-muted-foreground"}>
+                <span className={a.update ? `${appRowDesc} update [&.app-row-desc]:text-foreground` : appRowDesc}>
                   {a.update ? `Update available: ${a.update}` : [a.status, a.description].filter(Boolean).join(" · ")}
                 </span>
               )}
@@ -333,7 +361,7 @@ export function AppsSkeleton({ view }: { view: "list" | "grid" }) {
     // anywhere on it opens it or drags it; a band starts between the cells. In a column down the middle of Home, as
     // aiellie.apps' Apps has its own (apps/apps/src/app.css .column): six across at most, never off at the left of a
     // wide window. With no icons it takes no room, so what Home says instead is in the middle.
-    <ul className="app-grid [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile:not(.monogram)]:rounded-none [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile_img]:object-contain list-none m-0 p-0 grid [&>li.is-dragging]:opacity-35 [&>li.is-lifted_.icon-tile]:[transform:scale(1.08)] max-sm:gap-[24px_4px] home-grid [--icon:64px] grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] gap-1 w-full max-w-180 mx-auto [.home-grid>&]:contents [&&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] max-sm:[--icon:60px] max-sm:grid-cols-4">
+    <ul className={`${appGrid} ${homeGridCells}`}>
       {[...widths, 72, 88].map((w, i) => (
         <li key={i} className="app-icon [.home-grid>li.is-selected_&]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] [.home-grid>li.is-selected_&]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_30%,transparent)] [.dock>li.is-selected_&]:relative [.dock>li.is-selected_&::after]:content-[''] [.dock>li.is-selected_&::after]:absolute [.dock>li.is-selected_&::after]:-inset-[1px] [.dock>li.is-selected_&::after]:rounded-[23%] [.dock>li.is-selected_&::after]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] [.dock>li.is-selected_&::after]:[box-shadow:inset_0_0_0_2px_var(--kit-blue)] [.dock>li.is-selected_&::after]:pointer-events-none [.dock>li.is-selected_&::after]:[scale:var(--grow)] [.dock>li.is-selected_&::after]:[translate:var(--shift)_0] [.dock>li.is-selected_&::after]:[transform-origin:50%_100%] [.dock>li.is-selected_&::after]:[transition:scale_140ms_cubic-bezier(0.22,1,0.36,1),translate_140ms_cubic-bezier(0.22,1,0.36,1)] flex-col items-center rounded-md text-foreground no-underline outline-none [-webkit-touch-callout:none] select-none [-webkit-tap-highlight-color:transparent] [&_.icon-tile]:[transition:transform_0.16s_ease,filter_0.16s_ease,box-shadow_0.16s_ease] [&:hover_.icon-tile]:[filter:brightness(1.04)] [&:active_.icon-tile]:[transform:scale(0.96)] [&:focus-visible_.icon-tile]:[box-shadow:0_0_0_2px_var(--bg),0_0_0_4px_var(--muted)] relative grid justify-items-center [align-content:start] gap-2.5 h-full pt-4 px-2 pb-3 [.home-grid_&]:rounded-[16px] [&.app-icon.app-icon]:[transition:background-color_80ms_ease-out] [&:is(:hover,_:focus-visible)]:bg-kit-hover [.home-grid_&:active]:bg-kit-press max-sm:px-0">
           <Skeleton width="var(--icon)" height="var(--icon)" radius="22.5%" />
@@ -342,11 +370,11 @@ export function AppsSkeleton({ view }: { view: "list" | "grid" }) {
       ))}
     </ul>
   ) : (
-    <ul className="app-list [.home-column_&]:grid-cols-[1fr] [.home-column_&]:gap-0.5 [.home-column_&]:m-0 [.home-column_&]:p-1.5 [.home-column_&]:rounded-[16px] [.home-column_&]:bg-popover [.home-column_&]:shadow-menu [.home-column_&:empty]:hidden list-none mt-4 mx-0 mb-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2">
+    <ul className={appList}>
       {widths.map((w, i) => (
-        <li key={i} className="app-row [.home-column_&]:gap-0 [.home-column_&]:min-h-0 [.home-column_&]:py-0 [.home-column_&]:pr-1.5 [.home-column_&]:pl-0 [.home-column_&]:border-none [.home-column_&]:rounded-[10px] [.home-column_&:is(:hover,_:focus-within)]:bg-kit-hover min-h-0 border border-[color-mix(in_srgb,var(--fg)_7%,transparent)] rounded-lg gap-3 pr-3 [transition:background-color_80ms_ease-out] [.app-list>&:not(:has(>_.app-row-open))]:py-2.5 [.app-list>&:not(:has(>_.app-row-open))]:pr-3 [.app-list>&:not(:has(>_.app-row-open))]:pl-2.5 [.app-list>&:has(>_.app-row-open:hover)]:bg-muted flex items-center min-w-0">
+        <li key={i} className={appRow}>
           <Skeleton width={36} height={36} radius={10} />
-          <span className="app-row-text flex-1 min-w-0 flex flex-col skeleton-lines">
+          <span className={`${appRowText} skeleton-lines`}>
             <Skeleton width={w} />
             <Skeleton width={w + 80} />
           </span>
@@ -410,10 +438,10 @@ export function TrashSheet({
   const now = Date.now();
   const restore = (t: TrashFile) => void onRestore(t).then(() => setError(null), (e: Error) => setError(e.message));
   return (
-    <Dialog className="new-app [--start-ground:#e9e7e8] [--start-edge:#ebebeb] [--start-tile:#0000000b] [--start-tile-2:#00000014] [--start-tile-3:#0000001f] [--start-card:#f3f3f3] [--start-card-edge:#0000000c] [--start-close:#7f7d7e] [&.dialog]:w-[min(800px,100vw_-_32px)] h-[min(560px,var(--vv-height,100dvh)_-_32px)] [&.dialog]:max-h-none m-auto [&.dialog]:p-0 overflow-hidden [&.dialog]:bg-(color:--start-ground) [&.dialog]:[box-shadow:inset_0_0_0_1px_var(--start-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] dark:[&.dialog]:[--start-ground:#2b2b2c] dark:[&.dialog]:[--start-edge:#ffffff14] dark:[&.dialog]:[--start-tile:#ffffff12] dark:[&.dialog]:[--start-tile-2:#ffffff1c] dark:[&.dialog]:[--start-tile-3:#ffffff29] dark:[&.dialog]:[--start-card:#353536] dark:[&.dialog]:[--start-card-edge:#ffffff0f] dark:[&.dialog]:[--start-close:#9c9c9c] [&.dialog::backdrop]:bg-[#0000004d] max-xs:top-auto max-xs:right-0 max-xs:bottom-0 max-xs:left-0 [&.new-app.new-app]:max-xs:w-full max-xs:h-[calc(var(--vv-height,100dvh)_-_44px)] max-xs:m-0 max-xs:rounded-[20px_20px_0_0] max-xs:open:[animation:new-app-sheet-in_320ms_cubic-bezier(0.22,1,0.36,1)_backwards] app-info [&_small]:block [&_small]:text-muted-foreground [&_small]:text-[length:12.5px] [&_small]:leading-[17px] [&_button.ghost]:flex-none [&_button.ghost]:min-h-7 [&_button.ghost]:py-1 [&_button.ghost]:px-3 [&_button.ghost]:rounded-[999px] [&_button.ghost]:bg-(color:--start-tile) [&_button.ghost]:text-ink [&_button.ghost]:text-[length:13px] [&_button.ghost]:leading-[18px] [&_button.ghost]:whitespace-nowrap [&_button.ghost]:[transition:background-color_80ms_ease-out] [&_button.ghost:is(:hover,_:focus-visible):not(:disabled)]:bg-(color:--start-tile-2) [&_button.ghost:disabled]:text-ink-subtle" dismissOnBackdrop onClose={onClose} aria-labelledby="trash-title">
-      <div className="new-app-scroll [&_button]:h-auto [&_button]:p-0 [&_button]:border-0 [&_button]:rounded-none [&_button]:[background:none] [&_button]:text-inherit [&_button]:[font-family:inherit] [&_button]:text-[length:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] h-full pt-0 px-4 pb-6 [overflow:hidden_auto] [overscroll-behavior:contain] [scroll-padding:64px_0_24px] [scrollbar-color:var(--start-tile-2)_transparent] [scrollbar-width:thin] [container-type:inline-size] max-xs:pb-[calc(24px_+_env(safe-area-inset-bottom))]">
-        <IconButton icon="cancel-01" label="Close" className="new-app-close [.new-app_&]:sticky z-2 top-3.5 float-right [.new-app_&]:w-8 [.new-app_&]:h-8 mt-3.5 -mr-0.5 -mb-10.5 ml-0 [.new-app_&]:rounded-[50%] [.new-app_&]:text-(color:--start-close) [.new-app_&:is(:hover,_:focus-visible)]:bg-(color:--start-tile) [&&.new-app-close]:[.new-app_&:active]:bg-(color:--start-tile-3)" onClick={onClose} />
-        <header className="new-app-head flex items-center gap-2 m-0 text-[length:14px] [font-weight:inherit] leading-[20px] h-18 [&.new-app-head]:-ml-1 pb-4 [&.new-app-head]:[&_h2]:m-0 [&_h2]:[font-family:inherit] [&_h2]:text-[length:inherit] [&_h2]:[font-weight:inherit] [&_h2]:[font-style:inherit] [&_h2]:leading-[inherit] [&_svg]:w-4 [&_svg]:h-4">
+    <Dialog className={`${newApp} ${appInfo}`} dismissOnBackdrop onClose={onClose} aria-labelledby="trash-title">
+      <div className={newAppScroll}>
+        <IconButton icon="cancel-01" label="Close" className={newAppClose} onClick={onClose} />
+        <header className={newAppHead}>
           <img src="/icons/trash.svg" alt="" width={20} height={20} draggable={false} />
           <h2 id="trash-title">Trash</h2>
         </header>
@@ -422,7 +450,7 @@ export function TrashSheet({
           {files.length === 0 ? "The Trash is empty. A file you delete can be put back from here." : `Files here are deleted for good after ${TRASH_DAYS} days. A press puts one back.`}
         </p>
         {error && (
-          <p className="new-app-problem mt-0 mx-0 mb-2 text-danger" role="alert">
+          <p className={newAppProblem} role="alert">
             {error}
           </p>
         )}
@@ -456,7 +484,7 @@ function TrashMore({ file, onRestore, onPurge }: { file: TrashFile; onRestore: (
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button ref={trigger} type="button" className="app-info-more [.app-info_&]:absolute [.app-info_&]:top-1.5 [.app-info_&]:right-1.5 [.app-info_&]:grid [.app-info_&]:place-items-center [.app-info_&]:w-7 [.app-info_&]:h-7 [.app-info_&]:rounded-[50%] [.app-info_&]:text-muted-foreground [.app-info_&]:[transition:background-color_80ms_ease-out] [.app-info_&:is(:hover,_:focus-visible,_[aria-expanded='true'])]:bg-(color:--start-tile-2) can-hover:[.app-info_.new-app-cards>li:not(:hover)>&:not(:focus-visible,_[aria-expanded='true'])]:opacity-0" aria-label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className={appInfoMore} aria-label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="more-horizontal" />
       </button>
       {open && (
@@ -496,7 +524,7 @@ export function ConfirmDialog({
   const [running, setRunning] = useState(false);
   return (
     <Dialog
-      className="sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5"
+      className={sheetLook}
       role="alertdialog"
       dismissOnBackdrop={!running}
       onCancel={(e) => running && e.preventDefault()}
@@ -551,7 +579,7 @@ export function AddAppSheet({ onClose, onSubmit }: { onClose: () => void; onSubm
   return (
     <Dialog
       ref={dialog}
-      className="sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5"
+      className={sheetLook}
       dismissOnBackdrop
       onClose={onClose}
       heading={copy.heading}
@@ -591,7 +619,7 @@ export function AddAppSheet({ onClose, onSubmit }: { onClose: () => void; onSubm
           />
         </label>
         {error && (
-          <p id="app-field-error" className="app-field-error [.create-app-name+&]:ml-15 mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-danger [animation:field-error-in_150ms_ease-out] motion-reduce:[animation:none]!" role="alert">
+          <p id="app-field-error" className={appFieldError} role="alert">
             {error}
           </p>
         )}

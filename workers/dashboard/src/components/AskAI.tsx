@@ -4,6 +4,10 @@ import { ChatHello } from "./ChatHello";
 import { Critter } from "./Critter";
 import { Menu, MenuItem, MenuLabel } from "./Menu";
 
+const askAiSend = "ask-ai-send [button&.icon-button]:w-7.5 [button&.icon-button]:h-7.5 [button&.icon-button]:bg-solid [button&.icon-button]:text-background disabled:opacity-35";
+
+export const panelTitle = "panel-title min-w-0 py-0 px-1 font-book overflow-hidden text-ellipsis whitespace-nowrap";
+
 /**
  * The design system's AskAI, with a Critter for its face, or the `face` it is given: a critter in the corner that opens
  * an assistant in a floating panel. The conversation is the page's to draw (`thread`), as asking and answering are (onSubmit).
@@ -76,7 +80,7 @@ export function AskAI({ title, name, face = (size) => <Critter shape="orb" size=
   const panel = (
     <>
         <div className="ask-ai-head [.sidebar_&]:border-b-0 [.chat-float_&]:[border-bottom-color:color-mix(in_srgb,var(--fg)_8%,transparent)] [.panel_.sidebar_&]:h-[var(--header-h)] [.panel_.sidebar_&]:pt-[var(--safe-top)] [.panel_.sidebar_&]:pr-[max(8px,var(--safe-right))] [.panel_.sidebar_&]:pb-0 [.panel_.sidebar_&]:pl-3 flex-none flex items-center gap-1 h-12 py-0 pr-2 pl-3 border-b border-b-line [&>:first-child]:mr-auto">
-          <span className="panel-title min-w-0 py-0 px-1 font-book overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
+          <span className={panelTitle}>{name}</span>
           <IconButton
             ref={historyButton}
             icon="history"
@@ -159,9 +163,9 @@ export function AskAI({ title, name, face = (size) => <Critter shape="orb" size=
             }}
           />
           {busy ? (
-            <IconButton icon="stop" label="Stop" size="sm" className="ask-ai-send [button&.icon-button]:w-7.5 [button&.icon-button]:h-7.5 [button&.icon-button]:bg-solid [button&.icon-button]:text-background disabled:opacity-35" onClick={onStop} />
+            <IconButton icon="stop" label="Stop" size="sm" className={askAiSend} onClick={onStop} />
           ) : (
-            <IconButton icon="arrow-up-02" label="Send" size="sm" className="ask-ai-send [button&.icon-button]:w-7.5 [button&.icon-button]:h-7.5 [button&.icon-button]:bg-solid [button&.icon-button]:text-background disabled:opacity-35" type="submit" disabled={!text.trim()} />
+            <IconButton icon="arrow-up-02" label="Send" size="sm" className={askAiSend} type="submit" disabled={!text.trim()} />
           )}
         </form>
         )}

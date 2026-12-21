@@ -1,6 +1,12 @@
 import { useId, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
+const traceStep = "trace-step flex items-center gap-2 w-fit max-w-full h-auto p-0 border-0 rounded-sm [background:none] text-ink-subtle [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[20px] [transition:color_80ms_ease-out] data-[status=failed]:text-danger [&.trace-step]:data-[status=waiting]:text-placeholder [&>svg]:flex-none motion-reduce:[&>svg]:[transition:none]!";
+
+export const chatShimmer = "chat-shimmer inline-block text-ink-subtle [background:linear-gradient(90deg,var(--ink-subtle)_42%,var(--ink)_50%,var(--ink-subtle)_58%)_100%_0_/_300%_100%_no-repeat] [-webkit-background-clip:text] [background-clip:text] [-webkit-text-fill-color:transparent] [animation:chat-shimmer_2s_linear_infinite] [.chat-thinking_&]:[animation:chat-shimmer_2s_linear_infinite,chat-thinking-in_350ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:[animation:none]! [&.chat-shimmer]:motion-reduce:[.chat-thinking_&]:[animation:none]!";
+
+const traceTitle = "trace-title [.trace-step>&~svg]:-ms-1 [.trace-step>&~svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1)] [.trace-step[aria-expanded='true']>&~svg]:[rotate:90deg] min-w-0 overflow-hidden text-ellipsis whitespace-nowrap";
+
 /** The kit's Trace (alto-ui/kit): what an assistant did on the way to its answer, a line each. */
 export const Trace = ({ children }: { children: ReactNode }) => <div className="trace grid gap-1.5 w-full min-w-0 text-start [&>*]:min-w-0">{children}</div>;
 
@@ -24,15 +30,15 @@ export function TraceStep({ icon, title, status, open, onOpenChange, children }:
     <>
       {icon && <Icon name={icon} />}
       {/* ShimmerText: a band of ink passing over quiet text. */}
-      <span className={status === "running" ? "trace-title [.trace-step>&~svg]:-ms-1 [.trace-step>&~svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1)] [.trace-step[aria-expanded='true']>&~svg]:[rotate:90deg] min-w-0 overflow-hidden text-ellipsis whitespace-nowrap chat-shimmer inline-block text-ink-subtle [background:linear-gradient(90deg,var(--ink-subtle)_42%,var(--ink)_50%,var(--ink-subtle)_58%)_100%_0_/_300%_100%_no-repeat] [-webkit-background-clip:text] [background-clip:text] [-webkit-text-fill-color:transparent] [animation:chat-shimmer_2s_linear_infinite] [.chat-thinking_&]:[animation:chat-shimmer_2s_linear_infinite,chat-thinking-in_350ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:[animation:none]! [&.chat-shimmer]:motion-reduce:[.chat-thinking_&]:[animation:none]!" : "trace-title [.trace-step>&~svg]:-ms-1 [.trace-step>&~svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1)] [.trace-step[aria-expanded='true']>&~svg]:[rotate:90deg] min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"}>{title}</span>
+      <span className={status === "running" ? `${traceTitle} ${chatShimmer}` : traceTitle}>{title}</span>
     </>
   );
-  if (!children) return <div className="trace-step flex items-center gap-2 w-fit max-w-full h-auto p-0 border-0 rounded-sm [background:none] text-ink-subtle [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[20px] [transition:color_80ms_ease-out] data-[status=failed]:text-danger [&.trace-step]:data-[status=waiting]:text-placeholder [&>svg]:flex-none motion-reduce:[&>svg]:[transition:none]!" data-status={status}>{line}</div>;
+  if (!children) return <div className={traceStep} data-status={status}>{line}</div>;
   return (
     <div>
       <button
         type="button"
-        className="trace-step flex items-center gap-2 w-fit max-w-full h-auto p-0 border-0 rounded-sm [background:none] text-ink-subtle [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[20px] [transition:color_80ms_ease-out] [&:is(:hover,_:focus-visible)]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 data-[status=failed]:text-danger [&[data-status='failed']:is(:hover,_:focus-visible)]:text-danger [&.trace-step]:data-[status=waiting]:text-placeholder [&>svg]:flex-none motion-reduce:[&>svg]:[transition:none]!"
+        className={`${traceStep} [&:is(:hover,_:focus-visible)]:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 [&[data-status='failed']:is(:hover,_:focus-visible)]:text-danger`}
         data-status={status}
         aria-expanded={shown}
         aria-controls={id}

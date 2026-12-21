@@ -1,5 +1,12 @@
 import { useState } from "react";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
+import { chatError } from "../pages/DevAsk";
+
+const settingsCardText = "settings-card-text flex-1 min-w-0 flex flex-col text-ui leading-ui [&>:first-child]:font-book [&>:last-child]:opacity-80";
+
+const settingsCard = "settings-card flex items-center gap-3 w-full max-w-105 h-auto flex-none py-2.5 pr-3 pl-2.5 border-0 rounded-lg bg-danger-soft text-danger [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-left cursor-pointer [*+&]:mt-2.5 [&>img]:flex-none [&>img]:w-9 [&>img]:h-9 [&>.button]:bg-danger-soft [&>.button]:text-inherit [&:hover>.button]:bg-[color-mix(in_srgb,var(--danger-solid)_16%,transparent)] [&:hover>.button]:shadow-none";
+
+const buttonLook = "button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book bg-solid text-background flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!";
 
 /** What a chat error asks for, by the Settings pane that mends it. */
 const ASKS: Partial<Record<SettingsPane, string>> = { ai: "Set up AI", permissions: "Allow AI" };
@@ -8,13 +15,13 @@ const ASKS: Partial<Record<SettingsPane, string>> = { ai: "Set up AI", permissio
 export function SettingsCard({ pane }: { pane: SettingsPane }) {
   return (
     // A chat error that Settings mends, as one item: its icon, two lines, and Open.
-    <button type="button" className="settings-card flex items-center gap-3 w-full max-w-105 h-auto flex-none py-2.5 pr-3 pl-2.5 border-0 rounded-lg bg-danger-soft text-danger [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-left cursor-pointer [*+&]:mt-2.5 [&>img]:flex-none [&>img]:w-9 [&>img]:h-9 [&>.button]:bg-danger-soft [&>.button]:text-inherit [&:hover>.button]:bg-[color-mix(in_srgb,var(--danger-solid)_16%,transparent)] [&:hover>.button]:shadow-none" onClick={() => openSettings(pane)}>
+    <button type="button" className={settingsCard} onClick={() => openSettings(pane)}>
       <img src="/icons/settings.svg" alt="" />
-      <span className="settings-card-text flex-1 min-w-0 flex flex-col text-ui leading-ui [&>:first-child]:font-book [&>:last-child]:opacity-80">
+      <span className={settingsCardText}>
         <span>{ASKS[pane]}</span>
         <span>Settings</span>
       </span>
-      <span className="button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book bg-solid text-background flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!">Open</span>
+      <span className={buttonLook}>Open</span>
     </button>
   );
 }
@@ -32,9 +39,9 @@ export function AllowAiCard() {
   if (state === "refused") return <SettingsCard pane="permissions" />;
   if (state === "allowed")
     return (
-      <p className="settings-card flex items-center gap-3 w-full max-w-105 h-auto flex-none py-2.5 pr-3 pl-2.5 border-0 rounded-lg bg-danger-soft text-danger [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-left cursor-pointer [*+&]:mt-2.5 [&>img]:flex-none [&>img]:w-9 [&>img]:h-9 [&>.button]:bg-danger-soft [&>.button]:text-inherit [&:hover>.button]:bg-[color-mix(in_srgb,var(--danger-solid)_16%,transparent)] [&:hover>.button]:shadow-none" role="status">
+      <p className={settingsCard} role="status">
         <img src="/icons/settings.svg" alt="" />
-        <span className="settings-card-text flex-1 min-w-0 flex flex-col text-ui leading-ui [&>:first-child]:font-book [&>:last-child]:opacity-80">
+        <span className={settingsCardText}>
           <span>AI allowed</span>
           <span>Send your message again</span>
         </span>
@@ -44,7 +51,7 @@ export function AllowAiCard() {
     <>
     <button
       type="button"
-      className="settings-card flex items-center gap-3 w-full max-w-105 h-auto flex-none py-2.5 pr-3 pl-2.5 border-0 rounded-lg bg-danger-soft text-danger [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-left cursor-pointer [*+&]:mt-2.5 [&>img]:flex-none [&>img]:w-9 [&>img]:h-9 [&>.button]:bg-danger-soft [&>.button]:text-inherit [&:hover>.button]:bg-[color-mix(in_srgb,var(--danger-solid)_16%,transparent)] [&:hover>.button]:shadow-none"
+      className={settingsCard}
       disabled={state === "asking"}
       aria-busy={state === "asking" || undefined}
       onClick={() => {
@@ -67,14 +74,14 @@ export function AllowAiCard() {
       }}
     >
       <img src="/icons/settings.svg" alt="" />
-      <span className="settings-card-text flex-1 min-w-0 flex flex-col text-ui leading-ui [&>:first-child]:font-book [&>:last-child]:opacity-80">
+      <span className={settingsCardText}>
         <span>Allow AI</span>
         <span>The assistant asks before it uses AI</span>
       </span>
-      <span className="button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book bg-solid text-background flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!">Allow</span>
+      <span className={buttonLook}>Allow</span>
     </button>
     {note && (
-      <p className="chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5" role="alert">
+      <p className={chatError} role="alert">
         {note}
       </p>
     )}

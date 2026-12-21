@@ -4,6 +4,16 @@ import { useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { listApps } from "../lib/apps";
 
+const consentWarning = "consent-warning m-0 py-2.5 px-3 border border-danger rounded-sm text-danger text-ui";
+
+const consentPath = "consent-path font-mono text-caption";
+
+const consentSecondary = "consent-secondary border border-border bg-background text-foreground hover:bg-subtle";
+
+const consentActions = "consent-actions flex justify-end gap-2 [&_button]:h-9 [&_button]:min-w-24 [&_button]:rounded-sm max-sm:[&_button]:flex-1";
+
+const consentNote = "consent-note m-0 text-muted-foreground text-ui";
+
 // Alto's consent page for agents: /oauth/authorize, where an MCP client, a CLI or git sends the
 // person to let it act as them in one file. The cloud checks the request (POST /api/cloud/oauth/request) and keeps
 // it signed while the person decides; Allow or Deny (POST /api/cloud/oauth/decide) answers where to send them back.
@@ -95,13 +105,13 @@ export function Authorize({ device = false }: { device?: boolean }) {
   }
 
   let body;
-  if (account.status === "loading") body = <p className="consent-note m-0 text-muted-foreground text-ui">Checking your sign-in…</p>;
+  if (account.status === "loading") body = <p className={consentNote}>Checking your sign-in…</p>;
   else if (account.status === "signed-out") {
     body = (
       <>
         <h1>Sign in to continue</h1>
-        <p className="consent-note m-0 text-muted-foreground text-ui">An agent wants to act as you in one of your Alto files. Sign in to see what it asks.</p>
-        <div className="consent-actions flex justify-end gap-2 [&_button]:h-9 [&_button]:min-w-24 [&_button]:rounded-sm max-sm:[&_button]:flex-1">
+        <p className={consentNote}>An agent wants to act as you in one of your Alto files. Sign in to see what it asks.</p>
+        <div className={consentActions}>
           <button type="button" onClick={() => signIn()}>
             Sign in
           </button>
@@ -112,7 +122,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
     body = (
       <>
         <h1>Can't continue</h1>
-        <p className="consent-note m-0 text-muted-foreground text-ui">{account.unreachable ? "Alto can't reach the cloud right now. Try again in a moment." : "The Alto cloud is not available here."}</p>
+        <p className={consentNote}>{account.unreachable ? "Alto can't reach the cloud right now. Try again in a moment." : "The Alto cloud is not available here."}</p>
       </>
     );
   } else if (state.step === "code") {
@@ -127,10 +137,10 @@ export function Authorize({ device = false }: { device?: boolean }) {
         }}
       >
         <h1>Enter the code</h1>
-        <p className="consent-note m-0 text-muted-foreground text-ui">The code the agent showed you, like BCDF-GHJK.</p>
+        <p className={consentNote}>The code the agent showed you, like BCDF-GHJK.</p>
         {/* The device page's code (Authorize, /oauth/device): typed as the program showed it. */}
         <input className="consent-code w-full box-border py-2.5 px-3 border border-border rounded-sm bg-transparent text-inherit not-italic text-[length:20px] leading-[1.2] font-mono font-book tracking-[0.12em] text-center uppercase" name="code" aria-label="Code" autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={16} />
-        <div className="consent-actions flex justify-end gap-2 [&_button]:h-9 [&_button]:min-w-24 [&_button]:rounded-sm max-sm:[&_button]:flex-1">
+        <div className={consentActions}>
           <button type="submit">Continue</button>
         </div>
       </form>
@@ -139,28 +149,28 @@ export function Authorize({ device = false }: { device?: boolean }) {
     body = (
       <>
         <h1>Allowed</h1>
-        <p className="consent-note m-0 text-muted-foreground text-ui">The agent can continue now. You can close this page. To revoke it later, open Manage accounts from the avatar's menu.</p>
+        <p className={consentNote}>The agent can continue now. You can close this page. To revoke it later, open Manage accounts from the avatar's menu.</p>
       </>
     );
   } else if (state.step === "checking" || state.step === "sending") {
-    body = <p className="consent-note m-0 text-muted-foreground text-ui">{state.step === "checking" ? "Checking the request…" : device ? "Sending…" : "Sending you back…"}</p>;
+    body = <p className={consentNote}>{state.step === "checking" ? "Checking the request…" : device ? "Sending…" : "Sending you back…"}</p>;
   } else if (state.step === "denied") {
     body = (
       <>
         <h1>Denied</h1>
-        <p className="consent-note m-0 text-muted-foreground text-ui">Nothing was shared. You can close this page.</p>
+        <p className={consentNote}>Nothing was shared. You can close this page.</p>
       </>
     );
   } else if (state.step === "error") {
     body = (
       <>
         <h1>Can't allow this</h1>
-        <p className="consent-note m-0 text-muted-foreground text-ui" role="alert">
+        <p className={consentNote} role="alert">
           {state.message}
         </p>
         {state.back && (
-          <div className="consent-actions flex justify-end gap-2 [&_button]:h-9 [&_button]:min-w-24 [&_button]:rounded-sm max-sm:[&_button]:flex-1">
-            <button type="button" className="consent-secondary border border-border bg-background text-foreground hover:bg-subtle" onClick={() => location.assign(state.back!.redirect)}>
+          <div className={consentActions}>
+            <button type="button" className={consentSecondary} onClick={() => location.assign(state.back!.redirect)}>
               Back to {state.back.client}
             </button>
           </div>
@@ -201,7 +211,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
                 <>Alto's own.</>
               ) : req.client.kind === "cimd" ? (
                 <>
-                  Published at <span className="consent-path font-mono text-caption">{req.client.url}</span>
+                  Published at <span className={consentPath}>{req.client.url}</span>
                 </>
               ) : (
                 <>Registered itself here. Alto can't check its name.</>
@@ -225,34 +235,34 @@ export function Authorize({ device = false }: { device?: boolean }) {
           )}
           <li>
             <span>{req.session ? "Session" : "File"}</span>
-            <span className="consent-path font-mono text-caption">{req.file.path}</span>
+            <span className={consentPath}>{req.file.path}</span>
           </li>
           {req.file.under && (
             <li>
               <span>Only</span>
               <span>
-                <span className="consent-path font-mono text-caption">/{req.file.under}</span> in the file, nothing else of it
+                <span className={consentPath}>/{req.file.under}</span> in the file, nothing else of it
               </span>
             </li>
           )}
         </ul>
         {req.client.redirectHost === undefined && (
-          <p className="consent-warning m-0 py-2.5 px-3 border border-danger rounded-sm text-danger text-ui" role="note">
+          <p className={consentWarning} role="note">
             Allow it only if you started it yourself, or asked your own agent to. Anyone who sends you a code is asking to act as you.
           </p>
         )}
         {req.client.localhost && (
-          <p className="consent-warning m-0 py-2.5 px-3 border border-danger rounded-sm text-danger text-ui" role="note">
+          <p className={consentWarning} role="note">
             This agent runs on your computer ({req.client.redirectHost}). Allow it only if you just started it yourself.
           </p>
         )}
-        <div className="consent-actions flex justify-end gap-2 [&_button]:h-9 [&_button]:min-w-24 [&_button]:rounded-sm max-sm:[&_button]:flex-1">
-          <button type="button" className="consent-secondary border border-border bg-background text-foreground hover:bg-subtle" onClick={() => answer(req, false)}>
+        <div className={consentActions}>
+          <button type="button" className={consentSecondary} onClick={() => answer(req, false)}>
             Deny
           </button>
           <AllowButton onClick={() => answer(req, true)} />
         </div>
-        <p className="consent-note m-0 text-muted-foreground text-ui">You can revoke it any time in the file's Share sheet or in Manage accounts.</p>
+        <p className={consentNote}>You can revoke it any time in the file's Share sheet or in Manage accounts.</p>
       </>
     );
   }

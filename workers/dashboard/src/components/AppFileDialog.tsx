@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { isIos } from "../lib/pwa";
 import { Dialog, dialogActions } from "./Dialog";
 import { FileInput } from "./FileInput";
+import { sheetLook } from "./HomeSheets";
 
 const KINDS = {
   app: { heading: "Add an app file", accept: [".wbn"], prompt: "Drag and drop an app file here", hint: "A .wbn file" },
@@ -19,7 +20,7 @@ export default function AppFileDialog({ onClose, onFile, kind: which = "app" }: 
   const kind = KINDS[which];
   return (
     // Sheets: Trash, confirm, Create app and Open by URL (HomeSheets.tsx).
-    <Dialog ref={dialog} className="sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5" dismissOnBackdrop onClose={onClose} heading={kind.heading}>
+    <Dialog ref={dialog} className={sheetLook} dismissOnBackdrop onClose={onClose} heading={kind.heading}>
       <FileInput
         accept={isIos() ? undefined : kind.accept}
         prompt={kind.prompt}

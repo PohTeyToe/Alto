@@ -3,6 +3,10 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 
+const menuTitle = "menu-title overflow-hidden text-ellipsis whitespace-nowrap";
+
+const menuText = "menu-text flex flex-col flex-1 min-w-0";
+
 /**
  * A menu: the shell's popup panel. Menu places it (fixed, hidden until placed) and it rises from its button. A submenu
  * (MenuSub) is narrower, and over the menu it opened from.
@@ -156,8 +160,8 @@ export function MenuItem({
       }}
     >
       {media != null ? <span className={menuMedia}>{media}</span> : icon && <Icon name={icon} />}
-      <span className="menu-text flex flex-col flex-1 min-w-0">
-        <span className="menu-title overflow-hidden text-ellipsis whitespace-nowrap">{children}</span>
+      <span className={menuText}>
+        <span className={menuTitle}>{children}</span>
         {description != null && <span className={menuDescription}>{description}</span>}
       </span>
       {checked && <Icon name="tick-02" size={14} />}
@@ -251,8 +255,8 @@ export function MenuSub({ label, icon, media, description, children }: { label: 
         }}
       >
         {media != null ? <span className={menuMedia}>{media}</span> : icon && <Icon name={icon} />}
-        <span className="menu-text flex flex-col flex-1 min-w-0">
-          <span className="menu-title overflow-hidden text-ellipsis whitespace-nowrap">{label}</span>
+        <span className={menuText}>
+          <span className={menuTitle}>{label}</span>
           {description != null && <span className={menuDescription}>{description}</span>}
         </span>
         <Icon name="arrow-right-01" size={14} />

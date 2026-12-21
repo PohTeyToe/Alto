@@ -29,6 +29,12 @@ import { answerLeavePrompt, type LeavePrompt } from "../lib/dbcr";
 import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
 import { DEVICE_PUSH_TEXT, turnOnPush, useDevicePush } from "../lib/push";
 
+const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto";
+
+const promptNote = "notice text-muted-foreground m-0";
+
+export const noticeLine = "notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0";
+
 /**
  * Alto's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",
  * "Set up AI", a file owner's questions, an app's delete of a file, an app to install, a connection, a sign-in that leaves the tab, an update
@@ -140,11 +146,11 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
       description={<p>{prompt.publisher}</p>}
     >
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">
+      <p className={noticeLine}>
         Alto keeps the key or sign-in and sends it only to {prompt.host}. {prompt.appName} never sees it; it can send requests to {prompt.host} with it and read the answers.
       </p>
       {prompt.fileName && (
-        <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">
+        <p className={noticeLine}>
           It is for {prompt.fileName}: its owner and editors use this connection through {prompt.appName}.
         </p>
       )}
@@ -158,17 +164,17 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
       >
         <input type="password" autoComplete="off" aria-label={`Key for ${prompt.host}`} placeholder={prompt.oauth ? "Or a key" : "Key, if it needs one"} value={key} disabled={busy} onChange={(e) => setKey(e.target.value)} />
         {error && (
-          <p className="notice text-muted-foreground m-0" role="alert">
+          <p className={promptNote} role="alert">
             {error}
           </p>
         )}
         {prompt.oauth && elsewhere && (
-          <label className="notice text-muted-foreground m-0">
+          <label className={promptNote}>
             <input type="checkbox" checked={trusted} disabled={busy} onChange={(e) => setTrusted(e.target.checked)} /> {prompt.host} signs people in at {signInHost}, another
             service. What you allow there goes to {prompt.host}. I trust {prompt.host} with my {signInHost} account.
           </label>
         )}
-        <p className="notice text-muted-foreground m-0">You can remove it in Settings.</p>
+        <p className={promptNote}>You can remove it in Settings.</p>
         <div className={dialogActions}>
           <button type="button" className="ghost" onClick={() => answer(undefined)}>
             Cancel
@@ -201,7 +207,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
       heading={`${notice.appName} wants to ${provider ? provider.use : "use AI"}`}
       icon={<AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />}
     >
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">
+      <p className={noticeLine}>
         {!provider
           ? "No AI key yet. Add your AI key in Settings → AI & voice, then try again."
           : notice.signedOut
@@ -257,7 +263,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
       description={<p>{prompt.publisher}</p>}
     >
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">
+      <p className={noticeLine}>
         {gateway
           ? AI_GATEWAY_DETAIL
           : prompt.cap === "github" && prompt.scopes?.includes("write")
@@ -268,9 +274,9 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       </p>
       {ai && !gateway && <LimitPicker value={DEFAULT_LIMIT} onChange={setLimit} />}
       {notifications && device && device !== "on" && (
-        <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">{device === "off" ? "Allow also turns notifications on for this device; your browser asks next." : DEVICE_PUSH_TEXT[device]}</p>
+        <p className={noticeLine}>{device === "off" ? "Allow also turns notifications on for this device; your browser asks next." : DEVICE_PUSH_TEXT[device]}</p>
       )}
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">You can change this in Settings.</p>
+      <p className={noticeLine}>You can change this in Settings.</p>
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answer("denied")}>
           Don't allow
@@ -301,7 +307,7 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
         </p>
       }
     >
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">{prompt.text}</p>
+      <p className={noticeLine}>{prompt.text}</p>
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answerDeletePrompt(prompt.id, false)}>
           Cancel
@@ -347,21 +353,21 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
     >
       {prompt.fork ? (
         <>
-          <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">You made this fork on this device. It will read everything in {prompt.fileName}.</p>
-          <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">It gets a copy. {prompt.fileName} stays as it is, and its sign-ins and the people it is shared with aren't copied.</p>
+          <p className={noticeLine}>You made this fork on this device. It will read everything in {prompt.fileName}.</p>
+          <p className={noticeLine}>It gets a copy. {prompt.fileName} stays as it is, and its sign-ins and the people it is shared with aren't copied.</p>
         </>
       ) : room ? (
         <>
-          <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">It has room for {gb(room.has)} now.</p>
-          <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">You can take it back in App info. Nothing is deleted then: {prompt.appName} can't add more until it is back under the limit.</p>
+          <p className={noticeLine}>It has room for {gb(room.has)} now.</p>
+          <p className={noticeLine}>You can take it back in App info. Nothing is deleted then: {prompt.appName} can't add more until it is back under the limit.</p>
         </>
       ) : (
         <>
-          <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">
+          <p className={noticeLine}>
             Anyone on the internet can then send requests to this file, at its address or at links {prompt.appName} makes for it.{" "}
             {prompt.appName} decides who gets in, for example with access tokens it gives out. Alto doesn't check them.
           </p>
-          <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">You can close it again in App info or Files.</p>
+          <p className={noticeLine}>You can close it again in App info or Files.</p>
         </>
       )}
       <div className={dialogActions}>
@@ -398,10 +404,10 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
         onClose={() => answer(false)}
         heading="Alto didn't install this app"
       >
-        <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">{who} asked Alto to install an app from this address:</p>
+        <p className={noticeLine}>{who} asked Alto to install an app from this address:</p>
         {/* An install's address (UrlInstallDialog): whole, as text, apart from the question's words. */}
-        <code className="install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto">{shown}</code>
-        <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">Alto installs apps only from https addresses, so it didn't ask you.</p>
+        <code className={installAddress}>{shown}</code>
+        <p className={noticeLine}>Alto installs apps only from https addresses, so it didn't ask you.</p>
         <div className={dialogActions}>
           <button type="button" autoFocus onClick={() => answer(false)}>
             OK
@@ -415,9 +421,9 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
       onClose={() => answer(false)}
       heading={`Install an app from ${prompt.url.host}?`}
     >
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">{who} asked Alto to install the app at this address:</p>
-      <code className="install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto">{prompt.url.href}</code>
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">Install apps only from publishers you trust. It runs in its own sandbox, apart from your other apps and their data.</p>
+      <p className={noticeLine}>{who} asked Alto to install the app at this address:</p>
+      <code className={installAddress}>{prompt.url.href}</code>
+      <p className={noticeLine}>Install apps only from publishers you trust. It runs in its own sandbox, apart from your other apps and their data.</p>
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
@@ -460,7 +466,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
       description={<p>{prompt.publisher}</p>}
     >
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">
+      <p className={noticeLine}>
         {installed?.kind === "current" ? (
           `${prompt.appName} offered ${installed.name} ${installed.to}; ${installed.from} is installed, so nothing changes.`
         ) : installed?.kind === "open" ? (
@@ -512,11 +518,11 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
       description={<p>{prompt.publisher}</p>}
     >
       {prompt.file && (
-        <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0" id="leave-file">
+        <p className={noticeLine} id="leave-file">
           It is for {prompt.file.name} on {prompt.file.host}.
         </p>
       )}
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">This tab goes to the sign-in page {prompt.appName} uses, and comes back to Alto after.</p>
+      <p className={noticeLine}>This tab goes to the sign-in page {prompt.appName} uses, and comes back to Alto after.</p>
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
@@ -548,7 +554,7 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
       onClose={() => answer(false)}
       heading={`Connect ${prompt.host}`}
     >
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">
+      <p className={noticeLine}>
         {prompt.reason === "unreachable"
           ? prompt.blocked
             ? `${prompt.host} is on your local network, and your browser blocks this Alto from it: allow Local network access for this site in the browser's site settings, then Continue.`
@@ -557,7 +563,7 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
             ? `Sign in to ${prompt.host} so your apps can reach your files there.`
             : `Let this Alto use your account on ${prompt.host} so your apps can reach your files there.`}
       </p>
-      {prompt.reason !== "unreachable" && <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">You go to {prompt.host} to sign in, then come back here.</p>}
+      {prompt.reason !== "unreachable" && <p className={noticeLine}>You go to {prompt.host} to sign in, then come back here.</p>}
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
@@ -590,7 +596,7 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
       description={<p>{prompt.publisher}</p>}
     >
-      <p className="notice mt-4 mx-0 mb-0 text-muted-foreground [.connection-key_&]:m-0">
+      <p className={noticeLine}>
         With {prompt.to}, {prompt.appName}'s backend could send your data there; {prompt.from} can't. Not now keeps {prompt.from}, and Alto asks again the
         next time you open {prompt.appName}.
       </p>

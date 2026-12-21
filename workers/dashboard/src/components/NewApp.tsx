@@ -6,6 +6,7 @@ import { AGENTS_DOCS } from "../name";
 import { useAppFilePicker } from "./DropToInstall";
 import { Icon, type IconName } from "./Icon";
 import { useForkFlow } from "./ForkFlow";
+import { floatBar, barWords } from "./HeaderMenus";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
 const StartDialog = lazy(() => import("./StartDialog"));
@@ -88,11 +89,11 @@ export function NewAppMenu() {
     <>
       {/* A plus and the word, as aiellie.apps' New app is (apps/apps/src/apps.tsx): a phone's has the plus alone. */}
       {/* The first bar at the header's end: Create. */}
-      <div className="float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none float-end ml-auto">
+      <div className={`${floatBar} float-end ml-auto`}>
         {/* Create: a plus and the word. */}
         <button type="button" className="bar-button flex items-center gap-1.5 h-7 py-0 pr-3 pl-2 border-none rounded-full bg-transparent text-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui [transition:background-color_80ms_ease-out] [&_svg]:flex-none [&_svg]:text-(color:--bar-icon) [&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) [&&.bar-button]:active:bg-(color:--bar-press) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center max-desk:w-7 max-desk:p-0" aria-label="Create" aria-haspopup="dialog" onClick={start}>
           <Icon name="add-01" size={16} />
-          <span className="bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden">Create</span>
+          <span className={barWords}>Create</span>
         </button>
       </div>
       {dialogs}

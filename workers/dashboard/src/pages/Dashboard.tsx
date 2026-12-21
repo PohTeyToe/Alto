@@ -11,8 +11,7 @@ import {
   useLongPress,
   type AppsItem,
   dockGrid,
-  homeGrid,
-} from "../components/HomeSheets";
+  homeGrid, appGrid, homeGridCells } from "../components/HomeSheets";
 import { ViewRows } from "../components/HeaderMenus";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { FileWidgets, type FileWidget, type WidgetState } from "../components/FileWidgets";
@@ -61,6 +60,14 @@ import { hover, press, unhover, unpress } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
 import { toggleChat } from "../components/Sidebar";
 import { Tips, type TipShows } from "../components/Tips";
+
+const selectAct = "select-act [.select-bar_&]:flex [.select-bar_&]:items-center [.select-bar_&]:gap-1 [.select-bar_&]:py-0 [.select-bar_&]:px-1.5 [.select-bar_&]:text-[length:12px] [.select-bar_&]:font-normal [.select-bar_&]:whitespace-nowrap max-[520px]:[&>span]:hidden";
+
+const selectLine = "select-line flex-none w-px h-5 my-0 mx-0.5 rounded-[1px] bg-kit-track";
+
+const outlineBtn = "outline-btn inline-flex items-center justify-center gap-1.5 h-9 py-0 px-3.5 border-none rounded-full [background:none] [box-shadow:inset_0_0_0_1px_var(--tile-edge)] text-inherit [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] whitespace-nowrap [&:is(:hover,_:focus-visible)]:outline-none [&:is(:hover,_:focus-visible)]:bg-hover";
+
+const homeSwap = "home-swap [animation:home-swap_250ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!";
 
 /** A menu at a point: Add's, from the ground; an app's, from its icon. */
 /** The menu a right-click or a long press opens: Add's on the ground, or an icon's, by its key. */
@@ -796,13 +803,13 @@ export function Dashboard() {
         ) : showAs === "grid" ? (
           // Home's apps.
           // Home's icons as the library or the store takes Home's place, or gives it back: they come up into place.
-          <AppGrid items={iconsAt(layout.grid)} className={`${homeGrid} home-swap [animation:home-swap_250ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!`} drag={drag} listRef={drag.grid} />
+          <AppGrid items={iconsAt(layout.grid)} className={`${homeGrid} ${homeSwap}`} drag={drag} listRef={drag.grid} />
         ) : (
           // With a set on (the View menu's Library and Store): the library is Home as it is, a drag and all, and
           // after its apps, in the same grid with nothing between them, the dock's apps (which are in the dock too),
           // then what isn't on Home: what Home leaves to the library or the person took off Home. The store's are
           // the store's apps. Only Home's own are the drag's.
-          <div key={sets[0]} className="app-grid [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile:not(.monogram)]:rounded-none [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'],_[data-id='trash'],_[data-id='agents'],_.dock-end)_.icon-tile_img]:object-contain list-none m-0 p-0 grid [&>li.is-dragging]:opacity-35 [&>li.is-lifted_.icon-tile]:[transform:scale(1.08)] max-sm:gap-[24px_4px] home-grid [--icon:64px] grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] gap-1 w-full max-w-180 mx-auto [.home-grid>&]:contents [&&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] max-sm:[--icon:60px] max-sm:grid-cols-4 home-swap [animation:home-swap_250ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!">
+          <div key={sets[0]} className={`${appGrid} ${homeGridCells} ${homeSwap}`}>
             {showLibrary && <AppGrid items={iconsAt(layout.grid)} className={homeGrid} drag={drag} listRef={drag.grid} />}
             {showLibrary && <AppGrid items={iconsAt(layout.dock)} className={homeGrid} label="In the Dock" />}
             <AppGrid items={notOnHome} className={homeGrid} label="Not on Home" />
@@ -822,10 +829,10 @@ export function Dashboard() {
           <p>Drop an app file here</p>
           <div>
             {/* The kit's outline button (packages/ui/src/kit/kit.css .outline-btn): a pill with a line around it. */}
-            <button type="button" className="outline-btn inline-flex items-center justify-center gap-1.5 h-9 py-0 px-3.5 border-none rounded-full [background:none] [box-shadow:inset_0_0_0_1px_var(--tile-edge)] text-inherit [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] whitespace-nowrap [&:is(:hover,_:focus-visible)]:outline-none [&:is(:hover,_:focus-visible)]:bg-hover" onClick={add.start}>
+            <button type="button" className={outlineBtn} onClick={add.start}>
               Create
             </button>
-            <button type="button" className="outline-btn inline-flex items-center justify-center gap-1.5 h-9 py-0 px-3.5 border-none rounded-full [background:none] [box-shadow:inset_0_0_0_1px_var(--tile-edge)] text-inherit [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] whitespace-nowrap [&:is(:hover,_:focus-visible)]:outline-none [&:is(:hover,_:focus-visible)]:bg-hover" onClick={() => setHomeView({ sets: ["library"] })}>
+            <button type="button" className={outlineBtn} onClick={() => setHomeView({ sets: ["library"] })}>
               Library
             </button>
           </div>
@@ -843,20 +850,20 @@ export function Dashboard() {
           <span className="select-count flex-none py-0 pr-1.5 pl-2 text-kit-ink-2 text-[length:12px] whitespace-nowrap" role="status">
             {selected.length} selected
           </span>
-          <span className="select-line flex-none w-px h-5 my-0 mx-0.5 rounded-[1px] bg-kit-track" />
+          <span className={selectLine} />
           {!pickedOff && (pickedInDock || dockTakes) && (
-            <button type="button" className="select-act [.select-bar_&]:flex [.select-bar_&]:items-center [.select-bar_&]:gap-1 [.select-bar_&]:py-0 [.select-bar_&]:px-1.5 [.select-bar_&]:text-[length:12px] [.select-bar_&]:font-normal [.select-bar_&]:whitespace-nowrap max-[520px]:[&>span]:hidden" aria-label={pickedInDock ? "Remove from Dock" : "Add to Dock"} onClick={() => dockIcons(selected, !pickedInDock)}>
+            <button type="button" className={selectAct} aria-label={pickedInDock ? "Remove from Dock" : "Add to Dock"} onClick={() => dockIcons(selected, !pickedInDock)}>
               <Icon name="pin" />
               <span>{pickedInDock ? "Remove from Dock" : "Add to Dock"}</span>
             </button>
           )}
-          <button type="button" className="select-act [.select-bar_&]:flex [.select-bar_&]:items-center [.select-bar_&]:gap-1 [.select-bar_&]:py-0 [.select-bar_&]:px-1.5 [.select-bar_&]:text-[length:12px] [.select-bar_&]:font-normal [.select-bar_&]:whitespace-nowrap max-[520px]:[&>span]:hidden" aria-label={pickedOff ? "Add to Home" : "Hide from Home"} onClick={() => hideIcons(selected, !pickedOff)}>
+          <button type="button" className={selectAct} aria-label={pickedOff ? "Add to Home" : "Hide from Home"} onClick={() => hideIcons(selected, !pickedOff)}>
             <Icon name={pickedOff ? "view" : "view-off"} />
             <span>{pickedOff ? "Add to Home" : "Hide from Home"}</span>
           </button>
           <IconButton label="Open" tip="Open" icon="arrow-up-right-01" onClick={() => void openPicked(selected).catch(fail)} />
           {removable && <IconButton label="Remove" tip="Remove" icon="delete-02" className="danger" onClick={() => void removePicked(selected).catch(fail)} />}
-          <span className="select-line flex-none w-px h-5 my-0 mx-0.5 rounded-[1px] bg-kit-track" />
+          <span className={selectLine} />
           <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked([])} />
         </SelectBar>
       )}
