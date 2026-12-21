@@ -12,10 +12,12 @@
 // alto:backend takes a port, records each call and answers it 503; every other ask is refused "unsupported", which the
 // SDK takes for a home host's shell (no broker, no sign-in sheet).
 //
-//   node scripts/check-app-load.mjs <app>|<dist dir>     exit 1 when the page fails, with why
+//   node scripts/check-app-load.mjs <app>|<dist dir>     exit 1 when the page fails, with why; a page that loaded
+//                                                        prints "app load check: <name> loaded …", which a caller
+//                                                        running it requires (a check that never ran is no pass)
 //   import { checkAppLoad } from "./check-app-load.mjs"  → string[] of problems, empty when it loaded
 import http from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { chromium } from "playwright";
 
@@ -105,7 +107,8 @@ export async function checkAppLoad(dist, { timeoutMs = 15_000 } = {}) {
   return problems;
 }
 
-if (import.meta.filename === resolve(process.argv[1] ?? "")) {
+// Run as a command, by any path to this file (a symlinked one too).
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(import.meta.filename)) {
   const arg = process.argv[2];
   if (!arg) {
     console.error("check-app-load: name the app (apps/<app>/dist) or its dist folder.");
