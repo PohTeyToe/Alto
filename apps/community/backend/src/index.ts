@@ -1,0 +1,72 @@
+// Community's LiveWorker (alto.actors.Community): one community, a Discord-style place of channels and messages, in one
+// file. Its data lives in the LiveWorker's own SQLite, and one Statewire host per file (host.ts) serves both doors:
+//
+//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
+//   Through Alto, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares (alto.mcp)
+//     and the platform hands to onMcp(). The Alto CLI reaches the same tools: `alto attach <link>`, then
+//     `alto community <tool>`.
+//   From Alto, as someone's access changes (shared, a role changed, removed, left): onAccess, which the host shows as
+//     a join or leave line in the welcome channel.
+//
+// A new file is seeded on its first request: its channels and the owner's welcome (Store.seed). Who calls is the person
+// the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets in without one.
+import { DurableObject } from "cloudflare:workers";
+import { communityHost, Heard, Store, type AccessEvent, type Person } from "./host";
+
+/** How long an access change waits for the host to act on it before the platform is told to try again. */
+const ACCESS_WAIT_MS = 10_000;
+
+/** The part of env.alto this file calls. */
+type Platform = { members(): Promise<{ owner: string }>; people(): Promise<Person[]> };
+
+export class Community extends DurableObject {
+  #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
+  #access = new Heard<AccessEvent>();
+  #host: ((request: Request) => Promise<Response>) | undefined;
+  #seeding: Promise<void> | undefined;
+
+  get #alto(): Platform {
+    return (this.env as { alto: Platform }).alto;
+  }
+
+  /** The file, seeded once (its owner wrote the welcome), and its Statewire host, built on the first call (env.alto is ready then). */
+  async #built(): Promise<(request: Request) => Promise<Response>> {
+    if (!this.#store.seeded()) {
+      this.#seeding ??= this.#alto.members().then(
+        ({ owner }) => this.#store.seed(owner, Date.now()),
+        (e: unknown) => {
+          this.#seeding = undefined;
+          throw e;
+        },
+      );
+      await this.#seeding;
+    }
+    return (this.#host ??= communityHost({ store: this.#store, access: this.#access, people: () => this.#alto.people() }, this.env, this.ctx.storage.sql));
+  }
+
+  /** The community's name, as Alto's file picker names the file. */
+  title(): string | undefined {
+    return this.#store.seeded() ? this.#store.community().name : undefined;
+  }
+
+  /** Someone's access changed: the host shows it. Not done in time, it throws, and the platform tells it again. */
+  async onAccess(event: AccessEvent): Promise<void> {
+    await this.#built();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([this.#access.tell(event), new Promise((_, fail) => (timer = setTimeout(() => fail(new Error("Community's host didn't take the access change in time.")), ACCESS_WAIT_MS)))]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** The file's MCP server: the platform's /mcp, with who calls. */
+  async onMcp(request: Request): Promise<Response> {
+    return (await this.#built())(request);
+  }
+
+  /** The page's door: /sw, the host's state and commands (any other path is 404). */
+  async fetch(request: Request): Promise<Response> {
+    return (await this.#built())(request);
+  }
+}
