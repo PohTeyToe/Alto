@@ -107,8 +107,8 @@ ${DRIVE_HELP}
 
 Config: ~/.config/alto (ALTO_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
 
-/** The commands whose --help is their part of HELP (helpFor): alto's own, but agent, which answers its own. */
-const HELPED = new Set([...[...OWN].filter((c) => c !== "agent"), "setup", "files", "headers", "inbox", "dismiss", "host", "hosts", "drive", "session"]);
+/** The commands whose --help is their part of HELP (helpFor). */
+const HELPED = new Set([...OWN, "setup", "files", "headers", "inbox", "dismiss", "host", "hosts", "drive", "session"]);
 
 /** The entries of HELP that name `command` (its first line, `alto <command>` or `| <command>`, and the lines under it); all of it when none does. */
 export function helpFor(command: string): string {
@@ -149,10 +149,11 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   const [command = "help", ...rest] = argv;
   if (copied && command !== "hook" && command !== "stream" && command !== "monitor") io.err(`alto: copied the Board CLI's settings from ${copied} (it stays as it was).`);
   // `alto <command> --help` prints that command's part of the help and runs nothing: agents probe with it. An attached
-  // file's name (its tools), alto board and alto agent (agent.ts: its fuller usage; the rest of its arguments, -h too,
-  // go on to the coding agent) answer --help themselves. A -h after -- is an argument, not a question.
+  // file's name (its tools) and alto board answer --help themselves. alto agent passes its arguments on to the coding
+  // agent, so only its first one asks this. A -h after -- is an argument, not a question.
   const flags = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
-  if ((flags.includes("--help") || flags.includes("-h")) && HELPED.has(command)) {
+  const asks = command === "agent" ? rest[0] === "--help" || rest[0] === "-h" : flags.includes("--help") || flags.includes("-h");
+  if (asks && HELPED.has(command)) {
     io.out(helpFor(command === "hosts" ? "host" : command));
     return 0;
   }
