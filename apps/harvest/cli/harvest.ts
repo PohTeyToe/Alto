@@ -41,8 +41,8 @@ import { MAX_BYTES, SOURCES, STATES, type Listed } from "../backend/src/items.ts
 const CALLER = { name: "harvest", version: pkg.version };
 const STATUSES = STATES.join(" ");
 const COMMANDS = ["list", "show", "mark", "login"];
-/** Harvest's app (apps/harvest/manifest.json): the one app `harvest login` takes a file of. */
-const HARVEST_APP = "did:web:appos.assistant-ui.workers.dev:apps:harvest";
+/** Harvest's app, by its DIDs before and after its move (apps/harvest/manifest.json): the one app `harvest login` takes a file of. */
+const HARVEST_APPS = ["did:web:appos.assistant-ui.workers.dev:apps:harvest", "did:web:alto-os.com:apps:harvest"];
 const ID = /^[A-Za-z0-9_-]{6,64}$/;
 const USAGE = `usage:
   harvest "<text>" [--card <KEY>]   post it (quoted); prints the item's id
@@ -272,7 +272,7 @@ async function login(raw: string) {
   }
   // Only a Harvest file: the machine's failure logs go where this points, so a file of another app (one whose tools
   // are named the same) never takes them.
-  if (found.app !== HARVEST_APP) die(`That link isn't a Harvest file: it's a ${commandOf(found.app) ?? found.app.slice(0, 200)} file.`, 2);
+  if (!HARVEST_APPS.includes(found.app)) die(`That link isn't a Harvest file: it's a ${commandOf(found.app) ?? found.app.slice(0, 200)} file.`, 2);
   const file = asFile(found.url);
   const client = await signingIn(signInAt(found.url), () => connect(file, CALLER)).catch((error: unknown) => die(`Couldn't reach Harvest: ${error instanceof Error ? error.message : String(error)}`));
   try {

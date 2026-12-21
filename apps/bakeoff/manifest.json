@@ -13,9 +13,9 @@
   ],
   "alto": {
     "apis": ["files", "install"],
-    "did": "did:web:appos.assistant-ui.workers.dev:apps:bakeoff",
+    "did": "did:web:alto-os.com:apps:bakeoff",
     "extension": "bakeoff",
-    "update": "https://appos.assistant-ui.workers.dev/apps/bakeoff/updates.json",
+    "update": "https://alto-os.com/apps/bakeoff/feed.json",
     "home": true,
     "actors": {
       "Bakeoff": {

@@ -7,8 +7,8 @@
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "alto": {
     "apis": ["ai"],
-    "did": "did:web:appos.assistant-ui.workers.dev:apps:code",
-    "update": "https://appos.assistant-ui.workers.dev/apps/code/updates.json",
+    "did": "did:web:alto-os.com:apps:code",
+    "update": "https://alto-os.com/apps/code/feed.json",
     "permissions": ["clipboard-read"],
     "companion": ["/vscode/out/vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html"]
   }

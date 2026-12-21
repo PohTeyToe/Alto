@@ -6,8 +6,8 @@
   "display": "standalone",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "alto": {
-    "did": "did:web:appos.assistant-ui.workers.dev:apps:aigateway",
-    "update": "https://appos.assistant-ui.workers.dev/apps/aigateway/updates.json",
+    "did": "did:web:alto-os.com:apps:aigateway",
+    "update": "https://alto-os.com/apps/aigateway/feed.json",
     "home": true,
     "apis": ["files"],
     "actors": { "Gateway": { "main": "backend.js" } },

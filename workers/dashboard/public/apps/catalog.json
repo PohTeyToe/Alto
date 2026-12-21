@@ -33,23 +33,23 @@
       "bundle": "riff/riff.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:markdown",
+      "id": "did:web:alto-os.com:apps:markdown",
       "name": "Markdown",
       "category": "create",
       "description": "Markdown documents, one per file. Edit, import, share by link.",
       "icon": "markdown/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "markdown/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "markdown/feed.json",
       "bundle": "markdown/markdown.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:files",
+      "id": "did:web:alto-os.com:apps:files",
       "name": "Files",
       "category": "system",
       "description": "Every app's files, by host: where your data lives.",
       "icon": "files/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "files/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "files/feed.json",
       "bundle": "files/files.wbn"
     },
     {
@@ -63,23 +63,23 @@
       "bundle": "browse/browse.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:lightbox",
+      "id": "did:web:alto-os.com:apps:lightbox",
       "name": "Lightbox",
       "category": "create",
       "description": "Every screen of an app as live frames on one canvas. Pin feedback anywhere.",
       "icon": "lightbox/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "lightbox/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "lightbox/feed.json",
       "bundle": "lightbox/lightbox.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:codestorage",
+      "id": "did:web:alto-os.com:apps:codestorage",
       "name": "CodeStorage",
       "category": "developer",
       "description": "Git repositories, one per file: browse, commit and branch here; clone and push with git.",
       "icon": "codestorage/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "codestorage/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "codestorage/feed.json",
       "bundle": "codestorage/codestorage.wbn"
     },
     {
@@ -103,13 +103,13 @@
       "bundle": "board/did-web/board.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:harvest",
+      "id": "did:web:alto-os.com:apps:harvest",
       "name": "Harvest",
       "category": "agents",
       "description": "Ideas and feedback your coding agents post, for you to triage.",
       "icon": "harvest/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "harvest/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "harvest/feed.json",
       "bundle": "harvest/harvest.wbn"
     },
     {
@@ -124,93 +124,93 @@
       "bundle": "prsummary/prsummary.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:bakeoff",
+      "id": "did:web:alto-os.com:apps:bakeoff",
       "name": "Bakeoff",
       "category": "agents",
       "description": "Runs a coding agent on a prompt in an empty repository, and shows what it built.",
       "icon": "bakeoff/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "bakeoff/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "bakeoff/feed.json",
       "bundle": "bakeoff/bakeoff.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:tracehub",
+      "id": "did:web:alto-os.com:apps:tracehub",
       "name": "TraceHub",
       "category": "agents",
       "description": "Your own TraceHub host: the agent conversations behind your commits, from the tracehub CLI.",
       "icon": "tracehub/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "tracehub/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "tracehub/feed.json",
       "bundle": "tracehub/tracehub.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:tracelake",
+      "id": "did:web:alto-os.com:apps:tracelake",
       "name": "Tracelake",
       "category": "agents",
       "description": "Your coding agents' sessions from Claude Code and Antigravity, in one place.",
       "icon": "tracelake/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "tracelake/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "tracelake/feed.json",
       "bundle": "tracelake/tracelake.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:mint",
+      "id": "did:web:alto-os.com:apps:mint",
       "name": "Mint",
       "category": "system",
       "description": "Your own app store: deploy Alto apps, share each build by link, promote to production, roll back.",
       "icon": "mint/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "mint/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "mint/feed.json",
       "bundle": "mint/mint.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:code",
+      "id": "did:web:alto-os.com:apps:code",
       "name": "Code",
       "category": "developer",
       "description": "Code-OSS, the open source core of VS Code, on files kept on this device, with a Linux terminal (git, Node.js) in Chrome and Edge.",
       "icon": "code/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "code/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "code/feed.json",
       "bundle": "code/code.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:aigateway",
+      "id": "did:web:alto-os.com:apps:aigateway",
       "name": "AI Gateway",
       "category": "system",
       "description": "Your AI provider keys in one place: Anthropic, OpenAI and Google. Make it your AI gateway in Alto Settings, under Roles, and every app's AI calls go through it. Apps never see a key.",
       "icon": "aigateway/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "aigateway/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "aigateway/feed.json",
       "bundle": "aigateway/aigateway.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:blueprints",
+      "id": "did:web:alto-os.com:apps:blueprints",
       "name": "Blueprints",
       "category": "agents",
       "description": "Your philosophies, and your software as it is now, one short blueprint per system. You look at every change agents make, one at a time.",
       "icon": "blueprints/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "blueprints/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "blueprints/feed.json",
       "bundle": "blueprints/blueprints.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:calendar",
+      "id": "did:web:alto-os.com:apps:calendar",
       "name": "Calendar",
       "category": "accounts",
       "description": "Today's and upcoming events from your primary Google Calendar, read-only. You sign in to Google once in Calendar; your events go from Google to your file and nowhere else.",
       "icon": "calendar/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "calendar/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "calendar/feed.json",
       "bundle": "calendar/calendar.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:braindump",
+      "id": "did:web:alto-os.com:apps:braindump",
       "name": "Brain Dump",
       "category": "voice",
       "description": "Say or type everything on your mind, then turn it into stickies, a few bullets or a write-up.",
       "icon": "braindump/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "braindump/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "braindump/feed.json",
       "bundle": "braindump/braindump.wbn"
     },
     {
@@ -224,54 +224,54 @@
       "bundle": "https://bundles.cdn.auiusercontent.com/did%3Aweb%3Aappos.assistant-ui.workers.dev%3Amint%3Aassistant-ui%3Aexamples/fe658a5cd2336dacd4dc9880959ab58f2c4e521efaaf9e7ee825bf2e3bb52b47"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:shiplog",
+      "id": "did:web:alto-os.com:apps:shiplog",
       "name": "Shiplog",
       "category": "developer",
       "description": "assistant-ui/alto's commits, newest or oldest first, everyone's or one person's.",
       "needs": "GitHub connected",
       "icon": "shiplog/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "shiplog/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "shiplog/feed.json",
       "bundle": "shiplog/shiplog.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:docs",
+      "id": "did:web:alto-os.com:apps:docs",
       "name": "Docs",
       "category": "create",
       "description": "Documents in blocks, one per file: headings, lists, to-dos, tables and code.",
       "icon": "docs/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "docs/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "docs/feed.json",
       "bundle": "docs/docs.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:frame",
+      "id": "did:web:alto-os.com:apps:frame",
       "name": "Frame",
       "category": "create",
       "description": "Design on an infinite canvas. Frames, shapes, paths and text, exported as PNG or SVG.",
       "icon": "frame/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "frame/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "frame/feed.json",
       "bundle": "frame/frame.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:slides",
+      "id": "did:web:alto-os.com:apps:slides",
       "name": "Slides",
       "category": "create",
       "description": "Slide decks in Markdown, one per file. Present from any device.",
       "icon": "slides/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "slides/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "slides/feed.json",
       "bundle": "slides/slides.wbn"
     },
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:mail",
+      "id": "did:web:alto-os.com:apps:mail",
       "name": "Mail",
       "category": "accounts",
       "description": "Your Gmail, read-only: inbox, threads, search and labels. You sign in to Google once in Mail; your mail goes from Google to your file and nowhere else.",
       "icon": "mail/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "mail/updates.json",
+      "publisher": "alto-os.com",
+      "feed": "mail/feed.json",
       "bundle": "mail/mail.wbn"
     },
     {

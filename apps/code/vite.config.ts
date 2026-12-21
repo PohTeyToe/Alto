@@ -1,4 +1,4 @@
-// Code: Code-OSS's web workbench as an Alto app (did:web:appos.assistant-ui.workers.dev:apps:code). The
+// Code: Code-OSS's web workbench as an Alto app (did:web:alto-os.com:apps:code). The
 // workbench is built from source by `node apps/code/workbench/build.ts` into public/vscode/; this config
 // builds the page that starts it and its built-in extensions (extensions/, collected by builtins.ts), each into
 // <name>/ next to the page: extension.ts as extension.js, CommonJS, which is how the extension host loads a web

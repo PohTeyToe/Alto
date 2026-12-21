@@ -7,10 +7,10 @@
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "alto": {
     "apis": ["ai", "microphone", "files"],
-    "did": "did:web:appos.assistant-ui.workers.dev:apps:braindump",
+    "did": "did:web:alto-os.com:apps:braindump",
     "movesIn": true,
     "extension": "braindump",
-    "update": "https://appos.assistant-ui.workers.dev/apps/braindump/updates.json",
+    "update": "https://alto-os.com/apps/braindump/feed.json",
     "home": true,
     "actors": { "BrainDump": { "main": "backend.js" } },
     "mcp": true,

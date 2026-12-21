@@ -7,9 +7,9 @@
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "alto": {
     "apis": ["files"],
-    "did": "did:web:appos.assistant-ui.workers.dev:apps:slides",
+    "did": "did:web:alto-os.com:apps:slides",
     "extension": "slides",
-    "update": "https://appos.assistant-ui.workers.dev/apps/slides/updates.json",
+    "update": "https://alto-os.com/apps/slides/feed.json",
     "embeddableFiles": true,
     "actors": { "Slides": { "main": "backend.js" } },
     "mcp": true,

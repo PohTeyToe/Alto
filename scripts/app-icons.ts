@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { STORE_ONLY_DIRS } from "../workers/dashboard/store.ts";
 import { FOR_EVERYONE } from "../workers/dashboard/src/lib/public-apps.ts";
-import { NEW_HOST, newApp, newFeedPath } from "../workers/dashboard/app-moves.ts";
+import { NEW_HOST, newApp, newFeedPath, oldDid } from "../workers/dashboard/app-moves.ts";
 
 const APPS = join(import.meta.dirname, "../apps");
 const OWN_DID = "did:web:appos.assistant-ui.workers.dev:apps:";
@@ -36,22 +36,20 @@ export function checkCatalog(publicDir: string) {
       const feed = newApp(app.id) ? `https://${NEW_HOST}/apps/${app.feed}` : FEEDS + app.feed;
       if (fields?.update !== feed) wrong.push(`${app.name}'s feed is listed as ${feed}; apps/${dir}/manifest.json says ${fields?.update}.`);
     }
-    const born = newApp(app.id);
-    if (born) {
-      if (`/apps/${app.feed}` !== newFeedPath(born) || app.bundle !== `${born}/${born}.wbn`) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${newFeedPath(born).slice("/apps/".length)} and ${born}/${born}.wbn.`);
-      const did = join(publicDir, "apps", born, "did.json");
-      if (!existsSync(did) || (JSON.parse(readFileSync(did, "utf8")) as { id?: string }).id !== app.id) wrong.push(`public/apps/${born}/did.json isn't ${app.id}'s.`);
-      continue;
-    }
-    if (!app.id.startsWith(OWN_DID)) {
+    // On alto-os.com: an app made there (pnpm app:new) has its own document here, and one moved there its old DID's,
+    // from which workers/dashboard/app-moves.ts makes the new one.
+    const onNew = newApp(app.id);
+    if (!onNew && !app.id.startsWith(OWN_DID)) {
       elsewhere.add(dir);
       continue;
     }
-    const name = app.id.slice(OWN_DID.length);
-    if (app.feed !== `${name}/updates.json` || app.bundle !== `${name}/${name}.wbn`) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${name}/.`);
+    const name = onNew ?? app.id.slice(OWN_DID.length);
+    const feed = onNew ? newFeedPath(name).slice("/apps/".length) : `${name}/updates.json`;
+    if (app.feed !== feed || app.bundle !== `${name}/${name}.wbn`) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${feed} and ${name}/${name}.wbn.`);
     const did = join(publicDir, "apps", name, "did.json");
+    const ids = onNew ? [app.id, oldDid(name)] : [app.id];
     if (!existsSync(did)) wrong.push(`${app.name} (${app.id}) has no DID document at public/apps/${name}/did.json.`);
-    else if ((JSON.parse(readFileSync(did, "utf8")) as { id?: string }).id !== app.id) wrong.push(`public/apps/${name}/did.json isn't ${app.id}'s.`);
+    else if (!ids.includes((JSON.parse(readFileSync(did, "utf8")) as { id?: string }).id ?? "")) wrong.push(`public/apps/${name}/did.json isn't ${ids.join(" or ")}'s.`);
   }
   const storeOnly = [...elsewhere].filter((dir) => !PUBLIC_LISTED.has(dir));
   for (const dir of storeOnly) if (!STORE_ONLY_DIRS.has(dir)) wrong.push(`/apps/${dir}/ is listed only in the store: add it to STORE_ONLY_DIRS (workers/dashboard/store.ts).`);

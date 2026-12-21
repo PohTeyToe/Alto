@@ -3,12 +3,14 @@
 // the App Store: it builds the app, has Mint sign it (apps/mint/cli/sign-client.ts: the key Mint holds for the app, which
 // its DID document lists) and uploads it with Mint's upload proof (scripts/app-store.mjs). Only Mint signs: when it can't
 // be reached the publish fails, and no key file on this machine is used. It is live once the upload answers: the
-// dashboard Worker lists it in https://appos.assistant-ui.workers.dev/apps/<app>/updates.json, the feed every
-// installed copy checks, and serves it at /apps/<app>/<app>.wbn. Nothing to commit.
+// dashboard Worker lists it in its feed, the manifest's alto.update that every installed copy checks
+// (https://alto-os.com/apps/<app>/feed.json for an app moved to alto-os.com, else
+// https://appos.assistant-ui.workers.dev/apps/<app>/updates.json), and serves it at /apps/<app>/<app>.wbn. Nothing to commit.
 // Before it is signed, the build's page is loaded in a stand-in for the shell's frame (scripts/check-app-load.mjs): one
 // that throws, shows an SDK sheet, renders nothing or never asks for its backend releases nothing.
-// The DID document in workers/dashboard/public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app> and
-// lists that feed, so /a/<DID>/… links find the app on devices that don't have it. Riff keeps the did:key in its manifest.json.
+// The DID document in workers/dashboard/public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app>
+// (and, moved, did:web:alto-os.com:apps:<app>: workers/dashboard/app-moves.ts) and lists that feed, so /a/<DID>/… links
+// find the app on devices that don't have it. Riff keeps the did:key in its manifest.json.
 //
 //   pnpm app publish <app>          the next build, version 0.0.<build>, one above the newest the cloud holds
 //                                   (scripts/app.mjs runs this)

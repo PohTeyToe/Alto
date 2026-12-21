@@ -7,8 +7,8 @@
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "alto": {
     "apis": ["files"],
-    "did": "did:web:appos.assistant-ui.workers.dev:apps:mint",
-    "update": "https://appos.assistant-ui.workers.dev/apps/mint/updates.json",
+    "did": "did:web:alto-os.com:apps:mint",
+    "update": "https://alto-os.com/apps/mint/feed.json",
     "home": true,
     "actors": { "Mint": { "main": "backend.js" } },
     "cli": ["mint"]
