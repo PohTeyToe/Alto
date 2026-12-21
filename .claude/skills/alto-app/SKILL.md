@@ -63,6 +63,9 @@ on a page drawn with the kit. Read the four files below before you change them, 
 - People and agents share the commands. A tool's description says what it does and what it answers, so an agent needs
   nothing else. After moving where data lives, reread the MCP server's instructions and every tool's description for
   what they say about it.
+- `alto.agents` (list, watch, end, show) answers with the viewer's own sessions that have the file open, not the
+  file's: a page another editor opens sees none of the owner's. Never take a session missing from it as ended; act on
+  an end the page heard (watch's `"ended"`).
 - `"mcpListing": "mcp.json"` in the manifest lets App info show the MCP tools and events of an app with no file yet.
   The build writes that file from the app's own server (`scripts/mcp-listing.mjs`): never write it by hand. Code that
   reads the listing takes its path from the manifest with `mcpListingPath`, never a fixed `/mcp.json`.

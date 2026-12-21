@@ -1805,11 +1805,6 @@ const pageFile = (): { file?: string } => (opened.size === 1 ? { file: [...opene
 /** alto.agents.watch's listeners, and the sessions they heard last, by id. */
 const agentWatchers = new Set<(s: AgentSession) => void>();
 let watchedAgents = new Map<string, AgentSession>();
-/** How often a shell from before watch is read instead (it never answers the watch), once it hasn't for AGENTS_POLL_AFTER_MS. */
-const AGENTS_POLL_MS = 15_000;
-const AGENTS_POLL_AFTER_MS = 20_000;
-let agentsPoll: ReturnType<typeof setInterval> | undefined;
-let agentsPollAfter: ReturnType<typeof setTimeout> | undefined;
 
 /** The sessions as they are now: each listener hears each one that differs from the last heard, and each gone as ended. */
 function heardAgents(sessions: AgentSession[]) {
@@ -1829,30 +1824,18 @@ function onAgentsMessage(e: MessageEvent) {
 
 /**
  * The shell's watch, for the first listener: its answer is the sessions now (it may wait on the person's Allow), then it
- * posts them as they change. A shell from before watch never answers: while it hasn't, they are read now and then.
+ * posts them as they change.
  */
 function startWatchingAgents() {
   addEventListener("message", onAgentsMessage);
-  const read = () => void agents.list().then((all) => agentWatchers.size && heardAgents(all), () => {});
-  agentsPollAfter = setTimeout(() => {
-    read();
-    agentsPoll = setInterval(read, AGENTS_POLL_MS);
-  }, AGENTS_POLL_AFTER_MS);
-  const answered = () => {
-    clearTimeout(agentsPollAfter);
-    clearInterval(agentsPoll);
-  };
   ask<{ sessions: AgentSession[] }>("alto:agents-watch", pageFile(), PERSON_MS).then(
-    ({ sessions }) => (answered(), agentWatchers.size && heardAgents(sessions)),
-    (e: unknown) => (answered(), console.warn("alto.agents.watch:", e)),
+    ({ sessions }) => agentWatchers.size && heardAgents(sessions),
+    (e: unknown) => console.warn("alto.agents.watch:", e),
   );
 }
 
 function stopWatchingAgents() {
   removeEventListener("message", onAgentsMessage);
-  clearTimeout(agentsPollAfter);
-  clearInterval(agentsPoll);
-  agentsPoll = undefined;
   watchedAgents = new Map();
   void ask("alto:agents-unwatch", pageFile()).catch(() => {});
 }

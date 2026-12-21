@@ -113,7 +113,11 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
   const [ended, setEnded] = useState(new Map<string, string>());
   const latest = useRef(state);
   latest.current = state;
-  /** A session that ended: each thread it had lets go of it, and says so. */
+  /**
+   * A session that ended, as this page heard it end (alto.agents.watch): each thread it had lets go of it, and says so.
+   * Only an end heard live: alto.agents lists the viewer's own sessions, not the file's, so a session missing from it
+   * may be another editor's, still live.
+   */
   const gone = (id: string) => {
     for (const t of latest.current.threads) {
       if (t.session?.id !== id) continue;
@@ -122,7 +126,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
       void run(send.unbind(t.id));
     }
   };
-  const sessions = useSessions(state.threads.flatMap((t) => (t.session ? [t.session.id] : [])), gone);
+  const sessions = useSessions(state.threads.some((t) => t.session), gone);
   // A session Inbox started that no thread uses ends after UNUSED_MS, unless a thread takes it again meanwhile.
   const unused = [...sessions.values()].filter((s) => s.startedHere && !state.threads.some((t) => t.session?.id === s.id)).map((s) => s.id);
   useEffect(() => {
@@ -332,22 +336,18 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
 }
 
 /**
- * The person's sessions that have this file open, by id, as they change (alto.agents.watch), once a thread has one
- * (`bound`: the sessions threads have): each one's state for its dot. `gone` hears each that ended: as it ends, and,
- * read once as the watch starts, each a thread still has that is no longer live (it ended while no page looked).
+ * The viewer's sessions that have this file open, by id, as they change (alto.agents.watch), once a thread has one:
+ * each one's state for its dot. `gone` hears each that ends while the page watches.
  */
-function useSessions(bound: string[], gone: (id: string) => void): Map<string, AgentSession> {
+function useSessions(any: boolean, gone: (id: string) => void): Map<string, AgentSession> {
   const [sessions, setSessions] = useState(new Map<string, AgentSession>());
   const [watching, setWatching] = useState(false);
   const goneRef = useRef(gone);
   goneRef.current = gone;
   // Once a thread had one, the watch stays: a session no thread uses any more still ends here (UNUSED_MS).
-  if (bound.length && !watching) setWatching(true);
-  const boundRef = useRef(bound);
-  boundRef.current = bound;
+  if (any && !watching) setWatching(true);
   useEffect(() => {
     if (!watching) return;
-    let stop = false;
     const unwatch = alto.agents.watch((s) => {
       setSessions((all) => {
         const next = new Map(all);
@@ -357,16 +357,7 @@ function useSessions(bound: string[], gone: (id: string) => void): Map<string, A
       });
       if (s.state === "ended") goneRef.current(s.id);
     });
-    const was = boundRef.current;
-    alto.agents.list().then(
-      (live) => !stop && was.filter((id) => !live.some((s) => s.id === id)).forEach((id) => goneRef.current(id)),
-      // Unread: an ended session is found the next time the page opens.
-      () => {},
-    );
-    return () => {
-      stop = true;
-      unwatch();
-    };
+    return unwatch;
   }, [watching]);
   return sessions;
 }
