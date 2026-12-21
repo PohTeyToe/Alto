@@ -4,7 +4,7 @@
 // /__alto/ (relay, MCP, push, token) don't exist here: they answer 404
 // instead of falling back to index.html.
 //
-// Sign-in: /api/auth/* is aui-auth, as the origin client
+// Sign-in: /api/auth/* is aui-auth (an installed Safari app's through the browser: handoff.ts), as the origin client
 // https://appos.assistant-ui.workers.dev (aui.json; the Worker appos), or https://alto-os.com on that host (the Worker
 // alto, wrangler.alto.jsonc; assistant-internal docs/first-party-auth.md, section 9): no registration, each Worker proves
 // its origin with a fresh Cloudflare OIDC token from its ACCOUNTS_OIDC binding (oidc_tokens), which names the Worker;
@@ -46,6 +46,7 @@ import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
+import { handoffRoute } from "./handoff";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -54,6 +55,11 @@ interface Env {
     /** The record of sign-in renewals (workers/cloud/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
     renewalGet(id: string): Promise<string | null>;
     renewalPut(id: string, value: string): Promise<void>;
+    /** Installed apps' sign-in hand-offs (handoff.ts, workers/cloud/renewals.ts). */
+    handoffStart(id: string, value: string): Promise<void>;
+    handoffRead(id: string): Promise<{ value: string; done: boolean } | null>;
+    handoffFinish(id: string, result: string): Promise<boolean>;
+    handoffTake(id: string): Promise<string | null>;
     /** An app's builds uploaded to the App Store, newest first (workers/dashboard/store-uploads.ts). */
     storeFeed(did: string): Promise<Upload[]>;
     storeHeads(dids: string[]): Promise<Record<string, Upload>>;
@@ -1113,7 +1119,15 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     }
     addressed = true;
   } else if (pathname.startsWith("/api/auth/")) {
-    res = (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
+    // An installed app's sign-in through the browser (handoff.ts), then aui-auth's own routes.
+    const cloud = env.CLOUD;
+    const handoff = cloud
+      ? await handoffRoute(request, {
+          store: { start: (id, v) => cloud.handoffStart(id, v), read: (id) => cloud.handoffRead(id), finish: (id, r) => cloud.handoffFinish(id, r), take: (id) => cloud.handoffTake(id) },
+          auth: (r) => authRoute(r, env, ctx),
+        })
+      : null;
+    res = handoff ?? (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
   } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
     res = appAnswer(await cli(request, env));
     if (res.status === 101) return res;

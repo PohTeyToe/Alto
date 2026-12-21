@@ -24,7 +24,7 @@
 //   LiveFile        one per live file: no owner, the link is the key; text + live sync (livefile.ts)
 //   FileQuota       one per client IP: how many live files it made lately (livefile.ts)
 //   HookRelay       one per webhook relay: deliveries waiting for a personal host (relay.ts)
-//   SignInRenewals  one: sign-in renewals in flight (renewals.ts)
+//   SignInRenewals  one: sign-in renewals in flight, and installed apps' sign-in hand-offs (renewals.ts)
 //   OAuthClients    one: registered OAuth clients and their rate limits (oauth-clients.ts)
 //   MintStore       one per Mint store (mint.ts)
 //   AgentSession    one per agent session: its agents' grants, its open files and its lane (agent-session.ts)

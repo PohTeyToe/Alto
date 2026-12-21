@@ -44,9 +44,10 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 /**
  * The refusal as a page of its own, for where the landing page isn't what answers (dbat.ts's routes): the shell's own
  * page loads get the landing page saying the same (worker.ts landingPage `refused`). Drawn as the empty states are (explore/explore.css .ex-empty, the shell's
- * .home-empty): in the middle, Alto's name, a line in the muted ink, and the ways on as outlined pills.
+ * .home-empty): in the middle, Alto's name, a line in the muted ink, and the ways on as outlined pills. Installed apps'
+ * sign-in hand-off (handoff.ts) draws its pages with it too.
  */
-function page(status: number, body: string): Response {
+export function page(status: number, body: string): Response {
   const html = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">

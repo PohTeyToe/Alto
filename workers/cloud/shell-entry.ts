@@ -553,6 +553,23 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return this.ctx.exports.SignInRenewals.getByName("host").put(id, value);
   }
 
+  /** Installed apps' sign-in hand-offs (workers/dashboard/handoff.ts, workers/cloud/renewals.ts). */
+  handoffStart(id: string, value: string): Promise<void> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffStart(id, value);
+  }
+
+  handoffRead(id: string): Promise<{ value: string; done: boolean } | null> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffRead(id);
+  }
+
+  handoffFinish(id: string, result: string): Promise<boolean> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffFinish(id, result);
+  }
+
+  handoffTake(id: string): Promise<string | null> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffTake(id);
+  }
+
   /** An app's builds uploaded to the App Store, newest first: the dashboard lists them in the app's feed. */
   async storeFeed(did: string): Promise<Upload[]> {
     return (await this.#storeOf(did)).published(did);
