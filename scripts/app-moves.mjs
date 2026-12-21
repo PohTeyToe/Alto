@@ -3,21 +3,19 @@
 // did:web:appos.assistant-ui.workers.dev:apps:<app> (a did.json in workers/dashboard/public/apps/<app>/) moves to
 // did:web:alto-os.com:apps:<app>, which the same Worker serves on alto-os.com with the same keys and AltoMovedFrom.
 //
-//   node scripts/app-moves.mjs prove     signs each move's proof with the app's key on this machine
-//                                        (~/.config/alto/keys/appos-<app>.pem, the nomOS secret APPOS_<APP>_KEY), else
-//                                        the one Mint holds (once the new document is live), into
-//                                        workers/dashboard/app-moves.json, checked against the old document's keys
+//   node scripts/app-moves.mjs prove     signs the proof of each app's move that has none yet with the key Mint holds
+//                                        (once the new document is live), into workers/dashboard/app-moves.json,
+//                                        checked against the old document's keys; the proofs there already stay as
+//                                        they are
 //   node scripts/app-moves.mjs dry-run   what `flip` changes, read live: per app, the entry its old document gains,
 //                                        and whether the move would hold (proof, new document, a build on its feed)
 //   node scripts/app-moves.mjs flip      refuses unless every app with a proof is ready (dry-run); then sets ALTO_APPS_MOVED to "1" in workers/dashboard/wrangler.jsonc: once landed
 //                                        and deployed, every old document says AltoMovedTo, and the host's 72 hours
 //                                        start for each app. Simon's to approve; nothing here lands it.
-import { createPrivateKey, sign } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { configDir } from "../packages/cli/src/config.ts";
 import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, oldApp, oldDid, oldDocument, OLD_HOST } from "../workers/dashboard/app-moves.ts";
-import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, moveStatement, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
+import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
@@ -40,29 +38,26 @@ const fetcher = (u) => fetchDidDocument(new URL(u, "https://cli.invalid"));
 const [command] = process.argv.slice(2);
 
 if (command === "prove") {
-  const proofs = {};
+  // A proof there already stays: re-signing one would change a move that may be under way.
+  const proofs = JSON.parse(readFileSync(proofsFile, "utf8"));
   const missing = [];
+  let signed = 0;
   for (const { app, doc } of apps) {
+    if (proofs[app]) continue;
     const from = oldDid(app);
-    const pem = keyPem(app);
-    let proof;
-    if (pem) {
-      const k = createPrivateKey(pem);
-      const data = moveStatement(from, newDid(app));
-      proof = (k.asymmetricKeyType === "ec" ? sign("sha384", data, { key: k, dsaEncoding: "ieee-p1363" }) : sign(null, data, k)).toString("base64url");
-    }
-    else proof = await mintProof(from, newDid(app)).catch((e) => console.error(`${app}: no key here, and Mint: ${e.message}`));
+    const proof = await mintProof(from, newDid(app)).catch((e) => console.error(`${app}: Mint: ${e.message}`));
     // The proof counts only if a key the old document lists signed it.
     if (!proof || !(await verifyMoveProof(from, newDid(app), proof, keysFromDidDocument(doc, from)))) {
-      if (proof) console.error(`${app}: ${pem ? "this machine's key" : "Mint's key"} isn't one ${from}'s document lists. Left out.`);
+      if (proof) console.error(`${app}: Mint's key isn't one ${from}'s document lists. Left out.`);
       missing.push(app);
       continue;
     }
     proofs[app] = proof;
+    signed++;
   }
   writeFileSync(proofsFile, `${JSON.stringify(proofs, null, 2)}\n`);
-  console.log(`Signed ${Object.keys(proofs).length} of ${apps.length} moves into ${proofsFile}.`);
-  if (missing.length) console.log(`No key here for: ${missing.join(", ")}.`);
+  console.log(`Signed ${signed} new moves into ${proofsFile} (${Object.keys(proofs).length} of ${apps.length} have one).`);
+  if (missing.length) console.log(`No proof from Mint for: ${missing.join(", ")}.`);
 } else if (command === "dry-run") {
   const live = /"ALTO_APPS_MOVED":\s*"1"/.test(readFileSync(wrangler, "utf8"));
   console.log(`ALTO_APPS_MOVED is ${live ? "set: landed, the old documents say AltoMovedTo" : "unset: flip sets it"}.\n`);
@@ -107,14 +102,6 @@ async function mintProof(from, to) {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.message ?? `answered ${res.status}`);
   return body.proof;
-}
-
-/** The app's key on this machine, PEM: its key file, else its nomOS secret. Never printed. */
-function keyPem(app) {
-  const file = join(configDir(), `keys/appos-${app}.pem`);
-  if (existsSync(file)) return readFileSync(file);
-  const secret = process.env[`APPOS_${app.toUpperCase().replaceAll("-", "_")}_KEY`];
-  return secret?.includes("PRIVATE KEY") ? secret : undefined;
 }
 
 async function readDoc(did) {

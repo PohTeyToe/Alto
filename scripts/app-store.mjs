@@ -3,13 +3,11 @@
 // live. The publisher's signature over the upload (partsProof) is its only credential (workers/dashboard/worker.ts storeUpload); the dashboard then
 // serves it at the app's feed and file paths (workers/dashboard/store-uploads.ts), so installed copies update.
 import { execFileSync } from "node:child_process";
-import crypto from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { partsProof, uploadParts } from "../workers/dashboard/src/lib/swbn/parts.ts";
-import { readHead } from "../workers/dashboard/src/lib/swbn/range.ts";
+import { uploadParts } from "../workers/dashboard/src/lib/swbn/parts.ts";
 import { hex } from "../workers/dashboard/src/lib/swbn/digest.ts";
 import { parseAppBundle } from "../workers/dashboard/src/lib/swbn/sections.ts";
 import { BUNDLE_MAX_BYTES } from "../workers/dashboard/src/lib/swbn/updates.ts";
@@ -85,11 +83,11 @@ function packedHash(app) {
 
 /**
  * Uploads a signed build (.wbn): live once it answers. Uploading the same file again answers the same. One over
- * 32 MB goes up in parts, read from the file a part at a time (workers/dashboard/src/lib/swbn/parts.ts). `key`, the file of the
- * key that signed it, signs the upload: the store takes one only from a holder of the app's key. Or `{ proof }`: the
- * proof Mint made with the key it holds when it signed the build (apps/mint/cli/sign-client.ts), good for 5 minutes.
+ * 32 MB goes up in parts, read from the file a part at a time (workers/dashboard/src/lib/swbn/parts.ts). `proof` is the
+ * proof Mint made with the key it holds when it signed the build (apps/mint/cli/sign-client.ts), good for 5 minutes:
+ * the store takes an upload only from a holder of the app's key.
  */
-export async function upload(did, file, key) {
+export async function upload(did, file, { proof }) {
   const url = `${CLOUD}/store/${encodeURIComponent(did)}`;
   const answer = async (res) => {
     const body = await res.json().catch(() => ({}));
@@ -103,18 +101,6 @@ export async function upload(did, file, key) {
       const { bytesRead, buffer } = await fd.read(Buffer.alloc(end - start), 0, end - start, start);
       return buffer.subarray(0, bytesRead);
     };
-    // The proof names this bundle: its build hash.
-    const hash = hex((await readHead({ read })).list.hash);
-    const at = Date.now();
-    const proof =
-      typeof key === "object"
-        ? key.proof
-        : (() => {
-            const k = crypto.createPrivateKey(readFileSync(key));
-            const payload = Buffer.from(partsProof(did, size, hash, at));
-            const sig = k.asymmetricKeyType === "ec" ? crypto.sign("sha384", payload, { key: k, dsaEncoding: "ieee-p1363" }) : crypto.sign(null, payload, k);
-            return `at=${at}&sig=${sig.toString("base64url")}`;
-          })();
     if (size <= BUNDLE_MAX_BYTES) return answer(await fetch(`${url}?${proof}`, { method: "POST", body: readFileSync(file) }));
     return await uploadParts(async (method, query, body) => answer(await fetch(`${url}/parts?${query}`, { method, body })), read, size, proof);
   } finally {

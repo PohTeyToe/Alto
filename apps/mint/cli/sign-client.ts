@@ -18,7 +18,7 @@ const WHOLE_MAX = 30 * 1024 * 1024;
 /** Parts sent at once. */
 const AT_ONCE = 4;
 
-/** Mint couldn't be asked: the network, or a 5xx. What `pnpm app publish` falls back to the local key for. */
+/** Mint couldn't be asked: the network, or a 5xx. */
 export class MintUnreachable extends Error {}
 /** Mint answered no: not signed in, no key for the app, a build that wouldn't run. */
 export class MintRefused extends Error {

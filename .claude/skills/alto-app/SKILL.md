@@ -32,7 +32,7 @@ pnpm app:stub <name>                                                            
 ```
 
 `app:new` copies `apps/baseline`, which already has everything apps share: a live file, roles, agent tools and updates,
-on a page drawn with the kit. Read the four files below before you change them, then replace its notes with your app. It also makes the app's signing key in `~/.config/alto/keys`, outside the repo: never print, move or commit it.
+on a page drawn with the kit. Read the four files below before you change them, then replace its notes with your app. Mint makes and holds the app's signing key (sign in first: `node apps/mint/cli/mint.ts login`); no key file is made.
 
 | File | Holds |
 |---|---|

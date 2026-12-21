@@ -22,11 +22,11 @@
 //                                      Mint doesn't publish it. A build over 30 MB goes in parts (sign-client.ts).
 //   mint key add <did> --key <file.pem>
 //                                      Mint holds the app's key (its DID document must list it); you're its owner
-//   mint key create <did> --key <file.pem>
+//   mint key create <did> [--key <file.pem>]
 //                                      Mint makes a key for the app and holds it, the private half never leaving it; it
 //                                      signs once the app's DID document lists the public half it prints. --key is a key
-//                                      the DID lists now (the Mac's): it signs Mint's challenge here, to prove control,
-//                                      and never leaves this machine
+//                                      the DID lists now: it signs Mint's challenge here, to prove control, and never
+//                                      leaves this machine. A DID with no document yet (a new app: pnpm app:new) needs none
 //   mint key carry <old did> <new did>  the key Mint holds for an app's old DID, held for the DID it moves to as well: the
 //                                      new DID's document names the old one (AltoMovedFrom) and lists the key
 //   mint key sign-move <old did> <new did>
@@ -72,8 +72,10 @@ const USAGE = `usage:
   mint sign <file.wbn|dir> [--out <file.wbn>]
                                      sign an app whose key Mint holds, as it is (its manifest's alto.did)
   mint key add <did> --key <file.pem>    Mint holds the app's key; you own it
-  mint key create <did> --key <file.pem> Mint makes the app a key (--key, one the DID lists, proves control
-                                         here and stays here); list it in the DID document
+  mint key create <did> [--key <file.pem>]
+                                         Mint makes the app a key (--key, one the DID lists, proves control
+                                         here and stays here; none for a DID with no document yet); list it in
+                                         the DID document
   mint key carry <old did> <new did>    the old DID's key, for the DID it moves to
   mint key sign-move <old did> <new did> the old DID's move proof, signed with the key Mint holds
   mint key remove <did>
@@ -302,17 +304,21 @@ async function main() {
         return out(answer, () => say(`Mint ${answer.replaced ? "holds your new key" : "holds the key"} for ${did} (${answer.key}). Sign with: mint sign <file.wbn>`));
       }
       if (sub === "create") {
-        const signer = keyFile();
-        const isP384 = signer.asymmetricKeyType === "ec" && signer.asymmetricKeyDetails?.namedCurve === "secp384r1";
-        if (!isP384 && signer.asymmetricKeyType !== "ed25519") die(`${flags.key} isn't a P-384 or Ed25519 private key.`);
-        // Proof of control: Mint's challenge for this DID and account, signed here; only the signature goes.
-        const { challenge } = await call("key-challenge", { did });
-        const sig = (
-          isP384
-            ? cryptoSign("sha384", Buffer.from(challenge), { key: signer, dsaEncoding: "ieee-p1363" })
-            : cryptoSign(null, Buffer.from(challenge), signer)
-        ).toString("base64url");
-        const answer = await call("key-create", { did, challenge, sig });
+        /** Proof of control: Mint's challenge for this DID and account, signed here; only the signature goes. */
+        const proof = async () => {
+          const signer = keyFile();
+          const isP384 = signer.asymmetricKeyType === "ec" && signer.asymmetricKeyDetails?.namedCurve === "secp384r1";
+          if (!isP384 && signer.asymmetricKeyType !== "ed25519") die(`${flags.key} isn't a P-384 or Ed25519 private key.`);
+          const { challenge } = await call("key-challenge", { did });
+          const sig = (
+            isP384
+              ? cryptoSign("sha384", Buffer.from(challenge), { key: signer, dsaEncoding: "ieee-p1363" })
+              : cryptoSign(null, Buffer.from(challenge), signer)
+          ).toString("base64url");
+          return { challenge, sig };
+        };
+        // No --key: a DID with no document yet, which needs no proof.
+        const answer = await call("key-create", { did, ...(flags.key === undefined ? {} : await proof()) });
         return out(answer, () => {
           say(`Mint made a key for ${did}: ${answer.key}`);
           say(`It signs once ${did}'s DID document lists it, in verificationMethod and assertionMethod:`);

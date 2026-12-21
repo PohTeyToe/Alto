@@ -126,8 +126,8 @@ take the GPL ones' source from it. What the guest changes outside `/workspace`
 origin's OPFS. One window holds it at a time; another boots without it and
 says so in its terminal.
 
-In the App Store, as "Code". Release: `pnpm app publish code`, signed with
-`~/.config/alto/keys/appos-code.pem` (nomOS secret `APPOS_CODE_KEY`).
+In the App Store, as "Code". Release: `pnpm app publish code`, signed by
+the key Mint holds for it.
 At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 `workers/dashboard/src/lib/swbn/parts.ts`) and opens read by Range: the image is
 downloaded whole the first time the guest reads it, then kept on the device. Build the

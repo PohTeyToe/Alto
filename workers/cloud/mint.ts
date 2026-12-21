@@ -258,10 +258,8 @@ async function heldCall(exports: any, user: string, op: string, i: Record<string
       } catch {
         sig = new Uint8Array();
       }
-      if (typeof i.challenge !== "string" || !sig.length) {
-        throw new MintError("no-proof", "Prove you control the app's DID: sign a key-challenge with a key its DID document lists (mint key create <did> --key <file.pem>).", 403);
-      }
-      return unwrap(held.heldCreate(user, did, i.challenge, sig));
+      // No proof: only for a DID with no document yet (a new app, pnpm app:new), which heldCreate checks.
+      return unwrap(typeof i.challenge === "string" && sig.length ? held.heldCreate(user, did, i.challenge, sig) : held.heldCreate(user, did));
     }
     case "key-carry": {
       // The key Mint holds for the app's old DID, held for its new one too (AUI-1063): its owner asks, and the new
@@ -611,11 +609,20 @@ export class MintStore extends DurableObject<MintEnv> {
   /**
    * key-create: Mint makes the app's key itself, so no private key ever moves, for an account that proves it controls
    * the DID (a challenge from key-challenge, signed by a key the document lists now). It signs nothing until the
-   * document lists it too (mintSign checks the live document), so the answer is what to list there.
+   * document lists it too (mintSign checks the live document), so the answer is what to list there. A DID whose
+   * document isn't there yet (a new app) needs no proof: there is no key to prove with, and a key Mint holds for it
+   * signs nothing until its publisher lists that key.
    */
-  heldCreate(user: string, did: string, challenge: string, sig: Uint8Array): Promise<Answer<unknown>> {
+  heldCreate(user: string, did: string, challenge?: string, sig?: Uint8Array): Promise<Answer<unknown>> {
     return answer(async () => {
       const kv = this.ctx.storage.kv;
+      if (challenge === undefined || !sig?.length) {
+        const now = await readDidDocument(did, this.#didFetcher());
+        if (!now.reached || now.doc !== undefined) {
+          throw new MintError("no-proof", "Prove you control the app's DID: sign a key-challenge with a key its DID document lists (mint key create <did> --key <file.pem>).", 403);
+        }
+        return this.#create(user, did);
+      }
       const [kind, cDid, cUser, nonce, expires] = challenge.split("\n");
       const open = kv.get<Record<string, { user: string; expires: number }>>(`challenges:${user}`) ?? {};
       const issued = nonce !== undefined && open[nonce]?.user === user ? open[nonce] : undefined;
@@ -629,12 +636,16 @@ export class MintStore extends DurableObject<MintEnv> {
       if (!(await signedByDid(did, challenge, sig, this.#didFetcher()))) {
         throw new MintError("bad-proof", `The challenge isn't signed by a key ${did}'s DID document lists now, or the document can't be read.`, 403);
       }
-      const mine = kv.get<Held>("held");
-      if (mine?.owner === user) throw new MintError("has-key", `You hold a key for ${did} here already (${toMultikey(storedPublicKey(fromBase64(mine.publicRaw)))}). Remove it first for a new one.`, 409);
-      const { pkcs8, raw } = await generateP384Key();
-      const out = (await this.#hold(user, did, pkcs8, raw, "created")) as { key: string; replaced?: true };
-      return { did, key: out.key, created: true, ...(out.replaced ? { replaced: true } : {}) };
+      return this.#create(user, did);
     });
+  }
+
+  async #create(user: string, did: string): Promise<unknown> {
+    const mine = this.ctx.storage.kv.get<Held>("held");
+    if (mine?.owner === user) throw new MintError("has-key", `You hold a key for ${did} here already (${toMultikey(storedPublicKey(fromBase64(mine.publicRaw)))}). Remove it first for a new one.`, 409);
+    const { pkcs8, raw } = await generateP384Key();
+    const out = (await this.#hold(user, did, pkcs8, raw, "created")) as { key: string; replaced?: true };
+    return { did, key: out.key, created: true, ...(out.replaced ? { replaced: true } : {}) };
   }
 
   /**

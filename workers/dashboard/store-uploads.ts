@@ -24,8 +24,9 @@ const LISTED = [...catalog.apps, ...UNLISTED].filter((a) => !/^[a-z]+:/i.test(a.
 
 /**
  * An app this dashboard is the DID host of, by its folder: did:web:appos.assistant-ui.workers.dev:apps:<name>, whose
- * DID document is public/apps/<name>/did.json (`pnpm app:new` writes it). Its feed is <name>/updates.json and its
- * bundle <name>/<name>.wbn, listed in the catalog or not.
+ * DID document is public/apps/<name>/did.json. Its feed is <name>/updates.json and its bundle <name>/<name>.wbn,
+ * listed in the catalog or not. `pnpm app:new` now makes did:web:alto-os.com:apps:<name> instead, its feed
+ * <name>/feed.json on alto-os.com (appFileAt).
  */
 const OWN_APP = /^did:web:appos\.assistant-ui\.workers\.dev:apps:([a-z0-9][a-z0-9-]{0,62})$/;
 

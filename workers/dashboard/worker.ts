@@ -24,7 +24,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
-import { NEW_HOST, newDocument, oldDocument } from "./app-moves";
+import { NEW_HOST, newDid, newDocument, oldDocument } from "./app-moves";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
@@ -441,13 +441,16 @@ async function appFile(request: Request, env: Env): Promise<Response> {
 
 /**
  * A first-party app's DID document (app-moves.ts): on alto-os.com its new DID's, made from the old one's; on any other
- * host the old DID's, with AltoMovedTo once ALTO_APPS_MOVED is "1". Another app's document there is served as it is.
+ * host the old DID's, with AltoMovedTo once ALTO_APPS_MOVED is "1", and another app's as it is there. An app made on
+ * alto-os.com (pnpm app:new) has its own document there, served as it is, and none on other hosts.
  */
 async function appDidDocument(request: Request, env: Env, app: string): Promise<Response> {
   const asset = await env.ASSETS.fetch(new Request(new URL(`/apps/${app}/did.json`, request.url)));
   if (!asset.ok || (asset.headers.get("Content-Type") ?? "").startsWith("text/html")) return NOT_FOUND();
   const old: unknown = await asset.json().catch(() => undefined);
-  const doc = new URL(request.url).hostname === NEW_HOST ? newDocument(old) : oldDocument(old, env.ALTO_APPS_MOVED === "1");
+  const native = (old as { id?: unknown } | undefined)?.id === newDid(app);
+  const onNew = new URL(request.url).hostname === NEW_HOST;
+  const doc = native ? (onNew ? old : undefined) : onNew ? newDocument(old) : oldDocument(old, env.ALTO_APPS_MOVED === "1");
   if (!doc) return NOT_FOUND();
   return new Response(request.method === "HEAD" ? null : `${JSON.stringify(doc, null, 2)}\n`, { headers: { "Content-Type": "application/did+json" } });
 }

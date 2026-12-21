@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Publishes a build of an app built with apps/static-app.vite.ts (every app whose vite.config.ts calls staticApp()) to
 // the App Store: it builds the app, has Mint sign it (apps/mint/cli/sign-client.ts: the key Mint holds for the app, which
-// its DID document lists beside this machine's) and uploads it with Mint's upload proof (scripts/app-store.mjs). It is live once the upload answers: the
+// its DID document lists) and uploads it with Mint's upload proof (scripts/app-store.mjs). Only Mint signs: when it can't
+// be reached the publish fails, and no key file on this machine is used. It is live once the upload answers: the
 // dashboard Worker lists it in https://appos.assistant-ui.workers.dev/apps/<app>/updates.json, the feed every
 // installed copy checks, and serves it at /apps/<app>/<app>.wbn. Nothing to commit.
 // The DID document in workers/dashboard/public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app> and
@@ -23,17 +24,12 @@
 //
 //   pnpm app publish <app> --did <did>
 //                                   as another DID whose document lists the app's keys (its new DID while it moves)
-//   pnpm app publish <app> --local-key
-//                                   signs on this machine instead, with ~/.config/alto/keys/<owner>-<app>.pem, named
-//                                   for the DID (below), or --key <file>. Also what happens, with a warning, when Mint
-//                                   can't be reached; a refusal from Mint (not signed in: mint login) stops the publish.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { configDir } from "../packages/cli/src/config.ts";
 import { changedSinceNewest, newestBuild, releasedBuild, upload } from "./app-store.mjs";
-import { MintRefused, MintUnreachable, signWithMint } from "../apps/mint/cli/sign-client.ts";
+import { MintRefused, signWithMint } from "../apps/mint/cli/sign-client.ts";
 import { SignedOut } from "../packages/cli/src/auth.ts";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -69,13 +65,10 @@ const flag = (flagName) => {
 // (AUI-1063, scripts/app-moves.mjs). Its first build goes above the manifest DID's newest.
 const asDid = flag("--did");
 const did = asDid ?? manifest.alto?.did;
-// A key is named for whose DID it signs as: appos-<app> for did:web:appos.assistant-ui.workers.dev:apps:<app> (and a
-// did:key), simonfarshid-<app> for did:web:simonfarshid.com:apps:<app>; its nomOS secret is APPOS_<APP>_KEY or
-// APPOS_SIMONFARSHID_<APP>_KEY. Their "appos" comes from the DIDs' host, so the names move with the DIDs (AUI-1063).
-const owner = /^did:web:([a-z0-9-]+)\./.exec(manifest.alto?.did ?? "")?.[1] ?? "appos";
-const key = resolve(flag("--key") ?? join(configDir(), `keys/${owner}-${name}.pem`));
-const keySecret = owner === "appos" ? `APPOS_${name.toUpperCase()}_KEY` : `APPOS_${owner.toUpperCase()}_${name.toUpperCase()}_KEY`;
-const noKey = `app publish ${name}: no key at ${key} (the nomOS secret ${keySecret} holds it).`;
+if (args.includes("--local-key") || args.includes("--key")) {
+  console.error(`app publish ${name}: only Mint signs first-party apps now; a key file isn't used. Give Mint the app's key (mint key add ${did} --key <file.pem>) and publish without it.`);
+  process.exit(1);
+}
 
 /** Builds the app into its dist/ as `version` and `build`; returns a runner of node with the env it built with. */
 function buildAs(version, build) {
@@ -94,62 +87,35 @@ function buildAs(version, build) {
   return node;
 }
 
-const localKey = args.includes("--local-key") || args.includes("--key");
-if (args.includes("--check") && localKey && !existsSync(key)) console.error(noKey);
 if (args.includes("--if-changed") || args.includes("--check")) {
   if (!(await changedSinceNewest(did, app, title, buildAs)) || args.includes("--check")) process.exit(0);
-}
-
-if (localKey && !existsSync(key)) {
-  console.error(noKey);
-  process.exit(1);
 }
 
 const build = (asDid ? ((await newestBuild(did)) ?? (await releasedBuild(manifest.alto?.did))) : await releasedBuild(did, args.includes("--first"))).build + 1;
 const version = `0.0.${build}`;
 const out = mkdtempSync(join(tmpdir(), `app-publish-${name}-`));
-let by = "Mint";
 try {
   const node = buildAs(version, build);
-  /** Signs on this machine with the key file, and uploads with its proof. */
-  const local = async () => {
-    node([join(repo, "scripts/alto.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build"]);
-    // The signed file is named for the manifest's name ("PR Summaries" → pr-summaries-…): the feed says which.
-    const written = JSON.parse(readFileSync(join(out, "updates.json"), "utf8")).versions.find((v) => v.build === build).src;
-    await upload(did, join(out, written), key);
-  };
-  if (localKey) {
-    by = "this machine's key";
-    await local();
-  } else {
-    // The same .wbn `alto publish` would sign (and --if-changed compares): packed here, signed by Mint.
-    node([join(repo, "scripts/alto.mjs"), "pack", app, "--no-build", "--out", join(out, "app.wbn")]);
-    let signed;
-    try {
-      signed = await signWithMint(readFileSync(join(out, "app.wbn")));
-    } catch (e) {
-      if (e instanceof SignedOut) throw new Error(`app publish ${name}: not signed in to Alto for Mint. Run: node apps/mint/cli/mint.ts login (or publish with --local-key).`);
-      // The automatic release (--changed runs --if-changed) can't release an app whose key Mint doesn't hold: it fails
-      // with what to do (its "skipped:" line is in the release job's summary), and the app is published by hand.
-      if (e instanceof MintRefused && e.code === "not-held" && args.includes("--if-changed")) {
-        throw new Error(`app publish ${name}: skipped: ${e.message} Publish it by hand (pnpm app publish ${name} --local-key, with its key).`);
-      } else if (!(e instanceof MintUnreachable)) {
-        throw new Error(`app publish ${name}: Mint refused to sign it: ${e instanceof Error ? e.message : String(e)} (--local-key signs with this machine's key).`);
-      } else {
-        if (!existsSync(key)) throw new Error(`${e.message} ${noKey}`);
-        console.warn(`app publish ${name}: ${e.message} Signing with this machine's key instead (${key}).`);
-        by = "this machine's key (Mint unreachable)";
-      }
+  // The same .wbn --if-changed compares: packed here, signed by Mint.
+  node([join(repo, "scripts/alto.mjs"), "pack", app, "--no-build", "--out", join(out, "app.wbn")]);
+  let signed;
+  try {
+    signed = await signWithMint(readFileSync(join(out, "app.wbn")));
+  } catch (e) {
+    if (e instanceof SignedOut) throw new Error(`app publish ${name}: not signed in to Alto for Mint. Run: node apps/mint/cli/mint.ts login`);
+    // The automatic release (--changed runs --if-changed) can't release an app whose key Mint doesn't hold: it fails
+    // with what to do (its "skipped:" line is in the release job's summary).
+    if (e instanceof MintRefused && e.code === "not-held" && args.includes("--if-changed")) {
+      throw new Error(`app publish ${name}: skipped: ${e.message} Give Mint its key (mint key add ${did} --key <file.pem>), or list a key Mint makes in its DID document.`);
     }
-    if (signed) {
-      if (signed.did !== did) throw new Error(`app publish ${name}: Mint signed it as ${signed.did}, not ${did}.`);
-      const file = join(out, `${name}.wbn`);
-      writeFileSync(file, signed.bundle);
-      await upload(did, file, { proof: signed.proof });
-    } else await local();
+    throw new Error(`app publish ${name}: Mint didn't sign it: ${e instanceof Error ? e.message : String(e)}`);
   }
+  if (signed.did !== did) throw new Error(`app publish ${name}: Mint signed it as ${signed.did}, not ${did}.`);
+  const file = join(out, `${name}.wbn`);
+  writeFileSync(file, signed.bundle);
+  await upload(did, file, { proof: signed.proof });
 } finally {
   rmSync(out, { recursive: true, force: true });
 }
-console.log(`\n${title} ${version} is live in the App Store as ${did}, signed by ${by}.${asDid ? "" : `\nInstall: https://alto-os.com/?install=/apps/${name}/${name}.wbn`}`);
+console.log(`\n${title} ${version} is live in the App Store as ${did}, signed by Mint.${asDid || !did.startsWith("did:web:appos.assistant-ui.workers.dev:") ? "" : `\nInstall: https://alto-os.com/?install=/apps/${name}/${name}.wbn`}`);
 for (const command of clis) console.log(`CLI: https://appos.assistant-ui.workers.dev/apps/${name}/${command}.mjs`);

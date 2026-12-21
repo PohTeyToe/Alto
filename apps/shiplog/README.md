@@ -7,5 +7,4 @@ one SQL row per commit), so the page opens on it at once. On open it asks GitHub
 (`alto.github.fetch`, the person's own GitHub, connected once in Alto Settings), only for what's new since the last
 head it saw (compare, which also brings the commits of branches merged since), and backfills older history page by
 page until the first commit (`src/sync.ts`). Its DID is did:web:appos.assistant-ui.workers.dev:apps:shiplog (its document
-is `workers/dashboard/public/apps/shiplog/did.json`). Release: `pnpm app publish shiplog` (key
-`~/.config/alto/keys/appos-shiplog.pem`, nomOS secret `APPOS_SHIPLOG_KEY`).
+is `workers/dashboard/public/apps/shiplog/did.json`). Release: `pnpm app publish shiplog` (Mint signs it).
