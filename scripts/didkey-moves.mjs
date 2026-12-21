@@ -17,8 +17,8 @@
 //
 // ALTO_HOST (https://alto-os.com) and MINT_HOST (Mint's own default) point it at another Alto: a local one, for a test.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { NEW_HOST, newDid, newFeedPath } from "../workers/dashboard/app-moves.ts";
 import { keysFromDidDocument, movedFromDidDocument, parseDid, verifyMoveOp } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
@@ -42,6 +42,7 @@ if (command === "keys") {
       console.log(`${app}: ${docFile(app)} is there already.`);
       continue;
     }
+    mkdirSync(dirname(docFile(app)), { recursive: true });
     // Mint says why it refused (not signed in: mint login) on stderr. A DID with no document yet needs no proof.
     const out = execFileSync(process.execPath, [join(repo, "apps/mint/cli/mint.ts"), "key", "create", to, "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
     const key = JSON.parse(out).key;
