@@ -766,8 +766,8 @@ export function Dashboard() {
   return (
     <div
       ref={homeRef}
-      // home-dashboard: Home itself, which pulls down to load again (styles.css); Agents' pages are a .home too.
-      className="home home-dashboard"
+      // home-dashboard: Home itself, which pulls down to load again; Agents' pages are a .home too.
+      className="home w-full relative pt-6 px-4 pb-2 flex flex-col max-desk:pb-3 desk:[&[data-size='small']_.home-grid]:[--icon:48px] [&.home]:desk:[&[data-size='large']_.home-grid]:[--icon:88px] [&[data-size='small']_.home-column]:[--row:28px] [&&.home]:[&[data-size='large']_.home-column]:[--row:48px] home-dashboard"
       data-size={view.size}
       onContextMenu={(e) => {
         if (!onGround(e)) return;

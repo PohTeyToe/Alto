@@ -16,7 +16,11 @@ import type { McpTool } from "../lib/swbn/mcp-listing";
 import { setTabInfo } from "../lib/tabs";
 import { BUILTIN_APPS } from "../lib/tab-ids";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
-import { errorLine, floatBar } from "../components/looks";
+import { errorLine, floatBar, activeLook, appPane } from "../components/looks";
+
+const storeEmpty = "store-empty mt-4 mx-0 mb-0 text-muted-foreground";
+
+const storeSearch = "store-search w-0 min-w-0 h-7 p-0 border-0 [outline:0] [background:none] text-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-[length:13px] opacity-0 [transition:width_220ms_cubic-bezier(0.215,0.61,0.355,1),padding_220ms_cubic-bezier(0.215,0.61,0.355,1),opacity_150ms_ease-out] placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden pointer-coarse:text-[length:16px]";
 
 
 /** The shelves, in order: System first, then as the explore page has them (explore/Apps.tsx): an app's `category` in the catalog, and the shelf's name. An app with another category is on the last. */
@@ -41,7 +45,8 @@ function Shelves({ items, shown, onPick }: { items: StoreApp[]; shown?: string; 
   return SHELVES.map(([key, label]) => [label, items.filter((a) => a.shelf === key).sort((a, b) => (key === "system" ? systemRank(a.name) - systemRank(b.name) : 0))] as const)
     .filter(([, shelf]) => shelf.length)
     .map(([label, shelf]) => (
-      <section key={label} className="store-shelf">
+      // A category's apps, under its name.
+      <section key={label} className="store-shelf mt-7 [&_h2]:m-0 [&_h2]:text-body [&_h2]:leading-body [&_h2]:font-normal [&_.app-list]:mt-2.5">
         <h2>{label}</h2>
         <AppList label={label} items={shelf.map((a) => ({ ...a, selected: open && a.key === shown, details: () => (onPick(a.key), open || toggle("right")) }))} />
       </section>
@@ -78,12 +83,12 @@ function Tools({ app }: { app: CatalogApp }) {
   }, [app]);
   const list = tools?.id === app.id ? tools.tools : undefined;
   return (
-    <section className="store-tools">
+    <section className="store-tools [&_h3]:mt-0 [&_h3]:mx-0 [&_h3]:mb-2 [&_h3]:text-body [&_h3]:leading-body [&_h3]:font-medium [&_ul]:list-none [&_ul]:m-0 [&_ul]:p-0 [&_li]:flex [&_li]:flex-col [&_li]:gap-0.5 [&_li]:py-2.5 [&_li]:px-0 [&_li]:border-t [&_li]:border-t-line [&_li]:select-text [&_code]:text-ui [&_code]:leading-ui [&_code]:wrap-anywhere [&_li>span]:m-0 [&_li>span]:text-muted-foreground [&_li>span]:text-ui [&_li>span]:leading-ui [&_li>span]:wrap-anywhere [&_p]:m-0 [&_p]:text-muted-foreground [&_p]:text-ui [&_p]:leading-ui [&_p]:wrap-anywhere">
       <h3>Tools</h3>
       <SkeletonReveal
         loading={list === undefined}
         skeleton={
-          <span className="skeleton-lines">
+          <span className="skeleton-lines gap-2">
             <Skeleton width={96} />
             <Skeleton width={220} />
           </span>
@@ -110,7 +115,9 @@ function Tools({ app }: { app: CatalogApp }) {
 function Details({ item }: { item: StoreApp }) {
   const picture = preview(item.name);
   return (
-    <article className="store-details">
+    // One app's details, as the explore page's: its icon, name and button, what it is for, a picture of it, then one
+    // fact a row.
+    <article className="store-details flex flex-col gap-5 pt-5 px-5 pb-[calc(24px_+_var(--safe-bottom))] text-body leading-body [.panel-sheet_&]:pt-2 [&>header]:[--icon:56px] [&>header]:grid [&>header]:grid-cols-[auto_minmax(0,1fr)_auto] [&>header]:items-center [&>header]:gap-3.5 [&_h2]:m-0 [&_h2]:text-heading [&_h2]:leading-heading [&_h2]:font-medium [&_h2]:wrap-anywhere [&>header_p]:m-0 [&>header_p]:text-muted-foreground [&>header_p]:text-ui [&>header_p]:leading-ui [&>header_p]:wrap-anywhere [&>p]:m-0 [&>p]:wrap-anywhere [&>p]:text-pretty [&>p]:select-text [&>img]:block [&>img]:w-full [&>img]:h-auto [&>img]:aspect-[8/5] [&>img]:rounded-md [&>img]:bg-muted [&>img]:object-cover [&>img]:[object-position:top] [&>img]:[box-shadow:0_0_0_1px_var(--line)] [&_dl]:flex [&_dl]:flex-col [&_dl]:m-0 [&_dl>div]:grid [&_dl>div]:grid-cols-[104px_minmax(0,1fr)] [&_dl>div]:gap-4 [&_dl>div]:py-2.5 [&_dl>div]:px-0 [&_dl>div]:border-t [&_dl>div]:border-t-line [&_dt]:text-muted-foreground [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dd]:select-text">
       <header>
         <AppIcon name={item.name} icon={item.icon} appKey={item.appKey} />
         <div>
@@ -236,10 +243,12 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
   const detailed = all.find((a) => a.key === shown);
 
   return (
-    <div className={`app-pane store-pane${active ? " active" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active}>
+    // The Store's bar, as the kit's .bar: pills 7px from the top and 8px from the sides, what acts on the list at the
+    // right. The column scrolls under it and fades out before the pills.
+    <div className={`${appPane} store-pane [overscroll-behavior:contain] overflow-hidden [&_.panels_.panel-header]:hidden ${active ? ` ${activeLook}` : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active}>
       <Panels right={detailed ? <Details item={detailed} /> : null} names={{ right: "details" }} sizes={{ right: ["22rem", "18rem", "32rem"] }}>
       {/* The bar: the kit's pills, floating over the column that scrolls under them. */}
-      <header className="store-bar">
+      <header className="store-bar absolute top-[7px] right-[max(8px,var(--safe-right))] bottom-auto left-[max(8px,var(--safe-left))] z-1 flex items-center justify-end gap-1.5 pointer-events-none [&>*]:pointer-events-auto">
         <div className={floatBar}>
           <IconButton
             label="Search"
@@ -248,9 +257,10 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
             aria-expanded={searching}
             onClick={() => (setSearching(!searching), setQuery(""))}
           />
+          {/* Search opens in its pill, after its button, and closes the same way. */}
           <input
             ref={field}
-            className={searching ? "store-search open" : "store-search"}
+            className={searching ? `${storeSearch} open [&.store-search]:w-37.5 [&.store-search]:py-0 [&.store-search]:pr-2 [&.store-search]:pl-1 [&.store-search]:opacity-100` : storeSearch}
             type="search"
             placeholder="Search apps"
             aria-label="Search apps"
@@ -263,7 +273,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
           {detailed && <DetailsToggle />}
         </div>
       </header>
-      <div className="store">
+      <div className="store [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-2 [&_h1]:text-title-lg [&_h1]:font-normal [&_h1]:tracking-[-0.02em] w-full my-0 mx-auto flex-1 max-w-none min-h-0 pt-18 px-[max(16px,calc(50%_-_304px))] pb-[calc(32px_+_var(--safe-bottom))] overflow-y-auto [overscroll-behavior:contain] [mask-image:linear-gradient(transparent_16px,#000_60px)]">
         <h1>App Store</h1>
         {error && (
           <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`} role="alert">
@@ -271,7 +281,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
           </p>
         )}
         {catalog instanceof Error ? (
-          <p className="store-empty" role="alert">
+          <p className={storeEmpty} role="alert">
             {catalog.message}{" "}
             <button type="button" className={ghostButton} onClick={() => (setCatalog(undefined), setReread((n) => n + 1))}>
               Try again
@@ -279,7 +289,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
           </p>
         ) : (
           <SkeletonReveal loading={!catalog} skeleton={<AppsSkeleton view="list" />}>
-            {catalog && (items.length ? <Shelves items={items} shown={shown} onPick={setShown} /> : <p className="store-empty">{listed.empty}</p>)}
+            {catalog && (items.length ? <Shelves items={items} shown={shown} onPick={setShown} /> : <p className={storeEmpty}>{listed.empty}</p>)}
           </SkeletonReveal>
         )}
       </div>

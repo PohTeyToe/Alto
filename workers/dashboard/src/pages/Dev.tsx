@@ -879,7 +879,7 @@ function DevHead({ title, count, lede, search, query, onQuery, sides, on = NO_SI
           <IconButton
             size="sm"
             icon="cancel-01"
-            className="home-search-clear [button&]:opacity-0 [transform:scale(0.6)] pointer-events-none [button&[data-shown]]:opacity-100 data-shown:[transform:none] data-shown:pointer-events-auto"
+            className="home-search-clear [button&]:[transition:opacity_150ms_ease-in-out,transform_150ms_ease-in-out,background-color_150ms_ease-in-out,color_150ms_ease-in-out] [button&]:opacity-0 [transform:scale(0.6)] pointer-events-none [button&[data-shown]]:opacity-100 data-shown:[transform:none] data-shown:pointer-events-auto"
             label="Clear search"
             data-shown={query ? "" : undefined}
             tabIndex={query ? 0 : -1}

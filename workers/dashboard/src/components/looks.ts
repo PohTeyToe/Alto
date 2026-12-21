@@ -79,8 +79,29 @@ export const appFieldError = "app-field-error [.create-app-name+&]:ml-15 mt-1.5 
 
 export const panelTitle = "panel-title min-w-0 py-0 px-1 font-book overflow-hidden text-ellipsis whitespace-nowrap";
 
-export const homeTab = "home-tab h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] [--icon:20px] flex-none flex items-center gap-1.5 py-0 pr-2.5 pl-1 text-foreground no-underline outline-none [-webkit-touch-callout:none] select-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center [&_.icon-tile]:rounded-xs";
+export const homeTab = "home-tab [&.active]:bg-selected h-7 rounded-full [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] [--icon:20px] flex-none flex items-center gap-1.5 py-0 pr-2.5 pl-1 text-foreground no-underline outline-none [-webkit-touch-callout:none] select-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center [&_.icon-tile]:rounded-xs";
 
 export const chatError = "chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5";
 
 export const devCount = "dev-count [:is(.dev-head_h2,_.dev-group_h3)>&]:ml-1.5 [:is(.dev-head_h2,_.dev-group_h3)>&]:font-normal [:is(.dev-head_h2,_.dev-group_h3)>&]:tracking-[0] text-muted-foreground text-ui tabular-nums";
+
+export const appMessage = "app-message absolute inset-0 z-1 flex flex-col items-center justify-center gap-3 py-6 px-4 text-center text-muted-foreground text-ui bg-background [&_h2]:m-0 [&_h2]:text-foreground [&_h2]:text-heading [&_p]:max-w-130 [&_p]:m-0 [&_p]:wrap-anywhere [&[role='alert']_p]:text-danger [&&_p[role='alert']]:text-danger [&_button.danger]:border-transparent [&_button.danger]:bg-danger-soft [&_button.danger]:text-danger";
+
+export const pageWait = "page-wait flex-1 min-w-0";
+
+export const activeLook = "active [&:is(.home-tab,_.app-tab)]:bg-selected [.app-host.active_&]:visible";
+
+export const agentsError = "agents-error text-danger text-ui";
+
+export const agentsEmpty = "agents-empty mt-1 mx-0 mb-2 text-muted-foreground text-ui [.agents-tools_&]:mt-0 [.agents-tools_&]:mx-0 [.agents-tools_&]:mb-1";
+
+export const appPane = "app-pane absolute inset-0 flex flex-col bg-background invisible";
+
+export const appLoading = "app-loading [&.app-message]:items-stretch [&.app-message]:justify-start [&.app-message]:p-0 [&.app-message]:text-start [&.app-message]:[background:linear-gradient(var(--bg),var(--bg))] [&>.page-skeleton]:opacity-0 [&>.page-skeleton]:[animation:app-loading-in_0.3s_ease_0.4s_forwards] absolute inset-0 grid [&.app-loading.app-loading]:place-items-center [.app-stage_&]:text-muted-foreground text-ui";
+
+export const appStage = "app-stage relative flex-1 flex bg-background";
+
+/** An app's frame: hidden through its boot and navigation, shown once loaded (the code adds loaded) or while its pane is open. */
+export const appFrame = "app-frame [&.loaded]:visible [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible! [.app-pane_&]:visible [.app-host_.app-pane.behind_&]:visible! flex-1 w-full [border:none] bg-transparent [color-scheme:light_dark] invisible";
+
+export const shareOpen = "share-open flex-1 min-w-0 grid place-items-center p-4 text-center";

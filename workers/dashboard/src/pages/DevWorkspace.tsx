@@ -18,7 +18,7 @@ import { startId } from "../lib/tab-ids";
 import { StartPane } from "../start/StartPane";
 import { sha256Hex } from "../lib/swbn/digest";
 import { useKept } from "../lib/use-kept";
-import { devCount, errorLine, panelTitle } from "../components/looks";
+import { devCount, errorLine, panelTitle, appLoading, appStage, appFrame } from "../components/looks";
 
 
 const devEmpty = "dev-empty flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_b]:font-book [&_b]:text-foreground [&_.button]:mt-3";
@@ -788,7 +788,7 @@ export function AppCode({ app, onRead }: { app: InstalledApp; onRead?: () => voi
 export function AppPreview({ app, restart, file, onFile }: { app: InstalledApp; restart: number; file: LiveFile | undefined; onFile: (file: LiveFile | undefined) => void }) {
   if (app.extension && !file && !app.startPage) {
     return (
-      <div className="app-stage">
+      <div className={appStage}>
         <StartPane id={startId(app.id)} active onPick={(id) => void getLiveFile(id).then(onFile)} />
       </div>
     );
@@ -828,9 +828,9 @@ function AppFrame({ app, restart, file, onFile }: { app: InstalledApp; restart: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.id, build, restart]);
   return (
-    <div className="app-stage">
+    <div className={appStage}>
       {problem && (
-        <div className={`app-loading ${errorLine}`} role="alert">
+        <div className={`${appLoading} ${errorLine}`} role="alert">
           {problem}
         </div>
       )}
@@ -838,7 +838,7 @@ function AppFrame({ app, restart, file, onFile }: { app: InstalledApp; restart: 
         ref={frame}
         // The app's page never learns this page's address from its referrer (AUI-856).
         referrerPolicy="no-referrer"
-        className={`app-frame${loaded && !problem ? " loaded" : ""}`}
+        className={`${appFrame}${loaded && !problem ? " loaded [&.loaded]:visible" : ""}`}
         title={`${app.name} preview`}
       />
     </div>
@@ -920,9 +920,9 @@ export function DevPreview({ app, restart }: { app: DevApp; restart: number }) {
   }, [app.id, app.updatedAt, restart]);
 
   return (
-    <div className="app-stage">
+    <div className={appStage}>
       {problem && (
-        <div className={`app-loading ${errorLine}`} role="alert">
+        <div className={`${appLoading} ${errorLine}`} role="alert">
           {problem}
         </div>
       )}
@@ -930,7 +930,7 @@ export function DevPreview({ app, restart }: { app: DevApp; restart: number }) {
         ref={frame}
         // The app's page never learns this page's address from its referrer (AUI-856).
         referrerPolicy="no-referrer"
-        className={`app-frame${loaded && !problem ? " loaded" : ""}`}
+        className={`${appFrame}${loaded && !problem ? " loaded [&.loaded]:visible" : ""}`}
         title={`${app.name} preview`}
       />
     </div>

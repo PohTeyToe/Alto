@@ -8,6 +8,7 @@ import { parseDid } from "../lib/swbn/identity";
 import { closeTab, getTabs } from "../lib/tabs";
 import { FILE_ID_RE, FILE_KEY_RE, GC_DAYS } from "../livefile/protocol";
 import { appForLink } from "./ShareOpen";
+import { pageWait, shareOpen } from "../components/looks";
 
 // A live file link: /f/<id>#k=<key> (src/livefile/protocol.ts).
 //
@@ -54,13 +55,14 @@ export function FileOpen() {
 
   if (error) {
     return (
-      <div className="share-open" role="alert">
+      // .main is a flex row: fill it, or the sheet sits at the left.
+      <div className={shareOpen} role="alert">
         <h2>Can't open this file</h2>
         <p>{error}</p>
       </div>
     );
   }
   return (
-    <SkeletonWait label="Opening the file" className="page-wait" />
+    <SkeletonWait label="Opening the file" className={pageWait} />
   );
 }

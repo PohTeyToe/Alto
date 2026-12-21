@@ -60,6 +60,7 @@ import { StorePane } from "../store/StorePane";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../components/ForkButton";
 import { ghostButton } from "../components/Button";
+import { appMessage, activeLook, appFrame, appPane } from "../components/looks";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{
@@ -270,12 +271,14 @@ export function AppHost({ side }: { side?: string }) {
   });
 
   return (
-    <div className={`app-host${active ? " active" : ""}`} aria-hidden={active ? undefined : true}>
-      <div className="app-host-inner">
+    // Open apps. Always mounted, so app frames survive navigation; hidden unless the route is an app tab. Inactive
+    // frames keep their size, so their scroll positions survive too.
+    <div className={`app-host absolute top-[calc(var(--header-h)_-_1px)] right-[max(8px,var(--safe-right))] bottom-[max(8px,var(--safe-bottom))] left-[max(8px,var(--safe-left))] border border-(color:--chrome-border) rounded-lg bg-background [box-shadow:var(--chrome-shadow)] invisible pointer-events-none max-desk:top-[var(--header-h)] max-desk:right-0 max-desk:bottom-0 max-desk:left-0 [&.app-host]:max-desk:border-0 max-desk:rounded-none max-desk:shadow-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""}`} aria-hidden={active ? undefined : true}>
+      <div className="app-host-inner absolute inset-px border border-(color:--chrome-inner-border) rounded-[calc(var(--radius-lg)_-_2px)] overflow-hidden bg-background max-desk:inset-0 [&.app-host-inner]:max-desk:border-0 max-desk:rounded-none">
         {mounted.map((id) => (
           <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} />
         ))}
-        {openings.length > 0 && <div className="app-cover" />}
+        {openings.length > 0 && <div className="app-cover absolute inset-0 -z-1 visible bg-background pointer-events-none" />}
         {side && <SideWindow id={side} />}
       </div>
     </div>
@@ -296,14 +299,15 @@ function SideWindow({ id }: { id: string }) {
   return (
     <>
       <style>{`${pane}{left:50%;top:33px;border-left:1px solid var(--border)}.app-host .app-pane.active:not([data-app-id="${CSS.escape(id)}"]){right:50%}`}</style>
-      <div className="side-bar" data-side-window={id}>
+      {/* The side window's bar, over its pane. */}
+      <div className="side-bar absolute top-0 right-0 left-1/2 h-[33px] flex items-center gap-0.5 py-0 px-1.5 bg-background border-b border-b-border border-l border-l-border" data-side-window={id}>
         <button className={ghostButton} aria-label="Back" title="Back" disabled={!steps.back} onClick={sideBack}>
           ←
         </button>
         <button className={ghostButton} aria-label="Forward" title="Forward" disabled={!steps.forward} onClick={sideForward}>
           →
         </button>
-        <span className="side-bar-name">{info?.name ?? "…"}</span>
+        <span className="side-bar-name flex-1 min-w-0 py-0 px-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-ui text-muted-foreground">{info?.name ?? "…"}</span>
         <button className={ghostButton} title="Open in the main window" onClick={() => navigate(`/apps/${id}`)}>
           Open here
         </button>
@@ -326,8 +330,8 @@ export function TabPane(props: PaneProps) {
   return (
     <ErrorBoundary
       fallback={(error, reset) => (
-        <div className={`app-pane${active ? " active" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active}>
-          <div className="app-message" role="alert">
+        <div className={`${appPane}${active ? ` ${activeLook}` : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active}>
+          <div className={appMessage} role="alert">
             <h2>This tab stopped</h2>
             <p>{errorText(error)}</p>
             <button onClick={reset}>Open again</button>
@@ -509,7 +513,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     const allow = withFileNetwork(frameAllowFor(app.permissions, grants, app.apis), fileNetwork);
     const early = takeStoreBoot(slot.current, app, allow);
     const iframe = early?.iframe ?? document.createElement("iframe");
-    iframe.className = "app-frame";
+    iframe.className = appFrame;
     iframe.title = app.name;
     iframe.referrerPolicy = "no-referrer";
     iframe.allow = allow;
@@ -655,12 +659,12 @@ function AppPane({ id, active, side, behind }: PaneProps) {
 
   return (
     <div
-      className={`app-pane${active ? " active" : ""}${side ? " side" : ""}${behind ? " behind" : ""}`}
+      className={`${appPane}${active ? ` ${activeLook}` : ""}${side ? " side" : ""}${behind ? " behind [.app-host_&]:visible [.app-host_&]:-z-2 [.app-host_&]:pointer-events-none" : ""}`}
       data-app-id={id}
       inert={!active}
     >
       {app === null ? (
-        <div className="app-message">
+        <div className={appMessage}>
           <p>This file is no longer here.</p>
           <Link className={ghostButton} to="/" onClick={() => closeTab(id)}>
             Close tab
@@ -673,7 +677,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       ) : error && app && noLongerOpens(errorCode) ? (
         <NoLongerOpens app={app} detail={error} />
       ) : error ? (
-        <div className="app-message" role="alert">
+        <div className={appMessage} role="alert">
           <h2>{app?.name ?? "This app"} can't open</h2>
           <p>{error}</p>
           {/* Its publisher can't be reached to check it: the person may make the build that is here their own. */}
@@ -682,7 +686,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       ) : (
         !loaded && (
           // Over the frame until the app has painted: a page's skeleton, never words.
-          <div className="app-message app-loading" role="status" aria-label={`Opening ${shown?.name ?? "app"}`}>
+          // Over the frame until the app has painted: a page's skeleton (PageSkeleton), never words. It fades in late,
+          // so an open that would show it only for a moment doesn't flash it.
+          <div className="app-message absolute inset-0 z-1 flex flex-col gap-3 text-muted-foreground text-ui [&_h2]:m-0 [&_h2]:text-foreground [&_h2]:text-heading [&_p]:max-w-130 [&_p]:m-0 [&_p]:wrap-anywhere [&[role='alert']_p]:text-danger [&&_p[role='alert']]:text-danger [&_button.danger]:border-transparent [&_button.danger]:bg-danger-soft [&_button.danger]:text-danger app-loading items-stretch justify-start p-0 text-start [background:linear-gradient(var(--bg),var(--bg))] [&>.page-skeleton]:opacity-0 [&>.page-skeleton]:[animation:app-loading-in_0.3s_ease_0.4s_forwards] [.app-stage_&]:absolute [.app-stage_&]:inset-0 [.app-stage_&]:grid [.app-stage_&]:place-items-center [.app-stage_&]:text-muted-foreground [.app-stage_&]:text-ui" role="status" aria-label={`Opening ${shown?.name ?? "app"}`}>
             <PageSkeleton />
           </div>
         )
@@ -710,7 +716,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
 function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
   const dev = app.id.startsWith("dev-");
   return (
-    <div className="app-message" role="status" data-no-longer-opens>
+    <div className={appMessage} role="status" data-no-longer-opens>
       <h2>{app.name} can no longer open</h2>
       <p>This copy can't be verified anymore, so Alto won't run it. You can remove it from this device.</p>
       {dev && <p>{detail}</p>}
@@ -741,7 +747,7 @@ function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) 
     );
   };
   return (
-    <div className="app-message" role="status" data-gone>
+    <div className={appMessage} role="status" data-gone>
       <h2>This version of {app.name} is no longer available</h2>
       <p>Update it to keep using it. Its data is kept.</p>
       {failed && <p role="alert">{failed}</p>}
@@ -841,7 +847,7 @@ function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; a
     setState("update");
   };
   return (
-    <div className="app-message" role="status" data-too-old>
+    <div className={appMessage} role="status" data-too-old>
       <h2>This version of {app.name} is too old to open</h2>
       <p>Update it to keep using it.</p>
       {failed && <p role="alert">{failed}</p>}
@@ -916,7 +922,8 @@ function AccessBar({
           ? [`You're signed in as ${who}, who isn't on ${file}.`, "Switch account", onSwitch]
           : ["Alto can't reach your account right now. It keeps trying.", "Try again", onRetry];
   return (
-    <div className="app-access" role="status" data-access={problem}>
+    // What's wrong with the person's access to the frame's file: above the frame, over its skeleton.
+    <div className="app-access relative z-2 flex items-center justify-center flex-wrap gap-[6px_12px] py-2 px-4 border-b border-b-border bg-background text-foreground text-ui text-center [&_span]:min-w-0 [&_span]:wrap-anywhere" role="status" data-access={problem}>
       <span>{text}</span>
       <button type="button" onClick={act}>
         {action}

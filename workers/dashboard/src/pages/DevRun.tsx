@@ -6,6 +6,7 @@ import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunStat
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
 import { ghostButton } from "../components/Button";
+import { appMessage, appStage, appFrame } from "../components/looks";
 
 const devRun = "dev-run relative flex-1 min-w-0 min-h-0 flex flex-col";
 
@@ -21,7 +22,7 @@ export function DevRun() {
     return (
       // An app alto dev serves: the bar that says it is dev mode, over its frame.
       <div className={devRun}>
-        <div className="app-message">
+        <div className={appMessage}>
           <h2>Open the link alto dev printed</h2>
           <p>
             Run <code>alto dev &lt;folder&gt;</code> in the app&apos;s folder. It prints a link that opens the app here in dev
@@ -53,7 +54,7 @@ function Connect({ state }: { state: DevRunState }) {
             ? ["alto dev stopped", state.said ?? "This picks up again when it runs."]
             : ["Connecting to alto dev…", "alto dev serves this app from this computer."];
   return (
-    <div className="app-message">
+    <div className={appMessage}>
       <h2>{heading}</h2>
       <p>{text}</p>
       {state.problem && <p role="alert">{state.problem}</p>}
@@ -131,9 +132,10 @@ function DevFrame({ state }: { state: DevRunState }) {
     };
   }, [app]);
   return (
-    <div className="app-stage">
+    // The Dev page's preview stage.
+    <div className={appStage}>
       {problem && (
-        <div className="app-message" role="alert">
+        <div className={appMessage} role="alert">
           <h2>{app.name} can&apos;t open</h2>
           <p>{problem}</p>
         </div>
@@ -142,7 +144,7 @@ function DevFrame({ state }: { state: DevRunState }) {
         ref={frame}
         // The app's page never learns this page's address from its referrer (AUI-856).
         referrerPolicy="no-referrer"
-        className={`app-frame${loaded && !problem ? " loaded" : ""}`}
+        className={`${appFrame}${loaded && !problem ? " loaded [&.loaded]:visible" : ""}`}
         title={app.name}
       />
     </div>

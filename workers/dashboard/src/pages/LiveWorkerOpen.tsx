@@ -10,6 +10,7 @@ import { LiveWorkerHostClient } from "../lib/live-workers/host-client";
 import type { HostFile } from "../lib/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { addHost, loadHosts } from "../lib/live-workers/saved-hosts";
+import { pageWait, shareOpen } from "../components/looks";
 
 // A file's link by its LiveWorker id: /apps/<host>-<Class>-<key>[/<page>], as `alto host new` prints it and as an
 // agent or another device knows a file. /apps/ otherwise names this device's live file (src/lib/app-url.ts), which a
@@ -87,7 +88,7 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
 
   if (state.kind === "add-host") {
     return (
-      <div className="share-open" role="alert">
+      <div className={shareOpen} role="alert">
         <h2>Add {state.host} to open this file</h2>
         <p>The file is on {state.host}, and this device isn't signed in there yet. Add it, then the file opens.</p>
         <button type="button" onClick={() => void add(state.host)}>
@@ -98,7 +99,7 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
   }
   if (state.kind === "sign-in") {
     return (
-      <div className="share-open" role="alert">
+      <div className={shareOpen} role="alert">
         <h2>Sign in to open this file</h2>
         <p>It's in the Alto cloud.</p>
         <button type="button" onClick={() => signIn(here)}>
@@ -109,7 +110,7 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
   }
   if (state.kind === "unreachable") {
     return (
-      <div className="share-open" role="alert">
+      <div className={shareOpen} role="alert">
         <h2>Couldn't reach {hostInSentence(state.host)}</h2>
         <p>The file may well be there. Try again in a moment.</p>
         <button type="button" onClick={() => (setState({ kind: "opening" }), setAttempt((n) => n + 1))}>
@@ -120,7 +121,7 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
   }
   if (state.kind === "error") {
     return (
-      <div className="share-open" role="alert">
+      <div className={shareOpen} role="alert">
         <h2>Can't open this file</h2>
         <p>{state.message}</p>
         {state.host && (
@@ -132,6 +133,6 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
     );
   }
   return (
-    <SkeletonWait label="Opening the file" className="page-wait" />
+    <SkeletonWait label="Opening the file" className={pageWait} />
   );
 }

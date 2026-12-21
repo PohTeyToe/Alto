@@ -7,6 +7,7 @@ import { cleanHandle } from "../lib/handles";
 import { splitAddress, tabAt } from "../lib/file-addresses";
 import { cleanAppPath, withParam } from "../lib/app-url";
 import { AppRoute } from "./AppView";
+import { pageWait, shareOpen } from "../components/looks";
 
 /** `path` with each segment decoded once; undefined when one isn't valid percent-encoding. */
 function decodedOnce(path: string): string | undefined {
@@ -74,7 +75,7 @@ export function PathOpen() {
   if (!address) return <Navigate to="/" replace />;
   if (account.status === "signed-out") {
     return (
-      <div className="share-open" role="alert">
+      <div className={shareOpen} role="alert">
         <h2>Sign in to open this file</h2>
         <p>Files open for the people they're shared with.</p>
         <button type="button" onClick={() => signIn()}>
@@ -85,13 +86,13 @@ export function PathOpen() {
   }
   if (account.status === "unavailable" || error) {
     return (
-      <div className="share-open" role="alert">
+      <div className={shareOpen} role="alert">
         <h2>Can't open this file</h2>
         <p>{error ?? (account.status === "unavailable" && account.unreachable ? "Alto can't reach the cloud right now. Try again in a moment." : "The Alto cloud is not available here.")}</p>
       </div>
     );
   }
   return (
-    <SkeletonWait label="Opening the file" className="page-wait" />
+    <SkeletonWait label="Opening the file" className={pageWait} />
   );
 }

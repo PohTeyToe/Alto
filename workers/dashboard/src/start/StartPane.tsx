@@ -24,7 +24,7 @@ import { renameScreen } from "../lib/windows";
 import { tabAt } from "../lib/file-addresses";
 import { startAppId } from "../lib/tab-ids";
 import "./start.css";
-import { errorLine } from "../components/looks";
+import { errorLine, appMessage, appPane, appLoading, appStage, appFrame } from "../components/looks";
 
 /**
  * An app's own start page (alto.startPage): the app itself, run without a file. It lists its files and asks the
@@ -55,13 +55,13 @@ function OwnStart({ app }: { app: InstalledApp }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.id, build]);
   return (
-    <div className="app-stage">
+    <div className={appStage}>
       {problem && (
-        <div className={`app-loading ${errorLine}`} role="alert">
+        <div className={`${appLoading} ${errorLine}`} role="alert">
           {problem}
         </div>
       )}
-      <iframe ref={frame} referrerPolicy="no-referrer" className={`app-frame${loaded && !problem ? " loaded" : ""}`} title={app.name} />
+      <iframe ref={frame} referrerPolicy="no-referrer" className={`${appFrame}${loaded && !problem ? " loaded [&.loaded]:visible" : ""}`} title={app.name} />
     </div>
   );
 }
@@ -258,17 +258,22 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     const address = o.entry.address;
     const selected = picked.has(address);
     return (
-      <li key={address} className="start-item" data-selected={selected ? "" : undefined} data-menu={menu?.file === o ? "" : undefined}>
-        <button type="button" className="start-card" data-file="" data-home={o.file.home ? "" : undefined} disabled={busy} aria-label={`Open ${o.entry.name}`} onClick={() => run(() => openHomeFile(o.file))}>
-          <span className="start-sheet">
-            <span className="start-page">
-              <span className="start-page-title">{o.entry.name}</span>
+      // A card: a tile with the file as a page on it, over the file's name and where it is. Under the pointer, and
+      // while it is selected or its menu is open, it has a box to select it and More in the tile's top corners.
+      <li key={address} className="start-item relative grid gap-0.5 text-center [&:is(:hover,_:focus-within,_[data-selected],_[data-menu])_:is(.start-pick,_.start-more)]:opacity-100" data-selected={selected ? "" : undefined} data-menu={menu?.file === o ? "" : undefined}>
+        <button type="button" className="start-card w-full h-auto block p-0 [border:none] rounded-xl [background:none] text-foreground [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-center [outline:none] cursor-pointer [button&:disabled]:opacity-60 disabled:cursor-default" data-file="" data-home={o.file.home ? "" : undefined} disabled={busy} aria-label={`Open ${o.entry.name}`} onClick={() => run(() => openHomeFile(o.file))}>
+          {/* The tile: a soft ground the page stands on, which runs off its bottom edge. Its tone deepens under the
+             pointer and for the focused card, the one Enter opens. */}
+          <span className="start-sheet relative aspect-[7/5] mb-2 pt-[11%] px-[19%] pb-0 flex overflow-hidden rounded-xl bg-muted [transition:background-color_150ms_ease-out] [.start-item:is(:hover,_:focus-within,_[data-menu])_&]:bg-hover [&.start-sheet]:[.start-item[data-selected]_&]:bg-accent-soft">
+            {/* The page: the file's name as its title, and its app's icon small under it. */}
+            <span className="start-page [--icon:16px] flex-1 min-w-0 flex flex-col items-start gap-2 pt-3 px-3 pb-0 rounded-[var(--radius-md)_var(--radius-md)_0_0] bg-background text-left [transition:translate_250ms_cubic-bezier(0.22,1,0.36,1)] [button.start-card:hover:not(:disabled)_&]:[translate:0_-2px] [&_.icon-tile]:flex-none [&_.icon-tile]:rounded-[24%] motion-reduce:[transition:none]!">
+              <span className="start-page-title max-w-full [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden wrap-anywhere text-[length:15px] leading-[19px] font-book tracking-[-0.01em]">{o.entry.name}</span>
               <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
             </span>
-            {o.file.home && <span className="start-home">Home</span>}
+            {o.file.home && <span className="start-home absolute top-2 left-2 py-px px-1.5 rounded-full bg-background text-[length:11px] text-muted-foreground">Home</span>}
           </span>
         </button>
-        <label className="start-pick" title={selected ? "Deselect" : "Select"}>
+        <label className="start-pick absolute top-2 opacity-0 [transition:opacity_150ms_ease-out] [.start-grid[data-picking]_&]:opacity-100 left-2 w-5 h-5 grid place-items-center border border-muted-foreground rounded-full bg-background text-transparent cursor-pointer [&_input]:absolute [&_input]:inset-0 [&_input]:m-0 [&_input]:opacity-0 [&_input]:cursor-pointer [.start-item[data-selected]_&]:border-foreground [.start-item[data-selected]_&]:bg-foreground [.start-item[data-selected]_&]:text-background [&.start-pick]:no-hover:opacity-100" title={selected ? "Deselect" : "Select"}>
           <input
             type="checkbox"
             aria-label={`Select ${o.entry.name}`}
@@ -278,7 +283,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           <Icon name="tick-02" size={12} />
         </label>
         <IconButton
-          className="start-more"
+          className="start-more [button&]:absolute top-2 [button&]:opacity-0 [button&]:[transition:opacity_150ms_ease-out] right-2 [button&]:bg-background no-hover:[button&]:opacity-100"
           size="sm"
           icon="more-horizontal"
           label={`More for ${o.entry.name}`}
@@ -288,8 +293,9 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           onClick={(e) => setMenu(menu?.file === o ? null : { anchor: e.currentTarget, file: o })}
         />
         {renaming?.address === address ? (
+          // Rename: the name, typed in place, on a sunken pill.
           <input
-            className="start-rename"
+            className="start-rename min-w-0 h-5 py-0 px-2 [border:none] [outline:none] rounded-full bg-muted text-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui text-center"
             aria-label="Name"
             autoFocus
             maxLength={120}
@@ -304,9 +310,9 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
             }}
           />
         ) : (
-          <span className="start-card-name">{o.entry.name}</span>
+          <span className="start-card-name block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-[20px]">{o.entry.name}</span>
         )}
-        <span className="start-card-meta">
+        <span className="start-card-meta block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">
           {[o.entry.host, o.entry.folder, o.entry.shared && "Shared", o.entry.openedAt !== undefined && ago(o.entry.openedAt)].filter(Boolean).join(" · ")}
         </span>
       </li>
@@ -327,9 +333,10 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   );
 
   return (
-    <div ref={pane} className={`${onPick ? "start-inline" : "app-pane"} start-pane${active ? " active" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active} onKeyDown={onKeyDown}>
+    // The page outside a tab (Developer's preview): it fills the stage.
+    <div ref={pane} className={`${onPick ? "start-inline flex-1 min-h-0 bg-background" : appPane} start-pane overflow-y-auto [overscroll-behavior:contain] ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active} onKeyDown={onKeyDown}>
       {app === null ? (
-        <div className="app-message">
+        <div className={appMessage}>
           <p>This app is no longer here.</p>
           <Link className={ghostButton} to="/" onClick={() => closeTab(id)}>
             Close tab
@@ -339,14 +346,16 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
         <OwnStart app={app} />
       ) : (
         app && (
-          <div className="start" aria-label={app.name} role="region">
-            <header className="start-head">
+          <div className="start w-full max-w-160 my-0 mx-auto pt-8 px-4 pb-[calc(32px_+_var(--safe-bottom))]" aria-label={app.name} role="region">
+            <header className="start-head [--icon:48px] flex items-center gap-3.5 [&_.icon-tile]:flex-none [&_.icon-tile]:rounded-[24%] [&_.icon-tile.monogram]:text-[length:22px] @max-[481px]:flex-wrap">
               <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
-              <div className="start-title">
+              <div className="start-title flex-1 min-w-0 [&_h1]:mt-0.5 [&_h1]:mx-0 [&_h1]:mb-0 [&_h1]:text-[length:22px] [&_h1]:font-book [&_h1]:tracking-[-0.01em] @max-[481px]:basis-[calc(100%_-_var(--icon)_-_14px)]">
                 <h1>{app.name}</h1>
-                {description && <p className="start-desc">{description}</p>}
+                {description && <p className="start-desc mt-1 mx-0 mb-0 text-muted-foreground text-ui leading-[1.45]">{description}</p>}
               </div>
-              <div className="start-actions">
+              {/* At the header's right end, as Home's tools are; on a phone or in a narrow side window, on a line of
+                 their own below the title. */}
+              <div className="start-actions flex flex-none gap-2 @max-[481px]:basis-full">
                 {!!own?.length && !app.remote && classesOf(app).length > 0 && (
                   <Button className="secondary" disabled={busy} onClick={() => openOne(app)}>
                     Open…
@@ -358,12 +367,12 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               </div>
             </header>
             {failed && (
-              <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft start-error`} role="alert">
+              <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft start-error text-ui [&_p]:my-2 [&_p]:mx-0`} role="alert">
                 {failed}
               </p>
             )}
             {listError ? (
-              <div className="start-error" role="alert">
+              <div className="start-error text-ui [&_p]:my-2 [&_p]:mx-0" role="alert">
                 <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`}>Couldn't list the files: {listError}</p>
                 <button type="button" className={ghostButton} onClick={() => setRelist((n) => n + 1)}>
                   Try again
@@ -371,8 +380,9 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               </div>
             ) : !own ? (
               // The files' cards, on their way.
-              <SkeletonWait label="Loading files" className="start-section">
-                <ul className="start-grid start-skeleton">
+              <SkeletonWait label="Loading files" className="start-section mt-6 [&_h2]:m-0 [&_h2]:text-caption [&_h2]:font-book [&_h2]:text-muted-foreground [&>h2]:mb-1.5">
+                {/* The files, as cards side by side: as many as fit, two across on a phone. */}
+                <ul className="start-grid list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-[24px_16px] start-skeleton [&>li]:grid [&>li]:justify-items-center [&>li]:gap-2 [&>li>.skeleton:first-child]:h-auto [&>li>.skeleton:first-child]:aspect-[7/5]">
                   {[88, 64, 104, 72].map((w) => (
                     <li key={w}>
                       <Skeleton width="100%" radius="var(--radius-xl)" />
@@ -383,29 +393,32 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                 </ul>
               </SkeletonWait>
             ) : (
-              <section className="start-section" aria-labelledby={`${id}-all`}>
-                <div className="start-section-head">
+              <section className="start-section mt-6 [&_h2]:m-0 [&_h2]:text-caption [&_h2]:font-book [&_h2]:text-muted-foreground [&>h2]:mb-1.5" aria-labelledby={`${id}-all`}>
+                <div className="start-section-head mb-1.5 flex items-center justify-between gap-3 min-h-7">
                   <h2 id={`${id}-all`}>Files</h2>
-                  {all.length > FILTER_FROM && <input type="search" className="start-filter" placeholder="Filter…" aria-label="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} />}
+                  {all.length > FILTER_FROM && <input type="search" className="start-filter w-[min(220px,50%)] h-7 text-ui" placeholder="Filter…" aria-label="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} />}
                 </div>
-                <ul className="start-grid" aria-label="Files" data-picking={picked.size ? "" : undefined}>
+                <ul className="start-grid list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-[24px_16px]" aria-label="Files" data-picking={picked.size ? "" : undefined}>
                   <li>
-                    <button type="button" className="start-card" disabled={busy} onClick={() => newOne(app)}>
-                      <span className="start-sheet">
-                        <span className="start-page start-new">
+                    <button type="button" className="start-card w-full h-auto block p-0 [border:none] rounded-xl [background:none] [&.start-card]:[button&]:text-foreground [font-family:inherit] [&.start-card]:[button&]:text-[length:inherit] [&.start-card]:[button&]:[font-weight:inherit] [font-style:inherit] leading-[inherit] text-center [outline:none] cursor-pointer disabled:opacity-60 disabled:cursor-default" disabled={busy} onClick={() => newOne(app)}>
+                      <span className="start-sheet relative aspect-[7/5] mb-2 pt-[11%] px-[19%] pb-0 flex overflow-hidden rounded-xl bg-muted [transition:background-color_150ms_ease-out] [.start-item:is(:hover,_:focus-within,_[data-menu])_&]:bg-hover [&.start-sheet]:[.start-item[data-selected]_&]:bg-accent-soft">
+                        {/* New: an empty page with a plus. */}
+                        <span className="start-page [--icon:16px] flex-1 min-w-0 flex flex-col gap-2 pt-3 px-3 pb-0 rounded-[var(--radius-md)_var(--radius-md)_0_0] bg-background text-left [transition:translate_250ms_cubic-bezier(0.22,1,0.36,1)] [button.start-card:hover:not(:disabled)_&]:[translate:0_-2px] [&_.icon-tile]:flex-none [&_.icon-tile]:rounded-[24%] motion-reduce:[transition:none]! start-new items-center justify-center pb-3 text-muted-foreground">
                           <Icon name="add-01" size={20} />
                         </span>
                       </span>
-                      <span className="start-card-name">New file</span>
-                      <span className="start-card-meta">{where === DEVICE ? "On this device" : `In ${hostLabel(where ?? DEVICE)}`}</span>
+                      <span className="start-card-name block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-[20px]">New file</span>
+                      <span className="start-card-meta block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">{where === DEVICE ? "On this device" : `In ${hostLabel(where ?? DEVICE)}`}</span>
                     </button>
                   </li>
                   {shown.map((o) => card(app, o))}
                 </ul>
-                {all.length > 0 && shown.length === 0 && <p className="start-empty">Nothing matches.</p>}
+                {all.length > 0 && shown.length === 0 && <p className="start-empty mt-4 mx-0 mb-0 text-muted-foreground text-ui">Nothing matches.</p>}
                 {chosen.length > 0 && (
-                  <div className="start-bar" role="toolbar" aria-label="Selected files">
-                    <span className="start-bar-count">{chosen.length} selected</span>
+                  // The selection's bar: how many, and what happens to them together. It floats over the foot of the
+                  // page.
+                  <div className="start-bar sticky bottom-4 w-fit mt-6 mx-auto mb-0 flex items-center gap-1 py-1.5 pr-2 pl-4 border border-border rounded-full bg-background text-ui" role="toolbar" aria-label="Selected files">
+                    <span className="start-bar-count mr-2 text-muted-foreground whitespace-nowrap">{chosen.length} selected</span>
                     <Button ghost icon="folder-01" aria-haspopup="menu" onClick={(e) => setMenu(menu && !menu.file ? null : { anchor: e.currentTarget })}>
                       Move
                     </Button>

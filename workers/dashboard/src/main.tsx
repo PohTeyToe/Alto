@@ -23,6 +23,7 @@ import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import "./styles.css";
+import { appMessage } from "./components/looks";
 
 // The dev server's shell says so in the browser's tab.
 if (import.meta.env.DEV) document.title += " dev";
@@ -66,7 +67,7 @@ function start() {
     <StrictMode>
       <ErrorBoundary
         fallback={(error) => (
-          <div className="app-message" role="alert">
+          <div className={appMessage} role="alert">
             <h2>Alto stopped</h2>
             <p>{errorText(error)}</p>
             <button onClick={() => location.reload()}>Reload</button>

@@ -362,7 +362,8 @@ export function AppsSkeleton({ view }: { view: "list" | "grid" }) {
       {widths.map((w, i) => (
         <li key={i} className={appRow}>
           <Skeleton width={36} height={36} radius={10} />
-          <span className={`${appRowText} skeleton-lines`}>
+          {/* A row's error wraps under it. */}
+          <span className={`${appRowText} skeleton-lines gap-2`}>
             <Skeleton width={w} />
             <Skeleton width={w + 80} />
           </span>

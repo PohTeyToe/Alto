@@ -25,6 +25,7 @@ import { signIn } from "../lib/sign-in";
 import { useArmed } from "../components/useArmed";
 import { cleanAppPath } from "../lib/app-url";
 import { BUNDLE_HASH } from "../lib/swbn/integrity";
+import { pageWait, shareOpen } from "../components/looks";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 //
@@ -194,7 +195,7 @@ export function ShareOpen() {
 
   if (signedOut) {
     return (
-      <div className="share-open" role="alert">
+      <div className={shareOpen} role="alert">
         <h2>Sign in to join this file</h2>
         <p>Someone shared it with you through Alto.</p>
         <button type="button" onClick={() => signIn()}>
@@ -205,7 +206,7 @@ export function ShareOpen() {
   }
   if (asking) {
     return (
-      <div className="share-open" role="dialog" aria-labelledby="share-open-ask">
+      <div className={shareOpen} role="dialog" aria-labelledby="share-open-ask">
         <h2 id="share-open-ask">Join this shared file?</h2>
         <p>It opens in {asking.app}, and you get the role its link gives. People on the file will see your name, handle and picture. Only join links from people you know.</p>
         <button type="button" disabled={!armed} onClick={() => asking.answer(true)}>
@@ -219,13 +220,13 @@ export function ShareOpen() {
   }
   if (error) {
     return (
-      <div className="share-open" role="alert">
+      <div className={shareOpen} role="alert">
         <h2>Can't open this link</h2>
         <p>{error}</p>
       </div>
     );
   }
   return (
-    <SkeletonWait label="Opening the link" className="page-wait" />
+    <SkeletonWait label="Opening the link" className={pageWait} />
   );
 }
