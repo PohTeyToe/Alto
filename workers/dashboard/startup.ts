@@ -25,6 +25,8 @@ export const BACKGROUND_KEY = "alto:background";
 // Check React only on reload or if the entry never ran. This also reaches installations still controlled by an
 // older service worker. The browser can also reload from memory without asking the worker for React.
 // Evict only damaged copies. The worker caches the integrity-checked replacement, even from the HTTP cache offline.
+// Last, a stand-in for React DevTools' hook where it isn't there: react-dom reads the hook once, as it loads, and calls
+// it on every commit, which the shell's slow-spot reports read (src/lib/react-commits.ts).
 export const STARTUP = `try {
   for (const s of [localStorage, sessionStorage]) {
     const old = [];
@@ -91,4 +93,8 @@ if (navigator.serviceWorker?.controller) addEventListener("load", async () => {
   if (window.altoStarted) return;
   if (repaired) location.reload();
   else document.getElementById("root").textContent = "Couldn't start Alto. Reconnect and reload.";
-}, { once: true });`;
+}, { once: true });
+if (!window.__REACT_DEVTOOLS_GLOBAL_HOOK__) {
+  let renderers = 0;
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { supportsFiber: true, inject: () => ++renderers, onCommitFiberRoot() {}, onCommitFiberUnmount() {} };
+}`;

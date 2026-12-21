@@ -12,12 +12,13 @@
  * A long frame after a tap or a key also names the element pressed (`target`, as INP's), and every long frame says how
  * its time split (`split`: its tasks before rendering, the rendering's animation-frame and observer callbacks, the
  * browser's style, layout and paint, and of all that the scripts' time) and how many frames (iframes) the page held
- * (`frames`).
+ * (`frames`). Where `work` is given (the shell's: dashboard src/lib/react-commits.ts), a long frame and INP also say
+ * what React committed in them (`react`: the components updates started at and why, and the ones rendered most).
  *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
  * (error-filing.ts).
  */
-export function watchSlowSpots(emit: (report: Record<string, unknown>) => void): void {
+export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, work?: (start: number, end: number) => unknown): void {
   // A frame past this is a clock that ran on while the machine slept or the page was away unseen, not a frame drawn.
   const MAX_FRAME_MS = 30_000;
   const urlShape = (u: string) => (/^(data|blob):/i.test(u) ? `${u.split(":", 1)[0]}:` : u.split(/[?#]/, 1)[0]);
@@ -39,7 +40,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
   const actOf = (start: number) => (isAct(start) ? lastAct!.type : start - started < 5000 ? "load" : "idle");
   type Phases = { inputMs: number; handlersMs: number; paintMs: number };
   type Split = { tasksMs: number; callbacksMs: number; layoutMs: number; scriptsMs: number };
-  type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; scripts?: unknown[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; times?: string[]; device?: string; at: string };
+  type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; scripts?: unknown[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[]; device?: string; at: string };
   const groups = new Map<string, Group>();
   let flushAt = 0;
   let hour = { start: Date.now(), sent: 0 };
@@ -103,7 +104,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
     ]
       .filter(Boolean)
       .join(" ");
-  const addPerf = (source: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; times?: string[] } = {}, start?: number) => {
+  const addPerf = (source: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[] } = {}, start?: number) => {
     if (!(ms >= 50)) return;
     const extra = { ...more, device: start === undefined ? deviceOf() : deviceOf(start, start + ms) };
     const route = location.pathname;
@@ -154,7 +155,8 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
       const layout = e.styleAndLayoutStart > 0 ? e.styleAndLayoutStart : end;
       const split = { tasksMs: Math.round(render - e.startTime), callbacksMs: Math.round(Math.max(0, layout - render)), layoutMs: Math.round(end - layout), scriptsMs: Math.round(ran.reduce((n, x) => n + (x.duration || 0), 0)) };
       const frames = document.getElementsByTagName("iframe").length;
-      addPerf("loaf", e.duration, actOf(from), { ...(target && { target }), ...(scripts.length && { scripts }), ...(e.blockingDuration && { blockingMs: Math.round(e.blockingDuration) }), split, frames }, e.startTime);
+      const react = work?.(e.startTime, end);
+      addPerf("loaf", e.duration, actOf(from), { ...(target && { target }), ...(scripts.length && { scripts }), ...(e.blockingDuration && { blockingMs: Math.round(e.blockingDuration) }), split, frames, ...(react !== undefined && { react }) }, e.startTime);
     });
   } else
     watch("longtask", {}, (e) => document.visibilityState === "visible" && !wasAway(e.startTime, e.startTime + e.duration) && e.duration <= MAX_FRAME_MS && addPerf("longtask", e.duration, actOf(e.startTime), {}, e.startTime));
@@ -167,7 +169,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
   watch("largest-contentful-paint", {}, (e) => void (!lcpDone && e.startTime < firstHidden && (lcp = { ms: e.startTime, target: shape(e.element) })));
   // An interaction is several events (pointerdown, pointerup, click) with one id: its longest event names it and is its
   // time. The events that ran before the same paint (a pointerup's frame also runs the click) say how that time split.
-  type Input = { ms: number; target?: string; start: number; handlersFrom: number; handlersTo: number };
+  type Input = { ms: number; target?: string; start: number; handlersFrom: number; handlersTo: number; react?: unknown };
   type Ran = { end: number; from: number; to: number };
   const inputs = new Map<number, Input & { ran: Ran[] }>();
   watch("event", { durationThreshold: 40 }, (e) => {
@@ -175,11 +177,12 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
     lcpDone = true;
     const was = inputs.get(e.interactionId);
     const ran = [...(was?.ran ?? []), { end: e.startTime + e.duration, from: e.processingStart, to: e.processingEnd }].slice(-8);
-    const longest = !was || e.duration > was.ms ? { ms: e.duration, target: `${e.name}${shape(e.target) ? ` ${shape(e.target)}` : ""}`, start: e.startTime } : was;
+    // React's work is read as the entry comes, a moment after its paint: INP is told as the page hides, long after.
+    const longest = !was || e.duration > was.ms ? { ms: e.duration, target: `${e.name}${shape(e.target) ? ` ${shape(e.target)}` : ""}`, start: e.startTime, react: work?.(e.startTime, e.startTime + e.duration) } : was;
     // An event's end is its paint, to 8 ms (the browser rounds durations so).
     const paint = ran.filter((r) => Math.abs(r.end - (longest.start + longest.ms)) <= 8);
     const same = paint.length ? paint : ran.slice(-1);
-    inputs.set(e.interactionId, { ms: longest.ms, target: longest.target, start: longest.start, handlersFrom: Math.min(...same.map((r) => r.from)), handlersTo: Math.max(...same.map((r) => r.to)), ran });
+    inputs.set(e.interactionId, { ms: longest.ms, target: longest.target, start: longest.start, react: longest.react, handlersFrom: Math.min(...same.map((r) => r.from)), handlersTo: Math.max(...same.map((r) => r.to)), ran });
     if (inputs.size > 500) inputs.delete(inputs.keys().next().value!);
   });
   let cls = 0;
@@ -203,7 +206,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
         const handlersMs = Math.round(Math.max(0, inp.handlersTo - inp.handlersFrom));
         const phases = { inputMs, handlersMs, paintMs: Math.max(0, Math.round(inp.ms) - inputMs - handlersMs) };
         const times = [new Date(performance.timeOrigin + inp.start).toISOString()];
-        addPerf("inp", inp.ms, /key|input/.test(inp.target ?? "") ? "typing" : "tap", { ...(inp.target && { target: inp.target }), phases, times }, inp.start);
+        addPerf("inp", inp.ms, /key|input/.test(inp.target ?? "") ? "typing" : "tap", { ...(inp.target && { target: inp.target }), phases, times, ...(inp.react !== undefined && { react: inp.react }) }, inp.start);
       }
       if (cls >= 0.1) addPerf("cls", cls * 1000, "load");
     }

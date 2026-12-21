@@ -11,6 +11,7 @@ import { GUEST_REPORTS, SHELL_APP, errorFiler, urlAppReportId, type ErrorDest, t
 import { perfFiler, type PerfDest, type PerfReport } from "./perf-reports";
 import { watchSlowSpots } from "../../../sandbox/src/slow-spots";
 import { watchPageReports } from "../../../sandbox/src/page-reports";
+import { watchCommits } from "./react-commits";
 import { withKeepalive } from "./keepalive";
 import { isStaleChunk, watchStaleChunks } from "./stale-chunks";
 
@@ -158,8 +159,8 @@ export function watchShellErrors(): void {
   // by the rule an app's page follows too (page-reports.ts).
   watchStaleChunks((message) => fileShellError("chunk", message));
   watchPageReports(fileShellError, isStaleChunk);
-  // The shell's own slow spots, as an app page's are (sandbox/src/slow-spots.ts).
-  watchSlowSpots((report) => perf.file({ app: SHELL_APP, version: shellBuild().slice(0, 12) }, report));
+  // The shell's own slow spots, as an app page's are (sandbox/src/slow-spots.ts), with the React work in each (react-commits.ts).
+  watchSlowSpots((report) => perf.file({ app: SHELL_APP, version: shellBuild().slice(0, 12) }, report), watchCommits());
   const flushAll = () => {
     filer.flushNow();
     perf.flushNow();

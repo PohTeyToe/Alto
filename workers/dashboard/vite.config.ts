@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -26,6 +28,26 @@ const noTrajectoryConverter: Plugin = {
   load: (id) => (id === NO_CONVERTER ? `export const toTree = () => { throw new Error("The shell draws trees it made (AgentTranscript)"); };\nexport const highlight = toTree;\n` : null),
 };
 
+/** A component's declaration in a .tsx file: `function Name(`, `const Name =`, exported or not. */
+const COMPONENT_DECLARATION = /^(?:export\s+)?(?:default\s+)?(?:function\s+|const\s+)([A-Z]\w*[a-z]\w*)\s*[(=]/gm;
+
+/**
+ * The build keeps the shell's components' names (its src/ and the kit's, alto-ui): its slow-spot reports name the
+ * component a React update started at (src/lib/react-commits.ts), and a minified name says nothing. The minifier
+ * leaves those names alone (mangle's `reserved`); every other name is minified as before.
+ */
+const keepComponentNames: Plugin = {
+  name: "alto:component-names",
+  apply: "build",
+  config: () => {
+    const names = new Set<string>();
+    for (const dir of [path.join(import.meta.dirname, "src"), path.join(import.meta.dirname, "../../packages/ui/src")])
+      for (const file of readdirSync(dir, { recursive: true, encoding: "utf8" }))
+        if (file.endsWith(".tsx") && !file.includes("node_modules")) for (const m of readFileSync(path.join(dir, file), "utf8").matchAll(COMPONENT_DECLARATION)) names.add(m[1]!);
+    return { build: { rolldownOptions: { output: { minify: { compress: true, codegen: true, mangle: { reserved: [...names].sort() } } } } } };
+  },
+};
+
 export default defineConfig({
   // index.html, public/ and dist/ are this folder's; run from the repo root (pnpm dev, pnpm dashboard:build).
   root: import.meta.dirname,
@@ -35,6 +57,7 @@ export default defineConfig({
   },
   plugins: [
     noTrajectoryConverter,
+    keepComponentNames,
     react(),
     // Tailwind's utilities for the shell (src/tailwind.css).
     tailwindcss(),
