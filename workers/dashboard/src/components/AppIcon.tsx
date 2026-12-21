@@ -35,7 +35,7 @@ export function AppIcon({
     );
   }
   return (
-    <span className={`icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover${small ? " small [&_img]:w-1/2 [&_img]:h-1/2 [&_img]:object-contain [&_img]:[image-rendering:auto]" : ""}`} aria-hidden>
+    <span className={`icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shrink-0 grid place-items-center overflow-hidden rounded-[22%] relative [&_img]:w-full [&_img]:h-full [&_img]:object-cover${small ? " small [&.small_img]:w-1/2 [&.small_img]:h-1/2 [&.small_img]:object-contain [&.small_img]:[image-rendering:auto]" : ""}`} aria-hidden>
       <img
         src={icon}
         alt=""

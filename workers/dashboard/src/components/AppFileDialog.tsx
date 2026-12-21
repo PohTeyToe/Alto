@@ -30,7 +30,7 @@ export default function AppFileDialog({ onClose, onFile, kind: which = "app" }: 
         }}
       />
       <div className={dialogActions}>
-        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" onClick={() => dialog.current?.close()}>
+        <button type="button" className="ghost" onClick={() => dialog.current?.close()}>
           Cancel
         </button>
       </div>

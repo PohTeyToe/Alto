@@ -330,7 +330,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
       {app === null ? (
         <div className="app-message">
           <p>This app is no longer here.</p>
-          <Link className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent bg-transparent text-muted-foreground font-normal no-underline rounded-full hover:text-foreground hover:bg-hover" to="/" onClick={() => closeTab(id)}>
+          <Link className={ghostButton} to="/" onClick={() => closeTab(id)}>
             Close tab
           </Link>
         </div>
@@ -405,13 +405,13 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                 {chosen.length > 0 && (
                   <div className="start-bar" role="toolbar" aria-label="Selected files">
                     <span className="start-bar-count">{chosen.length} selected</span>
-                    <Button className="ghost [button&]:h-7 [button&]:inline-flex [button&]:items-center [button&]:py-0 [button&]:px-2.5 [button&]:border [button&]:border-transparent [button&]:bg-transparent [button&]:text-muted-foreground [button&]:font-normal no-underline [button&]:rounded-full hover:text-foreground hover:bg-hover [.dialog-actions>&]:bg-muted [.dialog-actions>&]:text-inherit [.dialog-actions>&:hover:not(:disabled)]:bg-muted [.dialog-actions>&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" icon="folder-01" aria-haspopup="menu" onClick={(e) => setMenu(menu && !menu.file ? null : { anchor: e.currentTarget })}>
+                    <Button ghost icon="folder-01" aria-haspopup="menu" onClick={(e) => setMenu(menu && !menu.file ? null : { anchor: e.currentTarget })}>
                       Move
                     </Button>
-                    <Button className="ghost [button&]:h-7 [button&]:inline-flex [button&]:items-center [button&]:py-0 [button&]:px-2.5 [button&]:border [button&]:border-transparent [button&]:bg-transparent [button&]:text-muted-foreground [button&]:font-normal no-underline [button&]:rounded-full hover:text-foreground hover:bg-hover [.dialog-actions>&]:bg-muted [.dialog-actions>&]:text-inherit [.dialog-actions>&:hover:not(:disabled)]:bg-muted [.dialog-actions>&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" icon="delete-02" onClick={() => setDeleting(chosen)}>
+                    <Button ghost icon="delete-02" onClick={() => setDeleting(chosen)}>
                       Delete
                     </Button>
-                    <Button className="ghost [button&]:h-7 [button&]:inline-flex [button&]:items-center [button&]:py-0 [button&]:px-2.5 [button&]:border [button&]:border-transparent [button&]:bg-transparent [button&]:text-muted-foreground [button&]:font-normal no-underline [button&]:rounded-full hover:text-foreground hover:bg-hover [.dialog-actions>&]:bg-muted [.dialog-actions>&]:text-inherit [.dialog-actions>&:hover:not(:disabled)]:bg-muted [.dialog-actions>&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" onClick={() => setPicked(new Set())}>
+                    <Button ghost onClick={() => setPicked(new Set())}>
                       Clear
                     </Button>
                   </div>

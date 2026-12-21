@@ -169,7 +169,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
         )}
         <p className="notice">You can remove it in Settings.</p>
         <div className={dialogActions}>
-          <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" onClick={() => answer(undefined)}>
+          <button type="button" className="ghost" onClick={() => answer(undefined)}>
             Cancel
           </button>
           {prompt.oauth && (
@@ -177,7 +177,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
               Sign in at {signInHost}
             </button>
           )}
-          <button type="submit" className={prompt.oauth ? "ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] [&.danger:hover]:text-danger" : undefined} disabled={!armed || busy || (prompt.oauth && !key.trim())}>
+          <button type="submit" className={prompt.oauth ? "ghost" : undefined} disabled={!armed || busy || (prompt.oauth && !key.trim())}>
             {key.trim() ? "Connect with key" : "Connect"}
           </button>
         </div>
@@ -208,7 +208,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
             : `${provider.title} isn't connected yet. Connect it in Settings, then try again.`}
       </p>
       <div className={dialogActions}>
-        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" onClick={dismissSetupNotice}>
+        <button type="button" className="ghost" onClick={dismissSetupNotice}>
           Not now
         </button>
         <button type="button" autoFocus onClick={open}>
@@ -271,7 +271,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       )}
       <p className="notice">You can change this in Settings.</p>
       <div className={dialogActions}>
-        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" autoFocus onClick={() => answer("denied")}>
+        <button type="button" className="ghost" autoFocus onClick={() => answer("denied")}>
           Don't allow
         </button>
         <button type="button" disabled={!armed || (ai && limit === undefined)} onClick={() => answer("granted")}>
@@ -302,7 +302,7 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
     >
       <p className="notice">{prompt.text}</p>
       <div className={dialogActions}>
-        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" autoFocus onClick={() => answerDeletePrompt(prompt.id, false)}>
+        <button type="button" className="ghost" autoFocus onClick={() => answerDeletePrompt(prompt.id, false)}>
           Cancel
         </button>
         <button type="button" className="danger" disabled={!armed} onClick={() => answerDeletePrompt(prompt.id, true)}>
@@ -364,7 +364,7 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
         </>
       )}
       <div className={dialogActions}>
-        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" autoFocus onClick={() => answer(false)}>
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           {prompt.fork ? "Cancel" : "Don't allow"}
         </button>
         <button type="button" disabled={!armed} data-owner-allow onClick={() => answer(true)}>
@@ -417,7 +417,7 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
       <code className="install-address">{prompt.url.href}</code>
       <p className="notice">Install apps only from publishers you trust. It runs in its own sandbox, apart from your other apps and their data.</p>
       <div className={dialogActions}>
-        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" autoFocus onClick={() => answer(false)}>
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
         </button>
         <button type="button" disabled={!armed} onClick={() => answer(true)}>
@@ -476,7 +476,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
           </button>
         ) : (
           <>
-            <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" autoFocus onClick={() => answer(false)}>
+            <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
               Cancel
             </button>
             <button type="button" disabled={!armed} onClick={() => answer(true)}>
@@ -516,7 +516,7 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
       )}
       <p className="notice">This tab goes to the sign-in page {prompt.appName} uses, and comes back to Alto after.</p>
       <div className={dialogActions}>
-        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" autoFocus onClick={() => answer(false)}>
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
         </button>
         <button type="button" disabled={!armed} onClick={() => answer(true)}>
@@ -557,7 +557,7 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
       </p>
       {prompt.reason !== "unreachable" && <p className="notice">You go to {prompt.host} to sign in, then come back here.</p>}
       <div className={dialogActions}>
-        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" autoFocus onClick={() => answer(false)}>
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
         </button>
         <button type="button" disabled={!armed} onClick={() => answer(true)}>
@@ -593,7 +593,7 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
         next time you open {prompt.appName}.
       </p>
       <div className={dialogActions}>
-        <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]" autoFocus onClick={() => answer(false)}>
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Not now
         </button>
         <button type="button" disabled={!armed} onClick={() => answer(true)}>

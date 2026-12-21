@@ -14,7 +14,7 @@ import { clientMetadata } from "../../client-metadata";
 import { REMOTE_BROKER_PATH } from "./broker-path";
 import { promptQueue } from "./prompt-queue";
 import { dbatSignInUrl, hostFrom, returnFrom, returnNote, stillHere, wordAfterSignIn } from "./connect-wait";
-import { dialogActions } from "../components/Dialog";
+import { dialogActions, dialogSurface } from "../components/Dialog";
 
 /** The broker's frame name (dbat.ts BROKER_NAME). */
 export const BROKER_NAME = "dbat";
@@ -348,10 +348,10 @@ export function AllowSheet() {
     { className: "allow-sheet-backdrop" },
     createElement(
       "div",
-      { className: "dialog [--bg:var(--popover)] [--dialog-gutter:24px] [--dialog-line:var(--line)] w-[min(var(--dialog-width,520px),calc(100vw_-_32px))] max-w-none max-h-[min(720px,var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))] p-[var(--dialog-gutter)] border-0 rounded-xl bg-background shadow-dialog text-ink [font:var(--text-body)_/_var(--leading-body)_var(--font-sans)] wrap-anywhere [overscroll-behavior:contain] backdrop:bg-scrim open:[animation:dialog-in_220ms_cubic-bezier(0.22,1,0.36,1)_backwards] open:backdrop:[animation:dialog-backdrop-in_220ms_ease-out_both] motion-reduce:open:[animation-duration:1ms] motion-reduce:open:backdrop:[animation-duration:1ms] max-xs:[--dialog-gutter:16px] [&_code]:text-caption [&[open]:has(>_.dialog-body)]:flex [&[open]:has(>_.dialog-body)]:flex-col [&[open]:has(>_.dialog-body)]:p-0 [&[open]:has(>_.dialog-body)]:overflow-hidden [&_:is(button,_select,_dd,_code):focus-visible]:[outline:2px_solid_var(--fg)] [&_:is(button,_select,_dd,_code):focus-visible]:outline-offset-2 [:root[data-input='touch']_&_:is(button,_select,_dd,_code):focus-visible]:outline-none allow-sheet", role: "dialog", "aria-label": `Allow ${host}` },
+      { className: `${dialogSurface} allow-sheet`, role: "dialog", "aria-label": `Allow ${host}` },
       createElement("p", { className: "notice" }, `${browserName()} needs your OK for Alto to reach ${host}.`),
       createElement("div", { ref: slot, className: "allow-sheet-slot" }),
-      createElement("div", { className: dialogActions }, createElement("button", { type: "button", className: "ghost [button&]:h-7 [button&]:inline-flex [button&]:items-center [button&]:py-0 [button&]:px-2.5 [button&]:border [button&]:border-transparent [button&]:bg-transparent [button&]:text-muted-foreground [button&]:font-normal [button&]:no-underline [button&]:rounded-full [a&]:h-7 [a&]:inline-flex [a&]:items-center [a&]:py-0 [a&]:px-2.5 [a&]:border [a&]:border-transparent [a&]:bg-transparent [a&]:text-muted-foreground [a&]:font-normal [a&]:no-underline [a&]:rounded-full [button&:hover]:text-foreground [button&:hover]:bg-hover [a&:hover]:text-foreground [a&:hover]:bg-hover [.dialog-actions>button&]:bg-muted [.dialog-actions>button&]:text-inherit [.dialog-actions>button&:hover:not(:disabled)]:bg-muted [.dialog-actions>button&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] [button&.danger:hover]:text-danger", onClick: () => allowNeeded(want.host, false) }, "Not now")),
+      createElement("div", { className: dialogActions }, createElement("button", { type: "button", className: "ghost", onClick: () => allowNeeded(want.host, false) }, "Not now")),
     ),
   );
 }

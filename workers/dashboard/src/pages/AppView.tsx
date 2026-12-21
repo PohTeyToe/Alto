@@ -331,7 +331,7 @@ export function TabPane(props: PaneProps) {
             <h2>This tab stopped</h2>
             <p>{errorText(error)}</p>
             <button onClick={reset}>Open again</button>
-            <Link className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent bg-transparent text-muted-foreground font-normal no-underline rounded-full hover:text-foreground hover:bg-hover" to="/" onClick={() => closeTab(id)}>
+            <Link className={ghostButton} to="/" onClick={() => closeTab(id)}>
               Close tab
             </Link>
           </div>
@@ -662,7 +662,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       {app === null ? (
         <div className="app-message">
           <p>This file is no longer here.</p>
-          <Link className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent bg-transparent text-muted-foreground font-normal no-underline rounded-full hover:text-foreground hover:bg-hover" to="/" onClick={() => closeTab(id)}>
+          <Link className={ghostButton} to="/" onClick={() => closeTab(id)}>
             Close tab
           </Link>
         </div>
@@ -748,7 +748,7 @@ function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) 
       <button disabled={updating} aria-busy={updating} onClick={() => void update()}>
         {updating ? `Updating ${app.name}…` : "Update"}
       </button>
-      <RemoveApp app={app} className="ghost [button&]:h-7 [button&]:inline-flex [button&]:items-center [button&]:py-0 [button&]:px-2.5 [button&]:border [button&]:border-transparent [button&]:bg-transparent [button&]:text-muted-foreground [button&]:font-normal [button&]:no-underline [button&]:rounded-full [a&]:h-7 [a&]:inline-flex [a&]:items-center [a&]:py-0 [a&]:px-2.5 [a&]:border [a&]:border-transparent [a&]:bg-transparent [a&]:text-muted-foreground [a&]:font-normal [a&]:no-underline [a&]:rounded-full [button&:hover]:text-foreground [button&:hover]:bg-hover [a&:hover]:text-foreground [a&:hover]:bg-hover [.dialog-actions>button&]:bg-muted [.dialog-actions>button&]:text-inherit [.dialog-actions>button&:hover:not(:disabled)]:bg-muted [.dialog-actions>button&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] [button&.danger:hover]:text-danger" />
+      <RemoveApp app={app} className={ghostButton} />
     </div>
   );
 }

@@ -1,7 +1,14 @@
 import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactNode, type RefObject } from "react";
 import { focusFrame } from "../lib/frame-focus";
 
-export const dialogActions = "dialog-actions flex flex-wrap justify-end items-center gap-2 mt-5 [&>button:where(:not(.button))]:inline-flex [&>button:where(:not(.button))]:items-center [&>button:where(:not(.button))]:justify-center [&>button:where(:not(.button))]:gap-1.5 [&>button:where(:not(.button))]:min-h-8 [&>button:where(:not(.button))]:h-auto [&>button:where(:not(.button))]:py-1.5 [&>button:where(:not(.button))]:px-4 [&>button:where(:not(.button))]:border-0 [&>button:where(:not(.button))]:rounded-full [&>button:where(:not(.button))]:text-ui [&>button:where(:not(.button))]:leading-ui [&>button:where(:not(.button))]:font-book [&>button:where(:not(.button))]:bg-solid [&>button:where(:not(.button))]:text-background [&>button:where(:not(.button)):hover:not(:disabled)]:bg-foreground [&>button.danger]:bg-danger-soft [&>button.danger]:text-danger [&>button.danger:hover:not(:disabled)]:bg-[color-mix(in_srgb,var(--danger-solid)_10%,transparent)]";
+/**
+ * The shell's modal surface. A layout sets --dialog-width or its own padding. Every dialog opens the same way: it fades
+ * in as it settles from a touch smaller, over a backdrop that fades in.
+ */
+export const dialogSurface = "dialog [--bg:var(--popover)] [--dialog-gutter:24px] [--dialog-line:var(--line)] w-[min(var(--dialog-width,520px),calc(100vw_-_32px))] max-w-none max-h-[min(720px,var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))] p-[var(--dialog-gutter)] border-0 rounded-xl bg-background shadow-dialog text-ink [font:var(--text-body)_/_var(--leading-body)_var(--font-sans)] wrap-anywhere [overscroll-behavior:contain] backdrop:bg-scrim open:[animation:dialog-in_220ms_cubic-bezier(0.22,1,0.36,1)_backwards] open:backdrop:[animation:dialog-backdrop-in_220ms_ease-out_both] motion-reduce:open:[animation-duration:1ms] motion-reduce:open:backdrop:[animation-duration:1ms] max-xs:[--dialog-gutter:16px] [&_code]:text-caption [&[open]:has(>_.dialog-body)]:flex [&[open]:has(>_.dialog-body)]:flex-col [&[open]:has(>_.dialog-body)]:p-0 [&[open]:has(>_.dialog-body)]:overflow-hidden [&_:is(button,_select,_dd,_code):focus-visible]:[outline:2px_solid_var(--fg)] [&_:is(button,_select,_dd,_code):focus-visible]:outline-offset-2 [:root[data-input='touch']_&_:is(button,_select,_dd,_code):focus-visible]:outline-none";
+
+/** A dialog's footer: its native buttons are Button's pill; a ghost one is the quiet pill, a danger one the red. */
+export const dialogActions = "dialog-actions flex flex-wrap justify-end items-center gap-2 mt-5 [&>button:where(:not(.button))]:inline-flex [&>button:where(:not(.button))]:items-center [&>button:where(:not(.button))]:justify-center [&>button:where(:not(.button))]:gap-1.5 [&>button:where(:not(.button))]:min-h-8 [&>button:where(:not(.button))]:h-auto [&>button:where(:not(.button))]:py-1.5 [&>button:where(:not(.button))]:px-4 [&>button:where(:not(.button))]:border-0 [&>button:where(:not(.button))]:rounded-full [&>button:where(:not(.button))]:text-ui [&>button:where(:not(.button))]:leading-ui [&>button:where(:not(.button))]:font-book [&>button:where(:not(.button))]:bg-solid [&>button:where(:not(.button))]:text-background [&>button:where(:not(.button)):hover:not(:disabled)]:bg-foreground [&>button.danger]:bg-danger-soft [&>button.danger]:text-danger [&>button.danger:hover:not(:disabled)]:bg-[color-mix(in_srgb,var(--danger-solid)_10%,transparent)] [&>button.ghost]:bg-muted [&>button.ghost]:text-inherit [&>button.ghost:hover:not(:disabled)]:bg-muted [&>button.ghost:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]";
 
 type DialogProps = Omit<ComponentPropsWithoutRef<"dialog">, "open" | "onClose" | "onClick"> & {
   ref?: RefObject<HTMLDialogElement | null>;
@@ -69,13 +76,10 @@ export function Dialog({
     </>
   );
   return (
-    // The shell's modal surface. Individual layouts set --dialog-width or supply their own padding. Every dialog opens
-    // the same way: it fades in as it settles from a touch smaller, over a backdrop that fades in. An actions prop
-    // pins the footer. Forms with their own submit behavior use .dialog-actions inline.
     <dialog
       {...props}
       ref={dialog}
-      className={`dialog [--bg:var(--popover)] [--dialog-gutter:24px] [--dialog-line:var(--line)] w-[min(var(--dialog-width,520px),calc(100vw_-_32px))] max-w-none max-h-[min(720px,var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))] p-[var(--dialog-gutter)] border-0 rounded-xl bg-background shadow-dialog text-ink [font:var(--text-body)_/_var(--leading-body)_var(--font-sans)] wrap-anywhere [overscroll-behavior:contain] backdrop:bg-scrim open:[animation:dialog-in_220ms_cubic-bezier(0.22,1,0.36,1)_backwards] open:backdrop:[animation:dialog-backdrop-in_220ms_ease-out_both] motion-reduce:open:[animation-duration:1ms] motion-reduce:open:backdrop:[animation-duration:1ms] max-xs:[--dialog-gutter:16px] [&_code]:text-caption [&[open]:has(>_.dialog-body)]:flex [&[open]:has(>_.dialog-body)]:flex-col [&[open]:has(>_.dialog-body)]:p-0 [&[open]:has(>_.dialog-body)]:overflow-hidden [&_:is(button,_select,_dd,_code):focus-visible]:[outline:2px_solid_var(--fg)] [&_:is(button,_select,_dd,_code):focus-visible]:outline-offset-2 [:root[data-input='touch']_&_:is(button,_select,_dd,_code):focus-visible]:outline-none ${className}`.trim()}
+      className={`${dialogSurface} ${className}`.trim()}
       aria-labelledby={heading != null ? titleId : props["aria-labelledby"]}
       aria-describedby={description != null ? descriptionId : props["aria-describedby"]}
       onClose={onClose}

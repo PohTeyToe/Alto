@@ -542,20 +542,20 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
 
       <footer className={`${dialogActions} picker-foot`}>
         {mode === "open" ? (
-          <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] picker-foot-start" onClick={() => setMode("new")}>
+          <button type="button" className="ghost picker-foot-start" onClick={() => setMode("new")}>
             New…
           </button>
         ) : (
           place &&
           keepsFolders(place.host) && (
-            <button type="button" className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] picker-foot-start" disabled={making || busy} onClick={() => setMaking(true)}>
+            <button type="button" className="ghost picker-foot-start" disabled={making || busy} onClick={() => setMaking(true)}>
               New folder
             </button>
           )
         )}
         <button
           type="button"
-          className="ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent font-normal no-underline rounded-full hover:text-foreground hover:bg-hover bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]"
+          className="ghost"
           // Cancel while New folder's row is open drops the row: no folder.
           onPointerDown={() => (closing.current = true)}
           onPointerLeave={() => (closing.current = false)}

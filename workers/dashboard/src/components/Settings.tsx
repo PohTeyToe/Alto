@@ -299,7 +299,7 @@ function NotificationsSection() {
               This device <span className="settings-hint">{state ? DEVICE_PUSH_TEXT[state] : "Checking…"}</span>
             </span>
             {(state === "off" || state === "on") && (
-              <button type="button" className={state === "on" ? "ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent bg-transparent text-muted-foreground font-normal no-underline rounded-full hover:text-foreground hover:bg-hover [.dialog-actions>&]:bg-muted [.dialog-actions>&]:text-inherit [.dialog-actions>&:hover:not(:disabled)]:bg-muted [.dialog-actions>&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] [&.danger:hover]:text-danger" : undefined} disabled={busy} onClick={() => act(state === "on" ? turnOffPush : turnOnPush)}>
+              <button type="button" className={state === "on" ? `${ghostButton} danger` : undefined} disabled={busy} onClick={() => act(state === "on" ? turnOffPush : turnOnPush)}>
                 {state === "on" ? "Turn off" : "Turn on"}
               </button>
             )}
