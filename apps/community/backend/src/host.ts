@@ -87,11 +87,30 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS channels (id TEXT PRIMARY KEY, name TEXT NOT NULL, topic TEXT NOT NULL, category TEXT, pos INTEGER NOT NULL, admins_only INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`);
     // n orders the messages: a stream reads its newest by it, and a read marker is the n of the newest one read.
     sql(`CREATE TABLE IF NOT EXISTS messages (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, channel TEXT NOT NULL, author_kind TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, edited_at INTEGER, reply_to TEXT, deleted INTEGER NOT NULL DEFAULT 0)`);
-    sql(`CREATE INDEX IF NOT EXISTS messages_stream ON messages (channel, n)`);
-    sql(`CREATE INDEX IF NOT EXISTS messages_reply ON messages (reply_to)`);
     sql(`CREATE TABLE IF NOT EXISTS pins (channel TEXT NOT NULL, message TEXT NOT NULL, by_ TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (channel, message))`);
     sql(`CREATE TABLE IF NOT EXISTS reads (user TEXT NOT NULL, stream TEXT NOT NULL, last_id TEXT NOT NULL, last_n INTEGER NOT NULL, PRIMARY KEY (user, stream))`);
     sql(`CREATE TABLE IF NOT EXISTS members (user TEXT PRIMARY KEY, admin INTEGER NOT NULL DEFAULT 0, joined_at INTEGER NOT NULL)`);
+    this.#from001();
+    sql(`CREATE INDEX IF NOT EXISTS messages_stream ON messages (channel, n)`);
+    sql(`CREATE INDEX IF NOT EXISTS messages_reply ON messages (reply_to)`);
+  }
+
+  /**
+   * A file Community 0.0.1 made: it had tables and columns for parts not built (its channels' `kind` NOT NULL with no
+   * default, which a new channel's insert here leaves out), and #help as a forum. They go, so this code's writes fit
+   * it; each step checks first, so an open cut off part way finishes at the next.
+   */
+  #from001(): void {
+    const sql = this.#sql;
+    const has = (table: string, column: string) => sql(`PRAGMA table_info(${table})`).some((c) => c.name === column);
+    for (const table of ["threads", "reactions", "agents"]) sql(`DROP TABLE IF EXISTS ${table}`);
+    // Its stream index named the thread column, which can't go while an index names it. The constructor makes it again.
+    if (has("messages", "thread")) sql(`DROP INDEX IF EXISTS messages_stream`);
+    const gone: [string, string[]][] = [["channels", ["kind", "slow_s", "tags_json"]], ["messages", ["thread", "mentions_json", "attachments_json"]], ["reads", ["mentions"]], ["members", ["kicked_at"]]];
+    for (const [table, columns] of gone) for (const column of columns) if (has(table, column)) sql(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+    // #help's topic and the pinned welcome, as 0.0.1 seeded them (a forum's words), say what it is now; changed ones stay.
+    sql(`UPDATE channels SET topic = ? WHERE id = ? AND topic = ?`, SEED.help.topic, SEED.help.id, "Ask a question: one post for each.");
+    sql(`UPDATE messages SET text = ? WHERE id = 'welcome' AND text = ?`, WELCOME, WELCOME.replace("ask, and reply to answer one.", "one post for each, and the answers under it."));
   }
 
   seeded(): boolean {
