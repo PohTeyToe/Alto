@@ -562,8 +562,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return this.ctx.exports.SignInRenewals.getByName("host").handoffLook(id);
   }
 
-  handoffContinue(id: string, safari: string): Promise<boolean> {
-    return this.ctx.exports.SignInRenewals.getByName("host").handoffContinue(id, safari);
+  handoffContinue(id: string, safari: string, had: string | null): Promise<"bound" | "again" | null> {
+    return this.ctx.exports.SignInRenewals.getByName("host").handoffContinue(id, safari, had);
   }
 
   handoffKeep(id: string, safari: string, result: string, code: string): Promise<string | null> {

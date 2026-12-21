@@ -58,7 +58,7 @@ interface Env {
     /** Installed apps' sign-in hand-offs (handoff.ts, workers/cloud/renewals.ts). */
     handoffBegin(id: string, value: string, key: string): Promise<boolean>;
     handoffLook(id: string): Promise<{ value: string; done: boolean } | null>;
-    handoffContinue(id: string, safari: string): Promise<boolean>;
+    handoffContinue(id: string, safari: string, had: string | null): Promise<"bound" | "again" | null>;
     handoffKeep(id: string, safari: string, result: string, code: string): Promise<string | null>;
     handoffRedeem(id: string, key: string, code: string): Promise<{ result: string } | { left: number } | null>;
     /** An app's builds uploaded to the App Store, newest first (workers/dashboard/store-uploads.ts). */
@@ -1166,7 +1166,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
           store: {
             begin: (id, v, key) => cloud.handoffBegin(id, v, key),
             look: (id) => cloud.handoffLook(id),
-            continue: (id, safari) => cloud.handoffContinue(id, safari),
+            continue: (id, safari, had) => cloud.handoffContinue(id, safari, had),
             keep: (id, safari, r, code) => cloud.handoffKeep(id, safari, r, code),
             redeem: (id, key, code) => cloud.handoffRedeem(id, key, code),
           },

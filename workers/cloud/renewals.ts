@@ -68,11 +68,23 @@ export class SignInRenewals extends DurableObject {
     return row ? { value: String(row.value), done: row.result !== null } : null;
   }
 
-  /** The browser's Continue, once per hand-off: binds it to the hash of the secret in that browser's cookie (`safari`). false: gone, or continued already. */
-  handoffContinue(id: string, safari: string): boolean {
-    const cursor = this.ctx.storage.sql.exec(`UPDATE app_sign_in_handoffs SET safari = ? WHERE id = ? AND safari IS NULL AND result IS NULL AND at > ?`, safari, id, Date.now() - HANDOFF_KEEP_MS);
-    cursor.toArray();
-    return cursor.rowsWritten > 0;
+  /**
+   * The browser's Continue: the first binds the hand-off to the hash of the secret in that browser's cookie (`safari`);
+   * "again" when `had` (the hash from the cookie it already holds) is that one, so the same browser can go on to accounts
+   * again; null when it's gone, has the answer, or another browser holds it, which ends it (so the app's next sign-in
+   * starts a new one).
+   */
+  handoffContinue(id: string, safari: string, had: string | null): "bound" | "again" | null {
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec(`SELECT safari, result FROM app_sign_in_handoffs WHERE id = ? AND at > ?`, id, Date.now() - HANDOFF_KEEP_MS).toArray()[0];
+    if (!row || row.result !== null) return null;
+    if (row.safari === null) {
+      sql.exec(`UPDATE app_sign_in_handoffs SET safari = ? WHERE id = ?`, safari, id);
+      return "bound";
+    }
+    if (had && String(row.safari) === had) return "again";
+    sql.exec(`DELETE FROM app_sign_in_handoffs WHERE id = ?`, id);
+    return null;
   }
 
   /**

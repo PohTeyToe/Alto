@@ -24,6 +24,10 @@
 //    it comes back, so the code's page may be gone: a page of the shell or the landing page that finds a hand-off
 //    pending (its marker cookie: src/lib/sign-in.ts resumeHandoff) goes back to it.
 //
+// Each step is repeatable by the browser that took it: the app's page comes back to its hand-off, and the Safari that
+// continued one can continue it again (back out of accounts, a second tap). Another browser's Continue on a hand-off
+// already continued ends it, so the app's next Sign in starts a new one.
+//
 // Every cookie that unlocks something stored carries a secret of its own, never the hand-off's name alone: the name is
 // in the link anyone can be sent, and its starter knows the sign-in's state. (Safari's cookie once was the name, so the
 // starter could ask /api/auth/callback for the code Safari had just shown: review 2614.) No route shows the starter the
@@ -58,8 +62,11 @@ export type HandoffStore = {
   /** false when the name is taken. */
   begin(id: string, value: string, key: string): Promise<boolean>;
   look(id: string): Promise<{ value: string; done: boolean } | null>;
-  /** Binds the hand-off to the browser that continued it (`safari`, the hash of its cookie's secret), once: false when gone or taken. */
-  continue(id: string, safari: string): Promise<boolean>;
+  /**
+   * Binds the hand-off to the browser that continues it first (`safari`, the hash of its cookie's secret): "again" for
+   * that browser (`had`, the hash from the cookie it holds); null when gone, answered, or another browser's, which ends it.
+   */
+  continue(id: string, safari: string, had: string | null): Promise<"bound" | "again" | null>;
   /** Keeps that browser's answer with `code`, once: the code kept, for that browser's `safari` only; null for anyone else. */
   keep(id: string, safari: string, result: string, code: string): Promise<string | null>;
   /** The answer for the app holding `key` with the right code, once; a wrong code counts; null when there is none for it. */
@@ -270,18 +277,18 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
       return ended();
     }
     const secret = base64url(random(32));
-    let bound: boolean;
+    const held = await secretOf(request, "ok");
+    let bound: "bound" | "again" | null;
     try {
-      bound = await deps.store.continue(id, await sha256(secret));
+      bound = await deps.store.continue(id, await sha256(secret), held?.id === id ? held.key : null);
     } catch {
-      bound = false; // A cloud a deploy behind: no continuing.
+      bound = null; // A cloud a deploy behind: no continuing.
     }
-    if (!bound) {
-      await log("continue-taken", id);
-      return ended();
-    }
-    await log("continue", id);
-    return noStore(new Response(null, { status: 303, headers: { Location: h.authorize } }), setCookie(request, "ok", `${id}.${secret}`, COOKIE_SECONDS));
+    await log(bound ? `continue${bound === "again" ? "-again" : ""}` : "continue-taken", id);
+    if (!bound) return ended();
+    const to = new Response(null, { status: 303, headers: { Location: h.authorize } });
+    // The same Safari again (back from accounts, a second tap): on to accounts with the cookie it has.
+    return bound === "again" ? noStore(to) : noStore(to, setCookie(request, "ok", `${id}.${secret}`, COOKIE_SECONDS));
   }
 
   if (url.pathname === CALLBACK && method === "GET") {
