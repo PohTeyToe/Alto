@@ -1,7 +1,8 @@
 # Code
 
-`apps/code` (did:web:appos.assistant-ui.workers.dev:apps:code, DID
-document `workers/dashboard/public/apps/code/did.json`) is Code-OSS, the MIT core of VS Code,
+`apps/code` (did:web:alto-os.com:apps:code, moved from
+did:web:appos.assistant-ui.workers.dev:apps:code: both DID documents come from
+`workers/dashboard/public/apps/code/did.json`, `workers/dashboard/app-moves.ts`) is Code-OSS, the MIT core of VS Code,
 built from source: Microsoft's own web build is licensed for development
 devices only. `node apps/code/workbench/build.ts`
 clones the pinned tag (1.148.0, pinned there) into
@@ -132,7 +133,8 @@ At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 `workers/dashboard/src/lib/swbn/parts.ts`) and opens read by Range: the image is
 downloaded whole the first time the guest reads it, then kept on the device. Build the
 workbench (`node apps/code/workbench/build.ts`) and the image (`node apps/code/linux/image.ts apps/code/linux.json`)
-first; both are gitignored, and the publish packs what is there. A site's
+first; both are gitignored, and the publish packs what is there. Alto's release job on the Mac mini builds
+each before it publishes, again only when its source changed. A site's
 embed (`@alto-os/host`), the local dev relay (`alto push`) and `alto dev` take the
 bundle whole.
 

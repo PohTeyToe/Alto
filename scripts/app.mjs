@@ -5,7 +5,7 @@
 // pnpm app publish --changed      a release of every app whose build differs from the App Store's newest (--if-changed),
 //                                 one after another; an app the Store has no build of is left.
 //                                 Exits 1 when any failed, after trying the rest. --check only lists them; --skip <a,b>
-//                                 leaves those apps out (Code, where its workbench isn't built: apps/code/README.md).
+//                                 leaves those apps out (Code, where its workbench and Linux image aren't built: apps/code/README.md).
 //
 // pnpm app:new makes an app and pnpm app:stub opens its pages as an agent; they are their own scripts.
 import { spawnSync } from "node:child_process";
