@@ -16,7 +16,7 @@ the older look, and an app's build makes no utilities. Its modules without one (
 `clipboard`, `ago`) are fine.
 
 Alto's shell (`workers/dashboard`) is the one place styled with Tailwind: utilities in its class names over a theme of
-its tokens, looks it shares as constants in `src/components/looks.ts`, and no stylesheet of its own besides
+its tokens, looks it shares as constants in `src/components/looks.ts` (a look used twice moves there), and no stylesheet of its own besides
 `src/tailwind.css`. `workers/dashboard/DESIGN.md` says how. It still draws the kit's look, and uses the kit's components
 and motion where it has them.
 

@@ -21,12 +21,9 @@ import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { HelpGoo, TipsBar } from "./Help";
 import { useIsMobile } from "./Panels";
 import { Icon } from "./Icon";
-import { barWords, floatBar, headerMenu } from "./looks";
+import { barButton, barWords, floatBar, headerMenu } from "./looks";
 
 
-
-/** A word button in a header bar, as Create is (NewApp.tsx); a phone's has the picture alone. */
-const guestButton = "bar-button flex items-center gap-1.5 h-7 py-0 pr-3 pl-2 border-none rounded-full bg-transparent text-foreground no-underline [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui [transition:background-color_80ms_ease-out] [&_svg]:flex-none [&_svg]:text-(color:--bar-icon) hover:bg-(color:--bar-hover) active:bg-(color:--bar-press) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center max-desk:w-7 max-desk:p-0";
 
 /**
  * Signed out, first a bar with What is Alto? (the landing page) and Sign in. Search, on Home the View menu and, while Home's tips are on, their lit bulb (components/Help.tsx TipsBar), then the person (the first signed-in account's face or letters and its name, or
@@ -54,11 +51,11 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
       {cloud.status === "signed-out" && (
         // Signed out: what Alto is (the landing page, /explore) and Sign in, out in the header rather than in the menu.
         <div className={floatBar}>
-          <a className={guestButton} href="/explore" aria-label={`What is ${PRODUCT_NAME}?`}>
+          <a className={barButton} href="/explore" aria-label={`What is ${PRODUCT_NAME}?`}>
             <Icon name="information-circle" size={16} />
             <span className={barWords}>What is {PRODUCT_NAME}?</span>
           </a>
-          <button type="button" className={guestButton} aria-label="Sign in" onClick={() => void signIn()}>
+          <button type="button" className={barButton} aria-label="Sign in" onClick={() => void signIn()}>
             <Icon name="login-01" size={16} />
             <span className={barWords}>Sign in</span>
           </button>

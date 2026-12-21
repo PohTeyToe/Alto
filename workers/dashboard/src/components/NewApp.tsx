@@ -8,7 +8,7 @@ import { signIn } from "../lib/sign-in";
 import { useAppFilePicker } from "./DropToInstall";
 import { Icon, type IconName } from "./Icon";
 import { useForkFlow } from "./ForkFlow";
-import { barWords, floatBar } from "./looks";
+import { barButton, barWords, floatBar } from "./looks";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
 const StartDialog = lazy(() => import("./StartDialog"));
@@ -95,7 +95,7 @@ export function NewAppMenu() {
       {/* The first bar at the header's end: Create. */}
       <div className={`${floatBar} float-end ml-auto`}>
         {/* Create: a plus and the word. */}
-        <button type="button" className="bar-button flex items-center gap-1.5 h-7 py-0 pr-3 pl-2 border-none rounded-full bg-transparent text-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui [transition:background-color_80ms_ease-out] [&_svg]:flex-none [&_svg]:text-(color:--bar-icon) [&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) [&&.bar-button]:active:bg-(color:--bar-press) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center max-desk:w-7 max-desk:p-0" aria-label="Create" aria-haspopup="dialog" onClick={start}>
+        <button type="button" className={barButton} aria-label="Create" aria-haspopup="dialog" onClick={start}>
           <Icon name="add-01" size={16} />
           <span className={barWords}>Create</span>
         </button>
