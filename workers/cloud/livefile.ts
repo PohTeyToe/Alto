@@ -12,10 +12,9 @@
 //   GET  /api/cloud/files/<id>/connect  WebSocket; the key in the subprotocol alto.file-key.<key>
 //   PUT  /api/cloud/files/<id>          { data, baseRev? } → { rev }; the key in x-alto-file-key.
 //                                       With baseRev, 409 { rev, data } unless it is the current rev.
-//   DELETE /api/cloud/files/<id>        deletes it; the key in x-alto-file-key (whoever has
-//                                       the link may edit, so may delete)
 //
-// Files nobody opened for GC_DAYS are deleted by their own alarm.
+// There is no DELETE: the link is shared, and a link holder could wipe the board for everyone with nothing to restore
+// it from. Files nobody opened for GC_DAYS are deleted by their own alarm.
 import { DurableObject } from "cloudflare:workers";
 import { loggedAlarm } from "./alarm-error";
 import { readJson, readRequestCapped } from "./bodies";
@@ -98,18 +97,6 @@ export class LiveFile extends DurableObject {
     const upgrade = request.headers.get("upgrade")?.toLowerCase() === "websocket";
     const meta = await this.#check(upgrade ? keyFromProtocols(request.headers.get("sec-websocket-protocol"), FILE_KEY_PROTOCOL) : request.headers.get(FILE_KEY_HEADER));
     if (meta instanceof Response) return meta;
-    if (request.method === "DELETE") {
-      for (const ws of this.ctx.getWebSockets()) {
-        try {
-          ws.close(4000, "gone");
-        } catch {
-          // Already closing.
-        }
-      }
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
-      return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
-    }
     if (request.method === "PUT") return this.#put(meta, request);
     const at = (meta.at ??= Date.now());
     await this.#opened(meta);
@@ -239,7 +226,7 @@ export async function liveFileRoute(request: Request, path: string, exports: any
   }
   const m = FILE_ROUTE.exec(path);
   if (!m) return undefined;
-  if (request.method !== "GET" && !(["DELETE", "PUT"].includes(request.method) && !m[2])) return fail("method", "Not allowed.", 405);
+  if (request.method !== "GET" && !(request.method === "PUT" && !m[2])) return fail("method", "Not allowed.", 405);
   const file = exports.LiveFile.getByName(m[1]);
   const headers = new Headers();
   if (m[2]) {
