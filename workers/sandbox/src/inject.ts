@@ -172,8 +172,11 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     true,
   );
   window.addEventListener("unhandledrejection", (e) => send("error", ["Unhandled rejection:", e.reason]));
-  // The reports, by the rule the shell's own follow too (page-reports.ts).
-  pageReports(report);
+  // The reports, by the rule the shell's own follow too (page-reports.ts), but an app's console.warn: its own log
+  // panel's line (above), never a case (a dev tool's warning in an app, ER-3799, is the app's business).
+  pageReports((code, message) => {
+    if (code !== "console-warn") report(code, message);
+  });
   // An app this page embeds (@alto-os/host's embedApp, <AltoApp>) that failed to load: its boot page, on an app origin
   // beside this one, says alto:error to this page. Filed as "embed-load-failed" with the boot page's own code (a fixed
   // word: "wrong-origin", "not-yours"...), never its message, which names URLs; each failure counts, 50 at most a page.

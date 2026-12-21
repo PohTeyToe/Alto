@@ -4,7 +4,7 @@
  * load is handed to `report` as a code ("uncaught", "rejection", "console-error", "console-warn", "csp", "resource")
  * and a message. Only what an error is, never what people wrote: a console line is its first argument's text and the
  * other arguments' types, a URL is without its query (a data: or blob: URL by its scheme). Another site's script's
- * errors and a browser extension's are noise: not reported. `skip` leaves out what the page files its own way (the
+ * errors, a browser extension's, and another site's fonts and pictures the CSP keeps out are noise: not reported. `skip` leaves out what the page files its own way (the
  * shell's stale chunks). Console lines are still printed.
  *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
@@ -55,6 +55,10 @@ export function watchPageReports(report: (code: string, message: string) => void
   window.addEventListener("securitypolicyviolation", (e) => {
     const blocked = e.blockedURI || "inline";
     if (/-extension/i.test(blocked) || /-extension/i.test(e.sourceFile || "")) return;
+    // A font or picture from another site that the page's CSP keeps out: what an extension or injected CSS asked for
+    // (a shopping extension's fonts, ER-3700), not a script of ours.
+    const directive = e.effectiveDirective || e.violatedDirective || "";
+    if (/^(font|img)-src/.test(directive) && foreign(blocked)) return;
     report("csp", `${e.disposition === "report" ? "would block" : "blocked"} ${e.effectiveDirective || e.violatedDirective}: ${urlShape(blocked)}`);
   });
   let inside = false;
