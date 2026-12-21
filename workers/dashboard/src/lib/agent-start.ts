@@ -12,7 +12,8 @@
 //           alone: the app learns only the one they pick (with an id, that one is picked first). Cancel answers null.
 //   list    the person's live sessions with the file open, each with its agent's state on its host.
 //   detach  the file closed in that session, nothing else (a session without it open: nothing to do).
-//   end     only a session started from this file (startedBy), which Alto then deletes.
+//   end     only a session started from this file (startedBy), which Alto then deletes: "no-session" for one that
+//           isn't among list's (it ended, or isn't the person's), "forbidden" for one of list's it didn't start.
 //   watch   list's sessions as they change: the frame hears `alto:agents` with them all each time they differ, while it
 //           watches (watchAgents): as a host says a session's state changed (agent-sessions.ts onSessionsChanged).
 //   show    one of list's sessions, on its page in Agents (OPEN_AGENT_SESSION), from the person's click in the app.
@@ -236,7 +237,10 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
     // The session a call names (`session`; the message's `id` names the request).
     if (msg.type === "alto:agents-end") {
       const id = typeof msg.session === "string" ? msg.session : "";
-      if (!(await sessionsOf(file)).find((s) => s.id === id)?.startedHere) throw new CloudError("forbidden", `${shownName(app.name)} can end only the sessions it started from this file.`);
+      // Not one of the person's sessions with this file (ended, or never theirs): no-session; theirs, not started here: forbidden.
+      const session = (await sessionsOf(file)).find((s) => s.id === id);
+      if (!session) throw new CloudError("no-session", "No such session with this file open, or it ended.");
+      if (!session.startedHere) throw new CloudError("forbidden", `${shownName(app.name)} can end only the sessions it started from this file.`);
       await endSession(undefined, id);
       return {};
     }

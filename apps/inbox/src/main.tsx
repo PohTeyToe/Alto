@@ -23,9 +23,9 @@ import { useStatewire, type Statewire } from "statewire";
 import { MAX_CHARS, titleFrom, type Message, type State, type Thread, type ThreadSession } from "../backend/src/inbox";
 import type { Commands } from "../backend/src/host";
 
-/** A session that already ended (or was never Inbox's to end) is gone as far as its thread goes: anything else throws. */
+/** A session that already ended is gone as far as its thread goes ("forbidden" is one that isn't ours): anything else throws. */
 const endedAlready = (e: unknown) => {
-  if (!(e instanceof CloudError && (e.code === "no-session" || e.code === "forbidden"))) throw e;
+  if (!(e instanceof CloudError && e.code === "no-session")) throw e;
 };
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
@@ -189,11 +189,18 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
     }
   }
 
-  /** Deletes a thread; the session it started ends with it, and Alto deletes that. */
+  /**
+   * Whether `t`'s session is the viewer's own and Inbox started it, so they may end it: one of their sessions with this
+   * file (alto.agents lists only theirs) that it started. Another editor's stays theirs to end.
+   */
+  const mayEnd = (t?: Thread) => !!t?.session && sessions.get(t.session.id)?.startedHere === true;
+
+  /** Deletes a thread; the session it started ends with it (the viewer's own: mayEnd), and Alto deletes that. */
   async function remove(t: Thread) {
-    if (t.session?.owned) {
+    const s = t.session;
+    if (s && mayEnd(t)) {
       try {
-        await alto.agents.end(t.session.id).catch(endedAlready);
+        await alto.agents.end(s.id).catch(endedAlready);
       } catch (e) {
         return problem(e);
       }
@@ -312,7 +319,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
               <span>Inbox</span>
             </span>
           ),
-          main: <Bar thread={thread} canEdit={canEdit} state={thread?.session ? sessions.get(thread.session.id)?.state : undefined} onAdd={newThread} onDelete={setDeleting} onEnd={setEnding} onDetach={(t) => void detach(t)} onShow={(t) => t.session && void run(alto.agents.show(t.session.id))} onArchive={(t) => void archive(t)} onUnarchive={(t) => void run(send.unarchive(t.id))} />,
+          main: <Bar thread={thread} canEdit={canEdit} mayEnd={mayEnd(thread)} state={thread?.session ? sessions.get(thread.session.id)?.state : undefined} onAdd={newThread} onDelete={setDeleting} onEnd={setEnding} onDetach={(t) => void detach(t)} onShow={(t) => t.session && void run(alto.agents.show(t.session.id))} onArchive={(t) => void archive(t)} onUnarchive={(t) => void run(send.unarchive(t.id))} />,
         }}
         left={sidebar}
       >
@@ -332,7 +339,7 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
         )}
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title="Delete this thread?" action="Delete" onAction={() => remove(deleting!)}>
-        {deleting?.session?.owned ? "Its messages are gone for good, and its session ends too." : "Its messages are gone for good."}
+        {mayEnd(deleting) ? "Its messages are gone for good, and its session ends too." : "Its messages are gone for good."}
       </Confirm>
       <Confirm open={!!archiving} onOpenChange={(open) => !open && setArchiving(undefined)} title="The agent is working" action="Stop and archive" onAction={() => archive(archiving!, true)}>
         Archiving now stops it mid-turn and ends its session. The thread moves to Archived.
@@ -435,7 +442,7 @@ function ThreadList({ groups, archived, open, sessions, canEdit, onOpen, onArchi
 }
 
 /** The main panel's header: New thread and the open thread's name with its menu; its session on the right. */
-function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach, onShow, onArchive, onUnarchive }: {
+function Bar({ thread, canEdit, mayEnd, state, onAdd, onDelete, onEnd, onDetach, onShow, onArchive, onUnarchive }: {
   thread?: Thread;
   canEdit: boolean;
   state?: AgentSession["state"];
@@ -444,6 +451,8 @@ function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach, onShow,
   onEnd: (t: Thread) => void;
   onDetach: (t: Thread) => void;
   onShow: (t: Thread) => void;
+  /** The thread's session is the viewer's own, started by Inbox: End session is theirs. */
+  mayEnd: boolean;
   onArchive: (t: Thread) => void;
   onUnarchive: (t: Thread) => void;
 }) {
@@ -509,7 +518,7 @@ function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach, onShow,
                 <Item icon={Unlink01Icon} onSelect={() => onDetach(thread)}>
                   Detach
                 </Item>
-                {thread.session.owned && (
+                {mayEnd && (
                   <Item icon={StopCircleIcon} danger onSelect={() => onEnd(thread)}>
                     End session
                   </Item>

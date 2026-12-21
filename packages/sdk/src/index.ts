@@ -1870,7 +1870,8 @@ const agents = {
   },
   /**
    * Ends a session this app started from this file, and Alto deletes it (its agent stops, and its log goes). Rejects
-   * with CloudError "forbidden" for any other session.
+   * with CloudError "no-session" for one that isn't among list()'s (it ended, or isn't the person's), and "forbidden"
+   * for one of list()'s this app didn't start.
    */
   async end(id: string): Promise<void> {
     // Not `id`: that names the request its reply answers.
