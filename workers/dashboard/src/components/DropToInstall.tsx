@@ -152,7 +152,7 @@ export function DropToInstall() {
         </div>
       )}
       {message && (
-        <div className={`toast${message.error ? errorLine : ""}`} role="status">
+        <div className={`toast${message.error ? ` ${errorLine}` : ""}`} role="status">
           {message.text}
         </div>
       )}
