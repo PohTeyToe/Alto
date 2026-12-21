@@ -23,6 +23,13 @@ const DITHER = `
   `;
 const FRAGMENT = meshGradientFragmentShader.replace(DRAWN, DITHER + DRAWN);
 
+/**
+ * At most this many pixels, at the screen's own pixel ratio or less: each frame it flows shades every pixel on the GPU,
+ * and a soft gradient drawn at a laptop's CSS pixels and stretched looks the same. Paper's 2× floor and 18 million
+ * shaded a Retina window's 5 to 18 million every frame, beside the shell's own (AUI-1049).
+ */
+const MAX_PIXELS = 1920 * 1080;
+
 export type BgProps = {
   /** One of BACKGROUNDS, or any name: the same one is the same wallpaper everywhere. */
   name: string;
@@ -67,7 +74,7 @@ export function Bg({ name, dark = false, motion = true, swatch = false, classNam
       aria-hidden
       style={{ overflow: "hidden", background: bgGradient(colors), ...style }}
     >
-      {!swatch && hasWebGL() && <ShaderMount width="100%" height="100%" fragmentShader={FRAGMENT} uniforms={uniforms} minPixelRatio={2} maxPixelCount={3840 * 2400 * 2} speed={calm || !motion ? 0 : 0.22} />}
+      {!swatch && hasWebGL() && <ShaderMount width="100%" height="100%" fragmentShader={FRAGMENT} uniforms={uniforms} minPixelRatio={1} maxPixelCount={MAX_PIXELS} speed={calm || !motion ? 0 : 0.22} />}
     </div>
   );
 }
