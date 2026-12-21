@@ -8,10 +8,10 @@
 // (backend/src/host.ts), over cloudTransport; nothing is kept here. Agents need an account, so signed out there is no
 // inbox. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
-import { Add01Icon, ArrowUp02Icon, ComputerIcon, Delete02Icon, InboxIcon, Link01Icon, StopCircleIcon, Unlink01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Archive01Icon, ArchiveArrowUpIcon, ArrowUp02Icon, ComputerIcon, Delete02Icon, InboxIcon, Link01Icon, StopCircleIcon, Unlink01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Confirm, Icon, IconButton, Item, Line, Menu, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Confirm, Icon, IconButton, Item, Line, Menu, Notice, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { Orb } from "alto-ui/kit/orb";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
@@ -20,6 +20,11 @@ import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { MAX_CHARS, titleFrom, type Message, type State, type Thread, type ThreadSession } from "../backend/src/inbox";
 import type { Commands } from "../backend/src/host";
+
+/** A session that already ended (or was never Inbox's to end) is gone as far as its thread goes: anything else throws. */
+const gone = (e: unknown) => {
+  if (!(e instanceof CloudError && (e.code === "no-session" || e.code === "forbidden"))) throw e;
+};
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
@@ -50,6 +55,11 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   const thread = draft.threads.find((t) => t.id === command.params[0]);
   if (!thread) return;
   if (command.method === "bind") thread.session = command.params[1];
+  if (command.method === "archive") {
+    thread.archived = now;
+    delete thread.session;
+  }
+  if (command.method === "unarchive") delete thread.archived;
   if (command.method === "unbind") delete thread.session;
   if (command.method === "say") {
     const [, id, text] = command.params;
@@ -90,10 +100,13 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
   const [picked, setPicked] = useState<string>();
   const [deleting, setDeleting] = useState<Thread>();
   const [ending, setEnding] = useState<Thread>();
+  const [archiving, setArchiving] = useState<Thread>();
   const [fresh, setFresh] = useState(0);
-  // Newest first; the thread picked, or the newest, and one deleted elsewhere hands over to the newest.
+  // Newest first; the thread picked (an archived one too), or the newest one not archived, and one deleted elsewhere
+  // hands over to that.
   const threads = [...state.threads].sort((a, b) => b.lastAt - a.lastAt);
-  const thread = threads.find((t) => t.id === picked) ?? threads[0];
+  const active = threads.filter((t) => !t.archived);
+  const thread = threads.find((t) => t.id === picked) ?? active[0];
   const sessions = useSessions(state.threads.some((t) => t.session));
 
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
@@ -146,10 +159,9 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
   async function remove(t: Thread) {
     if (t.session?.owned) {
       try {
-        await alto.agents.end(t.session.id);
+        await alto.agents.end(t.session.id).catch(gone);
       } catch (e) {
-        // A session that already ended is gone with its thread.
-        if (!(e instanceof CloudError && (e.code === "no-session" || e.code === "forbidden"))) return problem(e);
+        return problem(e);
       }
     }
     await run(send.remove(t.id));
@@ -210,10 +222,40 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
   }
   const pick: SessionPick = { start: startFor, attach: attachTo, detach };
 
+  /**
+   * Archives `t`, and its session ends with it: Inbox's own is ended, one it joined is let go (detached), and one
+   * another thread still uses stays. While its agent works, only once the person says to stop it (`stop`).
+   */
+  async function archive(t: Thread, stop = false) {
+    try {
+      const s = t.session;
+      if (s) {
+        const live = (await alto.agents.list()).find((x) => x.id === s.id);
+        if (live?.state === "working" && !stop) return setArchiving(t);
+        const shared = state.threads.some((x) => x.id !== t.id && !x.archived && x.session?.id === s.id);
+        if (!shared && live?.startedHere) await alto.agents.end(s.id).catch(gone);
+        else if (!shared && live) await alto.agents.detach(s.id);
+      }
+      if (t.id === thread?.id) setPicked(undefined);
+      await send.archive(t.id);
+    } catch (e) {
+      problem(e);
+    }
+  }
+
   const groups = new Map<string, Thread[]>();
-  for (const t of threads) groups.set(dayOf(t.lastAt), [...(groups.get(dayOf(t.lastAt)) ?? []), t]);
+  for (const t of active) groups.set(dayOf(t.lastAt), [...(groups.get(dayOf(t.lastAt)) ?? []), t]);
   const sidebar = (
-    <ThreadList groups={groups} open={thread?.id} sessions={sessions} onOpen={setPicked} />
+    <ThreadList
+      groups={groups}
+      archived={threads.filter((t) => t.archived)}
+      open={thread?.id}
+      sessions={sessions}
+      canEdit={canEdit}
+      onOpen={setPicked}
+      onArchive={(t) => void archive(t)}
+      onUnarchive={(t) => void run(send.unarchive(t.id))}
+    />
   );
   return (
     <>
@@ -227,11 +269,11 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
               <span>Inbox</span>
             </span>
           ),
-          main: <Bar thread={thread} canEdit={canEdit} state={thread?.session ? sessions.get(thread.session.id)?.state : undefined} onAdd={newThread} onDelete={setDeleting} onEnd={setEnding} onDetach={(t) => void detach(t)} />,
+          main: <Bar thread={thread} canEdit={canEdit} state={thread?.session ? sessions.get(thread.session.id)?.state : undefined} onAdd={newThread} onDelete={setDeleting} onEnd={setEnding} onDetach={(t) => void detach(t)} onArchive={(t) => void archive(t)} onUnarchive={(t) => void run(send.unarchive(t.id))} />,
         }}
         left={sidebar}
       >
-        {!threads.length ? (
+        {!thread ? (
           <div className="thread">
             <div className="alone">
               <p>{canEdit ? "No threads yet. Start one and an agent on your computer answers it here." : "No threads yet."}</p>
@@ -243,11 +285,14 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
             </div>
           </div>
         ) : (
-          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} canEdit={canEdit} focus={fresh} pick={pick} state={thread.session ? sessions.get(thread.session.id)?.state : undefined} onSay={(text) => say(thread, text)} />
+          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} canEdit={canEdit} focus={fresh} pick={pick} state={thread.session ? sessions.get(thread.session.id)?.state : undefined} onSay={(text) => say(thread, text)} onUnarchive={() => void run(send.unarchive(thread.id))} />
         )}
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title="Delete this thread?" action="Delete" onAction={() => remove(deleting!)}>
         {deleting?.session?.owned ? "Its messages are gone for good, and its session ends too." : "Its messages are gone for good."}
+      </Confirm>
+      <Confirm open={!!archiving} onOpenChange={(open) => !open && setArchiving(undefined)} title="The agent is working" action="Stop and archive" onAction={() => archive(archiving!, true)}>
+        Archiving now stops it mid-turn and ends its session. The thread moves to Archived.
       </Confirm>
       <Confirm open={!!ending} onOpenChange={(open) => !open && setEnding(undefined)} title="End this session?" action="End session" onAction={() => end(ending!)}>
         Its agent stops and Alto deletes the session. The thread stays here.
@@ -289,7 +334,17 @@ function useSessions(any: boolean): Map<string, AgentSession> {
 /** A session's dot: gray until its state is known, navy while it works, red when it failed, faint once it ended. */
 const Dot = ({ state }: { state?: AgentSession["state"] }) => <span className="inbox-dot" data-state={state} aria-hidden />;
 
-function ThreadList({ groups, open, sessions, onOpen }: { groups: Map<string, Thread[]>; open?: string; sessions: Map<string, AgentSession>; onOpen: (id: string) => void }) {
+/** The sidebar: the threads by day, each with Archive under the pointer, and the archived ones in their own section. */
+function ThreadList({ groups, archived, open, sessions, canEdit, onOpen, onArchive, onUnarchive }: {
+  groups: Map<string, Thread[]>;
+  archived: Thread[];
+  open?: string;
+  sessions: Map<string, AgentSession>;
+  canEdit: boolean;
+  onOpen: (id: string) => void;
+  onArchive: (t: Thread) => void;
+  onUnarchive: (t: Thread) => void;
+}) {
   const { closeSheet } = usePanels();
   return (
     <Sidebar label="Threads">
@@ -297,19 +352,49 @@ function ThreadList({ groups, open, sessions, onOpen }: { groups: Map<string, Th
         {[...groups].map(([day, threads]) => (
           <SidebarGroup key={day} label={day}>
             {threads.map((t) => (
-              <SidebarItem key={t.id} selected={t.id === open} note={t.session && <Dot state={sessions.get(t.session.id)?.state} />} onClick={() => (onOpen(t.id), closeSheet())}>
+              <SidebarItem
+                key={t.id}
+                selected={t.id === open}
+                note={t.session && <Dot state={sessions.get(t.session.id)?.state} />}
+                end={canEdit && <IconButton icon={Archive01Icon} label="Archive" size={16} onClick={() => onArchive(t)} />}
+                onClick={() => (onOpen(t.id), closeSheet())}
+              >
                 {t.title || "New thread"}
               </SidebarItem>
             ))}
           </SidebarGroup>
         ))}
       </SidebarSection>
+      {archived.length > 0 && (
+        <SidebarSection label="Archived" defaultOpen={false}>
+          {archived.map((t) => (
+            <SidebarItem
+              key={t.id}
+              selected={t.id === open}
+              end={canEdit && <IconButton icon={ArchiveArrowUpIcon} label="Unarchive" size={16} onClick={() => onUnarchive(t)} />}
+              onClick={() => (onOpen(t.id), closeSheet())}
+            >
+              {t.title || "New thread"}
+            </SidebarItem>
+          ))}
+        </SidebarSection>
+      )}
     </Sidebar>
   );
 }
 
 /** The main panel's header: New thread and the open thread's name with its menu; its session on the right. */
-function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach }: { thread?: Thread; canEdit: boolean; state?: AgentSession["state"]; onAdd: () => void; onDelete: (t: Thread) => void; onEnd: (t: Thread) => void; onDetach: (t: Thread) => void }) {
+function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach, onArchive, onUnarchive }: {
+  thread?: Thread;
+  canEdit: boolean;
+  state?: AgentSession["state"];
+  onAdd: () => void;
+  onDelete: (t: Thread) => void;
+  onEnd: (t: Thread) => void;
+  onDetach: (t: Thread) => void;
+  onArchive: (t: Thread) => void;
+  onUnarchive: (t: Thread) => void;
+}) {
   return (
     <div className="inbox-bar">
       <div className="bar-side">
@@ -328,6 +413,15 @@ function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach }: { thr
                 </button>
               }
             >
+              {thread.archived ? (
+                <Item icon={ArchiveArrowUpIcon} onSelect={() => onUnarchive(thread)}>
+                  Unarchive
+                </Item>
+              ) : (
+                <Item icon={Archive01Icon} onSelect={() => onArchive(thread)}>
+                  Archive thread
+                </Item>
+              )}
               <Item icon={Delete02Icon} danger onSelect={() => onDelete(thread)}>
                 Delete thread
               </Item>
@@ -380,7 +474,16 @@ function Bar({ thread, canEdit, state, onAdd, onDelete, onEnd, onDetach }: { thr
  * One thread: its messages in a column that scrolls under the header, the person's on a sheet as a sticky is and the
  * agent's on the ground, and the composer floating at its foot. A thread with nothing in it yet shows its orb.
  */
-function ThreadView({ thread, messages, canEdit, focus, pick, state, onSay }: { thread: Thread; messages: Message[]; canEdit: boolean; focus: number; pick: SessionPick; state?: AgentSession["state"]; onSay: (text: string) => Promise<boolean> }) {
+function ThreadView({ thread, messages, canEdit, focus, pick, state, onSay, onUnarchive }: {
+  thread: Thread;
+  messages: Message[];
+  canEdit: boolean;
+  focus: number;
+  pick: SessionPick;
+  state?: AgentSession["state"];
+  onSay: (text: string) => Promise<boolean>;
+  onUnarchive: () => void;
+}) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -433,7 +536,13 @@ function ThreadView({ thread, messages, canEdit, focus, pick, state, onSay }: { 
         )}
         <div ref={end} />
       </div>
-      {canEdit && (
+      {thread.archived ? (
+        <div className="composer archived">
+          <Notice title="Archived" action={canEdit ? { label: "Unarchive", run: onUnarchive } : undefined}>
+            Unarchive it to write here. Its next message starts a session.
+          </Notice>
+        </div>
+      ) : canEdit && (
         <form className="field composer" aria-label="Write" onSubmit={submit}>
           <textarea ref={box} aria-label="Message" rows={1} placeholder="Write a message" maxLength={MAX_CHARS} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
           <SessionMenu thread={thread} pick={pick} state={state} />

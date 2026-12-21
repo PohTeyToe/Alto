@@ -6,8 +6,11 @@
  * started it, so deleting the thread ends it.
  */
 export type ThreadSession = { id: string; owned: boolean; name: string; host: string; provider: string };
-/** A conversation between the person and one agent session. `lastAt`: its newest message, or when it was made. */
-export type Thread = { id: string; title: string; at: number; lastAt: number; session?: ThreadSession };
+/**
+ * A conversation between the person and one agent session. `lastAt`: its newest message, or when it was made.
+ * `archived`: when the person archived it (it has no session then, and takes no words until it is unarchived).
+ */
+export type Thread = { id: string; title: string; at: number; lastAt: number; session?: ThreadSession; archived?: number };
 /** One message: the person's (say) or the agent's (reply), with the agent's name (`by`: "Claude Code", else its session's). */
 export type Message = { id: string; thread: string; at: number; from: "person" | "agent"; by?: string; text: string; replyTo?: string };
 /** Threads as they were made, newest first; messages oldest first. */

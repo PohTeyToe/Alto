@@ -3,7 +3,7 @@
 // in the file's SQLite (Store); the state is what the page shows, read from there when the host is built and kept in
 // step by each command.
 //
-//   State   { threads: [{ id, title, at, lastAt, session? }], messages: [{ id, thread, at, from, by?, text, replyTo? }] }
+//   State   { threads: [{ id, title, at, lastAt, session?, archived? }], messages: [{ id, thread, at, from, by?, text, replyTo? }] }
 //           (the page sorts the threads by lastAt; by: the agent, as its session names it)
 //   Tools   threads {}                          the threads, newest first: a session's own only (see below)
 //           thread { id, since? }               one thread and its messages, oldest first (since: after that message)
@@ -33,6 +33,8 @@ export type { State };
 export type Commands = {
   newThread(id: string): { id: string };
   remove(id: string): { removed: string };
+  archive(id: string): { id: string };
+  unarchive(id: string): { id: string };
   bind(thread: string, session: ThreadSession): { id: string };
   unbind(thread: string): { id: string };
   say(thread: string, id: string, text: string): { id: string };
@@ -48,16 +50,19 @@ export class Store {
   constructor(sql: Sql) {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS threads (id TEXT PRIMARY KEY, title TEXT NOT NULL, at INTEGER NOT NULL, last_at INTEGER NOT NULL, session TEXT)`);
+    // archived came after the first files: theirs gains it, empty.
+    if (!sql(`PRAGMA table_info(threads)`).some((c) => c.name === "archived")) sql(`ALTER TABLE threads ADD COLUMN archived INTEGER`);
     sql(`CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, thread TEXT NOT NULL, at INTEGER NOT NULL, from_ TEXT NOT NULL, by_ TEXT, text TEXT NOT NULL, reply_to TEXT)`);
   }
 
   state(): State {
-    const threads = this.#sql(`SELECT id, title, at, last_at, session FROM threads ORDER BY at DESC, rowid DESC`).map((r) => ({
+    const threads = this.#sql(`SELECT id, title, at, last_at, session, archived FROM threads ORDER BY at DESC, rowid DESC`).map((r) => ({
       id: String(r.id),
       title: String(r.title),
       at: Number(r.at),
       lastAt: Number(r.last_at),
       ...(r.session !== null ? { session: JSON.parse(String(r.session)) as ThreadSession } : {}),
+      ...(r.archived !== null ? { archived: Number(r.archived) } : {}),
     }));
     const messages = this.#sql(`SELECT id, thread, at, from_, by_, text, reply_to FROM messages ORDER BY at, rowid`).map((r) => ({
       id: String(r.id),
@@ -82,7 +87,7 @@ export class Store {
   }
 
   setThread(t: Thread): void {
-    this.#sql(`UPDATE threads SET title = ?, last_at = ?, session = ? WHERE id = ?`, t.title, t.lastAt, t.session ? JSON.stringify(t.session) : null, t.id);
+    this.#sql(`UPDATE threads SET title = ?, last_at = ?, session = ?, archived = ? WHERE id = ?`, t.title, t.lastAt, t.session ? JSON.stringify(t.session) : null, t.archived ?? null, t.id);
   }
 
   removeThread(id: string): void {
@@ -157,6 +162,11 @@ const InboxHost = resource((file: InboxFile) => {
     if (!thread || (session && thread.session?.id !== session)) throw new StatewireReject("No such thread here. threads lists yours.", { code: "not-found" });
     return thread;
   };
+  /** A thread that isn't archived, or the refusal. */
+  const live = (thread: Thread): Thread => {
+    if (thread.archived) throw new StatewireReject("This thread is archived. Unarchive it first.", { code: "archived" });
+    return thread;
+  };
   /** A message's words as they are kept, or their refusal. */
   const words = (text: unknown): string => {
     if (typeof text !== "string" || !text.trim()) throw new StatewireReject("Send some text.", { code: "empty" });
@@ -202,9 +212,27 @@ const InboxHost = resource((file: InboxFile) => {
       state.messages = state.messages.filter((m) => m.thread !== id);
       return { removed: id };
     },
+    archive(threadId: string) {
+      person(this, "archives a thread");
+      const thread = find(threadId);
+      if (thread.archived) return { id: thread.id };
+      // An archived thread has no session: the page ended or let go of it first.
+      thread.archived = Date.now();
+      delete thread.session;
+      file.store.setThread(thread);
+      return { id: thread.id };
+    },
+    unarchive(threadId: string) {
+      person(this, "unarchives a thread");
+      const thread = find(threadId);
+      if (!thread.archived) return { id: thread.id };
+      delete thread.archived;
+      file.store.setThread(thread);
+      return { id: thread.id };
+    },
     bind(threadId: string, session: ThreadSession) {
       person(this, "picks a thread's session");
-      const thread = find(threadId);
+      const thread = live(find(threadId));
       const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
       if (!session || typeof session.id !== "string" || !/^as_[A-Za-z0-9_-]{22}$/.test(session.id)) throw new StatewireReject("Send the session alto.agents gave.", { code: "bad-session" });
       const handed = thread.session?.id !== session.id;
@@ -224,7 +252,7 @@ const InboxHost = resource((file: InboxFile) => {
     },
     say(threadId: string, id: string, text: string) {
       person(this, "writes in a thread");
-      const thread = find(threadId);
+      const thread = live(find(threadId));
       checkId(id, "message");
       if (state.messages.some((m) => m.id === id)) return { id };
       const kept = words(text);

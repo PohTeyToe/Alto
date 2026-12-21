@@ -148,3 +148,7 @@
 .composer > .composer-session {
   margin: 0 2px 8px 0;
 }
+/* An archived thread's note, where its composer was. */
+.composer.archived {
+  box-shadow: none;
+}
