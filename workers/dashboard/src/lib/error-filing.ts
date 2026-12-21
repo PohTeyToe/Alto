@@ -1,8 +1,8 @@
 // The shell's side of error reports (src/lib/error-reports.ts): an app page's go to the host of the file the app has
 // open (POST /alto-host/v1/error-reports through host-client.ts), or to the Alto cloud's log when that's the cloud
-// or there is no file; the shell's own go to the cloud as app "alto-shell". Signed out of the cloud, they go to this
-// site's guest path (GUEST_REPORTS). Nothing goes to a host the shell isn't signed in to; a host without the path
-// (404) or no connection drops the batch.
+// or there is no file; the shell's own go to the cloud as app "alto-shell". Signed out of the cloud, the shell's own
+// go to this site's guest path (GUEST_REPORTS). Nothing goes to a host the shell isn't signed in to; a host without
+// the path (404) or no connection drops the batch.
 import { accountNow, loadAccount, signedInFetch } from "./cloud";
 import type { InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
@@ -26,13 +26,15 @@ async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
     await hostOf(dest.host)?.errorReports?.({ did: dest.app }, reports);
     return;
   }
-  // Signed in as last read: no await, so a page closing calls fetch at once (WebKit drops a fetch that starts after an
-  // await in pagehide). Any other state reads the sign-in again (loadAccount retries one that failed).
+  // Signed in or out as last read: no await, so a page closing calls fetch at once (WebKit drops a fetch that starts
+  // after an await in pagehide). Any other state reads the sign-in again (loadAccount retries one that failed).
   const known = accountNow();
-  const status = (known.status === "signed-in" ? known : await loadAccount()).status;
+  const status = known.status === "signed-in" || known.status === "signed-out" ? known.status : (await loadAccount()).status;
   const body = JSON.stringify({ app: dest.app, ...(dest.version && { version: dest.version }), reports });
-  // Signed out (a first visit, the sign-in page's way back), to this site's own guest path, counted per address there.
+  // Signed out (a first visit, the sign-in page's way back): the shell's own, to this site's guest path, counted per
+  // address there. An app's stay here: signed out, an app's name is anyone's to claim.
   if (status === "signed-out") {
+    if (dest.app !== SHELL_APP) return;
     await withKeepalive(body, (keepalive) => fetch(GUEST_REPORTS, { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", credentials: "omit", keepalive }));
     return;
   }

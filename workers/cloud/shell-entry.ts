@@ -36,7 +36,7 @@ import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { ROOT, type DriveFile } from "./drive";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { addressPath } from "../dashboard/src/lib/address";
-import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports, urlAppReportId } from "../dashboard/src/lib/error-reports";
+import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, urlAppReportId } from "../dashboard/src/lib/error-reports";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
@@ -776,21 +776,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
    * sent it isn't logged.
    */
   async #errorReports(request: Request): Promise<Response> {
-    const raw = await readRequestCapped(request, MAX_REPORTS_BYTES);
-    if (!raw) return fail("too-big", `Error reports are capped at ${MAX_REPORTS_BYTES / 1024} KB a request.`, 413);
-    let body: { app?: unknown } | null;
-    try {
-      body = JSON.parse(new TextDecoder().decode(raw)) as { app?: unknown } | null;
-    } catch {
-      return fail("bad-request", "Send JSON.", 400);
-    }
-    const app = body?.app;
-    if (!isReportApp(app)) return fail("bad-app", `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`, 400);
-    const reports = readErrorReports(body);
-    if (!reports) return fail("bad-request", `Send { app, reports }, at most ${MAX_REPORTS} reports.`, 400);
-    const version = reportVersion((body as { version?: unknown }).version);
-    for (const r of reports) log("client-error", { app, ...(version && { version }), code: r.code, message: r.message, route: r.route, count: r.count });
-    return json({ kept: reports.length }, 202);
+    const r = errorReportLines(await readRequestCapped(request, MAX_REPORTS_BYTES));
+    if ("refused" in r) return fail(r.refused.code, r.refused.message, r.refused.status);
+    for (const line of r.lines) log("client-error", line);
+    return json({ kept: r.lines.length }, 202);
   }
 
   /**

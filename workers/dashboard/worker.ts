@@ -42,8 +42,7 @@ import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { sessionOfPath } from "../cloud/agent-sessions";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
-import { GUEST_REPORTS, MAX_REPORTS_BYTES, isReportApp, readErrorReports } from "./src/lib/error-reports";
-import { reportVersion } from "./src/lib/perf-reports";
+import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines } from "./src/lib/error-reports";
 import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
@@ -809,9 +808,6 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
 async function hook(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405 });
-  // This site's own pages only: a browser says where a request comes from, and another site's is refused.
-  const site = request.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin") return Response.json({ error: "cross-site" }, { status: 403 });
   if (fromBrowser(request, false)) return Response.json({ error: "browser" }, { status: 403 });
   const headers = new Headers();
   for (const [k, v] of request.headers) {
@@ -1003,9 +999,6 @@ async function files(request: Request, env: Env): Promise<Response> {
 async function secrets(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405 });
-  // This site's own pages only: a browser says where a request comes from, and another site's is refused.
-  const site = request.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin") return Response.json({ error: "cross-site" }, { status: 403 });
   const headers = pickHeaders(request, ["content-type", "content-length"]);
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
@@ -1140,9 +1133,9 @@ async function agentbaseDownload(request: Request, env: Env, pathname: string): 
 
 /**
  * POST /api/guest-error-reports: errors in a signed-out visitor's shell and its apps' pages (src/lib/error-filing.ts),
- * which the cloud's error-reports takes only signed in. { app, version?, reports } as there, each report one
- * client-error line in this Worker's log (nomOS reads it as the cloud's), marked guest. No sign-in, so counted per
- * address (GUEST_REPORT_LIMIT) and capped as the cloud caps them. Who sent it isn't logged.
+ * which the cloud's error-reports takes only signed in: the shell's own only, read as there (errorReportLines), each one
+ * client-error line in this Worker's log, marked guest (nomOS takes its words as unverified). No sign-in, so counted
+ * per address (GUEST_REPORT_LIMIT). Who sent it isn't logged.
  */
 async function guestErrorReports(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405 });
@@ -1151,20 +1144,10 @@ async function guestErrorReports(request: Request, env: Env): Promise<Response> 
   if (site && site !== "same-origin") return Response.json({ error: "cross-site" }, { status: 403 });
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
   if (!env.GUEST_REPORT_LIMIT || !(await env.GUEST_REPORT_LIMIT.limit({ key: ipKey(ip) })).success) return Response.json({ error: "too-many" }, { status: 429 });
-  const raw = await readRequestCapped(request, MAX_REPORTS_BYTES);
-  if (!raw) return Response.json({ error: "too-big" }, { status: 413 });
-  let body: { app?: unknown; version?: unknown } | null;
-  try {
-    body = JSON.parse(new TextDecoder().decode(raw)) as typeof body;
-  } catch {
-    return Response.json({ error: "bad-request" }, { status: 400 });
-  }
-  const app = body?.app;
-  const reports = readErrorReports(body);
-  if (!isReportApp(app) || !reports) return Response.json({ error: "bad-request" }, { status: 400 });
-  const version = reportVersion(body?.version);
-  for (const r of reports) console.log(JSON.stringify({ src: "alto", event: "client-error", guest: true, app, ...(version && { version }), code: r.code, message: r.message, route: r.route, count: r.count }));
-  return Response.json({ kept: reports.length }, { status: 202 });
+  const r = errorReportLines(await readRequestCapped(request, MAX_REPORTS_BYTES), true);
+  if ("refused" in r) return Response.json({ error: r.refused.code, message: r.refused.message }, { status: r.refused.status });
+  for (const line of r.lines) console.log(JSON.stringify({ src: "alto", event: "client-error", ...line }));
+  return Response.json({ kept: r.lines.length }, { status: 202 });
 }
 
 export default {

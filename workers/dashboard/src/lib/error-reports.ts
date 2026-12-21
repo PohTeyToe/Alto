@@ -11,6 +11,7 @@
 //
 // Pure: the cloud worker reads the wire with readErrorReports; the shell's sending is error-filing.ts.
 import { parseDid } from "./swbn/identity.ts";
+import { reportVersion } from "./perf-reports.ts";
 
 /** One report on the wire: `count` times since the last one sent for the same app, code and message. */
 export interface ErrorReport {
@@ -108,6 +109,30 @@ export function readErrorReports(body: unknown): ErrorReport[] | undefined {
     if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 1) return [];
     return [{ code, message, ...(route !== undefined && { route }), count }];
   });
+}
+
+type Refused = { refused: { code: string; message: string; status: number } };
+
+/**
+ * A POST of error reports (`raw`: its body, undefined past MAX_REPORTS_BYTES), checked: one client-error line's fields
+ * per report, or why it's refused. The cloud's /api/cloud/error-reports (signed in) and the alto Worker's guest path
+ * (signed out: `guest`, which takes the shell's own reports only, SHELL_APP, and marks each line guest) both log these.
+ */
+export function errorReportLines(raw: Uint8Array | undefined, guest = false): { lines: Record<string, unknown>[] } | Refused {
+  const no = (code: string, message: string, status = 400): Refused => ({ refused: { code, message, status } });
+  if (!raw) return no("too-big", `Error reports are capped at ${MAX_REPORTS_BYTES / 1024} KB a request.`, 413);
+  let body: { app?: unknown; version?: unknown } | null;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw)) as typeof body;
+  } catch {
+    return no("bad-request", "Send JSON.");
+  }
+  const app = body?.app;
+  if (guest ? app !== SHELL_APP : !isReportApp(app)) return no("bad-app", guest ? `Signed out, only "${SHELL_APP}" reports.` : `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`);
+  const reports = readErrorReports(body);
+  if (!reports) return no("bad-request", `Send { app, reports }, at most ${MAX_REPORTS} reports.`);
+  const version = reportVersion(body?.version);
+  return { lines: reports.map((r) => ({ app, ...(version && { version }), ...(guest && { guest: true }), code: r.code, message: r.message, route: r.route, count: r.count })) };
 }
 
 /** A new report's wait before it goes, with any others that came meanwhile. */
