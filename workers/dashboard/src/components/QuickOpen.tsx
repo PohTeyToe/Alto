@@ -139,7 +139,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     tree instanceof Error && `Couldn't list your files: ${tree.message}`,
     error,
   ].map((text, i) => text && (
-    <p key={i} className={i ? "error find-note" : "find-note"} role={i ? "alert" : undefined}>
+    <p key={i} className={i ? "error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui find-note m-0 p-2.5 text-(color:--find-ink-2) [&.error]:text-danger" : "find-note m-0 p-2.5 text-(color:--find-ink-2) [&.error]:text-danger"} role={i ? "alert" : undefined}>
       {text}
     </p>
   ));
@@ -149,7 +149,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     // over two parts, what was found at the left and the one that is looked at at the right. Gray like the glass it
     // stands for, and what is looked at stands on a card a shade apart. Settings (Settings.tsx) is drawn as it is.
     <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="find [--dialog-width:760px] [&.find]:[--bg:#e9e7e8] [--find-edge:#ebebeb] [--find-tile:#0000000b] [--find-tile-2:#00000014] [--find-card:#f3f3f3] [--find-card-edge:#0000000c] [--find-ink-2:#666666] [--find-ink-3:#8f8f8f] flex-col h-fit [&.find]:max-h-[min(520px,var(--vv-height,100dvh)_-_112px)] mt-24 mx-auto mb-auto [&.find]:p-0 overflow-hidden [&.find]:[box-shadow:inset_0_0_0_1px_var(--find-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] [&.find]:text-ui [&.find]:leading-ui [&_p]:m-0 [&_kbd]:flex-none [&.find]:[&_kbd]:py-0.5 [&.find]:[&_kbd]:px-1.5 [&_kbd]:rounded-[6px] [&_kbd]:bg-(color:--find-tile-2) [&_kbd]:text-(color:--find-ink-2) [&.find]:[&_kbd]:[font:11px/16px_var(--font-mono)]" aria-label="Search">
-      <label className="find-field">
+      <label className="find-field flex items-center gap-2.5 flex-none h-13 py-0 pr-3.5 pl-4.5 cursor-text [&>svg]:flex-none [&>svg]:text-(color:--find-ink-3) [&>input]:flex-1 [&>input]:min-w-0 [&>input]:p-0 [&>input]:border-none [&>input]:rounded-none [&>input]:[background:none] [&>input]:text-inherit [&>input]:[font-family:inherit] [&>input]:[font-weight:inherit] [&>input]:[font-style:inherit] [&>input]:text-[length:15px] [&>input]:leading-[20px] [&>input]:outline-none [&>input::placeholder]:text-(color:--find-ink-3) pointer-coarse:[&>input]:text-[length:16px] [.settings-search>&]:flex-1 [.settings-search>&]:min-w-0">
         <Icon name="search-01" />
         <input
           type="text"
@@ -213,8 +213,8 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
                   <HitIcon icon={h.icon} />
                   <span>
                     {h.name}
-                    {h.ext && <span className="find-ext">.{h.ext}</span>}
-                    {h.within && <span className="find-ext"> in {h.within}</span>}
+                    {h.ext && <span className="find-ext text-(color:--find-ink-3)">.{h.ext}</span>}
+                    {h.within && <span className="find-ext text-(color:--find-ink-3)"> in {h.within}</span>}
                   </span>
                 </button>
               </li>
@@ -227,7 +227,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
               <HitIcon key={on.key} icon={on.icon} large />
               <b>
                 {on.name}
-                {on.ext && <span className="find-ext">.{on.ext}</span>}
+                {on.ext && <span className="find-ext text-(color:--find-ink-3)">.{on.ext}</span>}
               </b>
               <p>{on.meta}</p>
             </div>

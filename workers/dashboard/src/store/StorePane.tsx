@@ -264,7 +264,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
       <div className="store">
         <h1>App Store</h1>
         {error && (
-          <p className="error" role="alert">
+          <p className="error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" role="alert">
             {error}
           </p>
         )}

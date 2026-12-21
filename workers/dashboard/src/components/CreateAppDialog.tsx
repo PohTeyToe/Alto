@@ -101,7 +101,9 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
   };
 
   const colors = (
-    <div className="create-app-colors" role="group" aria-label="Colour">
+    // Two rows of nine, under the grid's columns. A swatch is the tile it makes: the wash with a dot of the glyph's
+    // colour.
+    <div className="create-app-colors grid grid-cols-[repeat(9,1fr)] justify-items-center gap-[10px_0] [&>button]:w-5.5 [&>button]:h-5.5 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-[50%] [&>button]:[background:radial-gradient(circle,var(--tint)_0_4.5px,var(--wash)_5px)] [&>button]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--tint)_25%,transparent)] [&>button[aria-pressed='true']]:[box-shadow:0_0_0_2px_var(--bg),0_0_0_3.5px_var(--tint)]" role="group" aria-label="Colour">
       {ICON_COLORS.map((c) => (
         <button
           key={c.name}
@@ -116,7 +118,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
   );
 
   return (
-    <Dialog ref={dialog} className="sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5 create-app" dismissOnBackdrop onClose={onClose} heading="Create app">
+    <Dialog ref={dialog} className="sheet [--dialog-width:420px] [&>form:not(.dialog-actions)]:mt-5 create-app [&_.tabs_[role='tab']]:h-8 [&_.tabs_[role='tab']]:py-0 [&_.tabs_[role='tab']]:px-3.5 [&_[role='tabpanel']:not(:empty)]:flex [&_[role='tabpanel']:not(:empty)]:flex-col [&_[role='tabpanel']:not(:empty)]:gap-3 [&_[role='tabpanel']:not(:empty)]:mt-3" dismissOnBackdrop onClose={onClose} heading="Create app">
       <form
         // SVG code pasted anywhere in the dialog is the icon.
         onPaste={(e) => {
@@ -139,9 +141,12 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
           );
         }}
       >
-        <div className="create-app-name">
+        {/* Create app: the icon beside the name, then the kinds of icon and the chosen kind's choices. */}
+        <div className="create-app-name [--icon:36px] flex items-center gap-2.5 [&_.icon-tile]:rounded-full">
           <AppIcon key={icon} name={name || "A"} icon={icon && devIcon({ [DEV_ICON]: icon })} appKey={id} />
-          <label ref={field} className="app-field" data-invalid={error ? "" : undefined}>
+          {/* Create app and Open by URL: on an error the field shakes once, its edge turns red and the message slides
+             in. */}
+          <label ref={field} className="app-field flex-1 min-w-0 flex items-center gap-2 h-9 py-0 px-3.5 border border-border rounded-full bg-background text-muted-foreground cursor-text [transition:border-color_150ms_ease-in-out,box-shadow_150ms_ease-in-out] focus-within:border-focus-line [&.app-field]:data-invalid:border-danger data-invalid:[box-shadow:inset_0_0_0_0.5px_var(--danger)] [&_svg]:flex-none [&_input]:flex-1 [&_input]:min-w-0 [&_input]:h-full [&_input]:p-0 [&_input]:border-none [&_input]:outline-none [&_input]:[background:none] [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:text-body [&_input]:font-normal [&_input::placeholder]:text-placeholder [&_input::placeholder]:font-normal" data-invalid={error ? "" : undefined}>
             <input
               type="text"
               autoFocus
@@ -162,14 +167,14 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
           </label>
         </div>
         {error && (
-          <p id="app-field-error" className="app-field-error" role="alert">
+          <p id="app-field-error" className="app-field-error [.create-app-name+&]:ml-15 mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-danger [animation:field-error-in_150ms_ease-out] motion-reduce:[animation:none]!" role="alert">
             {error}
           </p>
         )}
-        <Tabs label="Icon" items={KINDS} value={kind} onChange={setKind} className="create-app-kinds">
+        <Tabs label="Icon" items={KINDS} value={kind} onChange={setKind} className="create-app-kinds [.create-app_&]:mt-4">
           {kind === "glyph" && (
             <>
-              <div className="create-app-grid" role="group" aria-label="Icon">
+              <div className="create-app-grid grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-0.5 max-h-37.5 overflow-y-auto [scrollbar-width:thin] [&>button]:grid [&>button]:place-items-center [&>button]:h-9 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-md [&>button]:[background:none] [&>button]:text-ink-secondary [&>button]:text-[length:20px] [&>button]:leading-none [&>button:hover]:bg-accent [&&>button[aria-pressed='true']]:bg-selected [&>button[aria-pressed='true']]:text-ink" role="group" aria-label="Icon">
                 {Object.entries(APP_GLYPHS).map(([label, paths]) => (
                   <button key={label} type="button" aria-label={label} aria-pressed={label === glyph} onClick={() => setGlyph(label === glyph ? null : label)}>
                     <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -185,7 +190,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
           )}
           {kind === "emoji" && (
             <>
-              <div className="create-app-grid" role="group" aria-label="Emoji">
+              <div className="create-app-grid grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-0.5 max-h-37.5 overflow-y-auto [scrollbar-width:thin] [&>button]:grid [&>button]:place-items-center [&>button]:h-9 [&>button]:p-0 [&>button]:border-0 [&>button]:rounded-md [&>button]:[background:none] [&>button]:text-ink-secondary [&>button]:text-[length:20px] [&>button]:leading-none [&>button:hover]:bg-accent [&&>button[aria-pressed='true']]:bg-selected [&>button[aria-pressed='true']]:text-ink" role="group" aria-label="Emoji">
                 {EMOJI.map((e) => (
                   <button key={e} type="button" aria-pressed={e === emoji} onClick={() => setEmoji(e === emoji ? null : e)}>
                     {e}
@@ -197,7 +202,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
           )}
           {kind === "svg" &&
             (svg ? (
-              <button type="button" className="create-app-another" onClick={() => setSvg(null)}>
+              <button type="button" className="create-app-another focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 self-start p-0 border-0 [background:none] text-muted-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui underline underline-offset-[2px] hover:text-foreground" onClick={() => setSvg(null)}>
                 Choose another SVG
               </button>
             ) : (
@@ -216,7 +221,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
                 <ImageCropper src={image.src} alt={image.file.name} label="App icon" onChange={setCrop} />
                 <button
                   type="button"
-                  className="create-app-another"
+                  className="create-app-another focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 self-start p-0 border-0 [background:none] text-muted-foreground [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui underline underline-offset-[2px] hover:text-foreground"
                   onClick={() => {
                     setImage(null);
                     setCrop(null);
@@ -236,7 +241,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
             ))}
         </Tabs>
         {iconError && (
-          <p className="app-field-error" role="alert">
+          <p className="app-field-error [.create-app-name+&]:ml-15 mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-danger [animation:field-error-in_150ms_ease-out] motion-reduce:[animation:none]!" role="alert">
             {iconError}
           </p>
         )}

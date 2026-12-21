@@ -807,7 +807,7 @@ function AppFrame({ app, restart, file, onFile }: { app: InstalledApp; restart: 
   return (
     <div className="app-stage">
       {problem && (
-        <div className="app-loading error" role="alert">
+        <div className="app-loading error text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" role="alert">
           {problem}
         </div>
       )}
@@ -899,7 +899,7 @@ export function DevPreview({ app, restart }: { app: DevApp; restart: number }) {
   return (
     <div className="app-stage">
       {problem && (
-        <div className="app-loading error" role="alert">
+        <div className="app-loading error text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" role="alert">
           {problem}
         </div>
       )}

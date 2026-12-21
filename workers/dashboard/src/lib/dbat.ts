@@ -343,14 +343,15 @@ export function AllowSheet() {
   }, [want]);
   if (!want) return null;
   const host = new URL(want.host).host;
+  // A host's broker waiting for its Allow tap (lib/dbat.ts AllowSheet): its frame lies over the slot.
   return createElement(
     "div",
-    { className: "allow-sheet-backdrop" },
+    { className: "allow-sheet-backdrop fixed inset-0 z-2147483646 grid place-items-center bg-[rgb(0_0_0_/_0.32)]" },
     createElement(
       "div",
-      { className: `${dialogSurface} allow-sheet`, role: "dialog", "aria-label": `Allow ${host}` },
-      createElement("p", { className: "notice" }, `${browserName()} needs your OK for Alto to reach ${host}.`),
-      createElement("div", { ref: slot, className: "allow-sheet-slot" }),
+      { className: `${dialogSurface} allow-sheet [--dialog-width:400px]`, role: "dialog", "aria-label": `Allow ${host}` },
+      createElement("p", { className: "notice [.dialog_&]:mt-4 [.dialog_&]:mx-0 [.dialog_&]:mb-0 [.dialog_&]:text-muted-foreground [&&.notice]:[.connection-key_&]:m-0" }, `${browserName()} needs your OK for Alto to reach ${host}.`),
+      createElement("div", { ref: slot, className: "allow-sheet-slot h-14 my-3 mx-0" }),
       createElement("div", { className: dialogActions }, createElement("button", { type: "button", className: "ghost", onClick: () => allowNeeded(want.host, false) }, "Not now")),
     ),
   );

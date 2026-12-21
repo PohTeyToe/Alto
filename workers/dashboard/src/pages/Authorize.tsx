@@ -95,13 +95,13 @@ export function Authorize({ device = false }: { device?: boolean }) {
   }
 
   let body;
-  if (account.status === "loading") body = <p className="consent-note">Checking your sign-in…</p>;
+  if (account.status === "loading") body = <p className="consent-note m-0 text-muted-foreground text-ui">Checking your sign-in…</p>;
   else if (account.status === "signed-out") {
     body = (
       <>
         <h1>Sign in to continue</h1>
-        <p className="consent-note">An agent wants to act as you in one of your Alto files. Sign in to see what it asks.</p>
-        <div className="consent-actions">
+        <p className="consent-note m-0 text-muted-foreground text-ui">An agent wants to act as you in one of your Alto files. Sign in to see what it asks.</p>
+        <div className="consent-actions flex justify-end gap-2 [&_button]:h-9 [&_button]:min-w-24 [&_button]:rounded-sm max-sm:[&_button]:flex-1">
           <button type="button" onClick={() => signIn()}>
             Sign in
           </button>
@@ -112,7 +112,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
     body = (
       <>
         <h1>Can't continue</h1>
-        <p className="consent-note">{account.unreachable ? "Alto can't reach the cloud right now. Try again in a moment." : "The Alto cloud is not available here."}</p>
+        <p className="consent-note m-0 text-muted-foreground text-ui">{account.unreachable ? "Alto can't reach the cloud right now. Try again in a moment." : "The Alto cloud is not available here."}</p>
       </>
     );
   } else if (state.step === "code") {
@@ -127,9 +127,10 @@ export function Authorize({ device = false }: { device?: boolean }) {
         }}
       >
         <h1>Enter the code</h1>
-        <p className="consent-note">The code the agent showed you, like BCDF-GHJK.</p>
-        <input className="consent-code" name="code" aria-label="Code" autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={16} />
-        <div className="consent-actions">
+        <p className="consent-note m-0 text-muted-foreground text-ui">The code the agent showed you, like BCDF-GHJK.</p>
+        {/* The device page's code (Authorize, /oauth/device): typed as the program showed it. */}
+        <input className="consent-code w-full box-border py-2.5 px-3 border border-border rounded-sm bg-transparent text-inherit not-italic text-[length:20px] leading-[1.2] font-mono font-book tracking-[0.12em] text-center uppercase" name="code" aria-label="Code" autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={16} />
+        <div className="consent-actions flex justify-end gap-2 [&_button]:h-9 [&_button]:min-w-24 [&_button]:rounded-sm max-sm:[&_button]:flex-1">
           <button type="submit">Continue</button>
         </div>
       </form>
@@ -138,28 +139,28 @@ export function Authorize({ device = false }: { device?: boolean }) {
     body = (
       <>
         <h1>Allowed</h1>
-        <p className="consent-note">The agent can continue now. You can close this page. To revoke it later, open Manage accounts from the avatar's menu.</p>
+        <p className="consent-note m-0 text-muted-foreground text-ui">The agent can continue now. You can close this page. To revoke it later, open Manage accounts from the avatar's menu.</p>
       </>
     );
   } else if (state.step === "checking" || state.step === "sending") {
-    body = <p className="consent-note">{state.step === "checking" ? "Checking the request…" : device ? "Sending…" : "Sending you back…"}</p>;
+    body = <p className="consent-note m-0 text-muted-foreground text-ui">{state.step === "checking" ? "Checking the request…" : device ? "Sending…" : "Sending you back…"}</p>;
   } else if (state.step === "denied") {
     body = (
       <>
         <h1>Denied</h1>
-        <p className="consent-note">Nothing was shared. You can close this page.</p>
+        <p className="consent-note m-0 text-muted-foreground text-ui">Nothing was shared. You can close this page.</p>
       </>
     );
   } else if (state.step === "error") {
     body = (
       <>
         <h1>Can't allow this</h1>
-        <p className="consent-note" role="alert">
+        <p className="consent-note m-0 text-muted-foreground text-ui" role="alert">
           {state.message}
         </p>
         {state.back && (
-          <div className="consent-actions">
-            <button type="button" className="consent-secondary" onClick={() => location.assign(state.back!.redirect)}>
+          <div className="consent-actions flex justify-end gap-2 [&_button]:h-9 [&_button]:min-w-24 [&_button]:rounded-sm max-sm:[&_button]:flex-1">
+            <button type="button" className="consent-secondary border border-border bg-background text-foreground hover:bg-subtle" onClick={() => location.assign(state.back!.redirect)}>
               Back to {state.back.client}
             </button>
           </div>
@@ -172,7 +173,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
     body = (
       <>
         <h1>Allow {req.device ? "this agent" : req.client.name === "An agent" ? "this agent" : req.client.name}?</h1>
-        <p className="consent-lede">
+        <p className="consent-lede m-0 wrap-anywhere">
           {req.session ? (
             <>
               {req.device ? "An agent" : req.client.name} wants to connect to your agent session <strong>{req.file.name}</strong>: {req.file.agentsOpen ? "list and open any of your files in it, up to your own access to each, and use their tools and events." : "use the tools and receive the events of the files you open in it."}
@@ -184,7 +185,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
             </>
           )}
         </p>
-        <ul className="consent-facts">
+        <ul className="consent-facts list-none m-0 p-0 grid gap-0 border-t border-t-border [&_li]:grid [&_li]:grid-cols-[88px_1fr] [&_li]:gap-3 [&_li]:py-2.5 [&_li]:px-0 [&_li]:border-b [&_li]:border-b-border [&_li]:text-ui [&_li>span:first-child]:text-muted-foreground [&_li>span:last-child]:min-w-0 [&_li>span:last-child]:wrap-anywhere">
           <li>
             <span>As</span>
             <span>
@@ -200,7 +201,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
                 <>Alto's own.</>
               ) : req.client.kind === "cimd" ? (
                 <>
-                  Published at <span className="consent-path">{req.client.url}</span>
+                  Published at <span className="consent-path font-mono text-caption">{req.client.url}</span>
                 </>
               ) : (
                 <>Registered itself here. Alto can't check its name.</>
@@ -224,42 +225,42 @@ export function Authorize({ device = false }: { device?: boolean }) {
           )}
           <li>
             <span>{req.session ? "Session" : "File"}</span>
-            <span className="consent-path">{req.file.path}</span>
+            <span className="consent-path font-mono text-caption">{req.file.path}</span>
           </li>
           {req.file.under && (
             <li>
               <span>Only</span>
               <span>
-                <span className="consent-path">/{req.file.under}</span> in the file, nothing else of it
+                <span className="consent-path font-mono text-caption">/{req.file.under}</span> in the file, nothing else of it
               </span>
             </li>
           )}
         </ul>
         {req.client.redirectHost === undefined && (
-          <p className="consent-warning" role="note">
+          <p className="consent-warning m-0 py-2.5 px-3 border border-danger rounded-sm text-danger text-ui" role="note">
             Allow it only if you started it yourself, or asked your own agent to. Anyone who sends you a code is asking to act as you.
           </p>
         )}
         {req.client.localhost && (
-          <p className="consent-warning" role="note">
+          <p className="consent-warning m-0 py-2.5 px-3 border border-danger rounded-sm text-danger text-ui" role="note">
             This agent runs on your computer ({req.client.redirectHost}). Allow it only if you just started it yourself.
           </p>
         )}
-        <div className="consent-actions">
-          <button type="button" className="consent-secondary" onClick={() => answer(req, false)}>
+        <div className="consent-actions flex justify-end gap-2 [&_button]:h-9 [&_button]:min-w-24 [&_button]:rounded-sm max-sm:[&_button]:flex-1">
+          <button type="button" className="consent-secondary border border-border bg-background text-foreground hover:bg-subtle" onClick={() => answer(req, false)}>
             Deny
           </button>
           <AllowButton onClick={() => answer(req, true)} />
         </div>
-        <p className="consent-note">You can revoke it any time in the file's Share sheet or in Manage accounts.</p>
+        <p className="consent-note m-0 text-muted-foreground text-ui">You can revoke it any time in the file's Share sheet or in Manage accounts.</p>
       </>
     );
   }
 
   return (
-    <div className="consent">
-      <main className="consent-card" aria-live="polite">
-        <div className="consent-brand">Alto</div>
+    <div className="consent fixed inset-0 overflow-y-auto bg-subtle grid [place-items:start_center] pt-[max(48px,var(--safe-top))] px-4 pb-[max(32px,var(--safe-bottom))] max-sm:pt-[max(16px,var(--safe-top))]">
+      <main className="consent-card w-full max-w-120 grid gap-4 p-7 border border-border rounded-md bg-background [&_h1]:m-0 [&_h1]:text-[length:20px] [&_h1]:leading-[1.3] [&_h1]:font-book [&_h1]:wrap-anywhere max-sm:p-5" aria-live="polite">
+        <div className="consent-brand font-book tracking-[-0.01em] text-muted-foreground">Alto</div>
         {body}
       </main>
     </div>

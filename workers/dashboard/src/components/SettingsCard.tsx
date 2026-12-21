@@ -7,9 +7,10 @@ const ASKS: Partial<Record<SettingsPane, string>> = { ai: "Set up AI", permissio
 /** A chat error that Settings mends, as one item in the error's place: Settings' icon, what to do there, and Open. All of it opens Settings at the pane. */
 export function SettingsCard({ pane }: { pane: SettingsPane }) {
   return (
-    <button type="button" className="settings-card" onClick={() => openSettings(pane)}>
+    // A chat error that Settings mends, as one item: its icon, two lines, and Open.
+    <button type="button" className="settings-card flex items-center gap-3 w-full max-w-105 h-auto flex-none py-2.5 pr-3 pl-2.5 border-0 rounded-lg bg-danger-soft text-danger [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-left cursor-pointer [*+&]:mt-2.5 [&>img]:flex-none [&>img]:w-9 [&>img]:h-9 [&>.button]:bg-danger-soft [&>.button]:text-inherit [&:hover>.button]:bg-[color-mix(in_srgb,var(--danger-solid)_16%,transparent)] [&:hover>.button]:shadow-none" onClick={() => openSettings(pane)}>
       <img src="/icons/settings.svg" alt="" />
-      <span className="settings-card-text">
+      <span className="settings-card-text flex-1 min-w-0 flex flex-col text-ui leading-ui [&>:first-child]:font-book [&>:last-child]:opacity-80">
         <span>{ASKS[pane]}</span>
         <span>Settings</span>
       </span>
@@ -31,9 +32,9 @@ export function AllowAiCard() {
   if (state === "refused") return <SettingsCard pane="permissions" />;
   if (state === "allowed")
     return (
-      <p className="settings-card" role="status">
+      <p className="settings-card flex items-center gap-3 w-full max-w-105 h-auto flex-none py-2.5 pr-3 pl-2.5 border-0 rounded-lg bg-danger-soft text-danger [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-left cursor-pointer [*+&]:mt-2.5 [&>img]:flex-none [&>img]:w-9 [&>img]:h-9 [&>.button]:bg-danger-soft [&>.button]:text-inherit [&:hover>.button]:bg-[color-mix(in_srgb,var(--danger-solid)_16%,transparent)] [&:hover>.button]:shadow-none" role="status">
         <img src="/icons/settings.svg" alt="" />
-        <span className="settings-card-text">
+        <span className="settings-card-text flex-1 min-w-0 flex flex-col text-ui leading-ui [&>:first-child]:font-book [&>:last-child]:opacity-80">
           <span>AI allowed</span>
           <span>Send your message again</span>
         </span>
@@ -43,7 +44,7 @@ export function AllowAiCard() {
     <>
     <button
       type="button"
-      className="settings-card"
+      className="settings-card flex items-center gap-3 w-full max-w-105 h-auto flex-none py-2.5 pr-3 pl-2.5 border-0 rounded-lg bg-danger-soft text-danger [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-left cursor-pointer [*+&]:mt-2.5 [&>img]:flex-none [&>img]:w-9 [&>img]:h-9 [&>.button]:bg-danger-soft [&>.button]:text-inherit [&:hover>.button]:bg-[color-mix(in_srgb,var(--danger-solid)_16%,transparent)] [&:hover>.button]:shadow-none"
       disabled={state === "asking"}
       aria-busy={state === "asking" || undefined}
       onClick={() => {
@@ -66,7 +67,7 @@ export function AllowAiCard() {
       }}
     >
       <img src="/icons/settings.svg" alt="" />
-      <span className="settings-card-text">
+      <span className="settings-card-text flex-1 min-w-0 flex flex-col text-ui leading-ui [&>:first-child]:font-book [&>:last-child]:opacity-80">
         <span>Allow AI</span>
         <span>The assistant asks before it uses AI</span>
       </span>

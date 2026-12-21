@@ -34,9 +34,9 @@ const fileCount = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
 /** A name with its app's extension after it, dimmed: for show, never part of the name. */
 const Named = ({ name, ext }: { name: string; ext?: string }) => (
-  <span className="picker-row-name">
+  <span className="picker-row-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
     {name}
-    {ext && <span className="picker-ext">.{ext}</span>}
+    {ext && <span className="picker-ext text-muted-foreground">.{ext}</span>}
   </span>
 );
 
@@ -329,10 +329,10 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     if (r.kind === "host") {
       const n = files?.filter((f) => hostOf(f) === r.host).length;
       return (
-        <button type="button" className="picker-row" data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={`Host ${hostLabel(r.host)}`} onClick={() => go({ host: r.host, folder: "" })}>
+        <button type="button" className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground" data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={`Host ${hostLabel(r.host)}`} onClick={() => go({ host: r.host, folder: "" })}>
           {r.host === CLOUD ? <Icon name="cloud" /> : <Icon name="server-stack-01" />}
-          <span className="picker-row-name">{hostLabel(r.host)}</span>
-          {n !== undefined && <span className="picker-row-meta">{fileCount(n)}</span>}
+          <span className="picker-row-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{hostLabel(r.host)}</span>
+          {n !== undefined && <span className="picker-row-meta flex-none text-caption text-muted-foreground">{fileCount(n)}</span>}
           <Icon name="arrow-right-01" size={14} />
         </button>
       );
@@ -341,14 +341,14 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       return (
         <button
           type="button"
-          className="picker-row"
+          className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground"
           data-row={r.key}
           tabIndex={tabIndexOf(r)}
           aria-label={`Folder ${r.folder.name}`}
           onClick={() => go({ host: place!.host, folder: r.folder.id })}
         >
           <Icon name="folder-01" />
-          <span className="picker-row-name">{r.folder.name}</span>
+          <span className="picker-row-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{r.folder.name}</span>
           <Icon name="arrow-right-01" size={14} />
         </button>
       );
@@ -359,7 +359,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     const role = roleWords(f.role);
     if (mode === "new") {
       return (
-        <div className="picker-row dim" aria-disabled="true">
+        <div className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-ui font-normal text-left hover:outline-none [&.picker-row]:focus-visible:outline-none focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground dim cursor-default text-muted-foreground [&.picker-row:hover]:[background:none]" aria-disabled="true">
           <Icon name="file-01" />
           <Named name={title} ext={app?.extension} />
         </div>
@@ -367,18 +367,18 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     }
     if (multiple) {
       return (
-        <label className="picker-row">
+        <label className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground">
           <input type="checkbox" data-row={r.key} tabIndex={tabIndexOf(r)} checked={chosen.includes(f.id)} onChange={() => toggle(f.id)} aria-label={label} />
           <Named name={title} ext={app?.extension} />
-          {role && <span className="picker-row-meta">{role}</span>}
+          {role && <span className="picker-row-meta flex-none text-caption text-muted-foreground">{role}</span>}
         </label>
       );
     }
     return (
-      <button type="button" className="picker-row" data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={label} onClick={() => open([f.id])}>
+      <button type="button" className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left cursor-pointer hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground" data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={label} onClick={() => open([f.id])}>
         <Icon name="file-01" />
         <Named name={title} ext={app?.extension} />
-        {role && <span className="picker-row-meta">{role}</span>}
+        {role && <span className="picker-row-meta flex-none text-caption text-muted-foreground">{role}</span>}
       </button>
     );
   };
@@ -394,9 +394,11 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   ];
 
   return (
+    // The shell's Open and New dialogs, as a save sheet: the name, then where (the hosts, a host's folders under
+    // breadcrumbs, this app's files there), then one primary action.
     <Dialog
       ref={ref}
-      className="file-picker"
+      className="file-picker [&_h2]:min-w-0 [&_h2]:overflow-hidden [&_h2]:text-ellipsis [&_h2]:whitespace-nowrap [--dialog-width:500px] open:flex open:flex-col open:gap-4 focus:outline-none [&_.dialog-header]:[--icon:32px]"
       heading={heading}
       icon={app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
       tabIndex={-1}
@@ -413,7 +415,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     >
       {mode === "new" && (
         <form
-          className="picker-fields"
+          className="picker-fields grid grid-cols-[max-content_minmax(0,1fr)] [align-items:start] gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (pending) return;
@@ -423,12 +425,13 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
         >
           {!pick.app && (
             <>
-              <span className="picker-label for-apps" id="picker-app-label">
+              {/* Level with the first line of what it labels: the name field (36px), the app chips (32px). */}
+              <span className="picker-label text-ui text-muted-foreground for-apps leading-[32px]" id="picker-app-label">
                 App
               </span>
-              <div className="picker-apps" role="radiogroup" aria-labelledby="picker-app-label">
+              <div className="picker-apps flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="picker-app-label">
                 {(choices ?? []).map((a) => (
-                  <button key={a.id} type="button" role="radio" aria-checked={a.id === app?.id} className="picker-app" onClick={() => setApp(a)}>
+                  <button key={a.id} type="button" role="radio" aria-checked={a.id === app?.id} className="picker-app h-8 inline-flex items-center gap-1.5 py-0 pr-3.5 pl-2 border border-border rounded-full bg-background text-foreground [button&]:text-ui font-normal [button&]:[--icon:18px] hover:bg-hover aria-checked:border-transparent [button&[aria-checked='true']]:bg-selected aria-checked:font-book" onClick={() => setApp(a)}>
                     <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
                     {a.name}
                   </button>
@@ -436,10 +439,11 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
               </div>
             </>
           )}
-          <label className="picker-label" htmlFor="picker-name">
+          <label className="picker-label text-ui leading-[36px] text-muted-foreground" htmlFor="picker-name">
             Name
           </label>
-          <div className="app-field picker-name">
+          {/* Home's field (.app-field), the input filling it so a click anywhere in it types. */}
+          <div className="app-field [.create-app-name_&]:flex-1 [.create-app-name_&]:min-w-0 flex items-center gap-2 h-9 border border-border rounded-full bg-background text-muted-foreground cursor-text [transition:border-color_150ms_ease-in-out,box-shadow_150ms_ease-in-out] focus-within:border-focus-line [&.app-field]:data-invalid:border-danger data-invalid:[box-shadow:inset_0_0_0_0.5px_var(--danger)] [&_svg]:flex-none [&_input]:flex-1 [&_input]:min-w-0 [&_input]:h-full [&_input]:border-none [&_input]:outline-none [&_input]:[background:none] [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:text-body [&_input]:font-normal [&_input::placeholder]:text-placeholder [&_input::placeholder]:font-normal picker-name relative min-w-0 p-0 [&_input]:py-0 [&_input]:px-3.5 [&_input:disabled]:text-muted-foreground [&:has(input:disabled)]:bg-muted">
             <input
               id="picker-name"
               ref={nameField}
@@ -451,45 +455,46 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
               onChange={(e) => (setName(e.target.value), setRenamed(true))}
             />
             {app?.extension && (
-              <span className="picker-name-ext" aria-hidden>
+              // The app's extension, just after the name as typed: the name again, unseen, then the extension, dimmed.
+              <span className="picker-name-ext absolute inset-y-0 inset-x-3.5 flex items-center overflow-hidden whitespace-pre pointer-events-none text-muted-foreground [&>span]:invisible" aria-hidden>
                 <span>{keepsNames ? name : appName}</span>.{app.extension}
               </span>
             )}
           </div>
-          {!keepsNames && place && <p className="picker-note">{hostLabel(place.host)} names new files after their app for now.</p>}
+          {!keepsNames && place && <p className="picker-note col-[2] -mt-1.5 mx-0 mb-0 text-caption text-muted-foreground">{hostLabel(place.host)} names new files after their app for now.</p>}
         </form>
       )}
 
-      <section className="picker-browser" aria-label="Where">
-        <nav className="picker-crumbs" ref={crumbs} aria-label="Location">
+      <section className="picker-browser flex flex-col border border-border rounded-lg overflow-hidden" aria-label="Where">
+        <nav className="picker-crumbs flex items-center gap-0.5 h-10 py-0 px-2 border-b border-b-(color:--dialog-line) text-ui whitespace-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" ref={crumbs} aria-label="Location">
           {trail.map((c, i) => (
             <Fragment key={c.key}>
               {i > 0 && (
-                <span className="picker-sep" aria-hidden>
+                <span className="picker-sep flex-none text-muted-foreground opacity-60" aria-hidden>
                   ›
                 </span>
               )}
               {c.here ? (
-                <span className="picker-crumb" aria-current="location">
+                <span className="picker-crumb flex-none py-0 px-1.5 text-foreground font-book" aria-current="location">
                   {c.label}
                 </span>
               ) : (
-                <button type="button" className={`${ghostButton} picker-crumb`} onClick={() => go(c.to)}>
+                <button type="button" className={`${ghostButton} picker-crumb flex-none [&.ghost]:h-6.5 [&.ghost]:rounded-full`} onClick={() => go(c.to)}>
                   {c.label}
                 </button>
               )}
             </Fragment>
           ))}
         </nav>
-        <div className="picker-pane" ref={pane} tabIndex={-1} onKeyDown={onListKey}>
+        <div className="picker-pane h-57 p-1.5 overflow-y-auto [overscroll-behavior:contain] focus:outline-none max-xs:h-[min(228px,36dvh)]" ref={pane} tabIndex={-1} onKeyDown={onListKey}>
           {!loading && (
-            <ul className="picker-list" aria-label={mode === "open" ? `${appName} files` : "Folders"}>
+            <ul className="picker-list list-none m-0 p-0 grid gap-px" aria-label={mode === "open" ? `${appName} files` : "Folders"}>
               {making && (
                 <li>
-                  <div className="picker-row making">
+                  <div className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 border-none rounded-md [background:none] text-foreground text-ui font-normal text-left hover:outline-none hover:bg-hover [&.picker-row]:focus-visible:outline-none [&.picker-row]:focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:outline-none [&.picker-row]:[&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground making cursor-default">
                     <Icon name="folder-01" />
                     <input
-                      className="picker-folder-name"
+                      className="picker-folder-name [input&]:flex-1 [input&]:h-6.5 [input&]:-ml-1.5 py-0 px-1.5 [input&]:text-ui [input&:focus-visible]:outline-none focus-visible:border-focus-line"
                       aria-label="New folder name"
                       defaultValue="untitled folder"
                       maxLength={120}
@@ -514,16 +519,17 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
               ))}
             </ul>
           )}
-          {!loading && !rows.length && !making && <p className="picker-empty">{empty}</p>}
+          {!loading && !rows.length && !making && <p className="picker-empty m-0 py-8 px-4 text-center text-ui text-muted-foreground">{empty}</p>}
         </div>
       </section>
 
       {warn && (
-        <div className="picker-warning" role="note">
+        // Alto.placement "server" on a device: a calm note, with its own way past it.
+        <div className="picker-warning [&>svg]:flex-none [&>svg]:text-muted-foreground flex items-start gap-2.5 py-3 px-3.5 rounded-lg bg-muted text-ui leading-[1.45] [&>svg]:mt-px [&_p]:m-0 [&_button.ghost]:h-6.5 [&_button.ghost]:mt-1.5 [&_button.ghost]:mr-0 [&_button.ghost]:mb-0 [&_button.ghost]:-ml-2 [&_button.ghost]:rounded-full [&_button.ghost]:text-foreground [&_button.ghost]:text-ui" role="note">
           <Icon name="information-circle" />
           <div>
             <p>
-              {appName} works best on a server. Agents can only reach it while <span className="picker-nowrap">{device}</span> is awake, and services like ChatGPT can't reach it at all.
+              {appName} works best on a server. Agents can only reach it while <span className="picker-nowrap whitespace-nowrap">{device}</span> is awake, and services like ChatGPT can't reach it at all.
             </p>
             {server && (
               <button type="button" className={ghostButton} disabled={busy} onClick={() => void create()}>
@@ -535,20 +541,20 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       )}
 
       {error && (
-        <p className="picker-error" role="alert">
+        <p className="picker-error -mt-1 mx-0 mb-0 text-ui text-danger" role="alert">
           {error}
         </p>
       )}
 
-      <footer className={`${dialogActions} picker-foot`}>
+      <footer className={`${dialogActions} picker-foot [&.picker-foot]:m-0`}>
         {mode === "open" ? (
-          <button type="button" className="ghost picker-foot-start" onClick={() => setMode("new")}>
+          <button type="button" className="ghost picker-foot-start mr-auto" onClick={() => setMode("new")}>
             New…
           </button>
         ) : (
           place &&
           keepsFolders(place.host) && (
-            <button type="button" className="ghost picker-foot-start" disabled={making || busy} onClick={() => setMaking(true)}>
+            <button type="button" className="ghost picker-foot-start mr-auto" disabled={making || busy} onClick={() => setMaking(true)}>
               New folder
             </button>
           )

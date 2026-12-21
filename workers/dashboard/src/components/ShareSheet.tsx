@@ -267,10 +267,12 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   }
 
   const sheet = (
+    // The Share sheet, like the New and Open dialogs: the file's name, invite, the people with their roles, who the
+    // link lets in, then Done. Its menus open inside it.
     <Dialog
       dismissOnBackdrop
       onClose={onClose}
-      className={`sharing-sheet${state?.isOwner ? " owner" : ""}`}
+      className={`sharing-sheet [--dialog-width:500px] open:flex open:flex-col open:gap-4.5 [&_h2]:min-w-0 [&_h2]:overflow-hidden [&_h2]:text-ellipsis [&_h2]:whitespace-nowrap [&_h3]:m-0 [&_h3]:text-ui [&_h3]:font-normal [&_h3]:text-muted-foreground [&_.avatar]:text-caption [&_.avatar]:font-book [&_.avatar]:tracking-[0.02em] [&_.avatar]:text-muted-foreground${state?.isOwner ? " owner" : ""}`}
       heading={title ? `Share ${title}` : "Share"}
       onCancel={(e) => {
         if (menu) (e.preventDefault(), setMenu(null));
@@ -292,19 +294,21 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
         </SkeletonWait>
       )}
       {here && (
-        <div className="sharing-leave">
-          <p className="sharing-quiet">{signedOut ? "Sign in to share it. A shared file is kept in your account, so the people you add can open it." : "This file is on this device for now. It can be shared once it is in your account."}</p>
+        // Someone else's file: who changes access, and Leave beside it.
+        <div className="sharing-leave flex items-center gap-2">
+          <p className="sharing-quiet m-0 text-ui text-muted-foreground flex-1 [.sharing-leave_&]:min-w-0">{signedOut ? "Sign in to share it. A shared file is kept in your account, so the people you add can open it." : "This file is on this device for now. It can be shared once it is in your account."}</p>
           {signedOut && (
-            <button type="button" className="sharing-secondary" onClick={() => signIn()}>
+            // Invite and Copy link: plain, so Done stays the one primary action.
+            <button type="button" className="sharing-secondary flex-none h-8.5 py-0 px-3.5 border border-border rounded-sm bg-background [button&]:text-foreground [&:hover:not(:disabled)]:bg-subtle [.sharing-agents_&]:h-7.5 [.sharing-agents_&]:py-0 [.sharing-agents_&]:px-3" onClick={() => signIn()}>
               Sign in
             </button>
           )}
         </div>
       )}
       {state?.isOwner && (
-        <div className="sharing-invite-block">
-          <form className="sharing-invite" onSubmit={(e) => void invite(e)} noValidate>
-            <div className={`sharing-field${inviteError ? " invalid" : ""}`}>
+        <div className="sharing-invite-block grid gap-1.5">
+          <form className="sharing-invite flex items-center justify-stretch gap-2" onSubmit={(e) => void invite(e)} noValidate>
+            <div className={`sharing-field flex-1 min-w-0 h-8.5 flex items-center pr-1 border border-border rounded-sm bg-background focus-within:border-focus-line [&_input]:flex-1 [&_input]:h-full [&_input]:py-0 [&_input]:pr-0 [&_input]:pl-[11px] [&_input]:border-none [&_input]:[background:none] [&_input:focus-visible]:outline-none${inviteError ? " invalid [&.invalid]:border-danger" : ""}`}>
               <input
                 ref={whoField}
                 value={who}
@@ -335,21 +339,21 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
                 {ROLE[inviteRole]}
               </MenuButton>
             </div>
-            <button type="submit" className="sharing-secondary" disabled={!who.trim()}>
+            <button type="submit" className="sharing-secondary flex-none h-8.5 py-0 px-3.5 border border-border rounded-sm bg-background [button&]:text-foreground [&:hover:not(:disabled)]:bg-subtle [.sharing-agents_&]:h-7.5 [.sharing-agents_&]:py-0 [.sharing-agents_&]:px-3" disabled={!who.trim()}>
               Invite
             </button>
           </form>
           {inviteError && (
-            <p id="sharing-invite-error" className="sharing-invite-error" role="alert">
+            <p id="sharing-invite-error" className="sharing-invite-error m-0 text-ui text-danger" role="alert">
               {inviteError}
             </p>
           )}
         </div>
       )}
       {state && (
-        <section className="sharing-section">
+        <section className="sharing-section grid gap-2 min-w-0">
           <h3>People</h3>
-          <ul className="sharing-people" aria-label="People">
+          <ul className="sharing-people list-none m-0 p-0 grid gap-0.5 max-h-[min(264px,36dvh)] overflow-y-auto [overscroll-behavior:contain] [&_li]:min-h-11 [&_li]:flex [&_li]:items-center [&_li]:gap-3 [&_li]:min-w-0" aria-label="People">
             {ids.map((id) => {
               const p = person(id);
               const role: Role = id === state.owner ? "owner" : state.roles[id];
@@ -357,8 +361,8 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
               return (
                 <li key={id} data-user={id}>
                   <Avatar label={name} image={p?.image} text={initials(p?.name ?? p?.handle ?? id)} />
-                  <span className="sharing-who">
-                    <span className="sharing-name">{name}</span>
+                  <span className="sharing-who flex-1 min-w-0 flex flex-col items-start leading-[1.35] [&_small]:max-w-full [&_small]:text-caption [&_small]:text-muted-foreground [&_small]:wrap-anywhere max-xs:[.sharing-link_&]:basis-[calc(100%_-_44px)]">
+                    <span className="sharing-name max-w-full overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
                     {p?.name && p.handle && p.name !== p.handle && <small>@{p.handle}</small>}
                   </span>
                   {state.isOwner && role !== "owner" ? (
@@ -379,27 +383,29 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
                       {ROLE[role]}
                     </MenuButton>
                   ) : (
-                    <span className="sharing-role">{ROLE[role]}</span>
+                    // A role as text (the owner's, or every role when you're not the owner), level with a role menu's
+                    // label.
+                    <span className="sharing-role flex-none text-ui text-muted-foreground [.sharing-sheet.owner_&]:pr-[23px]">{ROLE[role]}</span>
                   )}
                 </li>
               );
             })}
           </ul>
           {Object.keys(state.invited).length > 0 && (
-            <ul className="sharing-people" aria-label="Invited">
+            <ul className="sharing-people list-none m-0 p-0 grid gap-0.5 max-h-[min(264px,36dvh)] overflow-y-auto [overscroll-behavior:contain] [&_li]:min-h-11 [&_li]:flex [&_li]:items-center [&_li]:gap-3 [&_li]:min-w-0" aria-label="Invited">
               {Object.entries(state.invited).map(([id, i]) => {
                 const name = i.name ?? (i.handle ? `@${i.handle}` : id);
                 return (
                   <li key={id} data-invited={id}>
                     <Avatar label={name} text={initials(i.name ?? i.handle ?? id)} />
-                    <span className="sharing-who">
-                      <span className="sharing-name">{name}</span>
+                    <span className="sharing-who flex-1 min-w-0 flex flex-col items-start leading-[1.35] [&_small]:max-w-full [&_small]:text-caption [&_small]:text-muted-foreground [&_small]:wrap-anywhere max-xs:[.sharing-link_&]:basis-[calc(100%_-_44px)]">
+                      <span className="sharing-name max-w-full overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
                       <small>
                         Invited (pending) as {ROLE[i.role]} · until {day(i.expiresAt)}
                       </small>
                     </span>
                     {state.isOwner && (
-                      <button type="button" className="sharing-secondary" disabled={busy} onClick={() => withdraw(id, name)} aria-label={`Withdraw ${name}'s invite`}>
+                      <button type="button" className="sharing-secondary flex-none h-8.5 py-0 px-3.5 border border-border rounded-sm bg-background [button&]:text-foreground [&:hover:not(:disabled)]:bg-subtle [.sharing-agents_&]:h-7.5 [.sharing-agents_&]:py-0 [.sharing-agents_&]:px-3" disabled={busy} onClick={() => withdraw(id, name)} aria-label={`Withdraw ${name}'s invite`}>
                         Withdraw
                       </button>
                     )}
@@ -409,10 +415,10 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
             </ul>
           )}
           {!state.isOwner && (
-            <div className="sharing-leave">
-              <p className="sharing-quiet">Only the owner changes who has access.</p>
+            <div className="sharing-leave flex items-center gap-2">
+              <p className="sharing-quiet m-0 text-ui text-muted-foreground flex-1 [.sharing-leave_&]:min-w-0">Only the owner changes who has access.</p>
               {state.me && (
-                <button type="button" className="sharing-secondary" aria-haspopup="dialog" disabled={busy} onClick={() => setLeaving(true)}>
+                <button type="button" className="sharing-secondary flex-none h-8.5 py-0 px-3.5 border border-border rounded-sm bg-background [button&]:text-foreground [&:hover:not(:disabled)]:bg-subtle [.sharing-agents_&]:h-7.5 [.sharing-agents_&]:py-0 [.sharing-agents_&]:px-3" aria-haspopup="dialog" disabled={busy} onClick={() => setLeaving(true)}>
                   Leave
                 </button>
               )}
@@ -421,21 +427,21 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
         </section>
       )}
       {state && state.agents.length > 0 && (
-        <section className="sharing-section" aria-labelledby="sharing-agents-title">
+        <section className="sharing-section grid gap-2 min-w-0" aria-labelledby="sharing-agents-title">
           <h3 id="sharing-agents-title">Connected agents</h3>
-          <ul className="sharing-people sharing-agents" aria-label="Connected agents">
+          <ul className="sharing-people list-none m-0 p-0 grid gap-0.5 max-h-[min(264px,36dvh)] overflow-y-auto [overscroll-behavior:contain] [&_li]:min-h-11 [&_li]:flex [&_li]:items-center [&_li]:gap-3 [&_li]:min-w-0 sharing-agents" aria-label="Connected agents">
             {state.agents.map((a) => (
               <li key={a.id} data-agent={a.id}>
                 <Avatar label={a.name} text={initials(a.name)} />
-                <span className="sharing-who">
-                  <span className="sharing-name">{a.name}</span>
+                <span className="sharing-who flex-1 min-w-0 flex flex-col items-start leading-[1.35] [&_small]:max-w-full [&_small]:text-caption [&_small]:text-muted-foreground [&_small]:wrap-anywhere max-xs:[.sharing-link_&]:basis-[calc(100%_-_44px)]">
+                  <span className="sharing-name max-w-full overflow-hidden text-ellipsis whitespace-nowrap">{a.name}</span>
                   <small>
                     {AGENT_VIA[a.via]} · {since(a.at)}
                     {a.user !== state.me ? ` · ${nameOf(a.user)}'s` : ""}
                     {a.kind === "dcr" ? " · unverified" : ""}
                   </small>
                 </span>
-                <button type="button" className="sharing-secondary" disabled={busy} onClick={() => revoke(a)} aria-label={`Revoke ${a.name}`}>
+                <button type="button" className="sharing-secondary flex-none border border-border rounded-sm bg-background [button&]:text-foreground [&:hover:not(:disabled)]:bg-subtle h-7.5 py-0 px-3" disabled={busy} onClick={() => revoke(a)} aria-label={`Revoke ${a.name}`}>
                   Revoke
                 </button>
               </li>
@@ -444,19 +450,20 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
         </section>
       )}
       {state?.isOwner && (
-        <section className="sharing-section" aria-labelledby="sharing-link-title">
+        <section className="sharing-section grid gap-2 min-w-0" aria-labelledby="sharing-link-title">
           <h3 id="sharing-link-title">Link access</h3>
-          <div className="sharing-link">
-            <span className="sharing-link-icon" aria-hidden>
+          <div className="sharing-link min-h-11 flex items-center gap-3 min-w-0 max-xs:flex-wrap max-xs:gap-y-2">
+            <span className="sharing-link-icon w-8 h-8 flex-none grid place-items-center border border-border rounded-[50%] bg-subtle text-muted-foreground" aria-hidden>
               <Icon name={access === "none" ? "square-lock-02" : "globe-02"} />
             </span>
-            <span className="sharing-who">
+            <span className="sharing-who flex-1 min-w-0 flex flex-col items-start leading-[1.35] [&_small]:max-w-full [&_small]:text-caption [&_small]:text-muted-foreground [&_small]:wrap-anywhere max-xs:basis-[calc(100%_-_44px)]">
+              {/* Link access reads as the row's title, like a person's name. */}
               <MenuButton
                 id="link"
                 open={menu}
                 setOpen={setMenu}
                 align="start"
-                className="sharing-access"
+                className="sharing-access [button&.ghost]:max-w-full [button&.ghost]:h-6 [button&.ghost]:-ml-[7px] [button&.ghost]:py-0 [button&.ghost]:pr-1 [button&.ghost]:pl-1.5 [&.sharing-access]:[button&.ghost]:text-body [button&.ghost]:text-foreground"
                 name="Link access"
                 label={`Link access: ${ACCESS[access]}`}
                 disabled={here}
@@ -469,20 +476,20 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
               <small>{here ? "A link can be made once the file is in your account." : accessHint(access, link)}</small>
             </span>
             {link?.key && (
-              <button type="button" className="sharing-secondary sharing-copy" onClick={() => void copy()}>
+              <button type="button" className="sharing-secondary flex-none border border-border rounded-sm bg-background [button&]:text-foreground [&:hover:not(:disabled)]:bg-subtle [.sharing-agents_&]:h-7.5 [.sharing-agents_&]:py-0 [.sharing-agents_&]:px-3 sharing-copy h-7.5 py-0 px-3 [button&]:text-ui max-xs:[button&]:ml-11" onClick={() => void copy()}>
                 Copy link
               </button>
             )}
           </div>
-          {manual && <input className="sharing-manual" readOnly value={manual} aria-label="Link" autoFocus onFocus={(e) => e.currentTarget.select()} />}
+          {manual && <input className="sharing-manual w-full h-7.5 rounded-sm [input&]:text-caption [input&]:text-muted-foreground" readOnly value={manual} aria-label="Link" autoFocus onFocus={(e) => e.currentTarget.select()} />}
         </section>
       )}
-      <form method="dialog" className={`${dialogActions} sharing-foot`}>
-        <p className="sharing-status" role="status">
+      <form method="dialog" className={`${dialogActions} sharing-foot [&.sharing-foot]:m-0`}>
+        <p className="sharing-status flex-1 min-w-0 m-0 text-ui text-muted-foreground" role="status">
           {error ? "" : note}
         </p>
         {error && (
-          <p className="sharing-status error" role="alert">
+          <p className="sharing-status flex-1 min-w-0 m-0 text-ui text-muted-foreground [&.error]:text-danger error [.popover.tab-tools_p&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_p&]:text-danger [.popover.tab-tools_&]:bg-danger-soft [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" role="alert">
             {error}
           </p>
         )}
@@ -552,10 +559,11 @@ function MenuButton<T extends string>({
   const isOpen = open === id;
   return (
     <>
+      {/* A menu's button: its value and a chevron. */}
       <button
         ref={trigger}
         type="button"
-        className={`ghost h-7 inline-flex items-center py-0 px-2.5 border border-transparent bg-transparent text-muted-foreground font-normal no-underline rounded-full hover:text-foreground hover:bg-hover [.dialog-actions>&]:bg-muted [.dialog-actions>&]:text-inherit [.dialog-actions>&:hover:not(:disabled)]:bg-muted [.dialog-actions>&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] [&.danger:hover]:text-danger sharing-pick ${className}`.trim()}
+        className={`ghost inline-flex items-center border border-transparent bg-transparent text-muted-foreground font-normal no-underline rounded-full hover:text-foreground hover:bg-hover [.dialog-actions>&]:bg-muted [.dialog-actions>&]:text-inherit [.dialog-actions>&:hover:not(:disabled)]:bg-muted [.dialog-actions>&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] [&.danger:hover]:text-danger sharing-pick flex-none gap-1 pr-1 pl-2 text-ui aria-expanded:text-foreground aria-expanded:bg-subtle focus-visible:outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [.sharing-field_&]:h-6.5 [&>svg]:flex-none [&>svg]:opacity-80 ${className}`.trim()}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label={label}
@@ -567,7 +575,7 @@ function MenuButton<T extends string>({
           setOpen(id);
         }}
       >
-        <span className="sharing-pick-label">{children}</span>
+        <span className="sharing-pick-label min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{children}</span>
         <Icon name="arrow-down-01" size={14} />
       </button>
       {isOpen && (

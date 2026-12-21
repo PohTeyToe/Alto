@@ -562,7 +562,7 @@ export function AddAppSheet({ onClose, onSubmit }: { onClose: () => void; onSubm
           );
         }}
       >
-        <label ref={field} className="app-field" data-invalid={error ? "" : undefined}>
+        <label ref={field} className="app-field [.create-app-name_&]:flex-1 [.create-app-name_&]:min-w-0 flex items-center gap-2 h-9 py-0 px-3.5 border border-border rounded-full bg-background text-muted-foreground cursor-text [transition:border-color_150ms_ease-in-out,box-shadow_150ms_ease-in-out] focus-within:border-focus-line [&.app-field]:data-invalid:border-danger data-invalid:[box-shadow:inset_0_0_0_0.5px_var(--danger)] [&_svg]:flex-none [&_input]:flex-1 [&_input]:min-w-0 [&_input]:h-full [&_input]:p-0 [&_input]:border-none [&_input]:outline-none [&_input]:[background:none] [&_input]:text-foreground [&_input]:[font-family:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit] [&_input]:text-body [&_input]:font-normal [&_input::placeholder]:text-placeholder [&_input::placeholder]:font-normal" data-invalid={error ? "" : undefined}>
           <Icon name="link-01" />
           <input
             type="text"
@@ -584,7 +584,7 @@ export function AddAppSheet({ onClose, onSubmit }: { onClose: () => void; onSubm
           />
         </label>
         {error && (
-          <p id="app-field-error" className="app-field-error" role="alert">
+          <p id="app-field-error" className="app-field-error [.create-app-name+&]:ml-15 mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-danger [animation:field-error-in_150ms_ease-out] motion-reduce:[animation:none]!" role="alert">
             {error}
           </p>
         )}

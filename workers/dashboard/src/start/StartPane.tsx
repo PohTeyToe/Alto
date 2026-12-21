@@ -56,7 +56,7 @@ function OwnStart({ app }: { app: InstalledApp }) {
   return (
     <div className="app-stage">
       {problem && (
-        <div className="app-loading error" role="alert">
+        <div className="app-loading error text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui" role="alert">
           {problem}
         </div>
       )}
@@ -357,13 +357,13 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               </div>
             </header>
             {failed && (
-              <p className="error start-error" role="alert">
+              <p className="error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui start-error" role="alert">
                 {failed}
               </p>
             )}
             {listError ? (
               <div className="start-error" role="alert">
-                <p className="error">Couldn't list the files: {listError}</p>
+                <p className="error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft text-danger mt-3 mx-0 mb-0 [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui">Couldn't list the files: {listError}</p>
                 <button type="button" className={ghostButton} onClick={() => setRelist((n) => n + 1)}>
                   Try again
                 </button>
