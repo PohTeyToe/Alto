@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/address.ts at d41952723ad6c109eb1974122b5a6d4920785c71: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/address.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A board by its file's address (AUI-432). Alto gives every file one: its owner's handle, its folders and its name on
  * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional; Alto
@@ -10,6 +10,7 @@
  * never changes, while the address then names nothing (Alto has no redirects). So boards.json keeps the CLI URL, never
  * the address, and the CLI prints a board by its prefix and name.
  */
+import { edition } from "./edition.ts";
 import { Usage } from "./args.ts";
 import { BOARD_APP, SignedOut, deviceHeaders } from "./auth.ts";
 import { boards, saveBoards } from "./config.ts";
@@ -65,7 +66,7 @@ export async function resolveAddress(url: URL): Promise<string> {
   const response = await fetch(to, {
     headers: { ...(await deviceHeaders(host, "GET", to)), accept: "application/json" },
   });
-  if (response.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: board login ${host}`);
+  if (response.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: ${edition.cli} login ${host}`);
   if (response.status === 404) throw new Usage(NO_BOARD_THERE);
   if (!response.ok) throw new Error(`${host} didn't look the address up (${response.status}).`);
   const file = (await response.json().catch(() => null)) as { app?: unknown; id?: unknown } | null;

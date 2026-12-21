@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at d41952723ad6c109eb1974122b5a6d4920785c71: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board's events in an Antigravity conversation (AUI-668), and Antigravity started on the board.
  *

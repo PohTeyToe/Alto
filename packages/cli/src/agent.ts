@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at d41952723ad6c109eb1974122b5a6d4920785c71: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -45,7 +45,7 @@ import { goodbyeLaunch } from "./presence.ts";
 import { reinstallCommand } from "./update.ts";
 import { shellLine } from "./shell.ts";
 import { stoppedBy } from "./wake.ts";
-import { alto } from "./edition.ts";
+import { alto, edition } from "./edition.ts";
 
 /** The `board agent` subcommands that are the CLI's own; any other first argument launches a coding agent. */
 export const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign", "name"];
@@ -190,7 +190,7 @@ async function readiness(): Promise<Readiness> {
 function missingLine(ready: Readiness): string {
   if (ready.none) return NONE;
   const [host] = ready.signedOut;
-  return ready.signedOut.length === 1 ? new SignedOut(host).message : `Not signed in to ${ready.signedOut.join(", ")}. Run: board login`;
+  return ready.signedOut.length === 1 ? new SignedOut(host).message : `Not signed in to ${ready.signedOut.join(", ")}. Run: ${edition.cli} login`;
 }
 
 /** The URL in the form's answer: the URL, or the dialog's whole Run line (`board attach <url> && board agent`) pasted. */

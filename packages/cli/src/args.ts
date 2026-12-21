@@ -1,4 +1,6 @@
-// A copy of assistant-ui/board packages/cli/src/args.ts at d41952723ad6c109eb1974122b5a6d4920785c71: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/args.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
+import { edition } from "./edition.ts";
+
 /**
  * `--flag value`, `--flag=value` and bare `--flag` (true); everything else is a positional. `--` ends the flags. A flag
  * given twice keeps its last value in `flags`; `all` has every value in order (`flags()`: `--review a --review b`).
@@ -71,5 +73,5 @@ export function refuseUnknownFlags(name: string, args: Args, known: readonly str
   const unknown = Object.keys(args.flags).filter((f) => !known.includes(f) && !EVERY_COMMAND.includes(f));
   if (!unknown.length) return;
   const takes = [...known, ...EVERY_COMMAND].map((f) => `--${f}`).join(", ");
-  throw new Usage(`board ${name} doesn't take ${unknown.map((f) => `--${f}`).join(", ")}. It takes: ${takes}.${usage ? `\n${usage}` : ""}\nSee: board help`);
+  throw new Usage(`${edition.cli} ${name} doesn't take ${unknown.map((f) => `--${f}`).join(", ")}. It takes: ${takes}.${usage ? `\n${usage}` : ""}\nSee: ${edition.cli} help`);
 }

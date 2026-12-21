@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at d41952723ad6c109eb1974122b5a6d4920785c71: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner
@@ -33,7 +33,7 @@ export const MONITOR_TIMEOUT_MS = 1_800_000;
  * for named agents (BOARD_AGENT, a standing agent's folder) and checkouts, until named agents come to alto (Alto
  * assistant-ui/alto packages/cli, section 4).
  */
-export const ALTO_INSTALL = "npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz'";
+export const ALTO_INSTALL = "npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'";
 
 /** A shell word: the string in single quotes, each of its own quotes closed, escaped and reopened (as the Board's connect.ts). */
 const shellWord = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;

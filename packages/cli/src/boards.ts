@@ -1,5 +1,6 @@
-// A copy of assistant-ui/board packages/cli/src/boards.ts at d41952723ad6c109eb1974122b5a6d4920785c71: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/boards.ts at b7bdb6a0a944b651fab1107d10536527c226b15c: change it there, then pnpm -C packages/cli sync:board.
 /** The boards attached on this machine and a client for each. A key's prefix picks its board. */
+import { edition } from "./edition.ts";
 import { BoardClient, type Identity } from "./client.ts";
 import { boards, type BoardEntry } from "./config.ts";
 import { Usage } from "./args.ts";
@@ -23,7 +24,7 @@ export function attached(identity: Identity = identityOf()): Attached[] {
 export const boardLine = (prefix: string, entry: BoardEntry) => `${prefix}  ${entry.name}${entry.dev !== undefined ? `  ${entry.url}  (local, as ${entry.dev})` : ""}`;
 
 /** What a command for a board says when none is attached here. */
-export const NONE = "No board is attached here. Run: board attach <url>   (the URL is in the board's \"Connect an agent\" dialog)";
+export const NONE = `No board is attached here. Run: ${edition.cli} attach <url>   (the URL is in the board's "Connect an agent" dialog, or a file's Share in Alto)`;
 
 /** The board a command is for: `--board`, else the key's prefix, else the only one attached. */
 export function boardFor(options: { key?: string; board?: string }, identity: Identity = identityOf()): Attached {
