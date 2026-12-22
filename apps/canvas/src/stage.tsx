@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Item, LiveBox, Peer } from "../backend/src/board";
 import type { ById } from "./geometry";
-import { Glide, Pace, samePlace, type Place } from "./glide";
+import { Glide, Pace, samePlace, sendEvery, type Place } from "./glide";
 import { Overlay, type OverlayProps } from "./overlay";
 import { World, type WorldProps } from "./world";
 
@@ -16,6 +16,7 @@ import { World, type WorldProps } from "./world";
 const ONCE_MS = 160;
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
 
+const sameOf = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const placeOf = (item: Item): Place => ({ x: item.x, y: item.y, w: item.w, h: item.h, rot: item.rot, ...("size" in item && { size: item.size }) });
 
 /** `item` where someone has it in hand. */
@@ -55,8 +56,10 @@ export function Stage({ items, peers, mine, picked, joining, view, ...rest }: St
       const was = motion.peers.get(peer.id);
       const pace = was?.pace ?? new Pace();
       here.set(peer.id, { peer, pace });
-      if (was?.peer === peer) continue;
-      const ms = still ? 0 : pace.beat(now);
+      // Each by their own: the list is made anew whenever anyone's changes, this person's included.
+      if (was && sameOf(was.peer.cursor, peer.cursor) && sameOf(was.peer.live, peer.live) && sameOf(was.peer.drawing, peer.drawing)) continue;
+      const over = pace.beat(now, sendEvery(peers.length, Object.keys(peer.live ?? {}).length));
+      const ms = still ? 0 : over;
       for (const id of Object.keys({ ...was?.peer.live, ...peer.live })) held.set(id, ms);
       if (peer.drawing) held.set(peer.drawing.id, ms);
       if (was?.peer.cursor && peer.cursor) glide.go(`cursor:${peer.id}`, was.peer.cursor, peer.cursor, now, ms);

@@ -44,17 +44,23 @@ export class Glide {
   }
 }
 
-/** The time between someone's updates, as they come: how long the way to each new place takes. */
+/**
+ * How long a page waits between what it says of its person (board.tsx): about 30 times a second, and less often the more
+ * `others` hear it or the more items they have in hand (ms). What `Pace` takes for a pause is told from the same number.
+ */
+export const sendEvery = (others: number, inHand: number) => Math.max(33, 4 * others, 2 * inHand);
+
+/** The time between one person's updates, as they come: how long the way to each new place takes. */
 export class Pace {
   #last = -Infinity;
   /** The last few gaps: the longest of them is the time to give, so one that comes a moment late finds the last still under way. */
-  #gaps = [40];
-  /** One came at `now`: how long its way takes. */
-  beat(now: number): number {
+  #gaps: number[] = [];
+  /** One came at `now` from someone who sends `every` so often (sendEvery): how long its way takes. */
+  beat(now: number, every: number): number {
     const gap = now - this.#last;
     this.#last = now;
-    // A pause isn't the pace: the first after one goes as those before it did.
-    if (gap < 250) this.#gaps = [...this.#gaps.slice(-5), gap];
-    return Math.max(...this.#gaps) + 4;
+    // Longer than a late one, it is a pause and not the pace: the first after it goes as those before it did.
+    if (gap < 2 * every + 60) this.#gaps = [...this.#gaps.slice(-5), gap];
+    return Math.max(every, ...this.#gaps) + 4;
   }
 }

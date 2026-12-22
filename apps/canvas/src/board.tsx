@@ -11,6 +11,7 @@ import type { Commands } from "../backend/src/host";
 import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
+import { sendEvery } from "./glide";
 import type { Pictures } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
 import { held, Stage } from "./stage";
@@ -189,7 +190,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     if (!onPresence) return;
     const { cursor, selection, live, drawing } = { ...presence.current, ...patch };
     presence.current = { selection: selection!, ...(cursor && { cursor }), ...(live && { live }), ...(drawing && { drawing }) };
-    const every = Math.max(33, 4 * peers.length, 2 * Object.keys(live ?? {}).length);
+    const every = sendEvery(peers.length, Object.keys(live ?? {}).length);
     const wait = presenceLast.current + every - performance.now();
     if (immediate || wait <= 0) flushPresence();
     else presenceTimer.current ??= setTimeout(flushPresence, wait);
