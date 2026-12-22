@@ -607,7 +607,8 @@ export async function registerHost(user: string, exports: any, body: { name?: un
   const secret = randomId(32);
   const ws = exports.Workspace.getByName(user);
   try {
-    await ws.noteAgentbaseHost(id);
+    // Undefined from a Workspace on the build before the refusal: noted.
+    if ((await ws.noteAgentbaseHost(id)) === false) return fail("too-many", "You have as many computers here as Alto keeps. Remove one you no longer use on Alto's Agents page, then add this one.", 409);
   } catch {
     // Its Workspace may run the build before hosts for a few minutes after a deploy.
     return fail("try-again", "Alto is updating: try again in a minute.", 503);

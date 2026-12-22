@@ -734,12 +734,15 @@ export class Workspace extends DurableObject<Env> {
     this.ctx.storage.kv.delete(`fileagent:${n.app}\n${n.lw}\n${n.grant}`);
   }
 
-  /** This person's agent sessions (agent-session.ts), by id: at most AGENT_SESSIONS, the oldest go. */
-  noteSession(id: string) {
+  /**
+   * This person's agent sessions (agent-session.ts), by id: false, and none noted, at AGENT_SESSIONS. None makes room by
+   * itself: a session not listed here would go on, its agents connected, where the person can't see or end it.
+   */
+  noteSession(id: string): boolean {
     const kv = this.ctx.storage.kv;
+    if ([...kv.list<number>({ prefix: "session:" })].length >= AGENT_SESSIONS) return false;
     kv.put(`session:${id}`, Date.now());
-    const all = [...kv.list<number>({ prefix: "session:" })].sort((a, b) => a[1] - b[1]);
-    for (const [k] of all.slice(0, Math.max(0, all.length - AGENT_SESSIONS))) kv.delete(k);
+    return true;
   }
   sessions(): string[] {
     return [...this.ctx.storage.kv.list<number>({ prefix: "session:" })].sort((a, b) => b[1] - a[1]).map(([k]) => k.slice("session:".length));
@@ -748,12 +751,12 @@ export class Workspace extends DurableObject<Env> {
     this.ctx.storage.kv.delete(`session:${id}`);
   }
 
-  /** This person's Agentbase hosts (agentbase.ts), by id: at most AGENTBASE_HOSTS, the oldest go. */
-  noteAgentbaseHost(id: string) {
+  /** This person's Agentbase hosts (agentbase.ts), by id: false, and none noted, at AGENTBASE_HOSTS, as noteSession. */
+  noteAgentbaseHost(id: string): boolean {
     const kv = this.ctx.storage.kv;
+    if ([...kv.list<number>({ prefix: "abhost:" })].length >= AGENTBASE_HOSTS) return false;
     kv.put(`abhost:${id}`, Date.now());
-    const all = [...kv.list<number>({ prefix: "abhost:" })].sort((a, b) => a[1] - b[1]);
-    for (const [k] of all.slice(0, Math.max(0, all.length - AGENTBASE_HOSTS))) kv.delete(k);
+    return true;
   }
   agentbaseHosts(): string[] {
     return [...this.ctx.storage.kv.list<number>({ prefix: "abhost:" })].sort((a, b) => a[1] - b[1]).map(([k]) => k.slice("abhost:".length));

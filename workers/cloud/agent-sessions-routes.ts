@@ -77,14 +77,15 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   const host = /^\/agents\/hosts\/([^/]+)$/.exec(path);
   if (host && request.method === "DELETE" && cli) return browserOnly();
   if (host && request.method === "DELETE") return (await removeHost(exports, user, host[1]!)) ? json({ removed: true }) : fail("no-host", "No such host.", 404);
+  /** The person's sessions, newest first. An ended one is deleted (one that ended before ending deleted it, too); one gone is forgotten. */
+  const listed = async () => {
+    const ids: string[] = await ws.sessions();
+    const views = await Promise.all(ids.map((id) => session(id).view(user).catch(() => undefined)));
+    for (const [i, v] of views.entries()) if (v === null || v?.ended !== undefined) await deleteSession(ids[i]!);
+    return views.filter((v) => v && v.ended === undefined);
+  };
   if (path === "/agents") {
-    if (request.method === "GET") {
-      const ids: string[] = await ws.sessions();
-      const views = await Promise.all(ids.map((id) => session(id).view(user).catch(() => undefined)));
-      // An ended session is deleted (one that ended before ending deleted it, too); one gone is forgotten.
-      for (const [i, v] of views.entries()) if (v === null || v?.ended !== undefined) await deleteSession(ids[i]!);
-      return json({ sessions: views.filter((v) => v && v.ended === undefined) });
-    }
+    if (request.method === "GET") return json({ sessions: await listed() });
     if (request.method === "POST") {
       const body = (await jsonBody(request)) as Record<string, unknown> | null;
       const name = cleanText(body?.name, 80) ?? defaultName();
@@ -103,7 +104,11 @@ export async function agentsRoute(request: Request, path: string, user: string, 
         if (!v.online) return fail("host-offline", `${v.name} is offline: open Agentbase on it.`, 409);
       }
       const id = `as_${randomId(16)}`;
-      await ws.noteSession(id);
+      // Full: ended ones still noted give their places back, else the person ends one. (Undefined from a Workspace on the build before the refusal: noted.)
+      if ((await ws.noteSession(id)) === false) {
+        const live = (await listed()).length;
+        if ((await ws.noteSession(id)) === false) return fail("too-many", `You have ${live} agent sessions open, as many as Alto keeps. End one you no longer need on the Agents page, then start a new one.`, 409);
+      }
       await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}), ...(open ? { startedBy: { app: open.app, lw: open.lw } } : {}) });
       // The file it starts from is open, and its agent hears that file, before the agent starts.
       if (open) {
