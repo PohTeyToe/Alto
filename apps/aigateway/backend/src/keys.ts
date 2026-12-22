@@ -59,13 +59,14 @@ export function keyFault(status: number | undefined, message: string, body?: unk
 }
 
 /**
- * Whether a 403 or 404 refuses the key only this call's model (OpenAI's project without access, Anthropic's "specified
- * resource"; OpenAI's 404 is the same for a model that doesn't exist): another key may have it, and this one still serves
- * other models, so it doesn't rest.
+ * Whether a 403 or 404 refuses the key only this call's model: another key may have it, and this one still serves other
+ * models, so it doesn't rest. The code (OpenAI) or the message says so: Google's "models/x is no longer available to new
+ * users", Anthropic's "model: x" and its 403's "specified resource". A 404 is the same for a model that doesn't exist; one
+ * for a wrong URL names no model.
  */
 export function modelFault(status: number | undefined, message: string, body?: unknown): boolean {
   if (status !== 403 && status !== 404) return false;
-  return errorCodes(body).includes("model_not_found") || (status === 403 && /\bmodels?\b|\bspecified resource\b/i.test(message));
+  return errorCodes(body).includes("model_not_found") || /\bmodels?\b|\bspecified resource\b/i.test(message);
 }
 
 /** The codes of a provider's own error object, and of nothing else in its answer: a model may write the same words. */
