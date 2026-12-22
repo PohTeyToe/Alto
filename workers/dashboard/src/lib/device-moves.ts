@@ -204,7 +204,7 @@ async function move(stored: InstalledApp): Promise<void> {
       soon = LATE[late].soon;
       throw new Error(LATE[late].why);
     }
-    await replaceBundle(id, bundle, undefined, verified, over);
+    await replaceBundle(id, bundle, undefined, { staged: verified, over });
     await settle(id, from, to);
   } catch (error) {
     const now = await getApp(id).catch(() => undefined);

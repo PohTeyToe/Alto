@@ -7,7 +7,7 @@
 // Every live file of an app runs on the app's one origin (label(DID)), so local
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
-import { listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
+import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { tabMemo } from "./tab-memo";
 
@@ -242,28 +242,35 @@ const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").
  * `asked`: the install it was asked for; the app installed again since, at any moment of this, stays (apps.ts replaced).
  * `confirmed`: the files on this device the confirm counted (removeAppConfirm's `local`); when there are others now
  * (a file made in another window), nothing is removed, so the person is asked again. Fewer is no reason to stop: a
- * removal that was cut short and goes on finds the ones it deleted gone. `resumed`: this goes on with one that was cut
- * short, which may have erased some of the data already.
+ * removal that was cut short and goes on finds the ones it deleted gone. `begunBefore`: an earlier try, cut short, may have
+ * erased some of the data already.
  */
-export async function removeAppWithFiles(appId: string, erase: Eraser, asked: { install: string | undefined }, confirmed?: string[], resumed = false): Promise<void> {
+export async function removeAppWithFiles(appId: string, erase: Eraser, asked: { install: string | undefined }, confirmed?: string[], begunBefore = false): Promise<void> {
   const app = (await listApps()).find((a) => a.id === appId);
   if (app && !sameInstall(app, asked)) throw replaced(app.name);
   if (confirmed && localIds(await liveFilesOf(appId)).some((id) => !confirmed.includes(id))) {
-    throw Object.assign(new Error(`${app?.name ?? "The app"}'s files on this device changed since you were asked. ${resumed ? "Some of its data may already be gone" : "Nothing was removed"}; remove it again to see what goes.`), { code: "files-changed", unfinished: resumed });
+    throw Object.assign(new Error(`${app?.name ?? "The app"}'s files on this device changed since you were asked. ${begunBefore ? "Some of its data may already be gone" : "Nothing was removed"}; remove it again to see what goes.`), { code: "files-changed", unfinished: begunBefore });
   }
-  // Its data first, once: if that fails, nothing else is gone.
-  if (app) {
-    await erase(app).catch((e: unknown) => {
-      // The erase's code goes with it (sandbox.ts eraseOrigin): a timeout or the sandbox's refusal.
-      if ((e as { code?: unknown } | null)?.code === "replaced") throw e;
-      const { code, begun } = (e as { code?: unknown; begun?: unknown } | null) ?? {};
-      const why = e instanceof Error ? e.message : String(e);
-      // Once the erase began, some of the data may be gone: never "it wasn't removed" as if it were whole.
-      throw Object.assign(new Error(begun || resumed ? `Couldn't finish removing ${app.name}. Some of its data on this device may already be gone. Remove it again to finish. ${why}` : `Couldn't delete ${app.name}'s data on this device, so it wasn't removed: ${why}`, { cause: e }), { code: typeof code === "string" ? code : "erase", unfinished: begun === true || resumed });
+  // Everything a removal reads comes before the first thing that can't be undone: one that can't finish doesn't start.
+  let begun = begunBefore;
+  try {
+    const keys = app ? await keysOf(app) : [];
+    // Its data, where its frames ran. Then its files' rows, its record and its keys, together.
+    if (app) await erase(app);
+    begun = true;
+    await removeApp(appId, asked, keys);
+  } catch (e) {
+    const { code, begun: erasing } = (e as { code?: unknown; begun?: unknown } | null) ?? {};
+    begun ||= erasing === true;
+    if (code === "replaced" && !begun) throw e;
+    const name = app?.name ?? "the app";
+    const why = e instanceof Error ? e.message : String(e);
+    // The error's code goes with it: a timeout or the sandbox's refusal (sandbox.ts eraseOrigin).
+    throw Object.assign(new Error(begun ? `Couldn't finish removing ${name}. Some of its data on this device may already be gone. Remove it again to finish. ${why}` : `Couldn't delete ${name}'s data on this device, so it wasn't removed: ${why}`, { cause: e }), {
+      code: typeof code === "string" ? code : "erase",
+      unfinished: begun,
     });
   }
-  // Then its files' rows, its record and its key, together.
-  await removeApp(appId, asked);
   invalidateLiveFilesCache();
   notifyLiveFilesChanged();
 }

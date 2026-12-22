@@ -10,6 +10,7 @@ import { bundleHash, bytesHash, verifyRangeHead } from "./swbn/verify";
 import { committed, req, store } from "./db";
 import { isStorePath } from "../../store";
 import { DEV_ORIGINS } from "./remote-apps";
+import { removalLock } from "./remove-app";
 import { prefetchDid } from "./swbn/did-fetch";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { checkUpdateUrl } from "./swbn/updates";
@@ -137,74 +138,77 @@ export async function readHosted(url: string, didHint?: string, { trust }: { tru
 export async function saveHosted(
   read: BundleAt,
   source: AppSource,
-  { followsUrl: asked = false, updating }: { followsUrl?: boolean; updating?: InstalledApp } = {},
+  { followsUrl: asked = false, updating, installing = false }: { followsUrl?: boolean; updating?: InstalledApp; installing?: boolean } = {},
 ): Promise<InstalledApp> {
   // Not over one being removed (appToInstallOver). An update of it goes on: it only rewrites the record, which the
   // removal then deletes all the same.
   const existing = updating ?? (await appToInstallOver(read.did));
   const key = await labelForId(read.did);
   const hash = await rangeHash(read.head.block);
-  // Re-read and commit in one transaction. A publisher check may have outlived a channel switch or uninstall.
-  let target: IDBObjectStore | undefined;
-  let prev: InstalledApp | undefined;
-  if (existing) {
-    target = await store("readwrite");
-    prev = await req(target.get(existing.id));
-    if (!prev) throw new Error("The app was removed during the install.");
-  }
-  if (updating && (
-    !prev || prev.hash !== updating.hash || prev.bundleId !== read.did ||
-    prev.updates?.pending?.hash !== updating.updates?.pending?.hash || prev.updates?.mode !== updating.updates?.mode ||
-    prev.updates?.customFeed !== updating.updates?.customFeed || prev.updates?.channel !== updating.updates?.channel
-  )) {
-    throw new Error("The app or its update settings changed during the update.");
-  }
-  // A pinned app takes only its key's builds, an Open by URL too, and never follows a URL (src/lib/app-source.ts).
-  const followsUrl = hostedOverPin(prev, read.head.signed, asked);
-  const m = read.manifest;
-  const got = { version: m.version ?? "0", build: m.build };
-  if (prev && compareReleases(got, { version: prev.version ?? "0", build: prev.build }) < 0) {
-    throw new Error(`${read.url} is an older release (${releaseLabel(got)}) than the ${prev.name} here (${releaseLabel({ version: prev.version ?? "0", build: prev.build })}).`);
-  }
-  const app: InstalledApp = {
-    ...(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), size: 0 }),
-    ...(updating ? {} : { install: crypto.randomUUID() }),
-    // Nothing stored: an app installed here from its bundle gives its copy up (its sandbox drops its own as it
-    // loads this build by range, and keeps the app's data).
-    bundle: new ArrayBuffer(0),
-    pendingBundle: undefined,
-    updates: prev?.updates || updating ? {
-      ...prev?.updates,
-      pending: undefined,
-      available: undefined,
-      ...(updating && { updated: { from: updating.version, fromBuild: updating.build, ...got, at: Date.now() }, lastError: undefined }),
-    } : undefined,
-    key,
-    bundleId: read.did,
-    name: read.name ?? new URL(read.url).pathname.split("/").pop()!.replace(/\.s?wbn$/i, ""),
-    icon: read.icon,
-    // its DID, not this URL: the DID gives its builds (src/lib/app-source.ts). bundleUrl is where this build is.
-    source: keepPin(prev?.source, didSource(source, read.did, read.manifest.update)),
-    bundleUrl: read.url,
-    bundleHash: read.hash,
-    // What the sandbox calls this build once it checked it (boot.ts loadRange): so a launch can go straight to it.
-    hash,
-    followsUrl: followsUrl || undefined,
-    manifest: m,
-    ...manifestFields(m),
-    // An Open by URL follows the URL, not a feed.
-    ...(followsUrl && { updateUrl: undefined, channels: undefined }),
-    ...(prev?.bundleHash !== read.hash && { sandbox: undefined, problem: undefined }),
+  const write = async (): Promise<InstalledApp> => {
+    // Re-read and commit in one transaction. A publisher check may have outlived a channel switch or uninstall.
+    let target: IDBObjectStore | undefined;
+    let prev: InstalledApp | undefined;
+    if (existing) {
+      target = await store("readwrite");
+      prev = await req(target.get(existing.id));
+      if (!prev) throw new Error("The app was removed during the install.");
+    }
+    if (updating && (
+      !prev || prev.hash !== updating.hash || prev.bundleId !== read.did ||
+      prev.updates?.pending?.hash !== updating.updates?.pending?.hash || prev.updates?.mode !== updating.updates?.mode ||
+      prev.updates?.customFeed !== updating.updates?.customFeed || prev.updates?.channel !== updating.updates?.channel
+    )) {
+      throw new Error("The app or its update settings changed during the update.");
+    }
+    // A pinned app takes only its key's builds, an Open by URL too, and never follows a URL (src/lib/app-source.ts).
+    const followsUrl = hostedOverPin(prev, read.head.signed, asked);
+    const m = read.manifest;
+    const got = { version: m.version ?? "0", build: m.build };
+    if (prev && compareReleases(got, { version: prev.version ?? "0", build: prev.build }) < 0) {
+      throw new Error(`${read.url} is an older release (${releaseLabel(got)}) than the ${prev.name} here (${releaseLabel({ version: prev.version ?? "0", build: prev.build })}).`);
+    }
+    const app: InstalledApp = {
+      ...(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), size: 0 }),
+      ...(prev && !installing ? {} : { install: crypto.randomUUID() }),
+      // Nothing stored: an app installed here from its bundle gives its copy up (its sandbox drops its own as it
+      // loads this build by range, and keeps the app's data).
+      bundle: new ArrayBuffer(0),
+      pendingBundle: undefined,
+      updates: prev?.updates || updating ? {
+        ...prev?.updates,
+        pending: undefined,
+        available: undefined,
+        ...(updating && { updated: { from: updating.version, fromBuild: updating.build, ...got, at: Date.now() }, lastError: undefined }),
+      } : undefined,
+      key,
+      bundleId: read.did,
+      name: read.name ?? new URL(read.url).pathname.split("/").pop()!.replace(/\.s?wbn$/i, ""),
+      icon: read.icon,
+      // its DID, not this URL: the DID gives its builds (src/lib/app-source.ts). bundleUrl is where this build is.
+      source: keepPin(prev?.source, didSource(source, read.did, read.manifest.update)),
+      bundleUrl: read.url,
+      bundleHash: read.hash,
+      // What the sandbox calls this build once it checked it (boot.ts loadRange): so a launch can go straight to it.
+      hash,
+      followsUrl: followsUrl || undefined,
+      manifest: m,
+      ...manifestFields(m),
+      // An Open by URL follows the URL, not a feed.
+      ...(followsUrl && { updateUrl: undefined, channels: undefined }),
+      ...(prev?.bundleHash !== read.hash && { sandbox: undefined, problem: undefined }),
+    };
+    if (!prev) {
+      Object.assign(app, await (await import("./origins")).newPlacement(app));
+      // Another install of this DID got here first (a second open, another tab): this build moves that app instead.
+      const same = await addApp(app);
+      return same ? saveHosted(read, source, { followsUrl: asked, installing }) : app;
+    }
+    await committed(target!.put(app));
+    notifyAppsChanged();
+    return app;
   };
-  if (!prev) {
-    Object.assign(app, await (await import("./origins")).newPlacement(app));
-    // Another install of this DID got here first (a second open, another tab): this build moves that app instead.
-    const same = await addApp(app);
-    return same ? saveHosted(read, source, { followsUrl: asked }) : app;
-  }
-  await committed(target!.put(app));
-  notifyAppsChanged();
-  return app;
+  return existing && !updating ? removalLock(existing.id, write) : write();
 }
 
 /** A build got from `url` is the app `did` names and the build `hash` names, when they are given: else the one error. */
@@ -226,7 +230,7 @@ export async function installHosted(
 ): Promise<AppSummary> {
   const read = await readHosted(url, did);
   mustBe(url, { did, hash: expectedHash }, read);
-  const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl });
+  const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl, installing: true });
   return summary;
 }
 

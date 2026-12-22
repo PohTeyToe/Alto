@@ -204,7 +204,7 @@ async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" 
       { timeoutMs: 180_000 },
     ).done;
     // 4. The switch: the record, then what this device keeps by DID.
-    await replaceBundle(id, bundle, app.source?.kind === "did" ? { kind: "did", value: to } : app.source, verified);
+    await replaceBundle(id, bundle, app.source?.kind === "did" ? { kind: "did", value: to } : app.source, { staged: verified });
     await finish(id, from, to);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

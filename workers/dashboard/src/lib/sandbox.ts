@@ -564,13 +564,18 @@ async function eraseAll(given: Parameters<typeof eraseAppData>[0], mark?: (step:
   const now = await getApp(given.id);
   if (now && !sameInstall(now, given)) throw replaced(given.name);
   const app = now ?? given;
-  await eraseOrigin(app, mark);
-  // The copies it left behind (origins.ts formerOriginsOf: a relabel, a DID move), which kept the data they carried over.
+  // The copies it left behind (origins.ts formerOriginsOf: a relabel, a DID move), which kept the data they carried over:
+  // found before anything is erased.
   const former = await formerOriginsOf(app);
-  await Promise.all(former.map((o) => eraseAt(`${sandboxOrigin(o.runsOn)}${ERASE_PATH}`, o.bundleId, o.key).catch(() => {})));
-  mark?.("kept");
-  await forgetKept(app.id);
-  await updateApp(app.id, { sandbox: undefined });
+  await eraseOrigin(app, mark);
+  try {
+    await Promise.all(former.map((o) => eraseAt(`${sandboxOrigin(o.runsOn)}${ERASE_PATH}`, o.bundleId, o.key).catch(() => {})));
+    mark?.("kept");
+    await forgetKept(app.id);
+    await updateApp(app.id, { sandbox: undefined });
+  } catch (e) {
+    throw Object.assign(e as Error, { begun: true });
+  }
 }
 
 /** True when the origin belongs to this app alone, so what it holds is ours. */

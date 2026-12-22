@@ -386,7 +386,7 @@ async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean)
  */
 async function swapIn(app: InstalledApp, bundle: ArrayBuffer, staged: Staged) {
   // The copy checked it against its floor and stored it (stage): not asked again.
-  await replaceBundle(app.id, bundle, app.source, staged.verified);
+  await replaceBundle(app.id, bundle, app.source, { staged: staged.verified });
   const hash = await sha256Hex(bundle);
   const build = await bundleHash(bundle);
   const trust = await confirmTrust(app.bundleId, (await getApp(app.id))?.trust ?? app.trust, asTrust(staged.trust));

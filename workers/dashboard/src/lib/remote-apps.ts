@@ -7,8 +7,9 @@
 // (src/lib/swbn/range.ts): streamed by one GET when cold, then read by
 // range for the gaps, never kept whole, and trusted for its signature, not
 // its host.
-import { addApp, appToInstallOver, notifyAppsChanged, type InstalledApp } from "./apps";
+import { addApp, appToInstallOver, getApp, notifyAppsChanged, type InstalledApp } from "./apps";
 import { committed, store } from "./db";
+import { removalLock } from "./remove-app";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "./remote";
 import { checkUpdateUrl, devUpdateOrigins } from "./swbn/updates";
@@ -63,7 +64,6 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   const info = await readRemoteManifest(base);
   const record = (kept: Partial<InstalledApp> & Pick<InstalledApp, "id" | "addedAt" | "bundle" | "size">): InstalledApp => ({
     ...kept,
-    install: crypto.randomUUID(),
     key: label,
     runsOn,
     bundleId: base,
@@ -73,13 +73,17 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
     hash: `remote:${base}`,
     remote: { url: base, start: info.start },
   });
-  let app = record(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), bundle: new ArrayBuffer(0), size: 0 });
+  let app = record(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), install: crypto.randomUUID(), bundle: new ArrayBuffer(0), size: 0 });
   // Another open of this URL (another tab) may have added it since prev was read: addApp checks and writes in one
   // transaction, and a loser refreshes the app that won instead of adding a second one.
   const same = prev ? undefined : await addApp(app);
   if (prev || same) {
     if (same) app = record(same);
-    await committed((await store("readwrite")).put(app));
+    await removalLock(app.id, async () => {
+      // Removed since it was read: added afresh.
+      if (!(await getApp(app.id))) app = { ...app, id: crypto.randomUUID(), addedAt: Date.now(), install: crypto.randomUUID() };
+      await committed((await store("readwrite")).put(app));
+    });
     notifyAppsChanged();
   }
   return (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "link" }));

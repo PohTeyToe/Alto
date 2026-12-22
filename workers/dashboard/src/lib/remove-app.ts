@@ -6,9 +6,9 @@
 // apps are being removed, and a failure not shown yet, live here, below any page, and Home reads them as it mounts
 // (useRemovals). The requests are kept for this browser (localStorage), where every tab follows them: each hides the
 // app, its installs over it wait (removalOf), and a removal cut short, by a reload or by its tab closing, goes on in the
-// next tab there is. It goes on only on the install it was asked for, unused since: any other comes back, saying so.
+// next tab there is. It goes on only on the install it was asked for, unused since: for any other it stops, and says so.
 import { useSyncExternalStore } from "react";
-import { appWithBundleId, getApp, sameInstall, updateApp } from "./apps";
+import { appWithBundleId, getApp, replaced, sameInstall, updateApp } from "./apps";
 import { fileRemoveFailed, fileShellTiming } from "./error-filing";
 import { liveFilesOf, removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "./sandbox";
@@ -24,8 +24,11 @@ export interface Removal {
   local: string[] | undefined;
   install: string | undefined;
 }
-/** `at`: when it was asked. Absent on one kept before Dec 22, 2026, which says neither when nor of which install. */
-type Kept = Partial<Removal> & { at?: number };
+/**
+ * `at`: when it was asked. `begun`: its erase was, so some of the app's data may be gone. One kept before Dec 22, 2026
+ * says neither, nor of which install.
+ */
+type Kept = Partial<Removal> & { at?: number; begun?: true };
 
 /** Apps being removed. */
 const pending = new Set<string>();
@@ -49,9 +52,9 @@ function kept(id: string): Kept | undefined {
   }
 }
 
-function keep({ id, local, install }: Removal) {
+function keep({ id, ...request }: Removal & Kept) {
   try {
-    localStorage.setItem(KEPT + id, JSON.stringify({ local, install, at: Date.now() }));
+    localStorage.setItem(KEPT + id, JSON.stringify(request));
   } catch {
     // Storage blocked or full: a reload mid-erase shows the app again, as it is.
   }
@@ -65,8 +68,27 @@ function forget(id: string) {
   }
 }
 
-/** One tab at a time removes an app: the others wait for it to end, or for its tab to go. */
-const alone = <T>(id: string, fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(`${KEPT}${id}`, fn) : fn());
+/**
+ * The app `id`'s own lock across this browser's tabs. A removal holds it from when it is asked for (its turn to erase may
+ * be a while off) until it ends, so another tab goes on with it only once the tab that asked is gone. An install over
+ * the app holds it as it writes the record (hosted.ts, apps.ts), so none lands between a removal's check and its erase.
+ */
+export const removalLock = <T>(id: string, fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(`${KEPT}${id}`, fn) : fn());
+
+let erasing = 0;
+const turns: (() => void)[] = [];
+/** Runs `fn` once fewer than REMOVE_AT_ONCE others run in this page. */
+async function inTurn<T>(fn: () => Promise<T>): Promise<T> {
+  if (erasing < REMOVE_AT_ONCE) erasing++;
+  else await new Promise<void>((resolve) => turns.push(resolve));
+  try {
+    return await fn();
+  } finally {
+    const next = turns.shift();
+    if (next) next();
+    else erasing--;
+  }
+}
 
 function changed() {
   snapshot = { removing: new Set([...pending.keys(), ...gone]), failure };
@@ -92,9 +114,11 @@ export function takeRemoveFailure(): void {
  * comes back, with the first failure kept until Home shows it. Resolves once all have tried.
  */
 export async function removeApps(apps: Removal[]): Promise<void> {
-  const fresh = apps.filter((a) => !pending.has(a.id));
+  const fresh = apps.filter((a) => !pending.has(a.id)).map((a) => ({ ...a, at: Date.now() }));
+  const done = each(fresh.map((a) => a.id), (id) => removeAppTimed(fresh.find((a) => a.id === id)!));
+  // Kept once their locks are asked for: another tab hears of them now, and waits behind this one.
   fresh.forEach(keep);
-  await each(fresh.map((a) => a.id), (id) => removeAppTimed(fresh.find((a) => a.id === id)!, false));
+  await done;
 }
 
 /** Goes on with removals another page asked for, each once no tab is at it, unless one saw it to its end. */
@@ -104,16 +128,19 @@ async function follow(ids: string[]): Promise<void> {
     const app = await getApp(id);
     if (!app) return;
     if (!request) return false;
-    if (request.at !== undefined && !sameInstall(app, { install: request.install })) return false;
+    const begun = request.begun || request.at === undefined;
+    if (request.at !== undefined && !sameInstall(app, { install: request.install })) throw replaced(app.name);
     // In doubt, nothing is erased: the person says again. An Alto page from before installs had an identity may have
     // installed it over this one, which its files opened or made since tell.
     const used = (await liveFilesOf(id)).some((f) => Math.max(f.createdAt, f.openedAt ?? 0) > (request.at ?? 0));
-    if (used || request.at === undefined) throw Object.assign(new Error(`Removing ${app.name} was cut short, and it may have been used again since, so it was kept. Some of its data may be gone. Remove it again to finish.`), { unfinished: true });
-    await removeAppTimed({ id, local: request.local, install: request.install }, true);
+    if (used || request.at === undefined) {
+      throw Object.assign(new Error(`Removing ${app.name} was cut short, and it may have been used again since, so it was kept. ${begun ? "Some of its data may be gone. Remove it again to finish." : "Nothing was removed."}`), { unfinished: begun });
+    }
+    await removeAppTimed({ id, local: request.local, install: request.install, at: request.at, ...(begun ? { begun } : {}) });
   });
 }
 
-/** `remove` for each app, alone in this browser, with it hidden meanwhile. False: it is still here, and not by a failure. */
+/** `remove` for each app, alone in this browser and a few at once, with it hidden meanwhile. False: it is still here, and not by a failure. */
 async function each(ids: string[], remove: (id: string) => Promise<void | false>): Promise<void> {
   for (const id of ids) {
     pending.add(id);
@@ -121,31 +148,28 @@ async function each(ids: string[], remove: (id: string) => Promise<void | false>
     ends.set(id, { done: new Promise<void>((resolve) => (end = resolve)), end });
   }
   changed();
-  let next = 0;
-  const worker = async () => {
-    for (let i = next++; i < ids.length; i = next++) {
-      const id = ids[i]!;
-      await alone(id, async () => {
-        try {
-          if ((await remove(id)) !== false) gone.add(id);
-        } finally {
-          forget(id);
-        }
-      }).catch(async (e: unknown) => {
-        const { code, unfinished } = (e as { code?: unknown; unfinished?: unknown } | null) ?? {};
-        // Installed again since: the request is of an install that is gone, so it is dropped.
-        if (code === "replaced") return;
-        failure ??= e;
-        // It is back on Home, maybe not whole: App info goes on saying so after Home's word is gone, until it opens again.
-        if (unfinished) await updateApp(id, { problem: (e as Error).message }, { notify: true }).catch(() => {});
-      });
-      pending.delete(id);
-      ends.get(id)?.end();
-      ends.delete(id);
-      changed();
+  const one = async (id: string) => {
+    try {
+      await removalLock(id, () =>
+        inTurn(async () => {
+          try {
+            if ((await remove(id)) !== false) gone.add(id);
+          } finally {
+            forget(id);
+          }
+        }),
+      );
+    } catch (e) {
+      failure ??= e;
+      // It is back on Home, maybe not whole: App info goes on saying so after Home's word is gone, until it opens again.
+      if ((e as { unfinished?: unknown } | null)?.unfinished) await updateApp(id, { problem: (e as Error).message }, { notify: true }).catch(() => {});
     }
+    pending.delete(id);
+    ends.get(id)?.end();
+    ends.delete(id);
+    changed();
   };
-  await Promise.all(Array.from({ length: Math.min(REMOVE_AT_ONCE, ids.length) }, worker));
+  await Promise.all(ids.map(one));
 }
 
 /**
@@ -176,8 +200,9 @@ export function resumeRemovals(): void {
   }
 }
 
-/** removeAppWithFiles with the sandbox's erase, timed. `resumed`: it goes on with one cut short. */
-async function removeAppTimed({ id, local, install }: Removal, resumed: boolean): Promise<void> {
+/** removeAppWithFiles with the sandbox's erase, timed. */
+async function removeAppTimed(request: Removal & Kept): Promise<void> {
+  const { id, local, install, begun } = request;
   const started = performance.now();
   // Each step from its start to the next one's: "check" reads what goes, "records" deletes the app's and its files' rows.
   const marks: [EraseMark | "check" | "records", number][] = [["check", started]];
@@ -185,9 +210,11 @@ async function removeAppTimed({ id, local, install }: Removal, resumed: boolean)
   let failed = false;
   try {
     await removeAppWithFiles(id, async (app) => {
+      // Kept before anything goes: whoever goes on with it, or says it failed, knows.
+      keep({ ...request, begun: true });
       await eraseAppData(app, mark);
       mark("records");
-    }, { install }, local, resumed);
+    }, { install }, local, begun);
   } catch (e) {
     if ((e as { code?: unknown } | null)?.code === "replaced") throw e;
     failed = true;
