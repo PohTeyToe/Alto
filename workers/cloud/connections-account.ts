@@ -16,6 +16,7 @@
 // Storage. This object began as GithubAccount, so GitHub's rows keep their first names: "token", "who", "policies",
 // "states". Another provider's are "<provider>:token" and so on (#key). Each custom connection is a row of its own,
 // "custom-row:<id>"; their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
+import { decide, type By, type Ledger } from "./decided";
 import { DurableObject } from "cloudflare:workers";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import {
@@ -91,7 +92,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   }
 
   /** A provider's row: GitHub's keep the names they had before there were other providers. */
-  #key(provider: string, name: "token" | "who" | "policies" | "states" | "decided") {
+  #key(provider: string, name: "token" | "who" | "policies" | "states" | "decided" | "decided-by") {
     return provider === "github" ? name : `${provider}:${name}`;
   }
 
@@ -222,27 +223,27 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   }
 
   /**
-   * Sets (or with null, forgets: ask again) each app's decision at a provider, as the person made it at `at`: only
-   * where that is later than the one held, as AiAccount setPolicies. Answers each app's decision as it stands after.
+   * Sets (or with null, forgets: ask again) each app's decision at a provider, as the person made it at `at` on the
+   * device `by`: only where it stands over the one held, as AiAccount setPolicies. Answers each app's decision as it
+   * stands after.
    */
-  setPolicies(user: string, provider: string, patch: Record<string, ConnectionPolicy | null>, at: number): Record<string, ConnectionPolicy | null> {
+  setPolicies(user: string, provider: string, patch: Record<string, ConnectionPolicy | null>, at: number, by?: By): Record<string, ConnectionPolicy | null> {
     this.#bind(user);
     const p = providerOf(provider);
     if (!p) return {};
     const all = this.#policies(p);
-    const decided = this.#kv.get<Record<string, number>>(this.#key(p.id, "decided")) ?? {};
+    const ledger: Ledger = { at: this.#kv.get<Record<string, number>>(this.#key(p.id, "decided")) ?? {}, by: this.#kv.get<Record<string, By>>(this.#key(p.id, "decided-by")) ?? {} };
     const out: Record<string, ConnectionPolicy | null> = {};
     for (const [did, policy] of Object.entries(patch)) {
-      const applied = at > (decided[did] ?? 0);
-      if (applied) {
+      if (decide(ledger, did, { at, by, away: !policy?.allowed }, !all[did]?.allowed)) {
         if (policy) all[did] = { allowed: policy.allowed, scopes: p.scopesOf(policy.scopes) };
         else delete all[did];
-        decided[did] = at;
       }
       out[did] = all[did] ?? null;
     }
     this.#kv.put(this.#key(p.id, "policies"), all);
-    this.#kv.put(this.#key(p.id, "decided"), decided);
+    this.#kv.put(this.#key(p.id, "decided"), ledger.at);
+    this.#kv.put(this.#key(p.id, "decided-by"), ledger.by);
     return out;
   }
 

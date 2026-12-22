@@ -21,7 +21,7 @@ import { authorLine, type PublisherOf } from "./publisher";
 import { shownName } from "./shown-name";
 import { META, committed, done, req, store } from "./db";
 import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "./ai-budget";
-import { decide, onDecided, setKeeper, takesAway, waiting } from "./decisions";
+import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "./decisions";
 import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "./grant-outbox";
 import { DEFAULT_LIMIT } from "./ai-spend";
 import { loadAccount } from "./cloud";
@@ -283,18 +283,17 @@ const UNSIGNED_MS = 60_000;
  * account last signed in here), and a yes or a limit is refused, as whose it is isn't known.
  */
 setKeeper(async (d) => {
-  const { did, cap, at } = d;
+  const { did, cap, at, seq } = d;
   const now = inAccount(cap) && !d.account ? await whose() : undefined;
   const away = takesAway(d);
   if (!away && now) {
-    if (Date.now() - at > UNSIGNED_MS) return;
-    if (!now.reached) throw new Error(UNREACHABLE);
+    if (!now.reached || Date.now() - at > UNSIGNED_MS) throw new Error(UNREACHABLE);
   }
   const id = inAccount(cap) ? (d.account ?? now?.id) : undefined;
   if (id) {
     const c = cap as AccountCap;
-    if (d.kind === "limit") await enqueue(id, { kind: "limit", did, cap: "ai", at, limit: d.limit });
-    else if (d.kind === "ask-again") await enqueue(id, { kind: "reset", did, cap: c, at });
+    if (d.kind === "limit") await enqueue(id, { kind: "limit", did, cap: "ai", at, seq, limit: d.limit });
+    else if (d.kind === "ask-again") await enqueue(id, { kind: "reset", did, cap: c, at, seq });
     else {
       const allowed = d.kind === "yes";
       const policy =
@@ -304,7 +303,7 @@ setKeeper(async (d) => {
             ? // A yes names the app: every push from it shows that name as its title (workers/cloud/push.ts).
               { allowed, ...(allowed && { name: await appNameOf(did) }) }
             : { allowed, scopes: (d.kind === "yes" && d.scopes) || [] };
-      await enqueue(id, { kind: "set", did, cap: c, at, policy });
+      await enqueue(id, { kind: "set", did, cap: c, at, seq, policy });
     }
   }
   if (!id || (now && !now.reached)) {
@@ -312,14 +311,16 @@ setKeeper(async (d) => {
     if (d.kind === "limit") await keepDeviceLimit(did, d.limit);
     else await setDeviceGrant(did, cap, d.kind === "yes" ? "granted" : d.kind === "no" ? "denied" : undefined, at, d.kind === "yes" ? d.scopes : undefined, d.kind === "yes" ? d.limit : undefined);
   }
-  if (d.kind === "limit") return limitChanged(did);
+});
+// In every tab, whichever kept it.
+onDone(({ did, cap, kind }) => {
+  if (kind === "limit") return limitChanged(did);
   // A decision, or "Ask next time": the app may ask again.
   dismissed.delete(`${did} ${cap}`);
   if (cap === "ai") forgetAiNotNow(did);
-  // Told once it is crossed out, as what is read until then is the decision before it.
-  setTimeout(() => listeners.forEach((fn) => fn(did)));
+  listeners.forEach((fn) => fn(did));
 });
-onDecided((did) => listeners.forEach((fn) => fn(did)));
+onDecided(({ did }) => listeners.forEach((fn) => fn(did)));
 
 /**
  * The AI and provider grants this device holds that were made signed out, by app and capability: each with the account
@@ -351,8 +352,8 @@ export async function moveSignedOutGrants(userId: string): Promise<void> {
       const allowed = grant === "granted";
       // One without a time is from before they were kept: older than any other.
       const at = made?.[did]?.[cap];
-      if (grant && cap === "ai") await enqueue(userId, { kind: "upload", did, cap, at: at ?? 1, policy: { allowed, limit: limits[did] === undefined ? DEFAULT_LIMIT : limits[did]! } });
-      else if (grant && isProvider(cap)) await enqueue(userId, { kind: "upload", did, cap, at: at ?? 1, policy: { allowed, scopes: allowed ? scopes[did]?.[cap] ?? [] : [] } });
+      if (grant && cap === "ai") await enqueue(userId, { kind: "upload", did, cap, at: at ?? 1, seq: at ?? 1, policy: { allowed, limit: limits[did] === undefined ? DEFAULT_LIMIT : limits[did]! } });
+      else if (grant && isProvider(cap)) await enqueue(userId, { kind: "upload", did, cap, at: at ?? 1, seq: at ?? 1, policy: { allowed, scopes: allowed ? scopes[did]?.[cap] ?? [] : [] } });
       await clearDeviceGrant(did, cap);
     }
   }

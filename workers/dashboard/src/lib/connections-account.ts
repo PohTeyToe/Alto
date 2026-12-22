@@ -10,7 +10,7 @@
 //   (alto.connections.add), removed in Settings.
 import { authorLine, type PublisherOf } from "./publisher";
 import { shownName } from "./shown-name";
-import { accountResource, signedIn } from "./account-resource";
+import { accountResource, decisionPut, type Clicked, signedIn } from "./account-resource";
 import { type ProviderCapability } from "./permissions";
 import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
 import { type ConnectionsInfo } from "./swbn/manifest";
@@ -103,9 +103,8 @@ export async function disconnect(provider: ProviderCapability): Promise<void> {
  * it, "other-user", when someone else is signed in). `at`: when the person made it; the account takes it only if no
  * later decision stands there. Resolves with the decision that stands after. Throws the account's refusal.
  */
-export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null, as?: string, at?: number): Promise<ConnectionPolicy | null> {
-  const query = new URLSearchParams({ ...(as ? { as } : {}), ...(at ? { at: String(at), now: String(Date.now()) } : {}) }).toString();
-  const res = await call(`/${provider}/apps${query ? `?${query}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy }) });
+export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null, as: string, clicked: Clicked): Promise<ConnectionPolicy | null> {
+  const res = await call(...decisionPut(`/${provider}/apps`, { [did]: policy }, as, clicked));
   if (!res.ok) throw await failure(res);
   const stands = standing<ConnectionPolicy>(await res.json().catch(() => null), did, policy);
   // The kept answer takes the decision that stands first: a failed read after it must not show it undone.

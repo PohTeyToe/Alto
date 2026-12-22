@@ -5,14 +5,14 @@
 // one limit per app; signed out, the shell calls the provider with the key
 // on this device and meters locally (src/lib/ai-budget.ts).
 import { loadAccount } from "./cloud";
-import { accountResource } from "./account-resource";
+import { accountResource, decisionPut, type Clicked } from "./account-resource";
 import { moveSignedOutGrants } from "./permissions";
 import { flush } from "./grant-outbox";
 import { CapabilityError } from "./capabilities/errors";
 import type { ShellModel } from "./capabilities/ai";
 
 export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "./ai-spend";
-import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi } from "./ai-spend";
+import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi, type SpendLimit } from "./ai-spend";
 
 const ai = accountResource<CloudAi>("ai");
 const call = ai.call;
@@ -46,14 +46,13 @@ export async function removeCloudKey(): Promise<void> {
  * account takes it only if no later decision stands there. Resolves with the decision that stands after (this one,
  * or the later one), which the kept answer takes before this resolves. Throws the account's refusal, with its code.
  */
-export async function putAiPolicy(did: string, policy: AiDecision | null, as?: string, at?: number): Promise<CloudPolicy | null> {
-  const query = new URLSearchParams({ ...(as ? { as } : {}), ...(at ? { at: String(at), now: String(Date.now()) } : {}) }).toString();
-  const res = await call(`/apps${query ? `?${query}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy }) });
+export async function putAiPolicy(did: string, policy: AiDecision | { limit: SpendLimit } | null, as: string, clicked: Clicked): Promise<CloudPolicy | null> {
+  const res = await call(...decisionPut("/apps", { [did]: policy }, as, clicked));
   if (!res.ok) {
     const f = await failure(res);
     throw Object.assign(new Error(f.message), { code: f.code });
   }
-  const stands = standing<CloudPolicy>(await res.json().catch(() => null), did, policy && { limit: DEFAULT_LIMIT, ...policy });
+  const stands = standing<CloudPolicy>(await res.json().catch(() => null), did, policy && "allowed" in policy ? { limit: DEFAULT_LIMIT, ...policy } : null);
   takeAiPolicy(did, stands);
   void loadCloudAi(true);
   return stands;

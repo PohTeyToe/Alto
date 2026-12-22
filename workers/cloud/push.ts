@@ -7,6 +7,7 @@
 // ALTO_VAPID_KEY, a cloud secret, is that key: a P-256 private key as a JWK. `node scripts/vapid-key.mjs` makes one
 // and says how to set it. Without it the cloud keeps notices and pushes none. A new key ends every device's
 // subscription: each gets nothing until its person turns notifications on there again.
+import { decide, type By, type Ledger } from "./decided";
 import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys.ts";
 
 /** The most plaintext one push carries: 4096 bytes, less aes128gcm's header (86), its tag (16) and its delimiter (RFC 8291 §4). */
@@ -74,26 +75,27 @@ export function parsePushPolicy(v: unknown): PushPolicy | null | undefined {
 export interface PushGrants {
   apps: Record<string, PushPolicy>;
   decided: Record<string, number>;
+  /** Which device decided it (decided.ts). */
+  by?: Record<string, By>;
 }
 
 /**
- * Takes each app's decision (null: forget it, so the app is asked again) made at `at`, only where it is later than the
- * decision held: a device that was offline can't undo a newer choice made elsewhere. A grant from before decision
- * times counts as the earliest. Answers each app's decision as it stands after.
+ * Takes each app's decision (null: forget it, so the app is asked again) made at `at` on the device `by`, only where it
+ * stands over the decision held (decided.ts): a device that was offline can't undo a newer choice made elsewhere. A
+ * grant from before decision times counts as the earliest. Answers each app's decision as it stands after.
  */
-export function decidePush(held: PushGrants, patch: Record<string, PushPolicy | null>, at: number): { next: PushGrants; stands: Record<string, PushPolicy | null> } {
+export function decidePush(held: PushGrants, patch: Record<string, PushPolicy | null>, at: number, by?: By): { next: PushGrants; stands: Record<string, PushPolicy | null> } {
   const apps = { ...held.apps };
-  const decided = { ...held.decided };
+  const ledger: Ledger = { at: { ...held.decided }, by: { ...held.by } };
   const stands: Record<string, PushPolicy | null> = {};
   for (const [did, p] of Object.entries(patch)) {
-    if (at > (decided[did] ?? 0)) {
+    if (decide(ledger, did, { at, by, away: !p?.allowed }, !apps[did]?.allowed)) {
       if (p) apps[did] = p;
       else delete apps[did];
-      decided[did] = at;
     }
     stands[did] = apps[did] ?? null;
   }
-  return { next: { apps, decided }, stands };
+  return { next: { apps, decided: ledger.at, by: ledger.by }, stands };
 }
 
 /**

@@ -65,6 +65,7 @@ import { HandleError } from "../dashboard/src/lib/handles";
 import { importUrlKey } from "./signed-url";
 import { cleanImage, generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
+import type { By } from "./decided";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
 export interface Env {
@@ -436,11 +437,12 @@ export class Inbox extends DurableObject<Env> {
     return this.ctx.storage.kv.get<Record<string, PushPolicy>>("push-apps") ?? {};
   }
   /** Sets (or with null, forgets) each app's grant as the person decided it at `at`, over an earlier decision only (decidePush). */
-  setPushApps(patch: Record<string, PushPolicy | null>, at: number): Record<string, PushPolicy | null> {
-    const held = { apps: this.pushApps(), decided: this.ctx.storage.kv.get<Record<string, number>>("push-decided") ?? {} };
-    const { next, stands } = decidePush(held, patch, at);
+  setPushApps(patch: Record<string, PushPolicy | null>, at: number, by?: By): Record<string, PushPolicy | null> {
+    const held = { apps: this.pushApps(), decided: this.ctx.storage.kv.get<Record<string, number>>("push-decided") ?? {}, by: this.ctx.storage.kv.get<Record<string, By>>("push-decided-by") ?? {} };
+    const { next, stands } = decidePush(held, patch, at, by);
     this.ctx.storage.kv.put("push-apps", next.apps);
     this.ctx.storage.kv.put("push-decided", next.decided);
+    this.ctx.storage.kv.put("push-decided-by", next.by ?? {});
     return stands;
   }
   /** The devices the person turned notifications on for, newest first: ShellEntry lists them by id (GET /push/devices), never by endpoint. */

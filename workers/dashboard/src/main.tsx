@@ -14,7 +14,7 @@ import { resumeRemovals } from "./lib/remove-app";
 import { db } from "./lib/db";
 import { listApps } from "./lib/apps";
 import { keepDecisions } from "./lib/decisions";
-import "./lib/permissions";
+import { tellUnsaved } from "./lib/unsaved";
 import { listLiveFiles } from "./lib/live-files";
 import { loadAccount } from "./lib/cloud";
 import { restoreReturnHash, resumeHandoff } from "./lib/sign-in";
@@ -61,6 +61,7 @@ function start() {
   warmSandbox();
   resumeRemovals();
   void keepDecisions();
+  tellUnsaved();
   void db().catch(() => {});
   if (location.pathname === "/") {
     void listApps().catch(() => {});

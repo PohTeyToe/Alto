@@ -12,7 +12,7 @@
 // - Taking a notice out of the Inbox (its key, Inbox remove) is never a push, since Safari ends a subscription whose
 //   pushes show nothing. The shell closes the notifications whose notice is gone as it opens or comes back into view.
 import { useEffect, useState } from "react";
-import { accountResource } from "./account-resource";
+import { accountResource, decisionPut, type Clicked } from "./account-resource";
 import { loadAccount, notifications } from "./cloud";
 import { META, committed, req, store } from "./db";
 import { isIos, isStandalone } from "./pwa";
@@ -40,9 +40,8 @@ export const loadCloudPush = push.load;
  * made it; the account takes it only if no later decision stands there. Resolves with the decision that stands after,
  * which the kept answer takes first. Throws the refusal.
  */
-export async function putPushPolicy(did: string, policy: PushPolicy | null, as?: string, at?: number): Promise<PushPolicy | null> {
-  const query = new URLSearchParams({ ...(as ? { as } : {}), ...(at ? { at: String(at), now: String(Date.now()) } : {}) }).toString();
-  const res = await call(`/apps${query ? `?${query}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy }) });
+export async function putPushPolicy(did: string, policy: PushPolicy | null, as: string, clicked: Clicked): Promise<PushPolicy | null> {
+  const res = await call(...decisionPut("/apps", { [did]: policy }, as, clicked));
   if (!res.ok) throw await failure(res);
   const stands = standing<PushPolicy>(await res.json().catch(() => null), did, policy);
   takePushPolicy(did, stands);

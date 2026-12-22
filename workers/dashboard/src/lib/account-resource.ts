@@ -11,6 +11,32 @@ const made = new Set<string>();
 /** Whether the code of the resource at `prefix` has loaded in this page, whoever asked for it. */
 export const resourceLoaded = (prefix: string): boolean => made.has(prefix);
 
+const DEVICE = "alto:device";
+let device: string | undefined;
+/** This browser, to the account alone: it orders one device's decisions by their clicks (workers/cloud/decided.ts). */
+function deviceId(): string {
+  try {
+    device = localStorage.getItem(DEVICE) ?? device;
+    if (!device) localStorage.setItem(DEVICE, (device = crypto.randomUUID()));
+  } catch {
+    device ??= crypto.randomUUID();
+  }
+  return device;
+}
+
+/** When a decision was made on this device: the click's time, and its place among this device's (decisions.ts). */
+export interface Clicked {
+  at: number;
+  seq: number;
+}
+/** The longest a decision's request may be on its way, which the account counts on (DOUBT_MS there). */
+const SEND_MS = 10_000;
+/** A PUT of a decision made under account `as`: its age now, on this device's clock, however often it was tried. */
+export const decisionPut = (path: string, body: unknown, as: string, { at, seq }: Clicked): [path: string, init: RequestInit] => [
+  `${path}?${new URLSearchParams({ as, at: String(at), now: String(Date.now()), device: deviceId(), seq: String(seq) })}`,
+  { method: "PUT", body: JSON.stringify(body), signal: AbortSignal.timeout(SEND_MS) },
+];
+
 export function accountResource<T>(prefix: string) {
   made.add(prefix);
   const call = (path: string, init: RequestInit = {}): Promise<Response> =>

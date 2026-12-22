@@ -12,7 +12,7 @@ import { DEFAULT_LIMIT, type SpendLimit } from "./ai-spend";
 import type { AiDecision, AppPolicy } from "./ai-spend";
 import type { ConnectionPolicy } from "../../../cloud/connections";
 import type { PushPolicy } from "../../../cloud/push";
-import { resourceLoaded } from "./account-resource";
+import { resourceLoaded, type Clicked } from "./account-resource";
 import { background } from "./stale-chunks";
 
 export type AccountCap = "ai" | "github" | "atproto" | "notifications";
@@ -24,13 +24,13 @@ type Policy = AiDecision | ConnectionPolicy | PushPolicy;
  * (workers/cloud/shell-entry.ts decidedAt). So a clock that runs ahead or behind doesn't change which decision wins.
  * `error`: why the last try failed; `refused`: the account answered it with a no, rather than being out of reach.
  */
-export type Op = { id: string; account: string; did: string; cap: AccountCap; at?: number; error?: string; refused?: boolean } & (
+export type Op = { id: string; account: string; did: string; cap: AccountCap; at?: number; /** Its place among this device's decisions. */ seq?: number; error?: string; refused?: boolean } & (
   | /** The decision, whole: a yes or no with its limit (AI), scopes (a provider's) or name (notifications). */ { kind: "set"; policy: Policy }
   | /** Forget it: the app asks again. */ { kind: "reset" }
   | /** AI's new daily limit, onto whatever the account then holds. */ { kind: "limit"; limit: SpendLimit }
   | /** A grant made signed out on this device: taken only where the account has none for the app. */ { kind: "upload"; policy: Policy }
 );
-type NewOp = Op extends infer O ? (O extends Op ? Omit<O, "id" | "account" | "error" | "refused" | "at"> & { at: number } : never) : never;
+type NewOp = Op extends infer O ? (O extends Op ? Omit<O, "id" | "account" | "error" | "refused" | "at" | "seq"> & Clicked : never) : never;
 
 const KEY = "grant-outbox";
 
@@ -104,14 +104,14 @@ const reached = <T>(answer: T | null | undefined): T => {
  */
 async function accountPart(cap: AccountCap): Promise<{
   take(did: string, policy: Policy | null): void;
-  put(did: string, policy: Policy | null, as: string, at?: number): Promise<Policy | null>;
+  put(did: string, policy: Policy | { limit: SpendLimit } | null, as: string, clicked: Clicked): Promise<Policy | null>;
   held(did: string): Promise<Policy | null | undefined>;
 }> {
   if (cap === "ai") {
     const m = await import("./ai-account");
     return {
       take: (did, policy) => m.takeAiPolicy(did, policy as AppPolicy | null),
-      put: (did, policy, as, at) => m.putAiPolicy(did, policy as AiDecision | null, as, at),
+      put: (did, policy, as, clicked) => m.putAiPolicy(did, policy as AiDecision | { limit: SpendLimit } | null, as, clicked),
       held: async (did) => reached(await m.loadCloudAi(true)).apps[did]?.policy,
     };
   }
@@ -119,14 +119,14 @@ async function accountPart(cap: AccountCap): Promise<{
     const m = await import("./push");
     return {
       take: (did, policy) => m.takePushPolicy(did, policy as PushPolicy | null),
-      put: (did, policy, as, at) => m.putPushPolicy(did, policy as PushPolicy | null, as, at),
+      put: (did, policy, as, clicked) => m.putPushPolicy(did, policy as PushPolicy | null, as, clicked),
       held: async (did) => reached(await m.loadCloudPush(true)).apps[did],
     };
   }
   const m = await import("./connections-account");
   return {
     take: (did, policy) => m.takePolicy(cap, did, policy as ConnectionPolicy | null),
-    put: (did, policy, as, at) => m.pushPolicy(cap, did, policy as ConnectionPolicy | null, as, at),
+    put: (did, policy, as, clicked) => m.pushPolicy(cap, did, policy as ConnectionPolicy | null, as, clicked),
     held: async (did) => reached(await m.loadCloudConnections(true)).providers[cap]?.apps[did],
   };
 }
@@ -164,7 +164,7 @@ export async function enqueue(account: string, op: NewOp): Promise<void> {
       if (limit !== undefined) full.policy = { ...full.policy, limit };
     }
     // One made before a later answer that waits already (a signed-out grant's upload) comes too late.
-    if (ops.some((o) => replaced(o) && (o.at ?? 0) > (full.at ?? 0))) return ops;
+    if (ops.some((o) => replaced(o) && (o.seq ?? o.at ?? 0) > (full.seq ?? 0))) return ops;
     return [...ops.filter((o) => !replaced(o)), full];
   });
   changed(op.did, op.cap, true);
@@ -241,16 +241,16 @@ async function send(op: Op): Promise<Taken> {
   const part = await accountPart(op.cap);
   // The account answers the decision that stands: this one, or a later one made elsewhere, which this tab and the
   // others take in its place.
-  // Its time is the click's, whatever happened since: a retry never makes it newer than another device's answer.
-  const put = async (policy: Policy | null): Promise<Taken> => ({ policy: await part.put(op.did, policy, op.account, op.at) });
+  // Its time is the click's for good, whatever happened since: a failure or a retry never makes it newer than another
+  // device's answer. One device's clicks are told apart by their order (workers/cloud/decided.ts).
+  const put = async (policy: Policy | { limit: SpendLimit } | null): Promise<Taken> => ({ policy: await part.put(op.did, policy, op.account, { at: op.at ?? 1, seq: op.seq ?? op.at ?? 1 }) });
   const held = () => part.held(op.did);
   if (op.kind === "set") return put(op.policy);
   if (op.kind === "reset") return put(null);
   if (op.kind === "upload") return (await held()) ? undefined : put(op.policy);
-  // A limit with no grant in the account: the grant was Reset (here, its op went first, or on another device), so
-  // there's nothing for it to limit.
-  const policy = (await held()) as AppPolicy | undefined;
-  return policy ? put({ ...policy, limit: op.limit }) : undefined;
+  // Alone, never with a yes or a no it would repeat: one made elsewhere meanwhile stands. An app without a grant in the
+  // account has nothing to limit.
+  return put({ limit: op.limit });
 }
 
 /** The longest settled() waits: past it the call goes out, and the account's answer says why it can't. */

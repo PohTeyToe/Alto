@@ -21,7 +21,7 @@ import { cutAnswer, isDropped, toRunner } from "./runner-reset";
 import { leaving, readJson, readRequestCapped } from "./bodies";
 import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
-import { parsePolicy } from "./ai-account";
+import { parseLimitAlone, parsePolicy } from "./ai-account";
 import { aiByRole, pickHolder } from "./roles";
 import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecrets } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
@@ -30,7 +30,7 @@ import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connecti
 import { CUSTOM_ID, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode } from "./connections";
 import { providerOf } from "./providers";
 import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
-import { type AiDecision, type AiSummary } from "../dashboard/src/lib/ai-spend";
+import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { ROOT, type DriveFile } from "./drive";
@@ -40,6 +40,7 @@ import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEven
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
+import type { By } from "./decided";
 import { fail, json } from "./answers";
 import { agentsRoute } from "./agent-sessions-routes";
 import { agentbaseHostRoute, registerHost } from "./agentbase";
@@ -133,8 +134,10 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
 const DECIDED_AGE_MAX_MS = 30 * 24 * 3600_000;
 
 /**
- * When the person made the grant change a PUT …/apps carries, on the cloud's clock: the latest decision wins (AiAccount
- * setPolicies). The device sends when it was made (?at=) and its clock as it sends (?now=), both on its own clock, so
+ * When the person made the grant change a PUT …/apps carries, on the cloud's clock. Two rules decide which stands
+ * (decided.ts), and each needs its own answer: one device's changes go in the order of its clicks (decidedBy, a number
+ * that only grows), and different devices' by the time of the click, this, with the no winning while the two are too
+ * close to tell. The device sends when it was made (?at=) and its clock as it sends (?now=), both on its own clock, so
  * only their difference counts, its age, and a device's clock that runs ahead or behind changes nothing. The age is
  * held to 0..DECIDED_AGE_MAX_MS. One with neither (an older page) is now.
  */
@@ -144,6 +147,14 @@ export function decidedAt(request: Request, now = Date.now()): number {
   const sent = Number(q.get("now"));
   if (!Number.isSafeInteger(at) || !Number.isSafeInteger(sent) || at <= 0 || sent <= 0) return now;
   return now - Math.min(Math.max(sent - at, 0), DECIDED_AGE_MAX_MS);
+}
+
+/** The device a change was made on (?device=) and the click's place on its clock (?seq=), for decided.ts; none from an older page. */
+export function decidedBy(request: Request): By | undefined {
+  const q = new URL(request.url).searchParams;
+  const device = q.get("device") ?? "";
+  const clock = Number(q.get("seq"));
+  return /^[\w-]{8,64}$/.test(device) && Number.isSafeInteger(clock) && clock > 0 ? { device, clock } : undefined;
 }
 
 /**
@@ -177,7 +188,7 @@ export async function pushRoute(request: Request, path: string, user: string, en
     }
     if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-request", "Too many apps at once.", 400);
     const { kept, answer } = await forAccount(exports, patch);
-    return json({ ok: true, decided: answer(await inbox.setPushApps(kept, decidedAt(request))) });
+    return json({ ok: true, decided: answer(await inbox.setPushApps(kept, decidedAt(request), decidedBy(request))) });
   }
   if (path === "/push/devices" && request.method === "PUT") {
     const device = parseDevice(await jsonBody(request), Date.now());
@@ -238,15 +249,23 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
     }
     if (path === "/ai/apps" && request.method === "PUT") {
       const raw = await body();
-      const patch: Record<string, AiDecision | null> = {};
+      const patch: Record<string, AiDecision | { limit: SpendLimit } | null> = {};
       for (const [did, v] of Object.entries(raw)) {
-        const p = parsePolicy(v);
+        const limit = parseLimitAlone(v);
+        const p = limit !== undefined ? { limit } : parsePolicy(v);
         if (!aiApp(did) || p === undefined) return fail("bad-policy", `Not a policy for ${did.slice(0, 80)}.`, 400);
         patch[did] = p;
       }
       if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-policy", "Too many apps at once.", 400);
       const { kept, answer } = await forAccount(exports, patch);
-      return json({ ok: true, decided: answer(await account.setPolicies(user, kept, decidedAt(request))) });
+      // Limits alone go to a method of their own: an AiAccount still on the version before would take one for a no.
+      const alone = Object.entries(kept).filter(([, p]) => p && !("allowed" in p)) as [string, { limit: SpendLimit }][];
+      const grants = Object.fromEntries(Object.entries(kept).filter(([, p]) => !p || "allowed" in p)) as Record<string, AiDecision | null>;
+      const decided = {
+        ...(alone.length ? await account.setLimits(user, Object.fromEntries(alone.map(([did, p]) => [did, p.limit])), decidedAt(request), decidedBy(request)) : {}),
+        ...(Object.keys(grants).length ? await account.setPolicies(user, grants, decidedAt(request), decidedBy(request)) : {}),
+      };
+      return json({ ok: true, decided: answer(decided) });
     }
     if (path === "/ai/call" && request.method === "POST") {
       const { app, model, options } = await body();
@@ -472,7 +491,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       }
       if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-policy", "Too many apps at once.", 400);
       const { kept, answer } = await forAccount(exports, patch);
-      return json({ ok: true, decided: answer(await account.setPolicies(user, provider.id, kept, decidedAt(request))) });
+      return json({ ok: true, decided: answer(await account.setPolicies(user, provider.id, kept, decidedAt(request), decidedBy(request))) });
     }
   } catch (e) {
     if (e instanceof BodyTooBig) return fail("too-big", "Send JSON, under 2 MB.", 413);

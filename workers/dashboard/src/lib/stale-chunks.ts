@@ -11,10 +11,10 @@ export const CHUNK_FAILED = "Part of Alto didn't load. Reload to try again.";
 let noticed = false;
 
 /**
- * `words` with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when the
+ * `words` with a button (Reload, unless `action` says another), once, at the bottom of the page. Styled only here, inline: it also shows when the
  * stylesheet didn't load (shell-styles.ts). It looks like the shell's other notices.
  */
-export function offerReload(words = CHUNK_FAILED) {
+export function offerReload(words = CHUNK_FAILED, action = { label: "Reload", run: () => location.reload() }) {
   if (noticed) return;
   noticed = true;
   const box = document.createElement("div");
@@ -28,8 +28,12 @@ export function offerReload(words = CHUNK_FAILED) {
   text.textContent = words;
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = "Reload";
-  button.onclick = () => location.reload();
+  button.textContent = action.label;
+  button.onclick = () => {
+    box.remove();
+    noticed = false;
+    action.run();
+  };
   box.append(text, button);
   document.body.append(box);
 }

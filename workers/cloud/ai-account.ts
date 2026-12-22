@@ -8,6 +8,7 @@
 // apiKey of a model call; no route returns it and nothing logs it.
 import { DurableObject } from "cloudflare:workers";
 import { aiKeysSecret, keyHint, keysKey, openKey, sealKey } from "./ai-keys";
+import { decide, type By, type Ledger } from "./decided";
 import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 interface AiKeyEnv {
@@ -60,28 +61,58 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     return this.ctx.storage.kv.get<Record<string, AppPolicy>>("policies") ?? {};
   }
 
+  /** Who decided what when: each app's grant, and its limit, which has decisions of its own. */
+  #ledger(of: "decided" | "limit-decided"): Ledger {
+    const kv = this.ctx.storage.kv;
+    return { at: kv.get<Record<string, number>>(of) ?? {}, by: kv.get<Record<string, By>>(`${of}-by`) ?? {} };
+  }
+  #setLedger(of: "decided" | "limit-decided", ledger: Ledger) {
+    this.ctx.storage.kv.put(of, ledger.at);
+    this.ctx.storage.kv.put(`${of}-by`, ledger.by);
+  }
+
   /**
-   * Sets (or with null, forgets: ask again) each app's policy, as the person decided it at `at`: only where that is
-   * later than the decision held (decidedAt), so the latest decision wins whichever device sends last. Answers each
-   * app's decision as it stands after, applied or not.
+   * Sets (or with null, forgets: ask again) each app's policy, as the person decided it at `at` on the device `by`:
+   * only where it stands over the decision held (decided.ts), so the latest click wins whichever device sends last.
+   * Answers each app's decision as it stands after, applied or not. A no or a yes without a limit keeps the app's own.
    */
-  setPolicies(user: string, patch: Record<string, AiDecision | null>, at: number): Record<string, AppPolicy | null> {
+  setPolicies(user: string, patch: Record<string, AiDecision | null>, at: number, by?: By): Record<string, AppPolicy | null> {
     this.#bind(user);
     const all = this.#policies();
-    const decided = this.ctx.storage.kv.get<Record<string, number>>("decided") ?? {};
+    const decided = this.#ledger("decided");
+    const limits = this.#ledger("limit-decided");
     const out: Record<string, AppPolicy | null> = {};
     for (const [did, p] of Object.entries(patch)) {
-      const applied = at > (decided[did] ?? 0);
-      if (applied) {
-        // Sent without a limit (the shell couldn't read it): the app keeps its own.
-        if (p) all[did] = { allowed: p.allowed, limit: p.limit !== undefined ? p.limit : (all[did] ? all[did]!.limit : DEFAULT_LIMIT) };
-        else delete all[did];
-        decided[did] = at;
+      if (decide(decided, did, { at, by, away: !p?.allowed }, !all[did]?.allowed)) {
+        if (!p) {
+          delete all[did];
+          delete limits.at[did];
+          delete limits.by[did];
+        } else {
+          const limit = all[did] ? all[did]!.limit : DEFAULT_LIMIT;
+          all[did] = { allowed: p.allowed, limit: p.limit !== undefined && decide(limits, did, { at, by, away: false }, false) ? p.limit : limit };
+        }
       }
       out[did] = all[did] ?? null;
     }
     this.ctx.storage.kv.put("policies", all);
-    this.ctx.storage.kv.put("decided", decided);
+    this.#setLedger("decided", decided);
+    this.#setLedger("limit-decided", limits);
+    return out;
+  }
+
+  /** Sets each app's limit alone, as setPolicies does its grant; an app without a grant has none to set. */
+  setLimits(user: string, patch: Record<string, SpendLimit>, at: number, by?: By): Record<string, AppPolicy | null> {
+    this.#bind(user);
+    const all = this.#policies();
+    const limits = this.#ledger("limit-decided");
+    const out: Record<string, AppPolicy | null> = {};
+    for (const [did, limit] of Object.entries(patch)) {
+      if (all[did] && decide(limits, did, { at, by, away: false }, false)) all[did] = { ...all[did]!, limit };
+      out[did] = all[did] ?? null;
+    }
+    this.ctx.storage.kv.put("policies", all);
+    this.#setLedger("limit-decided", limits);
     return out;
   }
 
@@ -182,6 +213,12 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     }
     return { key: stored ? { saved: true, hint: stored.hint } : { saved: false }, apps };
   }
+}
+
+/** A limit alone, as the shell sends one ({ limit }), or undefined. */
+export function parseLimitAlone(v: unknown): SpendLimit | undefined {
+  const p = v as { allowed?: unknown; limit?: unknown } | null | undefined;
+  return p && p.allowed === undefined && p.limit !== undefined ? parseLimit(p.limit) : undefined;
 }
 
 /** A policy as the shell sends it, or undefined. */
