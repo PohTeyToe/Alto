@@ -20,6 +20,9 @@
 //     page gives and the flows are kept in memory, and the way back from the callback is the page itself.
 //   - <url>/__alto/actor/kept/<path> reaches a second LiveWorker of the class, made when first asked for, with storage
 //     of its own (startStub's `kept()` answers it): another of the app's files, for a page that reads one (Draw).
+//   - An app that draws its own start page (the manifest's alto.startPage: Kit) opens on it, with no file. The files it
+//     makes there are LiveWorkers of their own (<url>/__alto/actor/file-<n>), gone when the stub stops. ?file=<id> opens one,
+//     in this tab where Alto gives it its own, and ?file=stub the stub's own, a new file.
 //   - Its schedules never come due, and signUrl() has no address to sign at.
 //   - Alto's connections are one stand-in for the page (alto.connections, alto.github: the client's alto:connections
 //     asks go to <url>/__alto/connections) and the LiveWorker (env.alto.connections, env.alto.github) alike:
@@ -82,7 +85,11 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   };
 
   let worker;
-  let kept;
+  // The app's other files, by id, each a LiveWorker with storage of its own: { storage, worker, title }.
+  const others = new Map();
+  let makeOther;
+  const kept = () => others.get("kept") ?? makeOther("kept");
+  const fileAt = (id) => (id === "stub" ? worker : id === "kept" ? kept().worker : others.get(id)?.worker);
   let url;
   async function door(req, res, webhook, to = worker) {
     const headers = new Headers();
@@ -199,11 +206,35 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     // No shell here: back to the page itself, which asks its file how it went.
     return sendResponse(res, new Response(null, { status: 302, headers: { location: `${url}/?dbcr=${encodeURIComponent(outcome)}`, "set-cookie": oauth.flowCookie(null) } }));
   }
+  /** The files a start page makes: POST /<Class> a new one, GET / them all, and PUT /<id> a file's name ({ title }). */
+  async function filesCall(req, res) {
+    const at = req.url.split("?")[0].slice(1);
+    if (req.method === "GET") return sendJson(res, 200, { files: [...others].filter(([id]) => id !== "kept").map(([id, f]) => ({ id, title: f.title })) });
+    if (req.method === "POST" && at === className) {
+      const id = `file-${others.size + 1}`;
+      makeOther(id);
+      return sendJson(res, 201, { id, name: className, role: "owner" });
+    }
+    // The stub's own file is in no list, so its name is only taken.
+    const file = at === "stub" ? {} : others.get(at);
+    if (req.method !== "PUT" || !file) return sendJson(res, 404, { error: "no-actor", message: "That file is gone." });
+    file.title = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString("utf8")).title;
+    sendJson(res, 200, {});
+  }
   const doors = {
     name: "app-stub-doors",
     configureServer(s) {
-      s.middlewares.use("/__alto/actor/stub", served((req, res) => door(req, res, false)));
-      s.middlewares.use("/__alto/actor/kept", served((req, res) => door(req, res, false, kept().worker)));
+      s.middlewares.use("/__alto/actors", served(filesCall));
+      s.middlewares.use(
+        "/__alto/actor",
+        served(async (req, res) => {
+          const [, id, path] = /^\/([^/?]+)(.*)$/.exec(req.url) ?? [];
+          const to = fileAt(id);
+          if (!to) return sendJson(res, 404, { error: "no-actor", message: "That file is gone." });
+          req.url = path.startsWith("/") ? path : `/${path}`;
+          return door(req, res, false, to);
+        }),
+      );
       s.middlewares.use("/__alto/h", served((req, res) => door(req, res, true)));
       s.middlewares.use("/dbcr", served(dbcr));
     },
@@ -263,7 +294,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     logLevel: "warn",
     server: { strictPort: false },
     resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub-client.ts") }] },
-    define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined) },
+    define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined), __ALTO_STUB_START__: JSON.stringify(manifest.alto.startPage === true) },
     plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
   });
   const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/connections.ts"));
@@ -322,13 +353,11 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   };
   const attach = (w, name) => w.__altoAttach(platform, { app: manifest.alto.did, owner: OWNER, version: "0", instance: { className, name, owner: OWNER }, origins: [url] });
   attach(worker, "stub");
-  let other;
-  kept = () => {
-    if (!other) {
-      const storage = durableStorage(new DatabaseSync(":memory:"));
-      other = { storage, worker: new LiveWorker({ storage }, { ...env }) };
-      attach(other.worker, "kept");
-    }
+  makeOther = (id) => {
+    const storage = durableStorage(new DatabaseSync(":memory:"));
+    const other = { storage, worker: new LiveWorker({ storage }, { ...env }), title: manifest.short_name ?? manifest.name };
+    attach(other.worker, id);
+    others.set(id, other);
     return other;
   };
   // WebSocket upgrades for Statewire (/sw/ws): completed by statewire/node on Vite's HTTP server; every other request
@@ -336,12 +365,9 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   const detachWs = attachStatewireNode(server.httpServer, async (request) => {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return unclaimedResponse();
     const u = new URL(request.url);
-    const stubPrefix = "/__alto/actor/stub";
-    const keptPrefix = "/__alto/actor/kept";
-    const isStub = u.pathname.startsWith(stubPrefix);
-    const isKept = !isStub && u.pathname.startsWith(keptPrefix);
-    if (!isStub && !isKept) return unclaimedResponse();
-    const subPath = u.pathname.slice((isStub ? stubPrefix : keptPrefix).length) || "/";
+    const [, id, subPath = "/"] = /^\/__alto\/actor\/([^/]+)(\/.*)?$/.exec(u.pathname) ?? [];
+    const target = id && fileAt(id);
+    if (!target) return unclaimedResponse();
     const headers = new Headers(request.headers);
     for (const k of [...headers.keys()]) if (isPlatformHeader(k)) headers.delete(k);
     const stubRole = u.searchParams.get("stub_role");
@@ -354,7 +380,6 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     clean.delete("stub_role");
     clean.delete("stub_user");
     const qs = clean.toString();
-    const target = isStub ? worker : kept().worker;
     return target.fetch(new Request(`${url}${subPath}${qs ? `?${qs}` : ""}`, { method: request.method, headers }));
   });
   return {
