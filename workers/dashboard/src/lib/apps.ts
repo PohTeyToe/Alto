@@ -193,8 +193,11 @@ export interface UpdateState {
   customFeed?: string;
   /** An offered build. */
   available?: UpdateEntry;
-  /** A verified update queued for the next launch. Hosted builds keep their URL (`src`). */
-  pending?: { version: string; build?: number; hash: string; src?: string };
+  /**
+   * A verified update queued for the next launch. Hosted builds keep their URL (`src`). `name` and `icon` are the
+   * build's own (asQueued); no name on one queued before Dec 23, 2026.
+   */
+  pending?: { version: string; build?: number; hash: string; src?: string; name?: string; icon?: string };
   /** The last update that was applied. */
   updated?: { from?: string; fromBuild?: number; version: string; build?: number; at: number };
   /**
@@ -369,8 +372,17 @@ function fileName(source: AppSource) {
   return source.value.replace(/[?#].*$/, "").replace(/^.*\//, "").replace(/\.s?wbn$/i, "");
 }
 
+/**
+ * The app by the name and icon of its queued update, which it opens as: what Home, Search and every list show, as the
+ * App Store does. An open file's tab keeps the installed build's until it moves, as its page still says that name.
+ */
+export function asQueued<T extends Pick<InstalledApp, "name" | "icon" | "updates">>(app: T): T {
+  const pending = app.updates?.pending;
+  return pending?.name ? { ...app, name: pending.name, icon: pending.icon } : app;
+}
+
 function summarize(app: InstalledApp): AppSummary {
-  const { bundle: _, pendingBundle: __, ...summary } = app;
+  const { bundle: _, pendingBundle: __, ...summary } = asQueued(app);
   const description = appManifest(app).description;
   return description ? { ...summary, description } : summary;
 }

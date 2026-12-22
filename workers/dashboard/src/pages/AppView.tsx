@@ -6,6 +6,7 @@ import { publisherLabel } from "../lib/publisher";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
+  asQueued,
   getApp,
   isDevBuild,
   listApps,
@@ -512,7 +513,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         if (cancelled) return;
         if (base?.updates?.pending) {
           setLiveFile(g);
-          setInstalled(base);
+          setInstalled(asQueued(base));
         }
         const readyApp = base ? await appForOpen(g.app, base) : undefined;
         if (cancelled) return;
@@ -782,7 +783,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   }, [routed, app, id, location, navigate]);
 
   // What the header tab shows: name, icon and tooltip. While a queued update activates, the installed
-  // app's.
+  // app's, by that update's name and icon.
   const shown = app ?? installed;
   const verified = identity ?? shown?.sandbox?.identity;
   // A cloud file's tab shows its own address (src/lib/file-addresses.ts), once the cloud names it.
