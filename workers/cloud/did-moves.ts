@@ -6,7 +6,8 @@
 //   (none)     watch(from): both documents point at each other now, the old one with its
 //              key's proof of the move (checkMove)                                     -> pending { to, since }
 //   pending    a check where either doesn't, or has no document, or the proof is
-//              missing or bad                                                           -> cancelled { why }
+//              missing or bad; not one that began before the move was found, whose
+//              reads may be from before it                                              -> cancelled { why }
 //   pending    a check where either couldn't be read (a 5xx, a timeout): that says
 //              nothing about the move, so it stays, read again in 1, 2, 4 … minutes
 //              (at most hourly)                                                         -> pending
@@ -94,7 +95,7 @@ const asMove = (r: Row): DidMove => ({
 export class DidMoves extends DurableObject<Env> {
   /** Pending moves whose documents couldn't be read: failures in a row, when last tried, when to read again. In memory: an eviction only reads them sooner. */
   #unread = new Map<string, { failures: number; tried: number; next: number }>();
-  /** Why the last check found no move to hold, for propose's answer. */
+  /** Why the last check found no move to hold, for propose's and watch's answers. */
   #why = "";
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -150,7 +151,7 @@ export class DidMoves extends DurableObject<Env> {
     if (!row && parseDid(from)?.method === "key") return { state: "none", why: `No move of ${from} was posted here (a did:key moves by an op its key signs).` };
     const read = Math.max(row?.checkedAt ?? 0, this.#unread.get(from)?.tried ?? 0);
     if (row?.state === "committed" || (row && Date.now() - read < WATCH_GAP_MS && Date.now() >= read)) return row;
-    return (await this.#check(from, row)) ?? { state: "none", why: `${this.#why || `${from}'s document names no AltoMovedTo`}.` };
+    return (await this.#check(from, row)) ?? { state: "none", why: `${this.#why}.` };
   }
 
   /**
@@ -276,7 +277,8 @@ export class DidMoves extends DurableObject<Env> {
       const old = await readDidDocument(from, fetcher);
       const to = old.doc === undefined ? undefined : movedToFromDidDocument(old.doc, from)?.to;
       target = to ?? row?.to;
-      checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AltoMovedTo` };
+      const none = !old.reached ? `couldn't read ${from}'s document` : old.doc === undefined ? `${from} has no document` : `${from}'s document names no AltoMovedTo`;
+      checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: none };
     }
     // The object took other calls while the documents were read: what follows is written from what is here now, and a
     // did:key's op counts only while it is still its key's newest and no cancel came (propose's checks, made again). A
