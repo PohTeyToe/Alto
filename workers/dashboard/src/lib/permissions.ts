@@ -235,7 +235,11 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
     if (!grant) await enqueue(account.user.id, { kind: "reset", did, cap: c });
     // A yes names the app: every push from it shows that name as its title (workers/cloud/push.ts).
     else if (c === "notifications") await enqueue(account.user.id, { kind: "set", did, cap: c, policy: { allowed: grant === "granted", ...(grant === "granted" ? { name: await appNameOf(did) } : {}) } });
-    else if (c === "ai") await enqueue(account.user.id, { kind: "set", did, cap: c, policy: { allowed: grant === "granted", limit: limit !== undefined ? limit : await keptLimit(did) } });
+    // Queued whatever can be read: a limit that can't be is never a reason to lose a no.
+    else if (c === "ai") {
+      const kept = limit !== undefined ? limit : await limitOf(did);
+      await enqueue(account.user.id, { kind: "set", did, cap: c, policy: { allowed: grant === "granted", limit: kept === undefined ? DEFAULT_LIMIT : kept } });
+    }
     else await enqueue(account.user.id, { kind: "set", did, cap: c, policy: { allowed: grant === "granted", scopes: grant === "granted" ? [...(scopes ?? [])] : [] } });
   } else await setDeviceGrant(did, cap, grant, scopes, limit);
   // A decision, or "Ask next time": the app may ask again.
@@ -331,13 +335,6 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
   }
   // Its writes are kept once the transaction commits (db.ts committed): a request's success isn't the write.
   await done(s.transaction);
-}
-
-/** The app's AI limit now, for a decision sent without one: never the default in place of one that couldn't be read. */
-async function keptLimit(did: string): Promise<SpendLimit> {
-  const limit = await limitOf(did);
-  if (limit === undefined) throw new Error("Couldn't reach your account.");
-  return limit;
 }
 
 /** The name this device shows for an installed app, as a push from it is titled; throws for an app not installed here. */
