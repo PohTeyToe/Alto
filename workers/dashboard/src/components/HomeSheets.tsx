@@ -491,7 +491,8 @@ function TrashMore({ file, onRestore, onPurge }: { file: TrashFile; onRestore: (
 }
 
 /**
- * Are you sure? For deleting data. An onConfirm that answers a promise keeps the dialog up while it runs, its action
+ * Are you sure? For deleting data, its action in red; `harmless` for one that takes nothing away, in the plain primary
+ * (a fork). `decline`: what the way out says. An onConfirm that answers a promise keeps the dialog up while it runs, its action
  * saying `busy` (else its own name) and nothing else to press, so a slow delete never reads as one that did nothing;
  * the caller closes it when that settles.
  */
@@ -500,6 +501,8 @@ export function ConfirmDialog({
   text,
   action,
   busy,
+  harmless,
+  decline = "Cancel",
   onClose,
   onConfirm,
 }: {
@@ -507,6 +510,8 @@ export function ConfirmDialog({
   text: string;
   action: string;
   busy?: string;
+  harmless?: boolean;
+  decline?: string;
   onClose: () => void;
   onConfirm: () => void | Promise<unknown>;
 }) {
@@ -523,11 +528,11 @@ export function ConfirmDialog({
       actions={
         <>
           <button className={ghostButton} autoFocus disabled={running}>
-            Cancel
+            {decline}
           </button>
           <button
             type="button"
-            className="danger"
+            className={harmless ? undefined : "danger"}
             disabled={running}
             aria-busy={running}
             onClick={() => {

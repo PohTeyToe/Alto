@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { getApp, type AppSummary, type InstalledApp } from "../lib/apps";
 import { ConfirmDialog } from "./HomeSheets";
 
-type Ask = { title: string; text: string; action: string; run: () => Promise<void>; n: number; cancel?: () => void };
+type Ask = { title: string; text: string; action: string; decline?: string; run: () => Promise<void>; n: number; cancel?: () => void };
 
 /**
  * `start(app)`: asks, then forks; it answers the fork once it is made, or undefined when the person cancels, and rejects
@@ -36,6 +36,8 @@ export function useForkFlow({ onFilesForked, onError }: { onFilesForked?: (count
           if (!files.length) return;
           setAsk({
             ...filesForkConfirm(files.length, fork),
+            // The fork is made already: a no is to its files alone.
+            decline: "Not now",
             n: ++asks.current,
             run: async () => {
               await forkFiles(app.id, files, fork.id);
@@ -55,6 +57,8 @@ export function useForkFlow({ onFilesForked, onError }: { onFilesForked?: (count
       title={ask.title}
       text={ask.text}
       action={ask.action}
+      harmless
+      decline={ask.decline}
       onClose={() => {
         const mine = ask;
         mine.cancel?.();
