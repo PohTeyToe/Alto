@@ -22,6 +22,7 @@ export * from "./motion";
 export * from "./notice";
 export { ScrollFade } from "./scroll-fade";
 export * from "./sidebar";
+export * from "./tabs";
 export * from "./trace";
 export * from "./waterfall";
 export { cx } from "./cx";

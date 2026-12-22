@@ -51,8 +51,8 @@ export const SidebarGroup = ({ label, children }: { label: string; children: Rea
   </div>
 );
 
-/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't. `note`: a count. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. */
-export function SidebarItem({ icon, selected, note, badge, end, href, onClick, children }: { icon?: AnyIcon; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; href?: string; onClick?: () => void; children: ReactNode }) {
+/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. */
+export function SidebarItem({ icon, media, selected, note, badge, end, href, onClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; href?: string; onClick?: () => void; children: ReactNode }) {
   // A name too long for its row slides along to show the rest of itself under the pointer.
   const [slide, setSlide] = useState(0);
   const enter = (e: PointerEvent<HTMLElement>) => {
@@ -61,7 +61,7 @@ export function SidebarItem({ icon, selected, note, badge, end, href, onClick, c
   };
   const inside = (
     <>
-      {icon && <Icon name={icon} />}
+      {icon ? <Icon name={icon} /> : media}
       <span className="sidebar-text" data-slides={slide > 0 || undefined} style={{ "--slide": `${slide}px`, "--slide-time": `${Math.max(600, slide * 25)}ms` } as CSSProperties}>
         <span>{children}</span>
       </span>

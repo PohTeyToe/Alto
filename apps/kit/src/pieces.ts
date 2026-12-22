@@ -17,6 +17,7 @@ export const COMPONENTS: Pieces = [
   ["dialog", "Dialog", "A few things to fill in, over the page. For more than that, make a page."],
   ["sidebar", "Sidebar", "The app's name, its pages, then sections that fold and scroll. Buttons show under the pointer. Put it on the left of Panels."],
   ["panels", "Panels", "An app's layout: up to three panels around the main part. Drag an edge, or press ⌘B, ⌘I or ⌘J. On a phone the sides are sheets.", "layout"],
+  ["tab-strip", "Tab strip", "What is open in a side panel, across its top. The plus opens another. Put it in a header of Panels."],
   ["confirm", "Confirm", "Before something is gone for good, or for everyone. The button says what it does."],
   ["code", "Code", "In color, light and dark, with a copy button. It knows 25 languages and loads each when it's needed."],
   ["trace", "Trace", "What an assistant did on the way to its answer: thinking, tools and sources, a line each. Press one to open it."],
