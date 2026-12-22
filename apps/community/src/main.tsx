@@ -16,7 +16,7 @@ import { useCanWrite } from "alto-ui/live";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire, type Statewire } from "statewire";
-import { channelName, LIMITS, SLOW, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread, type Unread } from "../backend/src/community";
+import { channelName, LIMITS, quoted, SLOW, suggestedTitle, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread, type Unread } from "../backend/src/community";
 import type { Commands } from "../backend/src/host";
 import { downloadCopy, importCopy } from "./copy";
 import { useFileDrop, useUploads } from "./files";
@@ -25,7 +25,7 @@ import { ForumView, PostDialog, replies, TagList, ThreadDialog } from "./forum";
 import type { Documents } from "./history";
 import type { Mentionable } from "./mentions";
 import { EVERYONE } from "../backend/src/mentions";
-import { putBack, quoted, StreamView, when, type Pending } from "./stream";
+import { putBack, StreamView, when, type Pending } from "./stream";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
@@ -460,12 +460,12 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
         <ThreadDialog
           name="Start a thread"
           action="Start"
-          was={[...quoted({ text: editing.root.text, files: editing.root.files?.length })].slice(0, 60).join("").trim()}
+          was={suggestedTitle(editing.root)}
           onClose={() => setEditing(undefined)}
           onSave={async (title) => {
             try {
               // Someone may have started one from it meanwhile: that one's id comes back.
-              openThread((await send.threadNew(crypto.randomUUID(), editing.root.id, title)).id);
+              openThread((await send.threadNew(crypto.randomUUID(), editing.root.id, title === suggestedTitle(editing.root) ? null : title)).id);
               return true;
             } catch (e) {
               problem(e);

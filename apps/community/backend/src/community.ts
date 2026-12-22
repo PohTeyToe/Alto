@@ -33,13 +33,15 @@ export type Channel = {
 /**
  * Messages beside a channel's own. One started from a message (`root`, which stays in the channel), or a forum's post
  * (its `root` is its first message, in the thread itself, under the same id). `count`: its replies. `last`: its newest
- * message, once it has one. `locked`: only the owner and admins write in it. `solved`, `tags`: a post's.
+ * message, once it has one. `locked`: only the owner and admins write in it. `solved`, `tags`: a post's. `suggested`: its
+ * title is the first words of the message it started from (suggestedTitle, or its start), which go with that message.
  */
 export type Thread = {
   id: string;
   channel: string;
   root: string;
   title: string;
+  suggested?: true;
   by: string;
   at: number;
   count: number;
@@ -136,6 +138,20 @@ export type Message = {
  * the channel's message a thread started from.
  */
 export type Stream = { messages: Message[]; more: boolean; root?: Message };
+
+/** A message's words without their Markdown, on one line. */
+const plain = (text: string) =>
+  text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`~#>|]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** A message on one line, for a reply and the pinned list: its words, or that it is only files. */
+export const quoted = (q: { text: string; files?: number; deleted?: true }) => (q.deleted ? "Message deleted" : plain(q.text) || (q.files === 1 ? "1 file" : q.files ? `${q.files} files` : ""));
+
+/** What a thread from this message is called unless someone gives it another title: its first words. */
+export const suggestedTitle = (m: { text: string; files?: Attachment[] }) => [...quoted({ text: m.text, files: m.files?.length })].slice(0, 60).join("").trim();
 
 /** The protocol a stream's document is keyed under (by its channel's or thread's id): Statewire's default, the page's own. */
 export const STREAM_PROTOCOL = "default";

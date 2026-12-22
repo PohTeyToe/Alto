@@ -40,7 +40,7 @@ export function* copyOf(store: Store, people: Person[]): Generator<string> {
     categories: categories.map(({ id, name, pos }) => ({ id, name, pos })),
     channels: channels.map(({ id, name, topic, forum, tags, category, pos, adminsOnly, slow, at }) => ({ id, name, topic, forum, tags, category, pos, adminsOnly, slow, at })),
     members: members.map(({ id, name, role, joinedAt }) => ({ id, name, role, joinedAt })),
-    threads: threads.map(({ id, channel, root, title, by, at, locked, solved, tags }) => ({ id, channel, root, title, by, at, locked, solved, tags })),
+    threads: threads.map(({ id, channel, root, title, suggested, by, at, locked, solved, tags }) => ({ id, channel, root, title, suggested, by, at, locked, solved, tags })),
     pins: pins.map(({ channel, message, by, at }) => ({ channel, message, by, at })),
   };
   yield `${JSON.stringify(head).slice(0, -1)},"messages":[`;
@@ -171,7 +171,7 @@ export class Import {
     if (this.#threads.has(id) || this.#channels.has(id)) bad("two threads or channels have one id");
     if ((id === root) !== forum) bad("a thread starts from the wrong message");
     if (this.#threads.size >= LIMITS.threads) bad(`it has over ${LIMITS.threads.toLocaleString("en")} threads and posts`);
-    const t = { id, channel, root, title: named(r.title, LIMITS.title, "a thread's title"), by: user(r.by), at: this.#at(r.at), count: 0, locked: r.locked === true, solved: forum && r.solved === true, tags: forum ? list(r.tags, LIMITS.tags, "a post's tags").map((x) => named(x, LIMITS.tag, "a tag")) : [] };
+    const t = { id, channel, root, title: named(r.title, LIMITS.title, "a thread's title"), ...(!forum && r.suggested === true ? { suggested: true as const } : {}), by: user(r.by), at: this.#at(r.at), count: 0, locked: r.locked === true, solved: forum && r.solved === true, tags: forum ? list(r.tags, LIMITS.tags, "a post's tags").map((x) => named(x, LIMITS.tag, "a tag")) : [] };
     this.#store.addThread(t);
     this.#store.setThread(t);
     this.#threads.set(id, { channel, root });

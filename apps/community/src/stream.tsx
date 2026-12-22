@@ -9,7 +9,7 @@ import { ago } from "alto-ui/ago";
 import { copyText } from "alto-ui/clipboard";
 import { Markdown } from "alto-ui/markdown";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { LIMITS, type Member, type Message, type State, type Thread } from "../backend/src/community";
+import { LIMITS, quoted, type Member, type Message, type State, type Thread } from "../backend/src/community";
 import { MessageFiles, UploadTray, type Upload } from "./files";
 import { replies } from "./forum";
 import { useStream, type Documents } from "./history";
@@ -166,7 +166,9 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   /** The message `find` picks from the list's rows, reading older ones until it is here; nothing if there is none, or they can't be read. */
   async function reach(find: (rows: HTMLElement[]) => HTMLElement | undefined): Promise<HTMLElement | undefined> {
     for (;;) {
-      const rows = [...(scroller.current?.querySelectorAll<HTMLElement>("[data-id]") ?? [])];
+      // Looked at again after each read: the person may have gone to another channel, or closed the thread.
+      if (!scroller.current) return undefined;
+      const rows = [...scroller.current.querySelectorAll<HTMLElement>("[data-id]")];
       const row = find(rows);
       if (row || !(await readOlder())) return row;
     }
@@ -427,17 +429,6 @@ function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, name
     </li>
   );
 }
-
-/** A message's words without their Markdown, on one line: a reply's quote. */
-const plain = (text: string) =>
-  text
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*_`~#>|]+/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-/** A message on one line, for a reply and the pinned list: its words, or that it is only files. */
-export const quoted = (q: { text: string; files?: number; deleted?: true }) => (q.deleted ? "Message deleted" : plain(q.text) || (q.files === 1 ? "1 file" : q.files ? `${q.files} files` : ""));
 
 /** The bend over a reply's quote, as Discord draws it. */
 const QuoteBend = () => <span className="quote-bend" aria-hidden />;

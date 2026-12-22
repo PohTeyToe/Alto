@@ -43,7 +43,7 @@ import { canWrite, statewireFile, type AltoClaims, type Sql as FileSql } from "@
 import { getStateHost, readFilter, StatewireReject, useOnConnect, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, toolResult, useMcpServer } from "statewire/mcp";
-import { channelName, ID, LIMITS, SLOW, STREAM_PROTOCOL, STREAM_SIZE, type Attachment, type AuthorKind, type Category, type Channel, type Community, type Member, type Mention, type Message, type Pin, type Reaction, type Removed, type Role, type State, type Stream, type Thread } from "./community";
+import { channelName, ID, LIMITS, SLOW, STREAM_PROTOCOL, STREAM_SIZE, suggestedTitle, type Attachment, type AuthorKind, type Category, type Channel, type Community, type Member, type Mention, type Message, type Pin, type Reaction, type Removed, type Role, type State, type Stream, type Thread } from "./community";
 import { BadCopy, copyOf, Import, PARTS_CHARS, type CopyPart } from "./copy";
 import type { Files } from "./files";
 import { EVERYONE, mentionsIn } from "./mentions";
@@ -62,7 +62,7 @@ export type Commands = {
   react(id: string, emoji: string, on: boolean): { id: string };
   pin(id: string, on: boolean): { id: string };
   pinned(channel: string): Message[];
-  threadNew(id: string, message: string, title: string): { id: string };
+  threadNew(id: string, message: string, title: string | null): { id: string };
   postNew(id: string, channel: string, title: string, tags: string[], text: string): { id: string };
   threadEdit(id: string, changes: { title?: string; tags?: string[]; locked?: boolean; solved?: boolean }): { id: string };
   communityEdit(changes: { name?: string; about?: string }): Record<string, never>;
@@ -132,6 +132,7 @@ export class Store {
     // open too, so a file it opens again would lose what was in them.
     sql(`CREATE TABLE IF NOT EXISTS thread_list (id TEXT PRIMARY KEY, channel TEXT NOT NULL, root TEXT NOT NULL UNIQUE, title TEXT NOT NULL, by_ TEXT NOT NULL, at INTEGER NOT NULL, locked INTEGER NOT NULL DEFAULT 0, solved INTEGER NOT NULL DEFAULT 0, post_tags TEXT NOT NULL DEFAULT '[]')`);
     this.#add("messages", "thread_id", "TEXT");
+    const titled = this.#add("thread_list", "suggested", "INTEGER NOT NULL DEFAULT 0");
     sql(`DROP INDEX IF EXISTS messages_stream`);
     sql(`CREATE INDEX IF NOT EXISTS messages_in ON messages (channel, thread_id, n)`);
     this.#add("channels", "post_tags", "TEXT NOT NULL DEFAULT '[]'");
@@ -148,6 +149,8 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS known_names (user TEXT PRIMARY KEY, name TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS copy_parts (copy TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (copy, part))`);
     sql(`CREATE TABLE IF NOT EXISTS unread_mentions (user TEXT NOT NULL, message TEXT NOT NULL, PRIMARY KEY (user, message))`);
+    // Threads from before their title was known to be the suggested one: those whose title it is now.
+    if (titled) for (const t of this.threads()) if (t.root !== t.id && suggestedTitle(this.message(t.root) ?? { text: "" }).startsWith(t.title)) this.setThread({ ...t, suggested: true });
   }
 
   #has(table: string, column: string): boolean {
@@ -257,13 +260,14 @@ export class Store {
   threads(id?: string): Thread[] {
     // SQLite takes the bare columns (id, at, author) from the row max() picked.
     const said = new Map(this.#sql(`SELECT m.thread_id AS t, sum(m.deleted = 0 AND m.id != l.root) AS count, max(m.n) AS n, m.id, m.at, m.author FROM thread_list l JOIN messages m ON m.channel = l.channel AND m.thread_id = l.id ${id === undefined ? "" : "WHERE l.id = ?"} GROUP BY m.thread_id`, ...(id === undefined ? [] : [id])).map((r) => [String(r.t), r]));
-    return this.#sql(`SELECT id, channel, root, title, by_, at, locked, solved, post_tags FROM thread_list ${id === undefined ? "ORDER BY at" : "WHERE id = ?"}`, ...(id === undefined ? [] : [id])).map((r) => {
+    return this.#sql(`SELECT id, channel, root, title, suggested, by_, at, locked, solved, post_tags FROM thread_list ${id === undefined ? "ORDER BY at" : "WHERE id = ?"}`, ...(id === undefined ? [] : [id])).map((r) => {
       const last = said.get(String(r.id));
       return {
         id: String(r.id),
         channel: String(r.channel),
         root: String(r.root),
         title: String(r.title),
+        ...(Number(r.suggested) === 1 ? { suggested: true as const } : {}),
         by: String(r.by_),
         at: Number(r.at),
         count: Number(last?.count ?? 0),
@@ -298,11 +302,15 @@ export class Store {
     this.#sql(`DELETE FROM unread_mentions WHERE user = ?`, user);
   }
 
+  /** The threads that started from message `id`, or from one that quotes it. */
+  threadsShowing(id: string): string[] {
+    return this.#sql(`SELECT l.id FROM thread_list l JOIN messages m ON m.id = l.root WHERE m.id = ?1 OR m.reply_to = ?1`, id).map((r) => String(r.id));
+  }
   addThread(t: Thread): void {
-    this.#sql(`INSERT INTO thread_list (id, channel, root, title, by_, at, post_tags) VALUES (?, ?, ?, ?, ?, ?, ?)`, t.id, t.channel, t.root, t.title, t.by, t.at, JSON.stringify(t.tags));
+    this.#sql(`INSERT INTO thread_list (id, channel, root, title, suggested, by_, at, post_tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, t.id, t.channel, t.root, t.title, t.suggested ? 1 : 0, t.by, t.at, JSON.stringify(t.tags));
   }
   setThread(t: Thread): void {
-    this.#sql(`UPDATE thread_list SET title = ?, locked = ?, solved = ?, post_tags = ? WHERE id = ?`, t.title, t.locked ? 1 : 0, t.solved ? 1 : 0, JSON.stringify(t.tags), t.id);
+    this.#sql(`UPDATE thread_list SET title = ?, suggested = ?, locked = ?, solved = ?, post_tags = ? WHERE id = ?`, t.title, t.suggested ? 1 : 0, t.locked ? 1 : 0, t.solved ? 1 : 0, JSON.stringify(t.tags), t.id);
   }
   /** A thread and every message in it, with their reactions and files, and its read markers. */
   removeThread(id: string): void {
@@ -634,9 +642,6 @@ export const EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
 /** Seconds, as a person reads them: "12 s", "2 min". */
 const wait = (s: number) => (s < 60 ? `${s} s` : `${Math.ceil(s / 60)} min`);
 
-/** Words alone, to compare them without their Markdown and spaces. */
-const bare = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-
 /** What a system message says of the person it is about. */
 const HAPPENED: Record<string, string> = { removed: "was removed", imported: "brought this community in from a copy" };
 
@@ -761,11 +766,10 @@ const CommunityHost = resource((file: CommunityFile) => {
   const unmount = (id: string) => {
     if (mounted.delete(id)) getStateHost(state)!.unmount(STREAM_PROTOCOL, [id]);
   };
-  /** Message `m` changed or went: its stream's document, the thread's that started from it, and pages that have it from further back. */
+  /** Message `m` changed or went: its stream's document, those of threads that show it at their top, and pages that have it from further back. */
   const changed = (m: Message) => {
     remount(m.thread ?? m.channel);
-    const from = state.threads.find((t) => t.root === m.id);
-    if (from) remount(from.id);
+    for (const id of file.store.threadsShowing(m.id)) remount(id);
     // After the documents: a page that hears of it has them as they are now.
     state.touched = [...state.touched.slice(-19), { id: m.id, stream: m.thread ?? m.channel, v: (state.touched.at(-1)?.v ?? 0) + 1 }];
   };
@@ -981,16 +985,18 @@ const CommunityHost = resource((file: CommunityFile) => {
       relast(c);
       if (whole && c.forum) return { deleted: id };
       if (m.thread) recount(m.thread);
-      // A thread named by the message's first words, as the page suggests, doesn't keep them.
+      // A thread named by the message's first words doesn't keep them.
       const left = state.threads.find((t) => t.root === id);
-      if (left && !c.forum && bare(m.text).startsWith(bare(left.title))) {
+      if (left?.suggested) {
         left.title = "Deleted message";
+        delete left.suggested;
         file.store.setThread(left);
       }
       changed(m);
       return { deleted: id };
     },
-    threadNew(id: string, message: string, title: string) {
+    /** `title`: null for the suggested one, the message's first words. */
+    threadNew(id: string, message: string, title: string | null) {
       writer(this, "start threads");
       const m = messageOfId(message);
       const c = channelOf(m.channel);
@@ -1002,7 +1008,9 @@ const CommunityHost = resource((file: CommunityFile) => {
       freshStream(checkId(id, "thread"));
       roomForThread();
       const user = String(this.caller.auth);
-      const t: Thread = { id, channel: c.id, root: m.id, title: text(title, LIMITS.title, "A thread's title", true), by: user, at: Date.now(), count: 0, locked: false, solved: false, tags: [] };
+      const suggested = suggestedTitle(m);
+      const named = text(title ?? suggested, LIMITS.title, "A thread's title", true);
+      const t: Thread = { id, channel: c.id, root: m.id, title: named, ...(suggested.startsWith(named) ? { suggested: true as const } : {}), by: user, at: Date.now(), count: 0, locked: false, solved: false, tags: [] };
       file.store.addThread(t);
       state.threads.push(t);
       mark(user, id, m.id, m.n);
@@ -1045,6 +1053,8 @@ const CommunityHost = resource((file: CommunityFile) => {
       if (changes?.tags !== undefined) next.tags = tagsOf(changes.tags, c.tags);
       if (changes?.locked !== undefined) next.locked = changes.locked === true;
       if (changes?.solved !== undefined) next.solved = changes.solved === true;
+      // Cut shorter, they are the message's first words still; any other title is the person's own.
+      if (!t.title.startsWith(next.title)) delete t.suggested;
       Object.assign(t, next);
       file.store.setThread(t);
       return { id: t.id };
