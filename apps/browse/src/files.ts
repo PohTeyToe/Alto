@@ -31,6 +31,10 @@ export const hostsThat = (index: FileIndex, state: "loading" | "unreachable") =>
 export const missingFrom = (index: FileIndex, place: Place, query: string, state: "loading" | "unreachable") =>
   hostsThat(index, state).filter((h) => !!query || (place.at === "folder" ? h.id === place.host : place.at === "trash" ? h.id === "cloud" : place.at === "shared"));
 
+/** The ones of these being asked with nothing of theirs here yet. One asked again keeps its files till it answers (keepingWhile). */
+export const awaited = (index: FileIndex, place: Place, query: string) =>
+  missingFrom(index, place, query, "loading").filter((h) => ![...index.files, ...index.folders].some((x) => x.host === h.id));
+
 /** `next`, with what was listed before (`was`) of the hosts still being asked again: their files stay until they answer. */
 export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileIndex {
   const asked = new Set(hostsThat(next, "loading").map((h) => h.id));
@@ -56,6 +60,32 @@ export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place, 
   if (place.at === "trash") return [...trash].sort((a, b) => b.deleted - a.deleted).map((file) => ({ id: `trash:${file.key}`, kind: "trashed", name: file.title, file }));
   if (place.at === "recents") return index.files.filter((f) => f.at !== undefined).sort(fileOrder("date")).slice(0, 50).map(fileEntry);
   return index.files.filter((f) => f.shared).sort(fileOrder(sort)).map(fileEntry);
+}
+
+/** Recents and Trash are newest first, whatever the order chosen. */
+export const alwaysNewest = (place: Place, query: string) => !query && (place.at === "recents" || place.at === "trash");
+
+/** Whether what is shown comes from folders everywhere, so where each file is says more than what it is. */
+export const gathers = (place: Place, query: string) => !!query || place.at === "recents" || place.at === "shared";
+
+/** The days a date is in, by the calendar. No "Yesterday": ago() counts hours, and would say it of another day at times. */
+function daysOf(at: number | undefined): string {
+  if (at === undefined) return "Not opened on this device";
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400_000);
+  return days <= 0 ? "Today" : days <= 7 ? "Previous 7 days" : days <= 30 ? "Previous 30 days" : "Earlier";
+}
+
+/** Things in order of `order`, in the groups it makes: days, or kinds, the folders before them. A name and a size make none. */
+export function groupsOf(entries: Entry[], order: SortBy): { label?: string; entries: Entry[] }[] {
+  if (order === "name" || order === "size") return [{ entries }];
+  const groups = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const label = entry.kind === "folder" ? "Folders" : order === "kind" ? entry.file.app.name : daysOf(entry.kind === "trashed" ? entry.file.deleted : entry.file.at);
+    const group = groups.get(label);
+    if (group) group.push(entry);
+    else groups.set(label, [entry]);
+  }
+  return [...groups].map(([label, entries]) => ({ label, entries }));
 }
 
 /** Search: the files on every host whose name has `query` in it, best match first. Names only. */
