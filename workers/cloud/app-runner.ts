@@ -1193,7 +1193,10 @@ export class AppRunner extends DurableObject<Env> {
       const hash = app === meta.app ? (this.#running()?.bundleHash ?? call.client.hash) : ask.hash;
       const record: Deployed | null = hash && BUNDLE_HASH.test(hash) ? await this.#store(app).get(hash) : null;
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: hash ?? "" });
-      const no = forkTarget(meta.app, meta.className, record);
+      // By the DID each keeps its files under: a build made since the app moved names its new one (did-alias.ts).
+      const kept = (did: string) => storageDid(this.ctx.exports, did);
+      const asKept = { backend: record.backend, did: await kept(record.did), heritage: await Promise.all((record.heritage ?? []).map(async (h) => ({ ...h, did: await kept(h.did) }))) };
+      const no = forkTarget(meta.app, meta.className, asKept);
       if (no) return fail(no.code, no.message, no.status);
       to = { app, className: meta.className, name: randomId(16) };
       const target = this.#runner(to);
