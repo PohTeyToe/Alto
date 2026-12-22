@@ -51,15 +51,18 @@ function useKept<T extends string>(key: string, all: readonly T[], first: T) {
 }
 
 /**
- * Where Browse starts: Recents, Trash (/?trash), which is how Alto opens it, or the folder its address names
- * (/?host=<host>&folder=<id>), which is how a folder on Alto's Home opens here. One that is gone by then is its host's top, or Recents (files.ts nearest).
+ * The place Browse's address names: Recents, Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there,
+ * and Alto takes a running one there, as it opens Trash or a folder on Home. The address follows the person, so a reload
+ * is where they were. A folder that is gone by then is its host's top, or Recents (files.ts nearest).
  */
-function startPlace(): Place {
+function placeAt(): Place {
   const at = new URLSearchParams(location.search);
   if (at.has("trash")) return { at: "trash" };
   const host = at.get("host");
   return host ? { at: "folder", host, folder: at.get("folder") ?? "" } : { at: "recents" };
 }
+/** The address of a place. Shared has none of its own: it is Recents'. */
+const addressOf = (place: Place) => (place.at === "trash" ? "/?trash" : place.at === "folder" ? `/?${new URLSearchParams({ host: place.host, folder: place.folder })}` : "/");
 
 /** A question over the page: a name to type, a folder to pick, or a yes before something is gone. */
 type Ask = { n: number } & (
@@ -359,7 +362,7 @@ function App() {
   const index = useMemo(() => listed && { ...listed, files: listed.files.filter((f) => !trash.some((t) => t.key === f.key)) }, [listed, trash]);
   const [failed, setFailed] = useState<string>();
   /** Where the person has been, for Back and Forward. */
-  const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: [startPlace()], at: 0 });
+  const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: [placeAt()], at: 0 });
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -435,6 +438,18 @@ function App() {
     setQuery("");
     setSearching(false);
   }
+  // The address is the place's, and one that Alto gives a running Browse (a popstate, as Back's) is where it goes.
+  const here = trail.places[trail.at]!;
+  useEffect(() => {
+    if (addressOf(here) !== addressOf(placeAt())) history.replaceState(null, "", addressOf(here));
+  }, [here]);
+  const follow = useRef(go);
+  follow.current = go;
+  useEffect(() => {
+    const moved = () => follow.current(placeAt());
+    addEventListener("popstate", moved);
+    return () => removeEventListener("popstate", moved);
+  }, []);
   function step(by: number) {
     setTrail((t) => ({ ...t, at: Math.min(t.places.length - 1, Math.max(0, t.at + by)) }));
     setSelected("");
