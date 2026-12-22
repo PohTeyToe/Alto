@@ -76,10 +76,7 @@ function newApp({ repo, name, title, single = false, description = "" }) {
     text
       .replace(/(?<=\bclass |\bactors\.|\bkind: ")Baseline\b|\bBaseline(?=": \{)/g, code)
       .replace(/(?<!-)\bBaseline\b/g, html ? title.replaceAll("&", "&amp;") : title)
-      .replace(/(?<!-)\bbaseline\b/g, name)
-      // Born on alto-os.com: the baseline's own DID and feed, renamed, are the old host's.
-      .replaceAll(oldDid(name), did)
-      .replaceAll(`https://appos.assistant-ui.workers.dev/apps/${name}/updates.json`, `https://${NEW_HOST}${newFeedPath(name)}`);
+      .replace(/(?<!-)\bbaseline\b/g, name);
   const walk = (dir) => {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);

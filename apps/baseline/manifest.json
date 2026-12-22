@@ -7,9 +7,9 @@
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "alto": {
     "apis": ["files"],
-    "did": "did:web:appos.assistant-ui.workers.dev:apps:baseline",
+    "did": "did:web:alto-os.com:apps:baseline",
     "extension": "baseline",
-    "update": "https://appos.assistant-ui.workers.dev/apps/baseline/updates.json",
+    "update": "https://alto-os.com/apps/baseline/feed.json",
     "home": true,
     "actors": { "Baseline": { "main": "backend.js" } },
     "mcp": true,
