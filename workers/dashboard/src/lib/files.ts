@@ -575,8 +575,9 @@ export async function newOf(app: InstalledApp): Promise<string | null> {
   if (place === CLOUD && startsAsDraft(app)) {
     const made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled" });
     dropCloudTreeCache();
-    noteDraft(made.id);
-    return liveFileForLiveWorker(app, made.id, "new", "Untitled");
+    const id = await liveFileForLiveWorker(app, made.id, "new", "Untitled");
+    noteDraft(id);
+    return id;
   }
   const id = await createFile(app);
   return id ? liveFileForLiveWorker(app, id, "new") : null;

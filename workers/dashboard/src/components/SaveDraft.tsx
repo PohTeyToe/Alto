@@ -7,7 +7,7 @@ import { saveTab, useIsDraft } from "../lib/drafts";
  * plain words on the others.
  */
 export function SaveDraft({ id, file, name, className = "" }: { id: string; file: TabFile | null; name: string; className?: string }) {
-  if (!useIsDraft(file)) return null;
+  if (!useIsDraft(id, file)) return null;
   return (
     <button
       type="button"

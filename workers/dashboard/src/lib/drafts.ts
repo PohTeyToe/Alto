@@ -18,16 +18,37 @@ export const startsAsDraft = (app: InstalledApp): boolean => !!app.extension && 
 /** How soon a draft is asked about again while the cloud can't be read. */
 const AGAIN_MS = 5_000;
 
-/** The drafts this page knows of, by LiveWorker: one just made (files.ts newOf), or read since, has its Save from its tab's first paint. */
-const known = new Set<string>();
-export const noteDraft = (lw: string) => void known.add(lw);
+/**
+ * The tabs whose files were drafts when last read, or were just made as one (files.ts newOf), kept on this device: such
+ * a tab has its Save from its first paint, before its file or the cloud is read. The newest MOST of them.
+ */
+const KEPT = "alto:drafts";
+const MOST = 100;
+let drafts: string[] = [];
+try {
+  const kept: unknown = JSON.parse(localStorage.getItem(KEPT) ?? "[]");
+  if (Array.isArray(kept)) drafts = kept.filter((id) => typeof id === "string");
+} catch {
+  // Nothing kept: each is known once the cloud is read.
+}
 
-/** Whether a tab's file is a draft, which only its owner has: read again as files change here and as Alto gets the focus back (it may have been saved elsewhere). */
-export function useIsDraft(file: TabFile | null): boolean {
+/** Notes whether the file of tab `id` (its live file) is a draft. */
+export function noteDraft(id: string, is = true): void {
+  if (drafts.includes(id) === is) return;
+  drafts = [...drafts.filter((d) => d !== id), ...(is ? [id] : [])].slice(-MOST);
+  try {
+    localStorage.setItem(KEPT, JSON.stringify(drafts));
+  } catch {
+    // For this page only.
+  }
+}
+
+/** Whether the file of tab `id` is a draft, which only its owner has: read again as files change here and as Alto gets the focus back (it may have been saved elsewhere). */
+export function useIsDraft(id: string, file: TabFile | null): boolean {
   const lw = file?.lw;
-  const [draft, setDraft] = useState(!!lw && known.has(lw));
+  const [draft, setDraft] = useState(() => drafts.includes(id));
   useEffect(() => {
-    setDraft(!!lw && known.has(lw));
+    setDraft(drafts.includes(id));
     if (!lw) return;
     let gone = false;
     let again: ReturnType<typeof setTimeout> | undefined;
@@ -35,7 +56,7 @@ export function useIsDraft(file: TabFile | null): boolean {
       clearTimeout(again);
       isCloudDraft(lw).then(
         (is) => {
-          known[is ? "add" : "delete"](lw);
+          noteDraft(id, is);
           if (!gone) setDraft(is);
         },
         // Not known: what was known stands, until it is.
@@ -51,7 +72,7 @@ export function useIsDraft(file: TabFile | null): boolean {
       offFiles();
       window.removeEventListener("focus", read);
     };
-  }, [lw]);
+  }, [id, lw]);
   return draft;
 }
 
