@@ -16,7 +16,8 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
   pnpm store and home of its own; `node` signs and deploys from its own checkout of the same commit, with its own
   install, and only the build's output (the dashboard's and sandbox's `dist`, the packed CLI) copied in by root, plain
   files only (`copyArtifacts` in `runner.mjs`). Neither can read or write the other's, and every process of builder's is ended before the copy, so
-  nothing the build starts outlives it: the build can't change what runs with a secret, nor read it.
+  nothing the build starts outlives it: the build can't change what runs with a secret, nor read it. Builder's folders
+  are made anew once a day, so nothing a build left in them reaches later deploys for longer; that deploy installs cold.
 - A new CLI release is packed twice: by the build, and by `checker` (uid 1002) from a checkout, pnpm store and
   node_modules made for it and deleted after, with no install script run. Only when both are the same bytes does the
   release key sign (`checkRelease` in `runner.mjs`); a deploy that leaves the CLI as it is skips this. It adds the time of a

@@ -58,6 +58,8 @@ const USERS = {
   checker: { uid: 1002, home: "/data/check/home", cache: "/data/check/cache", tmp: "/data/check/tmp" },
 };
 const POLL_MS = 60_000;
+/** How long builder's checkout, store and caches stay warm before they are made anew. */
+const BUILDER_FRESH_MS = 24 * 3600_000;
 
 const MIRROR = join(DATA, "mirror.git"); // root's: the only place that holds the deploy key's fetches
 // Each user's checkout, node_modules, pnpm store and scripts/deploy.mjs folder. None can write another's. Checker's are
@@ -529,6 +531,14 @@ async function deploy(reasons) {
       return summary;
     };
     current.phase = "checkout";
+    // Builder's folders start over once a day, so nothing a build left there lasts longer than that.
+    if (!(Date.now() - (state.builderFresh ?? 0) < BUILDER_FRESH_MS)) {
+      await stopUser("builder");
+      for (const d of [...Object.values(TREES.builder), USERS.builder.home, USERS.builder.cache, USERS.builder.tmp]) rmSync(d, { recursive: true, force: true });
+      makeFolders("builder");
+      state = { ...state, installed_builder: undefined, builderFresh: Date.now() };
+      saveState(state);
+    }
     const builder = (async () => {
       await checkout("builder");
       await install("builder");
