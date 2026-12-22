@@ -856,7 +856,7 @@ export function launch(
   // first role heard is no change; a role after none (granted) is, and so is none after anything.
   const roles = new Map<string, Role | null>();
   const heard = (liveWorker: string, heardRole: Role | null) => {
-    // A file another app shows hears itself a viewer at most, as the cloud caps its calls (embed.role).
+    // A file another app shows hears itself a viewer at most, as its host caps its calls (embed.role).
     const role = heardRole && embed?.role ? "viewer" : heardRole;
     const was = roles.get(liveWorker);
     roles.set(liveWorker, role);

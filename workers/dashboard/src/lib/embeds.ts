@@ -49,7 +49,7 @@ export type EmbedOf = {
   onSize(height: number): void;
   /**
    * "viewer": a file's frame (alto.embedFile), which runs as a viewer at most, whatever the person's role: the shell
-   * caps its calls (the cloud's x-alto-role-cap), tells it so in its hello, and changes nothing for it.
+   * caps its calls (x-alto-role-cap), tells it so in its hello, and changes nothing for it.
    */
   role?: "viewer";
 };
