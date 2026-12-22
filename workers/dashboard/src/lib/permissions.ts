@@ -26,7 +26,7 @@ import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCO
 import { DEFAULT_LIMIT } from "./ai-spend";
 import { loadAccount } from "./cloud";
 import { signedIn } from "./account-resource";
-import { offerReload } from "./stale-chunks";
+import { notice } from "./stale-chunks";
 import { utcDay, type SpendLimit } from "./ai-spend";
 import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
 
@@ -507,7 +507,7 @@ export function askPermission(app: Asker, cap: Capability, again = false): Promi
         await setGrant(did, cap, answer, scopes, limit);
       } catch (e) {
         reportError(e);
-        offerReload("Alto couldn't save your answer. Reload and try again.");
+        notice("Alto couldn't save your answer. Reload and try again.");
         return { allowed: false, why: answer === "denied" ? "denied" : "not-saved" };
       }
     } else dismissed.add(k);

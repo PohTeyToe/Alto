@@ -1,6 +1,6 @@
 import { Component, Suspense, useEffect, type ReactNode } from "react";
 import { isStaleChunk } from "../lib/chunk-retry";
-import { CHUNK_FAILED, offerReload } from "../lib/stale-chunks";
+import { CHUNK_FAILED, notice } from "../lib/stale-chunks";
 
 /**
  * Keeps one part of the shell's failure to itself: a render that throws shows `fallback` instead of taking the whole
@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component<
 export const errorText = (error: unknown) => (isStaleChunk(error) ? CHUNK_FAILED : error instanceof Error ? error.message : typeof error === "string" ? error : "Unknown error");
 
 function OfferReload() {
-  useEffect(() => offerReload(), []);
+  useEffect(() => notice(), []);
   return null;
 }
 

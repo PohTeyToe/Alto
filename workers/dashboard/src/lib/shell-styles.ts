@@ -4,7 +4,7 @@
 // (entry-retry.ts). As the shell starts it checks that its sheet applied (tailwind.css sets --alto-shell-css); when it
 // still hasn't after those tries, a notice offers a reload, which an installed app on iOS has no button for. Either way
 // it files that it happened. What runs after this check can't rely on the stylesheet: the notice styles itself.
-import { offerReload } from "./stale-chunks";
+import { notice } from "./stale-chunks";
 
 /** A little more than entry-retry.ts's tries take. */
 const TRIES_MS = 20_000;
@@ -21,7 +21,7 @@ export function ensureShellStyles(fileError: (code: "shell-css", message: string
     }
     if (Date.now() - started < TRIES_MS) return;
     clearInterval(timer);
-    offerReload();
+    notice();
     fileError("shell-css", "The shell's stylesheet didn't load, nor when asked again: offered a reload");
   }, 500);
 }

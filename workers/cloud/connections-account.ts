@@ -16,7 +16,7 @@
 // Storage. This object began as GithubAccount, so GitHub's rows keep their first names: "token", "who", "policies",
 // "states". Another provider's are "<provider>:token" and so on (#key). Each custom connection is a row of its own,
 // "custom-row:<id>"; their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
-import { decide, type By, type Ledger } from "./decided";
+import { decide, stricterGrant, type By, type Ledger } from "./decided";
 import { DurableObject } from "cloudflare:workers";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import {
@@ -235,7 +235,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     const ledger: Ledger = { at: this.#kv.get<Record<string, number>>(this.#key(p.id, "decided")) ?? {}, by: this.#kv.get<Record<string, By>>(this.#key(p.id, "decided-by")) ?? {} };
     const out: Record<string, ConnectionPolicy | null> = {};
     for (const [did, policy] of Object.entries(patch)) {
-      if (decide(ledger, did, { at, by, away: !policy?.allowed }, !all[did]?.allowed)) {
+      if (decide(ledger, did, { at, by }, stricterGrant(policy, all[did]))) {
         if (policy) all[did] = { allowed: policy.allowed, scopes: p.scopesOf(policy.scopes) };
         else delete all[did];
       }

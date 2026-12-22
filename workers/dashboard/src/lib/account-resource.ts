@@ -1,6 +1,7 @@
 // One resource of the person's Alto account at /api/cloud/<prefix> (their AI, their connections): its calls, and its
 // summary, read once per page and again when asked, with listeners for each new read. Null signed out, or when the
 // read failed: a failed read isn't kept, so the next ask (after RETRY_MS, so a burst of asks is one read) tries again.
+import { DOUBT_MS } from "../../../cloud/decided";
 import { loadAccount } from "./cloud";
 
 export const signedIn = async (): Promise<boolean> => (await loadAccount()).status === "signed-in";
@@ -29,12 +30,10 @@ export interface Clicked {
   at: number;
   seq: number;
 }
-/** The longest a decision's request may be on its way, which the account counts on (DOUBT_MS there). */
-const SEND_MS = 10_000;
 /** A PUT of a decision made under account `as`: its age now, on this device's clock, however often it was tried. */
 export const decisionPut = (path: string, body: unknown, as: string, { at, seq }: Clicked): [path: string, init: RequestInit] => [
   `${path}?${new URLSearchParams({ as, at: String(at), now: String(Date.now()), device: deviceId(), seq: String(seq) })}`,
-  { method: "PUT", body: JSON.stringify(body), signal: AbortSignal.timeout(SEND_MS) },
+  { method: "PUT", body: JSON.stringify(body), signal: AbortSignal.timeout(DOUBT_MS) },
 ];
 
 export function accountResource<T>(prefix: string) {

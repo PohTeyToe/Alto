@@ -8,7 +8,7 @@
 // apiKey of a model call; no route returns it and nothing logs it.
 import { DurableObject } from "cloudflare:workers";
 import { aiKeysSecret, keyHint, keysKey, openKey, sealKey } from "./ai-keys";
-import { decide, type By, type Ledger } from "./decided";
+import { decide, stricterGrant, type By, type Ledger } from "./decided";
 import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 interface AiKeyEnv {
@@ -58,13 +58,30 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
   }
 
   #policies(): Record<string, AppPolicy> {
-    return this.ctx.storage.kv.get<Record<string, AppPolicy>>("policies") ?? {};
+    const all = this.ctx.storage.kv.get<Record<string, AppPolicy>>("policies") ?? {};
+    // A no without a limit, taken by the version that expected one (Dec 22, 2026), was kept without.
+    for (const p of Object.values(all)) if (p.limit === undefined) p.limit = DEFAULT_LIMIT;
+    return all;
   }
 
   /** Who decided what when: each app's grant, and its limit, which has decisions of its own. */
   #ledger(of: "decided" | "limit-decided"): Ledger {
     const kv = this.ctx.storage.kv;
     return { at: kv.get<Record<string, number>>(of) ?? {}, by: kv.get<Record<string, By>>(`${of}-by`) ?? {} };
+  }
+  /**
+   * Who set each limit when. A limit had no time of its own before Dec 22, 2026: it came with its grant, or dated it,
+   * so the grant's time is its time. Read so before anything newer moves the grant's.
+   */
+  #limits(all: Record<string, AppPolicy>, decided: Ledger): Ledger {
+    const limits = this.#ledger("limit-decided");
+    for (const did of Object.keys(all)) {
+      const at = decided.at[did];
+      if (limits.at[did] !== undefined || at === undefined) continue;
+      limits.at[did] = at;
+      if (decided.by[did]) limits.by[did] = decided.by[did];
+    }
+    return limits;
   }
   #setLedger(of: "decided" | "limit-decided", ledger: Ledger) {
     this.ctx.storage.kv.put(of, ledger.at);
@@ -80,17 +97,18 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     this.#bind(user);
     const all = this.#policies();
     const decided = this.#ledger("decided");
-    const limits = this.#ledger("limit-decided");
+    const limits = this.#limits(all, decided);
     const out: Record<string, AppPolicy | null> = {};
     for (const [did, p] of Object.entries(patch)) {
-      if (decide(decided, did, { at, by, away: !p?.allowed }, !all[did]?.allowed)) {
+      if (decide(decided, did, { at, by }, stricterGrant(p, all[did]))) {
         if (!p) {
           delete all[did];
           delete limits.at[did];
           delete limits.by[did];
         } else {
-          const limit = all[did] ? all[did]!.limit : DEFAULT_LIMIT;
-          all[did] = { allowed: p.allowed, limit: p.limit !== undefined && decide(limits, did, { at, by, away: false }, false) ? p.limit : limit };
+          const had = all[did];
+          const limit = had ? had.limit : DEFAULT_LIMIT;
+          all[did] = { allowed: p.allowed, limit: p.limit !== undefined && decide(limits, did, { at, by }, had ? stricterLimit(p.limit, limit) : 0) ? p.limit : limit };
         }
       }
       out[did] = all[did] ?? null;
@@ -105,10 +123,11 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
   setLimits(user: string, patch: Record<string, SpendLimit>, at: number, by?: By): Record<string, AppPolicy | null> {
     this.#bind(user);
     const all = this.#policies();
-    const limits = this.#ledger("limit-decided");
+    const limits = this.#limits(all, this.#ledger("decided"));
     const out: Record<string, AppPolicy | null> = {};
     for (const [did, limit] of Object.entries(patch)) {
-      if (all[did] && decide(limits, did, { at, by, away: false }, false)) all[did] = { ...all[did]!, limit };
+      const had = all[did];
+      if (had && decide(limits, did, { at, by }, stricterLimit(limit, had.limit))) all[did] = { ...had, limit };
       out[did] = all[did] ?? null;
     }
     this.ctx.storage.kv.put("policies", all);
@@ -214,6 +233,12 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     return { key: stored ? { saved: true, hint: stored.hint } : { saved: false }, apps };
   }
 }
+
+/** How much stricter a limit is than the one held: the lower one; null is none at all. */
+const stricterLimit = (next: SpendLimit, held: SpendLimit): number => {
+  const [n, h] = [next ?? Infinity, held ?? Infinity];
+  return n === h ? 0 : n < h ? 1 : -1;
+};
 
 /** A limit alone, as the shell sends one ({ limit }), or undefined. */
 export function parseLimitAlone(v: unknown): SpendLimit | undefined {

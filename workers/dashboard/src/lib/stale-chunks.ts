@@ -1,26 +1,36 @@
 // A lazy import that failed every try (chunk-retry.ts). Each says which kind it is. Someone waits for it: LazyPart
 // (components/ErrorBoundary.tsx) for a part of the page, waited() for what a click or an app loads, and the person is
 // offered a reload; or its caller shows the error where the person looks. Nobody waits for it: background(), or a catch
-// of its own, and it fails without a word. One that nobody caught is a caller that was missed, and is filed. The page never reloads by itself here: someone may be typing or drawing in it. (A page that never
-// drew loads itself again: entry-retry.ts.)
+// of its own, and it fails without a word. One that nobody caught is a caller that was missed, and is filed.
+// The page never reloads by itself here: someone may be typing or drawing in it. (A page that never drew loads itself
+// again: entry-retry.ts.)
 import { isStaleChunk, onChunkFailed } from "./chunk-retry";
 
 /** What a person reads when a part of Alto they asked for didn't load. */
 export const CHUNK_FAILED = "Part of Alto didn't load. Reload to try again.";
 
-let noticed = false;
+/** The words shown now: each notice once, however often it is asked for. */
+const shown = new Set<string>();
+let stack: HTMLElement | undefined;
 
 /**
- * `words` with a button (Reload, unless `action` says another), once, at the bottom of the page. Styled only here, inline: it also shows when the
- * stylesheet didn't load (shell-styles.ts). It looks like the shell's other notices.
+ * A notice of the shell's own at the bottom of the page: `words` and a button (Reload, unless `action` says another),
+ * until it is pressed. Several stand above each other. Styled only here, inline: it also shows when the stylesheet
+ * didn't load (shell-styles.ts). It looks like the shell's other notices.
  */
-export function offerReload(words = CHUNK_FAILED, action = { label: "Reload", run: () => location.reload() }) {
-  if (noticed) return;
-  noticed = true;
+export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: () => location.reload() }) {
+  if (shown.has(words)) return;
+  shown.add(words);
+  if (!stack?.isConnected) {
+    stack = document.createElement("div");
+    stack.style.cssText =
+      "position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;" +
+      "display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px)";
+    document.body.append(stack);
+  }
   const box = document.createElement("div");
   box.style.cssText =
-    "position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;" +
-    "display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);padding:8px 8px 8px 14px;" +
+    "display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;" +
     "border:1px solid var(--border, GrayText);border-radius:10px;background:var(--bg, Canvas);color:var(--fg, CanvasText);" +
     "font:13px -apple-system, system-ui, sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.12)";
   box.setAttribute("role", "status");
@@ -31,11 +41,11 @@ export function offerReload(words = CHUNK_FAILED, action = { label: "Reload", ru
   button.textContent = action.label;
   button.onclick = () => {
     box.remove();
-    noticed = false;
+    shown.delete(words);
     action.run();
   };
   box.append(text, button);
-  document.body.append(box);
+  stack.append(box);
 }
 
 /** The failures waited() told the person of. */
@@ -46,7 +56,7 @@ export function waited<T>(load: Promise<T>): Promise<T> {
   load.catch((error: unknown) => {
     if (!isStaleChunk(error)) return;
     if (error instanceof Error) said.add(error);
-    offerReload();
+    notice();
   });
   return load;
 }
