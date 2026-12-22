@@ -37,7 +37,7 @@
 //   recorded when it last verified `from`, or `op`, a did:key's MoveOp signed by the DID itself (identity.ts verifyMove),
 //   or `from`'s document saying it moved to `to` now. A parent that names another `to` gets nothing.
 import { chainOf, isChain, labelIn, labelInChain, labelOnChain, legacyChainOf, legacyLabelInChain, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMove } from "../../dashboard/src/lib/swbn/identity";
-import { CARRY_PATH, originLabel, withLabel } from "./config";
+import { BOOT_LOCK, CARRY_PATH, originLabel, withLabel } from "./config";
 import { readOriginMeta } from "./store";
 import { clearAppData, missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
 
@@ -108,7 +108,7 @@ const OPEN_PAGES_MS = 3_000;
 
 /**
  * How many other pages of this origin are open (sw.ts alto:open-pages), or -1 when its service worker doesn't say. No
- * worker: none of the app's pages can be open, as only it serves them.
+ * worker: none of the app's pages can be open, as only it serves them, but a boot page can (inUse).
  */
 async function openPages(): Promise<number> {
   const sw = navigator.serviceWorker?.controller ?? (await navigator.serviceWorker?.getRegistration().catch(() => undefined))?.active;
@@ -135,20 +135,31 @@ async function neverHeld(db: IDBDatabase): Promise<boolean> {
   return !databases.length && !local.length && !files.length;
 }
 
+/**
+ * Whether a page of the app is open here, or a boot page about to run it, or nobody can say: what it writes would be
+ * left behind. The service worker counts both; on an app's first open here there may be none yet, so a boot page says so
+ * with its lock too.
+ */
+async function inUse(): Promise<boolean> {
+  const booting = (await navigator.locks?.request(BOOT_LOCK, { ifAvailable: true }, (lock) => !lock)) ?? false;
+  return booting || (await openPages()) !== 0;
+}
+
 async function answer(asker: string, raw: unknown): Promise<void> {
   const reply = (message: unknown) => window.parent.postMessage(message, asker);
   const ask = (raw ?? {}) as CarryAsk;
   if (ask.type !== "alto:carry-out" && ask.type !== "alto:carry-done") return;
   let db: IDBDatabase | undefined;
   try {
+    // Before every answer, and before the store is read: a first open makes the store, then writes what it holds. A page
+    // open now could write what the carry leaves behind; asked again once the data is in (carry-done), so one opened in
+    // between fails this carry.
+    if (await inUse()) return reply({ type: "alto:carry-busy" });
     db = await sandboxStore();
     // No app ever ran here: nothing to carry.
     if (!db || (await neverHeld(db))) return reply({ type: ask.type === "alto:carry-done" ? "alto:carry-noted" : "alto:carry-out" });
     const why = await refusal(db, asker, ask);
     if (why) return reply({ type: "alto:carry-refused", why });
-    // A page of the app open now could write what the carry leaves behind: asked before the data goes, and again once
-    // it is in, so one opened in between fails this carry.
-    if ((await openPages()) !== 0) return reply({ type: "alto:carry-busy" });
     if (ask.type === "alto:carry-done") return reply({ type: "alto:carry-noted" });
     reply({ type: "alto:carry-out", data: await packOrigin() });
   } catch {

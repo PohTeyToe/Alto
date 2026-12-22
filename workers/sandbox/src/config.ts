@@ -146,3 +146,8 @@ export const companionOrigin = (origin: string) => companionPair(origin, APP_HOS
 /** The app origin a companion origin belongs to, or undefined if `origin` isn't one. */
 export const companionApp = (origin: string) => companionPair(origin, APP_HOST_SUFFIXES, true);
 
+/**
+ * The Web Lock a boot page holds (shared) for as long as it lives, so a carry (carry.ts) knows of one that is opening an
+ * app here for the first time: no service worker counts its pages yet.
+ */
+export const BOOT_LOCK = "alto:boot";

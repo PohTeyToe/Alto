@@ -3,7 +3,7 @@ import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../dashboard/s
 import { BUNDLE_HASH, isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
-import { BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, originLabel } from "./config";
+import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { copyOf, eraseCopy } from "./erase-copy";
 import { carryIn } from "./carry";
@@ -889,6 +889,8 @@ if (window.parent === window) {
   say("This origin does not belong to an app.");
   window.parent.postMessage({ type: "alto:error", message: `${location.host} is not a per-app origin, so it cannot run apps.` }, "*");
 } else {
+  // Held until this page is gone: a carry from this origin waits for it (config.ts BOOT_LOCK).
+  void navigator.locks?.request(BOOT_LOCK, { mode: "shared" }, () => new Promise(() => {})).catch(() => {});
   // Nothing in it but that this page is ready and what it can read, so it may go to whatever page frames it.
   window.parent.postMessage({ type: "alto:ready", boot: BOOT_VERSION }, "*");
 }
