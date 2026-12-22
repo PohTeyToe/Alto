@@ -9,8 +9,9 @@ import { keep } from "./keep";
 /** Whether the page reaches its file (useStatewire's `connection`): offline, it says so, and Try again once it stopped. */
 export type Connection = { reconnect: () => void } & ({ degraded: false } | { degraded: true; status: "retrying" | "stopped"; message?: string });
 
-/** `detail`, `media`: a toast as a card, for one the person acts on: what happened over what it is about, a picture where one says something, and `action`, the way on. Its Dismiss is on its corner. Any toast goes with a swipe up. */
+/** `detail`, `media`: a toast as a card, for one the person acts on: what happened over what it is about, a picture where one says something, and `action`, the way on. Its Dismiss is on its corner. Any toast goes with a swipe up, but one that is `busy` with an `action`: what goes on can only be stopped there, so it stays till it is over, with no Dismiss. */
 export type Toast = { id: number; text: string; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void }; detail?: string; media?: ReactNode };
+const stays = (t: Toast) => !!t.busy && !!t.action;
 /** What went wrong, or is going on, and that the page is offline: at the top, over every popup and dialog. `at`: the middle of what they are about, from the left; `top`: how far down (the kit's, under its bars, unless given). No `connection`: no offline toast (a page with no file). */
 export function Toasts({ connection, canEdit = true, toasts = [], at = "50%", top, onClose }: { connection?: Connection; canEdit?: boolean; toasts?: Toast[]; at?: number | string; top?: number | string; onClose?: (id: number) => void }) {
   const stopped = !!connection?.degraded && connection.status === "stopped";
@@ -85,7 +86,7 @@ export function Toasts({ connection, canEdit = true, toasts = [], at = "50%", to
         </div>
       )}
       {shown.map((t) => (
-        <div key={t.id} data-id={t.id} data-leaving={t.leaving !== undefined || undefined} inert={t.leaving !== undefined} style={t.leaving !== undefined ? { top: t.leaving } : undefined} className={cx("toast", t.problem && "is-problem", (t.detail !== undefined || t.media != null) && "is-card")} onPointerDown={swipe(t.id)} role={t.problem && t.leaving === undefined ? "alert" : undefined}>
+        <div key={t.id} data-id={t.id} data-leaving={t.leaving !== undefined || undefined} inert={t.leaving !== undefined} style={t.leaving !== undefined ? { top: t.leaving } : undefined} className={cx("toast", t.problem && "is-problem", (t.detail !== undefined || t.media != null) && "is-card")} onPointerDown={stays(t) ? undefined : swipe(t.id)} role={t.problem && t.leaving === undefined ? "alert" : undefined}>
           {t.busy && <span className="spin" />}
           {t.media != null && <span className="toast-media">{t.media}</span>}
           {t.detail !== undefined ? (
@@ -109,9 +110,11 @@ export function Toasts({ connection, canEdit = true, toasts = [], at = "50%", to
               {t.action.label}
             </button>
           )}
-          <button type="button" className="toast-close" aria-label="Dismiss" title="Dismiss" onMouseDown={keep} onClick={() => onClose?.(t.id)}>
-            <Icon name="close" size={14} />
-          </button>
+          {!stays(t) && (
+            <button type="button" className="toast-close" aria-label="Dismiss" title="Dismiss" onMouseDown={keep} onClick={() => onClose?.(t.id)}>
+              <Icon name="close" size={14} />
+            </button>
+          )}
         </div>
       ))}
     </div>

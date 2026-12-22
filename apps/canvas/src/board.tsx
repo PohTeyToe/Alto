@@ -883,7 +883,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     making.current = undefined;
     setIsMaking(false);
   }
-  // While it goes on it is a toast with the only way to stop it, so nothing else takes its place (styles.css has it without Dismiss).
+  // While it goes on a toast says so, with Stop, and no other message takes its place. Undoing the board stops it too (undo).
   const shownToasts = useMemo<Toast[]>(() => (isMaking ? [{ id: 0, text: "Drawing your board…", busy: true, action: { label: "Stop", run: () => stopMaking() } }, ...toasts] : toasts), [isMaking, toasts]);
   /** Where a new board of a size goes: the middle of what the person sees, or beside everything when something is there. */
   const roomFor = useEvent((size: { w: number; h: number }): Pt => {
