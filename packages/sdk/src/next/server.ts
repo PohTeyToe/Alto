@@ -8,7 +8,7 @@ export class NextRequest extends Request {
   }
   get cookies() {
     const jar = new Map<string, string>();
-    for (const pair of (this.headers.get("cookie") ?? "").split(/;\s*/)) {
+    for (const pair of (this.headers.get("cookie") ?? "").split(/; */)) {
       const i = pair.indexOf("=");
       if (i > 0) jar.set(pair.slice(0, i), decodeURIComponent(pair.slice(i + 1)));
     }
