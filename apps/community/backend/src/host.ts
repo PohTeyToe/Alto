@@ -494,7 +494,7 @@ export class Store {
     else this.#sql(`DELETE FROM messages WHERE id = ?`, id);
   }
 
-  /** An upload's row, from its first part on (again, if that part is sent again). */
+  /** An upload's row, from before its bytes are here (again, if it is sent again). */
   addFile(f: Attachment & { author: string; at: number }): void {
     this.#sql(`INSERT OR REPLACE INTO files (id, author, name, type, size, w, h, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, f.id, f.author, f.name, f.type, f.size, f.w ?? null, f.h ?? null, f.at);
   }
