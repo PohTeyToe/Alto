@@ -167,5 +167,5 @@ export function withFloor(ran: RanBuilds | undefined, floor: number | undefined)
   if (parseBuild(floor) === undefined || floor! <= (ran?.floor ?? 0)) return ran;
   const { hashes: kept, ...rest } = ran ?? {};
   const hashes = Object.fromEntries(Object.entries(kept ?? {}).filter(([b]) => Number(b) >= floor!));
-  return { ...rest, floor, ...(Object.keys(hashes).length ? { hashes } : {}) };
+  return { ...rest, floor: floor!, ...(Object.keys(hashes).length ? { hashes } : {}) };
 }
