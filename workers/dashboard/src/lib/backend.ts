@@ -21,7 +21,7 @@ import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/mode
 import { createLiveWorker, listOnHosts, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
 import { deviceId } from "./account-resource";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
-import { rememberHome } from "./live-files";
+import { noteHostApps, rememberHome } from "./live-files";
 import { innerBundle } from "./swbn/integrity";
 import { shellOnlyCall } from "./shell-calls";
 import { readManifest } from "./swbn/manifest";
@@ -369,6 +369,7 @@ export interface HostList {
 export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
   const said = async (host: string, entries: LiveWorkerEntry[]) => {
     await rememberHome(app.did, host, entries.find((e) => e.home)?.id).catch(() => {});
+    if (host !== CLOUD) await noteHostApps(host, { did: app.did, any: entries.length > 0 }).catch(() => {});
     return entries;
   };
   const cloud = async () => {

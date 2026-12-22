@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { openStoreApp, type CatalogApp } from "./catalog";
 import { openApp } from "./files";
+import { wasCancelled } from "./cloud";
 import { openAt, type OpenAt } from "./opening";
 import { copyOf } from "../../app-moves";
 import { markOpenStart } from "./sandbox";
@@ -20,7 +21,9 @@ export interface StoreItem {
   open: () => void;
 }
 
-export function useOpenApp(fail: (e: unknown) => void) {
+export function useOpenApp(failed: (e: unknown) => void) {
+  // A no to Alto's own question is no failure.
+  const fail = (e: unknown) => void (wasCancelled(e) || failed(e));
   const navigate = useNavigate();
   /** The store apps being added now. */
   const [opening, setOpening] = useState<string[]>([]);

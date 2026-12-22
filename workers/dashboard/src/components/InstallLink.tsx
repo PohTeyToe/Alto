@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { installFromUrl } from "../lib/apps";
+import { wasCancelled } from "../lib/cloud";
 import { openApp } from "../lib/files";
 import { openAt } from "../lib/opening";
 import { askToInstallFrom } from "../lib/install-question";
@@ -26,7 +27,7 @@ export function InstallLink() {
       .then((app) => openApp(app.id))
       .then(
         (id) => openAt({ id }, navigate),
-        (e: Error) => alert(`Could not install ${installUrl}: ${e.message}`),
+        (e: Error) => wasCancelled(e) || alert(`Could not install ${installUrl}: ${e.message}`),
       );
     });
   }, [installUrl, setParams, navigate]);

@@ -15,6 +15,7 @@ import {
 import { openSettings } from "../lib/sandbox";
 import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
+import { answerHomePrompt, type HomePrompt } from "../lib/home-question";
 import { answerInstallPrompt, type InstallPrompt } from "../lib/app-install";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../lib/install-question";
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../lib/network-question";
@@ -38,7 +39,7 @@ const promptNote = "notice text-muted-foreground m-0";
 
 /**
  * Alto's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",
- * "Set up AI", a file owner's questions, an app's delete of a file, an app to install, a connection, a sign-in that leaves the tab, an update
+ * "Set up AI", a file owner's questions, an app's delete of a file, an app whose file may be on a host out of reach, an app to install, a connection, a sign-in that leaves the tab, an update
  * that wants to reach new hosts, an agent session an app starts or joins. Then the AI spend limit's notice bar. Each question for an app says under its name who
  * the app is by, as Alto checked it (src/lib/publisher.ts authorLine), never what the app says of itself.
  */
@@ -72,6 +73,10 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
     case "delete": {
       const p = value as DeletePrompt;
       return <DeleteDialog key={p.id} prompt={p} />;
+    }
+    case "home": {
+      const p = value as HomePrompt;
+      return p.other === undefined ? <WithoutHostDialog key={p.id} prompt={p} /> : <OtherFileDialog key={p.id} prompt={p} />;
     }
     case "install": {
       const p = value as InstallPrompt;
@@ -342,6 +347,64 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
         </button>
         <button type="button" className="danger" disabled={!armed} onClick={() => answerDeletePrompt(prompt.id, true)}>
           {prompt.action}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+const hostList = (hosts: string[], type: "conjunction" | "disjunction") => new Intl.ListFormat("en", { type }).format(hosts);
+
+/**
+ * "laptop is out of reach": the app that opens may have its file there. It shows while the host is still being asked, and
+ * goes by itself once the file is found. Escape or Not now: the app isn't opened.
+ */
+function WithoutHostDialog({ prompt }: { prompt: Extract<HomePrompt, { missing: string[] }> }) {
+  const [missing, setMissing] = useState(prompt.missing);
+  const [looking, setLooking] = useState(true);
+  const one = missing.length === 1;
+  const again = async () => {
+    setLooking(true);
+    const still = await prompt.look().catch(() => missing);
+    if (!still.length) return answerHomePrompt(prompt.id, "again");
+    setMissing(still);
+    setLooking(false);
+  };
+  useEffect(() => void again(), []);
+  return (
+    <Dialog onClose={() => answerHomePrompt(prompt.id, undefined)} heading={looking ? `Looking for your ${prompt.app.name} file` : `${hostList(missing, "conjunction")} ${one ? "is" : "are"} out of reach`} icon={<AppIcon name={prompt.app.name} icon={prompt.app.icon} appKey={prompt.app.key} />}>
+      <p className={noticeLine}>
+        {looking ? `It may be on ${hostList(missing, "disjunction")}. No answer yet.` : `Your ${prompt.app.name} file may be on ${one ? "it" : "one of them"}.`} {prompt.there ? `There is also one on ${prompt.there}. ` : ""}Go on without {one ? missing[0] : "them"}, and Alto tells you if {one ? "it has" : "they have"} one when {one ? "it's" : "they're"} back. You keep both.
+      </p>
+      <div className={dialogActions}>
+        <button type="button" className="ghost" onClick={() => answerHomePrompt(prompt.id, undefined)}>
+          Not now
+        </button>
+        <button type="button" className="ghost" autoFocus disabled={looking} onClick={() => void again()}>
+          {looking ? "Looking…" : "Try again"}
+        </button>
+        <button type="button" onClick={() => answerHomePrompt(prompt.id, "without")}>
+          {prompt.without}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** "Stickies has two files": a host that was out of reach is back, with a file of the app from before. */
+function OtherFileDialog({ prompt }: { prompt: Extract<HomePrompt, { opens: string }> }) {
+  const { name } = prompt.app;
+  return (
+    <Dialog onClose={() => answerHomePrompt(prompt.id, undefined)} heading={`${name} has two files`} icon={<AppIcon name={name} icon={prompt.app.icon} appKey={prompt.app.key} />}>
+      <p className={noticeLine}>
+        {name} opens the one on {prompt.opens}. There is another on {prompt.other}. Both stay, and Browse lists them.
+      </p>
+      <div className={dialogActions}>
+        <button type="button" className="ghost" onClick={() => answerHomePrompt(prompt.id, "other")}>
+          Open the other
+        </button>
+        <button type="button" autoFocus onClick={() => answerHomePrompt(prompt.id, undefined)}>
+          OK
         </button>
       </div>
     </Dialog>

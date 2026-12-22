@@ -223,6 +223,9 @@ export class CloudError extends Error {
   }
 }
 
+/** The person said no to a question of Alto's. */
+export const wasCancelled = (e: unknown) => e instanceof CloudError && e.code === "cancelled";
+
 async function cloudJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   return cloudAnswer<T>(await fetch(`/api/cloud${path}`, { credentials: "same-origin", cache: "no-store", ...init }));
 }

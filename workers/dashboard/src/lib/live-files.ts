@@ -38,6 +38,8 @@ export interface LiveFile {
   primary?: boolean;
   /** The app's home file (alto.home) on its host, as that host last listed it: known here while the host doesn't answer. */
   home?: true;
+  /** The hosts that didn't answer when the app went on with this file, and may have one too (files.ts sayOther). */
+  without?: string[];
   createdAt: number;
   openedAt?: number;
   /** A draft whose tab was closed here then (ms), which New may hand out again once (drafts.ts takeBlank). */
@@ -158,7 +160,7 @@ export async function findLiveWorkerLiveFile(appId: string, liveWorker: string):
   return (await listLiveFiles()).find((g) => g.app === appId && g.kind === "cloud" && g.actor === liveWorker);
 }
 
-export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "title" | "openedAt" | "hash" | "live" | "spare">>) {
+export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "title" | "openedAt" | "hash" | "live" | "spare" | "without">>) {
   // One transaction: a change made between a read and a write of its own (takeSpare) would be undone.
   const files = await store("readwrite", LIVE_FILES);
   const g = (await req(files.get(id))) as LiveFile | undefined;
@@ -191,6 +193,21 @@ export async function takeSpare(id: string, spare: number): Promise<boolean> {
   await committed(files.put({ ...taken, openedAt: Date.now() }));
   notifyLiveFilesChanged();
   return true;
+}
+
+/** The meta key of the apps (DIDs) with files on each host besides the cloud, as it last listed them to this device. */
+const HOST_APPS = "host-apps";
+export const appsOnHosts = async () => ((await req((await store("readonly", META)).get(HOST_APPS))) as Record<string, string[]> | undefined) ?? {};
+
+/** Keeps what `host` just listed: every app with files there, or (`did`) whether that one has any, on a host that listed them all before. */
+export async function noteHostApps(host: string, listed: Iterable<string> | { did: string; any: boolean }): Promise<void> {
+  const s = await store("readwrite", META);
+  const all = ((await req(s.get(HOST_APPS))) as Record<string, string[]> | undefined) ?? {};
+  const had = all[host];
+  let now: string[] | undefined;
+  if (!("did" in listed)) now = [...new Set(listed)].sort();
+  else if (had && had.includes(listed.did) !== listed.any) now = listed.any ? [...had, listed.did].sort() : had.filter((d) => d !== listed.did);
+  if (now && now.join() !== had?.join()) await committed(s.put({ ...all, [host]: now }, HOST_APPS));
 }
 
 /**
