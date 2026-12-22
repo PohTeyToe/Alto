@@ -1,15 +1,19 @@
 // A community as one JSON document, to take out of its file (copyOf) and into a new one (Import): everything said and who
 // said it, by id, with the members' names. Not in it: the bytes of files (a message says which it had), who has read
-// what, who is an admin, and who was removed. Its format is a promise: a later version adds to it and still reads this one.
+// what, who is an admin, and who was removed. Its format is a promise: a later version adds to it and still reads this one,
+// and this one leaves out what it doesn't know. Times are in milliseconds, `slow` in seconds. The messages are in order;
+// a thread or a pin whose message was deleted while the copy was made is left out on its way in.
 //
 // A copy comes from anywhere, so each part of it is checked as a member's command is (host.ts), with the same limits.
-import { channelName, fileName, ID, LIMITS, SLOW, type AuthorKind, type Mention } from "./community";
+import { channelName, fileName, ID, LIMITS, SLOW, type AuthorKind, type Mention, type Thread } from "./community";
 import { EMOJI, type Person, type Store } from "./host";
 
 export const FORMAT = "alto-community";
 
-/** The most a copy may be, in characters: it is in memory whole on its way out, and kept beside the file on its way in. */
+/** The most a community may say, in characters, to be copied: on its way in a copy is kept beside the file. */
 export const COPY_CHARS = 32 * 1024 * 1024;
+/** The most a copy's parts may be: what is said, and what is around it. */
+export const PARTS_CHARS = 2 * COPY_CHARS;
 
 type CopyMessage = { id: string; channel: string; thread?: string; kind?: AuthorKind; author: string; text: string; at: number; editedAt?: number; replyTo?: string; reactions?: { emoji: string; users: string[] }[]; files?: { name: string; type: string; size: number }[]; mentions?: Mention[]; deleted?: true };
 
@@ -18,33 +22,66 @@ export const LISTS = ["categories", "channels", "members", "threads", "messages"
 /** A piece of a copy on its way in: the community itself, or some of one of its lists. */
 export type CopyPart = { of: "community" | (typeof LISTS)[number]; items: unknown[] };
 
-/** The copy, in pieces that make one JSON document, or nothing if it is over `max` characters. */
-export function copyOf(store: Store, people: Person[], max: number): string[] | undefined {
+/** Messages in one piece of a copy on its way out: all that is in memory at a time. */
+const PIECE = 200;
+
+/**
+ * The copy, in pieces that make one JSON document, each read as it is asked for: what the community is as it starts, then
+ * the messages there were by then. Every field is named here, so nothing gets into the format by itself.
+ */
+export function* copyOf(store: Store, people: Person[]): Generator<string> {
   const { community, categories, channels, threads, members, pins } = store.state(people);
+  const last = store.newest();
   const head = {
     format: FORMAT,
     version: 1,
     exportedAt: Date.now(),
-    community,
-    categories,
-    channels: channels.map(({ last: _, ...c }) => c),
-    members: members.map(({ image: _, admin: __, ...m }) => m),
-    threads: threads.map(({ last: _, count: __, ...t }) => t),
-    pins,
+    community: { name: community.name, about: community.about, welcome: community.welcome, at: community.at },
+    categories: categories.map(({ id, name, pos }) => ({ id, name, pos })),
+    channels: channels.map(({ id, name, topic, forum, tags, category, pos, adminsOnly, slow, at }) => ({ id, name, topic, forum, tags, category, pos, adminsOnly, slow, at })),
+    members: members.map(({ id, name, role, joinedAt }) => ({ id, name, role, joinedAt })),
+    threads: threads.map(({ id, channel, root, title, by, at, locked, solved, tags }) => ({ id, channel, root, title, by, at, locked, solved, tags })),
+    pins: pins.map(({ channel, message, by, at }) => ({ channel, message, by, at })),
   };
-  const out = [`${JSON.stringify(head).slice(0, -1)},"messages":[`];
-  let size = out[0]!.length;
-  for (let after = 0, first = true; ; ) {
-    const page = store.after(after, 500);
+  yield `${JSON.stringify(head).slice(0, -1)},"messages":[`;
+  for (let after = 0, first = true; ; first = false) {
+    const page = store.between(after, last, PIECE);
     if (!page.length) break;
     after = page.at(-1)!.n;
-    const piece = page.map(({ n: _, reply: __, authorKind, files, ...m }): CopyMessage => ({ ...m, ...(authorKind === "person" ? {} : { kind: authorKind }), ...(files ? { files: files.map(({ name, type, size }) => ({ name, type, size })) } : {}) }));
-    out.push(`${first ? "" : ","}${JSON.stringify(piece).slice(1, -1)}`);
-    first = false;
-    if ((size += out.at(-1)!.length) > max) return undefined;
+    const piece = page.map(({ id, channel, thread, authorKind, author, text, at, editedAt, replyTo, reactions, files, mentions, deleted }): CopyMessage => ({ id, channel, thread, kind: authorKind === "person" ? undefined : authorKind, author, text, at, editedAt, replyTo, reactions, files: files?.map(({ name, type, size }) => ({ name, type, size })), mentions, deleted }));
+    yield `${first ? "" : ","}${JSON.stringify(piece).slice(1, -1)}`;
   }
-  out.push("]}");
-  return out;
+  yield "]}";
+}
+
+/** How long a download may stand still before another may start. */
+const STILL_MS = 30_000;
+
+/** The community's downloads: one at a time, each sent as it is read, so its size is never in memory. */
+export class Downloads {
+  #running?: { at: number };
+
+  start(store: Store, people: Person[]): Response {
+    if (store.size() > COPY_CHARS) return Response.json({ error: "too-big", message: `This community is over ${COPY_CHARS >> 20} MB, the most one copy holds. Its owner can fork it in Files instead.` }, { status: 413 });
+    if (this.#running && Date.now() - this.#running.at < STILL_MS) return Response.json({ error: "busy", message: "Someone is downloading a copy right now. Try again in a moment." }, { status: 429 });
+    const run = (this.#running = { at: Date.now() });
+    const end = () => void (this.#running === run && (this.#running = undefined));
+    const pieces = copyOf(store, people);
+    const text = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      pull: (to) => {
+        // It stood still, and another took its place.
+        if (this.#running !== run) return to.error(new Error("stopped"));
+        run.at = Date.now();
+        const next = pieces.next();
+        if (!next.done) return to.enqueue(text.encode(next.value));
+        end();
+        to.close();
+      },
+      cancel: end,
+    });
+    return new Response(body, { headers: { "content-type": "application/json", "content-disposition": "attachment", "x-content-type-options": "nosniff", "cache-control": "no-store" } });
+  }
 }
 
 /** What is wrong with a copy, in words for the person who brought it. */
@@ -175,7 +212,8 @@ export class Import {
 
   #pin(r: Record<string, unknown>) {
     const m = this.#store.message(idOf(r.message, "a pinned message"));
-    if (!m || m.thread || m.deleted || m.channel !== r.channel) return bad("a pinned message isn't in it");
+    if (!m || m.deleted) return;
+    if (m.thread || m.channel !== r.channel) bad("a message is pinned in another channel");
     const n = (this.#pins.get(m.channel) ?? 0) + 1;
     if (n > LIMITS.pins) bad(`a channel has over ${LIMITS.pins} pinned messages`);
     this.#pins.set(m.channel, n);
@@ -188,7 +226,8 @@ export class Import {
     if (this.#store.state().channels.some((c, i, all) => all.findIndex((x) => x.name === c.name) !== i)) bad("two channels have one name");
     for (const [id, t] of this.#threads) {
       const root = this.#store.message(t.root);
-      if (!root || root.channel !== t.channel || root.thread !== (t.root === id ? id : undefined)) bad("a thread's first message isn't in it");
+      if (!root && !this.#store.stream(t.channel, { ...t, id } as Thread, undefined, 1).messages.length) this.#store.removeThread(id);
+      else if (!root || root.channel !== t.channel || root.thread !== (t.root === id ? id : undefined)) bad("a thread's first message isn't in it");
     }
     this.#store.addMessage({ id: `imported-${this.#now}`, channel: this.#welcome, authorKind: "system", author: owner, text: "imported", at: this.#now });
     for (const c of this.#store.state().channels) if (c.last) this.#store.setRead(owner, c.id, c.last.id, c.last.n);

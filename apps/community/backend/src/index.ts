@@ -14,7 +14,7 @@
 // the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets in without one, nor
 // does someone an admin removed (host.ts kick): every door answers them 403 "removed".
 import { DurableObject } from "cloudflare:workers";
-import { COPY_CHARS, copyOf } from "./copy";
+import { Downloads } from "./copy";
 import { Files, type Blobs } from "./files";
 import { communityHost, Heard, Store, type AccessEvent, type Person } from "./host";
 
@@ -27,6 +27,7 @@ type Platform = { members(): Promise<{ owner: string }>; people(): Promise<Perso
 export class Community extends DurableObject {
   #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
   #files = new Files(this.#store, () => this.#alto.blobs);
+  #downloads = new Downloads();
   #access = new Heard<AccessEvent>();
   #host: ((request: Request) => Promise<Response>) | undefined;
   #seeding: Promise<void> | undefined;
@@ -50,6 +51,8 @@ export class Community extends DurableObject {
     if (!this.#host) {
       this.#host = communityHost({ store: this.#store, files: this.#files, access: this.#access, people: () => this.#alto.people(), atomic: (fn) => this.ctx.storage.transactionSync(fn) }, this.env, this.ctx.storage.sql);
       void this.#files.sweep();
+      // A copy that stopped part way in, its page closed.
+      this.#store.dropParts();
     }
     return this.#host;
   }
@@ -83,9 +86,7 @@ export class Community extends DurableObject {
 
   async #copy(roles: string[]): Promise<Response> {
     if (!roles.length) return Response.json({ error: "forbidden", message: "Only people in this community can take a copy of it." }, { status: 403 });
-    const copy = copyOf(this.#store, await this.#alto.people(), COPY_CHARS);
-    if (!copy) return Response.json({ error: "too-big", message: `This community is over ${COPY_CHARS >> 20} MB, the most one copy holds. Its owner can fork it in Files instead.` }, { status: 413 });
-    return new Response(new Blob(copy), { headers: { "content-type": "application/json", "content-disposition": "attachment", "x-content-type-options": "nosniff", "cache-control": "no-store" } });
+    return this.#downloads.start(this.#store, await this.#alto.people());
   }
 
   /** The file's MCP server: the platform's /mcp, with who calls. */

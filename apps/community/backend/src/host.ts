@@ -44,7 +44,7 @@ import { getStateHost, readFilter, StatewireReject, useOnConnect, useStatewireCo
 import { useEffect, useState } from "react";
 import { tool, toolResult, useMcpServer } from "statewire/mcp";
 import { channelName, ID, LIMITS, SLOW, STREAM_PROTOCOL, STREAM_SIZE, type Attachment, type AuthorKind, type Category, type Channel, type Community, type Member, type Mention, type Message, type Pin, type Reaction, type Removed, type Role, type State, type Stream, type Thread } from "./community";
-import { BadCopy, COPY_CHARS, copyOf, Import, type CopyPart } from "./copy";
+import { BadCopy, copyOf, Import, PARTS_CHARS, type CopyPart } from "./copy";
 import type { Files } from "./files";
 import { EVERYONE, mentionsIn } from "./mentions";
 
@@ -228,8 +228,9 @@ export class Store {
     const [r] = this.#sql(`SELECT data FROM copy_parts WHERE copy = ? AND part = ?`, copy, at);
     return r && String(r.data);
   }
+  /** The parts of a copy that isn't all in go; that one was brought in (part -1) stays known. */
   dropParts(): void {
-    this.#sql(`DELETE FROM copy_parts`);
+    this.#sql(`DELETE FROM copy_parts WHERE part >= 0`);
   }
 
   state(people: Person[] = []): State {
@@ -438,9 +439,17 @@ export class Store {
     return { messages: rows.slice(0, limit).reverse().map(messageOf), more: rows.length > limit, ...(root ? { root } : {}) };
   }
 
-  /** Every stream's messages after n `n`, at most `limit`, oldest first. */
-  after(n: number, limit: number): Message[] {
-    return this.#sql(`${SELECT} WHERE m.n > ? ORDER BY m.n LIMIT ?`, n, limit).map(messageOf);
+  /** The newest message's n. */
+  newest(): number {
+    return Number(this.#sql(`SELECT max(n) AS n FROM messages`)[0]!.n ?? 0);
+  }
+  /** Every stream's messages after n `after` up to n `last`, at most `limit`, oldest first. */
+  between(after: number, last: number, limit: number): Message[] {
+    return this.#sql(`${SELECT} WHERE m.n > ? AND m.n <= ? ORDER BY m.n LIMIT ?`, after, last, limit).map(messageOf);
+  }
+  /** About how many characters a copy of everything said is. */
+  size(): number {
+    return Number(this.#sql(`SELECT sum(length(text) + length(mentioned) + 120) + (SELECT count(*) * 12 FROM reacted) AS size FROM messages`)[0]!.size ?? 0);
   }
 
   edit(id: string, text: string, mentions: Mention[], at: number): void {
@@ -600,8 +609,10 @@ interface CommunityFile {
   atomic: <T>(fn: () => T) => T;
 }
 
-/** The largest file the file tool answers whole, and the longest copy export does: it is in memory a few times over on its way out. */
+/** The largest file the file tool answers whole: it is in memory a few times over on its way out. */
 const TOOL_BYTES = 8 * 1024 * 1024;
+/** The largest community the export tool answers whole, for the same reason. */
+const TOOL_CHARS = 2 * 1024 * 1024;
 
 /** Base64 of `bytes`, in chunks: one call takes only so many arguments. */
 function base64(bytes: Uint8Array): string {
@@ -625,8 +636,6 @@ const wait = (s: number) => (s < 60 ? `${s} s` : `${Math.ceil(s / 60)} min`);
 
 /** Words alone, to compare them without their Markdown and spaces. */
 const bare = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-
-const NOT_NEW = "A copy goes into a new community. This one has messages or channels of its own already.";
 
 /** What a system message says of the person it is about. */
 const HAPPENED: Record<string, string> = { removed: "was removed", imported: "brought this community in from a copy" };
@@ -847,6 +856,13 @@ const CommunityHost = resource((file: CommunityFile) => {
     file.store.addMessage({ id: `${what}-${user.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16)}-${at}`, channel: c.id, authorKind: "system", author: user, text: what, at });
     relast(c);
     remount(c.id);
+  };
+
+  /** Refuses a copy in a community that is in use, and what came of it so far goes. */
+  const onlyNew = () => {
+    if (file.store.isNew()) return;
+    file.store.dropParts();
+    reject("A copy goes into a new community. This one has messages or channels of its own already.", "not-new");
   };
 
   const commands = useStatewireCommands({
@@ -1179,11 +1195,11 @@ const CommunityHost = resource((file: CommunityFile) => {
       if (rankOf(this) !== "owner") reject("Only the owner brings a copy in.", "forbidden");
       checkId(copy, "copy");
       if (file.store.part(copy, -1) !== undefined) return {};
-      if (!file.store.isNew()) reject(NOT_NEW, "not-new");
+      onlyNew();
       if (!Number.isSafeInteger(at) || at < 0 || !Array.isArray(part?.items)) reject("That isn't a part of a copy.", "bad-part");
-      if (file.store.addPart(copy, at, JSON.stringify({ of: part.of, items: part.items })) > COPY_CHARS * 1.1) {
+      if (file.store.addPart(copy, at, JSON.stringify({ of: part.of, items: part.items })) > PARTS_CHARS) {
         file.store.dropParts();
-        reject(`A copy is at most ${COPY_CHARS >> 20} MB.`, "too-big");
+        reject("That copy is too large to bring in.", "too-big");
       }
       return {};
     },
@@ -1193,7 +1209,7 @@ const CommunityHost = resource((file: CommunityFile) => {
       checkId(copy, "copy");
       // Sent again after it was done: it is.
       if (file.store.part(copy, -1) !== undefined) return {};
-      if (!file.store.isNew()) reject(NOT_NEW, "not-new");
+      onlyNew();
       const owner = String(this.caller.auth);
       try {
         file.atomic(() => {
@@ -1418,12 +1434,13 @@ const CommunityHost = resource((file: CommunityFile) => {
         execute: ({ thread }, { caller }) => commands.as(caller).threadEdit(thread, { solved: true }),
       }),
       export: tool({
-        description: `The whole community as one JSON document: its channels, threads, messages, pins and members, by id, and the names of the files on messages, not their bytes. Up to ${TOOL_BYTES >> 20} MB; a larger one is downloaded in Community (Download a copy).`,
+        description: `The whole community as one JSON document: its channels, threads, messages, pins and members, by id, and the names of the files on messages, not their bytes. Up to ${TOOL_CHARS >> 20} MB; a larger one is downloaded in Community (Download a copy).`,
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
         execute: async () => {
-          const copy = copyOf(file.store, await file.people(), TOOL_BYTES) ?? reject(`This community is over ${TOOL_BYTES >> 20} MB, the most this tool answers. Its people can download it in Community.`, "too-big");
-          return toolResult({ content: [{ type: "text", text: copy.join("") }] });
+          const people = await file.people();
+          if (file.store.size() > TOOL_CHARS) reject(`This community is over ${TOOL_CHARS >> 20} MB, the most this tool answers. Its people can download it in Community.`, "too-big");
+          return toolResult({ content: [{ type: "text", text: [...copyOf(file.store, people)].join("") }] });
         },
       }),
       edit: tool({

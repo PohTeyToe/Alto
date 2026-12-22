@@ -1,13 +1,14 @@
 // The community as a file on the person's computer (backend/src/copy.ts): downloading its copy, and bringing one in.
 import type { LiveWorker } from "@alto-os/sdk";
 import { fileName } from "../backend/src/community";
-import { COPY_CHARS, FORMAT, LISTS, type CopyPart } from "../backend/src/copy";
+import { FORMAT, LISTS, PARTS_CHARS, type CopyPart } from "../backend/src/copy";
 import type { Send } from "./main";
 
 export async function downloadCopy(worker: LiveWorker, name: string): Promise<void> {
   const res = await worker.fetch("/copy");
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { message?: string }).message ?? "The copy didn't download. Try again.");
-  const url = URL.createObjectURL(await res.blob());
+  const copy = await res.blob().catch(() => Promise.reject(new Error("The copy didn't download. Try again.")));
+  const url = URL.createObjectURL(copy);
   const a = document.createElement("a");
   a.href = url;
   a.download = `${fileName(name)}.json`;
@@ -20,7 +21,7 @@ const PART_CHARS = 200_000;
 
 /** Brings the copy in `file` into this new community: part by part, and the community takes them all at the end, or none. */
 export async function importCopy(send: Send, file: File): Promise<void> {
-  if (file.size > COPY_CHARS * 4) throw new Error("That file is too large to be a copy of a community.");
+  if (file.size > PARTS_CHARS * 4) throw new Error("That file is too large to be a copy of a community.");
   let copy: Record<string, unknown> | undefined;
   try {
     copy = JSON.parse(await file.text()) as Record<string, unknown>;
