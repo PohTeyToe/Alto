@@ -1,15 +1,15 @@
 import { sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
-import { APPS, committed, done, META, req, store, transaction } from "./db";
+import { APPS, committed, done, KEYS, LIVE_FILES, META, REMOVED_PREFIX, req, store, transaction } from "./db";
 import { listDevApps } from "./dev-store";
-import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
+import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type MoveOp, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
 import { releaseLabel } from "./swbn/release";
 import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";
-import { createLiveFile, liveFilesOf } from "./live-files";
+import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { tabMemo } from "./tab-memo";
 import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
@@ -913,23 +913,28 @@ export async function updateApp(
 }
 
 /**
- * Removes the app's record. The keys this device signed it with go too (an unsigned install's), unless a dev app
- * still holds one as its release key: that dev app's next promotion is the same app. Everything that can fail (reading
- * the dev apps, deleting the key) comes before the record goes, so a failure leaves the app there to remove again.
- * `asked`: the install to remove; another there by now stays (replaced).
+ * Deletes what this device's database holds of the app, once its data is erased: its files' rows, the note of removed
+ * files that only the app would have read, its record, and the keys this device signed it with (an unsigned install's),
+ * unless a dev app still holds one as its release key: that dev app's next promotion is the same app. A lost key can't
+ * be made again, so it is all one transaction, which first reads that the record is still the install `asked` names:
+ * another there by now stays whole (replaced), and a write that fails leaves everything, to remove again.
  */
 export async function removeApp(id: string, asked: Pick<InstalledApp, "install">): Promise<void> {
-  const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
-  if (app && !sameInstall(app, asked)) throw replaced(app.name);
-  // Its own key, and those a move here made or left (device-moves.ts).
-  const keys = app ? [...new Set([app.signedHere, app.moving?.to, ...movedFromOf(app)])] : [];
-  const releases = keys.some(Boolean) ? (await listDevApps()).map((d) => d.releaseKey) : [];
-  for (const key of keys) if (key?.startsWith("did:key:") && !releases.includes(key)) await deleteKey(key);
-  // Read and deleted in one transaction, so an install that got here first stays.
-  const s = await store("readwrite");
-  const now = (await req(s.get(id))) as InstalledApp | undefined;
-  if (now && !sameInstall(now, asked)) throw replaced(now.name);
-  await committed(s.delete(id));
+  const releases = new Set((await listDevApps()).map((d) => d.releaseKey));
+  const tx = await transaction([APPS, KEYS, LIVE_FILES, META], "readwrite");
+  const deleted = done(tx);
+  const [app, files] = await Promise.all([req(tx.objectStore(APPS).get(id)) as Promise<InstalledApp | undefined>, req(tx.objectStore(LIVE_FILES).getAll()) as Promise<LiveFile[]>]);
+  const other = app && !sameInstall(app, asked);
+  if (!other) {
+    for (const f of files) if (f.app === id) tx.objectStore(LIVE_FILES).delete(f.id);
+    tx.objectStore(META).delete(REMOVED_PREFIX + id);
+    tx.objectStore(APPS).delete(id);
+    // Its own key, and those a move here made or left (device-moves.ts).
+    const keys = app ? [app.signedHere, app.moving?.to, ...movedFromOf(app)] : [];
+    for (const key of new Set(keys)) if (key?.startsWith("did:key:") && !releases.has(key)) tx.objectStore(KEYS).delete(key);
+  }
+  await deleted;
+  if (other) throw replaced(app.name);
   notifyAppsChanged();
 }
 

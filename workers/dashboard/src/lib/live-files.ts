@@ -7,7 +7,7 @@
 // Every live file of an app runs on the app's one origin (label(DID)), so local
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
-import { getApp, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
+import { listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { tabMemo } from "./tab-memo";
 
@@ -251,8 +251,7 @@ export async function removeAppWithFiles(appId: string, erase: Eraser, asked: { 
   if (confirmed && localIds(await liveFilesOf(appId)).some((id) => !confirmed.includes(id))) {
     throw Object.assign(new Error(`${app?.name ?? "The app"}'s files on this device changed since you were asked. ${resumed ? "Some of its data may already be gone" : "Nothing was removed"}; remove it again to see what goes.`), { code: "files-changed", unfinished: resumed });
   }
-  // Its data first, once: if that fails, nothing is gone. Then its files' rows, and the note of removed files that
-  // only the app itself would have read.
+  // Its data first, once: if that fails, nothing else is gone.
   if (app) {
     await erase(app).catch((e: unknown) => {
       // The erase's code goes with it (sandbox.ts eraseOrigin): a timeout or the sandbox's refusal.
@@ -263,15 +262,9 @@ export async function removeAppWithFiles(appId: string, erase: Eraser, asked: { 
       throw Object.assign(new Error(begun || resumed ? `Couldn't finish removing ${app.name}. Some of its data on this device may already be gone. Remove it again to finish. ${why}` : `Couldn't delete ${app.name}'s data on this device, so it wasn't removed: ${why}`, { cause: e }), { code: typeof code === "string" ? code : "erase", unfinished: begun === true || resumed });
     });
   }
-  // An install that came during the erase keeps its files too.
-  const now = await getApp(appId);
-  if (now && !sameInstall(now, asked)) throw replaced(now.name);
-  const ids = (await liveFilesOf(appId)).map((g) => g.id);
-  const files = await store("readwrite", LIVE_FILES);
-  await Promise.all(ids.map((id) => committed(files.delete(id))));
+  // Then its files' rows, its record and its key, together.
+  await removeApp(appId, asked);
   invalidateLiveFilesCache();
-  await committed((await store("readwrite", META)).delete(REMOVED_PREFIX + appId));
-  if (app) await removeApp(appId, asked);
   notifyLiveFilesChanged();
 }
 
