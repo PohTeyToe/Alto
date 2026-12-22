@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { installFromFile, openFile } from "../lib/apps";
 import { consumeLaunchQueue } from "../lib/pwa";
-import { errorLine } from "./looks";
+import { Toasts, type Toast } from "alto-ui/kit/toasts";
 
 const INSTALL_FILES = "alto:install-files";
 
@@ -48,11 +48,14 @@ function leftWindow(e: DragEvent) {
  */
 export function DropToInstall() {
   const [dragging, setDragging] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [message, setMessage] = useState<Toast | null>(null);
   const depth = useRef(0);
   const navigate = useNavigate();
 
   useEffect(() => {
+    let last = 0;
+    const say = (text: string, problem = false) => setMessage({ id: ++last, text, problem });
+    const failed = (error: unknown) => say(error instanceof Error ? error.message : String(error), true);
     // dragstart fires only for a drag from this page; dragend, wherever it was dropped or if it was cancelled.
     let inside = false;
     const clear = () => {
@@ -90,12 +93,9 @@ export function DropToInstall() {
       for (const file of files) {
         try {
           const app = await installFromFile(file);
-          setMessage({ text: `Added ${app.name}`, error: false });
+          say(`Added ${app.name}`);
         } catch (error) {
-          setMessage({
-            text: error instanceof Error ? error.message : String(error),
-            error: true,
-          });
+          failed(error);
         }
       }
     };
@@ -106,7 +106,7 @@ export function DropToInstall() {
           const id = await openFile(file);
           navigate(`/apps/${id}`);
         } catch (error) {
-          setMessage({ text: error instanceof Error ? error.message : String(error), error: true });
+          failed(error);
         }
       }
     };
@@ -140,9 +140,12 @@ export function DropToInstall() {
 
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(null), message.error ? 6000 : 2500);
+    const t = setTimeout(() => setMessage(null), message.problem ? 6000 : 2500);
     return () => clearTimeout(t);
   }, [message]);
+
+  // One list for one message: Toasts takes a new list as a change.
+  const toasts = useMemo(() => (message ? [message] : []), [message]);
 
   return (
     <>
@@ -151,11 +154,7 @@ export function DropToInstall() {
           <span>Drop to install</span>
         </div>
       )}
-      {message && (
-        <div className={`toast ${message.error ? ` ${errorLine}` : ""}`} role="status">
-          {message.text}
-        </div>
-      )}
+      <Toasts toasts={toasts} top="calc(var(--header-h) + 8px)" onClose={() => setMessage(null)} />
     </>
   );
 }
