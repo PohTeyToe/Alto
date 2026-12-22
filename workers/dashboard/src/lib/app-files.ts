@@ -100,10 +100,6 @@ export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {
   return { recent: homeFirst(recentOwn(own, START_RECENT)), all: homeFirst(listOwn(own)) };
 }
 
-/** alto.files.open(address): the app's own file there, or undefined (another app's, one they can't reach, nothing). */
-export function ownAt(own: readonly Own[], address: unknown): HomeFile | undefined {
-  return typeof address === "string" ? own.find((o) => o.entry.address === address)?.file : undefined;
-}
 
 /**
  * One app's files as the Files app lists them, but each on its own: a workspace (a file on this device naming several) doesn't
@@ -158,6 +154,17 @@ export async function loadOwnFiles(app: InstalledApp): Promise<Own[]> {
   const { own, unread } = await ownNow(app);
   if (unread) throw filesUnread();
   return own;
+}
+
+/**
+ * The one of the app's own files `is` names, or undefined (another app's, one they can't reach, nothing). While the cloud
+ * can't be read, one on this device or another host is still found; anything else may be the cloud's, and throws filesUnread.
+ */
+export async function findOwnFile(app: InstalledApp, is: (o: Own) => boolean): Promise<HomeFile | undefined> {
+  const { own, unread } = await ownNow(app);
+  const file = own.find(is)?.file;
+  if (unread && (!file || file.host === CLOUD)) throw filesUnread();
+  return file;
 }
 
 /** The app's files on this device and on hosts other than the cloud: what a start page still shows while loadOwnFiles throws. */

@@ -2105,11 +2105,14 @@ async function insightsView(): Promise<ReactNode> {
 
 // --- Repositories
 
+/** What to say when Alto refused: its own words, or `outside` when the page isn't in Alto. */
+const refused = (e: unknown, outside: string) => (e instanceof CloudError && e.code !== "no-shell" ? e.message : outside);
+
 async function newRepo() {
   try {
     await alto.newLiveFile();
-  } catch {
-    say("Open CodeStorage from Alto to make new repositories.");
+  } catch (e) {
+    say(refused(e, "Open CodeStorage from Alto to make new repositories."));
   }
 }
 
@@ -2119,9 +2122,10 @@ function RepoRow({ f, kind }: { f: AppFile; kind: "changed" | "opened" }) {
   const open = async () => {
     try {
       await alto.files.open(f.address);
-    } catch {
-      say(`${f.name} isn't there any more, or isn't shared with you now.`, 4000);
-      await render();
+    } catch (e) {
+      const gone = e instanceof CloudError && e.code === "no-file";
+      say(gone ? `${f.name} isn't there any more, or isn't shared with you now.` : refused(e, "Open CodeStorage from Alto to open it."), 4000);
+      if (gone) await render();
     }
   };
   return (
@@ -2165,12 +2169,18 @@ async function reposView(): Promise<ReactNode> {
   let recent: AppFile[];
   try {
     [all, recent] = await Promise.all([alto.files.list(), alto.files.recent({ limit: 5 })]);
-  } catch {
+  } catch (e) {
+    const outside = e instanceof CloudError && e.code === "no-shell";
     return (
       <section className={NARROW}>
         {top}
         <Empty>
-          <p>Open CodeStorage from Alto to see your repositories.</p>
+          <p>{refused(e, "Open CodeStorage from Alto to see your repositories.")}</p>
+          {!outside && (
+            <Button size="sm" variant="secondary" onClick={() => void render()}>
+              Try again
+            </Button>
+          )}
         </Empty>
       </section>
     );

@@ -18,7 +18,7 @@ import { liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
-import { listOwn, loadOwnFiles, ownAt, ownFolderId, recentOwn } from "./app-files";
+import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { startsAsDraft } from "./draft-apps";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
 import { allFiles, BROWSE_APP_DID, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
@@ -303,14 +303,16 @@ async function cloudRequest(
       return picked;
     }
     case "alto:files-list":
-    case "alto:files-recent":
-    case "alto:files-open-address": {
-      // alto.files.list(), recent() and open(address): this app's own files the person can reach, what they are and
-      // where, never their data, never another app's (src/lib/app-files.ts).
+    case "alto:files-recent": {
+      // alto.files.list() and recent(): this app's own files the person can reach, what they are and where, never their
+      // data, never another app's (src/lib/app-files.ts).
       const own = await loadOwnFiles(current);
       if (msg.type === "alto:files-list") return { files: listOwn(own, typeof msg.folder === "string" ? msg.folder : undefined) };
-      if (msg.type === "alto:files-recent") return { files: recentOwn(own, msg.limit) };
-      const file = ownAt(own, msg.address);
+      return { files: recentOwn(own, msg.limit) };
+    }
+    case "alto:files-open-address": {
+      // alto.files.open(address): one of those, in its tab.
+      const file = await findOwnFile(current, (o) => o.entry.address === msg.address);
       // Another app's, one they can't reach, or nothing: the same answer.
       if (!file) throw new CloudError("no-file", "None of this app's files you can open is at that address.");
       open(await openHomeFile(file));
@@ -367,7 +369,7 @@ async function cloudRequest(
       const files = mayListFiles(did);
       if (!files) {
         if (!["rename", "move", "delete", "share"].includes(String(msg.op))) throw new CloudError("forbidden", "Only the Files app changes other apps' files.");
-        const file = ownAt(await loadOwnFiles(current), msg.key);
+        const file = await findOwnFile(current, (o) => o.entry.address === msg.key);
         if (!file) throw new CloudError("no-file", "None of this app's files you can reach is at that address.");
         const folder = msg.op === "move" ? await ownFolderId(typeof msg.folder === "string" ? msg.folder : "") : undefined;
         if (msg.op === "move" && folder === undefined) throw new CloudError("no-folder", "You have no folder at that path.");
@@ -1431,9 +1433,9 @@ export function launch(
             if (typeof msg.url !== "string") throw new ConnectionError("bad-request", "add({ url }): the server's https address.");
             // For a file's LiveWorker to use it: the file this frame runs, or the one of this app's files the page names.
             const liveWorker = typeof msg.liveWorker === "string" ? msg.liveWorker : liveFile?.actor;
-            const file = liveWorker ? (await loadOwnFiles(a)).find((o) => o.file.liveWorker === liveWorker) : undefined;
+            const file = liveWorker ? await findOwnFile(a, (o) => o.file.liveWorker === liveWorker) : undefined;
             if (liveWorker && !file) throw new ConnectionError("no-file", "That isn't one of this app's files you can open.");
-            const added = await requestConnection(a, { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) }, file?.file.title || a.name, () => mayAdd(app.id));
+            const added = await requestConnection(a, { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) }, file?.title || a.name, () => mayAdd(app.id));
             if (added === null) throw new ConnectionError("rate-limited", ADD_PAUSED);
             if (!added) {
               addCancelled(app.id);
