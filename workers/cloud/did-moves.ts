@@ -150,7 +150,7 @@ export class DidMoves extends DurableObject<Env> {
     if (!row && parseDid(from)?.method === "key") return { state: "none", why: `No move of ${from} was posted here (a did:key moves by an op its key signs).` };
     const read = Math.max(row?.checkedAt ?? 0, this.#unread.get(from)?.tried ?? 0);
     if (row?.state === "committed" || (row && Date.now() - read < WATCH_GAP_MS && Date.now() >= read)) return row;
-    return (await this.#check(from, row)) ?? { state: "none", why: `${from}'s document names no AltoMovedTo.` };
+    return (await this.#check(from, row)) ?? { state: "none", why: `${this.#why || `${from}'s document names no AltoMovedTo`}.` };
   }
 
   /**
@@ -262,6 +262,7 @@ export class DidMoves extends DurableObject<Env> {
     const fetcher = didFetcher(this.env, this.ctx.exports);
     const sql = this.ctx.storage.sql;
     const op = posted ?? this.#newest(from)?.op ?? row?.op;
+    const held = row?.state === "pending" ? this.#seen(from) : undefined;
     let target: string | undefined;
     let checked: Awaited<ReturnType<typeof checkMove>> | { ok: true; proof?: undefined };
     if (parseDid(from)?.method === "key") {
@@ -322,8 +323,8 @@ export class DidMoves extends DurableObject<Env> {
       if (!commit) {
         const loggedAt = await this.#loggedAt(from, target, seen);
         // The object took other calls meanwhile: only while this is still the move, this time round.
-        const held = this.status(from);
-        if (loggedAt !== undefined && loggedAt < since && held?.state === "pending" && held.to === target && this.#seen(from) === seen) commit = write(loggedAt);
+        const current = this.status(from);
+        if (loggedAt !== undefined && loggedAt < since && current?.state === "pending" && current.to === target && this.#seen(from) === seen) commit = write(loggedAt);
       }
       if (commit) log("did-move-committed", { from, to: target });
       await this.#tell();
@@ -331,6 +332,9 @@ export class DidMoves extends DurableObject<Env> {
       return this.status(from);
     }
     if (row?.state !== "pending") return row;
+    // Another check found the move while this one read: what this one read may be from before it (a machine that serves the
+    // old document a moment longer), so it doesn't end it. The next check reads both again.
+    if (this.#seen(from) !== held) return row;
     // A publisher that couldn't be asked about the move it's pending: keep it, read again soon. (One whose old document
     // was read and now names another DID has stopped pointing at this one: that cancels below.) A did:key's newest op
     // to another DID whose document couldn't be read is read again the same way: the held move can't commit meanwhile,
