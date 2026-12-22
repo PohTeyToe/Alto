@@ -36,7 +36,7 @@ import { ago } from "alto-ui/ago";
 import { Avatar, AvatarGroup, cx, Icon, Item, Line, ScrollFade, Skeleton, SkeletonReveal, Sub, useNarrow, type AnyIcon } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/code";
 import { usePanels } from "alto-ui/kit/panels";
-import { createContext, Fragment, useContext, useEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
 import { awaited, countIn, entryOf, filesOf, folderEntries, groupsOf, hasLink, hostLabel, items, liveUrl, missingFrom, peopleIn, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
@@ -600,16 +600,33 @@ function MainButton({ entry, className }: { entry: Entry; className: string }) {
   );
 }
 
+/** Scrolls a gallery's strip to what is shown. scrollIntoView would scroll all of Browse with it. */
+function center(strip: HTMLElement, behavior: ScrollBehavior) {
+  const scroller = strip.firstElementChild!;
+  const box = scroller.getBoundingClientRect();
+  const thumb = scroller.querySelector("[data-open]")!.getBoundingClientRect();
+  scroller.scrollTo({ left: scroller.scrollLeft + thumb.left + thumb.width / 2 - box.left - box.width / 2, behavior });
+}
+
 /** A gallery: the selected thing large, the first one until there is one, over a strip of everything here. */
 function Gallery() {
   const b = useBrowse();
   const lead = leadOf(b.entries, b.selected);
   const shown = b.entries.find((e) => e.id === lead)!;
-  // The strip keeps what is shown in sight.
+  // The strip keeps what is shown in its middle: it glides there from thing to thing, and starts there in another place.
   const strip = useRef<HTMLDivElement>(null);
+  const where = b.query ? `?${b.query}` : JSON.stringify(b.place);
+  const was = useRef("");
+  useLayoutEffect(() => {
+    center(strip.current!, was.current === where ? "smooth" : "instant");
+    was.current = where;
+  }, [lead, where]);
+  // And as the Info panel takes its room.
   useEffect(() => {
-    strip.current?.querySelector("[data-open]")?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-  }, [lead]);
+    const sizes = new ResizeObserver(() => center(strip.current!, "smooth"));
+    sizes.observe(strip.current!);
+    return () => sizes.disconnect();
+  }, []);
   return (
     <div className="gallery">
       <div className="gallery-stage" data-id={shown.id}>
