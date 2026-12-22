@@ -380,11 +380,12 @@ function EntryItems({ entry }: { entry: Entry }) {
   const f = entry.file;
   const owner = ownsFile(index, f);
   const inCloud = f.host === "cloud" && !f.install && !f.workspace;
-  const elsewhere = !samePlace(b.place, placeOf(index, f)) || !!b.query;
+  const at = placeOf(index, f);
+  const elsewhere = !samePlace(b.place, at) || !!b.query;
   return (
     <>
       <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open in {f.app.name}</Item>
-      {elsewhere && <Item icon={Folder01Icon} onSelect={() => b.go(placeOf(index, f), entry.id)}>Show in folder</Item>}
+      {elsewhere && <Item icon={placeIcon(at)} onSelect={() => b.go(at, entry.id)}>Show in {at.at === "folder" && at.folder ? `“${placeName(index, at)}”` : placeName(index, at)}</Item>}
       <InfoItem select={entry.id} />
       <Item icon={Home01Icon} onSelect={() => b.addToHome(entry)}>Add to Home</Item>
       <Line />
