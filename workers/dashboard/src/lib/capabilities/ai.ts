@@ -82,6 +82,7 @@ async function modelFor(
   const held = holdSpend(did, spent, limitMicros(limit), meter.costOf(id));
   if (!held) throw new CapabilityError("over-limit", overLimitMessage(limit));
   const { release } = held;
+  meter.hold(held.held);
   fitOutput(options, id, held.maxOutputTokens);
   withRefusalFallback(options, id);
   let ended = false;

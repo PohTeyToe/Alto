@@ -60,9 +60,9 @@ export interface Refusal {
 export interface CallBudget {
   /**
    * Runs once the request parses: the provider key to call with and the output tokens the call may write, cut to what
-   * the app's limit has left (fitCall), the call holding what it may cost till it ends; or why not.
+   * the app's limit has left (fitCall), and what the call holds till it ends, the most it may cost; or why not.
    */
-  authorize(cost: CallCost): Promise<{ apiKey: string; maxOutputTokens: number } | Refusal>;
+  authorize(cost: CallCost): Promise<{ apiKey: string; maxOutputTokens: number; held: number } | Refusal>;
   /** Once an authorized call ends, however it ends: what it cost in micro-dollars (workers/dashboard/src/lib/ai-spend.ts). */
   end(micros: number): Promise<void>;
 }
@@ -116,8 +116,9 @@ export async function modelCall(
   if (!("apiKey" in auth)) return refusalResponse(auth);
   fitOutput(options, modelId, auth.maxOutputTokens);
   withRefusalFallback(options, modelId);
-  // Charged once, however the call ends: its usage, or for one stopped or cut off, what it sent and streamed (the
-  // provider bills those either way). Nothing for a call the provider refused before answering.
+  meter.hold(auth.held);
+  // Charged once, however the call ends: its usage, or for one stopped or cut off before the provider said, what it
+  // held (the provider bills those too, and what it wrote unseen). Nothing for a call the provider refused before answering.
   let ended = false;
   const end = (micros: number) => {
     if (ended) return;

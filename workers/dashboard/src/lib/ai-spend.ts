@@ -390,7 +390,8 @@ export function fitOutput(options: OutputOptions, model: string, total: number):
  * One call's meter, for each path that meters calls. `costOf(model)` is what the call may cost (its prompt and tools,
  * and the output it may write, a thinking budget too), to hold against the app's limit while it runs, so calls
  * started at once can't all start under the limit. `cost(model)` is what it spent: its finish part's usage, or, for a call stopped or cut off before
- * that part, its prompt and what it streamed, estimated from their characters.
+ * that part, all it held (`hold`, as fitted): what it wrote isn't all in the stream (thinking), so what it cost isn't
+ * known, only that it is no more than that. With no hold told, its prompt and what it streamed, estimated from their characters.
  * A stream cut off upstream still ends with a finish part, without counts: that call is cut off too. It is priced at
  * the model that answered once the stream named one, else at `model`, the one called: so what a limit is charged and
  * what the app is told (withCost) are one number. The model that answered is response-metadata's modelId, unless
@@ -406,6 +407,7 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown } & Outpu
   const input = promptTokens(options.prompt, options.tools);
   let output = 0;
   let usage: AiUsage | undefined;
+  let held: number | undefined;
   let answeredBy: string | undefined;
   let fallbackTo: string | undefined;
   let attempts: Attempt[] | undefined;
@@ -425,7 +427,12 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown } & Outpu
         attempts = fallbackAttempts(part.providerMetadata) ?? attempts;
       } else if (typeof part.delta === "string") output += part.delta.length;
     },
+    /** What the running call holds against its limit, in micro-dollars (fitCall): its cost when it ends with no usage. */
+    hold(micros: number) {
+      held = micros;
+    },
     cost(model: string) {
+      if (!attempts && !usage && held !== undefined) return held;
       const answered = fallbackTo ?? answeredBy ?? model;
       if (attempts) return attempts.reduce((sum, a) => sum + costMicros(a.model ?? (a.type === "fallback_message" ? answered : answeredBy ?? model), a.usage), 0);
       return costMicros(answered, used(answered));
@@ -487,16 +494,16 @@ const holds = new Map<string, number>();
 /**
  * Starts a call of `app` that may cost `cost`, if it fits (fitCall) in what `limit` (micro-dollars) has left after what
  * the app spent today (`spent`) and what its running calls hold; else undefined. The call then holds what it may cost
- * while it runs. Returns the output tokens it may write and the release, which runs once.
+ * while it runs. Returns the output tokens it may write, what it holds and the release, which runs once.
  */
-export function holdSpend(app: string, spent: number, limit: number, cost: CallCost): { maxOutputTokens: number; release: () => void } | undefined {
+export function holdSpend(app: string, spent: number, limit: number, cost: CallCost): { maxOutputTokens: number; held: number; release: () => void } | undefined {
   const running = holds.get(app) ?? 0;
   const fit = fitCall(cost, limit - spent - running);
   if (!fit) return undefined;
   holds.set(app, running + fit.held);
   let released = false;
   return {
-    maxOutputTokens: fit.maxOutputTokens,
+    ...fit,
     release: () => {
       if (released) return;
       released = true;

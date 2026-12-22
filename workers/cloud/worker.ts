@@ -767,7 +767,7 @@ export function aiBudget(exports: any, user: string, app: string, waitUntil: (p:
       const r: { apiKey: string; maxOutputTokens: number; held: number } | { refused: string; limit?: number | null } = await account.begin(await storageDid(exports, app), cost);
       if (!("apiKey" in r)) return REFUSALS[r.refused](r.limit);
       hold = r.held;
-      return { apiKey: r.apiKey, maxOutputTokens: r.maxOutputTokens };
+      return { apiKey: r.apiKey, maxOutputTokens: r.maxOutputTokens, held: r.held };
     },
     async end(micros) {
       const ended: Promise<void> = account.end(await storageDid(exports, app), hold, micros);

@@ -234,12 +234,21 @@ export function serveAiPort(
       const cost = meter.costOf("");
       // Always set, as Alto's shell does: a call that sets none is held for DEFAULT_OUTPUT_TOKENS, but the site's
       // service would write the provider's default (the model's most), many times what was held.
-      const end = budget?.start(cost, (most) => fitOutput(options, "", most));
+      let held = cost.input + cost.asked * cost.perOutputToken;
+      const end = budget?.start(cost, (most) => {
+        held = cost.input + most * cost.perOutputToken;
+        fitOutput(options, "", most);
+      });
       // Charged once the model answered, or the call was stopped after it went out: either may have been billed.
       let answered = false;
       // A stop ends the hold at once, as charged; a service slow to see its signal (or an async iterable, which
       // can't be cancelled mid-read) doesn't keep the app over its limit meanwhile.
-      const stopped = () => end?.(meter.cost(""));
+      // The app stopped it, so nobody says what it wrote unseen (thinking): it is charged all it held. A service that
+      // ends without counts is charged the estimate.
+      const stopped = () => {
+        meter.hold(Math.ceil(held));
+        end?.(meter.cost(""));
+      };
       abort.signal.addEventListener("abort", stopped, { once: true });
       try {
         for await (const part of parts(service({ options, model, signal: abort.signal }), abort.signal)) {
