@@ -377,12 +377,15 @@ const InboxHost = resource((file: InboxFile) => {
         description: "Your threads that aren't archived, newest first: each one's id, title, when it last changed, and its last message (from the person or an agent).",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: (_, { caller }) => ({
-          threads: readable(caller).filter((t) => !t.archived).sort((a, b) => b.lastAt - a.lastAt).map((t) => {
-            const last = state.messages.findLast((m) => m.thread === t.id);
+        execute: (_, { caller }) => {
+          const lastByThread = new Map<string, Message>();
+          for (const m of state.messages) lastByThread.set(m.thread, m);
+          const threads = readable(caller).filter((t) => !t.archived).sort((a, b) => b.lastAt - a.lastAt).map((t) => {
+            const last = lastByThread.get(t.id);
             return { id: t.id, title: t.title, lastAt: t.lastAt, ...(last ? { last: { id: last.id, from: last.from, text: last.text } } : {}) };
-          }),
-        }),
+          });
+          return { threads };
+        },
       }),
       thread: tool({
         description: "One of your threads, by its id, and its messages oldest first; with since (a message's id), only the ones after it.",
