@@ -5,7 +5,7 @@
  *
  *   typing     a key's composition, or a frame of the app's own has the keyboard (nothing in it is seen from here)
  *   drag       a pointer is down, or something is dragged
- *   text       text the person typed in a field that is still there, and that the page hasn't since sent or stored whole
+ *   text       a field the person was in holds text not known to be saved
  *   call       a request that changes something, or a streamed answer, still running
  *   unsent     the person did something while the file's host was out of reach, or a socket hasn't sent all it has
  *   recording  a microphone, camera or screen track is live
@@ -19,8 +19,12 @@ export function watchUse(): () => { idle: number; waiting?: string } {
   const CALL_MAX_MS = 10 * 60_000;
   /** What the person did this soon before the host went out of reach may not have got there either. */
   const BEFORE_LOST_MS = 10_000;
-  /** Shorter text than this counts as carried only as a whole JSON value: a body may be the same few letters by chance. */
+  /** Shorter text than this counts as saved only as a whole JSON value: a body may be the same few letters by chance. */
   const CARRIED_MIN = 4;
+  /** How long the page has to show what its host just said on a socket. */
+  const SHOWN_MS = 100;
+  /** An editor may still be reading what was pasted or dropped this long after. */
+  const PASTED_MS = 2000;
   /** No longer call body than this is searched for the text. */
   const CARRIED_MAX = 4 * 1024 * 1024;
 
@@ -47,11 +51,12 @@ export function watchUse(): () => { idle: number; waiting?: string } {
   on(["compositionstart"], () => (composing = true));
   on(["compositionend"], () => (act(), (composing = false)));
 
-  // Text the person wrote, by field: what it held before, what it held as they last changed it (never what the page put
-  // there since, a collaborator's edit say), and what a call carried of that. They change it by typing, and dictating,
-  // which the browser reports (input), and by what an editor may do itself and report nothing of: a key or a shortcut, a
-  // paste, a cut, a drop, a press on a button that writes in the field.
-  type Kept = { was: string; typed: string; /** When they changed it to that. */ at: number; carried?: string };
+  // The fields the person was in. One rule: a field waits while it holds text not known to be saved, whoever put it there
+  // (typing, an editor's own paste or shortcut, an app that puts a refused message back). Known to be saved: what it held
+  // as they came to it; any text that got to a host or this device's storage whole; and what a saved text became as a
+  // host spoke while they wrote nothing (someone else's edit). The one exception: a field they left with its text saved,
+  // that the page has since used for something else (another layer's number). Where none of that is sure, it waits.
+  type Kept = { saved: string; /** When it was last empty: the same words sent before then aren't these. */ since: number; /** What it held as they left it; none while they are in it. */ left?: string };
   const fields = new Map<HTMLElement, Kept>();
   const fieldOf = (e: Event): HTMLElement | undefined => {
     const el = e.composedPath()[0];
@@ -63,113 +68,128 @@ export function watchUse(): () => { idle: number; waiting?: string } {
     return host;
   };
   const textOf = (el: HTMLElement) => (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? el.value : (el.textContent ?? ""));
-  /** The field's record, from its text now, before a change of the person's. One that is empty starts over: the same words again aren't sent yet. */
-  const keep = (el: HTMLElement): Kept => {
-    const now = textOf(el);
-    let kept = fields.get(el);
-    if (!kept || !now) fields.set(el, (kept = { was: now, typed: now, at: performance.now() }));
-    return kept;
+  const isNumber = (text: string) => /^[+-]?\d+(\.\d+)?$/.test(text);
+  const waits = (now: string, { saved, left }: Kept) => {
+    if (!now.trim() || now === saved) return false;
+    return !left || left !== saved || (!(isNumber(now) && isNumber(left)) && (now.includes(left) || left.includes(now)));
   };
-  const wrote = (kept: Kept, text: string, at: number) => {
-    if (kept.typed === text) return;
-    kept.typed = text;
-    kept.at = at;
-  };
-  /** Acts whose changes are still looked at, and the call bodies sent meanwhile. */
-  let looks = 0;
-  type Body = { whole: string; at: number; arrived: boolean };
-  const bodies: Body[] = [];
-  /** After an act of the person's in `el`: whatever text it changed is theirs. Looked at once the page's own handlers ran, and after each of `more` ms for one that writes later. */
-  const changes = (el: HTMLElement, more: number[]) => {
-    const kept = keep(el);
-    const before = textOf(el);
-    const from = performance.now();
-    let seen = false;
-    const look = () => {
-      const now = textOf(el);
-      // Once what it did is known, a later change may be someone else's.
-      if (now !== before && !seen) wrote(kept, now, from);
-      seen ||= now !== before;
-      // Enter may split a block: the rest of its text is in a new field, which has the caret now.
-      const at = document.activeElement;
-      if ((now === before && el.isConnected) || at === el || !(at instanceof HTMLElement) || !at.isContentEditable || fields.has(at)) return;
-      const rest = textOf(at);
-      if (rest && before.endsWith(rest)) fields.set(at, { was: "", typed: rest, at: from });
-    };
-    looks++;
-    const last = more[more.length - 1] ?? 0;
-    for (const ms of [0, ...more])
-      setTimeout(() => {
-        look();
-        // An editor may have sent the text in the same turn, before this saw it.
-        for (const body of bodies) if (body.arrived) settle(body);
-        if (ms === last && !--looks) bodies.length = 0;
-      }, ms);
-  };
-  /** The field that has the caret, or had it last: a button's press may write there. */
-  let caret: HTMLElement | undefined;
-  on(["focusin"], (e) => void (caret = fieldOf(e) ?? caret));
-  on(["beforeinput", "keydown"], (e) => {
-    const el = fieldOf(e);
-    if (el) changes(el, [50]);
-  });
-  on(["paste", "cut", "drop"], (e) => {
-    const el = fieldOf(e) ?? caret;
-    // Till just before the shell may take the page as quiet: one may read what was pasted first.
-    if (el) changes(el, [50, 300, 1000, 1900]);
-  });
-  on(["click"], () => caret?.isConnected && changes(caret, [50]));
-  on(["input"], (e) => {
-    const el = fieldOf(e);
-    if (!el) return;
-    const kept = fields.get(el);
-    if (kept) wrote(kept, textOf(el), performance.now());
-    // Nothing said it was coming: all of it may be new.
-    else fields.set(el, { was: "", typed: textOf(el), at: performance.now() });
-  });
-  /** The fields whose text would be lost now; those that are gone, or as they were, are forgotten. */
+  /** Text not known to be saved whose field went, and when: an app that shows it again in a new field (a draft per channel) hasn't saved it since. */
+  const gone = new Map<string, number>();
+  /** The fields whose text would be lost now. */
   const drafts = () => {
-    const out: { kept: Kept; now: string }[] = [];
+    if (gone.size)
+      for (const el of document.querySelectorAll<HTMLElement>("textarea, input, [contenteditable]")) {
+        const at = fields.has(el) ? undefined : gone.get(textOf(el));
+        if (at !== undefined) fields.set(el, { saved: "", since: at });
+      }
+    const out: { el: HTMLElement; kept: Kept; now: string }[] = [];
     for (const [el, kept] of fields) {
       const now = textOf(el);
       const editable = el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || el.isContentEditable;
-      if (!el.isConnected || !editable) fields.delete(el);
-      else {
-        // Once a call carried it, what it held at first is no longer what is saved.
-        const saved = kept.carried ?? kept.was;
-        if (now.trim() && now !== saved && kept.typed !== saved) out.push({ kept, now });
+      if (!el.isConnected || !editable) {
+        fields.delete(el);
+        if (waits(now, kept)) gone.set(now, kept.since);
       }
+      else if (waits(now, kept)) out.push({ el, kept, now });
     }
     return out;
+  };
+  /** When the person last wrote something, and last pasted or dropped. */
+  let wrote = -Infinity;
+  let pasted = -Infinity;
+  on(["keydown", "input", "paste", "cut", "drop"], (e) => {
+    // A key that only moves the caret writes nothing.
+    if (e.type !== "keydown" || !/^(Arrow|Home|End|Page|Shift|Control|Alt|Meta|Tab|Escape|CapsLock)/.test((e as KeyboardEvent).key)) wrote = performance.now();
+    if (e.type === "paste" || e.type === "drop") pasted = wrote;
+  });
+  /** The text before the last key. */
+  let key = { text: "", at: -Infinity };
+  on(["focusin"], (e) => {
+    const el = fieldOf(e);
+    if (!el) return;
+    drafts();
+    const now = textOf(el);
+    const kept = fields.get(el);
+    // Enter may split a block: the rest of its text is in this one now, and isn't saved as such.
+    if (performance.now() - key.at < 200 && now && key.text.endsWith(now)) fields.set(el, { saved: "", since: key.at });
+    else if (kept && waits(now, kept)) kept.left = undefined;
+    else fields.set(el, { saved: now, since: performance.now() });
+  });
+  on(["focusout"], (e) => {
+    const el = fieldOf(e);
+    const kept = el && fields.get(el);
+    if (kept) kept.left = textOf(el);
+  });
+  // Before a change: a field that is empty has nothing saved, though the same words were sent from it before.
+  on(["keydown", "beforeinput", "paste", "cut", "drop"], (e) => {
+    const el = fieldOf(e);
+    if (!el) return;
+    const text = textOf(el);
+    if (e.type === "keydown") key = { text, at: performance.now() };
+    if (!text || !fields.has(el)) fields.set(el, { saved: text, since: performance.now() });
+  });
+  on(["input"], (e) => {
+    const el = fieldOf(e);
+    // Nothing said it was coming: all of it may be new.
+    if (el && !fields.has(el)) fields.set(el, { saved: "", since: performance.now() });
+  });
+  /** Whether a body has the number `text` shows, as the field rounds it, or as a share of 1 where it shows percent. */
+  const numberIn = (whole: string, text: string) => {
+    const digits = text.split(".")[1]?.length ?? 0;
+    const shown = Number(text).toFixed(digits);
+    return (whole.match(/(?<![\w.])-?\d+(\.\d+)?(?![\w.])/g) ?? []).some((n) => Number(n).toFixed(digits) === shown || (Number(n) * 100).toFixed(digits) === shown);
   };
   /** Whether `whole`, a call's body, holds `text` whole, as JSON writes it (once, or as JSON in JSON). */
   const holds = (whole: string, text: string) => {
     if (text.length > whole.length) return false;
     if (whole === text) return text.length >= CARRIED_MIN;
     const json = JSON.stringify(text);
+    if (isNumber(text) && numberIn(whole, text)) return true;
     return [json, JSON.stringify(json).slice(1, -1)].some((value) => {
       // A value, not a key of the same letters.
       for (let at = whole.indexOf(value); at >= 0; at = whole.indexOf(value, at + 1)) if (!/^\s*:/.test(whole.slice(at + value.length, at + value.length + 8))) return true;
       return false;
     });
   };
-  /** A body that got there, sent since the person's last change: the fields whose text it holds are saved, as typed, or as the page has it now (an app may tidy the text before it sends it). */
-  const settle = ({ whole, at }: Body) => {
-    for (const { kept, now } of drafts()) if (at >= kept.at && (holds(whole, kept.typed) || holds(whole, now))) kept.carried = kept.typed;
+  /** A body a host or this device's storage took, sent at `at`: the text it holds is saved. */
+  const settle = (whole: string, at: number) => {
+    for (const { el, kept, now } of drafts()) {
+      if (at < kept.since) continue;
+      const input = el instanceof HTMLInputElement;
+      const has = (text: string) => (input || !isNumber(text) ? holds(whole, text) : whole.includes(JSON.stringify(text)));
+      if (has(now)) kept.saved = now;
+      else if (kept.left && has(kept.left)) kept.saved = kept.left;
+    }
+    for (const [text, since] of gone) if (at >= since && holds(whole, text)) gone.delete(text);
   };
-  /** A call's body, on its way: what to call once it got there; undefined when no typed text waits. */
+  /** A call's body, on its way: what to call once it got there; undefined when it can hold none of the person's text. */
   const carries = (body: unknown): (() => void) | undefined => {
-    if (!looks && !drafts().length) return undefined;
+    if (!fields.size && !gone.size) return undefined;
     let whole: string | undefined;
     if (typeof body === "string") whole = body;
     else if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) whole = body.byteLength <= CARRIED_MAX ? new TextDecoder().decode(body as BufferSource) : undefined;
     if (!whole || whole.length > CARRIED_MAX) return undefined;
-    const sent: Body = { whole, at: performance.now(), arrived: false };
-    if (looks) bodies.push(sent);
-    return () => {
-      sent.arrived = true;
-      settle(sent);
-    };
+    const sent = whole;
+    const at = performance.now();
+    return () => settle(sent, at);
+  };
+  let hearing = false;
+  /** A host spoke on a socket: a saved text that changes now, with the person writing nothing, is as the host has it. */
+  const heard = () => {
+    if (hearing || !fields.size) return;
+    const at = performance.now();
+    const before = [...fields].flatMap(([el, kept]) => (kept.saved.trim() && textOf(el) === kept.saved ? [{ el, kept, text: kept.saved }] : []));
+    if (!before.length) return;
+    hearing = true;
+    setTimeout(() => {
+      hearing = false;
+      if (wrote > at || pasted > at - PASTED_MS) return;
+      for (const { el, kept, text } of before) {
+        if (kept.saved !== text) continue;
+        kept.saved = textOf(el);
+        if (kept.left !== undefined) kept.left = kept.saved;
+      }
+    }, SHOWN_MS);
   };
 
   // Calls. The answers themselves are untouched: the browser's own record of a load says when a streamed one ended.
@@ -230,19 +250,23 @@ export function watchUse(): () => { idle: number; waiting?: string } {
       sockets.add(ws);
       ws.addEventListener("open", () => void (lost = undefined));
       ws.addEventListener("close", () => sockets.delete(ws));
-      // What a socket sent got there once the host says anything after it: one whose network went still takes data.
-      let sent: (() => void)[] = [];
-      ws.addEventListener("message", () => {
-        const got = sent;
-        sent = [];
-        for (const arrived of got) arrived();
+      // What a socket sent got there once the host says anything after it: one whose network went still takes data. A
+      // Statewire command (@alto-os/sdk/statewire), once the host answers commands, and only if it rejects none.
+      let sent: { command: boolean; arrived: () => void }[] = [];
+      ws.addEventListener("message", ({ data }) => {
+        const answers = typeof data === "string" && data.includes('"cmd":');
+        const rejects = answers && data.includes('"type":"rejected"');
+        const got = sent.filter((s) => answers || !s.command);
+        sent = sent.filter((s) => !got.includes(s));
+        if (!rejects) for (const { arrived } of got) arrived();
+        heard();
       });
       ws.addEventListener("close", () => (sent = []));
       const send = ws.send;
       ws.send = function (data) {
         send.call(ws, data);
         const arrived = ws.readyState === 1 ? carries(data) : undefined;
-        if (arrived) sent.push(arrived);
+        if (arrived) sent.push({ command: typeof data === "string" && data.includes('"cmd":'), arrived });
       };
       return ws;
     },
@@ -258,7 +282,7 @@ export function watchUse(): () => { idle: number; waiting?: string } {
     const store = IDBObjectStore.prototype[name];
     IDBObjectStore.prototype[name] = function (this: IDBObjectStore, ...args: Parameters<typeof store>) {
       const request = store.apply(this, args);
-      if (fields.size) {
+      if (fields.size || gone.size) {
         const [value] = args as [unknown];
         const kept = (value && typeof value === "object" ? Object.values(value) : [value]).flatMap((v) => (typeof v === "string" ? [carries(JSON.stringify(v))] : []));
         if (kept.some(Boolean)) this.transaction.addEventListener("complete", () => kept.forEach((done) => done?.()));

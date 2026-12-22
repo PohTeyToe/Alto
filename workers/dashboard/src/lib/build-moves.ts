@@ -11,6 +11,8 @@ const QUIET_MS = 5000;
 /** One nobody looks at, once what was typed last had this long to be saved. */
 const AWAY_MS = 2000;
 const ASK_MS = 1000;
+/** Text that holds a page nobody touched for this long is told (`held`): the page's agent may have it wrong. */
+const HELD_MS = 10 * 60_000;
 /** A page that runs answers at once; one served by a sandbox from before this never does. */
 const ANSWER_MS = 1000;
 
@@ -40,25 +42,31 @@ function askUse(frame: HTMLIFrameElement): Promise<{ idle: number; waiting?: Wai
   });
 }
 
-/** What holds `frames` on what they run: undefined once none waits and none was touched for `quiet` ms. */
-export async function blockedBy(o: { frames: () => HTMLIFrameElement[]; working: () => boolean }, quiet: number): Promise<Waits | undefined> {
+/** What holds `frames` on what they run: undefined once none waits and none was touched for `quiet` ms. `held` hears of text that has for HELD_MS. */
+export async function blockedBy(o: { frames: () => HTMLIFrameElement[]; working: () => boolean; held?: () => void }, quiet: number): Promise<Waits | undefined> {
   if (!navigator.onLine) return "offline";
   if (o.working()) return "call";
   const uses = await Promise.all(o.frames().map(askUse));
+  if (uses.some((use) => use?.waiting === "text" && use.idle >= HELD_MS)) o.held?.();
   // Work that began while the pages answered counts too.
   return uses.map((use): Waits | undefined => (!use ? "unknown" : (use.waiting ?? (use.idle >= quiet ? undefined : "touched")))).find(Boolean) ?? (o.working() ? "call" : undefined);
 }
 
 /**
  * Calls `move`, once, at the first moment none of `frames` holds something a new page wouldn't have. `working`: the
- * shell has work of theirs in flight. `looked`: the person sees them. `waits` hears what holds them, till then. Answers
- * how to stop.
+ * shell has work of theirs in flight. `looked`: the person sees them. `waits` hears what holds them, till then, and
+ * `held`, once, that text has for HELD_MS without a touch. Answers how to stop.
  */
-export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean; move: () => void; waits?: (why: Waits) => void }): () => void {
+export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean; move: () => void; waits?: (why: Waits) => void; held?: () => void }): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let told = false;
   const look = async () => {
-    const why = await blockedBy(o, o.looked() ? QUIET_MS : AWAY_MS);
+    const held = () => {
+      if (!told) o.held?.();
+      told = true;
+    };
+    const why = await blockedBy({ ...o, held }, o.looked() ? QUIET_MS : AWAY_MS);
     if (stopped) return;
     if (!why) {
       stopped = true;

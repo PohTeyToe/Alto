@@ -1,5 +1,5 @@
 import { setFileAddress, tabAt } from "../lib/file-addresses";
-import { fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
+import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
 import { errorMessage } from "../lib/error-reports";
 import { publisherLabel } from "../lib/publisher";
@@ -574,6 +574,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       looked: () => isShowing.current && document.visibilityState === "visible",
       move: () => moveTo(next),
       waits: (why) => setWaits((was) => (was === "closed" ? was : why)),
+      // Which app's text the page's agent can't tell is saved: the app and a fixed code, nothing of the text.
+      held: () => app && fileAppErrorReport(app, liveFile?.actor, { code: "update-held", message: "Text not known to be saved has kept an update waiting for 10 minutes." }),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, next, loaded, error]);
