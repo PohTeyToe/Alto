@@ -129,7 +129,10 @@ class Layout {
   #arrow(from: string, to: string): Item[] {
     const a = this.#named.get(from);
     const b = this.#named.get(to);
-    if (!a || !b) return void this.#waiting.push([from, to]) ?? [];
+    if (!a || !b) {
+      this.#waiting.push([from, to]);
+      return [];
+    }
     if (a === b || this.#joined.has(`${b.id} ${a.id}`) || this.#joined.has(`${a.id} ${b.id}`)) return [];
     this.#joined.add(`${a.id} ${b.id}`);
     const p = middle(a);
