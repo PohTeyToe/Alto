@@ -8,7 +8,7 @@
 // One request at a time; FilePicker (src/components) answers it.
 import { getApp, listApps, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
-import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./live-workers/hosts";
+import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./live-workers/hosts";
 import { asTheyCome } from "./so-far";
 import { backendApp, fileTitle, listLiveWorkers, liveWorkersByHost, newLiveWorker } from "./backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "./live-files";
@@ -104,6 +104,8 @@ function checkKind(app: InstalledApp, kind: string | undefined) {
  * still being asked isn't in it. `got` hears those there are when a host takes long, and again as each answers.
  */
 export async function pickable(app: InstalledApp, kind: string | undefined, got: (byHost: ReadonlyMap<string, LiveWorkerEntry[] | undefined>) => void): Promise<void> {
+  // The person opened the dialog: a host that just ran out of time is asked again.
+  askHostsAgain();
   const answered = new Map<string, LiveWorkerEntry[] | undefined>();
   const say = () => got(new Map(answered));
   await asTheyCome(

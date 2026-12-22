@@ -23,7 +23,8 @@ import { chatModel, CLAUDE_MODELS, GPT_MODELS, type ChatModel } from "../lib/dev
 import { someIdeas } from "../lib/dev-ideas";
 import type { DevAppSummary } from "../lib/dev-store";
 import { filesUnread } from "../lib/cloud";
-import { hostLabel, loadFileTree, type HomeFile } from "../lib/files";
+import { hostLabel, type HomeFile } from "../lib/files";
+import { hostsThat, useFiles } from "../lib/use-files";
 import type { StoreItem } from "../lib/use-open-app";
 import { toolWords, Why } from "./DevAsk";
 import { chatShimmer, pageSkeletonLines, pageSkeletonRow } from "../components/looks";
@@ -311,19 +312,6 @@ const Said = ({ text }: TextMessagePartProps) => <p>{text}</p>;
 
 type MenuKind = "add" | "apps" | "files" | "store";
 
-/** What is read when a list opens: undefined until it is in, an Error when it couldn't be. */
-function useRead<T>(read: () => Promise<T>): T | Error | undefined {
-  const [value, setValue] = useState<T | Error>();
-  useEffect(() => {
-    let stale = false;
-    void read().then((v) => !stale && setValue(v), (e: unknown) => !stale && setValue(e instanceof Error ? e : new Error(String(e))));
-    return () => {
-      stale = true;
-    };
-  }, []);
-  return value;
-}
-
 /**
  * The models the assistant can ask: Claude's, which Alto calls itself, and ChatGPT's, which only the AI Gateway app
  * can call with the person's OpenAI key, so they are offered once that app holds the AI gateway role (Settings, Roles).
@@ -354,14 +342,16 @@ const ROWS = 40;
  * where it is kept. Over them, the device's own picker. The menu is placed again once the files are in, at its new size.
  */
 function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement; onClose: () => void; onUpload: () => void; onFile: (file: HomeFile) => void }) {
-  const tree = useRead(loadFileTree);
+  const tree = useFiles();
+  const missing = tree instanceof Error ? [] : hostsThat(tree, "unreachable");
+  const loading = !tree || (!(tree instanceof Error) && hostsThat(tree, "loading").length > 0);
   const files = tree && !(tree instanceof Error) ? [...tree.files].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, ROWS) : [];
   return (
     <Menu key={tree ? "in" : "wait"} label="Files" anchor={anchor} className={chatPick} onClose={onClose}>
       <MenuItem icon="upload-01" onClick={onUpload}>Upload from this device</MenuItem>
-      {!tree && <MenuWait label="Loading your files" />}
+      {loading && <MenuWait label="Loading your files" />}
       {tree instanceof Error && <MenuItem disabled>Couldn&apos;t list your files</MenuItem>}
-      {tree && !(tree instanceof Error) && tree.states.size > 0 && <MenuItem disabled>{filesUnread([...tree.states.keys()]).message}</MenuItem>}
+      {missing.length > 0 && <MenuItem disabled>{filesUnread(missing).message}</MenuItem>}
       {files.length > 0 && <MenuLabel>Your files</MenuLabel>}
       {files.map((f) => (
         <MenuItem key={f.key} media={<AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />} description={`${f.app.name} · ${hostLabel(f.host)}`} onClick={() => onFile(f)}>

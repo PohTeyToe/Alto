@@ -28,6 +28,7 @@ import { forkRefusal } from "../lib/fork";
 import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, SLOTS, STARTERS, mayListFiles, standInKeys, starterKey } from "../lib/public-apps";
 import { openBrowse } from "../lib/open-browse";
+import { useFiles } from "../lib/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, useAccount, type CloudTrashed } from "../lib/cloud";
@@ -190,8 +191,6 @@ export function Dashboard() {
   const [trashElsewhere, setTrashElsewhere] = useState<CloudTrashed[]>([]);
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
-  /** The hosts that didn't answer the last listing. */
-  const [missing, setMissing] = useState<string[]>([]);
   /** The files and folders on Home (lib/apps.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
   const [pins, setPins] = useState<HomePin[]>([]);
   const [folders, setFolders] = useState<HostFolder[]>([]);
@@ -290,14 +289,10 @@ export function Dashboard() {
     };
   }, []);
 
-  const needsLiveWorkersNow = sheet?.kind === "info";
-  const [idleReady, setIdleReady] = useState(needsLiveWorkersNow);
+  const infoFiles = useFiles(sheet?.kind === "info");
+  const [idleReady, setIdleReady] = useState(false);
   useEffect(() => {
     if (idleReady) return;
-    if (needsLiveWorkersNow) {
-      setIdleReady(true);
-      return;
-    }
     if (!apps) return;
     const ric = (
       window as Window & {
@@ -316,20 +311,17 @@ export function Dashboard() {
         (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(idleId);
       }
     };
-  }, [idleReady, needsLiveWorkersNow, apps]);
+  }, [idleReady, apps]);
 
-  const liveWorkersActive = idleReady || needsLiveWorkersNow;
-
-  // Every host's LiveWorkers: after the local Apps grid paints (or immediately when App info shows),
+  // Every host's LiveWorkers: after the local Apps grid paints,
   // and again when apps, hosts or the sign-in change.
   useEffect(() => {
-    if (!liveWorkersActive) return;
+    if (!idleReady) return;
     let run = 0;
     const refresh = () => {
       const mine = ++run;
-      void listAllLiveWorkers().then(({ listed: m, missing }) => {
+      void listAllLiveWorkers().then(({ listed: m }) => {
         if (mine !== run) return;
-        setMissing(missing);
         setLiveWorkers(m.actors);
         setTrash(m.trash);
         setTrashElsewhere(m.trashElsewhere);
@@ -346,7 +338,7 @@ export function Dashboard() {
       offApps();
       offHosts();
     };
-  }, [account, relist, liveWorkersActive]);
+  }, [account, relist, idleReady]);
 
   const trashed = useMemo(() => trashFiles([...(apps?.values() ?? [])], trash, trashElsewhere), [apps, trash, trashElsewhere]);
   const files = useMemo(
@@ -1041,8 +1033,7 @@ export function Dashboard() {
                   }
             }
             files={{
-              files: files.filter((f) => f.app.id === infoApp.id),
-              missing,
+              tree: infoFiles,
               onOpen: (f) => {
                 setSheet(null);
                 void openHomeFile(f).then(go, fail);

@@ -16,12 +16,13 @@ import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type Ins
 import { loadCatalog, loadUnpublished, storeApp, storeBuild, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { createDevApp, forkToDraft, removeDevApp, zipToDraft } from "../lib/dev-apps";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
-import { loadFileTree, newFile, openHomeFile, type HomeFile } from "../lib/files";
+import { newFile, openHomeFile } from "../lib/files";
 import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { openQuickOpen } from "../lib/sandbox";
 import { BROWSE_TRASH, openBrowse } from "../lib/open-browse";
+import { useFiles } from "../lib/use-files";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { copyOf } from "../../app-moves";
 import type { DevApp } from "../lib/dev-store";
@@ -108,8 +109,9 @@ export function Dev() {
   const [installed, setInstalled] = useState<Set<string>>(new Set());
   /** The apps here, with what each is a copy of (a store app's DID). */
   const [homeApps, setHomeApps] = useState<AppSummary[]>([]);
-  /** App info, open on an app here, with its files. */
-  const [info, setInfo] = useState<{ id: string; files: HomeFile[]; missing: string[] } | null>(null);
+  /** App info, open on an app here (its id), with the files. */
+  const [info, setInfo] = useState<string | null>(null);
+  const infoFiles = useFiles(info !== null);
   /** A question a store app's menu asks before it acts. */
   const store = useStoreAccess();
   /** The repository's apps the store doesn't list yet: for members, as the store is. */
@@ -258,10 +260,7 @@ export function Dev() {
     onCopy(c, "make a file in", (app) => makeNew(app.id).then(open));
   };
   const storeInfo = (c: CatalogApp) =>
-    onCopy(c, "show", async (app) => {
-      const { files, states } = await loadFileTree();
-      setInfo({ id: app.id, files: files.filter((f) => f.app.id === app.id), missing: [...states.keys()] });
-    });
+    onCopy(c, "show", async (app) => setInfo(app.id));
   /**
    * A press on a repository app in the sidebar: the dev server runs it from its source with `alto dev` (and builds it
    * again on every change to its folder), and its dev link opens (pages/DevRun.tsx).
@@ -304,9 +303,7 @@ export function Dev() {
       if (!whole) throw new Error("The app is no longer here.");
       return [await appBytes(whole), { did: a.bundleId, name: a.name, version: a.version, build: a.build }];
     });
-  const homeInfo = (a: AppSummary) =>
-    void loadFileTree().then(({ files, states }) => setInfo({ id: a.id, files: files.filter((f) => f.app.id === a.id), missing: [...states.keys()] }), fail);
-  const infoApp = info && homeApps.find((a) => a.id === info.id);
+  const infoApp = info && homeApps.find((a) => a.id === info);
 
   const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "tabs" } | { kind: "app"; id: string } | { kind: "home"; id: string } | { kind: "store"; app: CatalogApp }) =>
     setMenu((current) => (current?.anchor === anchor ? null : { ...what, anchor, side: anchor.closest(".dev-side") !== null }));
@@ -493,7 +490,7 @@ export function Dev() {
         {menu?.kind === "home" && menuHome && (
           <Menu label={menuHome.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
             <MenuItem icon="arrow-up-right-01" onClick={() => void launch(menuHome.id)}>Open</MenuItem>
-            <MenuItem icon="information-circle" onClick={() => homeInfo(menuHome)}>App info</MenuItem>
+            <MenuItem icon="information-circle" onClick={() => setInfo(menuHome.id)}>App info</MenuItem>
             <MenuItem icon="download-01" onClick={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))}>Download</MenuItem>
             {!menuHome.remote && <MenuItem icon="git-fork" onClick={() => homeFork(menuHome)}>Fork to Drafts</MenuItem>}
           </Menu>
@@ -519,8 +516,7 @@ export function Dev() {
                 void launch(infoApp.id);
               }}
               files={{
-                files: info.files,
-                missing: info.missing,
+                tree: infoFiles,
                 onOpen: (f) => {
                   setInfo(null);
                   void openHomeFile(f).then(go, fail);

@@ -20,7 +20,8 @@ import { publisherLabel } from "../lib/publisher";
 import { pinnableKey, pinOf } from "../lib/app-source";
 import { parseDid } from "../lib/swbn/identity";
 import { filesUnread } from "../lib/cloud";
-import { fileLocation, type HomeFile } from "../lib/files";
+import { fileLocation, hostInSentence, type FileTree, type HomeFile } from "../lib/files";
+import { hostsThat } from "../lib/use-files";
 import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
 import { setStorage } from "../lib/storage";
@@ -87,9 +88,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The app's files on this device and every host, newest first: what Home's file list was, per app. */
 interface AppFilesProps {
-  files: HomeFile[];
-  /** The hosts that didn't answer: the files on them aren't among `files`. */
-  missing: string[];
+  /** The files so far (use-files.ts): undefined until any are read. The hosts in its `states` aren't all in it. */
+  tree: FileTree | Error | undefined;
   onOpen: (f: HomeFile) => void;
   onNew: () => void;
 }
@@ -100,7 +100,9 @@ export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSumma
   const publisher = publisherLabel(app);
   const heritage = heritageLine(app.heritage ?? app.manifest?.heritage);
   const installed = useInstalled(app);
-  const latest = files.files[0];
+  const tree = files.tree instanceof Error ? undefined : files.tree;
+  const own = (tree?.files ?? []).filter((f) => f.app.id === app.id);
+  const latest = own[0];
   const update = app.updates?.available;
   const icon = <AppIcon name={app.name} icon={app.icon} appKey={app.key} />;
   /** Whether the person keeps files in it (alto.extension, as src/lib/files.ts opens it): the others are only opened. */
@@ -166,12 +168,12 @@ export function AppInfo({ app, onClose, onOpen, onFork, files }: { app: AppSumma
               ))}
             </div>
           </div>
-          <Held app={app} {...files} keeps={keeps} />
+          <Held app={app} files={own} tree={files.tree} onOpen={files.onOpen} keeps={keeps} />
           {installed && <Sandbox app={installed.full} />}
           <About app={app} />
           <Permissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
           {takesUpdates(app) && <Updates app={app} />}
-          {installed?.serves && <Tools app={app} full={installed.full} files={files.files} />}
+          {installed?.serves && <Tools app={app} full={installed.full} files={own} />}
           <p className="about-note text-ink-subtle text-[length:12.5px] leading-[18px] text-pretty">
             {app.name} runs in its own sandbox, apart from the other apps and from Alto, and asks the first time it needs something of Alto.
             {publisher.unsigned && " It has no publisher signature: Alto signed it on this device so it can run there."}
@@ -230,7 +232,12 @@ type Undo = keyof typeof UNDOES;
  * The files there are, each to open; at a card's corner, what its owner can take back. Only for an app the person
  * keeps files in (`keeps`): of any other, just what there is something to take back on, if anything.
  */
-function Held({ app, files: all, missing, onOpen, keeps }: { app: AppSummary; keeps: boolean } & AppFilesProps) {
+function Held({ app, files: all, tree, onOpen, keeps }: { app: AppSummary; files: HomeFile[]; keeps: boolean } & Pick<AppFilesProps, "tree" | "onOpen">) {
+  const failed = tree instanceof Error ? tree.message : undefined;
+  const listed = tree instanceof Error ? undefined : tree;
+  const loading = hostsThat(listed, "loading");
+  const missing = hostsThat(listed, "unreachable");
+  const whole = listed && !loading.length && !missing.length;
   /** What was taken back here, a file's key and which: gone from its card at once. */
   const [undone, setUndone] = useState<string[]>([]);
   const [problem, setProblem] = useState<string>();
@@ -259,9 +266,11 @@ function Held({ app, files: all, missing, onOpen, keeps }: { app: AppSummary; ke
           {problem}
         </p>
       )}
+      {keeps && failed && <p className={aboutRow}>Couldn't list the files: {failed}</p>}
+      {keeps && !failed && (!listed || loading.length > 0) && <p className={aboutRow} role="status">Loading files{loading.length > 0 && ` on ${new Intl.ListFormat("en").format(loading.map(hostInSentence))}`}…</p>}
       {keeps && missing.length > 0 && <p className={aboutRow}>{files.length ? "Some files aren't here: " : ""}{filesUnread(missing).message}</p>}
       {files.length === 0 ? (
-        keeps && !missing.length && <p className={aboutRow}>No files yet. New file starts one.</p>
+        keeps && whole && <p className={aboutRow}>No files yet. New file starts one.</p>
       ) : (
         <ul className={newAppCards} aria-label={`${app.name} files`}>
           {files.map((f) => {

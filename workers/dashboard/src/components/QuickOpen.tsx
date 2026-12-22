@@ -10,11 +10,12 @@ import { Dialog } from "./Dialog";
 import { Icon, type IconName } from "./Icon";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
-import { filesUnread, useAccount } from "../lib/cloud";
+import { filesUnread, useAccount, wasCancelled } from "../lib/cloud";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
-import { folderNames, followFiles, hostLabel, openApp, openHomeFile, type FileTree, type HomeFile, type ListingState } from "../lib/files";
+import { folderNames, hostLabel, openApp, openHomeFile, type HomeFile } from "../lib/files";
 import { BROWSE_TRASH, openBrowse } from "../lib/open-browse";
 import { openAt, type OpenAt } from "../lib/opening";
+import { hostsThat, useFiles } from "../lib/use-files";
 import { BROWSE_ENTRY } from "../lib/public-apps";
 import { copyOf } from "../../app-moves";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
@@ -61,27 +62,26 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   const signedIn = useAccount().status === "signed-in";
   const [apps, setApps] = useState<AppSummary[] | Error>([]);
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
-  const [tree, setTree] = useState<FileTree | Error>();
+  // Files wait on their hosts, and join the list as they come in.
+  const tree = useFiles();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string>();
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState<string>();
   useEffect(() => {
     let stale = false;
-    // Apps are on this device and come first; files wait on their hosts, and join the list when they're in.
+    // Apps are on this device and come first.
     listApps().then(
       (a) => !stale && setApps(a),
       (e: unknown) => !stale && setApps(e instanceof Error ? e : new Error(String(e))),
     );
     listDevApps().then((d) => !stale && setDrafts(d), () => {});
-    followFiles((t) => (stale || setTree(t), !stale)).catch((e: unknown) => !stale && setTree(e instanceof Error ? e : new Error(String(e))));
     return () => {
       stale = true;
     };
   }, []);
 
   const loaded = tree && !(tree instanceof Error) ? tree : undefined;
-  const hostsThat = (state: ListingState) => [...(loaded?.states ?? [])].flatMap(([host, s]) => (s === state ? [host] : []));
   // Where a file is: its host, then its folders, so two of one name are told apart.
   const place = (f: HomeFile) => [hostLabel(f.host), ...folderNames(loaded?.folders ?? [], f.folder, f.host)].join(" › ");
   const files: Hit[] = (loaded?.files ?? []).map((f) => ({
@@ -133,7 +133,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
       },
       (e: unknown) => {
         setOpening(undefined);
-        setError(e instanceof Error ? e.message : String(e));
+        if (!wasCancelled(e)) setError(e instanceof Error ? e.message : String(e));
       },
     );
   };
@@ -145,7 +145,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   const notes = [
     found.length > SHOWN && `${found.length - SHOWN} more. Type more of the name to find them.`,
     apps instanceof Error && `Couldn't list your apps: ${apps.message}`,
-    tree instanceof Error ? `Couldn't list your files: ${tree.message}` : hostsThat("unreachable").length > 0 && `Some files aren't here: ${filesUnread(hostsThat("unreachable")).message}`,
+    tree instanceof Error ? `Couldn't list your files: ${tree.message}` : hostsThat(loaded, "unreachable").length > 0 && `Some files aren't here: ${filesUnread(hostsThat(loaded, "unreachable")).message}`,
     error,
   ].map((text, i) => text && (
     <p key={i} className={i ? `error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui ${findNote}` : findNote} role={i ? "alert" : undefined}>
@@ -197,7 +197,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
       {!on ? (
         // Files still on their way may yet have the name.
         <div className="find-none min-h-28.5 py-12 px-4 text-(color:--find-ink-2) text-center">
-          {tree && !hostsThat("loading").length && <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>}
+          {tree && !hostsThat(loaded, "loading").length && <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>}
           {notes}
         </div>
       ) : (
