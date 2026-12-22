@@ -14,7 +14,7 @@
 //              members {}                               anyone: who is in the community, and their role
 //              read { channel, thread?, before?, limit? }  anyone: a channel's or a thread's messages, newest last; a
 //                                                       forum's posts
-//              file { id }                              anyone: a file on a message (its bytes, up to TOOL_BYTES)
+//              file { id }                              anyone: a file on a message (its bytes)
 //              send { channel, thread?, text, replyTo?, id? }  owner, editors: a message; answers its id
 //              edit { id, text }                        its author: new words for their message
 //              delete { id }                            its author: their message goes ("Message deleted" if a
@@ -122,7 +122,7 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS pins (channel TEXT NOT NULL, message TEXT NOT NULL, by_ TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (channel, message))`);
     sql(`CREATE TABLE IF NOT EXISTS reads (user TEXT NOT NULL, stream TEXT NOT NULL, last_id TEXT NOT NULL, last_n INTEGER NOT NULL, PRIMARY KEY (user, stream))`);
     sql(`CREATE TABLE IF NOT EXISTS members (user TEXT PRIMARY KEY, admin INTEGER NOT NULL DEFAULT 0, joined_at INTEGER NOT NULL)`);
-    // A file on a message, or uploaded for one (message NULL). done: its bytes are all here. pos: its place on the message.
+    // A file on a message, or uploaded for one (message NULL). done: its bytes are here. pos: its place on the message.
     // dropped: no longer anyone's; files.ts sweep deletes its bytes, then this row.
     sql(`CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, message TEXT, pos INTEGER NOT NULL DEFAULT 0, author TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, w INTEGER, h INTEGER, at INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0, dropped INTEGER NOT NULL DEFAULT 0)`);
     sql(`CREATE INDEX IF NOT EXISTS files_message ON files (message, pos)`);
@@ -617,9 +617,7 @@ interface CommunityFile {
   atomic: <T>(fn: () => T) => T;
 }
 
-/** The largest file the file tool answers whole: it is in memory a few times over on its way out. */
-const TOOL_BYTES = 8 * 1024 * 1024;
-/** The largest community the export tool answers whole, for the same reason. */
+/** The largest community the export tool answers whole: it is in memory a few times over on its way out. */
 const TOOL_CHARS = 2 * 1024 * 1024;
 
 /** Base64 of `bytes`, in chunks: one call takes only so many arguments. */
@@ -1415,12 +1413,10 @@ const CommunityHost = resource((file: CommunityFile) => {
         },
       }),
       file: tool({
-        description: `A file on a message, by its id (read lists them), with its bytes, up to ${TOOL_BYTES >> 20} MB. A larger one only opens in Community. type says what a picture's bytes are; any other file is application/octet-stream, and its name is only what its member called it.`,
+        description: `A file on a message, by its id (read lists them), with its bytes. type says what a picture's bytes are; any other file is application/octet-stream, and its name is only what its member called it.`,
         parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
         annotations: { readOnlyHint: true },
         execute: async ({ id }) => {
-          const f = file.store.file(id);
-          if (f && f.message !== null && f.size > TOOL_BYTES) reject(`That file is over ${TOOL_BYTES >> 20} MB, the most this tool answers. It opens in Community.`, "too-big");
           const got = (await file.files.read(id)) ?? reject("No such file on a message here.", "not-found");
           const blob = base64(new Uint8Array(await new Response(got.blob.body).arrayBuffer()));
           return toolResult({ content: [{ type: "resource", resource: { uri: `community://files/${id}/${encodeURIComponent(got.file.name)}`, mimeType: got.file.type, blob } }] });

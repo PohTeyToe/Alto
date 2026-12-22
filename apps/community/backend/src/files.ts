@@ -1,12 +1,11 @@
 // The files on a community's messages. Their bytes are blobs (env.alto.blobs) under the file's own id, and what the
 // messages say of them is in the community's SQLite (Store), so a copy or fork of the community has both.
 //
-//   POST /files/<id>?name&size&w&h&at   the owner, editors: one part of a new file, FILE_PART bytes (the last one what is
-//                                       left), at byte `at`. Answers { stored }, the bytes held so far. A part that isn't
-//                                       the next one is not written: the page goes on from `stored`, so it may send any again.
+//   POST /files/<id>?name&size&w&h      the owner, editors: a new file, whole (LIMITS.fileBytes is within one request).
+//                                       Sent again, as after a lost answer, one that is here already is a success.
 //   GET  /files/<id>                    anyone on the community: a file on one of its messages
 //
-// A file whose bytes are all here is its uploader's to put on a message (host.ts send). One no message took in UNSENT_MS,
+// A file whose bytes are here is its uploader's to put on a message (host.ts send). One no message took in UNSENT_MS,
 // one its uploader took off or left behind (they were removed, or left), and those of a deleted message or channel are
 // dropped: nobody reads them from then on, and sweep deletes their bytes, or the next one does: at a delete, a new file
 // or the community's next open.
@@ -14,13 +13,12 @@
 // Members bring these files, so nothing of them is trusted: the type is read from the first bytes, only the pictures
 // imageType knows are shown, and everything else goes out as bytes to save.
 import { canWrite } from "@alto-os/sdk/statewire";
-import { FILE_PART, fileName, ID, LIMITS } from "./community";
+import { fileName, ID, LIMITS } from "./community";
 import type { Store } from "./host";
 
 /** The part of env.alto.blobs this uses. */
 export interface Blobs {
-  put(key: string, bytes: Uint8Array, options: { type?: string; append?: boolean }): Promise<{ size: number }>;
-  head(key: string): Promise<{ size: number } | null>;
+  put(key: string, bytes: Uint8Array, options: { type?: string }): Promise<{ size: number }>;
   get(key: string): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null>;
   delete(key: string): Promise<boolean>;
 }
@@ -50,7 +48,7 @@ const side = (raw: string | null) => (raw !== null && /^[1-9]\d{0,4}$/.test(raw)
 export class Files {
   readonly #store: Store;
   readonly #blobs: () => Blobs | undefined;
-  /** Files with a part being written: one at a time each, so the size checked is the size it has. */
+  /** Files being written: each by one request at a time. */
   #writing = new Set<string>();
 
   constructor(store: Store, blobs: () => Blobs | undefined) {
@@ -102,36 +100,30 @@ export class Files {
     if (!Number.isSafeInteger(size) || size < 1) return refuse(400, "empty", "That file is empty.");
     if (size > LIMITS.fileBytes) return refuse(413, "too-big", `A file is at most ${LIMITS.fileBytes >> 20} MB.`);
     const bytes = new Uint8Array(await request.arrayBuffer());
-    if (this.#writing.has(id)) return refuse(409, "busy", "A part of this file is still on its way.");
+    if (bytes.length !== size) return refuse(400, "cut-short", "That file didn't arrive whole. Try it again.");
+    if (this.#writing.has(id)) return refuse(409, "busy", "This file is still on its way.");
     this.#writing.add(id);
+    // `stored` is for pages still open from when files came in parts: they wait for it.
+    const here = () => Response.json({ stored: size });
     try {
       // Dropped, its bytes not deleted yet: they go now, so a retry can start it over.
       if (this.#store.file(id)?.dropped) await this.sweep();
       const had = this.#store.file(id);
-      if (had && (had.author !== user || had.message !== null || had.dropped || had.size !== size)) return refuse(410, "gone", GONE);
-      // Dropped and swept since its last part: starting it over by itself could push out another upload, and that one this.
-      if (!had && q.get("at") !== "0") return refuse(410, "gone", GONE);
-      const stored = had ? ((await blobs.head(id))?.size ?? 0) : 0;
-      if (stored < size && Number(q.get("at")) === stored) {
-        if (bytes.length !== Math.min(FILE_PART, size - stored)) return refuse(400, "bad-part", "That part of the file has the wrong size.");
-        if (stored === 0) {
-          const type = imageType(bytes);
-          const [w, h] = [side(q.get("w")), side(q.get("h"))];
-          this.#store.addFile({ id, author: user, name: fileName(q.get("name") ?? ""), size, type: type ?? "application/octet-stream", ...(type && w && h ? { w, h } : {}), at: Date.now() });
-          this.#store.trimFiles(user, UNSENT_BYTES, UNSENT_COUNT);
-          await this.sweep();
-        }
-        const { size: now } = await blobs.put(id, bytes, { append: stored > 0 });
-        // Taken off while this part was on its way: sweep may have been here before it.
-        if (!this.#store.file(id) || this.#store.file(id)!.dropped) {
-          await blobs.delete(id);
-          return refuse(410, "gone", GONE);
-        }
-        if (now === size) this.#store.fileDone(id);
-        return Response.json({ stored: now });
+      if (had && (had.author !== user || had.dropped || had.size !== size)) return refuse(410, "gone", GONE);
+      if (had?.done) return here();
+      const type = imageType(bytes);
+      const [w, h] = [side(q.get("w")), side(q.get("h"))];
+      this.#store.addFile({ id, author: user, name: fileName(q.get("name") ?? ""), size, type: type ?? "application/octet-stream", ...(type && w && h ? { w, h } : {}), at: Date.now() });
+      this.#store.trimFiles(user, UNSENT_BYTES, UNSENT_COUNT);
+      await this.sweep();
+      await blobs.put(id, bytes, {});
+      // Taken off while it was on its way: sweep may have been here before it.
+      if (!this.#store.file(id) || this.#store.file(id)!.dropped) {
+        await blobs.delete(id);
+        return refuse(410, "gone", GONE);
       }
-      if (stored === size) this.#store.fileDone(id);
-      return Response.json({ stored });
+      this.#store.fileDone(id);
+      return here();
     } catch (e) {
       if (e instanceof Error && e.message.startsWith("full:")) return refuse(507, "full", "This community has no room left for files. Deleting messages with files makes some.");
       throw e;

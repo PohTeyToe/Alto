@@ -164,9 +164,6 @@ export const LIMITS = { channels: 100, categories: 20, chars: 4000, name: 32, ca
 /** Slow mode's waits, in seconds; 0 is off. */
 export const SLOW = [0, 5, 30, 60, 300] as const;
 
-/** A file is sent in parts of this many bytes, the most one request carries. */
-export const FILE_PART = 1024 * 1024;
-
 /** A thing's id, which whoever makes it picks: letters, digits, dashes and underscores. */
 export const ID = /^[A-Za-z0-9_-]{1,40}$/;
 

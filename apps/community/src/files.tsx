@@ -7,10 +7,10 @@ import type { LiveWorker } from "@alto-os/sdk";
 import { Dialog, Icon, IconButton } from "alto-ui/kit";
 import { formatSize } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
-import { FILE_PART, fileName, LIMITS, type Attachment } from "../backend/src/community";
+import { fileName, LIMITS, type Attachment } from "../backend/src/community";
 
-/** A file on its way to a message of `stream`, a channel or a thread. `sent`: its bytes the community has. */
-export type Upload = Attachment & { stream: string; file: File; sent: number; failed?: boolean; stop: AbortController };
+/** A file on its way to a message of `stream`, a channel or a thread. `done`: the community has it. */
+export type Upload = Attachment & { stream: string; file: File; done?: boolean; failed?: boolean; stop: AbortController };
 
 /** The pictures this page uploaded, shown from here on their messages rather than read back. */
 const own = new Map<string, string>();
@@ -35,32 +35,26 @@ async function measured(id: string, file: File): Promise<{ w?: number; h?: numbe
   }
 }
 
-/** Sends the file part by part from where the community has it, trying a part again when the connection or the host fails. */
-async function send(worker: LiveWorker, u: Upload, onSent: (sent: number) => void): Promise<void> {
+/** How often a file is sent before the person is asked to. */
+const TRIES = 4;
+
+/** Sends the file, again when the connection or the host fails. */
+async function send(worker: LiveWorker, u: Upload): Promise<void> {
   const query = new URLSearchParams({ name: u.name, size: String(u.size), ...(u.w && u.h ? { w: String(u.w), h: String(u.h) } : {}) });
-  for (let at = u.sent, tries = 0; at < u.size; ) {
-    let problem: unknown;
-    query.set("at", String(at));
-    const part = await u.file.slice(at, at + FILE_PART).arrayBuffer().catch(() => Promise.reject(new Error(`${u.name} couldn't be read.`)));
+  const body = await u.file.arrayBuffer().catch(() => Promise.reject(new Error(`${u.name} couldn't be read.`)));
+  for (let tries = 1; ; tries++) {
+    let problem: Error;
     try {
-      const res = await worker.fetch(`/files/${u.id}?${query}`, { method: "POST", body: part, headers: { "content-type": "application/octet-stream" }, signal: u.stop.signal });
-      const answer = (await res.json().catch(() => ({}))) as { stored?: number; message?: string };
-      if (res.ok && typeof answer.stored === "number") {
-        if (answer.stored > at) tries = 0;
-        else tries++;
-        onSent((at = answer.stored));
-        if (tries < 4) continue;
-      }
-      problem = new Error(answer.message ?? `${u.name} didn't upload.`);
-      // The community dropped it: a retry sends it from the start.
-      if (res.status === 410) onSent(0);
-      // The community's own refusal stands; a part still on its way, or a host in trouble, may pass.
-      if (res.status !== 409 && res.status !== 429 && (res.status < 500 || res.status === 501 || res.status === 507)) throw problem;
+      const res = await worker.fetch(`/files/${u.id}?${query}`, { method: "POST", body, headers: { "content-type": "application/octet-stream" }, signal: u.stop.signal });
+      if (res.ok) return;
+      problem = new Error(((await res.json().catch(() => ({}))) as { message?: string }).message ?? `${u.name} didn't upload.`);
+      // The community's own refusal stands; the last try still on its way, or a host in trouble, may pass.
+      if (res.status !== 409 && res.status !== 429 && (res.status < 500 || res.status === 501 || res.status === 507)) tries = TRIES;
     } catch (e) {
-      if (u.stop.signal.aborted || e === problem) throw e;
+      if (u.stop.signal.aborted) throw e;
       problem = new Error(`${u.name} didn't upload. Check your connection, then try again.`);
     }
-    if (++tries > 3) throw problem;
+    if (tries >= TRIES) throw problem;
     await new Promise((r) => setTimeout(r, tries * 1000));
   }
 }
@@ -77,11 +71,14 @@ export function useUploads(worker: LiveWorker, discard: (id: string) => Promise<
     const size = u.w ? {} : await measured(u.id, u.file);
     if (u.stop.signal.aborted) return forget(u.id);
     change(u.id, size);
-    await send(worker, { ...u, ...size }, (sent) => change(u.id, { sent })).catch((e: unknown) => {
-      if (u.stop.signal.aborted) return;
-      change(u.id, { failed: true });
-      problem(e);
-    });
+    await send(worker, { ...u, ...size }).then(
+      () => change(u.id, { done: true }),
+      (e: unknown) => {
+        if (u.stop.signal.aborted) return;
+        change(u.id, { failed: true });
+        problem(e);
+      },
+    );
   };
   return {
     uploads,
@@ -93,7 +90,7 @@ export function useUploads(worker: LiveWorker, discard: (id: string) => Promise<
       if (wrong) problem(new Error(wrong.size ? `${fileName(wrong.name)} is over ${LIMITS.fileBytes >> 20} MB, the most a file here may be.` : `${fileName(wrong.name)} is empty.`));
       const fit = files.filter((f) => f.size > 0 && f.size <= LIMITS.fileBytes);
       if (fit.length > room) problem(new Error(`A message takes at most ${LIMITS.files} files.`));
-      const added = fit.slice(0, room).map((file): Upload => ({ id: crypto.randomUUID(), stream, file, name: fileName(file.name), type: file.type, size: file.size, sent: 0, stop: new AbortController() }));
+      const added = fit.slice(0, room).map((file): Upload => ({ id: crypto.randomUUID(), stream, file, name: fileName(file.name), type: file.type, size: file.size, stop: new AbortController() }));
       set([...now.current, ...added]);
       for (const u of added) void run(u);
     },
@@ -144,7 +141,7 @@ export function useFileDrop(takes: (over: Element) => string | undefined, onDrop
   return dropping;
 }
 
-/** The files the next message takes, over the composer: each with how far it is, and a way to take it off. */
+/** The files the next message takes, over the composer: each with whether it is uploaded, and a way to take it off. */
 export function UploadTray({ uploads, onRetry, onRemove }: { uploads: Upload[]; onRetry: (u: Upload) => void; onRemove: (u: Upload) => void }) {
   return (
     <ul className="uploads" aria-label="Files to send">
@@ -158,7 +155,7 @@ export function UploadTray({ uploads, onRetry, onRemove }: { uploads: Upload[]; 
                 Didn't upload. Retry
               </button>
             ) : (
-              <small>{u.sent < u.size ? `Uploading ${Math.floor((100 * u.sent) / u.size)}%` : formatSize(u.size)}</small>
+              <small>{u.done ? formatSize(u.size) : "Uploading"}</small>
             )}
           </span>
           <IconButton icon={Cancel01Icon} label="Remove" size={16} onClick={() => onRemove(u)} />

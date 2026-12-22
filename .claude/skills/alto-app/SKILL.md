@@ -92,7 +92,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
 - A change shows at once, before the server answers: `useStatewire`'s `optimistic` (`apps/docs/src/main.tsx`).
 
 **Where an app runs.** It is a sandboxed frame: no full screen, print, `alert`, `confirm`, `prompt` or reading the
-clipboard, and a request is at most 1 MB. A model call is `alto.LanguageModel`, on the person's own key
+clipboard, and a request is at most 1 MB. `env.alto.blobs` takes that much in one `put`, so an app whose files are at
+most 1 MB sends each in one request, with no parts. A model call is `alto.LanguageModel`, on the person's own key
 (`apps/code/src/language-model.ts`). `alto.openExternal` opens `https` links only. The SDK is `packages/sdk/README.md`.
 
 **Code.** Less is more correct: no option nobody asked for, no dependency the repo doesn't have. Match the comments in

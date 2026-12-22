@@ -506,7 +506,7 @@ function Composer({ place, returned, mentionable, replying, replyName, onCancelR
   const picker = useRef<HTMLInputElement>(null);
   const mention = useMentionPicker(box, text, setText, mentionable);
   // A message waits for its files: one still uploading, or that didn't, is sent or taken off first.
-  const uploading = uploads.some((u) => u.sent < u.size);
+  const uploading = uploads.some((u) => !u.done);
   // Words put back before a draft may be too many: they stay here to be cut.
   const long = [...text].length > LIMITS.chars;
   const ready = !uploading && !long && !wait && (!!text.trim() || uploads.length > 0);
