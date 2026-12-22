@@ -5,6 +5,7 @@
 import { useRef, useState } from "react";
 import { getApp, type AppSummary, type InstalledApp } from "../lib/apps";
 import { openApp, openMakesFile } from "../lib/files";
+import { say } from "../lib/say";
 import { ConfirmDialog } from "./HomeSheets";
 
 type Ask = { title: string; text: string; action: string; decline?: string; run: () => Promise<void>; n: number; cancel?: () => void };
@@ -40,7 +41,8 @@ export function useForkFlow({ onError }: { onError: (e: unknown) => void }) {
           const waits = !made || openMakesFile(made);
           if (!waits) show();
           const original = await getApp(app.id);
-          const files = original ? await ownedFiles(original) : [];
+          // The fork is made; that its files can't be offered now is said, not asked about.
+          const files = original ? await ownedFiles(original).catch((e: unknown) => (say(e instanceof Error ? e.message : String(e), true), [])) : [];
           if (!files.length) return waits ? show() : undefined;
           setAsk({
             ...filesForkConfirm(files.length, fork),

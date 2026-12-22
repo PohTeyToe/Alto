@@ -7,7 +7,7 @@
 // made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork, files-app.ts). The vault is never copied, nor who the file is shared with.
 import { appWithBundleId, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "./backend";
-import { driveChange } from "./cloud";
+import { driveChange, filesUnread } from "./cloud";
 import { appBytes } from "./hosted";
 import { notifyLiveFilesChanged } from "./live-files";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
@@ -76,7 +76,9 @@ interface OwnedFile {
 
 /** The files of `app` the person owns that can be forked, by id with their names. */
 export async function ownedFiles(app: InstalledApp): Promise<OwnedFile[]> {
-  const files = await listLiveWorkers(backendApp(app)).catch(() => []);
+  // Only the cloud's can be forked, whatever another host doesn't answer.
+  const { entries: files, missing } = await listLiveWorkers(backendApp(app));
+  if (missing.includes(CLOUD)) throw filesUnread();
   return files.filter((f) => f.role === "owner" && forkableFile(f.id)).map((f) => ({ id: f.id, title: f.title ?? f.name, ...(f.home ? { home: true as const } : {}) }));
 }
 

@@ -7,9 +7,9 @@ import { Icon } from "../components/Icon";
 import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
 import { ago } from "alto-ui/ago";
 import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/apps";
-import { loadOwnFiles, ownFilesElsewhere, ownFolders, startLists, surelyNoFiles, type Own } from "../lib/app-files";
+import { loadOwnFiles, ownFolders, startLists, type Own } from "../lib/app-files";
 import { filesChange } from "../lib/files-app";
-import { useAccount } from "../lib/cloud";
+import { filesUnread, useAccount } from "../lib/cloud";
 import { DEVICE, hostLabel, liveFileForLiveWorker, newOf, newPlace, openHomeFile, openMakesFile } from "../lib/files";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { ConfirmDialog } from "../components/HomeSheets";
@@ -129,20 +129,16 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     let run = 0;
     const load = () => {
       const mine = ++run;
-      // While the cloud can't be read, the files elsewhere still open; the page says what is missing.
-      const listed = loadOwnFiles(app).then(
-        (files) => ({ files, problem: null }),
-        async (e: unknown) => ({ files: await ownFilesElsewhere(app), problem: why(e) }),
-      );
-      void Promise.all([listed, newPlace(app)]).then(
-        ([{ files, problem }, place]) => {
+      void Promise.all([loadOwnFiles(app), newPlace(app)]).then(
+        ([{ own: files, missing }, place]) => {
           if (mine !== run) return;
           setOwn(files);
           // One that is gone (deleted, or renamed: its address changed) is no longer selected.
           setPicked((now) => new Set(files.flatMap((o) => (now.has(o.entry.address) ? [o.entry.address] : []))));
           void ownFolders().then((list) => mine === run && setFolders(list), () => {});
           setWhere(place);
-          setListError(problem);
+          // The files on the hosts that answered still open; the page says what is missing.
+          setListError(missing.length ? filesUnread(missing).message : null);
         },
         (e) => mine === run && setListError(why(e)),
       );
@@ -181,14 +177,9 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   // Only for the first list this page gets: deleting the last file here leaves the page as it is.
   useEffect(() => {
     if (!active || onPick || !app || !own || busy || autoOpened.current) return;
-    if (own.length || !openMakesFile(app) || (where !== CLOUD && where !== DEVICE)) return void (autoOpened.current = true);
-    let stale = false;
-    void surelyNoFiles(app).then((none) => {
-      if (stale) return;
-      autoOpened.current = true;
-      if (none) run(() => newOf(app));
-    });
-    return () => void (stale = true);
+    autoOpened.current = true;
+    // `listError`: a host didn't answer, and may have some.
+    if (!own.length && !listError && openMakesFile(app) && (where === CLOUD || where === DEVICE)) run(() => newOf(app));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, onPick, app, own, busy]);
 
@@ -392,7 +383,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
             )}
             {listError && (
               <div className="start-error text-ui [&_p]:my-2 [&_p]:mx-0" role="alert">
-                <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`}>Couldn't list the files: {listError}</p>
+                <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`}>{own?.length ? "Some files aren't here: " : "Couldn't list the files: "}
+                  {listError}</p>
                 <button type="button" className={ghostButton} onClick={() => setRelist((n) => n + 1)}>
                   Try again
                 </button>

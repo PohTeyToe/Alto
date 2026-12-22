@@ -4,7 +4,7 @@ import { composing, radioKeys } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import type { InstalledApp } from "../lib/apps";
-import type { CloudFolder } from "../lib/cloud";
+import { filesUnread, type CloudFolder } from "../lib/cloud";
 import { isServerHost, type LiveWorkerEntry } from "../lib/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { hostInSentence, hostLabel } from "../lib/files";
@@ -121,8 +121,9 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     let live = true;
     setFiles(null);
     void pickable(app, kind).then(
-      (list) => {
+      ({ entries: list, missing }) => {
         if (!live) return;
+        if (missing.length && mode === "open") setError(filesUnread(missing).message);
         setFiles(list);
         // Names as each file gives them, best effort; the list shows meanwhile.
         void pickTitles(app, list.map((f) => f.id), (id, title) => live && setTitles((t) => ({ ...t, [id]: title }))).catch(() => {});

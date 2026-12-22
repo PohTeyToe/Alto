@@ -9,6 +9,7 @@ import {
   CloudError,
   createLiveText,
   driveChange,
+  filesUnread,
   loadAccount,
   resolvePath,
 } from "./cloud";
@@ -307,7 +308,9 @@ async function cloudRequest(
     case "alto:files-recent": {
       // alto.files.list() and recent(): this app's own files the person can reach, what they are and where, never their
       // data, never another app's (src/lib/app-files.ts).
-      const own = await loadOwnFiles(current);
+      const { own, missing } = await loadOwnFiles(current);
+      // One of the person's own hosts may be off for long: its files are left out. Without the cloud's it is no list.
+      if (missing.includes(CLOUD)) throw filesUnread();
       if (msg.type === "alto:files-list") return { files: listOwn(own, typeof msg.folder === "string" ? msg.folder : undefined) };
       return { files: recentOwn(own, msg.limit) };
     }

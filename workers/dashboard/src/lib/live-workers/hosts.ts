@@ -181,33 +181,52 @@ async function withLinks(entries: LiveWorkerEntry[], cloud: CloudSide): Promise<
   return Promise.all(entries.map(async (e) => ({ ...e, url: e.url ?? (await cloud.link(e.id)) })));
 }
 
+/** An app's LiveWorkers on the hosts asked, and the hosts that didn't answer ("cloud" among them): what is on those isn't known. */
+export interface LiveWorkerList {
+  entries: LiveWorkerEntry[];
+  missing: string[];
+}
+
+/**
+ * The user's LiveWorkers of an app on the cloud and on `others`. The cloud's own answer instead where it is the one host
+ * and refuses: a Response, or undefined for the caller to ask it (signed out).
+ */
+export async function listOnHosts(app: HostedApp, cloud: CloudSide, others: LiveWorkerHost[], signal?: AbortSignal): Promise<LiveWorkerList | Response | undefined> {
+  // An app that declares no LiveWorkers has none in the cloud (whose LiveWorkers run the bundle's code): its LiveWorkers are
+  // on other hosts only, like an app whose LiveWorkers a host serves itself.
+  const declared = await cloud.declared();
+  const signedIn = declared && (await cloud.signedIn());
+  // Signed out with no other host: the cloud's own answer (signed-out).
+  if (declared && !signedIn && others.length === 0) return undefined;
+  // A host that doesn't answer lists nothing, and is named in `missing`; its LiveWorkers are back when it does.
+  const missing: string[] = [];
+  const theirs = Promise.all(others.map((h) => h.list(app).catch((): LiveWorkerEntry[] => (missing.push(h.id), []))));
+  let remote: LiveWorkerEntry[] = [];
+  if (signedIn) {
+    // The cloud is one host among the others here: when it fails, the others' files still list. Its error is the
+    // answer only when there is no other host to list.
+    const res = await cloud.fetch("/actors", { method: "GET", signal }).catch((e: unknown) => {
+      if (others.length === 0) throw e;
+      return undefined;
+    });
+    if (res?.ok) remote = ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
+    else if (res && others.length === 0) return res;
+    else missing.push(CLOUD);
+  }
+  const entries = [...remote, ...(await theirs).flat()];
+  return { entries: await withLinks(entries, cloud), missing };
+}
+
 /**
  * Routes a LiveWorker request: a Response, or undefined when it goes to the
- * cloud as it is (a LiveWorker in the cloud, or any non-LiveWorker path). `others`: the hosts a list asks besides the cloud.
+ * cloud as it is (a LiveWorker in the cloud, or any non-LiveWorker path).
  */
-export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest, cloud: CloudSide, others = liveWorkerHosts()): Promise<Response | undefined> {
+export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest, cloud: CloudSide): Promise<Response | undefined> {
   const pathname = req.path.split("?")[0];
   if (pathname === "/actors" && req.method === "GET") {
-    // An app that declares no LiveWorkers has none in the cloud (whose LiveWorkers run the bundle's code): its LiveWorkers are
-    // on other hosts only, like an app whose LiveWorkers a host serves itself.
-    const declared = await cloud.declared();
-    const signedIn = declared && (await cloud.signedIn());
-    // Signed out with no other host: the cloud's own answer (signed-out).
-    if (declared && !signedIn && others.length === 0) return undefined;
-    // A host that doesn't answer lists nothing; its LiveWorkers are back when it does.
-    const theirs = Promise.all(others.map((h) => h.list(app).catch(() => [])));
-    let remote: LiveWorkerEntry[] = [];
-    if (signedIn) {
-      // The cloud is one host among the others here: when it fails, the others' files still list. Its error is the
-      // answer only when there is no other host to list.
-      const res = await cloud.fetch("/actors", { method: "GET", signal: req.signal }).catch((e: unknown) => {
-        if (others.length === 0) throw e;
-        return undefined;
-      });
-      if (res?.ok) remote = ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
-      else if (res && others.length === 0) return res;
-    }
-    return json({ actors: await withLinks([...remote, ...(await theirs).flat()], cloud) });
+    const listed = await listOnHosts(app, cloud, liveWorkerHosts(), req.signal);
+    // Which hosts are off is the shell's to know, not an app's.
+    return listed && "entries" in listed ? json({ actors: listed.entries }) : listed;
   }
 
   const create = /^\/actors\/([A-Z][A-Za-z0-9_]{0,63})$/.exec(pathname);

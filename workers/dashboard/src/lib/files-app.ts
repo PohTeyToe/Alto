@@ -11,10 +11,10 @@ import { addHomePin, listApps, type AppSummary } from "./apps";
 import { forkPlan } from "./file-fork";
 import { forkFile } from "./fork";
 import { callByDid } from "./backend";
-import { CloudError, driveChange, dropCloudTreeCache } from "./cloud";
+import { CloudError, driveChange, dropCloudTreeCache, filesUnread } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { CLOUD, purgeAt } from "./live-workers/model";
-import { DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, liveFileForLiveWorker, loadFileTree, loadTrash, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
+import { DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
@@ -46,7 +46,9 @@ export async function liveFileToOpen(key: string): Promise<string | undefined> {
 /** alto.files.closeOpenWeb(key): closes a file alto.files.all() listed as open to the web. False when it's gone. */
 export async function closeOpenWebOf(key: string): Promise<boolean> {
   // By the file's app's DID, whether the app is on this device or not: the cloud closes it without a build.
-  const target = openWebTarget((await loadFileTree([])).files, key);
+  const tree = await loadFileTree([]);
+  mustAnswer(tree, key);
+  const target = openWebTarget(tree.files, key);
   if (!target) return false;
   if (target !== "closed") await callByDid(target.did, target.liveWorker, "_openweb", { open: false });
   return true;
@@ -85,7 +87,10 @@ function owned(f: HomeFile, what: string): string {
 export async function filesChange(self: string, msg: Record<string, unknown>, ops: FilesOps, own = false): Promise<Record<string, unknown>> {
   const op = str(msg.op);
   if (op === "trash" || op === "restore" || op === "purge" || op === "empty") {
-    const trash = op === "trash" ? await loadTrash() : (await loadFileTree([])).trash;
+    // What changes Trash reads it afresh.
+    const now = op === "trash" ? undefined : await loadFileTree([]);
+    if (now?.states.has(CLOUD)) throw filesUnread();
+    const trash = now ? now.trash : await loadTrash();
     if (op === "trash") {
       const list: TrashedFile[] = trash
         .filter((t) => t.app.bundleId !== self)
@@ -131,7 +136,9 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     // HomePin). Home keeps its name and where it is, nothing of what is in it. `added`: false when it was there already.
     if (typeof msg.id === "string") {
       const host = str(msg.host) ?? CLOUD;
-      const folder = (await loadFileTree([])).folders.find((d) => d.host === host && d.id === msg.id);
+      const tree = await loadFileTree([]);
+      if (tree.states.has(host)) throw filesUnread([host]);
+      const folder = tree.folders.find((d) => d.host === host && d.id === msg.id);
       if (!folder) throw new CloudError("no-folder", "That folder is gone.");
       return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name }) };
     }
@@ -148,7 +155,9 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
   }
   // The name the Files app showed is checked against the cloud's names now, not a listing from moments ago.
   if (typeof msg.from === "string") dropCloudTreeCache();
-  const all = (await loadFileTree(hostsOf(msg.key))).files;
+  const tree = await loadFileTree(hostsOf(msg.key));
+  mustAnswer(tree, msg.key);
+  const all = tree.files;
   const f = all.find((x) => x.key === msg.key && (x.app.bundleId === self) === own);
   if (!f) throw gone();
   // The Files app says what it showed: the name it asked about, and when the file was opened (a file on this device).

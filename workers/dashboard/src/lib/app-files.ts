@@ -3,7 +3,8 @@
 // this device, and only what they are: name, folder, host, when it changed and was opened here, whether it is
 // shared, and its address. Never their data, and never a LiveWorker's id or a live file's id: the shell opens one,
 // given its address, after finding that address among this app's files the person can reach. Anything else
-// (another app's file, one they can't reach, an address that names nothing) gets the one answer "no-file". Other
+// (another app's file, one they can't reach, an address that names nothing) gets the one answer "no-file", but while a
+// host that may have it doesn't answer: "unreachable". Other
 // apps' files reach an app only through the shell's Open and New dialogs (src/lib/picker.ts).
 import type { AppSummary, InstalledApp } from "./apps";
 import { backendApp, listLiveWorkers } from "./backend";
@@ -11,7 +12,7 @@ import { filesUnread, ownCloudTree } from "./cloud";
 import type { AppFile } from "../../../../packages/sdk/src/index.ts";
 import { fileUrl, folderNames, homeFiles, hostLabel, type HomeFile, type HostFolder, type HostName } from "./files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
-import { liveWorkerHosts, type LiveWorkerEntry } from "./live-workers/hosts";
+import type { LiveWorkerEntry } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
 import { toBase64Url } from "./swbn/keys";
 
@@ -137,45 +138,30 @@ export async function ownFolders(): Promise<{ id: string; path: string }[]> {
 }
 
 /**
- * Whether the person surely has no file of the app: the cloud and every other host answered, with none. A list alone
- * (loadOwnFiles) is also empty when a host didn't answer.
- */
-export async function surelyNoFiles(app: InstalledApp): Promise<boolean> {
-  const [tree, hosts] = await Promise.all([ownCloudTree(), Promise.all(liveWorkerHosts().map((h) => h.list(backendApp(app)).then((l) => !l.length, () => false)))]);
-  return !tree.unread && !tree.files.some((f) => f.app.did === app.bundleId) && hosts.every(Boolean);
-}
-
-/**
  * The app's files the person can reach now: its LiveWorkers on every host, its files on this device, their names and
- * folders. Throws filesUnread while the cloud can't say those of its own, nor which are drafts.
+ * folders. `missing`: the hosts that didn't answer, whose files aren't among them. The cloud is one while it can't say its
+ * files' names and folders, nor which are drafts.
  */
-export async function loadOwnFiles(app: InstalledApp): Promise<Own[]> {
-  const { own, unread } = await ownNow(app);
-  if (unread) throw filesUnread();
-  return own;
-}
-
-/**
- * The one of the app's own files `is` names, or undefined (another app's, one they can't reach, nothing). While the cloud
- * can't be read, one on this device or another host is still found; anything else may be the cloud's, and throws filesUnread.
- */
-export async function findOwnFile(app: InstalledApp, is: (o: Own) => boolean): Promise<HomeFile | undefined> {
-  const { own, unread } = await ownNow(app);
-  const file = own.find(is)?.file;
-  if (unread && (!file || file.host === CLOUD)) throw filesUnread();
-  return file;
-}
-
-/** The app's files on this device and on hosts other than the cloud: what a start page still shows while loadOwnFiles throws. */
-export const ownFilesElsewhere = async (app: InstalledApp): Promise<Own[]> => (await ownNow(app)).own.filter((o) => o.file.host !== CLOUD);
-
-async function ownNow(app: InstalledApp): Promise<{ own: Own[]; unread: boolean }> {
-  const [liveWorkers, liveFiles, hidden, tree] = await Promise.all([
+export async function loadOwnFiles(app: InstalledApp): Promise<{ own: Own[]; missing: string[] }> {
+  const [listed, liveFiles, hidden, tree] = await Promise.all([
     listLiveWorkers(backendApp(app)),
     liveFilesOf(app.id),
     hiddenLiveWorkers(),
     // Each cloud file's name, folder and address there, and the person's folders.
     ownCloudTree(),
   ]);
-  return { own: await ownFiles(app.bundleId, appHomeFiles(app, liveFiles, liveWorkers, hidden, tree.named), tree.hostFolders, location.origin), unread: tree.unread };
+  const own = await ownFiles(app.bundleId, appHomeFiles(app, liveFiles, listed.entries, hidden, tree.named), tree.hostFolders, location.origin);
+  const missing = [...new Set([...listed.missing, ...(tree.unread ? [CLOUD] : [])])];
+  return { own: own.filter((o) => !missing.includes(o.file.host)), missing };
+}
+
+/**
+ * The one of the app's own files `is` names, or undefined (another app's, one they can't reach, nothing). One that isn't
+ * found while a host didn't answer may be on it: throws filesUnread, which names the host.
+ */
+export async function findOwnFile(app: InstalledApp, is: (o: Own) => boolean): Promise<HomeFile | undefined> {
+  const { own, missing } = await loadOwnFiles(app);
+  const file = own.find(is)?.file;
+  if (!file && missing.length) throw filesUnread(missing);
+  return file;
 }

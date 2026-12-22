@@ -98,10 +98,10 @@ function checkKind(app: InstalledApp, kind: string | undefined) {
   if (kind !== undefined && !classesOf(app).includes(kind)) throw new CloudError("bad-request", `${app.name} has no kind of file named ${kind}.`);
 }
 
-/** This app's LiveWorkers on every host (of `kind` when given), for the picker. */
+/** This app's LiveWorkers on every host (of `kind` when given), for the picker, and the hosts that didn't answer. */
 export const pickable = async (app: InstalledApp, kind?: string) => {
   const all = await listLiveWorkers(backendApp(app));
-  return kind ? all.filter((f) => f.name === kind) : all;
+  return { ...all, entries: kind ? all.entries.filter((f) => f.name === kind) : all.entries };
 };
 
 /**
@@ -133,7 +133,7 @@ export async function newOnHost(app: InstalledApp, host: string, kind?: string, 
   const classes = classesOf(app);
   const cls = kind ?? classes[0];
   if (!cls) throw new CloudError("no-class", `${app.name} has no files on hosts.`);
-  const home = app.home ? marksHome(app, classes, cls, host, await listLiveWorkers(backendApp(app))) : false;
+  const home = app.home ? marksHome(app, classes, cls, host, (await listLiveWorkers(backendApp(app))).entries) : false;
   // New makes a file: never the home file there is, whatever an older list said (home "if-free").
   return (await newLiveWorker(backendApp(app), cls, { host, ...(home && { home: "if-free" as const }), ...(name ? { title: name } : {}), ...(folder ? { folder } : {}) })).id;
 }

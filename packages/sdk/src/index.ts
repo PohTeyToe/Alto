@@ -304,7 +304,7 @@ export interface LiveFile {
  * alto.files.open(address): opens one of this app's own files (an `address` from alto.files.list() or recent())
  * in its own tab, as App info does, once the shell finds it among this app's files the person can reach. Rejects
  * with CloudError "no-file" for any other address: another app's file, one they can't reach, or nothing; and with
- * "unreachable" when it may be a cloud file and Alto can't read those now.
+ * "unreachable" when it may be on a host that doesn't answer now.
  */
 function openFiles(address: string): Promise<void>;
 function openFiles(options?: { multiple?: boolean; kind?: string }): Promise<{ ids: string[]; workspace?: string } | null>;
@@ -1991,7 +1991,8 @@ export const alto = {
      * This app's files the person owns or that are shared with them, on every host the shell is signed in to and this
      * device, by name: what each is and where, never its data. Only this app's own type: other apps' files come only
      * through the shell's Open dialog. `folder`: only those in that folder ("" the top, "Work/Plans" deeper).
-     * Rejects with CloudError "unreachable" while Alto can't read the person's cloud files, rather than leave them out.
+     * Rejects with CloudError "unreachable" while Alto can't read the person's cloud files, rather than leave them out;
+     * files on another host of theirs that doesn't answer are left out.
      */
     async list({ folder }: { folder?: string } = {}): Promise<AppFile[]> {
       return (await ask<{ files: AppFile[] }>("alto:files-list", folder === undefined ? {} : { folder }, 60_000)).files;

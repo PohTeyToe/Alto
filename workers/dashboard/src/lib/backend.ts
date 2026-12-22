@@ -17,8 +17,8 @@ import type { InstalledApp } from "./apps";
 import { CloudError, dropCloudTreeCache, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
-import { isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
-import { createLiveWorker, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type CloudSide } from "./live-workers/hosts";
+import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
+import { createLiveWorker, listOnHosts, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
 import { innerBundle } from "./swbn/integrity";
 import { shellOnlyCall } from "./shell-calls";
@@ -337,7 +337,7 @@ export function warmBackend(app: BackendApp, actors: readonly string[] = []): vo
 
 const LIVE_WORKERS_TTL_MS = 5_000;
 const cachedLiveWorkers = new Map<string, { at: number; entries: LiveWorkerEntry[] }>();
-const pendingLiveWorkers = new Map<string, Promise<LiveWorkerEntry[]>>();
+const pendingLiveWorkers = new Map<string, Promise<LiveWorkerList>>();
 
 /** After the person's own change to one of the app's files: its list is read again, and a list in flight isn't kept. */
 export function dropLiveWorkersCache(did: string) {
@@ -351,31 +351,36 @@ export function dropLiveWorkersCache(did: string) {
 }
 
 /**
- * The user's LiveWorkers of this app on every host, as the app's alto.liveWorkers.list() sees them; [] when none answers.
- * `hosts`: the ones to ask besides the cloud.
+ * The user's LiveWorkers of this app on every host, as the app's alto.liveWorkers.list() sees them. `hosts`: the ones to
+ * ask besides the cloud.
  */
-export async function listLiveWorkers(app: BackendApp, hosts = liveWorkerHosts()): Promise<LiveWorkerEntry[]> {
-  if (!declares(app) && hosts.length === 0) return [];
+export async function listLiveWorkers(app: BackendApp, hosts = liveWorkerHosts()): Promise<LiveWorkerList> {
+  if (!declares(app) && hosts.length === 0) return { entries: [], missing: [] };
   const acct = declares(app) ? await loadAccount() : undefined;
   const userKey = acct?.status === "signed-in" ? acct.user.id : "";
   const cacheKey = `${userKey}\0${hosts.map((h) => h.id).join(",")}\0${app.did}`;
+  const copy = (l: LiveWorkerList) => ({ entries: l.entries.slice(), missing: l.missing.slice() });
   const hit = cachedLiveWorkers.get(cacheKey);
-  if (hit && Date.now() - hit.at < LIVE_WORKERS_TTL_MS) return hit.entries.slice();
+  if (hit && Date.now() - hit.at < LIVE_WORKERS_TTL_MS) return { entries: hit.entries.slice(), missing: [] };
   const inflight = pendingLiveWorkers.get(cacheKey);
-  if (inflight) return (await inflight).slice();
-  let run: Promise<LiveWorkerEntry[]> | undefined;
+  if (inflight) return copy(await inflight);
+  // Whether the person is signed in to the cloud couldn't be read: what is there isn't known either.
+  const signIn = acct?.status === "unavailable" && acct.unreachable ? [CLOUD] : [];
+  let run: Promise<LiveWorkerList> | undefined;
   run = (async () => {
-    const res = await routeLiveWorker(app, { method: "GET", path: "/actors", headers: new Headers() }, cloudSide(app), hosts).catch(() => undefined);
-    if (!res?.ok) return [];
-    const entries = ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
-    // Only a list nothing changed under: a drop while it ran forgot it.
-    if (pendingLiveWorkers.get(cacheKey) === run) cachedLiveWorkers.set(cacheKey, { at: Date.now(), entries });
-    return entries;
+    const listed = await listOnHosts(app, cloudSide(app), hosts).catch(() => undefined);
+    // Signed out, with no other host: nothing is anywhere. Any other refusal is the cloud's, the one host asked then.
+    if (!listed || !("entries" in listed)) return { entries: [], missing: acct?.status === "signed-in" ? [CLOUD] : signIn };
+    const { entries, missing } = listed;
+    const all = [...new Set([...missing, ...signIn])];
+    // Only a whole list, and one nothing changed under: a drop while it ran forgot it.
+    if (!all.length && pendingLiveWorkers.get(cacheKey) === run) cachedLiveWorkers.set(cacheKey, { at: Date.now(), entries });
+    return { entries, missing: all };
   })().finally(() => {
     if (pendingLiveWorkers.get(cacheKey) === run) pendingLiveWorkers.delete(cacheKey);
   });
   pendingLiveWorkers.set(cacheKey, run);
-  return (await run).slice();
+  return copy(await run);
 }
 
 /**

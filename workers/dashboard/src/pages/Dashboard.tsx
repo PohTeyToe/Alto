@@ -41,7 +41,7 @@ import {
   homeFiles,
   hostLabel,
   listAllLiveWorkers,
-  loadAllFiles,
+  findFile,
   newFile,
   findOpen,
   openHomeFile,
@@ -529,8 +529,8 @@ export function Dashboard() {
   }
   /** One of the store's apps everyone gets (lib/public-apps.ts): its copy here, or added as its first open adds it. */
   const appFor = async (entry: { id: string }) => copyOf(homeApps, entry.id) ?? (await storeApp(catalogEntry(entry)!));
-  /** The file a pin stands for, among the person's files as Home has them, or as their hosts list them now. None: it is gone, or it is Welcome before its first open. */
-  const pinnedFile = async (pin: HomePin) => files.find(isPinned(pin)) ?? (await loadAllFiles()).find(isPinned(pin));
+  /** The file a pin stands for, among the person's files as Home has them, or as its host lists it now (findFile: it throws while that host doesn't answer). None: it is gone, or it is Welcome before its first open. */
+  const pinnedFile = async (pin: HomePin) => files.find(isPinned(pin)) ?? (await findFile(pin.id));
   /** Welcome's file, made when it isn't yet: only Welcome is on Home before its file is. Any other pin whose file is gone says so. */
   async function welcomeFile(pin: HomePin): Promise<LiveFile> {
     if (pin.id !== WELCOME_FILE) throw new Error(`${pin.name} is gone. Its menu takes it off Home.`);

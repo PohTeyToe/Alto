@@ -498,8 +498,12 @@ export async function ownCloudTree(): Promise<{
   };
 }
 
-/** What to say when an answer needs the cloud tree and it couldn't be read (ownCloudTree's `unread`). */
-export const filesUnread = () => new CloudError("unreachable", "Alto can't reach your files right now. Try again in a moment.");
+/**
+ * What to say when an answer needs what is on a host that didn't answer: the cloud, unless `missing` (LiveWorkerList) names
+ * others alone.
+ */
+export const filesUnread = (missing: readonly string[] = [CLOUD]) =>
+  new CloudError("unreachable", missing.includes(CLOUD) ? "Alto can't reach your files right now. Try again in a moment." : `Alto can't reach ${missing.join(" or ")} right now. Try again when it's on.`);
 
 /** The file a path names (/<handle>/<folders>/<name>), for someone who may open it. Throws CloudError "not-found". */
 export function resolvePath(path: string): Promise<{ app: string; id: string; role: string; hash?: string }> {
