@@ -3298,6 +3298,23 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * Facets can't set alarms, so schedules run from the supervisor's. The rules (at least once, retries) are
    * workers/cloud/schedules.ts, the same on every host. A LiveWorker in Trash runs nothing: its schedules wait there
+  /** Counts one schedule's run; past the hour's (LIMITS.schedulesPerFileHour, schedulesPerPersonHour), the next wake waits for the next hour (alarm). */
+  async #scheduleRuns() {
+    const meta = this.#meta();
+    if (!meta) return;
+    const hour = Math.floor(Date.now() / 3600_000);
+    const ran = this.#kv.get<{ hour: number; n: number }>("schedules-ran");
+    const n = ran?.hour === hour ? ran.n + 1 : 1;
+    this.#kv.put("schedules-ran", { hour, n });
+    let until = n >= LIMITS.schedulesPerFileHour ? (hour + 1) * 3600_000 : null;
+    if (until === null && n % LIMITS.schedulesTold === 0) {
+      until = await this.ctx.exports.Workspace.getByName(meta.owner).schedulesRan(LIMITS.schedulesTold).catch(() => null);
+    }
+    if (until === null || this.#kv.get<number>("schedules-held") !== undefined) return;
+    this.#kv.put("schedules-held", until);
+    log("schedules-held", { app: meta.app, class: meta.className, ran: n });
+  }
+
    * without a wake until it is restored (#trashCall) or purged.
    */
   async alarm() {
@@ -3313,10 +3330,21 @@ export class AppRunner extends DurableObject<Env> {
     await loggedAlarm("AppRunner", () =>
       this.#schedules.run(
         this.#running() && live()
+    // Over its hour's schedules (or its owner over all their files'): what is due waits for the next hour.
+    const until = this.#kv.get<number>("schedules-held");
+    if (until !== undefined && live()) {
+      if (Date.now() < until) {
+        this.#schedules.forget();
+        await this.ctx.storage.setAlarm(until);
+        return;
+      }
+      this.#kv.delete("schedules-held");
+    }
           ? async (id, data, info) => {
               await this.#withFacet((facet) => facet.__altoScheduled(id, data, info));
             }
           : undefined,
+              await this.#scheduleRuns();
         // Moved to Trash while the batch runs: what is left of it waits for the restore.
         live,
       ),

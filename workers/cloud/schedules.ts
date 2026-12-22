@@ -39,6 +39,8 @@ export const SCHEDULE_LIMITS = {
   retryMaxMs: 5 * 60_000,
   /** Due schedules delivered per wake; the rest go on the next one, at once. */
   batch: 20,
+  /** The least time from one wake to the next, however soon a schedule is due: a handler that schedules itself for now runs again this much later. */
+  wakeGapMs: 1_000,
   /** Characters in a schedule's key. */
   keyChars: 256,
 } as const;
@@ -62,6 +64,8 @@ export class Schedules {
    * on the five a wake used to set (AUI-1091).
    */
   #armed: number | null | undefined;
+  /** When the last wake came. */
+  #wokeAt = 0;
   /** When the schedule being delivered would be tried again were the process to die under its handler. */
   #retryAt = 0;
 
@@ -129,7 +133,8 @@ export class Schedules {
     const rows = this.#rt.exec(`SELECT min(at) AS at FROM schedules WHERE ${pending}`, ...params);
     const own = (rows[0]?.at as number | null | undefined) ?? null;
     const retry = this.#delivering.size ? this.#retryAt : null;
-    const next = own === null ? retry : retry === null ? own : Math.min(own, retry);
+    const due = own === null ? retry : retry === null ? own : Math.min(own, retry);
+    const next = due === null ? null : Math.max(due, this.#wokeAt + SCHEDULE_LIMITS.wakeGapMs);
     if (next === this.#armed) return;
     this.#armed = next;
     try {
@@ -153,6 +158,7 @@ export class Schedules {
   async run(deliver: Deliver | undefined, canRun?: () => boolean): Promise<void> {
     // The wake that called this is spent: none is set now.
     this.#armed = null;
+    this.#wokeAt = this.#now();
     // Nothing can run them now: they wait, with no wake, until a schedule, a cancel or the host (a restore) arms it.
     if (!deliver) return;
     const exec = this.#rt.exec;

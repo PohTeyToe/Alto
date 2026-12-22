@@ -174,6 +174,14 @@ export const LIMITS = {
   subRequests: 50,
   /** Notifications per instance per hour. */
   notifyPerHour: 30,
+  /** Notifications one app sends one person per hour, from all its files together, and how many of them their Inbox keeps. */
+  notifyPerAppHour: 60,
+  noticesPerApp: 30,
+  /** Schedules one file's app runs an hour, and all of one person's files together: past it they wait for the next hour. */
+  schedulesPerFileHour: 1200,
+  schedulesPerPersonHour: 6000,
+  /** A file tells its owner's Workspace of its runs this many at a time: one that runs fewer an hour never calls it. */
+  schedulesTold: 50,
   /** Invites one person sends per hour, across their files: a flood can't push real ones out of an Inbox. */
   invitesPerHour: 30,
   /** Invites one person may have waiting in another's Invited at once: one sender can't fill it. */
@@ -694,6 +702,16 @@ export class Workspace extends DurableObject<Env> {
   sessions(): string[] {
     return [...this.ctx.storage.kv.list<number>({ prefix: "session:" })].sort((a, b) => b[1] - a[1]).map(([k]) => k.slice("session:".length));
   }
+  /** One of this person's files ran `n` schedules: when they may go on, once all its files ran LIMITS.schedulesPerPersonHour this hour. */
+  schedulesRan(n: number): number | null {
+    const kv = this.ctx.storage.kv;
+    const hour = Math.floor(Date.now() / 3600_000);
+    const ran = kv.get<{ hour: number; n: number }>("schedules-ran");
+    const now = (ran?.hour === hour ? ran.n : 0) + n;
+    kv.put("schedules-ran", { hour, n: now });
+    return now > LIMITS.schedulesPerPersonHour ? (hour + 1) * 3600_000 : null;
+  }
+
   forgetSession(id: string) {
     this.ctx.storage.kv.delete(`session:${id}`);
   }
