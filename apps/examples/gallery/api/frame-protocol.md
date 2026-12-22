@@ -119,6 +119,6 @@ Handled by Alto's shell.
 | `alto:embed-size` | `child ↔ shell ↔ parent` (`tell`) | `{ height: number }` (child → shell) / `{ id: string, height: number }` (shell → parent) | Reports an embedded page's content height (clamped `0..100000`) to its parent slot. |
 | `alto:selection` | `parent ↔ shell ↔ child` (`tell`) | `{ selection: Selection \| null }` | Syncs the active text/address selection from an embedding app down to its embedded child frames. |
 | `alto:set-title` | `app ↔ shell` (`ask`) | `{ title: string }` → `{}` | Sets the current tab or file title shown by the shell. |
-| `alto:badge` | `app → shell` (`tell`) | `{ count: number }` | Updates the app's numeric badge count in the shell UI. |
+| `alto:badge` | `app → shell` (`tell`) | `{ count: number }` | Shows a count on this frame's tab (a whole number, 0 or more; `0` clears it; past 99 it reads "99+"). Kept only while the tab is open, so the page sends it again at each load. |
 | `alto:check-update` | `app ↔ shell` (`ask`) | `{}` → `{ status: string, version?: string, build?: number, error?: string }` | Checks for and reports available app updates. |
 | `alto:install` | `app ↔ shell` (`ask`, `[bundle]`) | `{ bundle: ArrayBuffer }` → `{ app: { name: string, did: string } }` | Prompts the user to install a signed `.wbn` bundle (requires `"install"` API) and opens it. |

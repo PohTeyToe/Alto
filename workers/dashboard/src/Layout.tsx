@@ -8,7 +8,7 @@ import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts } from "./components/PwaPrompts";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
-import { closeTab, getTabInfo, getTabs, isAwake, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
+import { closeTab, getTabInfo, getTabs, isAwake, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { Menu, MenuItem, MenuSeparator } from "./components/Menu";
@@ -301,12 +301,28 @@ export function Layout() {
   );
 }
 
+/** A badge in words, for a screen reader, as iOS says an app's. */
+const badgeWords = (count: number) => (count > 99 ? "more than 99 new items" : count === 1 ? "1 new item" : `${count} new items`);
+
+/** The count an app put on its tab (alto.setBadge), as quiet as the tab's dev tag; nothing at 0. */
+function TabBadge({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <>
+      <span className="tab-badge flex-none min-w-4 h-4 py-0 px-1.5 rounded-full bg-accent-soft text-caption leading-[16px] font-book text-accent-ink text-center tabular-nums select-none" aria-hidden>
+        {count > 99 ? "99+" : count}
+      </span>
+      <span className="sr-only">{badgeWords(count)}</span>
+    </>
+  );
+}
+
 type Reorder = ReturnType<typeof useReorder<string>>;
 
 /**
  * A phone's Home and tabs, at the header's start. With no app open it is the link to Home, as on a wide screen. With
  * apps open, a row of tabs would run off the screen, so it is one button for where the person is (Home's mark, or the
- * open app's icon and name) and under it a menu: Home, every open app, the one shown checked, then for that one its
+ * open app's icon and name) and under it a menu: Home, every open app, the one shown checked, each with its badge (the button has their sum), then for that one its
  * file's agents (TabMenu's AgentItems) and Close.
  */
 function PhoneTabs() {
@@ -317,6 +333,7 @@ function PhoneTabs() {
   const agents = useFileAgents(active ? file : null);
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const count = useTabBadge(...tabs);
   if (!tabs.length) {
     return (
       <div className={floatBar}>
@@ -337,10 +354,12 @@ function PhoneTabs() {
     <div className={floatBar}>
       {/* A phone's Home and tabs under one button: Home's mark, or the open app's icon and name, then a chevron for the
          menu of them. A button, where the Home tab is a link. */}
-      <button type="button" className={`${homeTab} tabs-button max-w-[44vw] border-none bg-transparent [font-family:inherit] [font-style:inherit] leading-[inherit] text-ui font-book [&>svg]:flex-none [&>svg]:text-(color:--bar-icon) max-desk:w-auto max-desk:py-0 max-desk:pr-1.5 max-desk:pl-1`} aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
+      <button type="button" className={`${homeTab} tabs-button max-w-[44vw] border-none bg-transparent [font-family:inherit] [font-style:inherit] leading-[inherit] text-ui font-book [&>svg]:flex-none [&>svg]:text-(color:--bar-icon) max-desk:w-auto max-desk:py-0 max-desk:pr-1.5 max-desk:pl-1`} aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps${count ? `, ${badgeWords(count)}` : ""}`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
         {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AltoFace size={20} />}
         {active && <span className={appTabName}>{name}</span>}
         <Icon name="arrow-down-01" size={14} />
+        {/* After the chevron: every open app's together, not the shown one's alone. */}
+        <TabBadge count={count} />
       </button>
       {anchor && (
         // The person's menu, as aiellie.apps' Apps has it (packages/ui/src/kit/kit.css .menu, apps/apps/src/me.tsx):
@@ -378,10 +397,14 @@ function PhoneTabs() {
 /** One open app in a phone's menu of them (PhoneTabs): its icon and name, checked while it is the one shown. */
 function PhoneTab({ id, active, onOpen }: { id: string; active: boolean; onOpen: () => void }) {
   const info = useTabInfo(id);
+  const count = useTabBadge(id);
   const name = info?.name ?? "…";
   return (
     <MenuItem media={<AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />} checked={active} onClick={onOpen}>
-      {name}
+      <span className="flex items-center gap-2">
+        <span className="min-w-0 overflow-hidden text-ellipsis">{name}</span>
+        <TabBadge count={count} />
+      </span>
     </MenuItem>
   );
 }
@@ -458,6 +481,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
   // The newest session with the file open: the mark at the tab's end opens it in Agents.
   const agent = agents?.attached[0];
   const awake = useIsAwake(id);
+  const count = useTabBadge(id);
   const navigate = useNavigate();
   const name = info?.name ?? "…";
   const ref = useRef<HTMLLIElement>(null);
@@ -537,6 +561,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
         <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />
         <span className={appTabName}>{name}</span>
         {info?.dev && <span className="dev-tag flex-none h-4 py-0 px-1.5 rounded-full bg-accent-soft text-caption leading-[16px] font-book text-accent-ink select-none">dev</span>}
+        <TabBadge count={count} />
       </NavLink>
       {agent && (
         // The tab's agent: its mark, at the tab's end, before where Close and the tools show (--agent-w moves them). On

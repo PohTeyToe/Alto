@@ -169,6 +169,11 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   const mentions = (me ? state.mentions[me] : Object.values(state.mentions)[0]) ?? [];
   // The community's name is the file's, set at each open. Only the name: Alto keeps it as what the file is called.
   useEffect(() => void alto.setTitle(state.community.name).catch(() => {}), [state.community.name]);
+  // The unread mentions, on Alto's tab; none once this view goes (removed from the community).
+  useEffect(() => {
+    alto.setBadge(mentions.length);
+    return () => alto.setBadge(0);
+  }, [mentions.length]);
   // Only the owner takes someone off the file (alto.liveWorkers.revoke), so their page does it for each person removed.
   const leaving = Object.entries(state.removed ?? {}).flatMap(([id, r]) => (r.onFile ? [id] : []));
   useEffect(() => {

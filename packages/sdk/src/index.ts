@@ -2187,7 +2187,8 @@ export const alto = {
   },
   /**
    * A count for the shell to show on this app's tile or tab (unread items, say); 0 clears it. A whole number,
-   * 0 or more. Nothing comes back, and a shell may show it or ignore it (Alto itself ignores it).
+   * 0 or more. Nothing comes back, and a shell may show it or ignore it. Alto shows it on the tab, past 99 as "99+".
+   * It keeps the count only while the tab is open: set it again each time the page loads.
    * Outside a shell it does nothing.
    */
   setBadge(count: number): void {

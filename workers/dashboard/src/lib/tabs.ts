@@ -294,9 +294,13 @@ export function frameKept(id: string) {
 /** A tab's lingering frame was removed: its holds never hold a new frame of the tab. */
 export function frameGone(id: string) {
   lingeringHolds.delete(id);
+  // A closed tab's badge goes with its frame. Nothing shows it, so nobody is told (AppHost calls this as it renders).
+  if (!state.ids.includes(id)) badges.delete(id);
 }
 
 function forgetTabRuntime(id: string) {
+  // Asleep, it has no frame left to go (frameGone); awake, its frame lingers and may be its pane again, badge and all.
+  if (!awake.has(id)) badges.delete(id);
   awake.delete(id);
   const holds = awakeHolds.get(id);
   if (holds?.size) lingeringHolds.set(id, holds);
@@ -402,6 +406,38 @@ export interface TabInfo {
   error?: string;
   /** A build made on this machine (`alto push`, the Dev page): its tab says "dev". */
   dev?: boolean;
+}
+
+/**
+ * The count each tab's app asked to show on it (alto.setBadge), only in this window's memory: nothing stores or syncs
+ * it. A tab put to sleep keeps its last one; each launch of its app starts with none (sandbox.ts).
+ */
+const badges = new Map<string, number>();
+const badgeListeners = new Set<() => void>();
+
+/** `count`: a whole number, 0 or more (sandbox.ts checks what the app sent). 0: no badge. */
+export function setTabBadge(id: string, count: number) {
+  if ((badges.get(id) ?? 0) === count) return;
+  if (count) badges.set(id, count);
+  else badges.delete(id);
+  for (const l of badgeListeners) l();
+}
+
+/** Someone else is signed in, or no one: the counts were the person's before. */
+export function clearTabBadges() {
+  badges.clear();
+  for (const l of badgeListeners) l();
+}
+
+function subscribeBadges(fn: () => void) {
+  badgeListeners.add(fn);
+  return () => badgeListeners.delete(fn);
+}
+
+/** The badges of tabs `ids`, added up. */
+export function useTabBadge(...ids: string[]): number {
+  const sum = () => ids.reduce((n, id) => n + (badges.get(id) ?? 0), 0);
+  return useSyncExternalStore(subscribeBadges, sum, sum);
 }
 
 /** Where a tab's next launch lands instead of the app's start page (share links). */

@@ -595,6 +595,8 @@ interface LaunchHandlers {
    * the shell owns it now (undefined from an older sandbox).
    */
   onLocation?: (path: string, step: { push: boolean; state: unknown; owned?: boolean }) => void;
+  /** The count the app wants on its tab (alto.setBadge), a whole number, 0 or more; 0 as each launch or reboot starts. */
+  onBadge?: (count: number) => void;
   /** The app asked for a fresh launch (alto.restart()): a new frame, with the grants as they are now. */
   onRestart?: () => void;
   /** The sandbox verified the app's signature and identity. */
@@ -756,13 +758,16 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
  * at its first paint after DOMContentLoaded (with `paints`, a pane), else once
  * its document has loaded. Returns a cleanup function.
  */
+/** How often an app's badge changes on its tab at most (alto.setBadge). */
+const BADGE_MS = 250;
+
 /** The moves to a gone build's newest going on now (launch's moveOn), by app and build. */
 const movesGoing = new Map<string, Promise<boolean>>();
 
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError: shown, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess, onOpenFile }: LaunchHandlers,
+  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile }: LaunchHandlers,
   { startPath, persist = true, liveFile, embed, early, paints = false, hold, seen: shows = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
@@ -864,6 +869,15 @@ export function launch(
   // While the shell checks the build a boot page says it opened (handleBootLoaded): a reveal waits for it.
   let checking = false;
   let revealWhenChecked = false;
+  // The app's badge: its last count within BADGE_MS goes on, so an app that sets it in a loop redraws nothing more often.
+  let badge = 0;
+  let badgeTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearBadge = () => {
+    clearTimeout(badgeTimer);
+    badgeTimer = undefined;
+    onBadge?.(0);
+  };
+  clearBadge();
   const reveal = () => {
     if (revealed || disposed) return;
     if (checking) {
@@ -907,6 +921,7 @@ export function launch(
   /** The frame goes back to loading (a reboot): hidden again if it showed, and the next page's paint and holds count. */
   const hide = () => {
     checking = revealWhenChecked = false;
+    clearBadge();
     appLoaded = painted = held = false;
     holds.clear();
     clearTimeout(wait);
@@ -1072,6 +1087,7 @@ export function launch(
   /** The boot page opened another build than the shell runs: the frame goes, as for a boot that failed. */
   const refuseBuild = () => {
     checking = false;
+    clearBadge();
     frame.clear("about:blank");
     stopCapPorts();
     for (const close of dataPorts.splice(0)) close();
@@ -1192,6 +1208,15 @@ export function launch(
             state: data.state ?? null,
             owned: typeof data.owned === "boolean" ? data.owned : undefined,
           });
+        break;
+      case "alto:badge":
+        // Only a whole number, 0 or more, and only for this frame's own tab: whatever else it sends is dropped.
+        if (!Number.isSafeInteger(data.count) || (data.count as number) < 0) break;
+        badge = data.count as number;
+        badgeTimer ??= setTimeout(() => {
+          badgeTimer = undefined;
+          onBadge?.(badge);
+        }, BADGE_MS);
         break;
       case "alto:backend": {
         // The backend handle: a port the frame made. Its requests carry the
@@ -1680,6 +1705,7 @@ export function launch(
     offSelection?.();
     embeds?.dispose();
     clearInterval(tapWatch);
+    clearTimeout(badgeTimer);
     stopCapPorts();
     clearTimeout(timer);
     clearTimeout(wait);

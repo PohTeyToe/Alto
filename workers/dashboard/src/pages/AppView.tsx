@@ -24,6 +24,7 @@ import { loadAccount, ownCloudTree, useAccount, type Account } from "../lib/clou
 import { signIn } from "../lib/sign-in";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
+  clearTabBadges,
   closeTab,
   getTabInfo,
   getTabPath,
@@ -33,6 +34,7 @@ import {
   isAwake,
   openTab,
   returnStartPath,
+  setTabBadge,
   setTabInfo,
   setTabPath,
   syncVisibleTabs,
@@ -203,6 +205,16 @@ export function AppHost({ side }: { side?: string }) {
   useLayoutEffect(() => {
     syncVisibleTabs([active, side].filter((id): id is string => Boolean(id)), rawOpenings);
   }, [active, side, rawOpenings]);
+
+  // Another tab of this browser signed out, or someone else in: this page goes on, but the badges were the person's before.
+  const account = useAccount();
+  const user = account.status === "signed-in" ? account.user.id : account.status === "signed-out" ? null : undefined;
+  const lastUser = useRef(user);
+  useEffect(() => {
+    if (user === undefined || user === lastUser.current) return;
+    if (lastUser.current) clearTabBadges();
+    lastUser.current = user;
+  }, [user]);
 
   // Tabs of deleted live files close; sleeping tabs keep their header name, icon and tooltip fresh from IndexedDB.
   useEffect(() => {
@@ -570,6 +582,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
           if (step.owned !== undefined && step.owned !== ownsHistory.current)
             iframe.contentWindow?.postMessage({ type: "alto:own-history", own: ownsHistory.current }, origin);
         },
+        onBadge: (count) => setTabBadge(id, count),
         // The new frame's allow is read as it loads: the grants first, as they are now.
         onRestart: () =>
           void grantsOf(app.bundleId).then((now) => {
