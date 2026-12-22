@@ -46,12 +46,13 @@ export function mayListFiles(did: string | undefined): boolean {
 }
 
 /**
- * alto.files.all(): every file on every host and the hosts' folders, read-only; not the file apps' own (the caller's,
- * `self`, and the other's). `soFar`: what is known within a moment, each host still being asked or out of reach marked.
+ * alto.files.all(): every saved file on every host and the hosts' folders, read-only; not drafts or the file apps' own
+ * (the caller's, `self`, and the other's). `soFar`: what is known within a moment, each host still being asked or out
+ * of reach marked.
  */
 export async function allFiles(self: string, soFar = false): Promise<FileIndex> {
   const [t, apps] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps()]);
-  return fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
+  return fileIndex(t.files.filter((f) => !f.draft && f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
 }
 
 /** alto.files.openInApp(key): the live file to open, for a file alto.files.all() listed. */

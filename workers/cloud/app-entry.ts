@@ -253,10 +253,12 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       }
       instance = { kind: "actor", className: target.className, name: randomId(16), call: "_create", path: "/" };
       // Its Drive entry first, named after its app or what New was told (?name=), in ?folder= (the top when absent or
-      // gone): a Drive that fails then fails the create before any file exists, so no file is ever left unnamed.
+      // gone), or marked as an unsaved draft (?draft): a Drive that fails then fails the create before any file exists,
+      // so no file is ever left unnamed.
       const id = liveWorkerId({ host: "cloud", name: instance.className, key: instance.name });
+      const draft = url.searchParams.has("draft") && !url.searchParams.has("home");
       try {
-        await this.ctx.exports.Drive.getByName(claims.sub).add(app, id, baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT);
+        await this.ctx.exports.Drive.getByName(claims.sub).add(app, id, baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT, draft ? { draft: true } : undefined);
       } catch {
         log("drive-add-failed", { app: claims.aud });
         return fail("drive-unavailable", "Couldn't make the file. Try again.", 503);

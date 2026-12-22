@@ -57,21 +57,24 @@ export interface HomeFile {
   folder?: string;
   /** Its address on its host, /<owner's handle>/<folders>/<name>. */
   path?: string;
+  /** Unsaved draft: exists on its host, not placed in Drive yet. */
+  draft?: true;
   /** When it last changed, when its host says. */
   updated?: number;
 }
 
-/** What a host says of a file besides its entry: its name there, its folder and its address. */
-export type HostName = Pick<HostFile, "title" | "folder" | "path">;
+/** What a host says of a file besides its entry: its name there, its folder, its address, and whether it is a draft. */
+export type HostName = Pick<HostFile, "title" | "folder" | "path" | "draft">;
 
 export const hostLabel = (host: FileHost) => (host === DEVICE ? "This device" : host === CLOUD ? "Alto cloud" : host);
 /** The same inside a sentence: "on this device", "on the Alto cloud". */
 export const hostInSentence = (host: FileHost) => (host === DEVICE ? "this device" : host === CLOUD ? "the Alto cloud" : host);
 
 /** Where a file is stored, in words: its host, and how it is shared. */
-export function fileLocation(f: Pick<HomeFile, "host" | "role" | "liveFile" | "workspace">): string {
+export function fileLocation(f: Pick<HomeFile, "host" | "role" | "liveFile" | "workspace" | "draft">): string {
   if (f.workspace) return `Workspace on ${hostLabel(DEVICE).toLowerCase()} · ${f.workspace.length} files`;
   if (f.liveFile?.live) return `${hostLabel(CLOUD)} · shared by link`;
+  if (f.draft) return `Draft · ${hostLabel(f.host)}`;
   if (f.role && f.role !== "owner") return `${hostLabel(f.host)} · shared with you`;
   return hostLabel(f.host);
 }
@@ -149,7 +152,11 @@ const hostFacts = (e: LiveWorkerEntry): Pick<HomeFile, "size" | "openWeb" | "sto
   ...(typeof e.updated === "number" ? { updated: e.updated } : {}),
 });
 
-const placed = (f: HostName): Pick<HomeFile, "folder" | "path"> => ({ ...(f.folder ? { folder: f.folder } : {}), ...(f.path ? { path: f.path } : {}) });
+const placed = (f: HostName): Pick<HomeFile, "folder" | "path" | "draft"> => ({
+  ...(f.folder ? { folder: f.folder } : {}),
+  ...(f.path ? { path: f.path } : {}),
+  ...(f.draft ? { draft: true as const } : {}),
+});
 
 /** A folder on a host (the cloud's Drive). */
 export interface HostFolder extends CloudFolder {
@@ -405,15 +412,15 @@ export async function purgeFile(t: TrashFile): Promise<void> {
 }
 
 /** This device's live file for a LiveWorker file: the one it has, or a new one. Returns the live file's id to open. */
-export async function liveFileForLiveWorker(app: Pick<InstalledApp, "id" | "bundleId" | "name">, liveWorker: string, from: LiveFile["from"] = "home", title?: string): Promise<string> {
-  return ((await findLiveWorkerLiveFile(app.id, liveWorker)) ?? (await createLiveFile(app, { kind: "cloud", actor: liveWorker, from, ...(title ? { title } : {}) }))).id;
+export async function liveFileForLiveWorker(app: Pick<InstalledApp, "id" | "bundleId" | "name">, liveWorker: string, from: LiveFile["from"] = "home", title?: string, draft?: true): Promise<string> {
+  return ((await findLiveWorkerLiveFile(app.id, liveWorker)) ?? (await createLiveFile(app, { kind: "cloud", actor: liveWorker, from, ...(title ? { title } : {}), ...(draft ? { draft } : {}) }))).id;
 }
 
 /** Opens a Home file: the live file id to navigate to. */
 export async function openHomeFile(f: HomeFile): Promise<string> {
   if (f.liveFile) return f.liveFile.id;
   const app = f.install ? await installRef(f.install) : f.app;
-  return liveFileForLiveWorker(app, f.liveWorker!);
+  return liveFileForLiveWorker(app, f.liveWorker!, "home", f.title !== app.name ? f.title : undefined, f.draft);
 }
 
 /** The class an app's new LiveWorkers are: the first its manifest declares. */
@@ -505,6 +512,23 @@ export async function newFile(app: InstalledApp): Promise<string> {
     return await liveFileForLiveWorker(app, (await newLiveWorker(backendApp(app), cls)).id, "new");
   } catch (e) {
     // No host to make it on (signed out of the cloud, or no cloud here): a file on this device, and the app says why.
+    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app)).id;
+    throw e;
+  }
+}
+
+/**
+ * A new unsaved draft on the default host when the app has LiveWorkers (already a real LiveWorker on the server, not
+ * placed in Drive yet until saved with Ctrl+S), else a file on this device. Returns the live file id.
+ */
+export async function newDraftFile(app: InstalledApp): Promise<string> {
+  const cls = app.remote ? undefined : firstClass(app);
+  if (!cls) return (await newLiveFile(app)).id;
+  try {
+    const made = await newLiveWorker(backendApp(app), cls, { draft: true, title: "Untitled" });
+    dropCloudTreeCache();
+    return await liveFileForLiveWorker(app, made.id, "new", "Untitled", made.draft ? true : undefined);
+  } catch (e) {
     if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app)).id;
     throw e;
   }

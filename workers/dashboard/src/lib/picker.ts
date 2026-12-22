@@ -10,26 +10,28 @@ import { getApp, listApps, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./live-workers/hosts";
 import { backendApp, fileTitle, listLiveWorkers, newLiveWorker } from "./backend";
-import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, type LiveFile } from "./live-files";
+import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "./live-files";
 import { appManifest } from "./hosted";
-import { CloudError, driveChange, loadAccount, ownCloudTree, type CloudFolder } from "./cloud";
+import { CloudError, driveChange, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder } from "./cloud";
 
 export interface PickRequest {
   id: number;
-  /** "open" (the Open dialog, which can switch to New) or "new" (New alone). */
-  mode: "open" | "new";
+  /** "open" (the Open dialog, which can switch to New), "new" (New alone), or "save" (place an existing draft on its host). */
+  mode: "open" | "new" | "save";
   /** The app whose files these are; none in the Files app's New, where the user picks it. */
   app?: InstalledApp;
-  /** Where New starts: a host and a folder there (the Files app's view). */
+  /** Where New or Save starts: a host and a folder there. In "save" mode the host is fixed (no cross-host migration). */
   at?: { host: string; folder: string };
   multiple: boolean;
   /** One of the app's LiveWorker classes: the sheet lists and makes only files of it. */
   kind?: string;
+  /** Save mode: the existing LiveWorker being placed on Drive, its suggested name, and an optional custom heading. */
+  save?: { liveWorker: string; name?: string; heading?: string };
   /**
-   * The ids picked or made, the app they are of (the one the Files app's New picked), the name New gave it or the one
-   * picked file's name as the dialog showed it, and whether New made it.
+   * The ids picked or made (or saved), the app they are of (the one the Files app's New picked), the name New/Save
+   * gave it or the one picked file's name as the dialog showed it, whether New made it, and the folder Save chose.
    */
-  resolve: (ids: string[] | null, app?: InstalledApp, name?: string, made?: boolean) => void;
+  resolve: (ids: string[] | null, app?: InstalledApp, name?: string, made?: boolean, folder?: string) => void;
 }
 
 let current: PickRequest | undefined;
@@ -44,15 +46,21 @@ export function onPicks(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-/** Shows the dialog: the LiveWorker ids the user picked or made, the app they are of and the name, or null when they cancelled. */
+/** Shows the dialog: the LiveWorker ids the user picked, made or saved, the app they are of and the name, or null when they cancelled. */
 function ask(
   app: InstalledApp | undefined,
-  { multiple = false, kind, mode = "open", at }: { multiple?: boolean; kind?: string; mode?: "open" | "new"; at?: { host: string; folder: string } },
-): Promise<{ ids: string[]; app?: InstalledApp; name?: string; made?: true } | null> {
+  {
+    multiple = false,
+    kind,
+    mode = "open",
+    at,
+    save,
+  }: { multiple?: boolean; kind?: string; mode?: "open" | "new" | "save"; at?: { host: string; folder: string }; save?: PickRequest["save"] },
+): Promise<{ ids: string[]; app?: InstalledApp; name?: string; made?: true; folder?: string } | null> {
   return new Promise((resolve) => {
-    const done = (ids: string[] | null, of?: InstalledApp, name?: string, made?: boolean) =>
-      resolve(ids ? { ids, ...(of ? { app: of } : {}), ...(name ? { name } : {}), ...(made ? { made: true as const } : {}) } : null);
-    queue.push({ id: ++seq, mode, ...(app ? { app } : {}), ...(at ? { at } : {}), multiple: multiple && app?.multiple === true, ...(kind ? { kind } : {}), resolve: done });
+    const done = (ids: string[] | null, of?: InstalledApp, name?: string, made?: boolean, folder?: string) =>
+      resolve(ids ? { ids, ...(of ? { app: of } : {}), ...(name ? { name } : {}), ...(made ? { made: true as const } : {}), ...(folder !== undefined ? { folder } : {}) } : null);
+    queue.push({ id: ++seq, mode, ...(app ? { app } : {}), ...(at ? { at } : {}), ...(save ? { save } : {}), multiple: multiple && app?.multiple === true, ...(kind ? { kind } : {}), resolve: done });
     if (!current) next();
   });
 }
@@ -63,9 +71,9 @@ function next() {
 }
 
 /** The picker's answer (FilePicker calls it once), with the app the files are of; `made`: New made the file. */
-export function answerPick(id: number, ids: string[] | null, app?: InstalledApp, name?: string, made?: boolean) {
+export function answerPick(id: number, ids: string[] | null, app?: InstalledApp, name?: string, made?: boolean, folder?: string) {
   if (current?.id !== id) return;
-  current.resolve(ids && ids.length ? ids : null, app, name, made);
+  current.resolve(ids && ids.length ? ids : null, app, name, made, folder);
   next();
 }
 
@@ -131,9 +139,46 @@ export async function newOnHost(app: InstalledApp, host: string, kind?: string, 
 }
 
 /** What the dialog browses: the cloud's folders and each file's name and folder there; signed out, none (and `signedIn` false). */
-export async function pickTree(): Promise<{ folders: CloudFolder[]; named: Map<string, { title?: string; folder?: string }>; signedIn: boolean }> {
+export async function pickTree(): Promise<{ folders: CloudFolder[]; named: Map<string, { title?: string; folder?: string; draft?: true }>; signedIn: boolean }> {
   const { folders, named, signedIn } = await ownCloudTree();
   return { folders, named, signedIn };
+}
+
+/** Saves an existing cloud LiveWorker (e.g. an unsaved draft) into `folder` under `name` on its current host. */
+export async function saveOnHost(app: InstalledApp, liveWorker: string, { name, folder }: { name: string; folder: string }): Promise<{ name: string; folder: string }> {
+  const ref = parseLiveWorkerId(liveWorker);
+  if (!ref || ref.host !== CLOUD) throw new CloudError("unsupported", "Only files in the Alto cloud can be saved to Drive here.");
+  const res = await driveChange({ op: "save", app: app.bundleId, id: liveWorker, name, folder });
+  dropCloudTreeCache();
+  const savedName = res.file?.name ?? name;
+  const savedFolder = res.file?.folder ?? folder;
+  const existing = await findLiveWorkerLiveFile(app.id, liveWorker);
+  if (existing) await updateLiveFile(existing.id, { title: savedName, draft: undefined });
+  return { name: savedName, folder: savedFolder };
+}
+
+/** Whether a cloud LiveWorker is currently an unsaved draft (not yet placed on Drive). */
+export async function isCloudDraft(liveWorker: string): Promise<boolean> {
+  if (parseLiveWorkerId(liveWorker)?.host !== CLOUD) return false;
+  const { named } = await ownCloudTree();
+  return named.get(liveWorker)?.draft === true;
+}
+
+/**
+ * The Save dialog for an existing LiveWorker (Ctrl+S on a draft, or Save before sharing): host stays fixed to where
+ * the LiveWorker already lives (no cross-host migration). Resolves to `{ name, folder }` once saved, or null if cancelled.
+ */
+export async function saveFile(
+  app: InstalledApp,
+  liveWorker: string,
+  { name, heading }: { name?: string; heading?: string } = {},
+): Promise<{ name: string; folder: string } | null> {
+  const host = parseLiveWorkerId(liveWorker)?.host ?? CLOUD;
+  const last = lastPlace(app.bundleId);
+  const at = { host, folder: last?.host === host ? last.folder : "" };
+  const saved = await ask(app, { mode: "save", at, save: { liveWorker, ...(name ? { name } : {}), ...(heading ? { heading } : {}) } });
+  if (!saved) return null;
+  return { name: saved.name ?? name ?? app.name, folder: saved.folder ?? "" };
 }
 
 /** New folder in the dialog: a folder in the cloud in `parent` ("" the top), under a free name ("untitled folder 2"). */

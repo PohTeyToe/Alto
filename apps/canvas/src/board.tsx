@@ -2,11 +2,12 @@
 // is drawn is the board's state with this person's gesture in hand laid over it (a drag, a stroke half drawn); a
 // gesture becomes commands only when it is let go, as one step of undo (ops.ts). The bar, the tools, what is over the
 // selection and the settings are their own files, and get what they need from here.
-import { Add01Icon, CanvasIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
-import { Confirm, Icon, IconButton, Item as Row, Line, Menu, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
+import { Add01Icon, AiSparklesIcon, CanvasIcon, FloppyDiskIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
+import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, ShimmerText, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { MAX_ITEMS, MAX_POINTS, type Item, type Kind, type LineItem, type Patch, type PenItem, type Settings, type Shape, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
+import { generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
 import { ItemView, type Pictures } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
@@ -76,7 +77,7 @@ function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) =
   return useCallback((...args: A) => latest.current(...args), []);
 }
 
-export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, onShare }: {
+export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, draft: isDraft, onSave, onShare }: {
   state: State;
   send: Send;
   canEdit: boolean;
@@ -88,6 +89,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   pictureMax?: number;
   /** How many have the board open by its link, this page among them: said in the bar once there are others. */
   here?: number;
+  /** Whether the board is an unsaved draft (lives on the host, not yet placed on Drive). */
+  draft?: boolean;
+  /** Opens Alto's Save-to-Drive sheet for this board (Ctrl+S). Resolves true if saved. */
+  onSave?: () => Promise<boolean>;
   /** Opens Alto's Share sheet for the board. */
   onShare: () => Promise<unknown>;
 }) {
@@ -704,10 +709,55 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     setTool("select");
   }
   const chooser = useRef<HTMLInputElement>(null);
+  const [genOpen, setGenOpen] = useState(false);
+  const [genPrompt, setGenPrompt] = useState("");
+  const [genBusy, setGenBusy] = useState(false);
+  const [genError, setGenError] = useState<string>();
+  const genAbort = useRef<AbortController | null>(null);
+
+  const save = useEvent(() => {
+    if (!onSave) return;
+    void onSave().then(
+      (ok) => ok && flash("Saved to Drive"),
+      (e: unknown) => flash(errorText(e)),
+    );
+  });
+
+  const runGenerate = useEvent(async () => {
+    if (!canEdit || genBusy) return;
+    const asked = genPrompt.trim();
+    if (!asked) return setGenError("Describe what you want on the board.");
+    const controller = new AbortController();
+    genAbort.current = controller;
+    setGenBusy(true);
+    setGenError(undefined);
+    try {
+      const r = rect();
+      const center = toBoard(r.left + r.width / 2, r.top + r.height / 2);
+      const generated = await generateBoard(asked, { center, baseZ: top(), signal: controller.signal });
+      if (items.length + generated.length > MAX_ITEMS) throw new Error(`A board holds at most ${MAX_ITEMS} items.`);
+      run({ add: generated });
+      setSel([]);
+      fit(boxes(generated));
+      setGenPrompt("");
+      setGenOpen(false);
+    } catch (e) {
+      if ((e as { name?: string })?.name === "AbortError") return;
+      setGenError(errorText(e));
+    } finally {
+      if (genAbort.current === controller) genAbort.current = null;
+      setGenBusy(false);
+    }
+  });
 
   // The keyboard
 
   const onKeyDown = useEvent((e: KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s" && onSave) {
+      e.preventDefault();
+      save();
+      return;
+    }
     if (e.key === " " && !elsewhere(e.target)) {
       e.preventDefault();
       return setSpace(true);
@@ -764,6 +814,22 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   while (step < 14) step *= 2;
   const menu = (
     <>
+      {onSave && (
+        <>
+          <Row icon={FloppyDiskIcon} shortcut="mod+s" onSelect={save}>
+            {isDraft ? "Save to Drive…" : "Save to folder…"}
+          </Row>
+          <Line />
+        </>
+      )}
+      {canEdit && (
+        <>
+          <Row icon={AiSparklesIcon} onSelect={() => (setGenError(undefined), setGenOpen(true))}>
+            Generate board…
+          </Row>
+          <Line />
+        </>
+      )}
       <Row shortcut="mod+a" onSelect={() => setSel(items.filter((i) => !i.lock).map((i) => i.id))} disabled={!items.length}>
         Select all
       </Row>
@@ -866,8 +932,23 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
             </div>
           )}
           <div className="pill">
+            {canEdit && <IconButton icon={AiSparklesIcon} label="Generate board" on={genOpen} onClick={() => (setGenError(undefined), setGenOpen(true))} />}
             <IconButton icon={Settings01Icon} label="Settings" on={panel} onClick={() => setPanel(!panel)} />
           </div>
+          {isDraft && onSave && (
+            narrow ? (
+              <div className="pill">
+                <IconButton icon={FloppyDiskIcon} label="Save to Drive" shortcut="mod+s" onClick={save} />
+              </div>
+            ) : (
+              <Tip label="Save to Drive" shortcut="mod+s">
+                <button type="button" className="pill is-words" onClick={save}>
+                  <Icon name={FloppyDiskIcon} />
+                  <span>Save</span>
+                </button>
+              </Tip>
+            )
+          )}
           {narrow ? (
               <div className="pill">
                 <IconButton icon={Share08Icon} label="Share" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))} />
@@ -918,6 +999,58 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           onClose={() => setPanel(false)}
         />
       )}
+      <Dialog
+        open={genOpen}
+        onOpenChange={(open) => {
+          if (!open) genAbort.current?.abort();
+          setGenOpen(open);
+        }}
+        title="Generate a board"
+        about="Describe what you want on the board. Shapes, notes, and arrows will be added using your AI budget."
+        width={440}
+        foot={
+          <>
+            <button
+              type="button"
+              className="muted-btn"
+              onClick={() => {
+                genAbort.current?.abort();
+                setGenOpen(false);
+              }}
+            >
+              Cancel
+            </button>
+            <button type="button" className="solid-btn" disabled={genBusy || !genPrompt.trim()} onClick={() => void runGenerate()}>
+              {genBusy ? "Generating…" : "Generate"}
+            </button>
+          </>
+        }
+      >
+        <div className="cv-gen">
+          <div className="field">
+            <textarea
+              rows={3}
+              placeholder="Architecture diagram for a web app, or a sprint retro board"
+              value={genPrompt}
+              disabled={genBusy}
+              autoFocus
+              onChange={(e) => (setGenPrompt(e.target.value), genError && setGenError(undefined))}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                  e.preventDefault();
+                  void runGenerate();
+                }
+              }}
+            />
+          </div>
+          {genBusy && (
+            <p className="cv-gen-status" role="status">
+              <ShimmerText>Generating board…</ShimmerText>
+            </p>
+          )}
+          {genError && <Notice tone="problem" title={genError} />}
+        </div>
+      </Dialog>
       <Confirm
         open={clearing}
         onOpenChange={setClearing}

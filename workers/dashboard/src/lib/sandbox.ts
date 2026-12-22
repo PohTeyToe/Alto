@@ -19,7 +19,7 @@ import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, r
 import { ackRemoved, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, moveToHost, newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, ownFolderId, recentOwn } from "./app-files";
-import { createFile, pickFiles } from "./picker";
+import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
 import { allFiles, BROWSE_APP_DID, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
 import { askOwner } from "./owner-prompts";
 import { askDelete } from "./delete-question";
@@ -115,6 +115,7 @@ const API_OF: Record<string, Api> = {
   "alto:files-recent": "files",
   "alto:files-open": "files",
   "alto:files-new": "files",
+  "alto:files-save": "files",
   "alto:files-open-address": "files",
   "alto:files-all": "files",
   "alto:files-open-in": "files",
@@ -210,6 +211,7 @@ async function cloudRequest(
               ...(liveFile.actor ? { actor: liveFile.actor } : {}),
               ...(liveFile.actors ? { actors: liveFile.actors } : {}),
               ...(liveFile.title ? { title: liveFile.title } : {}),
+              ...(liveFile.draft ? { draft: true } : {}),
             },
           }
         : {}),
@@ -259,6 +261,17 @@ async function cloudRequest(
       const actor = await createFile(current, kind ? { kind } : {});
       if (!actor) throw new CloudError("cancelled", "No file was made.");
       return { actor };
+    }
+    case "alto:files-save": {
+      // alto.files.save(): places this frame's cloud file (an unsaved draft, or saving to a new folder/name on the
+      // same host) into Drive via the Save sheet.
+      const actor = liveFile?.actor;
+      if (!actor) throw new CloudError("no-file", "Sign in to save files to your Drive.");
+      const latest = await getLiveFile(liveFile.id);
+      const suggested = typeof msg.name === "string" && msg.name.trim() ? msg.name.trim() : latest?.title && latest.title !== "Untitled" ? latest.title : current.name;
+      const saved = await saveFile(current, actor, { name: suggested });
+      if (!saved) throw new CloudError("cancelled", "Nothing was saved.");
+      return saved;
     }
     case "alto:open-grain": {
       // alto.openLiveFile(id): another of this app's own files, in its tab, as App info opens it.
@@ -388,7 +401,15 @@ async function cloudRequest(
       // Only a file of this app's: the one it runs, or another of its files the person has.
       const own = liveFile?.actor === liveWorker || !!liveFile?.actors?.includes(liveWorker) || (await liveFilesOf(app.id)).some((g) => g.actor === liveWorker);
       if (!own) throw new CloudError("no-file", "That isn't one of this app's files.");
-      window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker } }));
+      let title: string | undefined;
+      if (await isCloudDraft(liveWorker)) {
+        const latest = liveFile ? await getLiveFile(liveFile.id) : undefined;
+        const suggested = latest?.title && latest.title !== "Untitled" ? latest.title : current.name;
+        const saved = await saveFile(current, liveWorker, { name: suggested, heading: "Save before sharing" });
+        if (!saved) return {};
+        title = saved.name;
+      }
+      window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker, ...(title ? { title } : {}) } }));
       return {};
     }
     case "alto:share-file": {

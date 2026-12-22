@@ -10,12 +10,12 @@ import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/app
 import { loadOwnFiles, ownFolders, startLists, type Own } from "../lib/app-files";
 import { filesChange } from "../lib/files-app";
 import { useAccount } from "../lib/cloud";
-import { DEVICE, hostLabel, liveFileForLiveWorker, newFromDialog, openHomeFile } from "../lib/files";
+import { DEVICE, hostLabel, liveFileForLiveWorker, newDraftFile, openHomeFile } from "../lib/files";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
-import { canMakeOnHosts, classesOf, lastPlace, newHosts, pickFiles } from "../lib/picker";
+import { canMakeOnHosts, classesOf, lastPlace, newHosts, pickFiles, saveFile } from "../lib/picker";
 import { eraseAppData, launch, markOpenStart, OPEN_SHARE } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { appManifest } from "../lib/hosted";
@@ -169,12 +169,23 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
 
   // Shown: the home file has focus, else the first file, so Enter opens it.
   const focused = useRef(false);
+  const autoOpened = useRef(false);
   useEffect(() => {
     if (!active || !own || focused.current || busy) return;
     if (pane.current?.contains(document.activeElement) || document.querySelector("dialog[open]")) return;
     focused.current = true;
     (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
   }, [active, own, busy]);
+
+  // First open of a file-based app with no files or drafts yet: skip the empty picker and drop straight into a fresh
+  // unsaved draft (server-backed on the default host when signed in).
+  useEffect(() => {
+    if (!active || onPick || !app || app.startPage || app.remote || !own || own.length > 0 || busy || autoOpened.current) return;
+    if (!classesOf(app).length) return;
+    autoOpened.current = true;
+    run(() => newDraftFile(app));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, onPick, app, own, busy]);
 
   /** This tab becomes the file, where it is: its tab, the side window, the URL. */
   const become = (file: string) => {
@@ -229,7 +240,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     if (o && name && name !== o.entry.name) act(change(o, "rename", { name }));
   };
 
-  const newOne = (a: InstalledApp) => run(() => newFromDialog(a));
+  const newOne = (a: InstalledApp) => run(() => newDraftFile(a));
   const openOne = (a: InstalledApp) =>
     run(async () => {
       const picked = await pickFiles(a, { multiple: a.multiple === true });
@@ -269,7 +280,11 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               <span className="start-page-title max-w-full [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden wrap-anywhere text-[length:15px] leading-[19px] font-book tracking-[-0.01em]">{o.entry.name}</span>
               <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
             </span>
-            {o.file.home && <span className="start-home absolute top-2 left-2 py-px px-1.5 rounded-full bg-background text-[length:11px] text-muted-foreground">Home</span>}
+            {o.file.draft ? (
+              <span className="start-home absolute top-2 left-2 py-px px-1.5 rounded-full bg-background text-[length:11px] text-muted-foreground">Draft</span>
+            ) : (
+              o.file.home && <span className="start-home absolute top-2 left-2 py-px px-1.5 rounded-full bg-background text-[length:11px] text-muted-foreground">Home</span>
+            )}
           </span>
         </button>
         <label className="start-pick absolute top-2 opacity-0 [transition:opacity_150ms_ease-out] [.start-grid[data-picking]_&]:opacity-100 left-2 w-5 h-5 grid place-items-center border border-muted-foreground rounded-full bg-background text-transparent cursor-pointer [&_input]:absolute [&_input]:inset-0 [&_input]:m-0 [&_input]:opacity-0 [&_input]:cursor-pointer [.start-item[data-selected]_&]:border-foreground [.start-item[data-selected]_&]:bg-foreground [.start-item[data-selected]_&]:text-background [&.start-pick]:no-hover:opacity-100" title={selected ? "Deselect" : "Select"}>
@@ -312,7 +327,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           <span className="start-card-name block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-[20px]">{o.entry.name}</span>
         )}
         <span className="start-card-meta block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">
-          {[o.entry.host, o.entry.folder, o.entry.shared && "Shared", o.entry.openedAt !== undefined && ago(o.entry.openedAt)].filter(Boolean).join(" · ")}
+          {[o.file.draft ? "Draft" : o.entry.host, !o.file.draft && o.entry.folder, o.entry.shared && "Shared", o.entry.openedAt !== undefined && ago(o.entry.openedAt)].filter(Boolean).join(" · ")}
         </span>
       </li>
     );
@@ -431,15 +446,28 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                 )}
                 {menu?.file && (
                   <Menu label={menu.file.entry.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
+                    {menu.file.file.draft && menu.file.file.liveWorker && (
+                      <MenuItem
+                        icon="folder-01"
+                        onClick={() => {
+                          const target = menu.file!;
+                          act(saveFile(app, target.file.liveWorker!, { name: target.entry.name !== "Untitled" ? target.entry.name : app.name }));
+                        }}
+                      >
+                        Save to Drive…
+                      </MenuItem>
+                    )}
                     <MenuItem icon="share-03" onClick={() => act(change(menu.file!, "share"))}>
                       Share
                     </MenuItem>
                     <MenuItem icon="pencil-edit-02" onClick={() => setRenaming({ address: menu.file!.entry.address, name: menu.file!.entry.name })}>
                       Rename
                     </MenuItem>
-                    <MenuSub icon="folder-01" label="Move to folder">
-                      {places((folder) => act(change(menu.file!, "move", { folder })), menu.file.entry.folder)}
-                    </MenuSub>
+                    {!menu.file.file.draft && (
+                      <MenuSub icon="folder-01" label="Move to folder">
+                        {places((folder) => act(change(menu.file!, "move", { folder })), menu.file.entry.folder)}
+                      </MenuSub>
+                    )}
                     <MenuSeparator />
                     <MenuItem icon="delete-02" danger onClick={() => setDeleting([menu.file!])}>
                       Delete

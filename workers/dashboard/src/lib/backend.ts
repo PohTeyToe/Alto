@@ -617,13 +617,13 @@ export interface TrashEntry {
   deleted: number;
 }
 
-/** A new LiveWorker of this app on the default host, made by the shell (`home`: its home file there). Throws the host's refusal. */
+/** A new LiveWorker of this app on the default host, made by the shell (`home`: its home file there; `draft`: unsaved draft). Throws the host's refusal. */
 export async function newLiveWorker(
   app: BackendApp,
   name: string,
-  { home = false, host, title, folder }: { home?: boolean | "if-free"; host?: string; title?: string; folder?: string } = {},
+  { home = false, host, title, folder, draft = false }: { home?: boolean | "if-free"; host?: string; title?: string; folder?: string; draft?: boolean } = {},
 ): Promise<LiveWorkerEntry & { host: string }> {
-  const res = await createLiveWorker(app, name, cloudSide(app), { home, host, title, folder });
+  const res = await createLiveWorker(app, name, cloudSide(app), { home, host, title, folder, draft });
   const body = (await res.json().catch(() => null)) as (LiveWorkerEntry & { host: string; error?: string; message?: string }) | null;
   if (!res.ok || !body) throw refusal(res, body);
   dropLiveWorkersCache(app.did);

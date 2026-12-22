@@ -461,3 +461,14 @@
 :root[data-shown] :is(.bar, .cv-tools, .cv-blank) {
   display: none;
 }
+
+.cv-gen {
+  display: grid;
+  gap: 10px;
+}
+.cv-gen-status {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}

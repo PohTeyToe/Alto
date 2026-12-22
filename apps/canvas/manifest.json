@@ -13,7 +13,8 @@
   ],
   "alto": {
     "apis": [
-      "files"
+      "files",
+      "ai"
     ],
     "did": "did:web:appos.assistant-ui.workers.dev:apps:canvas",
     "movesIn": true,

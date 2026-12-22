@@ -34,6 +34,8 @@ export interface LiveWorkerEntry {
   folder?: string;
   /** Its address on its host: /<owner's handle>/<folders>/<name>, URL-encoded. */
   path?: string;
+  /** Unsaved draft: exists on its host, not placed in Drive yet. */
+  draft?: true;
   /** When it last changed (ms), to the minute, when its host keeps that (the Alto cloud does). */
   updated?: number;
 }
@@ -248,7 +250,8 @@ export async function createLiveWorker(
     signal,
     title,
     folder,
-  }: { home?: boolean | "if-free"; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string } = {},
+    draft = false,
+  }: { home?: boolean | "if-free"; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string; draft?: boolean } = {},
 ): Promise<Response> {
   // `host`: one the user picked (the shell's New); else the default.
   const host = hosts.get(on ?? defaultHost);
@@ -267,12 +270,12 @@ export async function createLiveWorker(
     }
     return json({ id, name, role: "owner", host: host.id, ...(home === true && { home: true }), url: await cloud.link(id) }, 201);
   }
-  // ?name=: what the new file is called (the name the user gave in New, else the app's; then " (2)", …), and
-  // ?folder=: where in their files (the cloud's Drive; the top when absent).
+  // ?name=: what the new file is called (the name the user gave in New, else the app's; then " (2)", …),
+  // ?folder=: where in their files (the cloud's Drive; the top when absent), and ?draft=1 for an unsaved draft.
   const label = title ?? app.name;
-  const q = [home === "if-free" ? "home=if-free" : home ? "home" : "", label ? `name=${encodeURIComponent(label)}` : "", folder ? `folder=${encodeURIComponent(folder)}` : ""].filter(Boolean).join("&");
+  const q = [home === "if-free" ? "home=if-free" : home ? "home" : "", draft && !home ? "draft=1" : "", label ? `name=${encodeURIComponent(label)}` : "", folder ? `folder=${encodeURIComponent(folder)}` : ""].filter(Boolean).join("&");
   const res = await cloud.fetch(`/actors/${name}${q ? `?${q}` : ""}`, { method: "POST", headers, signal });
   if (!res.ok) return res;
   const made = (await res.json()) as { id: string; name: string; role: Role; home?: true };
-  return json({ ...made, host: CLOUD, url: await cloud.link(made.id) }, res.status);
+  return json({ ...made, host: CLOUD, ...(draft && !home ? { draft: true as const } : {}), url: await cloud.link(made.id) }, res.status);
 }

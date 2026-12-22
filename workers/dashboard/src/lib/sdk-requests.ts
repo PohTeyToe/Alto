@@ -7,6 +7,7 @@ export const SDK_REQUESTS: ReadonlySet<string> = new Set([
   "alto:open-grain",
   "alto:files-open",
   "alto:files-new",
+  "alto:files-save",
   "alto:move-file",
   "alto:files-list",
   "alto:files-recent",

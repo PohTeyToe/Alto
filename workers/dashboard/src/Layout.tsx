@@ -28,7 +28,10 @@ import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPan
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { toggleTheme } from "./lib/theme";
-import { currentPick, onPicks } from "./lib/picker";
+import { currentPick, isCloudDraft, onPicks, saveFile } from "./lib/picker";
+import { getApp } from "./lib/apps";
+import { getLiveFile } from "./lib/live-files";
+import { isBuiltinId, isStartId, isStoreId } from "./lib/tab-ids";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandon, abandonOpenings, cancelPreload, hover, openWhenReady, preload, unhover } from "./lib/opening";
@@ -123,7 +126,23 @@ export function Layout() {
     };
     window.addEventListener(OPEN_SETTINGS, settings);
     // Home's or the Files app's "Share…" (with the file's title), or an app's alto.share(id); with no liveWorker, a file still on this device.
-    const share = (e: Event) => setShare((e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail);
+    // An unsaved cloud draft must be saved to Drive first before Share opens.
+    const share = (e: Event) => {
+      const detail = (e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail;
+      if (!detail.liveWorker) return setShare(detail);
+      void (async () => {
+        if (await isCloudDraft(detail.liveWorker)) {
+          const app = await getApp(detail.appId);
+          if (!app) return;
+          const suggested = detail.title && detail.title !== "Untitled" ? detail.title : app.name;
+          const saved = await saveFile(app, detail.liveWorker, { name: suggested, heading: "Save before sharing" });
+          if (!saved) return;
+          setShare({ ...detail, title: saved.name });
+          return;
+        }
+        setShare(detail);
+      })();
+    };
     window.addEventListener(OPEN_SHARE, share);
     // An app's alto.agents.show: that session's page in Agents.
     const agent = (e: Event) => navigate(`/agents/${encodeURIComponent((e as CustomEvent<string>).detail)}`);
@@ -166,6 +185,26 @@ export function Layout() {
       document.removeEventListener("keydown", onKey);
       window.removeEventListener(OPEN_QUICK, asked);
     };
+  }, []);
+  // ⌘S or Ctrl+S while focus is in the shell over an open app tab: opens the Save dialog for its cloud file.
+  useEffect(() => {
+    const onSaveKey = (e: KeyboardEvent) => {
+      if ((e.key !== "s" && e.key !== "S") || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
+      if (document.querySelector("dialog:modal")) return;
+      const tab = activeAppId(window.location.pathname);
+      if (!tab || isStartId(tab) || isStoreId(tab) || isBuiltinId(tab)) return;
+      e.preventDefault();
+      void (async () => {
+        const lf = await getLiveFile(tab);
+        if (!lf?.actor) return;
+        const app = await getApp(lf.app);
+        if (!app) return;
+        const suggested = lf.title && lf.title !== "Untitled" ? lf.title : app.name;
+        await saveFile(app, lf.actor, { name: suggested });
+      })();
+    };
+    document.addEventListener("keydown", onSaveKey);
+    return () => document.removeEventListener("keydown", onSaveKey);
   }, []);
   // D: the other theme, light or dark. Not with a modifier, held down, or while typing. Only keys the shell's own page
   // gets: one pressed in an app's frame is the app's.

@@ -506,9 +506,9 @@ export class Drive extends DurableObject<Env> {
   list() {
     return this.#tree.list();
   }
-  /** A file they just made: named after its app (or what its maker asked for), the first free name at the top. */
-  add(app: string, id: string, base: string, folder: string = ROOT): DriveFile {
-    return this.#tree.add(app, id, base, Date.now(), folder);
+  /** A file they just made: named after its app (or what its maker asked for), the first free name at the top, or an unsaved draft. */
+  add(app: string, id: string, base: string, folder: string = ROOT, opts?: { draft?: boolean }): DriveFile {
+    return this.#tree.add(app, id, base, Date.now(), folder, opts);
   }
   /** Files' names and paths (folders' names, then the file's), for someone they're shared with. */
   names(ids: { app: string; id: string }[]): ((DriveFile & { path?: string[] }) | null)[] {
@@ -543,6 +543,8 @@ export class Drive extends DurableObject<Env> {
           return { file: t.rename(op.app, op.id, op.name, { auto: op.auto === true, from: op.from }) };
         case "move":
           return { file: t.move(op.app, op.id, op.folder, op.from) };
+        case "save":
+          return { file: t.save(op.app, op.id, op.name, op.folder, Date.now()) };
         case "mkdir":
           return { folder: t.mkdir(op.name, op.parent, Date.now()) };
         case "folder":
@@ -561,6 +563,7 @@ export class Drive extends DurableObject<Env> {
 export type DriveOp =
   | { op: "rename"; app: string; id: string; name: unknown; auto?: boolean; from?: string }
   | { op: "move"; app: string; id: string; folder: string; from?: string }
+  | { op: "save"; app: string; id: string; name: unknown; folder: string }
   | { op: "mkdir"; name: unknown; parent: string }
   | { op: "folder"; id: string; name?: unknown; parent?: string }
   | { op: "rmdir"; id: string };

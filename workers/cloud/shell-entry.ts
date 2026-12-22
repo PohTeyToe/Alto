@@ -110,10 +110,11 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
   const op = str(body?.op);
   const app = str(body?.app);
   const id = str(body?.id);
-  if ((op === "rename" || op === "move") && app && parseDid(app) && id) {
+  if ((op === "rename" || op === "move" || op === "save") && app && parseDid(app) && id) {
     // `from`: the name the person was shown; the change is refused when the file is called something else now.
     const from = str(body!.from);
     if (op === "rename") return { op, app, id, name: body!.name, ...(body!.auto === true ? { auto: true } : {}), ...(from !== undefined ? { from } : {}) };
+    if (op === "save") return { op, app, id, name: body!.name, folder: str(body!.folder) ?? ROOT };
     return { op, app, id, folder: str(body!.folder) ?? ROOT, ...(from !== undefined ? { from } : {}) };
   }
   if (op === "mkdir") return { op, name: body!.name, parent: str(body!.parent) ?? ROOT };
@@ -838,7 +839,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * The person's file tree (workers/cloud/drive.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
-   * rename, move, mkdir, folder (rename or move one), rmdir.
+   * rename, move, save, mkdir, folder (rename or move one), rmdir.
    */
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);
@@ -850,8 +851,18 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const body = request.method === "POST" ? ((await jsonBody(request)) as Record<string, unknown> | null) : null;
     if (path === "/drive" && request.method === "POST") {
       const op = driveOp(body);
-      if (!op) return fail("bad-request", "Send { op: rename | move | mkdir | folder | rmdir, … }.", 400);
-      if ("app" in op && typeof op.app === "string") op.app = await storageDid(this.ctx.exports, op.app);
+      if (!op) return fail("bad-request", "Send { op: rename | move | save | mkdir | folder | rmdir, … }.", 400);
+      let appDid: Awaited<ReturnType<typeof storageDid>> | undefined;
+      if ("app" in op && typeof op.app === "string") {
+        appDid = await storageDid(this.ctx.exports, op.app);
+        op.app = appDid;
+      }
+      if (op.op === "save" && appDid) {
+        const ref = parseLiveWorkerId(op.id);
+        if (!ref || ref.host !== "cloud") return fail("bad-request", "Only cloud files can be saved to Drive here.", 400);
+        const role = await appStore(this.ctx.exports, appDid).roleOf(ref.name, ref.key, user);
+        if (role !== "owner") return fail("forbidden", "Only the file's owner can save it to Drive.", 403);
+      }
       const r: ReturnType<Drive["change"]> = await drive.change(op);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json(r);
     }
@@ -1216,9 +1227,13 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         }
         return out;
       };
-      const named = new Map<string, { name: string; folder?: string; path?: string }>();
+      const named = new Map<string, { name: string; folder?: string; path?: string; draft?: true }>();
       const pathOf = (h: string | null, segments: string[] | undefined) => (h && segments ? addressPath(h, segments) : undefined);
-      for (const d of mine.files) if (d.trashed === undefined) named.set(`${d.app} ${d.id}`, { name: d.name, folder: d.folder, path: pathOf(handle, pathIn(d)) });
+      for (const d of mine.files) {
+        if (d.trashed !== undefined) continue;
+        if (d.draft) named.set(`${d.app} ${d.id}`, { name: d.name, draft: true });
+        else named.set(`${d.app} ${d.id}`, { name: d.name, folder: d.folder, path: pathOf(handle, pathIn(d)) });
+      }
       const others = [...new Set(files.map((f) => f.owner).filter((o) => o !== user))];
       await Promise.all(
         others.map(async (o) => {
@@ -1241,7 +1256,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           const d = named.get(`${kept} ${f.id}`);
           return {
             ...f,
-            ...(d ? { title: d.name, ...(owner === user && d.folder && d.folder !== ROOT ? { folder: d.folder } : {}), ...(d.path ? { path: d.path } : {}) } : {}),
+            ...(d ? { title: d.name, ...(d.draft ? { draft: true as const } : { ...(owner === user && d.folder && d.folder !== ROOT ? { folder: d.folder } : {}), ...(d.path ? { path: d.path } : {}) }) } : {}),
           };
         }),
       });

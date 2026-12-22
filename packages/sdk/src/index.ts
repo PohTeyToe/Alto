@@ -246,6 +246,8 @@ export interface AppFile {
    * (`"alto": { "startPage": true }`) can show what is in it. Missing for a file on this device.
    */
   actor?: string;
+  /** Unsaved draft: lives on its host, not placed on Drive yet. */
+  draft?: boolean;
 }
 
 /** A folder on a host (alto.files.all()). `parent` is "" at the top. */
@@ -292,6 +294,8 @@ export interface LiveFile {
   /** A workspace (alto.multiple): the LiveWorkers it names, on any hosts. Open each and merge them. */
   actors?: string[];
   title?: string;
+  /** Unsaved draft: lives on its host, not placed in a Drive folder yet. */
+  draft?: boolean;
 }
 
 /**
@@ -2004,6 +2008,19 @@ export const alto = {
       try {
         const { actor } = await ask<{ actor: string }>("alto:files-new", { ...(kind ? { kind } : {}) }, 24 * 3600_000);
         return { id: actor };
+      } catch (e) {
+        if (e instanceof CloudError && e.code === "cancelled") return null;
+        throw e;
+      }
+    },
+    /**
+     * The shell's Save dialog for this frame's current file (e.g., Ctrl+S on an unsaved draft): the user picks a
+     * folder and a name on the file's host, placing it on their Drive. Resolves to `{ name, folder }`, or null when
+     * they cancelled.
+     */
+    async save({ name }: { name?: string } = {}): Promise<{ name: string; folder: string } | null> {
+      try {
+        return await ask<{ name: string; folder: string }>("alto:files-save", { ...(name ? { name } : {}) }, 24 * 3600_000);
       } catch (e) {
         if (e instanceof CloudError && e.code === "cancelled") return null;
         throw e;

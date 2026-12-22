@@ -43,6 +43,8 @@ export interface DriveFile {
   folder: string;
   /** Someone gave it this name (a rename); until then the app may name it (alto.setTitle). */
   named?: true;
+  /** Unsaved draft: exists on this host, but not placed in Drive yet (no folder slot, no path, can't share until saved). */
+  draft?: true;
   /** In Trash since then (ms). */
   trashed?: number;
 }
@@ -99,8 +101,10 @@ export class Tree {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS folders (id TEXT PRIMARY KEY, parent TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL)`);
     sql.exec(
-      `CREATE TABLE IF NOT EXISTS files (app TEXT NOT NULL, id TEXT NOT NULL, folder TEXT NOT NULL, name TEXT NOT NULL, named INTEGER, trashed INTEGER, created INTEGER NOT NULL, PRIMARY KEY (app, id))`,
+      `CREATE TABLE IF NOT EXISTS files (app TEXT NOT NULL, id TEXT NOT NULL, folder TEXT NOT NULL, name TEXT NOT NULL, named INTEGER, draft INTEGER, trashed INTEGER, created INTEGER NOT NULL, PRIMARY KEY (app, id))`,
     );
+    const cols = new Set(sql.exec(`SELECT name FROM pragma_table_info('files')`).toArray().map((c) => c.name as string));
+    if (!cols.has("draft")) sql.exec(`ALTER TABLE files ADD COLUMN draft INTEGER`);
   }
 
   list(): { folders: Folder[]; files: DriveFile[] } {
@@ -109,7 +113,7 @@ export class Tree {
       .toArray()
       .map((r) => ({ id: r.id as string, name: r.name as string, parent: r.parent as string }));
     const files = this.sql
-      .exec(`SELECT app, id, folder, name, named, trashed FROM files ORDER BY created`)
+      .exec(`SELECT app, id, folder, name, named, draft, trashed FROM files ORDER BY created`)
       .toArray()
       .map((r) => this.#file(r));
     return { folders, files };
@@ -122,12 +126,13 @@ export class Tree {
       name: r.name as string,
       folder: r.folder as string,
       ...(r.named ? { named: true as const } : {}),
+      ...(r.draft ? { draft: true as const } : {}),
       ...(typeof r.trashed === "number" ? { trashed: r.trashed } : {}),
     };
   }
 
   get(app: string, id: string): DriveFile | undefined {
-    const r = this.sql.exec(`SELECT app, id, folder, name, named, trashed FROM files WHERE app = ? AND id = ?`, app, id).toArray()[0];
+    const r = this.sql.exec(`SELECT app, id, folder, name, named, draft, trashed FROM files WHERE app = ? AND id = ?`, app, id).toArray()[0];
     return r && this.#file(r);
   }
 
@@ -136,13 +141,13 @@ export class Tree {
     return r && { id: r.id as string, name: r.name as string, parent: r.parent as string };
   }
 
-  /** The names in a folder, lowercased: its folders and the files in it that aren't in Trash, but `except` (app, id or folder id). */
+  /** The names in a folder, lowercased: its folders and the saved files in it that aren't in Trash, but `except` (app, id or folder id). */
   #taken(folder: string, except?: { app?: string; id: string }): Set<string> {
     const out = new Set<string>();
     for (const r of this.sql.exec(`SELECT id, name FROM folders WHERE parent = ?`, folder).toArray()) {
       if (!(except && !except.app && except.id === r.id)) out.add(key(r.name as string));
     }
-    for (const r of this.sql.exec(`SELECT app, id, name FROM files WHERE folder = ? AND trashed IS NULL`, folder).toArray()) {
+    for (const r of this.sql.exec(`SELECT app, id, name FROM files WHERE folder = ? AND trashed IS NULL AND draft IS NULL`, folder).toArray()) {
       if (!(except?.app && except.app === r.app && except.id === r.id)) out.add(key(r.name as string));
     }
     return out;
@@ -180,13 +185,34 @@ export class Tree {
     return f;
   }
 
-  /** A new file: the first free name from `base` at the top (or in `folder`). The same file again keeps its name. */
-  add(app: string, id: string, base: string, now: number, folder = ROOT): DriveFile {
+  /** A new file: the first free name from `base` at the top (or in `folder`), or an unsaved draft (`draft` true). The same file again keeps its entry. */
+  add(app: string, id: string, base: string, now: number, folder = ROOT, { draft = false }: { draft?: boolean } = {}): DriveFile {
     const had = this.get(app, id);
     if (had) return had;
+    if (draft) {
+      this.sql.exec(`INSERT INTO files (app, id, folder, name, draft, created) VALUES (?, ?, ?, ?, 1, ?)`, app, id, ROOT, baseName(base), now);
+      return this.get(app, id)!;
+    }
     if (folder !== ROOT && !this.#folder(folder)) folder = ROOT;
     const name = freeName(baseName(base), this.#taken(folder));
     this.sql.exec(`INSERT INTO files (app, id, folder, name, created) VALUES (?, ?, ?, ?, ?)`, app, id, folder, name, now);
+    return this.get(app, id)!;
+  }
+
+  /** Places a draft (or an unplaced file) into `folder` under `raw`, clearing its draft mark. Refused on a taken name. */
+  save(app: string, id: string, raw: unknown, folder: string, now: number): DriveFile {
+    const had = this.get(app, id);
+    if (had && had.trashed !== undefined) throw new DriveError("That file is in Trash.", "no-file", 404);
+    this.#needFolder(folder);
+    const wanted = cleanName(raw);
+    if (this.#taken(folder, { app, id }).has(key(wanted))) {
+      throw new DriveError(`There's already "${wanted}" ${folder === ROOT ? "here" : "there"}.`, "name-taken", 409);
+    }
+    if (had) {
+      this.sql.exec(`UPDATE files SET folder = ?, name = ?, named = 1, draft = NULL WHERE app = ? AND id = ?`, folder, wanted, app, id);
+    } else {
+      this.sql.exec(`INSERT INTO files (app, id, folder, name, named, draft, created) VALUES (?, ?, ?, ?, 1, NULL, ?)`, app, id, folder, wanted, now);
+    }
     return this.get(app, id)!;
   }
 
@@ -198,6 +224,10 @@ export class Tree {
     const f = this.#needFile(app, id, from);
     if (auto && f.named) return f;
     const wanted = cleanName(raw);
+    if (f.draft) {
+      this.sql.exec(`UPDATE files SET name = ?, named = ? WHERE app = ? AND id = ?`, wanted, auto ? null : 1, app, id);
+      return this.get(app, id)!;
+    }
     if (wanted === f.name) {
       if (!auto && !f.named) this.sql.exec(`UPDATE files SET named = 1 WHERE app = ? AND id = ?`, app, id);
       return this.get(app, id)!;
@@ -209,9 +239,10 @@ export class Tree {
     return this.get(app, id)!;
   }
 
-  /** Moves a file into a folder (ROOT: the top). Refused when its name is taken there. */
+  /** Moves a file into a folder (ROOT: the top). Refused when its name is taken there, or while it is still a draft. */
   move(app: string, id: string, folder: string, from?: string): DriveFile {
     const f = this.#needFile(app, id, from);
+    if (f.draft) throw new DriveError("Save this draft to your Drive first.", "draft", 409);
     this.#needFolder(folder);
     if (f.folder === folder) return f;
     if (this.#taken(folder).has(key(f.name))) throw new DriveError(`There's already "${f.name}" there.`, "name-taken", 409);
@@ -224,11 +255,15 @@ export class Tree {
     this.sql.exec(`UPDATE files SET trashed = ? WHERE app = ? AND id = ? AND trashed IS NULL`, now, app, id);
   }
 
-  /** Back from Trash: its folder (the top when that's gone) and its name, or the next free one. */
+  /** Back from Trash: its folder (the top when that's gone) and its name, or the next free one. Drafts return as drafts. */
   restore(app: string, id: string): DriveFile | undefined {
     const f = this.get(app, id);
     if (!f) return undefined;
     if (f.trashed === undefined) return f;
+    if (f.draft) {
+      this.sql.exec(`UPDATE files SET trashed = NULL WHERE app = ? AND id = ?`, app, id);
+      return this.get(app, id);
+    }
     const folder = f.folder === ROOT || this.#folder(f.folder) ? f.folder : ROOT;
     const name = freeName(f.name, this.#taken(folder));
     this.sql.exec(`UPDATE files SET trashed = NULL, folder = ?, name = ? WHERE app = ? AND id = ?`, folder, name, app, id);
@@ -274,16 +309,16 @@ export class Tree {
     if (!this.#folder(id)) throw new DriveError("That folder is gone.", "no-folder", 404);
     const inside =
       (this.sql.exec(`SELECT count(*) AS n FROM folders WHERE parent = ?`, id).toArray()[0]!.n as number) +
-      (this.sql.exec(`SELECT count(*) AS n FROM files WHERE folder = ? AND trashed IS NULL`, id).toArray()[0]!.n as number);
+      (this.sql.exec(`SELECT count(*) AS n FROM files WHERE folder = ? AND trashed IS NULL AND draft IS NULL`, id).toArray()[0]!.n as number);
     if (inside) throw new DriveError("Only an empty folder can be deleted. Move what's in it out first.", "not-empty", 409);
     // Files in Trash that were in it go back to the top when restored.
     this.sql.exec(`DELETE FROM folders WHERE id = ?`, id);
   }
 
-  /** A file's path from the top: its folders' names, then its name. Undefined when it isn't here or is in Trash. */
+  /** A file's path from the top: its folders' names, then its name. Undefined when it isn't here, is a draft, or is in Trash. */
   pathOf(app: string, id: string): string[] | undefined {
     const f = this.get(app, id);
-    if (!f || f.trashed !== undefined) return undefined;
+    if (!f || f.trashed !== undefined || f.draft) return undefined;
     const out = [f.name];
     const seen = new Set<string>();
     for (let at = f.folder; at !== ROOT && !seen.has(at); ) {
@@ -320,7 +355,7 @@ export class Tree {
         folder = sub.id as string;
         continue;
       }
-      const here = this.sql.exec(`SELECT app, id, name FROM files WHERE folder = ? AND trashed IS NULL`, folder).toArray();
+      const here = this.sql.exec(`SELECT app, id, name FROM files WHERE folder = ? AND trashed IS NULL AND draft IS NULL`, folder).toArray();
       const find = (name: string) => here.find((x) => key(x.name as string) === key(name));
       const dot = seg.lastIndexOf(".");
       const r = find(seg) ?? (dot > 0 ? find(seg.slice(0, dot)) : undefined);

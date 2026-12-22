@@ -513,7 +513,7 @@ export class AppRunner extends DurableObject<Env> {
         return this.#membersCall(request, meta, call, user, isOwner);
       case "_links":
         // A link is a way in (and GET shows live ones' keys): the shell's Share sheet's alone (shellOnlyCall, above).
-        return this.#linksCall(request, user, isOwner);
+        return this.#linksCall(request, meta, user, isOwner);
       case "_people": {
         if (request.method !== "GET") return fail("method", "GET.", 405);
         // With each one's handle, read fresh each time since handles change (the Share sheet shows it).
@@ -1899,6 +1899,9 @@ export class AppRunner extends DurableObject<Env> {
     // role. Taking a role away is the safe direction, so the owner's app may (its page or its server: liveWorkers.revoke),
     // never a CLI or an agent.
     if (!ownerMayChangeMembers(call)) return fail("shell-only", SHELL_SHARES, 403);
+    if (request.method === "POST" && (await this.#named(meta))?.draft) {
+      return fail("draft", "Save this file to your Drive before sharing it.", 409);
+    }
     // POST { user, role? } grants (an editor by default); DELETE { user } revokes.
     const g = this.#grants();
     let next: Grants;
@@ -1955,7 +1958,7 @@ export class AppRunner extends DurableObject<Env> {
    * in 7 days), POST { rotate: id } replaces one, DELETE { id } revokes one. People who joined by a revoked link
    * keep their role.
    */
-  async #linksCall(request: Request, user: string, isOwner: boolean): Promise<Response> {
+  async #linksCall(request: Request, meta: Meta, user: string, isOwner: boolean): Promise<Response> {
     if (!isOwner) return fail("forbidden", "Only the file's owner makes and sees its links.", 403);
     const links = await this.#links();
     const now = Date.now();
@@ -1987,6 +1990,9 @@ export class AppRunner extends DurableObject<Env> {
       return json({ revoked: id });
     }
     if (request.method !== "POST") return fail("method", "GET, POST or DELETE.", 405);
+    if ((await this.#named(meta))?.draft) {
+      return fail("draft", "Save this file to your Drive before sharing it.", 409);
+    }
     const role = body?.role ?? "editor";
     if (!isGrantRole(role)) return fail("bad-role", 'role is "editor" or "viewer".', 400);
     if (liveLinks(links, now).length >= LIMITS_ACL.liveLinks) return fail("quota", `A file has at most ${LIMITS_ACL.liveLinks} live links; revoke one first.`, 429);

@@ -21,6 +21,7 @@ import {
   pickTree,
   pickable,
   rememberPlace,
+  saveOnHost,
   type PickRequest,
   type Place,
 } from "../lib/picker";
@@ -52,7 +53,7 @@ type Row = { key: string; kind: "host"; host: string } | { key: string; kind: "f
 
 interface Tree {
   folders: CloudFolder[];
-  named: Map<string, { title?: string; folder?: string }>;
+  named: Map<string, { title?: string; folder?: string; draft?: true }>;
   signedIn: boolean;
 }
 
@@ -93,8 +94,8 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   const [chosen, setChosen] = useState<string[]>([]);
   /** null: the list of hosts. */
   const [place, setPlace] = useState<Place | null>(() => startAt(pick, hosts));
-  const [name, setName] = useState(pick.app?.name ?? "");
-  const [renamed, setRenamed] = useState(false);
+  const [name, setName] = useState(pick.save?.name ?? pick.app?.name ?? "");
+  const [renamed, setRenamed] = useState(Boolean(pick.save?.name));
   const [making, setMaking] = useState(false);
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -169,18 +170,20 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
             (folder): Row => ({ key: `folder:${folder.id}`, kind: "folder", folder }),
           ),
           ...(files ?? [])
-            .filter((f) => hostOf(f) === place.host && folderOf(f.id) === place.folder)
+            .filter((f) => hostOf(f) === place.host && folderOf(f.id) === place.folder && (mode === "open" || !tree?.named.get(f.id)?.draft))
             .sort((a, b) => byName(titleOf(a.id), titleOf(b.id)))
             .map((file): Row => ({ key: `file:${file.id}`, kind: "file", file })),
         ];
-  /** The rows the keyboard moves through: in New, this app's files are there to see, not to pick. */
+  /** The rows the keyboard moves through: in New/Save, this app's files are there to see, not to pick. */
   const nav = rows.filter((r) => r.kind !== "file" || mode === "open");
   const loading = tree === null || (mode === "open" && place !== null && files === null);
+  const fixedHost = mode === "save";
 
   const rowEls = () => [...(pane.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
 
   /** Goes to a place (null: the hosts); from the list, the focus follows to `focus` there, else its first row. */
   const go = (next: Place | null, focus = "") => {
+    if (fixedHost && next === null) return;
     focusNext.current = pane.current?.contains(document.activeElement) ? focus : null;
     setMaking(false);
     setError(null);
@@ -190,7 +193,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   const up = () => {
     if (!place) return;
     if (place.folder) go({ host: place.host, folder: folders.find((f) => f.id === place.folder)?.parent ?? "" }, `folder:${place.folder}`);
-    else if (hosts.length > 1) go(null, `host:${place.host}`);
+    else if (!fixedHost && hosts.length > 1) go(null, `host:${place.host}`);
   };
 
   useLayoutEffect(() => {
@@ -208,17 +211,17 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     if (crumbs.current) crumbs.current.scrollLeft = crumbs.current.scrollWidth;
   }, [place, path]);
 
-  // New: the name, selected, as a save sheet starts. Else the dialog itself: the arrow keys go into the list.
+  // New/Save: the name, selected, as a save sheet starts. Else the dialog itself: the arrow keys go into the list.
   useEffect(() => {
     const field = nameField.current;
-    if (mode === "new" && field && !field.disabled) (field.focus(), field.select());
+    if ((mode === "new" || mode === "save") && field && !field.disabled) (field.focus(), field.select());
     else ref.current?.focus();
   }, [mode]);
 
-  const answer = (ids: string[] | null, named?: string, made = false) => {
+  const answer = (ids: string[] | null, named?: string, made = false, folder?: string) => {
     if (answered.current) return;
     answered.current = true;
-    answerPick(pick.id, ids, app, named, made);
+    answerPick(pick.id, ids, app, named, made, folder);
   };
   const remember = (at = place) => {
     if (app && at) rememberPlace(app.bundleId, { host: at.host, folder: keepsFolders(at.host) ? at.folder : "" });
@@ -246,6 +249,22 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       remember(at);
       // The naming rule of where the file was made (Create on server makes it on the server while the device shows).
       answer([id], at.host === CLOUD ? named : undefined, true);
+    } catch (e) {
+      setError(why(e));
+      setBusy(false);
+    }
+  };
+
+  const saveExisting = async (at = place) => {
+    if (!app || !at || !pick.save || busy || committing.current) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const folder = keepsFolders(at.host) ? at.folder : "";
+      const named = name.trim() || app.name;
+      const saved = await saveOnHost(app, pick.save.liveWorker, { name: named, folder });
+      remember(at);
+      answer([pick.save.liveWorker], saved.name, false, saved.folder);
     } catch (e) {
       setError(why(e));
       setBusy(false);
@@ -365,7 +384,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     const title = titleOf(f.id);
     const label = `${title} on ${hostLabel(place!.host)}`;
     const role = roleWords(f.role);
-    if (mode === "new") {
+    if (mode === "new" || mode === "save") {
       return (
         <div className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 [border:none] rounded-md [background:none] text-ui font-normal text-left hover:[outline:none] [&.picker-row]:focus-visible:[outline:none] focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:[outline:none] [&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground dim cursor-default text-muted-foreground [&.picker-row:hover]:[background:none]" aria-disabled="true">
           <Icon name="file-01" />
@@ -394,9 +413,16 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   const appName = app?.name ?? "";
   const empty =
     place === null ? "" : keepsFolders(place.host) ? `No folders or ${appName} files here.` : `No ${appName} files on ${hostInSentence(place.host)} yet.`;
-  const heading = mode === "open" ? `Open in ${appName}` : app && pick.app ? `New ${app.name} file` : "New file";
+  const heading =
+    mode === "save"
+      ? (pick.save?.heading ?? `Save ${appName} file`)
+      : mode === "open"
+        ? `Open in ${appName}`
+        : app && pick.app
+          ? `New ${app.name} file`
+          : "New file";
   const trail: { key: string; label: string; to: Place | null; here: boolean }[] = [
-    ...(hosts.length > 1 ? [{ key: "hosts", label: "Hosts", to: null, here: place === null }] : []),
+    ...(!fixedHost && hosts.length > 1 ? [{ key: "hosts", label: "Hosts", to: null, here: place === null }] : []),
     ...(place ? [{ key: "host", label: hostLabel(place.host), to: { host: place.host, folder: "" }, here: !place.folder }] : []),
     ...(place ? path.map((f) => ({ key: f.id, label: f.name, to: { host: place.host, folder: f.id }, here: f.id === place.folder })) : []),
   ];
@@ -421,11 +447,12 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
         (rowEls()[0] ?? pane.current)?.focus();
       }}
     >
-      {mode === "new" && (
+      {(mode === "new" || mode === "save") && (
         <form
           className="picker-fields grid grid-cols-[max-content_minmax(0,1fr)] [align-items:start] gap-3"
           onSubmit={(e) => {
             e.preventDefault();
+            if (mode === "save") return void saveExisting();
             if (pending) return;
             if (server) createOnServer();
             else void create();
@@ -577,7 +604,11 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
         >
           Cancel
         </button>
-        {mode === "new" ? (
+        {mode === "save" ? (
+          <button type="button" disabled={busy || !app || !place} onClick={() => void saveExisting()}>
+            {busy && !making ? "Saving…" : "Save"}
+          </button>
+        ) : mode === "new" ? (
           <button type="button" disabled={busy || !app || !place || pending} onClick={() => (server ? createOnServer() : void create())}>
             {busy && !making ? "Creating…" : server || pending ? "Create on server" : "Create"}
           </button>
