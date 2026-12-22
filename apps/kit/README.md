@@ -8,4 +8,4 @@
 - **Rules** and **Build**: `.claude/skills/alto-app/design.md` and `SKILL.md`, as agents read them.
 - **Icons**: every free Hugeicons icon, loaded when the page is opened.
 
-See it with `pnpm app:stub kit`. It has no signing key yet, so it can't be published.
+See it with `pnpm app:stub kit`. Mint holds its key; it has no release yet (`pnpm app publish kit --first` is its first).

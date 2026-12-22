@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { STORE_ONLY_DIRS } from "../workers/dashboard/store.ts";
 import { FOR_EVERYONE } from "../workers/dashboard/src/lib/public-apps.ts";
-import { NEW_HOST, newApp, newFeedPath, oldDid } from "../workers/dashboard/app-moves.ts";
+import { NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "../workers/dashboard/app-moves.ts";
 
 const APPS = join(import.meta.dirname, "../apps");
 const OWN_DID = "did:web:appos.assistant-ui.workers.dev:apps:";
@@ -76,8 +76,10 @@ function unpublished(publicDir: string) {
     const manifest = join(APPS, dir, "manifest.json");
     if (!existsSync(manifest)) return [];
     const { name, description, alto: fields } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; description?: string; alto?: { did?: string } };
-    if (fields?.did !== OWN_DID + dir || listed.has(fields.did)) return [];
-    return [{ id: fields.did, name, description, icon: `${dir}/icon.svg`, publisher: "appos.assistant-ui.workers.dev", feed: `${dir}/updates.json`, bundle: `${dir}/${dir}.wbn` }];
+    const onNew = fields?.did === newDid(dir);
+    if (!fields?.did || (!onNew && fields.did !== OWN_DID + dir) || listed.has(fields.did)) return [];
+    const [publisher, feed] = onNew ? [NEW_HOST, newFeedPath(dir).slice("/apps/".length)] : ["appos.assistant-ui.workers.dev", `${dir}/updates.json`];
+    return [{ id: fields.did, dir, name, description, icon: `${dir}/icon.svg`, publisher, feed, bundle: `${dir}/${dir}.wbn` }];
   });
 }
 const UNPUBLISHED = "/apps/unpublished.json";
@@ -88,7 +90,7 @@ function appIcons(publicDir: string): Map<string, string> {
   const names = new Set([
     ...catalog.apps.flatMap((a) => /^([a-z0-9-]+)\/icon\.svg$/.exec(a.icon ?? "")?.[1] ?? []),
     ...readdirSync(join(publicDir, "apps")).filter((name) => existsSync(join(publicDir, "apps", name, "did.json"))),
-    ...unpublished(publicDir).map((a) => a.id.slice(OWN_DID.length)),
+    ...unpublished(publicDir).map((a) => a.dir),
   ]);
   const icons = new Map<string, string>();
   for (const name of names) {
@@ -113,7 +115,7 @@ export function altoAppIcons(): Plugin {
         const path = (req.url ?? "").split("?")[0]!;
         if (path === UNPUBLISHED) {
           res.setHeader("Content-Type", "application/json");
-          return res.end(JSON.stringify({ apps: unpublished(publicDir) }));
+          return res.end(JSON.stringify({ apps: unpublished(publicDir).map(({ dir: _, ...a }) => a) }));
         }
         // A store app's builds are uploaded to production alone, so its feed is relayed from there: the store's apps
         // open here, and fork into Drafts, from the builds production lists. An app made on alto-os.com: its feed.json there.
@@ -146,7 +148,7 @@ export function altoAppIcons(): Plugin {
         copyFileSync(icon, to);
       }
       mkdirSync(join(outDir, "apps"), { recursive: true });
-      writeFileSync(join(outDir, UNPUBLISHED), JSON.stringify({ apps: unpublished(publicDir) }));
+      writeFileSync(join(outDir, UNPUBLISHED), JSON.stringify({ apps: unpublished(publicDir).map(({ dir: _, ...a }) => a) }));
     },
   };
 }
