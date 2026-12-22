@@ -159,7 +159,7 @@ export function Layout() {
       if ((e.key !== "k" && e.key !== "K") || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
       e.preventDefault();
       // Closed as Escape closes it, so focus goes back to where it was.
-      const shown = document.querySelector<HTMLDialogElement>("dialog.quick-open");
+      const shown = document.querySelector<HTMLDialogElement>("dialog.find");
       if (shown) shown.close();
       else if (!document.querySelector("dialog:modal")) setFinding(true);
     };
