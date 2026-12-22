@@ -21,6 +21,8 @@ export function watchUse(): () => { idle: number; waiting?: string } {
   const BEFORE_LOST_MS = 10_000;
   /** Shorter text than this counts as saved only as a whole JSON value: a body may be the same few letters by chance. */
   const CARRIED_MIN = 4;
+  /** The most commands a socket sent that wait for their answer. */
+  const MAX_COMMANDS = 1000;
   /** How long the page has to show what its host just said on a socket. */
   const SHOWN_MS = 100;
   /** An editor may still be reading what was pasted or dropped this long after. */
@@ -251,22 +253,54 @@ export function watchUse(): () => { idle: number; waiting?: string } {
       ws.addEventListener("open", () => void (lost = undefined));
       ws.addEventListener("close", () => sockets.delete(ws));
       // What a socket sent got there once the host says anything after it: one whose network went still takes data. A
-      // Statewire command (@alto-os/sdk/statewire), once the host answers commands, and only if it rejects none.
-      let sent: { command: boolean; arrived: () => void }[] = [];
+      // Statewire command (@alto-os/sdk/statewire) only once the host answers it, by its number, with a result: one
+      // rejected, failed, crashed, or answered by nobody saved nothing.
+      let sent: (() => void)[] = [];
+      const commands = new Map<string, () => void>();
+      const commandsIn = (data: unknown): { protocol?: unknown; seq?: unknown; type?: unknown; params?: unknown }[] | undefined => {
+        if (typeof data !== "string" || !data.includes('"cmd":')) return undefined;
+        try {
+          const { cmd } = JSON.parse(data) as { cmd?: unknown };
+          return Array.isArray(cmd) ? cmd : undefined;
+        } catch {
+          return undefined;
+        }
+      };
+      const numberOf = (c: { protocol?: unknown; seq?: unknown }) => `${String(c.protocol)} ${String(c.seq)}`;
       ws.addEventListener("message", ({ data }) => {
-        const answers = typeof data === "string" && data.includes('"cmd":');
-        const rejects = answers && data.includes('"type":"rejected"');
-        const got = sent.filter((s) => answers || !s.command);
-        sent = sent.filter((s) => !got.includes(s));
-        if (!rejects) for (const { arrived } of got) arrived();
+        const got = sent;
+        sent = [];
+        for (const arrived of got) arrived();
+        for (const c of (commands.size && commandsIn(data)) || []) {
+          if (c.type === undefined || c.type === "applied") continue;
+          if (c.type === "result") commands.get(numberOf(c))?.();
+          commands.delete(numberOf(c));
+        }
         heard();
       });
-      ws.addEventListener("close", () => (sent = []));
+      ws.addEventListener("close", () => {
+        sent = [];
+        commands.clear();
+      });
       const send = ws.send;
       ws.send = function (data) {
         send.call(ws, data);
-        const arrived = ws.readyState === 1 ? carries(data) : undefined;
-        if (arrived) sent.push({ command: typeof data === "string" && data.includes('"cmd":'), arrived });
+        if (ws.readyState !== 1 || !(fields.size || gone.size)) return;
+        const its = commandsIn(data);
+        if (!its) {
+          const arrived = carries(data);
+          if (arrived) sent.push(arrived);
+          return;
+        }
+        for (const c of its) {
+          const arrived = carries(JSON.stringify(c.params));
+          if (arrived) commands.set(numberOf(c), arrived);
+        }
+        // The oldest of those nobody answers go (a cursor's, many a second).
+        for (const oldest of commands.keys()) {
+          if (commands.size <= MAX_COMMANDS) break;
+          commands.delete(oldest);
+        }
       };
       return ws;
     },
