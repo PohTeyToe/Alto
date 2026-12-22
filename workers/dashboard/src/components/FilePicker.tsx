@@ -104,7 +104,11 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
 
   useEffect(() => {
     let live = true;
-    void pickTree().then((t) => live && setTree(t));
+    pickTree().then(
+      (t) => live && setTree(t),
+      // The other hosts can still be picked from.
+      (e) => live && (setTree({ folders: [], named: new Map(), signedIn: false }), setError(why(e))),
+    );
     // The Files app's New: the user picks the app too.
     if (!pick.app) void newableApps().then((l) => live && (setChoices(l), setApp((a) => a ?? l[0])));
     return () => {

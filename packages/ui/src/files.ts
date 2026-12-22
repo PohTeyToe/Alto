@@ -74,6 +74,16 @@ export const isDraft = (f: IndexedFile): boolean => (f as { draft?: true }).draf
 /** Whether the person may move a file: theirs, with a folder there to go to. A draft can go to the top too: moving it saves it. */
 export const canMove = (index: FileIndex, f: IndexedFile): boolean => ownsFile(index, f) && (isDraft(f) || index.folders.some((d) => d.host === f.host));
 
+/**
+ * Whether a drop of a dragged file or folder on `folder` of `host` moves it: not where it is already, nor a folder on
+ * itself. A draft let go where it was dragged from stays a draft; saving it at the top is Move to…'s, which asks.
+ */
+export function dropMoves(index: FileIndex, dragged: { kind: "file" | "folder"; key: string }, host: string, folder: string): boolean {
+  if (dragged.kind === "folder") return dragged.key !== folder && index.folders.find((d) => d.host === host && d.id === dragged.key)?.parent !== folder;
+  const f = index.files.find((x) => x.key === dragged.key);
+  return !f || f.host !== host || folderOf(index, f) !== folder;
+}
+
 /** What a file is, in a list: its app, and whether it is a draft. */
 export const fileKind = (f: IndexedFile): string => (isDraft(f) ? `${f.app.name} draft` : f.app.name);
 

@@ -7,7 +7,7 @@ import { Icon } from "../components/Icon";
 import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
 import { ago } from "alto-ui/ago";
 import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/apps";
-import { loadOwnFiles, ownFolders, startLists, surelyNoFiles, type Own } from "../lib/app-files";
+import { loadOwnFiles, ownFilesElsewhere, ownFolders, startLists, surelyNoFiles, type Own } from "../lib/app-files";
 import { filesChange } from "../lib/files-app";
 import { useAccount } from "../lib/cloud";
 import { DEVICE, hostLabel, liveFileForLiveWorker, newOf, newPlace, openHomeFile } from "../lib/files";
@@ -18,7 +18,7 @@ import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import { classesOf, pickFiles, saveFile } from "../lib/picker";
 import { startsAsDraft } from "../lib/draft-apps";
 import { CLOUD } from "../lib/live-workers/model";
-import { eraseAppData, launch, markOpenStart, OPEN_SHARE } from "../lib/sandbox";
+import { eraseAppData, launch, markOpenStart, openShare } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { appManifest } from "../lib/hosted";
 import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
@@ -130,15 +130,20 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     let run = 0;
     const load = () => {
       const mine = ++run;
-      void Promise.all([loadOwnFiles(app), newPlace(app)]).then(
-        ([{ own: files }, place]) => {
+      // While the cloud can't be read, the files elsewhere still open; the page says what is missing.
+      const listed = loadOwnFiles(app).then(
+        (files) => ({ files, problem: null }),
+        async (e: unknown) => ({ files: await ownFilesElsewhere(app), problem: why(e) }),
+      );
+      void Promise.all([listed, newPlace(app)]).then(
+        ([{ files, problem }, place]) => {
           if (mine !== run) return;
           setOwn(files);
           // One that is gone (deleted, or renamed: its address changed) is no longer selected.
           setPicked((now) => new Set(files.flatMap((o) => (now.has(o.entry.address) ? [o.entry.address] : []))));
           void ownFolders().then((list) => mine === run && setFolders(list), () => {});
           setWhere(place);
-          setListError(null);
+          setListError(problem);
         },
         (e) => mine === run && setListError(why(e)),
       );
@@ -219,7 +224,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
       { op, key: o.file.key, from: o.entry.name, ...more },
       {
         erase: eraseAppData,
-        share: (appId, liveWorker, title) => window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId, liveWorker, title } })),
+        share: openShare,
         open: () => {},
         askFork: async () => false,
         // The page asked already, of every file selected, and says so (deleteGuards).
@@ -386,14 +391,16 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                 {failed}
               </p>
             )}
-            {listError ? (
+            {listError && (
               <div className="start-error text-ui [&_p]:my-2 [&_p]:mx-0" role="alert">
                 <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`}>Couldn't list the files: {listError}</p>
                 <button type="button" className={ghostButton} onClick={() => setRelist((n) => n + 1)}>
                   Try again
                 </button>
               </div>
-            ) : !own ? (
+            )}
+            {!own ? (
+              !listError && (
               // The files' cards, on their way.
               <SkeletonWait label="Loading files" className="start-section mt-6 [&_h2]:m-0 [&_h2]:text-caption [&_h2]:font-book [&_h2]:text-muted-foreground [&>h2]:mb-1.5">
                 {/* The files, as cards side by side: as many as fit, two across on a phone. */}
@@ -407,6 +414,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                   ))}
                 </ul>
               </SkeletonWait>
+              )
             ) : (
               <section className="start-section mt-6 [&_h2]:m-0 [&_h2]:text-caption [&_h2]:font-book [&_h2]:text-muted-foreground [&>h2]:mb-1.5" aria-labelledby={`${id}-all`}>
                 <div className="start-section-head mb-1.5 flex items-center justify-between gap-3 min-h-7">

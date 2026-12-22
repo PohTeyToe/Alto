@@ -9,7 +9,6 @@ import {
   CloudError,
   createLiveText,
   driveChange,
-  filesUnread,
   loadAccount,
   resolvePath,
 } from "./cloud";
@@ -17,7 +16,7 @@ import { signIn } from "./sign-in";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
-import { ackRemoved, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
+import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, ownFolderId, recentOwn } from "./app-files";
 import { startsAsDraft } from "./draft-apps";
@@ -88,6 +87,20 @@ export const OPEN_QUICK = "alto:quick-open";
 export const openQuickOpen = () => void window.dispatchEvent(new Event(OPEN_QUICK));
 /** Asks the shell to show a file's Share sheet: detail { appId, LiveWorker } (Layout listens). */
 export const OPEN_SHARE = "alto:open-share";
+/**
+ * Opens the Share sheet on a cloud file. A draft is saved first, in the Save dialog; nothing more opens when the person
+ * cancels that. Throws while the cloud can't say whether it is one.
+ */
+export async function openShare(appId: string, liveWorker: string, title?: string): Promise<void> {
+  if (await isCloudDraft(liveWorker)) {
+    const app = await getApp(appId);
+    if (!app) return;
+    const saved = await saveFile(app, liveWorker, { name: title && title !== "Untitled" ? title : app.name, heading: "Save before sharing" });
+    if (!saved) return;
+    title = saved.name;
+  }
+  window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId, liveWorker, ...(title ? { title } : {}) } }));
+}
 
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
 const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's click or key press in the app.";
@@ -215,7 +228,7 @@ async function cloudRequest(
               ...(liveFile.title ? { title: liveFile.title } : {}),
               // As its host says now: it may have been saved on another device. Only for the apps that have drafts. While
               // the cloud can't say, it may be one: the app keeps its Save until alto.files.list() answers that it isn't.
-              ...(liveFile.actor && !embed && startsAsDraft(current.bundleId) && (await isCloudDraft(liveFile.actor)) !== false ? { draft: true } : {}),
+              ...(liveFile.actor && !embed && startsAsDraft(current.bundleId) && (await isCloudDraft(liveFile.actor).catch(() => true)) ? { draft: true } : {}),
             },
           }
         : {}),
@@ -294,9 +307,7 @@ async function cloudRequest(
     case "alto:files-open-address": {
       // alto.files.list(), recent() and open(address): this app's own files the person can reach, what they are and
       // where, never their data, never another app's (src/lib/app-files.ts).
-      const { own, unread } = await loadOwnFiles(current);
-      // A draft would pass for a saved file.
-      if (unread && startsAsDraft(current.bundleId)) throw filesUnread();
+      const own = await loadOwnFiles(current);
       if (msg.type === "alto:files-list") return { files: listOwn(own, typeof msg.folder === "string" ? msg.folder : undefined) };
       if (msg.type === "alto:files-recent") return { files: recentOwn(own, msg.limit) };
       const file = ownAt(own, msg.address);
@@ -356,7 +367,7 @@ async function cloudRequest(
       const files = mayListFiles(did);
       if (!files) {
         if (!["rename", "move", "delete", "share"].includes(String(msg.op))) throw new CloudError("forbidden", "Only the Files app changes other apps' files.");
-        const file = ownAt((await loadOwnFiles(current)).own, msg.key);
+        const file = ownAt(await loadOwnFiles(current), msg.key);
         if (!file) throw new CloudError("no-file", "None of this app's files you can reach is at that address.");
         const folder = msg.op === "move" ? await ownFolderId(typeof msg.folder === "string" ? msg.folder : "") : undefined;
         if (msg.op === "move" && folder === undefined) throw new CloudError("no-folder", "You have no folder at that path.");
@@ -365,7 +376,7 @@ async function cloudRequest(
       }
       return filesChange(did, msg, {
         erase: eraseAppData,
-        share: (appId, liveWorker, title) => window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId, liveWorker, title } })),
+        share: openShare,
         open: (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
         askFork: (fork, fileName) => askOwner({ appName: fork.name, icon: fork.icon, appKey: fork.key, publisher: authorLine(fork), fileName, fork: true }),
         askDelete: (file) => askDelete(file, { appName: current.name, icon: current.icon, appKey: current.key, publisher: authorLine(current) }),
@@ -405,15 +416,7 @@ async function cloudRequest(
       // Only a file of this app's: the one it runs, or another of its files the person has.
       const own = liveFile?.actor === liveWorker || !!liveFile?.actors?.includes(liveWorker) || (await liveFilesOf(app.id)).some((g) => g.actor === liveWorker);
       if (!own) throw new CloudError("no-file", "That isn't one of this app's files.");
-      let title: string | undefined;
-      if (await isCloudDraft(liveWorker)) {
-        const latest = liveFile ? await getLiveFile(liveFile.id) : undefined;
-        const suggested = latest?.title && latest.title !== "Untitled" ? latest.title : current.name;
-        const saved = await saveFile(current, liveWorker, { name: suggested, heading: "Save before sharing" });
-        if (!saved) return {};
-        title = saved.name;
-      }
-      window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker, ...(title ? { title } : {}) } }));
+      await openShare(app.id, liveWorker, (await findLiveWorkerLiveFile(app.id, liveWorker))?.title);
       return {};
     }
     case "alto:share-file": {
@@ -1428,7 +1431,7 @@ export function launch(
             if (typeof msg.url !== "string") throw new ConnectionError("bad-request", "add({ url }): the server's https address.");
             // For a file's LiveWorker to use it: the file this frame runs, or the one of this app's files the page names.
             const liveWorker = typeof msg.liveWorker === "string" ? msg.liveWorker : liveFile?.actor;
-            const file = liveWorker ? (await loadOwnFiles(a)).own.find((o) => o.file.liveWorker === liveWorker) : undefined;
+            const file = liveWorker ? (await loadOwnFiles(a)).find((o) => o.file.liveWorker === liveWorker) : undefined;
             if (liveWorker && !file) throw new ConnectionError("no-file", "That isn't one of this app's files you can open.");
             const added = await requestConnection(a, { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) }, file?.file.title || a.name, () => mayAdd(app.id));
             if (added === null) throw new ConnectionError("rate-limited", ADD_PAUSED);

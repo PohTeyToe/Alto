@@ -16,7 +16,7 @@ import { liveWorkerHosts } from "./live-workers/hosts";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, liveFileForLiveWorker, loadFileTree, loadTrash, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
-import { createAnyFile } from "./picker";
+import { createAnyFile, isCloudDraft } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 
@@ -78,8 +78,8 @@ const gone = () => new CloudError("no-file", "That file is gone.");
 /** What the Files app may do to the files it lists (alto.files.*), given the shell's eraser and Share sheet. */
 interface FilesOps {
   erase: Eraser;
-  /** Opens the shell's Share sheet on a cloud file of an app on this device. */
-  share(appId: string, liveWorker: string, title: string): void;
+  /** Opens the shell's Share sheet on a cloud file of an app on this device, a draft once it is saved. */
+  share(appId: string, liveWorker: string, title: string): Promise<void>;
   /** Opens a live file in its app's tab. */
   open(liveFile: string): void;
   /** Alto's own question to the file's owner before a copy of it goes into `fork`, a fork of its app. */
@@ -210,7 +210,9 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     }
     case "share": {
       if (f.host !== CLOUD || !f.liveWorker || f.workspace || f.install) throw new CloudError("unsupported", "Only files in the Alto cloud are shared with people yet.");
-      ops.share(f.app.id, f.liveWorker, f.title);
+      // Throws while the cloud can't say whether it is a draft. What then opens isn't waited for: the person takes their time.
+      await isCloudDraft(f.liveWorker);
+      void ops.share(f.app.id, f.liveWorker, f.title);
       return {};
     }
     case "fork": {

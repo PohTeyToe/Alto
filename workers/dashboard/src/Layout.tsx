@@ -28,7 +28,7 @@ import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPan
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { toggleTheme } from "./lib/theme";
-import { currentPick, isCloudDraft, onPicks, saveFile } from "./lib/picker";
+import { currentPick, onPicks, saveFile } from "./lib/picker";
 import { getApp } from "./lib/apps";
 import { getLiveFile } from "./lib/live-files";
 import { isBuiltinId } from "./lib/tab-ids";
@@ -126,23 +126,7 @@ export function Layout() {
     };
     window.addEventListener(OPEN_SETTINGS, settings);
     // Home's or the Files app's "Share…" (with the file's title), or an app's alto.share(id); with no liveWorker, a file still on this device.
-    // An unsaved cloud draft must be saved to Drive first before Share opens.
-    const share = (e: Event) => {
-      const detail = (e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail;
-      if (!detail.liveWorker) return setShare(detail);
-      void (async () => {
-        if (await isCloudDraft(detail.liveWorker)) {
-          const app = await getApp(detail.appId);
-          if (!app) return;
-          const suggested = detail.title && detail.title !== "Untitled" ? detail.title : app.name;
-          const saved = await saveFile(app, detail.liveWorker, { name: suggested, heading: "Save before sharing" });
-          if (!saved) return;
-          setShare({ ...detail, title: saved.name });
-          return;
-        }
-        setShare(detail);
-      })();
-    };
+    const share = (e: Event) => setShare((e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail);
     window.addEventListener(OPEN_SHARE, share);
     // An app's alto.agents.show: that session's page in Agents.
     const agent = (e: Event) => navigate(`/agents/${encodeURIComponent((e as CustomEvent<string>).detail)}`);
@@ -201,7 +185,8 @@ export function Layout() {
         const app = await getApp(lf.app);
         if (!app) return;
         const suggested = lf.title && lf.title !== "Untitled" ? lf.title : app.name;
-        await saveFile(app, lf.actor, { name: suggested });
+        // While the cloud can't be read nothing is asked; the file itself keeps its changes.
+        await saveFile(app, lf.actor, { name: suggested }).catch(() => {});
       })();
     };
     document.addEventListener("keydown", onSaveKey);

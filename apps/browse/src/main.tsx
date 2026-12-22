@@ -14,7 +14,7 @@ import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, L
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
-import { canMove, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { entriesIn, findEntries, folderId, hostLabel, hostsThat, items, keepingWhile, missingFrom, moveTargets, nearest, placeName, placeOf, samePlace, stateOf, type Entry, type Place, type SortBy } from "./files";
 import { About, BrowseContext, DRAG, dragged, EntryItems, Pane, SortItems, SORTS, touch, useBrowse, type Browse, type Dragged, type View } from "./pane";
 
@@ -615,8 +615,9 @@ function App() {
         e.preventDefault();
         e.stopPropagation();
         if (d.host !== at) return say("A file moves between folders on its own host only.", true);
+        if (!index || !dropMoves(index, d, at, into)) return;
         if (d.kind === "file") void run(() => alto.files.move(d.key, into), "Couldn't move it.");
-        else if (d.key !== into) void run(() => alto.files.folders.move(at, d.key, into), "Couldn't move the folder.");
+        else void run(() => alto.files.folders.move(at, d.key, into), "Couldn't move the folder.");
       },
     }),
   };

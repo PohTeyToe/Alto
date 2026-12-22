@@ -7,7 +7,7 @@
 // apps' files reach an app only through the shell's Open and New dialogs (src/lib/picker.ts).
 import type { AppSummary, InstalledApp } from "./apps";
 import { backendApp, listLiveWorkers } from "./backend";
-import { ownCloudTree } from "./cloud";
+import { filesUnread, ownCloudTree } from "./cloud";
 import type { AppFile } from "../../../../packages/sdk/src/index.ts";
 import { fileUrl, folderNames, homeFiles, hostLabel, type HomeFile, type HostFolder, type HostName } from "./files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
@@ -121,18 +121,20 @@ function appHomeFiles(
 
 /**
  * The cloud folder at `path` ("Work/Plans", "" the top), for an app that moves one of its own files: its id, or
- * undefined when the person has no such folder. Case doesn't count.
+ * undefined when the person has no such folder. Case doesn't count. Throws filesUnread while the cloud can't be read.
  */
 export async function ownFolderId(path: string): Promise<string | undefined> {
   const want = cleanFolder(path);
   if (!want) return "";
-  const { hostFolders } = await ownCloudTree();
+  const { hostFolders, unread } = await ownCloudTree();
+  if (unread) throw filesUnread();
   return hostFolders.find((f) => f.host === CLOUD && folderPath(hostFolders, f.id).toLowerCase() === want)?.id;
 }
 
 /** The person's cloud folders, for a start page's Move to folder: each one's id and its path from the top, by path. */
 export async function ownFolders(): Promise<{ id: string; path: string }[]> {
-  const { hostFolders } = await ownCloudTree();
+  const { hostFolders, unread } = await ownCloudTree();
+  if (unread) throw filesUnread();
   return hostFolders
     .filter((f) => f.host === CLOUD)
     .map((f) => ({ id: f.id, path: folderPath(hostFolders, f.id) }))
@@ -150,9 +152,18 @@ export async function surelyNoFiles(app: InstalledApp): Promise<boolean> {
 
 /**
  * The app's files the person can reach now: its LiveWorkers on every host, its files on this device, their names and
- * folders. `unread`: the cloud couldn't say the last two, nor which are drafts.
+ * folders. Throws filesUnread while the cloud can't say those of its own, nor which are drafts.
  */
-export async function loadOwnFiles(app: InstalledApp): Promise<{ own: Own[]; unread: boolean }> {
+export async function loadOwnFiles(app: InstalledApp): Promise<Own[]> {
+  const { own, unread } = await ownNow(app);
+  if (unread) throw filesUnread();
+  return own;
+}
+
+/** The app's files on this device and on hosts other than the cloud: what a start page still shows while loadOwnFiles throws. */
+export const ownFilesElsewhere = async (app: InstalledApp): Promise<Own[]> => (await ownNow(app)).own.filter((o) => o.file.host !== CLOUD);
+
+async function ownNow(app: InstalledApp): Promise<{ own: Own[]; unread: boolean }> {
   const [liveWorkers, liveFiles, hidden, tree] = await Promise.all([
     listLiveWorkers(backendApp(app)),
     liveFilesOf(app.id),

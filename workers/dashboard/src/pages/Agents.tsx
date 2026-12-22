@@ -779,11 +779,12 @@ function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?:
 
 function OpenFile({ onOpen, onCancel, taken }: { onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }) => void; onCancel: () => void; taken: string[] }) {
   const [files, setFiles] = useState<HostFile[]>();
+  const [unread, setUnread] = useState(false);
   const [pick, setPick] = useState("");
   const [alias, setAlias] = useState("");
   const [role, setRole] = useState<"own" | "viewer">("own");
   useEffect(() => {
-    void ownCloudTree().then((t) => setFiles(t.files));
+    void ownCloudTree().then((t) => (t.unread ? setUnread(true) : setFiles(t.files)));
   }, []);
   const chosen = files?.find((f) => f.id === pick);
   const name = chosen ? (chosen.title ?? chosen.name) : "";
@@ -800,7 +801,7 @@ function OpenFile({ onOpen, onCancel, taken }: { onOpen: (f: { app: string; lw: 
       }}
     >
       <select aria-label="File" value={pick} onChange={(e) => setPick(e.target.value)} required>
-        <option value="">{files ? "Choose a file" : "Loading your files…"}</option>
+        <option value="">{files ? "Choose a file" : unread ? "Can't reach your files right now" : "Loading your files…"}</option>
         {files?.map((f) => (
           <option key={f.id} value={f.id}>
             {(f.title ?? f.name) + (f.app.name ? ` (${f.app.name})` : "")}

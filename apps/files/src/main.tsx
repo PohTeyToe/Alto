@@ -32,7 +32,7 @@ import { ArrowUpDown, Cloud, Ellipsis, FilePlus, Folder, FolderPlus, LayoutGrid,
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { canMove, daysLeft, dropMoves, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { fileMeta, findFiles, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
 
@@ -321,8 +321,9 @@ function dropProps(id: string, host: string, folder: string) {
       e.preventDefault();
       e.stopPropagation();
       const { kind, key } = JSON.parse(raw) as { kind: "file" | "folder"; key: string };
+      if (!index || !dropMoves(index, { kind, key }, host, folder)) return;
       if (kind === "file") void run(() => alto.files.move(key, folder), "Couldn't move it");
-      else if (key !== folder) void run(() => alto.files.folders.move(host, key, folder), "Couldn't move the folder");
+      else void run(() => alto.files.folders.move(host, key, folder), "Couldn't move the folder");
     },
   };
 }
