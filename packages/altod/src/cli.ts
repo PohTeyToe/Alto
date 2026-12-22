@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { lstatSync, mkdirSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -117,7 +117,8 @@ async function main(argv: string[]): Promise<number> {
     `This host has no owner yet. Run: ${altodCommand("init", values.data)}`,
   );
   // Only init makes a host: the commands for its owner leave a machine without one as they found it.
-  if (command !== "init" && !databaseExists(db)) throw noOwner;
+  const hasDatabase = databaseExists(db);
+  if (command !== "init" && !hasDatabase) throw noOwner;
 
   if (deviceCommand) {
     const store = openStore(db, noOwner);
@@ -145,22 +146,27 @@ async function main(argv: string[]): Promise<number> {
       store.close();
     }
   } else if (passwordCommand) {
-    if (command === "init" && !statSync(dataDir, { throwIfNoEntry: false })) mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-    const store = openStore(db, command === "init" ? undefined : noOwner);
+    // Check for an owner before asking for input. Even an empty new database would hide an older host.
+    let store = hasDatabase ? openStore(db, command === "init" ? undefined : noOwner) : undefined;
     try {
-      const existing = store.owner();
+      const existing = store?.owner();
       if (command === "init" && existing) throw alreadyOwned(existing.name, values.data);
       if (command === "passwd" && !existing) throw noOwner;
       const fromStdin = values["password-stdin"] === true;
-      const suppliedName = values.name?.trim();
-      if (command === "init" && fromStdin && !suppliedName)
+      let name = values.name?.trim() ?? "";
+      if (command === "init" && fromStdin && !name)
         throw new Usage("Pass a non-empty --name <your name> when using init --password-stdin.");
       const password = await readPassword(fromStdin);
       const hash = await hashPassword(password);
-      if (command === "init") {
-        const name =
-          suppliedName || (await ask("Your name, as Alto shows this host's account: ")).trim();
+      if (command === "init" && !name) {
+        name = (await ask("Your name, as Alto shows this host's account: ")).trim();
         if (!name) throw new Usage(`Give a name: ${altodCommand("init --name <your name>", values.data)}`);
+      }
+      if (!store) {
+        mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+        store = openStore(storePath(dataDir));
+      }
+      if (command === "init") {
         const created = store.createOwner({
           id: `u_${randomBytes(12).toString("base64url")}`,
           name: name.slice(0, 100),
@@ -177,7 +183,7 @@ async function main(argv: string[]): Promise<number> {
         console.log("altod: the password changed, and every Alto shell and every sign-in on this host's pages was signed out.");
       }
     } finally {
-      store.close();
+      store?.close();
     }
     return 0;
   } else {
