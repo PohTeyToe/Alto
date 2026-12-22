@@ -207,7 +207,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   /**
    * The build the shell runs (x-alto-client-hash) against the file's: a newer one the host keeps moves the file to it.
    * A file never moves to a build older than file.ran, the newest build its data has run. Only the owner's call moves it
-   * (`isOwner`), as in the cloud: a view-only one waits, since the move runs the app's onUpgrade on the file's data.
+   * (`isOwner`): a view-only one waits, since the move runs the app's onUpgrade on the file's data. The cloud also moves
+   * a file, on anyone's call, to a build its trusted feed lists; altod reads no feeds.
    */
   async function gate(file: FileRow, hash: string | null, isOwner: boolean): Promise<Response | undefined> {
     if (!hash) return fail(400, "client-version", "Send x-alto-client-hash: the hash of the build the shell runs.");
