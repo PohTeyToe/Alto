@@ -1291,7 +1291,7 @@ export class SessionCore {
     const f = this.#file(alias);
     if (!f) return textResult(`No file is open as "${alias}" in this session.`, true);
     if (!f.tools.some((t) => t.name === tool)) return textResult(`${f.name} has no tool ${tool}.`, true);
-    if (!visible(f).some((t) => t.name === tool)) return textResult(`${alias}.${tool} is off in this session.`, true);
+    if (!visible(f).some((t) => t.name === tool)) return textResult(f.viewing ? `${alias} is open to view only here, and ${tool} may change it.` : `${alias}.${tool} is off in this session.`, true);
     const started = Date.now();
     let result: unknown;
     let error: string | undefined;
