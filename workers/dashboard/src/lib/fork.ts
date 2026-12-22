@@ -8,6 +8,7 @@
 import { appWithBundleId, getApp, installBundle, type AppSummary, type InstalledApp } from "./apps";
 import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "./backend";
 import { appBytes } from "./hosted";
+import { notifyLiveFilesChanged } from "./live-files";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { innerBundle } from "./swbn/integrity";
 
@@ -101,5 +102,7 @@ export async function forkFiles(fromId: string, files: { id: string }[], intoId:
       last = e;
     }
   }
+  // The fork may be open already, on a start page that lists its files: it lists them again.
+  notifyLiveFilesChanged();
   if (failed) throw new Error(`${failed === files.length ? "No file could be forked" : `${failed} of ${files.length} files couldn't be forked`}: ${last instanceof Error ? last.message : String(last)}`);
 }

@@ -26,7 +26,6 @@ import { openApp } from "../lib/files";
 import { closeTab, getTabInfo, getTabs, openTab, setStartPath, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { PIN, STARTER, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
-import { useForkFlow } from "../components/ForkFlow";
 import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, STARTERS } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
@@ -421,9 +420,6 @@ export function Dashboard() {
     const list = ids.flatMap((id) => appOf(id) ?? []);
     await (list.length ? confirmRemoveApps(list, dropStarters) : dropStarters());
   }
-
-  // Fork: its confirm, the app, then its owner is asked about the original's files they own (components/ForkFlow.tsx).
-  const fork = useForkFlow({ onFilesForked: () => setRelist((n) => n + 1), onError: fail });
 
   const appItem = (a: AppSummary): AppsItem => ({
     key: a.id,
@@ -964,7 +960,7 @@ export function Dashboard() {
                   >
                     Download
                   </MenuItem>
-                  <MenuItem icon="git-fork" onClick={() => void appHere(menuKey).then((a) => fork.start(a)).catch(fail)}>
+                  <MenuItem icon="git-fork" onClick={() => void appHere(menuKey).then((a) => add.fork(a)).catch(fail)}>
                     Fork…
                   </MenuItem>
                 </>
@@ -1004,7 +1000,7 @@ export function Dashboard() {
                 ? undefined
                 : () => {
                     setSheet(null);
-                    void fork.start(infoApp).catch(fail);
+                    void add.fork(infoApp).catch(fail);
                   }
             }
             files={{
@@ -1024,7 +1020,6 @@ export function Dashboard() {
       {sheet?.kind === "trash" && (
         <Trash files={trashed} onClose={() => setSheet(null)} onChanged={() => setRelist((n) => n + 1)} onError={fail} />
       )}
-      {fork.dialog}
       {sheet?.kind === "confirm" && (
         <ConfirmDialog
           // Each confirm is its own dialog: a closing one's late close event never closes the next.

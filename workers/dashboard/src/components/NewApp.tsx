@@ -2,7 +2,10 @@
 import { lazy, useState } from "react";
 import { LazyPart } from "./ErrorBoundary";
 import { useNavigate, useOutletContext } from "react-router";
+import type { AppSummary } from "../lib/apps";
+import { openApp } from "../lib/files";
 import { openWhenReady } from "../lib/opening";
+import { useOpenApp } from "../lib/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
@@ -24,8 +27,20 @@ export function useNewApp() {
   const account = useAccount().status;
   const file = useAppFilePicker();
   const [sheet, setSheet] = useState<"start" | "create" | "url" | null>(null);
-  // Its files offer comes after New app has closed; what goes wrong with them is an alert, as nothing else shows here.
-  const fork = useForkFlow({ onError: (e) => window.alert(e instanceof Error ? e.message : String(e)) });
+  // A fork's files offer and its opening come after what asked for it has closed: what goes wrong then is an alert, as nothing else shows here.
+  const fail = (e: unknown) => window.alert(e instanceof Error ? e.message : String(e));
+  const { goFromHere } = useOpenApp(fail);
+  const flow = useForkFlow({ onError: fail });
+  /**
+   * Forks `app` (ForkFlow.tsx): its confirm, the fork, which opens as Home opens an app, and the offer of the person's
+   * files, over either. False when they cancel; rejects when the fork fails.
+   */
+  const fork = async (app: Pick<AppSummary, "id" | "name">) => {
+    const open = goFromHere();
+    const made = await flow.start(app);
+    if (made) void openApp(made.id).then(open, fail);
+    return !!made;
+  };
   const close = () => setSheet(null);
   const start = () => setSheet("start");
   const create = () => setSheet("create");
@@ -43,11 +58,12 @@ export function useNewApp() {
     fromUrl,
     fromFile: file.pick,
     withAgents,
+    fork,
     actions,
     dialogs: (
       <>
         {file.input}
-        {fork.dialog}
+        {flow.dialog}
         <LazyPart>
           {sheet === "start" && (
             <StartDialog
@@ -55,12 +71,7 @@ export function useNewApp() {
               onScratch={create}
               // The assistant's page is a member's: signed out, sign-in comes first and comes back to it.
               onAssistant={() => (account === "signed-out" ? signIn("/dev/chat") : navigate("/dev/chat"))}
-              onCopy={async (app) => {
-                // The one fork flow: its confirm, the fork, then the offer of the person's files (ForkFlow.tsx).
-                const made = await fork.start(app);
-                if (made) openWhenReady(made.id, () => navigate(`/apps/${made.id}`));
-                return !!made;
-              }}
+              onCopy={fork}
               more={actions.slice(1)}
             />
           )}
