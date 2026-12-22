@@ -392,14 +392,16 @@ export function Dashboard() {
     let last: string | undefined;
     /** A folder's place in Browse, which only showing it goes to: it is shown over the others. */
     let folder: OpenAt | undefined;
-    /** Whether any of them is an app or a pin at all. */
-    let opens = false;
+    /** One of the shell's own pages among them. */
+    let page: string | undefined;
     for (const id of ids) {
       const entry = notHere.get(id);
       const app = appOf(id);
       const pin = pinOf(id);
-      if (!entry && !app && !pin) continue;
-      opens = true;
+      if (!entry && !app && !pin) {
+        page ??= id;
+        continue;
+      }
       const to = entry ? await openStoreApp(entry) : app ? await openApp(app.id) : await pinTab(pin!);
       // Not opened (openApp's no): the others still are.
       if (!to) continue;
@@ -407,7 +409,7 @@ export function Dashboard() {
       else openTab((last = typeof to === "string" ? to : to.id));
     }
     if (folder ?? last) open(folder ?? last);
-    else if (!opens) icons.get(ids[0]!)?.open();
+    else if (page) icons.get(page)?.open();
   }
   /**
    * The app an icon stands for, on this device: one that isn't here yet (notHere) is added first, as its first open

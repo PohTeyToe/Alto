@@ -16,7 +16,7 @@ import { openSettings } from "../lib/sandbox";
 import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
 import { hostInSentence } from "../lib/files";
-import { answerHomePrompt, type HomePrompt } from "../lib/home-question";
+import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../lib/home-question";
 import { answerInstallPrompt, type InstallPrompt } from "../lib/app-install";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../lib/install-question";
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../lib/network-question";
@@ -360,33 +360,42 @@ const hostList = (hosts: string[], type: "conjunction" | "disjunction") => new I
  * "laptop is out of reach": the app that opens may have its file there. It shows while the host is still being asked, and
  * goes by itself once the file is found. Escape or Not now: the app isn't opened.
  */
-function WithoutHostDialog({ prompt }: { prompt: Extract<HomePrompt, { missing: string[] }> }) {
-  const [missing, setMissing] = useState(prompt.missing);
+function WithoutHostDialog({ prompt }: { prompt: Extract<HomePrompt, { question: WithoutQuestion }> }) {
+  const [{ missing, without, there }, setQuestion] = useState(prompt.question);
   const [looking, setLooking] = useState(true);
+  const shown = useRef(true);
   const one = missing.length === 1;
   const names = missing.map(hostInSentence);
-  const again = async () => {
+  /** Follows the hosts being asked: the question changes as they answer, and goes when there is nothing to ask. */
+  const look = async (again: boolean) => {
     setLooking(true);
-    const still = await prompt.look().catch(() => missing);
-    if (!still.length) return answerHomePrompt(prompt.id, "again");
-    setMissing(still);
-    setLooking(false);
+    for (let anew = again; ; anew = false) {
+      const now = await prompt.look(anew).catch(() => "silent" as const);
+      if (!shown.current) return;
+      if (now === "silent") return setLooking(false);
+      if (!now) return answerHomePrompt(prompt.id, "without");
+      setQuestion(now);
+    }
   };
-  useEffect(() => void again(), []);
+  useEffect(() => {
+    shown.current = true;
+    void look(false);
+    return () => void (shown.current = false);
+  }, []);
   return (
     <Dialog onClose={() => answerHomePrompt(prompt.id, undefined)} heading={looking ? `Looking for your ${prompt.app.name} file` : `${hostList(names, "conjunction").replace(/^the /, "The ")} ${one ? "is" : "are"} out of reach`} icon={<AppIcon name={prompt.app.name} icon={prompt.app.icon} appKey={prompt.app.key} />}>
       <p className={noticeLine}>
-        {looking ? `It may be on ${hostList(names, "disjunction")}. No answer yet.` : `Your ${prompt.app.name} file may be on ${one ? "it" : "one of them"}.`} {prompt.there ? `There is also one on ${prompt.there}. ` : ""}Go on without {one ? names[0] : "them"}, and Alto tells you if {one ? "it has" : "they have"} one when {one ? "it's" : "they're"} back. You keep both.
+        {looking ? `It may be on ${hostList(names, "disjunction")}. No answer yet.` : `Your ${prompt.app.name} file may be on ${one ? "it" : "one of them"}.`} {there ? `There is also one on ${there}. ` : ""}Go on without {one ? names[0] : "them"}, and Alto tells you if {one ? "it has" : "they have"} one when {one ? "it's" : "they're"} back. You keep both.
       </p>
       <div className={dialogActions}>
         <button type="button" className="ghost" onClick={() => answerHomePrompt(prompt.id, undefined)}>
           Not now
         </button>
-        <button type="button" className="ghost" autoFocus disabled={looking} onClick={() => void again()}>
+        <button type="button" className="ghost" autoFocus disabled={looking} onClick={() => void look(true)}>
           {looking ? "Looking…" : "Try again"}
         </button>
         <button type="button" onClick={() => answerHomePrompt(prompt.id, "without")}>
-          {prompt.without}
+          {without}
         </button>
       </div>
     </Dialog>

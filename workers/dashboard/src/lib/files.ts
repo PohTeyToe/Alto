@@ -15,7 +15,7 @@ import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHo
 import { cloudTreeDrops, CloudError, filesUnread, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder, type CloudTrashed } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installFrom, servedFrom } from "./hosted";
-import { askWithout, tellOther } from "./home-question";
+import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
 import { firstPartyDids } from "../../app-moves";
 import { SO_FAR_MS } from "./so-far";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
@@ -498,12 +498,47 @@ export const openMakesFile = (app: InstalledApp): boolean => !app.extension || (
 /** How long an opening app waits for a host before it goes by what this device knows (homeAt), or the person hears of it (goWithout) and can wait on or not. */
 const OPEN_WAIT_MS = 2_000;
 
-/** The app's files by host; not `patient`: one that takes over OPEN_WAIT_MS counts as one that didn't answer. */
-function listsOf(app: InstalledApp, patient: boolean): HostList[] {
-  const lists = liveWorkersByHost(backendApp(app));
-  if (patient) return lists;
+/**
+ * One opening's asking of every host for the app's files. Each is asked once, and what it says stays its answer until the
+ * app is open: no later round asks it anew, or can miss what an earlier one found.
+ */
+interface Asking {
+  /** The files by host, as known now: undefined for one that didn't answer, or hasn't OPEN_WAIT_MS after the opening began. */
+  lists(): HostList[];
+  /** Waits until one more host has answered or been given up on; false when none is being asked. */
+  next(): Promise<boolean>;
+  /** Try again: asks those that didn't answer. */
+  again(): void;
+}
+
+function askHosts(app: InstalledApp): Asking {
+  const answers = new Map<string, LiveWorkerEntry[] | undefined>();
+  const waiting = new Map<string, Promise<LiveWorkerEntry[] | undefined>>();
   const late = new Promise<undefined>((done) => setTimeout(done, OPEN_WAIT_MS));
-  return lists.map((l) => ({ ...l, entries: Promise.race([l.entries, late]) }));
+  const ask = (lists: HostList[]) => {
+    for (const { host, entries } of lists) {
+      answers.delete(host);
+      waiting.set(
+        host,
+        entries.then((said) => {
+          answers.set(host, said);
+          waiting.delete(host);
+          return said;
+        }),
+      );
+    }
+  };
+  if (!app.remote) ask(liveWorkersByHost(backendApp(app)));
+  const hosts = [...waiting.keys()];
+  return {
+    lists: () => hosts.map((host) => ({ host, entries: answers.has(host) ? Promise.resolve(answers.get(host)) : Promise.race([waiting.get(host)!, late]) })),
+    next: async () => waiting.size > 0 && (await Promise.race(waiting.values()), true),
+    again: () => {
+      const silent = [...answers].flatMap(([host, said]) => (said ? [] : [host]));
+      askHostsAgain();
+      ask(liveWorkersByHost(backendApp(app), liveWorkerHosts().filter((h) => silent.includes(h.id))).filter((l) => silent.includes(l.host)));
+    },
+  };
 }
 
 const hostOf = (liveWorker: string) => parseLiveWorkerId(liveWorker)?.host ?? CLOUD;
@@ -511,11 +546,12 @@ const hostOf = (liveWorker: string) => parseLiveWorkerId(liveWorker)?.host ?? CL
 /**
  * The app's one home file: the default host's when it has one, without waiting for the others; else the one another host
  * has. In place of a host that doesn't answer, what this device knows: the file here that host last listed as its home
- * file (`liveFile`), and no other. `missing`: with none known, the hosts it may be on. `patient`: as listsOf has it.
+ * file (`liveFile`), and no other. `missing`: with none known, the hosts it may be on; `other`:
+ * a home file on another host, while the default one may have the one that counts.
  */
-async function homeAt(app: InstalledApp, patient = true): Promise<{ liveFile: string } | { liveWorker?: string; missing: string[] }> {
+async function homeAt(app: InstalledApp, hosts: Asking): Promise<{ liveFile: string } | { liveWorker?: string; missing: string[]; other?: string }> {
   const defaultHost = defaultLiveWorkerHost();
-  const lists = listsOf(app, patient);
+  const lists = hosts.lists();
   const homeIn = (entries: LiveWorkerEntry[] | undefined) => entries?.find((e) => e.home)?.id;
   const first = await lists.find((l) => l.host === defaultHost)?.entries;
   const own = homeIn(first);
@@ -540,45 +576,63 @@ async function mayHold(app: InstalledApp, missing: string[]): Promise<string[]> 
   return missing.filter((h) => !files.some((g) => g.without?.includes(h)) && (!seen[h] || dids.some((d) => seen[h]!.includes(d))));
 }
 
+/** An app with no file on the hosts that answered: the hosts that didn't, and a home file on another host than the default one, which may have the one that counts. */
+interface NotFound {
+  missing: string[];
+  other?: string;
+}
+
 /**
- * An app with no file on the hosts that answered, while `missing` didn't: the host it goes on with, once the person says
- * so where one of them may have its file, or "again" when it was found meanwhile. `other`: a home file there is, while the
- * default host may have the one that counts. `look`: waits for them (home-question.ts), and answers those that still don't
- * say. Undefined on a no; throws when nothing can be done without them.
+ * How an app goes on without the hosts that didn't answer: with a file on `host`, once the person says so where one of
+ * them may have its file (`question`). Undefined when there is nowhere to make one.
  */
-async function goWithout(app: InstalledApp, missing: string[], look: () => Promise<string[]>, other?: string): Promise<string | undefined> {
+async function planFor(app: InstalledApp, { missing, other }: NotFound): Promise<{ host: string; question?: WithoutQuestion } | undefined> {
   const usual = defaultLiveWorkerHost();
-  if (!missing.length) return usual;
-  const canGoOn = (without: string[]) => [usual, CLOUD].find((h) => !without.includes(h));
-  const at = other ? hostOf(other) : canGoOn(missing);
-  if (!at) {
-    // Nowhere to make a file yet: they may only be slow.
-    const still = await look();
-    if (still.length && !canGoOn(still)) throw filesUnread(still);
-    return "again";
-  }
+  if (!missing.length) return { host: usual };
+  const host = other ? hostOf(other) : [usual, CLOUD].find((h) => !missing.includes(h));
+  if (!host) return undefined;
+  const may = await mayHold(app, missing);
   // The hosts to ask about: those that may have its file; all of them where a new one would go to another host than the person's own choice.
-  const toAsk = async (hosts: string[]) => {
-    const may = await mayHold(app, hosts);
-    return may.length || other || at === usual ? may : hosts;
-  };
-  const asked = await toAsk(missing);
-  if (!asked.length) return at;
-  const here = !other && at === CLOUD && (await loadAccount()).status !== "signed-in";
-  const place = hostInSentence(here ? DEVICE : at);
-  const go = await askWithout({
-    app,
-    missing: asked,
-    without: other ? `Open the one on ${place}` : `New file on ${place}`,
-    ...(other && { there: place }),
-    look: async () => {
-      askHostsAgain();
-      const still = await look();
-      // The default host is back: what to do is decided anew.
-      return missing.includes(usual) && !still.includes(usual) ? [] : toAsk(still);
-    },
-  });
-  return go === "without" ? at : go;
+  const asked = may.length || other || host === usual ? may : missing;
+  if (!asked.length) return { host };
+  const here = !other && host === CLOUD && (await loadAccount()).status !== "signed-in";
+  const place = hostInSentence(here ? DEVICE : host);
+  return { host, question: { missing: asked, without: other ? `Open the one on ${place}` : `New file on ${place}`, ...(other && { there: place }) } };
+}
+
+/**
+ * What an app with no file on the hosts that answered does. `find`: what is known now, undefined once its file is found.
+ * One question at most for an opening: it stays up while hosts are asked, says what is known now, and goes once there is
+ * nothing to ask (home-question.ts). Answers how the app goes on, "found", or undefined on a no; throws when nothing can
+ * be done without a host that doesn't answer.
+ */
+async function goWithout(app: InstalledApp, hosts: Asking, find: () => Promise<NotFound | undefined>): Promise<({ host: string } & NotFound) | "found" | undefined> {
+  let now = await find();
+  let plan = now && (await planFor(app, now));
+  while (now && !plan) {
+    // Nowhere to make a file yet: they may only be slow.
+    if (!(await hosts.next())) throw filesUnread(now.missing);
+    now = await find();
+    plan = now && (await planFor(app, now));
+  }
+  if (plan?.question) {
+    const go = await askWithout({
+      app,
+      question: plan.question,
+      look: async (again) => {
+        if (again) hosts.again();
+        if (!(await hosts.next())) return "silent";
+        const next = await find();
+        const then = next && (await planFor(app, next));
+        // Both at once: an answer from the person goes by what the question said.
+        now = next;
+        plan = then ?? plan;
+        return next && plan?.question;
+      },
+    });
+    if (!go) return undefined;
+  }
+  return now && plan ? { host: plan.host, ...now } : "found";
 }
 
 /** The app goes on with the file `id` while `missing` didn't answer: remembered, so that they are asked once back (sayOther). */
@@ -632,53 +686,54 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
   }
   if (app.home) {
     if (make) return homeOf(app);
-    const at = app.remote ? undefined : await homeAt(app, false);
-    if (at && "liveFile" in at) return at.liveFile;
-    return at?.liveWorker && (await findLiveWorkerLiveFile(app.id, at.liveWorker))?.id;
+    const at = await homeAt(app, askHosts(app));
+    if ("liveFile" in at) return at.liveFile;
+    return at.liveWorker && (await findLiveWorkerLiveFile(app.id, at.liveWorker))?.id;
   }
-  const list = async (patient: boolean) => {
-    const all = app.remote ? [] : await Promise.all(listsOf(app, patient).map(async (l) => ({ host: l.host, entries: await l.entries })));
+  const hosts = askHosts(app);
+  const list = async () => {
+    const all = await Promise.all(hosts.lists().map(async (l) => ({ host: l.host, entries: await l.entries })));
     const entries = all.flatMap((l) => l.entries ?? []);
     return { missing: all.filter((l) => !l.entries).map((l) => l.host), own: homeFiles([app], await liveFilesOf(app.id), new Map([[app.id, entries]]), new Set([...(await hiddenLiveWorkers()), ...inTrash])) };
   };
   for (;;) {
-    const { own, missing } = await list(false);
+    const { own } = await list();
     // Newest first: the one opened last here.
-    if (own.length) return make ? openHomeFile(own[0]) : own[0].liveFile?.id;
-    if (!make) return undefined;
-    const at = await goWithout(app, firstClass(app) ? missing : [], async () => {
-      const now = await list(true);
-      return now.own.length ? [] : now.missing;
+    if (own.length) return openHomeFile(own[0]);
+    const go = await goWithout(app, hosts, async () => {
+      const now = await list();
+      return now.own.length ? undefined : { missing: firstClass(app) ? now.missing : [] };
     });
-    if (at === "again") continue;
-    if (at === undefined) return undefined;
-    const id = await newFile(app, at);
-    await wentWithout(id, missing);
+    if (go === "found") continue;
+    if (!go) return undefined;
+    const id = await newFile(app, go.host);
+    await wentWithout(id, go.missing);
     return id;
   }
 }
 
 /** A home app's one file (homeAt), made where no host has it yet; undefined on a no (goWithout). */
 async function homeOf(app: InstalledApp): Promise<string | undefined> {
+  const hosts = askHosts(app);
   for (;;) {
-    const at: Awaited<ReturnType<typeof homeAt>> = app.remote ? { missing: [] } : await homeAt(app, false);
+    const at = await homeAt(app, hosts);
     if ("liveFile" in at) return at.liveFile;
     let liveWorker = at.liveWorker;
     let without: string[] = [];
     if (!liveWorker) {
       // It may be on a host that didn't answer: never silently a second home file, nor another file in its place.
-      const host = await goWithout(app, at.missing, async () => {
-        const now = await homeAt(app);
-        return "liveFile" in now || now.liveWorker ? [] : now.missing;
-      }, at.other);
-      if (host === "again") continue;
-      if (host === undefined) return undefined;
-      without = at.missing;
-      liveWorker = at.other;
+      const go = await goWithout(app, hosts, async () => {
+        const now = await homeAt(app, hosts);
+        return "liveFile" in now || now.liveWorker ? undefined : now;
+      });
+      if (go === "found") continue;
+      if (!go) return undefined;
+      without = go.missing;
+      liveWorker = go.other;
       const cls = firstClass(app);
       if (!liveWorker && !cls) throw new Error(`${app.name} has no home file on any host yet.`);
       try {
-        liveWorker ??= (await newLiveWorker(backendApp(app), cls!, { home: true, host })).id;
+        liveWorker ??= (await newLiveWorker(backendApp(app), cls!, { home: true, host: go.host })).id;
       } catch (e) {
         // No host to make the home file on (signed out of the cloud, or no cloud here): the app opens on a file on this
         // device, the one it has or a new one, as New does (newFile), and works there or says why it can't.

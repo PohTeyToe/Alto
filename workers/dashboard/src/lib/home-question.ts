@@ -6,17 +6,22 @@ import { promptQueue } from "./prompt-queue";
 
 type OfApp = Pick<AppSummary, "name" | "icon" | "key">;
 
+/** What the person is asked while a host that may have the app's file doesn't answer. */
+export interface WithoutQuestion {
+  /** The hosts out of reach. */
+  missing: string[];
+  /** Going on without them, on the button, and where a file is meanwhile. */
+  without: string;
+  there?: string;
+}
+
 export type HomePrompt = { id: number; app: OfApp } & (
   | {
-      /** The hosts out of reach. */
-      missing: string[];
-      /** Going on without them, on the button, and what is there meanwhile. */
-      without: string;
-      there?: string;
-      /** Asks them again: the ones that still don't answer, or none once the app's file is found. */
-      look: () => Promise<string[]>;
+      question: WithoutQuestion;
+      /** Waits for the next host to answer (`again`: asks those that didn't once more): the question as it is then, undefined when there is none any more, or "silent" when no host is being asked. */
+      look: (again: boolean) => Promise<WithoutQuestion | undefined | "silent">;
       other?: undefined;
-      answer: (go: "again" | "without" | undefined) => void;
+      answer: (go: "without" | undefined) => void;
     }
   | {
       /** Where the other file is and where the one the app opens is, inside a sentence. */
@@ -25,7 +30,7 @@ export type HomePrompt = { id: number; app: OfApp } & (
       answer: (go: "other" | undefined) => void;
     }
 );
-type Ask = Extract<HomePrompt, { missing: string[] }>;
+type Ask = Extract<HomePrompt, { question: WithoutQuestion }>;
 type Tell = Extract<HomePrompt, { opens: string }>;
 
 const prompts = promptQueue<{ id: number; app: OfApp; answer: (go: string | undefined) => void }>();
@@ -33,5 +38,5 @@ export const currentHomePrompt = prompts.current;
 export const onHomePrompts = prompts.on;
 export const answerHomePrompt = prompts.answer;
 
-export const askWithout = async (ask: Omit<Ask, "id" | "answer">) => (await prompts.ask(ask))[0] as "again" | "without" | undefined;
+export const askWithout = async (ask: Omit<Ask, "id" | "answer">) => (await prompts.ask(ask))[0] as "without" | undefined;
 export const tellOther = async (tell: Omit<Tell, "id" | "answer">) => (await prompts.ask(tell))[0] === "other";
