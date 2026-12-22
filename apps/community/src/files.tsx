@@ -9,8 +9,8 @@ import { formatSize } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
 import { FILE_PART, fileName, LIMITS, type Attachment } from "../backend/src/community";
 
-/** A file on its way to a message of `channel`. `sent`: its bytes the community has. */
-export type Upload = Attachment & { channel: string; file: File; sent: number; failed?: boolean; stop: AbortController };
+/** A file on its way to a message of `stream`, a channel or a thread. `sent`: its bytes the community has. */
+export type Upload = Attachment & { stream: string; file: File; sent: number; failed?: boolean; stop: AbortController };
 
 /** The pictures this page uploaded, shown from here on their messages rather than read back. */
 const own = new Map<string, string>();
@@ -65,7 +65,7 @@ async function send(worker: LiveWorker, u: Upload, onSent: (sent: number) => voi
   }
 }
 
-/** The files this page has uploading or waiting to be sent, in every channel. */
+/** The files this page has uploading or waiting to be sent, in every channel and thread. */
 export function useUploads(worker: LiveWorker, discard: (id: string) => Promise<unknown>, problem: (e: unknown) => void) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   // The list as it is now, not as last rendered: two drops at once count each other's files.
@@ -87,13 +87,13 @@ export function useUploads(worker: LiveWorker, discard: (id: string) => Promise<
     uploads,
     retry: run,
     /** They wait in the tray at once, so a message sent right after has to wait for them. */
-    add(channel: string, files: File[]) {
-      const room = LIMITS.files - now.current.filter((u) => u.channel === channel).length;
+    add(stream: string, files: File[]) {
+      const room = LIMITS.files - now.current.filter((u) => u.stream === stream).length;
       const wrong = files.find((f) => f.size > LIMITS.fileBytes || f.size === 0);
       if (wrong) problem(new Error(wrong.size ? `${fileName(wrong.name)} is over ${LIMITS.fileBytes >> 20} MB, the most a file here may be.` : `${fileName(wrong.name)} is empty.`));
       const fit = files.filter((f) => f.size > 0 && f.size <= LIMITS.fileBytes);
       if (fit.length > room) problem(new Error(`A message takes at most ${LIMITS.files} files.`));
-      const added = fit.slice(0, room).map((file): Upload => ({ id: crypto.randomUUID(), channel, file, name: fileName(file.name), type: file.type, size: file.size, sent: 0, stop: new AbortController() }));
+      const added = fit.slice(0, room).map((file): Upload => ({ id: crypto.randomUUID(), stream, file, name: fileName(file.name), type: file.type, size: file.size, sent: 0, stop: new AbortController() }));
       set([...now.current, ...added]);
       for (const u of added) void run(u);
     },
@@ -106,6 +106,42 @@ export function useUploads(worker: LiveWorker, discard: (id: string) => Promise<
     /** Those on their message now: no longer waiting. */
     sent: (ids: string[]) => set(now.current.filter((u) => !ids.includes(u.id))),
   };
+}
+
+/**
+ * Files dragged over the page, which go on the next message of the stream `takes` names for where they are (left to the
+ * browser, one let go would open in the app's place, and what is typed here with it). Answers that stream while they are over it.
+ */
+export function useFileDrop(takes: (over: Element) => string | undefined, onDrop: (stream: string, files: File[]) => void): string | undefined {
+  const [dropping, setDropping] = useState<string>();
+  const now = useRef({ takes, onDrop });
+  now.current = { takes, onDrop };
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      const stream = now.current.takes(e.target as Element);
+      if (!stream) e.dataTransfer.dropEffect = "none";
+      setDropping(stream);
+    };
+    const drop = (e: DragEvent) => {
+      setDropping(undefined);
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      const stream = now.current.takes(e.target as Element);
+      if (stream && e.dataTransfer.files.length) now.current.onDrop(stream, [...e.dataTransfer.files]);
+    };
+    const leave = (e: DragEvent) => !e.relatedTarget && setDropping(undefined);
+    addEventListener("dragover", over);
+    addEventListener("drop", drop);
+    addEventListener("dragleave", leave);
+    return () => {
+      removeEventListener("dragover", over);
+      removeEventListener("drop", drop);
+      removeEventListener("dragleave", leave);
+    };
+  }, []);
+  return dropping;
 }
 
 /** The files the next message takes, over the composer: each with how far it is, and a way to take it off. */

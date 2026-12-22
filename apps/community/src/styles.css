@@ -72,6 +72,11 @@ span.community-name {
 .channel-row[data-unread] .channel-name {
   font-weight: 500;
 }
+.channel-name > small {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 400;
+}
 /* Where a dragged channel goes: above the row it is over. */
 .channel-row[data-over] {
   box-shadow: inset 0 2px 0 var(--navy);
@@ -105,6 +110,12 @@ span.community-name {
   -webkit-mask-image: linear-gradient(transparent 40px, #000 72px);
   mask-image: linear-gradient(transparent 40px, #000 72px);
 }
+/* Beside the channel, a thread starts right under its own header. */
+:is(.panels-side, .panels-sheet) .stream-scroll {
+  padding-top: 8px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 .stream-column {
   max-width: 720px;
   margin: 0 auto;
@@ -133,6 +144,13 @@ span.community-name {
 .channel-start > p {
   margin: 4px 0 0;
   color: var(--ink-2);
+}
+.channel-start > .post-tags {
+  margin-top: 8px;
+}
+:is(.panels-side, .panels-sheet) .channel-start {
+  padding: 4px 0 0;
+  overflow-wrap: anywhere;
 }
 
 .messages {
@@ -564,6 +582,138 @@ span.community-name {
   color: var(--ink-3);
   font-size: 12px;
   text-align: center;
+}
+
+/* The right header with a thread open: the way back to the members, its title and its menu. */
+.thread-head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-inline-start: -8px;
+}
+.thread-head > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The way into the thread that started from a message. */
+.thread-link {
+  max-width: 100%;
+  margin: 4px 0 2px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.thread-link[data-unread] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* A forum: how its posts are sorted and which tags they have, then the posts as rows in a card. */
+.forum-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.forum-sort {
+  width: 88px;
+}
+.forum-bar > .post-tags {
+  flex: 1;
+}
+.forum-bar > .solid-btn {
+  margin-inline-start: auto;
+}
+/* On a phone the tags have a line of their own. */
+@media (max-width: 640px) {
+  .forum-bar > .post-tags {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+.forum-note {
+  margin-bottom: 12px;
+}
+.posts {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+.posts > li > button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  text-align: start;
+}
+.posts > li > button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.posts > li > button[aria-current] {
+  background: var(--pick);
+}
+.post-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font: 400 14px/20px var(--font);
+}
+.post-title > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.post-title > svg {
+  flex: none;
+}
+.posts [data-unread] .post-title {
+  color: var(--ink);
+  font-weight: 500;
+}
+.post-about {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.tag {
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+button.tag {
+  padding: 4px 10px;
+}
+button.tag:is(:hover, :focus-visible) {
+  background: var(--press);
+}
+button.tag[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--on-tint);
+}
+.tag.is-solved {
+  background: var(--good-soft);
+  color: var(--good-ink);
 }
 
 /* The right panel: who is here, by group. */

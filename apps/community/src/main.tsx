@@ -1,29 +1,33 @@
 // Community's page: one community, as Discord draws one. Its channels in the sidebar by category, the open channel's
-// messages in the middle (stream.tsx), and its members in the right panel (⌘I). The state and the commands are the
-// file's Statewire host's (backend/src/host.ts), over cloudTransport: the main state is every page's (each receives only
-// its own read markers), and the open channel's messages are its document, which view asks for. Invite is Alto's Share
-// sheet. The owner and admins make, change, order and delete channels and categories, pin messages, delete anyone's and
+// messages (stream.tsx) or a forum's posts (forum.tsx) in the middle, and the open thread or post in the right panel, or
+// the members (⌘I). The state and the commands are the file's Statewire host's (backend/src/host.ts), over
+// cloudTransport: the main state is every page's (each receives only its own read markers), and the open channel's and
+// thread's messages are their documents, which view asks for (history.ts). Invite is Alto's Share sheet. The owner and
+// admins make, change, order and delete channels and categories, pin messages, lock threads, delete anyone's messages and
 // remove people; the owner makes admins and lets the removed back in. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
-import { Add01Icon, ArrowDown01Icon, ArrowUp01Icon, Delete02Icon, FolderAddIcon, HashtagIcon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, Settings01Icon, Share08Icon, UserAdd01Icon, UserBlock01Icon, UserGroupIcon, UserRemove01Icon, UserStar01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, BubbleChatIcon, CheckmarkCircle02Icon, Delete02Icon, FolderAddIcon, HashtagIcon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, Settings01Icon, Share08Icon, SquareLock01Icon, SquareUnlock01Icon, UserAdd01Icon, UserBlock01Icon, UserGroupIcon, UserRemove01Icon, UserStar01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Avatar, ChoiceField, Confirm, Dialog, GooeyPlus, IconButton, Item, Line, Menu, Pop, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
+import { Avatar, ChoiceField, Confirm, GooeyPlus, IconButton, Item, Line, Menu, Pop, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
+import { ago } from "alto-ui/ago";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
-import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire, type Statewire } from "statewire";
-import { channelName, LIMITS, SLOW, STREAM_PROTOCOL, STREAM_SIZE, type Category, type Channel, type Member, type Message, type Removed, type State, type Stream } from "../backend/src/community";
+import { channelName, LIMITS, SLOW, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread } from "../backend/src/community";
 import type { Commands } from "../backend/src/host";
-import { useUploads } from "./files";
+import { useFileDrop, useUploads } from "./files";
+import { FormDialog } from "./form";
+import { ForumView, PostDialog, replies, TagList, ThreadDialog } from "./forum";
+import { useStream, type Documents } from "./history";
 import { putBack, quoted, StreamView, when, type Pending } from "./stream";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
-type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
+export type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
 type Connection = Parameters<typeof Toasts>[0]["connection"];
-type Documents = { get: (protocol: string, key?: readonly string[]) => unknown; subscribe: (listener: () => void) => () => void };
 
 /** The person this page is (the host's me), for optimistic: their own read marker moves at once. */
 let self: string | undefined;
@@ -32,15 +36,15 @@ let self: string | undefined;
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
   if (command.method === "seen") {
     const [stream, id] = command.params;
-    const c = draft.channels.find((ch) => ch.id === stream);
-    if (self && c?.last?.id === id) {
+    const last = (draft.channels.find((c) => c.id === stream) ?? draft.threads.find((t) => t.id === stream))?.last;
+    if (self && last?.id === id) {
       draft.reads[self] ??= {};
-      draft.reads[self]![stream] = Math.max(draft.reads[self]![stream] ?? 0, c.last.n);
+      draft.reads[self]![stream] = Math.max(draft.reads[self]![stream] ?? 0, last.n);
     }
   }
   if (command.method === "channelNew") {
-    const [id, name, category] = command.params;
-    if (!draft.channels.some((c) => c.id === id)) draft.channels.push({ id, name: channelName(name), topic: "", category, pos: draft.channels.filter((c) => c.category === category).length, adminsOnly: false, slow: 0, at: Date.now() });
+    const [id, name, category, forum = false] = command.params;
+    if (!draft.channels.some((c) => c.id === id)) draft.channels.push({ id, name: channelName(name), topic: "", forum, tags: [], category, pos: draft.channels.filter((c) => c.category === category).length, adminsOnly: false, slow: 0, at: Date.now() });
   }
   if (command.method === "channelEdit") {
     const [id, changes] = command.params;
@@ -49,6 +53,12 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
     if (c && changes.topic !== undefined) c.topic = changes.topic.trim();
     if (c && changes.adminsOnly !== undefined) c.adminsOnly = changes.adminsOnly;
     if (c && changes.slow !== undefined) c.slow = changes.slow;
+  }
+  if (command.method === "threadEdit") {
+    const [id, changes] = command.params;
+    const t = draft.threads.find((x) => x.id === id);
+    if (t && changes.solved !== undefined) t.solved = changes.solved;
+    if (t && changes.locked !== undefined) t.locked = changes.locked;
   }
   if (command.method === "pin") {
     const [id, on] = command.params;
@@ -117,19 +127,21 @@ const lastShown = () => {
   }
 };
 
-/** A channel or category dialog: making one, or changing one. */
-type Editing = { what: "channel"; channel?: Channel; category: string | null } | { what: "category"; category?: Category } | { what: "community" };
+/** The open dialog: a channel's or category's (making one, or changing one), the community's, a new post's, or a thread's (starting one from `root`, or changing one). */
+type Editing = { what: "channel"; channel?: Channel; category: string | null } | { what: "category"; category?: Category } | { what: "community" } | { what: "post"; channel: Channel } | { what: "thread"; thread: Thread } | { what: "threadNew"; root: Message };
+type Deleting = { channel: Channel } | { category: Category } | { message: Message } | { post: Thread } | { member: Member };
 
 function CommunityPage({ worker, state, send, documents, me, canEdit, connection, live }: { worker: LiveWorker; state: State; send: Send; documents?: Documents; me?: string; canEdit: boolean; connection: Connection; live: boolean }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [picked, setPicked] = useState(lastShown);
   const [editing, setEditing] = useState<Editing>();
-  const [deleting, setDeleting] = useState<{ channel: Channel } | { category: Category } | { message: Message } | { member: Member }>();
+  const [deleting, setDeleting] = useState<Deleting>();
+  /** The thread open in the right panel; a new object as it is opened again. */
+  const [opened, setOpened] = useState<{ id: string }>();
   const [goTo, setGoTo] = useState<{ id: string }>();
   const [pending, setPending] = useState<Pending[]>([]);
   /** Counts the messages put back in a composer, which then reads its draft again. */
   const [returned, setReturned] = useState(0);
-  const [older, setOlder] = useState<Record<string, Stream>>({});
 
   const member = state.members.find((m) => m.id === me);
   const rank = me ? rankOf(member) : canEdit ? "member" : "guest";
@@ -138,7 +150,9 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   const inCategory = (id: string | null) => state.channels.filter((c) => c.category === id).sort((a, b) => a.pos - b.pos);
   const ordered = [null, ...categories.map((c) => c.id)].flatMap(inCategory);
   const channel = state.channels.find((c) => c.id === picked) ?? state.channels.find((c) => c.id === state.community.welcome) ?? ordered[0];
-  const marks = (me && state.reads[me]) || {};
+  const thread = opened && state.threads.find((t) => t.id === opened.id && t.channel === channel?.id);
+  // Only the person's own are here (the host's read filter), before me has answered too.
+  const marks = (me ? state.reads[me] : Object.values(state.reads)[0]) ?? {};
 
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
   const run = (work: Promise<unknown>) =>
@@ -161,54 +175,102 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
       localStorage.setItem(LAST_KEY, channel.id);
     } catch {}
     setGoTo(undefined);
-    if (live) void send.view(channel.id).catch(problem);
-  }, [channel?.id, live]);
-  const stream = useSyncExternalStore(
-    (listen) => documents?.subscribe(listen) ?? (() => {}),
-    () => (channel ? (documents?.get(STREAM_PROTOCOL, [channel.id]) as Stream | undefined) : undefined),
-  );
+  }, [channel?.id]);
+  // The open channel's and thread's messages: their documents, which this attach follows from view on (again after each reconnect).
+  useEffect(() => {
+    if (channel && live) void send.view(channel.id, thread?.id).catch(problem);
+  }, [channel?.id, thread?.id, live]);
+  const main = useStream(channel?.id, documents, send, state.touched, problem);
+  const side = useStream(thread?.id, documents, send, state.touched, problem);
   // A sent message the file has now leaves the waiting ones.
   useEffect(() => {
-    if (!stream || !pending.length) return;
-    const have = new Set(stream.messages.map((m) => m.id));
+    if (!pending.length) return;
+    const have = new Set([main.stream, side.stream].flatMap((s) => s?.messages ?? []).map((m) => m.id));
     if (pending.some((p) => have.has(p.id))) setPending((all) => all.filter((p) => !have.has(p.id)));
-  }, [stream]);
+  }, [main.stream, side.stream]);
 
   function post(p: Pending) {
     setPending((all) => [...all.filter((x) => x.id !== p.id), { ...p, failed: false }]);
-    send.send(p.channel, p.id, p.text, p.replyTo, p.files?.map((f) => f.id)).catch((e: unknown) => {
+    send.send(p.channel, p.id, p.text, p.replyTo, p.files?.map((f) => f.id), p.thread).catch((e: unknown) => {
       if (p.files && e instanceof StatewireSendError && "code" in e.failure && e.failure.code === "no-file") {
         // Its files waited too long and were dropped, so no retry can send it: it goes back to be sent again, with the files uploaded anew.
         setPending((all) => all.filter((x) => x.id !== p.id));
-        putBack(p.channel, p.text);
+        putBack(p);
         setReturned((n) => n + 1);
         setToasts([{ id: Date.now(), text: "Not sent: its files had to be uploaded again. Send it once they are.", problem: true }]);
         // Last: with other files waiting there may not be room for all of these, which it says.
-        return uploads.add(p.channel, p.files.map((f) => f.file));
+        return uploads.add(p.thread ?? p.channel, p.files.map((f) => f.file));
       }
       setPending((all) => all.map((x) => (x.id === p.id ? { ...x, failed: true } : x)));
       problem(e);
     });
   }
   const uploads = useUploads(worker, (id) => send.discard(id), problem);
-  async function readOlder(c: Channel, before: string): Promise<boolean> {
-    try {
-      const got = await send.history(c.id, before, STREAM_SIZE);
-      setOlder((all) => {
-        const known = new Map([...got.messages, ...(all[c.id]?.messages ?? [])].map((m) => [m.id, m]));
-        return { ...all, [c.id]: { messages: [...known.values()].sort((a, b) => a.n - b.n), more: got.more } };
-      });
-      return got.messages.length > 0;
-    } catch (e) {
-      problem(e);
-      return false;
-    }
-  }
   const invite = () => void alto.share(worker.id).catch(problem);
 
-  const unread = (c: Channel) => !!c.last && c.id !== channel?.id && c.last.author !== me && c.last.n > (marks[c.id] ?? 0);
+  /** A thread the person follows (they have a marker in it) that has something new. */
+  const unreadThread = (t: Thread) => !!t.last && t.id !== thread?.id && marks[t.id] !== undefined && t.last.author !== me && t.last.n > marks[t.id]!;
+  const unread = (c: Channel) => c.id !== channel?.id && ((!!c.last && c.last.author !== me && c.last.n > (marks[c.id] ?? 0)) || state.threads.some((t) => t.channel === c.id && unreadThread(t)));
   const alone = state.members.filter((m) => m.role).length <= 1;
+  const nameOf = (id: string) => state.members.find((m) => m.id === id)?.name ?? "Someone";
   const cannotPost = !canEdit ? undefined : channel?.adminsOnly && !isAdmin ? `Only the owner and admins post in #${channel.name}.` : undefined;
+  const canPost = canEdit && !cannotPost;
+  const locked = !!thread?.locked && !isAdmin;
+  const threads = state.threads.filter((t) => t.channel === channel?.id);
+  const openThread = (id: string) => setOpened({ id });
+  const deletePost = (t: Thread) => channel?.forum && (isAdmin || !t.count);
+  // Files let go over the open thread go there, anywhere else to the channel.
+  const dropping = useFileDrop(
+    (over) => {
+      const at = over.closest<HTMLElement>("[data-stream]")?.dataset.stream ?? channel?.id;
+      if (!canPost || !at) return undefined;
+      return at === thread?.id ? (locked ? undefined : at) : channel?.forum ? undefined : at;
+    },
+    (stream, files) => uploads.add(stream, files),
+  );
+  /** What both views take, the channel's and the thread's. */
+  const both = (id: string) => ({
+    read: marks[id] ?? 0,
+    me,
+    members: state.members,
+    canWrite: canEdit,
+    isAdmin,
+    worker,
+    problem,
+    returned,
+    uploads: uploads.uploads.filter((u) => u.stream === id),
+    dropping: dropping === id,
+    onAttach: (files: File[]) => uploads.add(id, files),
+    onRetryUpload: (u: Parameters<typeof uploads.retry>[0]) => (setToasts([]), void uploads.retry(u)),
+    onRemoveUpload: uploads.remove,
+    onSend: (text: string, replyTo?: string) => {
+      const files = uploads.uploads.filter((u) => u.stream === id);
+      post({ id: crypto.randomUUID(), channel: channel!.id, ...(id === channel!.id ? {} : { thread: id }), text, ...(replyTo ? { replyTo } : {}), ...(files.length ? { files } : {}), at: Date.now() });
+      uploads.sent(files.map((f) => f.id));
+    },
+    onRetry: post,
+    onEdit: (m: Message, text: string) => run(send.edit(m.id, text)),
+    onDelete: (m: Message) => setDeleting({ message: m }),
+    onReact: (m: Message, emoji: string, on: boolean) => run(send.react(m.id, emoji, on)),
+    onSeen: (m: { id: string; n: number }) => {
+      // Sent before the stream is up, it waits for it.
+      if (m.n > (marks[id] ?? 0)) void send.seen(id, m.id).catch(() => {});
+    },
+    onInvite: invite,
+  });
+  /** What a delete is about to do: its question, its button and what goes. */
+  function asks(d: Deleting): { title: string; action: string; about: string; run: () => Promise<unknown> } {
+    if ("channel" in d) return { title: `Delete #${d.channel.name}?`, action: "Delete", about: d.channel.forum ? "Its posts are gone for everyone, for good." : "Its messages are gone for everyone, for good.", run: () => send.channelDelete(d.channel.id) };
+    if ("category" in d) return { title: `Delete ${d.category.name}?`, action: "Delete", about: "Its channels stay, above every category.", run: () => send.categoryDelete(d.category.id) };
+    if ("member" in d) return { title: `Remove ${d.member.name ?? d.member.id}?`, action: "Remove", about: "They can't read or write here any more, and an invite link doesn't let them back in. Their messages stay.", run: () => send.kick(d.member.id) };
+    const from = "post" in d ? d.post : threads.find((t) => t.root === d.message.id);
+    const root = "post" in d ? d.post.root : d.message.id;
+    const about = !from || (!channel?.forum && !from.count) ? "It's gone for everyone." : deletePost(from) ? "The post and its replies are gone for everyone, for good." : "Its words are gone for everyone. The replies stay.";
+    return { title: from && channel?.forum && deletePost(from) ? "Delete this post?" : "Delete this message?", action: "Delete", about, run: () => send.delete(root) };
+  }
+  const asking = deleting && asks(deleting);
+  const panel = useRef<{ stay: boolean }>({ stay: false }).current;
+  const toMembers = () => ((panel.stay = true), setOpened(undefined));
 
   return (
     <>
@@ -219,8 +281,22 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
         sizes={{ right: ["296px", "240px", "420px"] }}
         headers={{
           left: <CommunityMenu name={state.community.name} isAdmin={isAdmin} canInvite={rank === "owner"} onInvite={invite} onSettings={() => setEditing({ what: "community" })} onNewChannel={() => setEditing({ what: "channel", category: null })} onNewCategory={() => setEditing({ what: "category" })} />,
-          main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).length} pinned={() => send.pinned(channel.id)} nameOf={(id) => state.members.find((m) => m.id === id)?.name ?? "Someone"} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onDelete={() => setDeleting({ channel })} onShare={invite} />,
-          right: "Members",
+          main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).length} pinned={() => send.pinned(channel.id)} threads={channel.forum ? [] : threads} unreadThread={unreadThread} onThread={openThread} inThread={!!thread} onMembers={toMembers} nameOf={nameOf} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onDelete={() => setDeleting({ channel })} onShare={invite} />,
+          right: thread && channel ? (
+            <ThreadHead
+              thread={thread}
+              forum={channel.forum}
+              isAdmin={isAdmin}
+              mine={canEdit && thread.by === me}
+              onBack={toMembers}
+              onEdit={() => setEditing({ what: "thread", thread })}
+              onSolved={(solved) => void run(send.threadEdit(thread.id, { solved }))}
+              onLocked={(locked) => void run(send.threadEdit(thread.id, { locked }))}
+              onDelete={deletePost(thread) ? () => setDeleting({ post: thread }) : undefined}
+            />
+          ) : (
+            "Members"
+          ),
         }}
         left={
           <ChannelList
@@ -243,48 +319,64 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             onInvite={rank === "owner" ? invite : undefined}
           />
         }
-        right={<MemberList members={state.members} here={state.here} me={me} rank={rank} onAdmin={(m, on) => void run(send.setAdmin(m.id, on))} onRemove={(member) => setDeleting({ member })} />}
-      >
-        {channel ? (
+        right={thread && channel ? (
           <StreamView
+            key={thread.id}
+            {...both(thread.id)}
+            place={{ id: thread.id, label: thread.title, hint: channel.forum ? "Reply to this post" : "Message this thread", slow: { channel: channel.id, seconds: isAdmin ? 0 : channel.slow } }}
+            start={<ThreadStart thread={thread} tags={channel.tags} />}
+            stream={side.stream}
+            older={side.older}
+            onOlder={side.readOlder}
+            canPost={canPost && !locked}
+            cannotPost={cannotPost ?? (canEdit && locked ? (channel.forum ? "This post is locked." : "This thread is locked.") : undefined)}
+            pinned={NONE}
+            firstRun={false}
+            pending={pending.filter((p) => p.thread === thread.id)}
+          />
+        ) : <MemberList members={state.members} here={state.here} me={me} rank={rank} onAdmin={(m, on) => void run(send.setAdmin(m.id, on))} onRemove={(member) => setDeleting({ member })} />}
+      >
+        <ThreadPanel opened={opened} thread={thread?.id} panel={panel} onClosed={() => setOpened(undefined)} />
+        {channel?.forum ? (
+          <ForumView
             key={channel.id}
             channel={channel}
-            stream={stream}
-            older={older[channel.id]}
+            posts={threads}
+            open={thread?.id}
             read={marks[channel.id] ?? 0}
+            marks={marks}
             me={me}
-            members={state.members}
-            canWrite={canEdit}
-            canPost={canEdit && !cannotPost}
+            unread={unreadThread}
+            nameOf={nameOf}
+            canPost={canPost}
             cannotPost={cannotPost}
-            isAdmin={isAdmin}
+            onOpen={(t) => openThread(t.id)}
+            onNew={() => setEditing({ what: "post", channel })}
+            onSeen={both(channel.id).onSeen}
+          />
+        ) : channel ? (
+          <StreamView
+            key={channel.id}
+            {...both(channel.id)}
+            place={{ id: channel.id, label: `#${channel.name}`, hint: `Message #${channel.name}`, slow: { channel: channel.id, seconds: isAdmin ? 0 : channel.slow } }}
+            start={<ChannelStart channel={channel} />}
+            stream={main.stream}
+            older={main.older}
+            onOlder={main.readOlder}
+            canPost={canPost}
+            cannotPost={cannotPost}
             goTo={goTo}
             pinned={new Set(state.pins.filter((p) => p.channel === channel.id).map((p) => p.message))}
             firstRun={rank === "owner" && alone && channel.id === state.community.welcome}
-            pending={pending.filter((p) => p.channel === channel.id)}
-            worker={worker}
-            problem={problem}
-            returned={returned}
-            uploads={uploads.uploads.filter((u) => u.channel === channel.id)}
-            onAttach={(files) => uploads.add(channel.id, files)}
-            onRetryUpload={(u) => (setToasts([]), void uploads.retry(u))}
-            onRemoveUpload={uploads.remove}
-            onSend={(text, replyTo) => {
-              const files = uploads.uploads.filter((u) => u.channel === channel.id);
-              post({ id: crypto.randomUUID(), channel: channel.id, text, ...(replyTo ? { replyTo } : {}), ...(files.length ? { files } : {}), at: Date.now() });
-              uploads.sent(files.map((f) => f.id));
-            }}
-            onRetry={post}
-            onEdit={(m, text) => run(send.edit(m.id, text))}
-            onDelete={(m) => setDeleting({ message: m })}
-            onReact={(m, emoji, on) => run(send.react(m.id, emoji, on))}
+            pending={pending.filter((p) => p.channel === channel.id && !p.thread)}
+            threads={new Map(threads.map((t) => [t.root, t]))}
+            unreadThread={unreadThread}
             onPin={(m, on) => void run(send.pin(m.id, on))}
-            onSeen={(m) => {
-              // Sent before the stream is up, it waits for it.
-              if (m.n > (marks[channel.id] ?? 0)) void send.seen(channel.id, m.id).catch(() => {});
+            onThread={(m) => {
+              const from = threads.find((t) => t.root === m.id);
+              if (from) openThread(from.id);
+              else setEditing({ what: "threadNew", root: m });
             }}
-            onOlder={(before) => readOlder(channel, before)}
-            onInvite={invite}
           />
         ) : (
           <div className="alone">
@@ -300,25 +392,126 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
       {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={() => setEditing(undefined)} onDone={(id) => setPicked(id)} send={send} problem={problem} />}
       {editing?.what === "category" && <CategoryDialog category={editing.category} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
       {editing?.what === "community" && <CommunityDialog name={state.community.name} about={state.community.about} removed={state.removed ?? {}} onBack={(id) => void run(send.unkick(id))} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
-      <Confirm
-        open={!!deleting}
-        onOpenChange={(open) => !open && setDeleting(undefined)}
-        title={!deleting ? "" : "channel" in deleting ? `Delete #${deleting.channel.name}?` : "category" in deleting ? `Delete ${deleting.category.name}?` : "member" in deleting ? `Remove ${deleting.member.name ?? deleting.member.id}?` : "Delete this message?"}
-        action={deleting && "member" in deleting ? "Remove" : "Delete"}
-        onAction={() => {
-          if (!deleting) return;
-          if ("channel" in deleting) return run(send.channelDelete(deleting.channel.id));
-          if ("category" in deleting) return run(send.categoryDelete(deleting.category.id));
-          if ("member" in deleting) return run(send.kick(deleting.member.id));
-          return run(send.delete(deleting.message.id));
-        }}
-      >
-        {!deleting ? "" : "channel" in deleting ? "Its messages are gone for everyone, for good." : "category" in deleting ? "Its channels stay, above every category." : "member" in deleting ? "They can't read or write here any more, and an invite link doesn't let them back in. Their messages stay." : "It's gone for everyone."}
+      {editing?.what === "post" && (
+        <PostDialog
+          channel={state.channels.find((c) => c.id === editing.channel.id) ?? editing.channel}
+          onClose={() => setEditing(undefined)}
+          onPost={async (id, title, tags, text) => {
+            const ok = await run(send.postNew(id, editing.channel.id, title, tags, text));
+            if (ok) openThread(id);
+            return ok;
+          }}
+        />
+      )}
+      {editing?.what === "threadNew" && (
+        <ThreadDialog
+          name="Start a thread"
+          action="Start"
+          was={[...quoted({ text: editing.root.text, files: editing.root.files?.length })].slice(0, 60).join("").trim()}
+          onClose={() => setEditing(undefined)}
+          onSave={async (title) => {
+            try {
+              // Someone may have started one from it meanwhile: that one's id comes back.
+              openThread((await send.threadNew(crypto.randomUUID(), editing.root.id, title)).id);
+              return true;
+            } catch (e) {
+              problem(e);
+              return false;
+            }
+          }}
+        />
+      )}
+      {editing?.what === "thread" && (
+        <ThreadDialog name={channel?.forum ? "Edit post" : "Rename thread"} action="Save" was={editing.thread.title} wasTags={editing.thread.tags} tags={channel?.forum ? channel.tags : undefined} onClose={() => setEditing(undefined)} onSave={(title, tags) => run(send.threadEdit(editing.thread.id, { title, ...(channel?.forum ? { tags } : {}) }))} />
+      )}
+      <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title={asking?.title ?? ""} action={asking?.action ?? "Delete"} onAction={() => asking && run(asking.run())}>
+        {asking?.about ?? ""}
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
 }
+
+/** A thread pins nothing. */
+const NONE = new Set<string>();
+
+/**
+ * Keeps the right panel in step with the open thread: opening one opens the panel, closing the panel closes the thread,
+ * and a thread that goes (another channel, or deleted) leaves the panel as it was before it, unless the person went back
+ * to the members (`panel.stay`).
+ */
+function ThreadPanel({ opened, thread, panel, onClosed }: { opened?: { id: string }; thread?: string; panel: { stay: boolean }; onClosed: () => void }) {
+  const { isOpen, toggle } = usePanels();
+  const open = isOpen("right");
+  const before = useRef(open);
+  useEffect(() => {
+    if (!thread) return;
+    if (!open) toggle("right");
+  }, [opened, thread]);
+  const was = useRef({ open, thread });
+  useEffect(() => {
+    const { open: wasOpen, thread: wasThread } = was.current;
+    was.current = { open, thread };
+    if (thread && !wasThread) before.current = wasOpen;
+    if (!thread && wasThread) {
+      if (open && wasOpen && !before.current && !panel.stay) toggle("right");
+      panel.stay = false;
+    }
+    if (!thread || !wasOpen || open) return;
+    // Kept a moment, so it doesn't turn into the members as the panel slides away.
+    const soon = setTimeout(onClosed, 300);
+    return () => clearTimeout(soon);
+  }, [open, thread]);
+  return null;
+}
+
+/** The right header with a thread open: back to the members, its title, and what its author and admins do with it. */
+function ThreadHead({ thread, forum, isAdmin, mine, onBack, onEdit, onSolved, onLocked, onDelete }: { thread: Thread; forum: boolean; isAdmin: boolean; mine: boolean; onBack: () => void; onEdit: () => void; onSolved: (on: boolean) => void; onLocked: (on: boolean) => void; onDelete?: () => void }) {
+  return (
+    <div className="thread-head">
+      <IconButton icon={ArrowLeft01Icon} label="Back to members" onClick={onBack} />
+      <span>{thread.title}</span>
+      {(isAdmin || mine) && (
+        <Menu label={thread.title} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label={forum ? "Post options" : "Thread options"} />}>
+          {forum && (
+            <Item icon={CheckmarkCircle02Icon} onSelect={() => onSolved(!thread.solved)}>
+              {thread.solved ? "Mark as not solved" : "Mark as solved"}
+            </Item>
+          )}
+          <Item icon={PencilEdit02Icon} onSelect={onEdit}>
+            {forum ? "Edit title and tags" : "Rename thread"}
+          </Item>
+          {isAdmin && (
+            <Item icon={thread.locked ? SquareUnlock01Icon : SquareLock01Icon} onSelect={() => onLocked(!thread.locked)}>
+              {thread.locked ? "Unlock" : "Lock"}
+            </Item>
+          )}
+          {onDelete && (
+            <Item icon={Delete02Icon} danger onSelect={onDelete}>
+              Delete post
+            </Item>
+          )}
+        </Menu>
+      )}
+    </div>
+  );
+}
+
+/** The top of a channel's history: what it is. */
+const ChannelStart = ({ channel }: { channel: Channel }) => (
+  <div className="channel-start">
+    <h2>{`Welcome to #${channel.name}`}</h2>
+    <p>{channel.topic || `This is the start of #${channel.name}.`}</p>
+  </div>
+);
+
+/** The top of a thread: its title, and a post's tags. */
+const ThreadStart = ({ thread, tags }: { thread: Thread; tags: string[] }) => (
+  <div className="channel-start">
+    <h2>{thread.title}</h2>
+    <TagList thread={thread} tags={tags} />
+  </div>
+);
 
 /** The left header: the community's name as a pill, with its menu. */
 function CommunityMenu({ name, isAdmin, canInvite, onInvite, onSettings, onNewChannel, onNewCategory }: { name: string; isAdmin: boolean; canInvite: boolean; onInvite: () => void; onSettings: () => void; onNewChannel: () => void; onNewCategory: () => void }) {
@@ -361,8 +554,8 @@ function CommunityMenu({ name, isAdmin, canInvite, onInvite, onSettings, onNewCh
   );
 }
 
-/** The main header: the open channel's name (an admin's menu) and its topic; its pins, Members and Share across from them. */
-function Bar({ channel, pins, pinned, nameOf, onPinned, isAdmin, viewOnly, onEdit, onDelete, onShare }: { channel: Channel; pins: number; pinned: () => Promise<Message[]>; nameOf: (id: string) => string; onPinned: (id: string) => void; isAdmin: boolean; viewOnly: boolean; onEdit: () => void; onDelete: () => void; onShare: () => void }) {
+/** The main header: the open channel's name (an admin's menu) and its topic; its threads, pins, Members and Share across from them. */
+function Bar({ channel, pins, pinned, threads, unreadThread, onThread, inThread, onMembers, nameOf, onPinned, isAdmin, viewOnly, onEdit, onDelete, onShare }: { channel: Channel; pins: number; pinned: () => Promise<Message[]>; threads: Thread[]; unreadThread: (t: Thread) => boolean; onThread: (id: string) => void; inThread: boolean; onMembers: () => void; nameOf: (id: string) => string; onPinned: (id: string) => void; isAdmin: boolean; viewOnly: boolean; onEdit: () => void; onDelete: () => void; onShare: () => void }) {
   const { toggle, isOpen } = usePanels();
   const narrow = useNarrow();
   const name = (
@@ -401,12 +594,29 @@ function Bar({ channel, pins, pinned, nameOf, onPinned, isAdmin, viewOnly, onEdi
           </p>
         )}
         <div className="pill">
+          {threads.length > 0 && (
+            <Pop label="Threads" align="end" trigger={<IconButton icon={BubbleChatIcon} fresh={threads.some(unreadThread)} label={threads.some(unreadThread) ? "Threads, with new replies" : "Threads"} />}>
+              {(close) => (
+                <div className="pinned">
+                  <h3>Threads</h3>
+                  {[...threads].sort((a, b) => (b.last?.at ?? b.at) - (a.last?.at ?? a.at)).map((t) => (
+                    <button key={t.id} type="button" data-unread={unreadThread(t) || undefined} onClick={() => (close(), onThread(t.id))}>
+                      <span>
+                        <b>{t.title}</b>
+                      </span>
+                      <span>{`${replies(t.count)} · ${ago(t.last?.at ?? t.at)}`}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Pop>
+          )}
           {pins > 0 && (
             <Pop label="Pinned messages" align="end" trigger={<IconButton icon={PinIcon} label="Pinned messages" />}>
               {(close) => <PinnedList key={pins} read={pinned} nameOf={nameOf} onPick={(id) => (close(), onPinned(id))} />}
             </Pop>
           )}
-          <IconButton icon={UserGroupIcon} label="Members" shortcut="mod+i" on={isOpen("right")} onClick={() => toggle("right")} />
+          <IconButton icon={UserGroupIcon} label="Members" shortcut="mod+i" on={isOpen("right") && !inThread} onClick={() => (inThread && isOpen("right") ? onMembers() : toggle("right"))} />
         </div>
         {narrow ? (
           <div className="pill">
@@ -533,6 +743,7 @@ function ChannelList({ categories, inCategory, open, unread, isAdmin, me, rank, 
             #
           </span>
           {c.name}
+          {c.forum && <small>forum</small>}
         </span>
       </SidebarItem>
     </div>
@@ -658,45 +869,6 @@ function MemberList({ members, here, me, rank, onAdmin, onRemove }: { members: M
   );
 }
 
-/** A dialog's form: its fields, Cancel, and the main button, which waits for the file's answer. */
-function FormDialog({ title, about, action, ready, onClose, onSubmit, children }: { title: string; about?: string; action: string; ready: boolean; onClose: () => void; onSubmit: () => Promise<boolean>; children: ReactNode }) {
-  const [busy, setBusy] = useState(false);
-  const id = useRef(`form-${crypto.randomUUID()}`).current;
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && onClose()}
-      title={title}
-      about={about}
-      foot={
-        <>
-          <button type="button" className="outline-btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" form={id} className="solid-btn" disabled={!ready || busy}>
-            {action}
-          </button>
-        </>
-      }
-    >
-      <form
-        id={id}
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!ready || busy) return;
-          setBusy(true);
-          void onSubmit()
-            .then((ok) => ok && onClose())
-            .finally(() => setBusy(false));
-        }}
-      >
-        {children}
-      </form>
-    </Dialog>
-  );
-}
-
 function ChannelDialog({ editing, categories, send, problem, onClose, onDone }: { editing: Extract<Editing, { what: "channel" }>; categories: Category[]; send: Send; problem: (e: unknown) => void; onClose: () => void; onDone: (id: string) => void }) {
   const c = editing.channel;
   const [name, setName] = useState(c?.name ?? "");
@@ -704,17 +876,21 @@ function ChannelDialog({ editing, categories, send, problem, onClose, onDone }: 
   const [adminsOnly, setAdminsOnly] = useState(c?.adminsOnly ?? false);
   const [slow, setSlow] = useState(String(c?.slow ?? 0));
   const [category, setCategory] = useState<string>(editing.category ?? "");
+  const [forum, setForum] = useState(c?.forum ?? false);
+  const [tags, setTags] = useState(c?.tags.join(", ") ?? "");
+  const id = useRef(crypto.randomUUID()).current;
   const kept = channelName(name);
+  const more = () => ({ topic, adminsOnly, slow: Number(slow), ...(forum ? { tags: tags.split(",") } : {}) });
   async function submit(): Promise<boolean> {
     try {
       if (c) {
-        await send.channelEdit(c.id, { name, topic, adminsOnly, slow: Number(slow) });
+        await send.channelEdit(c.id, { name, ...more() });
         if ((c.category ?? "") !== category) await send.channelMove(c.id, category || null, Number.MAX_SAFE_INTEGER);
         return true;
       }
-      const id = crypto.randomUUID();
-      await send.channelNew(id, name, category || null);
-      if (topic.trim() || adminsOnly || slow !== "0") await send.channelEdit(id, { topic, adminsOnly, slow: Number(slow) });
+      // The same id when it is sent again, should the second part have failed: no second channel.
+      await send.channelNew(id, name, category || null, forum);
+      if (topic.trim() || adminsOnly || slow !== "0" || tags.trim()) await send.channelEdit(id, more());
       onDone(id);
       return true;
     } catch (e) {
@@ -740,6 +916,16 @@ function ChannelDialog({ editing, categories, send, problem, onClose, onDone }: 
           <input autoComplete="off" placeholder="What it's for" maxLength={LIMITS.topic} value={topic} onChange={(e) => setTopic(e.target.value)} />
         </span>
       </label>
+      {!c && <ChoiceField label="Kind" value={forum ? "forum" : "text"} options={[{ value: "text", label: "Messages" }, { value: "forum", label: "Forum: posts with titles" }]} onChange={(kind) => setForum(kind === "forum")} />}
+      {forum && (
+        <label className="panel-named">
+          <span>Tags</span>
+          <span className="field">
+            <input autoComplete="off" placeholder="question, bug, idea" value={tags} onChange={(e) => setTags(e.target.value)} />
+          </span>
+          <small className="quiet">Words to sort its posts by, with commas between them.</small>
+        </label>
+      )}
       {categories.length > 0 && (
         <ChoiceField label="Category" value={category} options={[{ value: "", label: "No category" }, ...categories.map((x) => ({ value: x.id, label: x.name }))]} onChange={setCategory} />
       )}

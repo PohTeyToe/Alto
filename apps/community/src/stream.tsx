@@ -1,22 +1,27 @@
-// One channel as the page shows it: its messages in a column that scrolls under the bar, oldest at the top, and the
-// composer at its foot. The newest messages are the channel's document (the host's Stream, which view follows);
-// older ones come from history as the person scrolls up, and stay here while the page is open. What the person sends
-// shows at once and is marked "Not sent. Retry" if it fails; its words are never lost.
-import { ArrowTurnBackwardIcon, ArrowUp02Icon, Attachment01Icon, Cancel01Icon, Copy01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
+// One stream as the page shows it, a channel in the middle or a thread beside it: its messages in a column that scrolls
+// under the bar, oldest at the top, and the composer at its foot. The newest messages are the stream's document (the
+// host's Stream, which view follows); older ones come from history as the person scrolls up, and stay here while the page
+// is open. What the person sends shows at once and is marked "Not sent. Retry" if it fails; its words are never lost.
+import { ArrowTurnBackwardIcon, ArrowUp02Icon, Attachment01Icon, BubbleChatIcon, Cancel01Icon, Copy01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
-import { Avatar, IconButton, Item, Menu, TextReveal } from "alto-ui/kit";
+import { Avatar, IconButton, Item, LearnMore, Menu, TextReveal } from "alto-ui/kit";
+import { ago } from "alto-ui/ago";
 import { copyText } from "alto-ui/clipboard";
 import { Markdown } from "alto-ui/markdown";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { LIMITS, type Channel, type Member, type Message, type Stream } from "../backend/src/community";
+import { LIMITS, type Member, type Message, type Stream, type Thread } from "../backend/src/community";
 import { MessageFiles, UploadTray, type Upload } from "./files";
+import { replies } from "./forum";
 import { ReactButton, Reactions, useReactions } from "./reactions";
 
 /** Whether the welcome's words came in already on this page: they do once. */
 let revealed = false;
 
-/** A message on its way: shown at once, under the channel's newest, until the file has it. */
-export type Pending = { id: string; channel: string; text: string; replyTo?: string; files?: Upload[]; at: number; failed?: boolean };
+/** What a stream is to the view: its id, what it is called, and what its empty composer says. `slow`: its channel's slow mode, by the channel. */
+export type Place = { id: string; label: string; hint: string; slow: { channel: string; seconds: number } };
+
+/** A message on its way: shown at once, under its stream's newest, until the file has it. */
+export type Pending = { id: string; channel: string; thread?: string; text: string; replyTo?: string; files?: Upload[]; at: number; failed?: boolean };
 
 /** Messages by one author within this long of the one before show under one name. */
 const RUN_MS = 5 * 60_000;
@@ -43,12 +48,14 @@ function openLinks(e: MouseEvent) {
 /** What a system line says happened. */
 const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed" };
 
-export function StreamView({ channel, stream, older, read, me, members, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, worker, problem, returned, uploads, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onSeen, onOlder, onInvite }: {
-  channel: Channel;
+export function StreamView({ place, start, stream, older, read, me, members, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onThread, onSeen, onOlder, onInvite }: {
+  place: Place;
+  /** What the top of its history says. */
+  start?: ReactNode;
   stream?: Stream;
   /** Older messages history read, oldest first, and whether it has more. */
   older?: Stream;
-  /** The person's read marker as the channel opened (the view is the channel's own, made anew for each). */
+  /** The person's read marker as the stream opened (the view is the stream's own, made anew for each). */
   read: number;
   me?: string;
   members: Member[];
@@ -64,12 +71,17 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
   /** The community is new and the person is its owner: Invite people beside the welcome. */
   firstRun: boolean;
   pending: Pending[];
+  /** A channel's threads, by the message each started from; none in a thread. */
+  threads?: Map<string, Thread>;
+  unreadThread?: (t: Thread) => boolean;
   worker: LiveWorker;
   problem: (e: unknown) => void;
   /** Changes when a message is put back in the composer (putBack). */
   returned: number;
   /** The files the next message here takes. */
   uploads: Upload[];
+  /** Files are being dragged over the page, and would go on the next message here. */
+  dropping: boolean;
   onAttach: (files: File[]) => void;
   onRetryUpload: (u: Upload) => void;
   onRemoveUpload: (u: Upload) => void;
@@ -78,7 +90,9 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
   onEdit: (m: Message, text: string) => Promise<boolean>;
   onDelete: (m: Message) => void;
   onReact: (m: Message, emoji: string, on: boolean) => Promise<unknown>;
-  onPin: (m: Message, on: boolean) => void;
+  onPin?: (m: Message, on: boolean) => void;
+  /** Opens the thread from this message, or starts it. */
+  onThread?: (m: Message) => void;
   onSeen: (m: Message) => void;
   /** Reads the messages before the one with id `before`; answers whether any came. */
   onOlder: (before: string) => Promise<boolean>;
@@ -89,7 +103,7 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
   const [flash, setFlash] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
-  /** Where the person had read to as the channel opened: the "New" line stays above the first message after it. */
+  /** Where the person had read to as the stream opened: the "New" line stays above the first message after it. */
   const [readFrom] = useState(read);
   const byId = new Map(members.map((m) => [m.id, m]));
   const nameOf = (id: string) => byId.get(id)?.name ?? (id === me ? "You" : "Someone");
@@ -97,10 +111,11 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
   // The document's messages, after the older ones history brought that it no longer holds.
   const doc = stream?.messages ?? [];
   const from = doc[0]?.n ?? Number.MAX_SAFE_INTEGER;
-  const messages = [...(older?.messages ?? []).filter((m) => m.n < from), ...doc];
+  const more = older ? older.more : (stream?.more ?? false);
+  // A thread's first is the message it started from.
+  const messages = [...(!more && stream?.root ? [stream.root] : []), ...(older?.messages ?? []).filter((m) => m.n < from), ...doc];
   const shown = new Set(messages.map((m) => m.id));
   const waiting = pending.filter((p) => !shown.has(p.id));
-  const more = older ? older.more : (stream?.more ?? false);
   const newest = messages.at(-1);
 
   // The newest message in view as it comes, while the person is at the foot; the channel opens at its foot.
@@ -140,12 +155,13 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
   /** Shows a message (one a reply answers, or a pinned one), reading older history until it is here. */
   async function jump(id: string) {
     atBottom.current = false;
-    while (!document.getElementById(`m-${id}`)) {
+    const find = () => scroller.current?.querySelector<HTMLElement>(`[data-id="${id}"]`);
+    while (!find()) {
       const oldest = scroller.current?.querySelector<HTMLElement>("[data-id]")?.dataset.id;
       if (!oldest || !(await onOlder(oldest))) break;
       await new Promise((r) => requestAnimationFrame(r));
     }
-    const el = document.getElementById(`m-${id}`);
+    const el = find();
     if (!el) return;
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     setFlash(id);
@@ -156,40 +172,11 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
     if (goTo && stream) void jump(goTo.id);
   }, [goTo, !!stream]);
 
-  // Files dragged over the page: they go on the next message, wherever they are let go (left to the browser, it would
-  // open the file in the app's place, and what is typed here with it).
-  const [dropping, setDropping] = useState(false);
-  const attach = useRef<((files: File[]) => void) | undefined>(undefined);
-  attach.current = canPost ? onAttach : undefined;
-  useEffect(() => {
-    const over = (e: DragEvent) => {
-      if (!e.dataTransfer?.types.includes("Files")) return;
-      e.preventDefault();
-      if (!attach.current) e.dataTransfer.dropEffect = "none";
-      else setDropping(true);
-    };
-    const drop = (e: DragEvent) => {
-      setDropping(false);
-      if (!e.dataTransfer?.types.includes("Files")) return;
-      e.preventDefault();
-      if (e.dataTransfer.files.length) attach.current?.([...e.dataTransfer.files]);
-    };
-    const leave = (e: DragEvent) => !e.relatedTarget && setDropping(false);
-    addEventListener("dragover", over);
-    addEventListener("drop", drop);
-    addEventListener("dragleave", leave);
-    return () => {
-      removeEventListener("dragover", over);
-      removeEventListener("drop", drop);
-      removeEventListener("dragleave", leave);
-    };
-  }, []);
-
   const newAt = messages.find((m) => m.n > readFrom && m.author !== me && m.authorKind !== "system")?.id;
 
   let previous: Message | undefined;
   return (
-    <div className="stream">
+    <div className="stream" data-stream={place.id}>
       <div
         ref={scroller}
         className="stream-scroll"
@@ -201,13 +188,14 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
       >
         <div className="stream-column">
           {more && <div ref={top} className="stream-more" aria-hidden />}
-          {!more && stream && <ChannelStart channel={channel} />}
+          {!more && stream && start}
           {stream && !messages.length && !waiting.length && <p className="quiet stream-empty">No messages yet. Say hello.</p>}
-          <ol className="messages" aria-label={`Messages in #${channel.name}`}>
+          <ol className="messages" aria-label={`Messages in ${place.label}`}>
             {messages.map((m) => {
               const run = previous && !m.replyTo && m.authorKind === "person" && previous.authorKind === m.authorKind && previous.author === m.author && m.at - previous.at < RUN_MS && newAt !== m.id;
               previous = m;
               const author = byId.get(m.author);
+              const thread = threads?.get(m.id);
               return (
                 <Fragment key={m.id}>
                   {newAt === m.id && (
@@ -216,7 +204,7 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
                     </li>
                   )}
                   {m.authorKind === "system" ? (
-                    <li id={`m-${m.id}`} data-n={m.n} data-id={m.id} className="system-line">
+                    <li data-n={m.n} data-id={m.id} className="system-line">
                       <span>{`${nameOf(m.author)} ${HAPPENED[m.text] ?? m.text}.`}</span>
                       <time>{when(m.at)}</time>
                     </li>
@@ -228,9 +216,12 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
                       image={author?.image}
                       me={me}
                       canWrite={canWrite}
-                      canPost={canPost}
+                      canReply={canPost && m.id !== stream?.root?.id}
                       isAdmin={isAdmin}
                       nameOf={nameOf}
+                      thread={thread}
+                      threadUnread={!!thread && !!unreadThread?.(thread)}
+                      onThread={onThread && (thread || canPost) ? () => onThread(m) : undefined}
                       pinned={pinned.has(m.id)}
                       flash={flash === m.id}
                       editing={editing === m.id}
@@ -244,7 +235,7 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
                       onCancelEdit={() => setEditing(undefined)}
                       onDelete={() => onDelete(m)}
                       onReact={(emoji, on) => onReact(m, emoji, on)}
-                      onPin={(on) => onPin(m, on)}
+                      onPin={onPin && ((on) => onPin(m, on))}
                       onJump={(id) => void jump(id)}
                       files={m.files && <MessageFiles files={m.files} worker={worker} problem={problem} />}
                     >
@@ -283,7 +274,7 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
         </div>
       </div>
       {canPost ? (
-        <Composer key={channel.id} channel={channel} slow={isAdmin ? 0 : channel.slow} returned={returned} replying={replying} replyName={replying ? nameOf(replying.author) : ""} onCancelReply={() => setReplying(undefined)} uploads={uploads} dropping={dropping} onAttach={onAttach} onRetryUpload={onRetryUpload} onRemoveUpload={onRemoveUpload} onSend={(text) => {
+        <Composer key={place.id} place={place} returned={returned} replying={replying} replyName={replying ? nameOf(replying.author) : ""} onCancelReply={() => setReplying(undefined)} uploads={uploads} dropping={dropping} onAttach={onAttach} onRetryUpload={onRetryUpload} onRemoveUpload={onRemoveUpload} onSend={(text) => {
           atBottom.current = true;
           onSend(text, replying?.id);
           setReplying(undefined);
@@ -295,24 +286,20 @@ export function StreamView({ channel, stream, older, read, me, members, canWrite
   );
 }
 
-/** The top of a channel's history: what it is. */
-const ChannelStart = ({ channel }: { channel: Channel }) => (
-  <div className="channel-start">
-    <h2>{`Welcome to #${channel.name}`}</h2>
-    <p>{channel.topic || `This is the start of #${channel.name}.`}</p>
-  </div>
-);
-
-function MessageRow({ m, run, name, image, me, canWrite, canPost, isAdmin, nameOf, pinned, flash, editing, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onReact, onPin, onJump, files, children }: {
+function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, nameOf, thread, threadUnread, onThread, pinned, flash, editing, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onReact, onPin, onJump, files, children }: {
   m: Message;
   run: boolean;
   name: string;
   image?: string;
   me?: string;
   canWrite: boolean;
-  canPost: boolean;
+  canReply: boolean;
   isAdmin: boolean;
   nameOf: (id: string) => string;
+  /** The thread that started from it. */
+  thread?: Thread;
+  threadUnread: boolean;
+  onThread?: () => void;
   pinned: boolean;
   flash: boolean;
   editing: boolean;
@@ -325,7 +312,7 @@ function MessageRow({ m, run, name, image, me, canWrite, canPost, isAdmin, nameO
   onCancelEdit: () => void;
   onDelete: () => void;
   onReact: (emoji: string, on: boolean) => Promise<unknown>;
-  onPin: (on: boolean) => void;
+  onPin?: (on: boolean) => void;
   onJump: (id: string) => void;
   /** Its files, under its words. */
   files?: ReactNode;
@@ -337,7 +324,7 @@ function MessageRow({ m, run, name, image, me, canWrite, canPost, isAdmin, nameO
   const [revealing] = useState(reveal);
   const body = m.deleted ? <p className="message-gone">Message deleted</p> : <Markdown text={m.text} />;
   return (
-    <li id={`m-${m.id}`} data-n={m.n} data-id={m.id} className={`message${run ? " is-run" : ""}${flash ? " is-flash" : ""}`} tabIndex={-1}>
+    <li data-n={m.n} data-id={m.id} className={`message${run ? " is-run" : ""}${flash ? " is-flash" : ""}`} tabIndex={-1}>
       {m.reply && (
         <button type="button" className="quote" onClick={() => onJump(m.reply!.id)}>
           <QuoteBend />
@@ -364,12 +351,18 @@ function MessageRow({ m, run, name, image, me, canWrite, canPost, isAdmin, nameO
         )}
         {files}
         <Reactions shown={shown} me={me} nameOf={nameOf} onToggle={canWrite ? toggle : undefined} />
+        {thread && (
+          <LearnMore className="thread-link" data-unread={threadUnread || undefined} onClick={onThread}>
+            {thread.last && thread.count ? `${replies(thread.count)}, last ${ago(thread.last.at)}` : thread.title}
+          </LearnMore>
+        )}
         {children}
       </div>
       {!m.deleted && !editing && (
         <div className="message-tools pill">
           {canWrite && <ReactButton onPick={(emoji) => toggle(emoji, true)} />}
-          {canPost && <IconButton icon={ArrowTurnBackwardIcon} label="Reply" onClick={onReply} />}
+          {canReply && <IconButton icon={ArrowTurnBackwardIcon} label="Reply" onClick={onReply} />}
+          {onThread && <IconButton icon={BubbleChatIcon} label={thread ? "Open thread" : "Start a thread"} onClick={onThread} />}
           <Menu label="Message" align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
             {mine && (
               <Item icon={PencilEdit02Icon} onSelect={onEdit}>
@@ -381,7 +374,7 @@ function MessageRow({ m, run, name, image, me, canWrite, canPost, isAdmin, nameO
                 Copy text
               </Item>
             )}
-            {isAdmin && (
+            {isAdmin && onPin && (
               <Item icon={pinned ? PinOffIcon : PinIcon} onSelect={() => onPin(!pinned)}>
                 {pinned ? "Unpin" : "Pin"}
               </Item>
@@ -438,7 +431,7 @@ function EditField({ text, blank, onSave, onCancel }: { text: string; blank: boo
   );
 }
 
-/** What the person writes in a channel, kept per channel while the page is open. */
+/** What the person writes in a stream, kept per stream while the page is open. */
 const drafts = new Map<string, string>();
 /** When the person last wrote from this page in each channel in slow mode, for its wait. The file keeps its own. */
 const sentAt = new Map<string, number>();
@@ -455,15 +448,15 @@ function useSlow(channel: string, slow: number): number {
   return left;
 }
 
-/** Puts a message's words back in its channel's composer, before what was typed since. It never went, so slow mode doesn't count it. */
-export function putBack(channel: string, text: string) {
-  drafts.set(channel, [text, drafts.get(channel)].filter(Boolean).join("\n"));
-  sentAt.delete(channel);
+/** Puts a message's words back in its stream's composer, before what was typed since. It never went, so slow mode doesn't count it. */
+export function putBack(p: Pending) {
+  const stream = p.thread ?? p.channel;
+  drafts.set(stream, [p.text, drafts.get(stream)].filter(Boolean).join("\n"));
+  sentAt.delete(p.channel);
 }
 
-function Composer({ channel, slow, returned, replying, replyName, onCancelReply, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend }: {
-  channel: Channel;
-  slow: number;
+function Composer({ place, returned, replying, replyName, onCancelReply, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend }: {
+  place: Place;
   returned: number;
   replying?: Message;
   replyName: string;
@@ -476,9 +469,10 @@ function Composer({ channel, slow, returned, replying, replyName, onCancelReply,
   onRemoveUpload: (u: Upload) => void;
   onSend: (text: string) => void;
 }) {
-  const [text, setText] = useState(() => drafts.get(channel.id) ?? "");
-  const wait = useSlow(channel.id, slow);
-  const hint = wait ? `Slow mode: you can write again in ${wait} s` : slow ? `Message #${channel.name} (slow mode: one every ${slow < 60 ? `${slow} s` : `${slow / 60} min`})` : `Message #${channel.name}`;
+  const { channel, seconds: slow } = place.slow;
+  const [text, setText] = useState(() => drafts.get(place.id) ?? "");
+  const wait = useSlow(channel, slow);
+  const hint = wait ? `Slow mode: you can write again in ${wait} s` : slow ? `${place.hint} (slow mode: one every ${slow < 60 ? `${slow} s` : `${slow / 60} min`})` : place.hint;
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   // A message waits for its files: one still uploading, or that didn't, is sent or taken off first.
@@ -486,15 +480,15 @@ function Composer({ channel, slow, returned, replying, replyName, onCancelReply,
   // Words put back before a draft may be too many: they stay here to be cut.
   const long = [...text].length > LIMITS.chars;
   const ready = !uploading && !long && !wait && (!!text.trim() || uploads.length > 0);
-  useEffect(() => void drafts.set(channel.id, text), [channel.id, text]);
+  useEffect(() => void drafts.set(place.id, text), [place.id, text]);
   // A message put back is in the draft by now.
-  useEffect(() => setText(drafts.get(channel.id) ?? ""), [returned]);
+  useEffect(() => setText(drafts.get(place.id) ?? ""), [returned]);
   useEffect(() => {
     if (replying) box.current?.focus();
   }, [replying?.id]);
   function send() {
     if (!ready) return;
-    if (slow) sentAt.set(channel.id, Date.now());
+    if (slow) sentAt.set(channel, Date.now());
     onSend(text);
     setText("");
   }
@@ -533,4 +527,3 @@ function Composer({ channel, slow, returned, replying, replyName, onCancelReply,
     </form>
   );
 }
-

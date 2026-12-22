@@ -11,20 +11,42 @@ export type Community = { name: string; about: string; welcome: string; at: numb
 export type Category = { id: string; name: string; pos: number };
 
 /**
- * A channel of messages. `category` is null for one above every category. `adminsOnly`:
+ * A channel of messages, or with `forum`, of posts: each a thread with a title, and tags from `tags`. `category` is null for one above every category. `adminsOnly`:
  * only the owner and admins post in it. `slow`: slow mode, the seconds one person waits between two messages in it (0:
- * none; the owner and admins never wait). `last`: its newest message, for unread (its `n` against the reader's marker).
+ * none; the owner and admins never wait). `last`: its newest message, or a forum's newest post's first, for unread (its
+ * `n` against the reader's marker).
  */
 export type Channel = {
   id: string;
   name: string;
   topic: string;
+  forum: boolean;
+  tags: string[];
   category: string | null;
   pos: number;
   adminsOnly: boolean;
   slow: number;
   at: number;
   last?: { id: string; n: number; author: string };
+};
+
+/**
+ * Messages beside a channel's own. One started from a message (`root`, which stays in the channel), or a forum's post
+ * (its `root` is its first message, in the thread itself, under the same id). `count`: its replies. `last`: its newest
+ * message, once it has one. `locked`: only the owner and admins write in it. `solved`, `tags`: a post's.
+ */
+export type Thread = {
+  id: string;
+  channel: string;
+  root: string;
+  title: string;
+  by: string;
+  at: number;
+  count: number;
+  last?: { id: string; n: number; at: number; author: string };
+  locked: boolean;
+  solved: boolean;
+  tags: string[];
 };
 
 /**
@@ -43,19 +65,22 @@ export type Removed = { name?: string; at: number; onFile: boolean };
 export type Pin = { channel: string; message: string; by: string; at: number };
 
 /**
- * The page's state. `reads`: read markers by user, then by stream (a channel's id): the `n` of the newest message they
- * have read. Each page receives only its own person's (the host's read filter). `here`: who has the community open now.
- * `removed`: who was removed, by id, for the owner's pages alone (null for anyone else's).
+ * The page's state. `reads`: read markers by user, then by stream (a channel's or a thread's id): the `n` of the newest
+ * message they have read. Someone with a marker in a thread follows it: they wrote in it or opened it. Each page receives only its own person's (the host's read filter). `here`: who has the community open now.
+ * `removed`: who was removed, by id, for the owner's pages alone (null for anyone else's). `touched`: the last messages
+ * changed that are older than their stream's document holds, `v` counting up: a page that shows one reads it again.
  */
 export type State = {
   community: Community;
   categories: Category[];
   channels: Channel[];
+  threads: Thread[];
   members: Member[];
   pins: Pin[];
   reads: Record<string, Record<string, number>>;
   here: string[];
   removed: Record<string, Removed> | null;
+  touched: { id: string; v: number }[];
 };
 
 /** The words a reply quotes: the start of the message it answers and how many files it has, or that it was deleted. */
@@ -75,12 +100,14 @@ export type Reaction = { emoji: string; users: string[] };
 
 /**
  * One message. `n` orders them (the file's own count). A system message's `text` is what happened ("joined", "left",
- * "removed") and its `author` who it happened to. `deleted`: kept as "Message deleted" because a reply quotes it.
+ * "removed") and its `author` who it happened to. `thread`: the one it is in. `deleted`: kept as "Message deleted"
+ * because a reply quotes it or a thread started from it.
  */
 export type Message = {
   id: string;
   n: number;
   channel: string;
+  thread?: string;
   authorKind: AuthorKind;
   author: string;
   text: string;
@@ -93,16 +120,19 @@ export type Message = {
   deleted?: true;
 };
 
-/** A stream's document: its newest messages, oldest first, and whether older ones are kept (history reads them). */
-export type Stream = { messages: Message[]; more: boolean };
+/**
+ * A stream's document: its newest messages, oldest first, and whether older ones are kept (history reads them). `root`:
+ * the channel's message a thread started from.
+ */
+export type Stream = { messages: Message[]; more: boolean; root?: Message };
 
-/** The protocol a stream's document is keyed under (by its channel's id): Statewire's default, the page's own. */
+/** The protocol a stream's document is keyed under (by its channel's or thread's id): Statewire's default, the page's own. */
 export const STREAM_PROTOCOL = "default";
 
 /** How many of a stream's newest messages its document holds, and the most history answers at once. */
 export const STREAM_SIZE = 100;
 
-export const LIMITS = { channels: 100, categories: 20, chars: 4000, name: 32, categoryName: 40, communityName: 60, about: 300, topic: 300, reactions: 20, pins: 50, files: 4, fileBytes: 1024 * 1024, fileName: 120 } as const;
+export const LIMITS = { channels: 100, categories: 20, chars: 4000, name: 32, categoryName: 40, communityName: 60, about: 300, topic: 300, reactions: 20, pins: 50, files: 4, fileBytes: 1024 * 1024, fileName: 120, threads: 2000, title: 100, tags: 20, tag: 24 } as const;
 
 /** Slow mode's waits, in seconds; 0 is off. */
 export const SLOW = [0, 5, 30, 60, 300] as const;
