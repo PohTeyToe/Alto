@@ -541,6 +541,7 @@ button.waterfall-row:is(:hover, :focus-visible, [aria-expanded="true"]) {
 .dialog-foot {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   padding: 0 20px 20px;

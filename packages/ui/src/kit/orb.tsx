@@ -159,11 +159,13 @@ export type OrbProps = {
   height?: number;
   /** Half of `size` makes it round. */
   radius?: number;
+  /** Only its colors, at rest: for one among many, as a browser draws only a few moving ones. */
+  still?: boolean;
   className?: string;
   style?: CSSProperties;
 };
 
-export function Orb({ seed, size = 280, width: widthProp, height: heightProp, radius: radiusProp, className, style }: OrbProps) {
+export function Orb({ seed, size = 280, width: widthProp, height: heightProp, radius: radiusProp, still, className, style }: OrbProps) {
   const decoded = useMemo(() => decodeSeed(seed), [seed]);
   const config = useMemo(() => decoded?.config ?? generatedConfig(seed), [decoded, seed]);
   const calm = useCalm();
@@ -176,7 +178,7 @@ export function Orb({ seed, size = 280, width: widthProp, height: heightProp, ra
   return (
     // Its colors are under it too, for a browser without WebGL.
     <div className={className} aria-hidden style={{ position: "relative", flex: "none", width, height, overflow: "hidden", borderRadius: radius, background: `linear-gradient(135deg, ${color1}, ${color2}, ${color3})`, ...style }}>
-      {hasWebGL() && <Warp width={width} height={height} frame={decoded?.image ? decoded.time * 1000 : undefined} colors={[color1, color2, color3]} shape={config.shape} {...config.values} speed={calm ? 0 : config.values.speed} />}
+      {!still && hasWebGL() && <Warp width={width} height={height} frame={decoded?.image ? decoded.time * 1000 : undefined} colors={[color1, color2, color3]} shape={config.shape} {...config.values} speed={calm ? 0 : config.values.speed} />}
       {config.grain > 0 && <div style={{ position: "absolute", inset: 0, pointerEvents: "none", backgroundImage: `url("${GRAIN_TEXTURE}")`, backgroundSize: "140px 140px", mixBlendMode: "overlay", opacity: config.grain }} />}
     </div>
   );
