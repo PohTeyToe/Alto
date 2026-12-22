@@ -516,12 +516,14 @@ function App() {
     },
     remove(entry) {
       // A file: Alto asks first, in its own dialog, saying what Delete does to it. A no changes nothing.
-      if (entry.kind === "file") void run(async () => {
+      if (entry.kind === "file") {
+        const gone = async () => {
           await alto.files.delete(entry.file.key, { from: entry.name });
           // Gone from here now, though its host may be a while listing the rest again.
           setListed((was) => was && { ...was, files: was.files.filter((f) => f.key !== entry.file.key) });
-        }, `Couldn't delete ${entry.name}.`);
-      else if (entry.kind === "folder") void run(() => alto.files.folders.delete(entry.folder.host, entry.folder.id), `Couldn't delete ${entry.name}.`);
+        };
+        void run(gone, `Couldn't delete ${entry.name}.`);
+      } else if (entry.kind === "folder") void run(() => alto.files.folders.delete(entry.folder.host, entry.folder.id), `Couldn't delete ${entry.name}.`);
       else
         asks({
           kind: "confirm",
