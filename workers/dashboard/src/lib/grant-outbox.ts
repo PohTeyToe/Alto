@@ -12,6 +12,7 @@ import type { SpendLimit } from "./ai-spend";
 import type { AppPolicy } from "./ai-spend";
 import type { ConnectionPolicy } from "../../../cloud/connections";
 import type { PushPolicy } from "../../../cloud/push";
+import { resourceLoaded } from "./account-resource";
 import { background } from "./stale-chunks";
 
 export type AccountCap = "ai" | "github" | "atproto" | "notifications";
@@ -33,11 +34,14 @@ type NewOp = Op extends infer O ? (O extends Op ? Omit<O, "id" | "account" | "er
 
 const KEY = "grant-outbox";
 
+/** An answer the account may have and that couldn't be read now: neither a yes, a no, nor none. */
+export type Unread = "unread";
+/** Each capability's grants in the account, by app. */
 export interface AccountView {
-  ai: Record<string, AppPolicy>;
-  providers: Record<"github" | "atproto", Record<string, ConnectionPolicy>>;
-  /** Undefined when only these couldn't be read: that isn't an account with none. */
-  notifications?: Record<string, PushPolicy>;
+  ai: Record<string, AppPolicy> | Unread;
+  github: Record<string, ConnectionPolicy> | Unread;
+  atproto: Record<string, ConnectionPolicy> | Unread;
+  notifications: Record<string, PushPolicy> | Unread;
 }
 
 async function read(): Promise<Op[]> {
@@ -142,32 +146,32 @@ export async function pendingOf(did: string): Promise<Partial<Record<AccountCap,
 }
 
 const apply = (view: AccountView, op: Op) => {
-  if (op.cap === "notifications" && !view.notifications) return;
-  const into = (op.cap === "ai" ? view.ai : op.cap === "notifications" ? view.notifications : view.providers[op.cap]) as Record<string, Policy>;
+  const into = view[op.cap] as Record<string, Policy> | Unread;
+  if (into === "unread") return;
   if (op.kind === "set") into[op.did] = op.policy;
   else if (op.kind === "reset") delete into[op.did];
   else if (op.kind === "upload") into[op.did] ??= op.policy;
-  else if (op.cap === "ai" && view.ai[op.did]) view.ai[op.did] = { ...view.ai[op.did]!, limit: op.limit };
+  else if (into[op.did]) into[op.did] = { ...(into[op.did] as AppPolicy), limit: op.limit };
 };
 
-/** When the notifications' code last didn't load, and how long the grants then read without trying it (its tries take 7.5 s). */
+/** When the notifications' code last didn't load, and how long they then read as "unread" without waiting for its tries (7.5 s). */
 let pushMissedAt = -Infinity;
 const PUSH_AGAIN_MS = 30_000;
 
-/** The account's grants with its waiting ops on top; undefined signed out or while the account can't be read. */
+/** The account's grants with its waiting ops on top, each capability's as it reads; undefined when nobody is signed in. */
 export async function accountView(force = false): Promise<AccountView | undefined> {
   const account = await loadAccount();
   if (account.status !== "signed-in") return undefined;
   const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
-  // Its code not loading is its pushes not reading (below).
-  const pushes = Date.now() - pushMissedAt < PUSH_AGAIN_MS ? undefined : import("./push").then((m) => m.loadCloudPush(force), () => void (pushMissedAt = Date.now()));
+  const wait = resourceLoaded("push") || Date.now() - pushMissedAt >= PUSH_AGAIN_MS;
+  const pushes = wait ? import("./push").then((m) => m.loadCloudPush(force), () => void (pushMissedAt = Date.now())) : undefined;
   const [ai, conns, push] = await Promise.all([loadCloudAi(force), loadCloudConnections(force), pushes]);
-  if (!ai || !conns) return undefined;
-  // Notifications' grants only where the account's pushes read: AI and connections don't wait on them, and an app is
-  // asked about notifications only once they read (requestPermission).
-  const view: AccountView = { ai: {}, providers: { github: {}, atproto: {} }, ...(push ? { notifications: { ...push.apps } } : {}) };
-  for (const [did, a] of Object.entries(ai.apps)) if (a.policy) view.ai[did] = a.policy;
-  for (const cap of ["github", "atproto"] as const) Object.assign(view.providers[cap], conns.providers[cap]?.apps ?? {});
+  const view: AccountView = {
+    ai: ai ? Object.fromEntries(Object.entries(ai.apps).flatMap(([did, a]) => (a.policy ? [[did, a.policy]] : []))) : "unread",
+    github: conns ? { ...conns.providers.github?.apps } : "unread",
+    atproto: conns ? { ...conns.providers.atproto?.apps } : "unread",
+    notifications: push ? { ...push.apps } : "unread",
+  };
   for (const op of await read()) if (op.account === account.user.id) apply(view, op);
   return view;
 }

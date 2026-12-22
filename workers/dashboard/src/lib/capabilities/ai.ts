@@ -73,6 +73,7 @@ async function modelFor(
 ): Promise<{ model: ShellModel; end?: (answered: boolean) => void }> {
   if ((await loadAccount()).status === "signed-in") return { model: cloudModel(did, hint) };
   const limit = await limitOf(did);
+  if (limit === undefined) throw new CapabilityError("unavailable", "Can't reach your Alto account right now. Try again in a moment.");
   const model = await keyModel(hint);
   const id = model.modelId ?? DEFAULT_MODEL;
   const spent = await localSpent(did);

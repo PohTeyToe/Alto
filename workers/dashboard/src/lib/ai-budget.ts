@@ -6,7 +6,6 @@
 // Prices and formats: src/lib/ai-spend.ts.
 import { META, committed, req, store } from "./db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "./ai-spend";
-import { signedIn } from "./account-resource";
 import { loadAccount } from "./cloud";
 import { accountView, enqueue, onOutboxChanged } from "./grant-outbox";
 
@@ -28,9 +27,14 @@ export async function allLimits(): Promise<Record<string, SpendLimit>> {
   return ((await req((await store("readonly", META)).get(LIMITS))) as Record<string, SpendLimit> | undefined) ?? {};
 }
 
-/** The app's daily limit (the account's with this device's waiting changes, signed in); DEFAULT_LIMIT until one is picked. */
-export async function limitOf(did: string): Promise<SpendLimit> {
-  const l = (await signedIn()) ? (await accountView())?.ai[did]?.limit : (await allLimits())[did];
+/**
+ * The app's daily limit (the account's with this device's waiting changes, signed in); DEFAULT_LIMIT until one is
+ * picked, and undefined while the account's can't be read.
+ */
+export async function limitOf(did: string): Promise<SpendLimit | undefined> {
+  const ai = (await accountView())?.ai;
+  if (ai === "unread") return undefined;
+  const l = ai ? ai[did]?.limit : (await allLimits())[did];
   return l === undefined ? DEFAULT_LIMIT : l;
 }
 

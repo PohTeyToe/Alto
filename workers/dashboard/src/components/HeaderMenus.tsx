@@ -296,7 +296,7 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
         const out = [];
         for (const n of list.slice(0, 8)) {
           const app = await appWithBundleId(n.app).catch(() => undefined);
-          const ask = app?.apis?.includes("notifications") && !asked.has(n.app) && !(await grantsOf(n.app).catch(() => ({}) as Record<string, string>))["notifications"] ? app : undefined;
+          const ask = app?.apis?.includes("notifications") && !asked.has(n.app) && (await grantsOf(n.app).catch(() => ({ notifications: "unread" }) as const)).notifications === undefined ? app : undefined;
           asked.add(n.app);
           out.push({ ...n, appName: app?.name, ...(ask ? { ask } : {}) });
         }

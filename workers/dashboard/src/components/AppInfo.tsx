@@ -583,7 +583,7 @@ function AppPin({ app }: { app: AppSummary }) {
 
 /** What the app may use beyond its sandbox (src/lib/permissions.ts), when it ever asked or its build declares any: what it asked for, each to turn off or ask again, then what it declares. */
 function Permissions({ did, name, declared, network }: { did: string; name: string; declared?: FramePermission[]; network?: AppSummary["network"] }) {
-  const grants = useGrants()[did];
+  const grants = useGrants().known[did];
   const reaches = network === "public" || !!network?.length;
   if (!grants && !declared?.length && !reaches) return null;
   return (

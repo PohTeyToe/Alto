@@ -7,7 +7,12 @@ export const signedIn = async (): Promise<boolean> => (await loadAccount()).stat
 
 const RETRY_MS = 3_000;
 
+const made = new Set<string>();
+/** Whether the code of the resource at `prefix` has loaded in this page, whoever asked for it. */
+export const resourceLoaded = (prefix: string): boolean => made.has(prefix);
+
 export function accountResource<T>(prefix: string) {
+  made.add(prefix);
   const call = (path: string, init: RequestInit = {}): Promise<Response> =>
     fetch(`/api/cloud/${prefix}${path}`, {
       credentials: "same-origin",

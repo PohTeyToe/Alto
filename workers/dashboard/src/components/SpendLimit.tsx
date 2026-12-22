@@ -101,7 +101,8 @@ function useAiSpend(did: string): { limit: SpendLimit; spent: number } | undefin
       const limit = await limitOf(did);
       const cloud = account.status === "signed-in" ? await loadCloudAi(force) : null;
       const spent = cloud ? (cloud.apps[did]?.spent ?? 0) : await localSpent(did);
-      if (live) setState({ limit, spent });
+      // Unread: what was shown stays, never the default in its place.
+      if (live && limit !== undefined) setState({ limit, spent });
     };
     void load(true);
     const offBudget = onBudgetChanged((d) => d === did && void load());

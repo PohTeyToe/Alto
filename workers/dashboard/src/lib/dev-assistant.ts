@@ -4,7 +4,7 @@
 //
 // Its model calls go the way an app's do (capabilities/ai.ts serveAi, over a port of its own): the person is asked
 // once whether it may use their AI, with a daily spend limit, and what it spends is metered against that limit.
-import { accountUnreadable, askAgain, askToRaiseLimit, askToSetUpAi, grantsOf, requestPermission } from "./permissions";
+import { askAgain, askToRaiseLimit, askToSetUpAi, grantsOf, requestPermission } from "./permissions";
 import { serveAi } from "./capabilities/ai";
 import { runningApps } from "./logs";
 import { SKILLS } from "./dev-skills";
@@ -40,8 +40,8 @@ export const DEV_ASSISTANT = { id: ID, bundleId: ID, verifiedId: ID, name: "Deve
  * Undefined: the question was closed, and may be asked again (askToAllowAi).
  */
 export async function aiBlocked(): Promise<"unreadable" | "refused" | undefined> {
-  if (await accountUnreadable("ai")) return "unreadable";
-  return (await grantsOf(ID)).ai === "denied" ? "refused" : undefined;
+  const { ai } = await grantsOf(ID);
+  return ai === "unread" ? "unreadable" : ai === "denied" ? "refused" : undefined;
 }
 /** Asks the person again whether the assistant may use AI, after they closed the question (the chat's Allow AI). */
 export const askToAllowAi = () => askAgain(DEV_ASSISTANT, "ai");

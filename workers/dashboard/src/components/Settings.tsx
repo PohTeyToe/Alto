@@ -24,7 +24,7 @@ import {
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
 import { onOutboxChanged, pendingOf, type AccountCap } from "../lib/grant-outbox";
 import { DEV_ASSISTANT } from "../lib/dev-assistant";
-import { CAPABILITIES, PROVIDERS, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
+import { CAPABILITIES, PROVIDERS, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Kept, type ProviderCapability } from "../lib/permissions";
 import {
   disconnect,
   finishConnect,
@@ -830,7 +830,7 @@ function KeyField({
 const GRANT_LABEL = { granted: "Allowed", denied: "Not allowed" } as const;
 
 /** Every app's grants, revocable. Shared with App info. `away`: the app isn't on this device, so there's no Allow. */
-export function GrantList({ did, appName, grants, away = false }: { did: string; appName: string; grants: Grants; away?: boolean }) {
+export function GrantList({ did, appName, grants, away = false }: { did: string; appName: string; grants: Kept; away?: boolean }) {
   // Allow waits as a prompt's yes does: an app can open Settings, and a click meant for the app must not land on it.
   const armed = useArmed();
   // Signed in, a change holds at once and waits in the outbox until the account takes it: shown per grant, with why
@@ -887,8 +887,8 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
   );
 }
 
-export function useGrants(): Record<string, Grants> {
-  const [all, setAll] = useState<Record<string, Grants>>({});
+export function useGrants(): Awaited<ReturnType<typeof allGrants>> {
+  const [all, setAll] = useState<Awaited<ReturnType<typeof allGrants>>>({ known: {}, unread: [] });
   useEffect(() => {
     const load = () => void allGrants().then(setAll);
     load();
@@ -898,7 +898,7 @@ export function useGrants(): Record<string, Grants> {
 }
 
 function AppPermissions() {
-  const grants = useGrants();
+  const { known: grants, unread } = useGrants();
   const [apps, setApps] = useState<AppSummary[]>([]);
   useEffect(() => {
     const load = () => void listApps().then(setApps);
@@ -927,7 +927,8 @@ function AppPermissions() {
       <header className={settingsHead}>
         <h2 id="app-permissions">App permissions</h2>
       </header>
-      {asked.length === 0 ? (
+      {unread.length > 0 && <p className={settingsHint}>Can't read these from your Alto account right now: {unread.map((cap) => CAPABILITIES[cap].label).join(", ")}.</p>}
+      {asked.length === 0 && unread.length === 0 ? (
         <p className={settingsHint}>No app has asked for a permission yet.</p>
       ) : (
         asked.map((a) => (
