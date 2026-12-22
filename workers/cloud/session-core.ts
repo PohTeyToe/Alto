@@ -293,6 +293,11 @@ export class SessionCore {
     this.#place = place;
     this.#kv = place.kv;
     this.#sql = place.sql;
+    // Only for a session somebody made: an object is reached by whatever id a request names, and one nobody made keeps nothing.
+    if (this.#meta()) this.#tables();
+  }
+
+  #tables() {
     this.#sql.exec(`CREATE TABLE IF NOT EXISTS lane (seq INTEGER PRIMARY KEY, name TEXT NOT NULL, alias TEXT, event TEXT, data TEXT NOT NULL, meta TEXT, at TEXT NOT NULL)`);
     this.#sql.exec(`CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, file TEXT NOT NULL, tool TEXT NOT NULL, by_name TEXT NOT NULL, by_grant TEXT NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, detail TEXT NOT NULL)`);
   }
@@ -323,6 +328,7 @@ export class SessionCore {
    */
   create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean; startedBy?: { app: string; lw: string } }): boolean {
     if (this.#meta()) return false;
+    this.#tables();
     this.#kv.put("meta", { id: input.id, owner: input.owner, name: input.name, at: Date.now(), url: input.url, origin: input.origin, agentsOpen: input.agentsOpen !== false && !!this.#place.files, ...(input.startedBy ? { startedBy: input.startedBy } : {}) } satisfies Meta);
     this.#place.log("session-started", {});
     return true;

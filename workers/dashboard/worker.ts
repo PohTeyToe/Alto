@@ -91,6 +91,8 @@ interface Env {
   /** "1": Alto's beta gate, using Alto takes being in Alto's Discord (discord-gate.ts, workers/cloud/discord.ts). */
   ALTO_DISCORD_GATE?: string;
   /** Dynamic client registrations and device authorizations (POST /oauth/register, /oauth/device_authorization), one count per client IP (an IPv6 /64) per minute, before the cloud. */
+  /** The token and revocation endpoints, per address: far above what the agents behind one address ask. */
+  TOKEN_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   GUEST_REPORT_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** The web shims apps run on, comma separated, `{key}` for the label: whose origins DBAT's broker serves (dbat.ts). */
@@ -1042,7 +1044,10 @@ async function oauth(request: Request, env: Env): Promise<Response> {
   for (const [k, v] of Object.entries(gateHeaders(env))) headers.set(k, v);
   // Registration takes no sign-in: counted here, per address (an IPv6 /64), before it reaches the cloud's one store.
   // So does a device authorization (RFC 8628), which keeps a code for its person to approve.
-  if ((url.pathname === "/oauth/register" || url.pathname === "/oauth/device_authorization") && env.REGISTER_LIMIT && !(await env.REGISTER_LIMIT.limit({ key: ipKey(ip) })).success) {
+  // Tokens and revocation take none either: a made-up token still reaches the object it names.
+  const counted =
+    url.pathname === "/oauth/register" || url.pathname === "/oauth/device_authorization" ? env.REGISTER_LIMIT : url.pathname === "/oauth/token" || url.pathname === "/oauth/revoke" ? env.TOKEN_LIMIT : undefined;
+  if (counted && !(await counted.limit({ key: ipKey(ip) })).success) {
     return Response.json({ error: "too_many_requests", error_description: "Too many requests from here; try again in a minute." }, { status: 429, headers: { ...cors, "Retry-After": "60", "Cache-Control": "no-store" } });
   }
   const res = await env.CLOUD.fetch(new Request(new URL(target, url.origin), { method: request.method, headers, body: isWrite(request) ? request.body : undefined }));
