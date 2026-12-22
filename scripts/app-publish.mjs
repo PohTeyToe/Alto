@@ -32,7 +32,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { changedSinceNewest, newestBuild, releasedBuild, upload } from "./app-store.mjs";
+import { changedSinceNewest, namedTooEarly, newestBuild, releasedBuild, upload } from "./app-store.mjs";
 import { checkAppLoad } from "./check-app-load.mjs";
 import { MintRefused, signWithMint } from "../apps/mint/cli/sign-client.ts";
 import { SignedOut } from "../packages/cli/src/auth.ts";
@@ -67,7 +67,7 @@ const flag = (flagName) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 // --did: built and published as another DID whose document lists the same keys: the app's new DID while it moves
-// (AUI-1063, scripts/app-moves.mjs). Its first build goes above the manifest DID's newest.
+// (AUI-1063, scripts/app-moves.mjs).
 const asDid = flag("--did");
 const did = asDid ?? manifest.alto?.did;
 if (args.includes("--local-key") || args.includes("--key")) {
@@ -92,11 +92,18 @@ function buildAs(version, build) {
   return node;
 }
 
+// The manifest's DID is one the host has yet to commit the app's move to: nothing is released as it (app-store.mjs).
+if (!asDid && (await namedTooEarly(repo, name)).length) {
+  console.error(`app publish ${name}: skipped: its manifest names ${did}, and the host hasn't committed its move there yet. A build of it now would keep its data apart from the app's.`);
+  process.exit(1);
+}
+
 if (args.includes("--if-changed") || args.includes("--check")) {
   if (!(await changedSinceNewest(did, app, title, buildAs)) || args.includes("--check")) process.exit(0);
 }
 
-const build = (asDid ? ((await newestBuild(did)) ?? (await releasedBuild(manifest.alto?.did))) : await releasedBuild(did, args.includes("--first"))).build + 1;
+// As another DID: above the newest of both, so a device that moves never steps back.
+const build = (asDid ? Math.max((await newestBuild(did))?.build ?? 0, (await releasedBuild(manifest.alto?.did)).build) : (await releasedBuild(did, args.includes("--first"))).build) + 1;
 const version = `0.0.${build}`;
 const out = mkdtempSync(join(tmpdir(), `app-publish-${name}-`));
 try {

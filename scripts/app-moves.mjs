@@ -17,7 +17,7 @@
 //                                        and taking the proof out while the move is pending cancels it
 //   node scripts/app-moves.mjs dry-run   what landing the proofs here changes, read live: per app, the entry its old
 //                                        document gains, whether the move would hold (proof, new document, a build on its
-//                                        feed), and whether it commits at once or after 72 hours. Exits 1 when an app with
+//                                        feed no older than the old DID's newest), and whether it commits at once or after 72 hours. Exits 1 when an app with
 //                                        a proof here isn't ready, one the host committed would lose its proof, or a live
 //                                        alto-os.com document would go or list fewer keys
 import { execFileSync } from "node:child_process";
@@ -29,6 +29,7 @@ import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
 import { MOVE_HOLD_MS, SET_TIMES } from "../workers/cloud/move-times.ts";
 import { committedApps, logEntries } from "./committed-apps.mjs";
+import { newestBuild } from "./app-store.mjs";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -166,6 +167,9 @@ async function newestOnFeed(app, did) {
   if (!res?.ok) return `none (${res ? res.status : "unreachable"})`;
   const newest = (await res.json()).versions?.[0];
   if (!newest) return "none";
+  // Whoever moves gets this one: older than what they run, it would take them back.
+  const old = await newestBuild(oldDid(app));
+  if (old && newest.build < old.build) return `OLDER: build ${newest.build}, and the old DID's newest is ${old.build} (pnpm app publish ${app} --did ${did})`;
   const bytes = new Uint8Array(await (await fetch(newest.src)).arrayBuffer());
   try {
     const v = await verifyBundle(bytes, { fetcher });

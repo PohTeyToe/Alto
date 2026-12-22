@@ -3,10 +3,12 @@
 // live. The publisher's signature over the upload (partsProof) is its only credential (workers/dashboard/worker.ts storeUpload); the dashboard then
 // serves it at the app's feed and file paths (workers/dashboard/store-uploads.ts), so installed copies update.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { committedApps } from "./committed-apps.mjs";
+import { newDid, oldDid } from "../workers/dashboard/app-moves.ts";
 import { uploadParts } from "../workers/dashboard/src/lib/swbn/parts.ts";
 import { hex } from "../workers/dashboard/src/lib/swbn/digest.ts";
 import { parseAppBundle } from "../workers/dashboard/src/lib/swbn/sections.ts";
@@ -25,6 +27,25 @@ export async function newestBuild(did) {
   const { version, build } = await res.json();
   if (!Number.isInteger(build)) throw new Error(`The Alto cloud's newest build of ${did} has no build number.`);
   return { version, build };
+}
+
+/**
+ * The apps in `repo` whose manifest names their new DID while the host hasn't committed their move there: an app whose
+ * DID document here is still its old DID's (workers/dashboard/app-moves.ts). A build of the new DID made before the commit
+ * keeps its data apart from the app's for good, so none is released and no such manifest is pushed until then
+ * (committed-apps.mjs; throws when the host can't say). `only`: one app's folder.
+ */
+export async function namedTooEarly(repo, only) {
+  const read = (path) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined);
+  const early = readdirSync(join(repo, "apps")).filter(
+    (app) =>
+      (!only || app === only) &&
+      read(join(repo, "apps", app, "manifest.json"))?.alto?.did === newDid(app) &&
+      read(join(repo, "workers/dashboard/public/apps", app, "did.json"))?.id === oldDid(app),
+  );
+  if (!early.length) return [];
+  const committed = await committedApps();
+  return early.filter((app) => !committed.has(app));
 }
 
 /** Whether the cloud holds a build of the app with this hash (verify.ts bundleHash): a build is public by its hash. */

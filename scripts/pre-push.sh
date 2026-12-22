@@ -9,7 +9,7 @@
 # tailwind.css, gives a toast a class toasts.css lacks, or sets the kit's dark tokens apart for a dark device and the
 # shell's dark (scripts/check-kit-tokens.mjs), or writes a Tailwind utility against a template's ${…} where Tailwind
 # can't read it (scripts/check-class-words.mjs), or lists an app (catalog.json, store-uploads.ts) whose DID no longer
-# parses. No
+# parses, or whose manifest names a DID its move isn't committed to. No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
@@ -123,6 +123,12 @@ while read -r _ local_sha remote_ref remote_sha; do
     const ids = [...JSON.parse(readFileSync("workers/dashboard/public/apps/catalog.json", "utf8")).apps.map((a) => a.id), ...readFileSync("workers/dashboard/store-uploads.ts", "utf8").match(/did:key:z[1-9A-HJ-NP-Za-km-z]+/g) ?? []];
     const bad = ids.filter((id) => !parseDid(id));
     if (bad.length) { console.error(`pre-push: these listed apps no longer parse as DIDs (identity.ts parseDid), so they would stop opening: ${bad.join(", ")}`); process.exit(1); }
+  ' || status=1
+  # No manifest names an app's new DID before the host committed its move there (scripts/app-store.mjs namedTooEarly).
+  node --input-type=module -e '
+    import { namedTooEarly } from "./scripts/app-store.mjs";
+    const early = await namedTooEarly(process.cwd());
+    if (early.length) { console.error(`pre-push: the host has not committed these apps\u0027 moves, and their manifests name the new DID already: ${early.join(", ")}. Land it once scripts/committed-apps.mjs has them.`); process.exit(1); }
   ' || status=1
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
   raw=$(grep -rnE 'keptDid\((app\)|[^)]*(\.did\b|\b(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest)\b))' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:')
