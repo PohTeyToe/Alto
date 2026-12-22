@@ -2,7 +2,7 @@
 // info, Settings, the "reached its limit" notice) and today's spend.
 import { shownName } from "../lib/shown-name";
 import { Dialog, dialogActions } from "./Dialog";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { AppIcon } from "./AppIcon";
 import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, parseLimit, type SpendLimit } from "../lib/ai-spend";
 import { limitOf, localSpent, onBudgetChanged, setLimit } from "../lib/ai-budget";
@@ -18,32 +18,57 @@ type Choice = number | "none" | "custom";
 const choiceOf = (limit: SpendLimit): Choice =>
   limit === null ? "none" : (LIMIT_PRESETS as readonly number[]).includes(limit) ? limit : "custom";
 
-/** $1, $5, $20 a day, No limit, or a custom amount. `onChange` gets undefined while a custom amount is invalid. */
+const CHOICES: { value: Choice; label: string }[] = [...LIMIT_PRESETS.map((p) => ({ value: p, label: `$${p}/day` })), { value: "none", label: "No limit" }, { value: "custom", label: "Custom" }];
+
+/**
+ * $1, $5, $20 a day, No limit, or a custom amount. `onChange` gets undefined while a custom amount is invalid. One stop
+ * for Tab, on the picked one, where the arrow keys choose, as the kit's Segments; a dialog it is in opens with focus there.
+ */
 export function LimitPicker({ value, onChange, label = "Spend limit" }: { value: SpendLimit; onChange: (l: SpendLimit | undefined) => void; label?: string }) {
   const [choice, setChoice] = useState<Choice>(choiceOf(value));
   const [custom, setCustom] = useState(choiceOf(value) === "custom" && value !== null ? String(value) : "");
+  // Picking Custom goes to its field; the arrows only pass over it.
+  const [toField, setToField] = useState(true);
+  const picked = useRef<HTMLButtonElement>(null);
+  // The attribute itself, which a dialog reads as it opens (after this): React's autoFocus only calls focus(), too soon.
+  useLayoutEffect(() => picked.current?.setAttribute("autofocus", ""), []);
   const pick = (c: Choice) => {
     setChoice(c);
     if (c === "none") onChange(null);
     else if (c === "custom") onChange(parseLimit(Number(custom)) ?? undefined);
     else onChange(c);
   };
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("[role='radio']")];
+    const next = (all.indexOf(e.target as HTMLElement) + by + all.length) % all.length;
+    all[next]!.focus();
+    setToField(false);
+    pick(CHOICES[next]!.value);
+  };
   return (
     // AI spend limits
     <fieldset className="limit-picker mt-4 mx-0 mb-0 p-0 border-0 min-w-0 [&_legend]:p-0 [&_legend]:mb-2 [&_legend]:text-ui [&_legend]:text-muted-foreground">
       <legend>{label}</legend>
-      <div className="limit-choices flex flex-wrap gap-1.5 [&_button]:h-7.5 [&.limit-choices]:[&_button]:py-0 [&.limit-choices]:[&_button]:px-2.5 [&_button]:border [&_button]:border-border [&_button]:rounded-full [&_button]:bg-background [&.limit-choices]:[&_button]:text-foreground [&_button]:[font-family:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] [&.limit-choices]:[&_button]:text-ui [&_button]:cursor-pointer [&_button[aria-checked='true']]:border-(color:--accent) [&_button[aria-checked='true']]:bg-(color:--accent) [&.limit-choices]:[&_button[aria-checked='true']]:text-background" role="radiogroup" aria-label={label}>
-        {LIMIT_PRESETS.map((p) => (
-          <button key={p} type="button" role="radio" aria-checked={choice === p} onClick={() => pick(p)}>
-            ${p}/day
+      <div className="limit-choices flex flex-wrap gap-1.5 [&_button]:h-7.5 [&.limit-choices]:[&_button]:py-0 [&.limit-choices]:[&_button]:px-2.5 [&_button]:border [&_button]:border-border [&_button]:rounded-full [&_button]:bg-background [&.limit-choices]:[&_button]:text-foreground [&_button]:[font-family:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] [&.limit-choices]:[&_button]:text-ui [&_button]:cursor-pointer [&_button[aria-checked='true']]:border-(color:--accent) [&_button[aria-checked='true']]:bg-(color:--accent) [&.limit-choices]:[&_button[aria-checked='true']]:text-background" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+        {CHOICES.map((c) => (
+          <button
+            key={c.value}
+            ref={c.value === choice ? picked : undefined}
+            type="button"
+            role="radio"
+            tabIndex={c.value === choice ? 0 : -1}
+            aria-checked={c.value === choice}
+            onClick={() => {
+              setToField(true);
+              pick(c.value);
+            }}
+          >
+            {c.label}
           </button>
         ))}
-        <button type="button" role="radio" aria-checked={choice === "none"} onClick={() => pick("none")}>
-          No limit
-        </button>
-        <button type="button" role="radio" aria-checked={choice === "custom"} onClick={() => pick("custom")}>
-          Custom
-        </button>
       </div>
       {choice === "custom" && (
         <label className="limit-custom flex items-center gap-1.5 mt-2.5 text-body [&_input]:w-24 [&_input]:h-8 [&.limit-custom]:[&_input]:py-0 [&.limit-custom]:[&_input]:px-2 [&_input]:border [&_input]:border-border [&_input]:rounded-sm [&_input]:bg-background [&.limit-custom]:[&_input]:text-foreground [&_input]:[font-family:inherit] [&.limit-custom]:[&_input]:text-[length:inherit] [&_input]:[font-weight:inherit] [&_input]:[font-style:inherit] [&_input]:leading-[inherit]">
@@ -54,7 +79,7 @@ export function LimitPicker({ value, onChange, label = "Spend limit" }: { value:
             min="0.01"
             max={MAX_LIMIT}
             step="0.01"
-            autoFocus
+            autoFocus={toField}
             aria-label="Custom limit in dollars a day"
             value={custom}
             onChange={(e) => {
