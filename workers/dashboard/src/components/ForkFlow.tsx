@@ -4,7 +4,7 @@
 // The shell alone calls it (NewApp.tsx useNewApp), so a fork that opens takes no screen's dialog away with it.
 import { useRef, useState } from "react";
 import { getApp, type AppSummary, type InstalledApp } from "../lib/apps";
-import { openApp } from "../lib/files";
+import { openApp, openMakesFile } from "../lib/files";
 import { ConfirmDialog } from "./HomeSheets";
 
 type Ask = { title: string; text: string; action: string; decline?: string; run: () => Promise<void>; n: number; cancel?: () => void };
@@ -12,8 +12,8 @@ type Ask = { title: string; text: string; action: string; decline?: string; run:
 /**
  * `start(app, open)`: asks, then forks; it answers whether it was forked (false: the person cancelled), and rejects when
  * that fails. The fork then goes to `open`, by the tab id to go to: at once, with the files offer over it, but an app
- * that opens on its home file only after the offer is answered, as its first open makes that file when there is none,
- * and the copy of the person's own is to be it. `onError`: the files couldn't be copied, or the fork couldn't open.
+ * whose first open makes a file (files.ts openMakesFile) only after the offer is answered, so it opens on the copies of
+ * the person's own and not on an empty one beside them. `onError`: the files couldn't be copied, or the fork couldn't open.
  * Render `dialog`.
  */
 export function useForkFlow({ onError }: { onError: (e: unknown) => void }) {
@@ -36,7 +36,8 @@ export function useForkFlow({ onError }: { onError: (e: unknown) => void }) {
           }
           resolve(true);
           const show = () => void openApp(fork.id).then(open, onError);
-          const waits = fork.home && !fork.extension;
+          const made = await getApp(fork.id);
+          const waits = !made || openMakesFile(made);
           if (!waits) show();
           const original = await getApp(app.id);
           const files = original ? await ownedFiles(original) : [];

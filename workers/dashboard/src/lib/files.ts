@@ -462,6 +462,12 @@ export function findOpen(appId: string): Promise<string | undefined> {
   return whereAppOpens(appId, false);
 }
 
+/**
+ * Whether opening the app makes a file when it has none: here (whereAppOpens), for any app but a file-based one, or on
+ * the start page a file-based one opens on, which goes straight to a new draft (start/StartPane.tsx).
+ */
+export const openMakesFile = (app: InstalledApp): boolean => !app.extension || (!app.startPage && startsAsDraft(app));
+
 async function whereAppOpens(appId: string, make: boolean): Promise<string | undefined> {
   const app = await getApp(appId);
   if (!app) throw new Error("That app is gone.");

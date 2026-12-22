@@ -178,7 +178,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
   }, [active, own, busy]);
 
-  // Opened with no files yet, on any host, an app whose files start as drafts (drafts.ts) goes straight to a new one.
+  // Opened with no files yet, on any host, an app whose files start as drafts (drafts.ts) goes straight to a new one
+  // (files.ts openMakesFile says so too).
   // Only for the first list this page gets: deleting the last file here leaves the page as it is.
   useEffect(() => {
     if (!active || onPick || !app || app.startPage || !own || busy || autoOpened.current) return;
