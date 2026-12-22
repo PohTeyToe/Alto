@@ -31,11 +31,17 @@ export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).ap
 export const hasStore = (index: FileIndex) => (index as { store?: true }).store === true;
 /** Whether Alto's New app dialog opens from here (the shell's `newApp`, in no SDK type yet): an older shell has no way to it. */
 export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newApp === true;
+/** Who the person is, as Alto has them signed in (`you`, in no SDK type yet). */
+export const youIn = (index: FileIndex) => (index as { you?: { name: string; image?: string } }).you;
+/** Whether a location can be added from here (the shell's `newLocation`, in no SDK type yet). */
+export const addsLocations = (index: FileIndex) => (index as { newLocation?: true }).newLocation === true;
 /** Whether the shell says a thing is on Home (its `onHome`, in no SDK type yet). */
 const onHome = (thing: object) => (thing as { onHome?: true }).onHome === true;
 
 /** One thing in the pane. Its id is its place in the selection. */
 export type Entry =
+  /** A host, as the folder that is its top. */
+  | { id: string; kind: "location"; name: string; folder: IndexedFolder }
   | { id: string; kind: "folder"; name: string; folder: IndexedFolder }
   | { id: string; kind: "app"; name: string; app: ListedApp }
   | { id: string; kind: "file"; name: string; file: IndexedFile }
@@ -44,8 +50,9 @@ export type Entry =
 export const samePlace = (a: Place, b: Place) => a.at === b.at && (a.at !== "folder" || (b.at === "folder" && a.host === b.host && a.folder === b.folder));
 
 
-/** A folder's id in the selection. */
-export const folderId = (host: string, id: string) => `folder:${host}:${id}`;
+/** A folder's id in the selection, or its host's, for the top. */
+export const folderId = (host: string, id: string) => (id ? `folder:${host}:${id}` : `location:${host}`);
+const locationEntries = (index: FileIndex) => index.hosts.map((h): Entry => ({ id: folderId(h.id, ""), kind: "location", name: h.label, folder: { id: "", host: h.id, name: h.label, parent: "" } }));
 const folderEntry = (folder: IndexedFolder): Entry => ({ id: folderId(folder.host, folder.id), kind: "folder", name: folder.name, folder });
 /**
  * What the shell says of a host whose files aren't all in the index: it is still being asked ("loading"), or it couldn't
@@ -87,10 +94,10 @@ const folderEntries = (index: FileIndex, host: string, folder: string): Entry[] 
 ];
 export const folderInOrder = (index: FileIndex, host: string, folder: string, order: Order) => inOrder(index, folderEntries(index, host, folder), order);
 
-/** What a place holds, in no order (inOrder). Library is every folder, app and file, wherever each is. Recents are the last 50 opened here. */
+/** What a place holds, in no order (inOrder). Library is every location, folder, app and file, wherever each is. Recents are the last 50 opened here. */
 export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place): Entry[] {
   if (place.at === "folder") return folderEntries(index, place.host, place.folder);
-  if (place.at === "library") return [...index.folders.map(folderEntry), ...appEntries(index), ...index.files.map(fileEntry)];
+  if (place.at === "library") return [...locationEntries(index), ...index.folders.map(folderEntry), ...appEntries(index), ...index.files.map(fileEntry)];
   if (place.at === "apps") return appEntries(index);
   if (place.at === "home") return [...index.folders.filter(onHome).map(folderEntry), ...(appsOf(index) ?? []).filter(onHome).map(appEntry), ...index.files.filter(onHome).map(fileEntry)];
   if (place.at === "files") return [...index.folders.filter((d) => !d.parent).map(folderEntry), ...index.files.filter((f) => !folderOf(index, f)).map(fileEntry)];
@@ -104,28 +111,28 @@ export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place):
 /** The orders to choose from in a place, by the words its list has over its columns, and which way each runs. */
 export function sortsOf(place: Place): { value: SortBy; label: string; ways: [string, string] }[] {
   const name = { value: "name" as const, label: "Name", ways: AZ };
+  const ways: [string, string] = [place.at === "library" ? "Locations first" : "Folders first", "Files first"];
   // Where there are only files, a file's kind is the app it is of.
-  const kind = { value: "kind" as const, label: "Kind", ways: isTimed(place) || place.at === "shared" ? AZ : KIND_WAYS };
+  const kind = { value: "kind" as const, label: "Kind", ways: isTimed(place) || place.at === "shared" ? AZ : ways };
   if (place.at === "apps") return [name, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
   if (place.at === "trash") return [name, kind, { value: "date", label: "Deleted", ways: DATES }];
   return [name, kind, { value: "size", label: "Size", ways: ["Largest first", "Smallest first"] }, { value: "date", label: "Opened", ways: DATES }];
 }
 const AZ: [string, string] = ["A to Z", "Z to A"];
-const KIND_WAYS: [string, string] = ["Folders first", "Files first"];
 const DATES: [string, string] = ["Newest first", "Oldest first"];
 
 /** The places that are about what was last, so they start from the newest and keep an order of their own. */
 export const isTimed = (place: Place) => place.at === "recents" || place.at === "trash";
 
-const RANK = { folder: 0, app: 1, file: 2, trashed: 2 };
+const RANK = { location: 0, folder: 1, app: 2, file: 3, trashed: 3 };
 /** What a thing's order goes by, where that is a number: its size, how much it holds, or when. Undefined when nothing says. */
 function amountOf(index: FileIndex, entry: Entry, by: SortBy): number | undefined {
-  if (by === "size") return entry.kind === "folder" ? countIn(index, entry.folder) : entry.kind === "app" ? filesOf(index, entry.app) : entry.kind === "file" ? entry.file.size : undefined;
+  if (by === "size") return "folder" in entry ? countIn(index, entry.folder) : entry.kind === "app" ? filesOf(index, entry.app) : entry.kind === "file" ? entry.file.size : undefined;
   if (by === "date") return entry.kind === "app" ? entry.app.added : entry.kind === "file" ? entry.file.at : entry.kind === "trashed" ? entry.file.deleted : undefined;
   return undefined;
 }
 /**
- * Things in the order chosen. By kind they are folders, apps, then files; by size too, as how much a folder holds is no
+ * Things in the order chosen. By kind they are locations, folders, apps, then files; by size too, as how much a folder holds is no
  * size to a file's. What it says nothing of comes last either way, and a tie goes by name.
  */
 export function inOrder(index: FileIndex, entries: Entry[], { by, back }: Order): Entry[] {
@@ -164,7 +171,7 @@ export interface Facet {
 }
 const say = (...labels: (string | false | undefined)[]): Choice[] => labels.flatMap((label) => (label ? [{ value: label, label }] : []));
 
-const KINDS = { folder: "Folders", app: "Applications", file: "Files", trashed: "Files" };
+const KINDS = { location: "Locations", folder: "Folders", app: "Applications", file: "Files", trashed: "Files" };
 export const ROLES = { owner: "Owner", editor: "Can edit", viewer: "Can view" };
 const SHARING = { none: "Only you", people: "Shared with people", link: "Shared by link", web: "Open to the web" };
 const SIZES = ["Under 10 KB", "10 to 100 KB", "100 KB to 1 MB", "Over 1 MB"];
@@ -194,11 +201,12 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
       label: "Location",
       order: index.hosts.map((h) => h.id),
       of: (e) => {
-        const host = e.kind === "folder" ? e.folder.host : e.kind === "app" ? undefined : e.file.host;
+        // What is in one, not the location itself.
+        const host = e.kind === "folder" ? e.folder.host : "file" in e ? e.file.host : undefined;
         return host === undefined ? [] : [{ value: host, label: hostLabel(index, host) }];
       },
     },
-    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
+    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
     // The folders listed are the person's own.
     { by: "role", label: "Role", order: Object.values(ROLES), of: (e) => (e.kind === "folder" ? say(ROLES.owner) : ofFile((f) => say(ROLES[roleOf(f)!]))(e)) },
     { by: "sharing", label: "Sharing", order: Object.values(SHARING), of: ofFile(sharingOf) },
@@ -247,7 +255,7 @@ function daysOf(at: number | undefined): string {
 export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { label?: string; entries: Entry[] }[] {
   if (by !== "kind" && by !== "date") return [{ entries }];
   const groups = new Map<string, Entry[]>();
-  const mixed = entries.some((e) => e.kind === "folder" || e.kind === "app");
+  const mixed = entries.some((e) => !("file" in e));
   for (const entry of entries) {
     const at = amountOf(index, entry, "date");
     const label = by === "date" ? (at === undefined ? "No date" : daysOf(at)) : mixed || !("file" in entry) ? KINDS[entry.kind] : entry.file.app.name;
@@ -270,7 +278,7 @@ export const hostLabel = (index: FileIndex, host: string) => index.hosts.find((h
 export const entryOf = (index: FileIndex, id: string): Entry | undefined => {
   const folder = index.folders.find((d) => folderId(d.host, d.id) === id);
   const file = index.files.find((f) => fileEntry(f).id === id);
-  return folder ? folderEntry(folder) : file ? fileEntry(file) : appEntries(index).find((e) => e.id === id);
+  return folder ? folderEntry(folder) : file ? fileEntry(file) : [...locationEntries(index), ...appEntries(index)].find((e) => e.id === id);
 };
 
 const NAMES = { library: "Library", recents: "Recents", apps: "Applications", home: "Home", files: "Files", shared: "Shared", trash: "Trash" };
@@ -329,7 +337,7 @@ export function peopleIn(f: IndexedFile): { people: Person[]; count: number } | 
 
 /** How many things a folder holds. */
 export function countIn(index: FileIndex, d: IndexedFolder): number {
-  return index.folders.filter((x) => x.host === d.host && x.parent === d.id).length + index.files.filter((f) => f.host === d.host && f.folder === d.id).length;
+  return folderEntries(index, d.host, d.id).length;
 }
 
 export const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;

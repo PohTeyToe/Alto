@@ -20,6 +20,7 @@ import {
   GalleryThumbnailsIcon,
   GitForkIcon,
   GridViewIcon,
+  HardDriveIcon,
   Home01Icon,
   InformationCircleIcon,
   LaptopIcon,
@@ -37,11 +38,12 @@ import {
   UserAdd01Icon,
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
+import type { IconSvgElement } from "@hugeicons/react";
 import { alto, type FileIndex, type IndexedFile, type TrashedFile } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
 import { Avatar, AvatarGroup, cx, Icon, Item, Line, ScrollFade, Skeleton, SkeletonReveal, Sub, useNarrow, type AnyIcon } from "alto-ui/kit";
-import { folderPicture } from "alto-ui/folder";
+import { drivePicture, folderPicture } from "alto-ui/folder";
 import { CopyButton } from "alto-ui/kit/code";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
@@ -133,6 +135,8 @@ export interface Browse {
   newFile: (() => void) | undefined;
   /** Alto's New app dialog. */
   newApp: () => void;
+  /** Library's alone, as it has every location's things. */
+  newLocation: (() => void) | undefined;
   dragOf: (entry: Entry) => HTMLAttributes<HTMLElement>;
   dropOn: (id: string, host: string, folder: string) => HTMLAttributes<HTMLElement>;
 }
@@ -160,10 +164,11 @@ const Picture = ({ src, size }: { src: string; size: number }) => <img className
 /** An app's icon: its first letter when it has none. */
 const AppPicture = ({ app, size }: { app: { name: string; icon?: string }; size: number }) => (app.icon ? <Picture src={app.icon} size={size} /> : <Plate size={size} letter={[...app.name][0]?.toUpperCase()} />);
 
-/** A folder, an app's icon, or for a file a page with its app's icon on the corner. */
+/** A location's drive, a folder, an app's icon, or for a file a page with its app's icon on the corner. */
 export function Glyph({ entry, size }: { entry: Entry; size: number }) {
   // Too small a one has no room for its icon, and keeps its color.
   if (entry.kind === "folder") return <Picture src={folderPicture(size < 32 ? { color: entry.folder.color } : entry.folder)} size={size} />;
+  if (entry.kind === "location") return <Picture src={drivePicture(size < 32 ? undefined : (placeIcon({ at: "folder", host: entry.folder.host, folder: "" }) as IconSvgElement))} size={size} />;
   if (entry.kind === "app") return <AppPicture app={entry.app} size={size} />;
   const small = size < 32;
   return (
@@ -205,11 +210,11 @@ function SharedMark({ entry, brief }: { entry: Entry; brief?: boolean }) {
   );
 }
 
-const kindOf = (entry: Entry) => (entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
+const kindOf = (entry: Entry) => (entry.kind === "location" ? "Location" : entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
 const openedOf = (entry: Entry) => (entry.kind === "app" ? `added ${ago(entry.app.added)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
 /** A file's size, or how much there is in a folder or of an app. */
 function sizeOf(index: FileIndex, entry: Entry): string {
-  if (entry.kind === "folder") return items(countIn(index, entry.folder));
+  if ("folder" in entry) return items(countIn(index, entry.folder));
   if (entry.kind === "file") return entry.file.size === undefined ? "" : formatSize(entry.file.size);
   const files = entry.kind === "app" ? filesOf(index, entry.app) : 0;
   return files ? `${files} ${files === 1 ? "file" : "files"}` : "";
@@ -323,6 +328,7 @@ export function NewItems({ named }: { named?: boolean }) {
       <Item icon={FolderAddIcon} disabled={!b.newFolder} onSelect={b.newFolder}>{label("folder")}</Item>
       <Item icon={FileAddIcon} disabled={!b.newFile} onSelect={b.newFile}>{label("file")}</Item>
       {(!b.index || makesApps(b.index)) && <Item icon={DashboardSquareAddIcon} disabled={!b.index} onSelect={b.newApp}>{label("app")}</Item>}
+      {b.newLocation && <Item icon={HardDriveIcon} onSelect={b.newLocation}>{label("location")}</Item>}
     </>
   );
 }
@@ -354,6 +360,13 @@ function EntryItems({ entry }: { entry: Entry }) {
         <InfoItem select={entry.id} />
         <Line />
         <Item icon={Delete02Icon} danger shortcut="mod+delete" onSelect={() => b.remove(entry)}>Delete forever…</Item>
+      </>
+    );
+  if (entry.kind === "location")
+    return (
+      <>
+        <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
+        <InfoItem select={entry.id} />
       </>
     );
   if (entry.kind === "folder")
@@ -463,7 +476,7 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
   const pick = () => {
     if (on) return;
     if (column === undefined || entry.kind === "app" || (b.place.at === "folder" && column === b.place.folder)) b.select(entry.id);
-    else b.go({ at: "folder", host: entry.kind === "folder" ? entry.folder.host : entry.file.host, folder: column }, entry.id);
+    else b.go({ at: "folder", host: "folder" in entry ? entry.folder.host : entry.file.host, folder: column }, entry.id);
   };
   return {
     role: "option",
@@ -476,11 +489,11 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
       pick();
       e.currentTarget.focus({ preventScroll: true });
       // On a narrow page the panel is a sheet, over the gallery's own large one.
-      if (entry.kind !== "folder" && !panels.isOpen("right") && !(narrow && b.view === "gallery")) panels.toggle("right");
+      if (!("folder" in entry) && !panels.isOpen("right") && !(narrow && b.view === "gallery")) panels.toggle("right");
     },
     onFocus: (e: { target: EventTarget; currentTarget: EventTarget }) => void (e.target === e.currentTarget && pick()),
     ...b.dragOf(entry),
-    ...(entry.kind === "folder" ? b.dropOn(entry.id, entry.folder.host, entry.folder.id) : {}),
+    ...("folder" in entry ? b.dropOn(entry.id, entry.folder.host, entry.folder.id) : {}),
   } as const;
 }
 
@@ -629,7 +642,7 @@ function ColumnRow({ entry, lead, column, open }: { entry: Entry; lead: boolean;
         <Name entry={entry} />
       </span>
       <SharedMark entry={entry} brief />
-      {entry.kind === "folder" && <Icon name="chevron-right" size={14} />}
+      {"folder" in entry && <Icon name="chevron-right" size={14} />}
     </div>
   );
 }
@@ -644,7 +657,7 @@ function Columns() {
   const place = b.place.at === "folder" && !b.query ? b.place : undefined;
   const levels = place ? ["", ...pathTo(index, place.host, place.folder).map((d) => d.id)] : [];
   const picked = b.picked;
-  const next = picked?.kind === "folder" ? picked.folder : undefined;
+  const next = picked && "folder" in picked ? picked.folder : undefined;
   const all = next ? [...levels, next.id] : levels;
   const host = place?.host ?? next?.host ?? "";
   const lead = leadOf(b.entries, b.selected);
@@ -805,7 +818,7 @@ export function Info() {
   const entry = b.picked;
   const url = entry?.kind === "file" ? liveUrl(entry.file) : undefined;
   // With nothing picked it is about the place: a folder looks as it does in its own.
-  const shown = entry ?? (b.index && !b.query && b.place.at === "folder" && b.place.folder ? entryOf(b.index, folderId(b.place.host, b.place.folder)) : undefined);
+  const shown = entry ?? (b.index && !b.query && b.place.at === "folder" ? entryOf(b.index, folderId(b.place.host, b.place.folder)) : undefined);
   return (
     <div className="info">
       {b.index && (
@@ -875,6 +888,7 @@ function Facts({ entry }: { entry: Entry | undefined }) {
         <Fact name="Gone for good">In {leftOf(entry.file)}</Fact>
       </dl>
     );
+  if (entry.kind === "location") return null;
   if (entry.kind === "folder")
     return (
       <dl>
@@ -1050,8 +1064,8 @@ function Nothing() {
 
 export function Pane() {
   const b = useBrowse();
-  // With nothing to show yet, a host not heard from isn't empty.
-  const waiting = !b.index || (!b.entries.length && ((b.place.at === "trash" && !b.query && !b.trashRead) || awaited(b.index, b.place, b.query).length > 0));
+  // With nothing to show yet but the locations, a host not heard from isn't empty.
+  const waiting = !b.index || (!b.entries.some((e) => e.kind !== "location") && ((b.place.at === "trash" && !b.query && !b.trashRead) || awaited(b.index, b.place, b.query).length > 0));
   useDoublePress();
   /** A right press selects the thing it was on, as a press does, or none: the menu is about what is selected. */
   const pick = (target: EventTarget | null | undefined) => {
@@ -1071,7 +1085,7 @@ export function Pane() {
     const mod = e.metaKey || e.ctrlKey;
     const entry = b.picked;
     const done = () => (e.preventDefault(), e.stopPropagation());
-    if (e.key === "Enter" || (mod && e.key === "ArrowDown")) return entry && (done(), b.open(entry), entry.kind === "folder" && b.focusSoon());
+    if (e.key === "Enter" || (mod && e.key === "ArrowDown")) return entry && (done(), b.open(entry), "folder" in entry && b.focusSoon());
     if (e.key === "F2") return entry && b.canRename(entry) && (done(), b.rename(entry));
     if (e.key === "Delete" || (mod && e.key === "Backspace")) return entry && (done(), b.remove(entry));
     if (mod || e.altKey) return;
@@ -1079,7 +1093,7 @@ export function Pane() {
     if (to) return done(), to.focus();
     if (b.view !== "columns") return;
     // In the columns, right goes into the selected folder and left goes back out of this one.
-    if (e.key === "ArrowRight" && entry?.kind === "folder") done(), b.open(entry), b.focusSoon();
+    if (e.key === "ArrowRight" && entry && "folder" in entry) done(), b.open(entry), b.focusSoon();
     else if (e.key === "ArrowLeft" && !b.query && b.place.at === "folder" && b.place.folder) done(), b.up(), b.focusSoon();
   }
   const here = b.place.at === "folder" && !b.query ? b.place : undefined;

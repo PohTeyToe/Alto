@@ -34,6 +34,7 @@ import {
   Video01Icon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
+import type { IconSvgElement } from "@hugeicons/react";
 
 /** How a folder looks, by the names below. Without a color it is blue, and without an icon it has none. */
 export interface FolderLook {
@@ -101,6 +102,24 @@ const fade = (id: string, tones: readonly string[]) =>
   `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${tones.map((tone, i) => `<stop offset="${i / (tones.length - 1)}" stop-color="${tone}"/>`).join("")}</linearGradient>`;
 
 const pictures = new Map<string, string>();
+/** A location's picture: a drive, with an icon of where it is. Leave that out below about 32 pixels, as a folder's. */
+export function drivePicture(icon?: IconSvgElement): string {
+  const mark = icon ? drawn(icon) : "";
+  const key = `drive ${mark}`;
+  const had = pictures.get(key);
+  if (had) return had;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs>${fade("t", ["#C3CDDB", "#93A0B4", "#76849A"])}${fade("b", ["#66748A", "#414C5E"])}</defs>` +
+    // Its front, with a light on, under its top.
+    `<rect x="24" y="96" width="208" height="130" rx="34" fill="url(#b)"/>` +
+    `<rect x="24" y="30" width="208" height="150" rx="34" fill="url(#t)"/>` +
+    `<rect x="52" y="196" width="72" height="12" rx="6" fill="#fff" opacity="0.28"/><circle cx="198" cy="202" r="9" fill="#5FE39A"/>` +
+    (mark ? `<g transform="translate(74 51) scale(4.5)" color="#fff" fill="none">${mark}</g>` : "") +
+    `</svg>`;
+  const picture = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  pictures.set(key, picture);
+  return picture;
+}
 /** A folder's picture, as an image's address. Its icon shows from about 32 pixels up: leave it out of a smaller one. */
 export function folderPicture({ color = "", icon = "" }: FolderLook = {}): string {
   const key = `${color} ${icon}`;

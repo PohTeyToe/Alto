@@ -7,18 +7,19 @@
 // Nothing is kept here but how the person likes to look at it. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, FilterIcon, MoreHorizontalIcon, Search01Icon, SortByDown02Icon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, FilterIcon, HierarchySquare01Icon, ListViewIcon, MoreHorizontalIcon, Search01Icon, SortByDown02Icon, Store01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
 import { composing, radioKeys } from "alto-ui/keys";
-import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Line, Menu, ScrollFade, Sidebar, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
+import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, Line, Menu, ScrollFade, Sidebar, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
 import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import type { FolderLook } from "alto-ui/folder";
-import { appsOf, awaited, choicesIn, entriesIn, facetsOf, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, type Entry, type Order, type Place, type SortBy } from "./files";
+import { addsLocations, appsOf, awaited, choicesIn, entriesIn, facetsOf, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, type Entry, type Order, type Place, type SortBy } from "./files";
 import { LookFields, LookPicture } from "./look";
+import { PlaceTree } from "./tree";
 import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Info, MenuItems, NewItems, Pane, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
@@ -77,8 +78,8 @@ function addressOf(place: Place): string {
 
 /** A question over the page: a name to type, a folder to pick, or a yes before something is gone. */
 type Ask = { n: number } & (
-  /** `look`: it is a folder's, whose color and icon are asked for too. */
-  | { kind: "name"; title: string; value: string; look?: FolderLook; action: string; done: (name: string, look?: FolderLook) => Promise<string | undefined> }
+  /** `look`: it is a folder's, whose color and icon are asked for too. `address`: it is a server's, with what to say of it. */
+  | { kind: "name"; title: string; value: string; address?: string; look?: FolderLook; action: string; done: (name: string, look?: FolderLook) => Promise<string | undefined> }
   | { kind: "move"; title: string; value: string; draft?: boolean; targets: { value: string; label: string }[]; done: (folder: string) => void }
   | { kind: "confirm"; title: string; text: string; action: string; done: () => unknown }
 );
@@ -86,9 +87,16 @@ type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
 
 // --- The sidebar
 
+/** How the sidebar shows what is under Locations: a tree of all the person has, or the locations alone. */
+const SIDES = [
+  { value: "tree", label: "Tree", icon: HierarchySquare01Icon },
+  { value: "list", label: "List", icon: ListViewIcon },
+] as const;
+
 function Places() {
   const b = useBrowse();
   const { closeSheet } = usePanels();
+  const [side, setSide] = useKept("side", ["tree", "list"], "tree");
   const index = b.index;
   /** A host's row is the open one in all of its folders. */
   const row = (place: Place) => ({
@@ -107,7 +115,8 @@ function Places() {
           <SidebarItem {...row({ at: "recents" })}>Recents</SidebarItem>
           {(!index || appsOf(index)) && (
             <>
-              <SidebarItem {...row({ at: "apps" })}>Applications</SidebarItem>
+              {/* The tree has them itself. */}
+              {side === "list" && <SidebarItem {...row({ at: "apps" })}>Applications</SidebarItem>}
               <SidebarItem {...row({ at: "home" })}>Home</SidebarItem>
             </>
           )}
@@ -116,7 +125,18 @@ function Places() {
         </>
       }
     >
-      <SidebarSection label="Locations">
+      <SidebarSection
+        label="Locations"
+        end={
+          <Menu label="Show locations as" align="end" width={160} trigger={<IconButton icon={FilterIcon} label="Show locations as" />}>
+            {SIDES.map((s) => (
+              <Item key={s.value} icon={s.icon} checked={side === s.value} onSelect={() => setSide(s.value)}>
+                {s.label}
+              </Item>
+            ))}
+          </Menu>
+        }
+      >
         <SkeletonReveal
           loading={!index && !b.failed}
           skeleton={
@@ -127,15 +147,17 @@ function Places() {
             </div>
           }
         >
-          {index?.hosts.map((h) => {
-            const top: Place = { at: "folder", host: h.id, folder: "" };
-            return (
-              <SidebarItem key={h.id} note={count(top)} {...row(top)}>
-                {h.label}
-              </SidebarItem>
-            );
-          })}
-          {index?.hosts.some((h) => h.trash) && (
+          {index && side === "tree" && <PlaceTree index={index} />}
+          {side === "list" &&
+            index?.hosts.map((h) => {
+              const top: Place = { at: "folder", host: h.id, folder: "" };
+              return (
+                <SidebarItem key={h.id} note={count(top)} {...row(top)}>
+                  {h.label}
+                </SidebarItem>
+              );
+            })}
+          {side === "list" && index?.hosts.some((h) => h.trash) && (
             <SidebarItem note={count({ at: "trash" })} {...row({ at: "trash" })}>
               Trash
             </SidebarItem>
@@ -406,9 +428,10 @@ function NameDialog({ ask, open, onClose }: { ask: AskOf<"name">; open: boolean;
     >
       <form id={form} className="ask" noValidate onSubmit={submit}>
         {look && <LookPicture look={look} />}
+        {ask.address && <p>{ask.address}</p>}
         <ErrorShake error={error} tries={tries}>
           <label className="field">
-            <input aria-label="Name" aria-invalid={!!error} maxLength={120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => (setName(e.target.value), setError(undefined))} onFocus={(e) => e.target.select()} />
+            <input aria-label={ask.address ? "Address" : "Name"} {...(ask.address ? { placeholder: "home.example.com", inputMode: "url" as const, autoCapitalize: "off" } : {})} aria-invalid={!!error} maxLength={ask.address ? 320 : 120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => (setName(e.target.value), setError(undefined))} onFocus={(e) => e.target.select()} />
           </label>
         </ErrorShake>
         {look && <LookFields look={look} onChange={setLook} />}
@@ -597,7 +620,7 @@ function App() {
   const [, redraw] = useState(0);
   const focusSoon = () => ((wantsFocus.current = true), redraw((n) => n + 1));
 
-  const canRename = (entry: Entry) => !!index && entry.kind !== "app" && (entry.kind === "folder" || (entry.kind === "file" && (ownsFile(index, entry.file) || (entry.file.host === "device" && !entry.file.workspace))));
+  const canRename = (entry: Entry) => !!index && (entry.kind === "folder" || (entry.kind === "file" && (ownsFile(index, entry.file) || (entry.file.host === "device" && !entry.file.workspace))));
   const asks = (a: Ask extends infer A ? (A extends Ask ? Omit<A, "n"> : never) : never) => setAsk({ ...a, n: ++asked } as Ask);
 
   const b: Browse = {
@@ -629,7 +652,7 @@ function App() {
     focusSoon,
     find: (text) => (setQuery(text), setSelected("")),
     open(entry) {
-      if (entry.kind === "folder") go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
+      if ("folder" in entry) go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
       else if (entry.kind !== "trashed") alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
     },
     canRename,
@@ -657,7 +680,7 @@ function App() {
       });
     },
     move(entry) {
-      if (!index || entry.kind === "trashed" || entry.kind === "app") return;
+      if (!index || (entry.kind !== "file" && entry.kind !== "folder")) return;
       const at = entry.kind === "file" ? entry.file.host : entry.folder.host;
       asks({
         kind: "move",
@@ -670,8 +693,8 @@ function App() {
       });
     },
     remove(entry) {
-      // An app is removed on Home, which says what goes with it.
-      if (entry.kind === "app") return;
+      // An app is removed on Home, which says what goes with it, and a location in Alto's Settings.
+      if (entry.kind === "app" || entry.kind === "location") return;
       // A file: Alto asks first, in its own dialog, saying what Delete does to it. A no changes nothing.
       if (entry.kind === "file") {
         const gone = async () => {
@@ -710,7 +733,7 @@ function App() {
     closeWeb: (f) => void run(() => alto.files.closeOpenWeb(f.key), `Couldn't close ${f.title} to the web.`),
     putBack: (t) => void run(() => alto.files.restore(t.key), `Couldn't put ${t.title} back.`),
     addToHome(entry) {
-      if (entry.kind === "trashed" || entry.kind === "app") return;
+      if (entry.kind !== "file" && entry.kind !== "folder") return;
       (entry.kind === "file" ? alto.files.addToHome(entry.file.key) : alto.files.folders.addToHome(entry.folder.host, entry.folder.id)).then(
         (added) => (say(added ? `${entry.name} is on Home.` : `${entry.name} is on Home already.`), load()),
         (e: unknown) => say(`Couldn't add ${entry.name} to Home. ${why(e)}`, true),
@@ -754,8 +777,28 @@ function App() {
     // The shell's New dialog, there: the person picks the app, and the file opens in it.
     newFile: takes && (() => void run(() => alto.files.newFile(takes.id, folderOn(takes)), "Couldn't make the file.")),
     newApp: () => void alto.files.openInApp("app:new").catch((e: unknown) => say(`Couldn't start a new app. ${why(e)}`, true)),
+    // The shell goes to that server's sign-in, and comes back here with it added.
+    newLocation:
+      index && place.at === "library" && addsLocations(index)
+        ? () =>
+            asks({
+              kind: "name",
+              title: "Add location",
+              value: "",
+              address: "Connect a server that runs Alto. You'll sign in there, then its files show up in Browse.",
+              action: "Continue",
+              done: async (address) => {
+                try {
+                  await alto.files.openInApp(`location:${address}`);
+                  await load();
+                } catch (e) {
+                  return why(e);
+                }
+              },
+            })
+        : undefined,
     dragOf(entry) {
-      if (!index || entry.kind === "trashed" || entry.kind === "app" || (entry.kind === "file" && !canMove(index, entry.file))) return {};
+      if (!index || (entry.kind !== "file" && entry.kind !== "folder") || (entry.kind === "file" && !canMove(index, entry.file))) return {};
       const carried: Dragged = entry.kind === "file" ? { kind: "file", key: entry.file.key, host: entry.file.host } : { kind: "folder", key: entry.folder.id, host: entry.folder.host };
       return { draggable: true, onDragStart: (e: DragEvent) => (e.dataTransfer.setData(DRAG, JSON.stringify(carried)), void (e.dataTransfer.effectAllowed = "move")) };
     },

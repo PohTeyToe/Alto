@@ -11,9 +11,11 @@ import { addHomePin, getApp, getHomeLayout, getHomePins, listApps, pinKey, type 
 import { forkPlan } from "./file-fork";
 import { forkFile } from "./fork";
 import { callByDid } from "./backend";
-import { CloudError, driveChange, dropCloudTreeCache, filesUnread } from "./cloud";
+import { CloudError, driveChange, dropCloudTreeCache, filesUnread, loadAccount } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
+import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
+import { addHost, loadHosts } from "./live-workers/saved-hosts";
 import { DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openApp, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
@@ -34,6 +36,8 @@ export const BROWSE_ASKS_AGAIN = 10;
 const APP = "app:";
 /** What Browse's New › App opens (alto.files.openInApp()): the shell's New app dialog. `newApp` in alto.files.all() says this shell has it. */
 export const NEW_APP = "app:new";
+/** What Browse's New › Location opens, before the address typed there. `newLocation` in alto.files.all() says this shell has it. */
+export const NEW_LOCATION = "location:";
 /** An app on this device, as alto.files.all() lists it. Read by Browse alone (apps/browse/src/files.ts), in no SDK type yet. */
 interface ListedApp {
   /** What alto.files.openInApp() opens it by. */
@@ -54,8 +58,9 @@ interface ListedApp {
  * on Home, in the grid or the dock, and whether the person has the App Store. `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked.
  */
-export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; store?: true }> {
-  const [t, apps, { hidden }, pins] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins()]);
+export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; store?: true; you?: { name: string; image?: string } }> {
+  const [t, apps, { hidden }, pins, account] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount()]);
+  const you = account.status === "signed-in" ? account.user : undefined;
   const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
   const off = new Set(hidden);
   const pinned = new Set(pins.map((p) => p.key).filter((key) => !off.has(key)));
@@ -67,7 +72,10 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
   return {
     ...index,
     newApp: true,
+    newLocation: true,
     ...((await storeOpen()) ? { store: true } : {}),
+    // The root of Browse's tree.
+    ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),
     files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}) })),
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
     apps: apps
@@ -83,6 +91,19 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
         ...(appOn(a) ? onHome : {}),
       })),
   };
+}
+
+/** Browse's New › Location: off to the sign-in of the host at this address, and back to where the person was once it's added. */
+export async function addLocation(address: string): Promise<void> {
+  const typed = parseHostInput(address);
+  if (!typed) throw new CloudError("no-host", "Type the server's address, like home.example.com.");
+  const id = new URL(typed.origin).host;
+  if ((await loadHosts()).hosts.some((h) => h.id === id)) throw new CloudError("exists", `${id} is already one of your locations.`);
+  try {
+    await addHost(address, location.pathname);
+  } catch (e) {
+    throw new CloudError("no-host", e instanceof Error ? e.message : String(e));
+  }
 }
 
 /** alto.files.openInApp(key): the live file to open, for a file alto.files.all() listed; for an app, what opening it from Home opens. */

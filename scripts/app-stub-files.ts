@@ -26,9 +26,11 @@ const onHome = { onHome: true };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), description, version, added: now - days * DAY, ...(name === "Slides" ? {} : onHome) });
 
-const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true } = {
+const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; you: { name: string } } = {
   store: true,
   newApp: true,
+  newLocation: true,
+  you: { name: "Simon Reed" },
   apps: [
     listed("Board", "A board of cards in columns, live for everyone on it.", 40, "0.0.31"),
     listed("Docs", "Documents people and their agents write together.", 12, "0.0.18"),
@@ -56,6 +58,17 @@ const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newAp
 };
 let trash: TrashedFile[] = [{ key: "cloud-old-draft", title: "Old draft", app: app("Slides"), host: "cloud", deleted: now - 3 * DAY, purgeAt: now + 27 * DAY }];
 let made = 0;
+
+/** Browse's New › Location: in Alto it goes to that server's sign-in; here the server is just there, with nothing on it. */
+const { openInApp } = alto.files;
+alto.files.openInApp = async (key) => {
+  if (!key.startsWith("location:")) return openInApp(key);
+  await new Promise((r) => setTimeout(r, 400));
+  const id = key.slice("location:".length);
+  if (!/^[\w-]+(\.[\w-]+)+(:\d+)?$/.test(id)) throw new Error("Type the server's address, like home.example.com.");
+  if (index.hosts.some((h) => h.id === id)) throw new Error(`${id} is already one of your locations.`);
+  index.hosts.push({ id, label: id });
+};
 
 const fileOf = (key: string, from?: string): IndexedFile => {
   const f = index.files.find((x) => x.key === key);
