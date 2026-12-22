@@ -146,13 +146,17 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
     setDraft(false);
     return true;
   }, []);
+  // Saved by Alto (its own ⌘S, or Share) or on another device: heard of when this page has the focus again.
+  const stillDraft = useCallback(() => void alto.files.list().then((files) => files.some((f) => f.actor === worker.id && !f.draft) && setDraft(false), () => {}), [worker.id]);
+  useEffect(() => {
+    if (!draft) return;
+    window.addEventListener("focus", stillDraft);
+    return () => window.removeEventListener("focus", stillDraft);
+  }, [stillDraft, draft]);
   const onShare = useCallback(async () => {
     await alto.share(worker.id);
-    if (draft) {
-      const files = await alto.files.list().catch(() => undefined);
-      if (files && !files.find((f) => f.actor === worker.id)?.draft) setDraft(false);
-    }
-  }, [worker.id, draft]);
+    if (draft) stillDraft();
+  }, [worker.id, draft, stillDraft]);
   const moving = useRef(false);
   useEffect(() => {
     if (!state || moving.current || !moveIn.length) return;

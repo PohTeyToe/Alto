@@ -75,7 +75,7 @@ export const hostInSentence = (host: FileHost) => (host === DEVICE ? "this devic
 export function fileLocation(f: Pick<HomeFile, "host" | "role" | "liveFile" | "workspace" | "draft">): string {
   if (f.workspace) return `Workspace on ${hostLabel(DEVICE).toLowerCase()} · ${f.workspace.length} files`;
   if (f.liveFile?.live) return `${hostLabel(CLOUD)} · shared by link`;
-  if (f.draft) return `Draft · ${hostLabel(f.host)}`;
+  if (f.draft) return `${hostLabel(f.host)} · draft`;
   if (f.role && f.role !== "owner") return `${hostLabel(f.host)} · shared with you`;
   return hostLabel(f.host);
 }
@@ -239,7 +239,7 @@ function together(apps: AppSummary[], cloud: CloudListed | undefined, hosts: Lis
     trash: new Map(cloud?.trash),
     trashElsewhere: cloud?.trashElsewhere ?? [],
     others: files.filter((f) => !installed.has(f.app.did)),
-    named: new Map<string, HostName>(files.filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path }])),
+    named: new Map<string, HostName>(files.filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, draft: f.draft }])),
     // Other hosts keep no folders yet.
     folders: cloud?.folders ?? [],
   };
@@ -413,15 +413,15 @@ export async function purgeFile(t: TrashFile): Promise<void> {
 }
 
 /** This device's live file for a LiveWorker file: the one it has, or a new one. Returns the live file's id to open. */
-export async function liveFileForLiveWorker(app: Pick<InstalledApp, "id" | "bundleId" | "name">, liveWorker: string, from: LiveFile["from"] = "home", title?: string, draft?: true): Promise<string> {
-  return ((await findLiveWorkerLiveFile(app.id, liveWorker)) ?? (await createLiveFile(app, { kind: "cloud", actor: liveWorker, from, ...(title ? { title } : {}), ...(draft ? { draft } : {}) }))).id;
+export async function liveFileForLiveWorker(app: Pick<InstalledApp, "id" | "bundleId" | "name">, liveWorker: string, from: LiveFile["from"] = "home", title?: string): Promise<string> {
+  return ((await findLiveWorkerLiveFile(app.id, liveWorker)) ?? (await createLiveFile(app, { kind: "cloud", actor: liveWorker, from, ...(title ? { title } : {}) }))).id;
 }
 
 /** Opens a Home file: the live file id to navigate to. */
 export async function openHomeFile(f: HomeFile): Promise<string> {
   if (f.liveFile) return f.liveFile.id;
   const app = f.install ? await installRef(f.install) : f.app;
-  return liveFileForLiveWorker(app, f.liveWorker!, "home", f.title !== app.name ? f.title : undefined, f.draft);
+  return liveFileForLiveWorker(app, f.liveWorker!, "home", f.title !== app.name ? f.title : undefined);
 }
 
 /** The class an app's new LiveWorkers are: the first its manifest declares. */
@@ -569,7 +569,7 @@ export async function newOf(app: InstalledApp): Promise<string | null> {
   if (place === CLOUD && startsAsDraft(app.bundleId)) {
     const made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled" });
     dropCloudTreeCache();
-    return liveFileForLiveWorker(app, made.id, "new", "Untitled", made.draft);
+    return liveFileForLiveWorker(app, made.id, "new", "Untitled");
   }
   const id = await createFile(app);
   return id ? liveFileForLiveWorker(app, id, "new") : null;

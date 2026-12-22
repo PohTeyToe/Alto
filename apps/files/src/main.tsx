@@ -32,7 +32,7 @@ import { ArrowUpDown, Cloud, Ellipsis, FilePlus, Folder, FolderPlus, LayoutGrid,
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { daysLeft, formatSize, ownsFile, pathTo } from "alto-ui/files";
+import { daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
 import { fileMeta, findFiles, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
 
@@ -650,7 +650,7 @@ function Results({ v, found }: { v: typeof shown; found: Found }) {
       ext={f.app.ext}
       icon={<AppIcon name={f.app.name} icon={f.app.icon} />}
       meta={place}
-      cols={[place, f.app.name, f.at !== undefined ? ago(f.at) : ""]}
+      cols={[place, fileKind(f), f.at !== undefined ? ago(f.at) : ""]}
       extra={<SharedMark f={f} />}
       title={place}
       selected={i === at}
@@ -723,7 +723,7 @@ function Host({ v, view }: { v: typeof shown; view: Extract<View, { level: "host
           ext={f.app.ext}
           icon={<AppIcon name={f.app.name} icon={f.app.icon} />}
           meta={fileMeta(f)}
-          cols={[f.app.name, f.size !== undefined ? formatSize(f.size) : "", f.at !== undefined ? ago(f.at) : ""]}
+          cols={[fileKind(f), f.size !== undefined ? formatSize(f.size) : "", f.at !== undefined ? ago(f.at) : ""]}
           extra={<SharedMark f={f} />}
           selected={v.selected === f.key}
           tabbable={at === f.key}

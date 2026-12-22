@@ -11,7 +11,7 @@ import { ownCloudTree } from "./cloud";
 import type { AppFile } from "../../../../packages/sdk/src/index.ts";
 import { fileUrl, folderNames, homeFiles, hostLabel, type HomeFile, type HostFolder, type HostName } from "./files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
-import type { LiveWorkerEntry } from "./live-workers/hosts";
+import { liveWorkerHosts, type LiveWorkerEntry } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
 import { toBase64Url } from "./swbn/keys";
 
@@ -137,6 +137,15 @@ export async function ownFolders(): Promise<{ id: string; path: string }[]> {
     .filter((f) => f.host === CLOUD)
     .map((f) => ({ id: f.id, path: folderPath(hostFolders, f.id) }))
     .sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Whether the person surely has no file of the app: the cloud and every other host answered, with none. A list alone
+ * (loadOwnFiles) is also empty when a host didn't answer.
+ */
+export async function surelyNoFiles(app: InstalledApp): Promise<boolean> {
+  const [tree, hosts] = await Promise.all([ownCloudTree(), Promise.all(liveWorkerHosts().map((h) => h.list(backendApp(app)).then((l) => !l.length, () => false)))]);
+  return !tree.unread && !tree.files.some((f) => f.app.did === app.bundleId) && hosts.every(Boolean);
 }
 
 /** The app's files the person can reach now: its LiveWorkers on every host, its files on this device, their names and folders. */

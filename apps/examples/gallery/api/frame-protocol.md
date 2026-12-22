@@ -87,6 +87,7 @@ Handled by Alto's shell.
 | `alto:files-recent` | `app ↔ shell` (`ask`) | `{ limit?: number }` → `{ files: AppFile[] }` | Returns this app's recently opened files. |
 | `alto:files-open` | `app ↔ shell` (`ask`) | `{ multiple?: boolean, kind?: string }` → `{ ids: string[], workspace?: string }` | Opens the shell's file picker for this app. |
 | `alto:files-new` | `app ↔ shell` (`ask`) | `{ kind?: string }` → `{ actor: string }` | Opens the shell's New file dialog and returns the new LiveWorker actor ID. |
+| `alto:files-save` | `app ↔ shell` (`ask`) | `{ name?: string }` → `{ name: string, folder: string }` | Opens the shell's Save dialog when the frame's file is a draft; any other file is saved already and stays as it is. |
 | `alto:files-open-address` | `app ↔ shell` (`ask`) | `{ address: string }` → `{}` | Opens one of this app's own files by address. |
 | `alto:files-all` | `app ↔ shell` (`ask`) | `{}` → `FileIndex` | Privileged (Files app only): lists indexed files and folders across all apps and hosts. |
 | `alto:files-open-in` | `app ↔ shell` (`ask`) | `{ key: string }` → `{}` | Privileged (Files app only): opens an indexed file in its owning app. |

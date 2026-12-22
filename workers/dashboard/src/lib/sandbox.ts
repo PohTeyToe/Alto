@@ -19,6 +19,7 @@ import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, r
 import { ackRemoved, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, ownFolderId, recentOwn } from "./app-files";
+import { startsAsDraft } from "./draft-apps";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
 import { allFiles, BROWSE_APP_DID, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
 import { askOwner } from "./owner-prompts";
@@ -211,7 +212,8 @@ async function cloudRequest(
               ...(liveFile.actor ? { actor: liveFile.actor } : {}),
               ...(liveFile.actors ? { actors: liveFile.actors } : {}),
               ...(liveFile.title ? { title: liveFile.title } : {}),
-              ...(liveFile.draft ? { draft: true } : {}),
+              // As its host says now: it may have been saved on another device. Only for the apps that have drafts.
+              ...(liveFile.actor && !embed && startsAsDraft(current.bundleId) && (await isCloudDraft(liveFile.actor)) ? { draft: true } : {}),
             },
           }
         : {}),

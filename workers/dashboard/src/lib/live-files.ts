@@ -30,8 +30,6 @@ export interface LiveFile {
   live?: { id: string; key: string };
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
-  /** Unsaved draft: lives on its host, not placed on Drive yet. */
-  draft?: true;
   /** How it got here. */
   from: "home" | "link" | "file" | "new";
   /** The app's first live file: it owns the origin's data from before live files. */
@@ -94,7 +92,6 @@ type NewLiveFile = {
   live?: { id: string; key: string };
   from: LiveFile["from"];
   title?: string;
-  draft?: true;
   /** The id it takes, for a file Home knows before it is made (apps.ts WELCOME_FILE): never the app's first, which takes the app's id. */
   id?: string;
 };
@@ -129,7 +126,6 @@ export async function findOrCreateLiveFile(
     ...(kind === "cloud" ? (opts.actors ? { actors: [...opts.actors] } : { actor: opts.actor }) : {}),
     ...(kind === "local" && opts.live ? { live: { id: opts.live.id, key: opts.live.key } } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: nextName(app.name, existing) } : {}),
-    ...(opts.draft ? { draft: true as const } : {}),
     from: opts.from,
     ...(first ? { primary: true } : {}),
     createdAt: Date.now(),
@@ -155,12 +151,10 @@ export async function findLiveWorkerLiveFile(appId: string, liveWorker: string):
   return (await listLiveFiles()).find((g) => g.app === appId && g.kind === "cloud" && g.actor === liveWorker);
 }
 
-export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "title" | "openedAt" | "hash" | "live" | "draft">>) {
+export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "title" | "openedAt" | "hash" | "live">>) {
   const g = await getLiveFile(id);
   if (!g) return;
-  const next: LiveFile = { ...g, ...patch };
-  if ("draft" in patch && !patch.draft) delete next.draft;
-  await putLiveFile(next);
+  await putLiveFile({ ...g, ...patch });
   // Home sorts by when a file was opened.
   notifyLiveFilesChanged();
 }

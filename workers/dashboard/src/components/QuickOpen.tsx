@@ -86,7 +86,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     group: "Files",
     name: f.title,
     ext: f.app.extension,
-    meta: `A file in ${f.app.name}, on ${place(f)}.`,
+    meta: `A ${f.draft ? "draft" : "file"} in ${f.app.name}, on ${place(f)}.`,
     does: `Open in ${f.app.name}`,
     icon: { name: f.app.name, icon: f.app.icon, appKey: f.app.key },
     open: async () => ({ tab: await openHomeFile(f) }),

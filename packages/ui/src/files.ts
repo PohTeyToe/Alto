@@ -68,5 +68,8 @@ export function sharedHow(f: IndexedFile): string {
   return f.location.startsWith(`${f.hostLabel} · `) ? f.location.slice(f.hostLabel.length + 3) : f.location === f.hostLabel ? "" : f.location;
 }
 
+/** What a file is, in a list: its app, and whether it is a draft (not saved to a folder yet), which only its location says. */
+export const fileKind = (f: IndexedFile): string => (sharedHow(f) === "draft" ? `${f.app.name} draft` : f.app.name);
+
 /** Days until a file in Trash goes for good, at least 0. */
 export const daysLeft = (purgeAt: number) => Math.max(0, Math.ceil((purgeAt - Date.now()) / 86400_000));

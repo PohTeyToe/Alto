@@ -7,7 +7,7 @@ import { Icon } from "../components/Icon";
 import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
 import { ago } from "alto-ui/ago";
 import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/apps";
-import { loadOwnFiles, ownFolders, startLists, type Own } from "../lib/app-files";
+import { loadOwnFiles, ownFolders, startLists, surelyNoFiles, type Own } from "../lib/app-files";
 import { filesChange } from "../lib/files-app";
 import { useAccount } from "../lib/cloud";
 import { DEVICE, hostLabel, liveFileForLiveWorker, newOf, newPlace, openHomeFile } from "../lib/files";
@@ -173,12 +173,18 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
   }, [active, own, busy]);
 
-  // Opened with no files yet, an app whose files start as drafts (draft-apps.ts) goes straight to a new one. Only on the
-  // first list this page gets: deleting the last file here leaves the page as it is.
+  // Opened with no files yet, on any host, an app whose files start as drafts (draft-apps.ts) goes straight to a new one.
+  // Only for the first list this page gets: deleting the last file here leaves the page as it is.
   useEffect(() => {
     if (!active || onPick || !app || app.startPage || !own || busy || autoOpened.current) return;
-    autoOpened.current = true;
-    if (!own.length && startsAsDraft(app.bundleId) && (where === CLOUD || where === DEVICE)) run(() => newOf(app));
+    if (own.length || !startsAsDraft(app.bundleId) || (where !== CLOUD && where !== DEVICE)) return void (autoOpened.current = true);
+    let stale = false;
+    void surelyNoFiles(app).then((none) => {
+      if (stale) return;
+      autoOpened.current = true;
+      if (none) run(() => newOf(app));
+    });
+    return () => void (stale = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, onPick, app, own, busy]);
 

@@ -191,10 +191,10 @@ export function Layout() {
     const onSaveKey = (e: KeyboardEvent) => {
       if ((e.key !== "s" && e.key !== "S") || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
       const tab = activeAppId(window.location.pathname);
-      if (!tab || isBuiltinId(tab)) return;
-      // Over a dialog too (Save itself): never the browser's own "Save page".
+      if (!tab) return;
+      // Over a dialog (Save itself) and a start page too: never the browser's own "Save page".
       e.preventDefault();
-      if (document.querySelector("dialog:modal")) return;
+      if (isBuiltinId(tab) || document.querySelector("dialog:modal")) return;
       void (async () => {
         const lf = await getLiveFile(tab);
         if (!lf?.actor) return;

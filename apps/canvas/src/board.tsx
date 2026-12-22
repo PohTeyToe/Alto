@@ -138,7 +138,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [fonts, setFonts] = useState(document.fonts.status === "loaded");
   useEffect(() => void document.fonts.ready.then(() => setFonts(true)), []);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const flash = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
+  const flash = (text: string, problem = true) => setToasts([{ id: Date.now(), text, problem }]);
 
   // Other connected tabs/people: their live drags merge underneath our own local gesture preview so everything moves
   // smoothly in real time (and connected arrows follow live too).
@@ -809,7 +809,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const save = useEvent(() => {
     if (!onSave) return;
     void onSave().then(
-      (ok) => ok && flash("Saved to Drive"),
+      (ok) => ok && flash("Saved to Drive", false),
       (e: unknown) => flash(errorText(e)),
     );
   });
@@ -905,10 +905,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   while (step < 14) step *= 2;
   const menu = (
     <>
-      {onSave && (
+      {isDraft && onSave && (
         <>
           <Row icon={FloppyDiskIcon} shortcut="mod+s" onSelect={save}>
-            {isDraft ? "Save to Drive…" : "Save to folder…"}
+            Save to Drive…
           </Row>
           <Line />
         </>

@@ -277,5 +277,5 @@ export async function createLiveWorker(
   const res = await cloud.fetch(`/actors/${name}${q ? `?${q}` : ""}`, { method: "POST", headers, signal });
   if (!res.ok) return res;
   const made = (await res.json()) as { id: string; name: string; role: Role; home?: true };
-  return json({ ...made, host: CLOUD, ...(draft && !home ? { draft: true as const } : {}), url: await cloud.link(made.id) }, res.status);
+  return json({ ...made, host: CLOUD, url: await cloud.link(made.id) }, res.status);
 }

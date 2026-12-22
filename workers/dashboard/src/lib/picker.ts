@@ -151,7 +151,7 @@ export async function saveOnHost(app: InstalledApp, liveWorker: string, { name, 
   const savedName = res.file?.name ?? name;
   const savedFolder = res.file?.folder ?? folder;
   const existing = await findLiveWorkerLiveFile(app.id, liveWorker);
-  if (existing) await updateLiveFile(existing.id, { title: savedName, draft: undefined });
+  if (existing) await updateLiveFile(existing.id, { title: savedName });
   return { name: savedName, folder: savedFolder };
 }
 

@@ -29,7 +29,7 @@ import { CopyButton } from "alto-ui/kit/code";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, useContext, useEffect, useRef, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { daysLeft, formatSize, ownsFile, pathTo } from "alto-ui/files";
+import { daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
 import { countIn, folderEntries, hostLabel, items, missingFrom, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
 
 export type View = "icons" | "list" | "columns";
@@ -142,7 +142,7 @@ function SharedMark({ entry }: { entry: Entry }) {
   );
 }
 
-const kindOf = (entry: Entry) => (entry.kind === "folder" ? "Folder" : entry.file.app.name);
+const kindOf = (entry: Entry) => (entry.kind === "folder" ? "Folder" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
 const openedOf = (entry: Entry) => (entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
 const sizeOf = (index: FileIndex, entry: Entry) => (entry.kind === "folder" ? items(countIn(index, entry.folder)) : entry.kind === "file" && entry.file.size !== undefined ? formatSize(entry.file.size) : "");
 const leftOf = (file: TrashedFile) => {
@@ -156,7 +156,7 @@ function metaOf(b: Browse, entry: Entry, short: boolean): string {
   if (entry.kind === "trashed") return short ? entry.file.app.name : `Deleted ${ago(entry.file.deleted)}, ${leftOf(entry.file)} left`;
   if (entry.kind === "folder") return sizeOf(index, entry);
   if (b.query) return whereFile(index, entry.file);
-  return short ? entry.file.app.name : [entry.file.app.name, sizeOf(index, entry), openedOf(entry)].filter(Boolean).join(" · ");
+  return short ? fileKind(entry.file) : [fileKind(entry.file), sizeOf(index, entry), openedOf(entry)].filter(Boolean).join(" · ");
 }
 
 // --- What can be done with a thing: the same rows in the menu of a right press and in the bar's More.

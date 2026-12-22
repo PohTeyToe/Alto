@@ -200,6 +200,20 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
 
   // Slow spots (slow-spots.ts), as alto:perf-report for the shell to file (workers/dashboard/src/lib/perf-reports.ts).
   slowSpots((report) => post({ type: "alto:perf-report", report }));
+  // ⌘S or Ctrl+S that the app does nothing with never opens the browser's own "Save page", which would save the shell's
+  // page. The last word goes to a listener added while the key is on its way, after every one of the app's own: they see
+  // the key as it came.
+  const saveKey = (e: KeyboardEvent) => (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key?.toLowerCase() === "s";
+  const noSavePage = (e: KeyboardEvent) => void (saveKey(e) && e.preventDefault());
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!saveKey(e)) return;
+      window.removeEventListener("keydown", noSavePage);
+      window.addEventListener("keydown", noSavePage, { once: true });
+    },
+    true,
+  );
   // A shell that shows this page in its address bar owns the page's history (alto:own-history): the app's
   // pushState is a step of the shell's (alto:location with push and the state), and the frame keeps one entry. Back
   // and Forward then reach the app's pages after the shell removes the frame (a hibernated tab): the shell opens it
