@@ -51,7 +51,7 @@ We don't make automated decisions about you that have legal or similarly serious
 - Cloudflare hosts Alto, its storage and logs, and sends our sign-in emails.
 - Vercel hosts the sign-in site and counts its page views, without cookies.
 - Neon, part of Databricks, hosts the sign-in database.
-- AI coding tools, from companies such as Anthropic and Google, help us find and fix bugs. They can process error reports and logs.
+- AI coding tools, from companies such as Anthropic, help us find and fix bugs. They can process error reports and logs.
 
 **Services you choose**
 
