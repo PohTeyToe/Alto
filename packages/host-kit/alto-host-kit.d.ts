@@ -919,6 +919,7 @@ export interface OpenFile {
   name: string;
   role: Role;
   by?: string;
+  touched?: true;
   aud: string;
   at: number;
   tools: { name: string; title?: string; description?: string; inputSchema?: unknown; outputSchema?: unknown; annotations?: Record<string, unknown> }[];

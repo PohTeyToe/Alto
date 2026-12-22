@@ -214,6 +214,8 @@ export interface OpenFile {
   role: Role;
   /** The agent that opened it (files.open), by its name; none: the person did. */
   by?: string;
+  /** The person set its switches (setSwitches), whatever they are now: it is theirs to close from then on. */
+  touched?: true;
   /** The file's stable MCP URL (its CLI URL + /mcp): what its signed events name as aud. */
   aud: string;
   at: number;
@@ -498,7 +500,7 @@ export class SessionCore {
     // Closed (or closed and opened again) meanwhile: nothing to change.
     const f = this.#live() ? this.#file(alias) : undefined;
     if (!f || f.at !== opened.at) return false;
-    const next: OpenFile = { ...f, tools };
+    const next: OpenFile = { ...f, tools, ...(typeof input.readOnly === "boolean" || Array.isArray(input.off) ? { touched: true as const } : {}) };
     if (typeof input.readOnly === "boolean") {
       if (input.readOnly) next.readOnly = true;
       else delete next.readOnly;
@@ -1033,7 +1035,7 @@ export class SessionCore {
         inputSchema: { type: "object", properties: { file: { type: "string" }, role: { type: "string", enum: ["viewer", "editor", "owner"] } }, required: ["file"] },
       }, {
         name: "files.close",
-        description: "Closes an open file by its alias: its tools and events go. Connections are the person's to close.",
+        description: "Closes a file an agent opened, by its alias: its tools and events go. One the person opened, or set limits on, is theirs to close, as connections are.",
         inputSchema: { type: "object", properties: { alias: { type: "string" } }, required: ["alias"] },
       }] : []),
     ];
@@ -1194,6 +1196,8 @@ export class SessionCore {
       const f = typeof args.alias === "string" ? this.#file(args.alias) : undefined;
       if (!f) return textResult("Nothing is open under that alias.", true);
       if (f.kind) return textResult("A connection is the person's to close, in Alto.", true);
+      // Closed and opened again, a file would come back without the role and the switches the person gave it.
+      if (f.by === undefined || f.touched || f.readOnly || f.off?.length) return textResult(`${f.alias} is the person's to close, in Alto: they opened it, or set limits on it.`, true);
       this.closeFile(this.#meta()!.owner, f.alias);
       return textResult(`Closed ${f.alias}.`);
     }
