@@ -11,14 +11,15 @@
 //                                        workers/dashboard/app-moves.json, checked against the old document's keys; the
 //                                        proofs there already stay as they are. ALTO_APPS_MOVED is "1" in
 //                                        workers/dashboard/wrangler.jsonc, so LANDING A PROOF STARTS THAT APP'S MOVE: its
-//                                        old document says AltoMovedTo once deployed, and the host's 72 hours start.
-//                                        Simon's to approve. Taking the proof out again, while the move is pending,
-//                                        cancels it
+//                                        old document says AltoMovedTo once deployed. Simon's to approve. An app with
+//                                        a set time (workers/cloud/move-times.ts) then MOVES FOR GOOD at the host's first
+//                                        check: taking its proof out again cancels nothing. Any other is held 72 hours,
+//                                        and taking the proof out while the move is pending cancels it
 //   node scripts/app-moves.mjs dry-run   what landing the proofs here changes, read live: per app, the entry its old
-//                                        document gains, and whether the move would hold (proof, new document, a build on
-//                                        its feed). Exits 1 when an app with a proof here isn't ready, one the host
-//                                        committed would lose its proof, or a live alto-os.com document would go or
-//                                        list fewer keys
+//                                        document gains, whether the move would hold (proof, new document, a build on its
+//                                        feed), and whether it commits at once or after 72 hours. Exits 1 when an app with
+//                                        a proof here isn't ready, one the host committed would lose its proof, or a live
+//                                        alto-os.com document would go or list fewer keys
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -26,6 +27,7 @@ import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, MOV
 import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
+import { MOVE_HOLD_MS, SET_TIMES } from "../workers/cloud/move-times.ts";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -88,6 +90,13 @@ if (command === "keys") {
   const res = await fetch(`https://${NEW_HOST}/api/cloud/did-moves`);
   if (!res.ok) throw new Error(`app-moves: the host's committed moves answered ${res.status}.`);
   const committed = new Set((await res.json()).moves.flatMap((m) => (oldApp(m.from) && m.to === newDid(oldApp(m.from)) ? [oldApp(m.from)] : [])));
+  // The log sets a time only on an app's first entry: one it knows already waits the whole 72 hours.
+  const log = await fetch(`https://${NEW_HOST}/api/cloud/recovery-log/entries`);
+  if (!log.ok) throw new Error(`app-moves: the Alto Recovery Log's entries answered ${log.status}.`);
+  const known = new Set((await log.json()).entries.map((e) => oldApp(JSON.parse(e).from)));
+  const atOnce = (app) => !known.has(app) && Object.hasOwn(SET_TIMES, app) && Date.now() >= Date.parse(SET_TIMES[app]) + MOVE_HOLD_MS;
+  const when = (app) =>
+    committed.has(app) ? "committed already: it moved for good" : !movedToEntry(app) ? undefined : atOnce(app) ? "commits AT ONCE, for good, at the host's first check: taking the proof out cancels nothing" : "commits after 72 hours: taking the proof out before then cancels it";
   const lost = [...committed].filter((app) => !movedToEntry(app));
   const gone = await documentsLost(committed);
   const notReady = [];
@@ -98,13 +107,13 @@ if (command === "keys") {
     if (ok) ready++;
     else if (committed.has(a.app)) broken.push(a.app);
     else if (movedToEntry(a.app)) notReady.push(a.app);
-    console.log(text);
+    console.log(when(a.app) ? `${text}  move: ${when(a.app)}\n` : text);
   }
   console.log(`${ready} of ${apps.length} ready. Not moved here: a DID document with no app here, did:key apps, other hosts' did:web, Mint's did:web:${OLD_HOST}:mint:… apps.`);
   if (lost.length) console.error(`app-moves: moved for good, and this checkout drops their proof: ${lost.join(", ")}. Put it back.`);
   if (gone.length) console.error(`app-moves: builds signed as these verify against their live alto-os.com documents, which this checkout would break:\n  ${gone.join("\n  ")}`);
   if (broken.length) console.error(`app-moves: moved for good, and something above is wrong: ${broken.join(", ")}. Run it again, then fix that; their proofs and documents stay.`);
-  if (notReady.length) console.error(`app-moves: not moved yet, and not ready: ${notReady.join(", ")}. Make them ready before landing, or take their proofs out of ${proofsFile} (while a move is pending, that cancels it).`);
+  if (notReady.length) console.error(`app-moves: not moved yet, and not ready: ${notReady.join(", ")}. Make them ready before landing, or take their proofs out of ${proofsFile} (${notReady.filter(atOnce).length ? `before landing only: ${notReady.filter(atOnce).join(", ")} would move for good at the host's first check` : "while a move is pending, that cancels it"}).`);
   if (lost.length || gone.length || broken.length || notReady.length) process.exitCode = 1;
 } else {
   console.error("usage: node scripts/app-moves.mjs keys | prove | dry-run");

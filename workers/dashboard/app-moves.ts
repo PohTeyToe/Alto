@@ -5,9 +5,11 @@
 //     #release, aren't listed there), the same build floor, its feed at feed.json beside it, and the old DID named as
 //     the one it moved from. An app has none there until Mint made its new key (app-new-keys.json);
 //   - on the old host, the old DID's as it is, with AltoMovedTo and the old key's proof once app-moves.json has one for
-//     it (ALTO_APPS_MOVED is "1" in wrangler.jsonc). Landing a proof starts the host's 72 hours for that app
-//     (workers/cloud/did-moves.ts), and is Simon's to approve; taking it out while the move is pending cancels it:
-//     scripts/app-moves.mjs makes the proofs, and its dry-run shows what landing them changes.
+//     it (ALTO_APPS_MOVED is "1" in wrangler.jsonc). Landing a proof starts that app's move at the host
+//     (workers/cloud/did-moves.ts), and is Simon's to approve. An app with a set time (workers/cloud/move-times.ts)
+//     moves for good at the host's first check: taking its proof out cancels nothing. Any other is held 72 hours, and
+//     taking it out while it is pending cancels it. scripts/app-moves.mjs makes the proofs, and its dry-run shows what
+//     landing them changes, and which of the two each app gets.
 // The new feed is feed.json, not updates.json: alto-os.com/apps/<app>/updates.json is the old DID's feed for the shell
 // there (the catalog names feeds relative to itself) until the catalog names the new DIDs.
 import proofs from "./app-moves.json" with { type: "json" };

@@ -4,7 +4,7 @@
 //
 // One kind of entry, a succession: `from`'s app is now `to`'s, as a host found it (pending), committed it or cancelled
 // it. The log sets each entry's `time`, which the host counts its 72 hours from (did-moves.ts), and `published`, when
-// it was really written. Usually they are the same; SET_TIMES holds the earlier times the log sets.
+// it was really written. Usually they are the same; SET_TIMES (move-times.ts) holds the earlier times the log sets.
 //
 // What makes an entry count is checked twice, here before it is written and by the host before it uses it
 // (countedFrom), and the host reads both documents itself besides:
@@ -22,6 +22,7 @@ import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { b64 } from "./b64";
 import { consistencyProof, inclusionProof, leafHash, openCheckpoint, rootOf, signCheckpoint, unb64, verifyConsistency, verifyInclusion, vkeyOf, type Hash } from "./tlog";
+import { SET_TIMES } from "./move-times";
 import { didFetcher, log, type Env } from "./worker";
 
 /** The log's name: its checkpoints' origin and its key's name. */
@@ -31,18 +32,6 @@ export const RECOVERY_LOG_ORIGIN = "alto-os.com/recovery-log";
  * The log's verifier key, which this host pins (GET /api/cloud/recovery-log/key says it).
  */
 export const RECOVERY_LOG_VKEY = "alto-os.com/recovery-log+2163efd8+ARU5is92SPjQjlwuqi2NLVyj9kpvySMeeLQ0rsqk4Sv/";
-
-/**
- * Times the log sets on an app's first entry instead of the moment it writes it, by app folder. Each is a decision to
- * shorten or skip the 72 hours for a move both DIDs already say, and shows for good as an entry whose `time` is before its
- * `published`. An app with any entry already gets no set time: one whose move was cancelled waits the whole 72 hours.
- */
-const SET_TIMES: Readonly<Record<string, string>> = {
-  canvas: "2026-12-18T00:00:00Z",
-  browse: "2026-12-18T00:00:00Z",
-  baseline: "2026-12-18T00:00:00Z",
-  stickies: "2026-12-18T00:00:00Z",
-};
 
 const FROM = /^did:web:appos\.assistant-ui\.workers\.dev:apps:([a-z0-9][a-z0-9-]{0,62})$/;
 const TO = /^did:web:alto-os\.com:apps:([a-z0-9][a-z0-9-]{0,62})$/;

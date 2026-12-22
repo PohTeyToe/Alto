@@ -41,11 +41,10 @@
 // One object for the host: moves are few, and the committed list is one read.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
+import { MOVE_HOLD_MS } from "./move-times";
 import { countedFrom, firstPartyMove, type KnownHead, type LoggedEntry } from "./recovery-log";
 import { didFetcher, log, type Env } from "./worker";
 
-/** How long both documents must keep pointing at each other before the move commits. */
-export const MOVE_HOLD_MS = 72 * 60 * 60 * 1000;
 /** How often a pending move's documents are read again. */
 const CHECK_MS = 60 * 60 * 1000;
 /** How long after a move commits devices are told (committed): well past the cloud's own cache of it (did-alias.ts). */
