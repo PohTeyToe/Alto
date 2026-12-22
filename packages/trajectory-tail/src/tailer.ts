@@ -16,7 +16,7 @@ import { PREFIX, prefixDigest } from "./ingest.ts";
 
 const CHUNK_MAX = 1 << 20;
 const LOOK_MS = 1500;
-/** Requests in flight at once, over all files. */
+/** Requests in flight at once over all files, including those still reading the response body. */
 const PARALLEL = 4;
 /** A file whose send failed waits this long before the next try, doubling up to BACKOFF_MAX. */
 const BACKOFF = 1000;
@@ -63,19 +63,22 @@ export function tail(options: TailerOptions): { close(): void } {
   const queue: (() => void)[] = [];
   /** Runs `job` when fewer than PARALLEL run. */
   const limited = async <T,>(job: () => Promise<T>): Promise<T> => {
-    if (!closed && inFlight >= PARALLEL) await new Promise<void>((go) => queue.push(go));
+    const queued = inFlight >= PARALLEL;
+    if (!closed && queued) await new Promise<void>((go) => queue.push(go));
     if (closed) throw new Error("tailer closed");
-    inFlight++;
+    if (!queued) inFlight++;
     try {
       return await job();
     } finally {
-      inFlight--;
-      queue.shift()?.();
+      // Hand the slot to the next waiter before another request can take it.
+      const next = queue.shift();
+      if (next) next();
+      else inFlight--;
     }
   };
 
-  const post = async (path: string, offset: number, body: Uint8Array<ArrayBuffer>, headers: Record<string, string>) => {
-    const res = await limited(() => fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`, { method: "POST", body, headers: { authorization: `Bearer ${options.token}`, offset: String(offset), ...headers } }));
+  const post = (path: string, offset: number, body: Uint8Array<ArrayBuffer>, headers: Record<string, string>) => limited(async () => {
+    const res = await fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`, { method: "POST", body, headers: { authorization: `Bearer ${options.token}`, offset: String(offset), ...headers } });
     const answer = (await res.json()) as { acked?: number; expected?: number };
     if (res.status === 200) return answer.acked!;
     if (res.status === 409) {
@@ -84,7 +87,7 @@ export function tail(options: TailerOptions): { close(): void } {
       return answer.expected!;
     }
     throw new Error(`host answered ${res.status} for a chunk`);
-  };
+  });
 
   const readAt = (fd: number, at: number, length: number) => {
     const buf = Buffer.allocUnsafe(length);
@@ -99,7 +102,10 @@ export function tail(options: TailerOptions): { close(): void } {
 
   /** Sends a log's bytes past what the host holds, until it holds all complete lines. */
   const sendLog = async (abs: string, path: string, s: Sending) => {
-    s.acked ??= ((await (await limited(() => fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`))).json()) as { acked: number }).acked;
+    s.acked ??= await limited(async () => {
+      const res = await fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`);
+      return ((await res.json()) as { acked: number }).acked;
+    });
     while (!closed) {
       const fd = openSync(abs, "r");
       let chunk: Buffer<ArrayBuffer>;
