@@ -1,22 +1,21 @@
 // Removing an installed app as the person asked, from Home's Remove or an app that can no longer open: one path for
 // both. Each remove's time goes to the shell's perf reports, whole ("remove app") and step by step ("remove app: load"),
-// in fixed words and times only; a failed one is filed as remove-failed. A slow one (5 s or more) is filed as
-// remove-slow only where the person waits for it (an app that can no longer open): Home's Remove hides the app at the
-// tap and erases behind it, so a slow erase there is the perf reports' to show, not an error anyone saw.
+// in fixed words and times only; a failed one is filed as remove-failed.
 //
-// Home's Remove answers at the tap and erases after (removeApps), so that work outlives the page that asked: which
+// Remove answers at the tap and erases after (removeApps), so that work outlives the page that asked: which
 // apps are being removed, and a failure not shown yet, live here, below any page, and Home reads them as it mounts
-// (useRemovals). They are kept for the tab (sessionStorage) too: a reload mid-erase still hides the app, and goes on
-// erasing it (resumeRemovals).
+// (useRemovals). They are kept for this browser (localStorage) too: an erase cut short, by a reload or by its tab
+// closing, still hides the app the next time Alto opens, and goes on (resumeRemovals), so none is left half erased.
 import { useSyncExternalStore } from "react";
 import { appWithBundleId } from "./apps";
-import { fileRemoveFailed, fileShellError, fileShellTiming } from "./error-filing";
+import { fileRemoveFailed, fileShellTiming } from "./error-filing";
 import { removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "./sandbox";
 
 /** How many apps a Remove erases at once: each waits mostly on its own sandbox page, so ten take about as long as three. */
 const REMOVE_AT_ONCE = 4;
-const KEPT = "alto:removing";
+/** The storage key prefix of a removal under way, by the app's id: the files its confirm counted. */
+const KEPT = "alto:removing:";
 
 /** Apps being removed, each with the files on this device its confirm counted. */
 let pending = new Map<string, string[] | undefined>(readKept());
@@ -31,20 +30,46 @@ const listeners = new Set<() => void>();
 
 function readKept(): [string, string[] | undefined][] {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "[]") as unknown;
-    return Array.isArray(kept) ? (kept as [string, string[] | undefined][]) : [];
+    return Object.keys(localStorage)
+      .filter((k) => k.startsWith(KEPT))
+      .map((k) => {
+        const local = JSON.parse(localStorage.getItem(k)!) as unknown;
+        return [k.slice(KEPT.length), Array.isArray(local) ? (local as string[]) : undefined];
+      });
   } catch {
     return [];
   }
 }
 
-function changed() {
+function keep(id: string, local: string[] | undefined) {
   try {
-    if (pending.size) sessionStorage.setItem(KEPT, JSON.stringify([...pending]));
-    else sessionStorage.removeItem(KEPT);
+    localStorage.setItem(KEPT + id, JSON.stringify(local ?? null));
   } catch {
-    // Storage blocked: a reload mid-erase shows the app again, as it is.
+    // Storage blocked or full: a reload mid-erase shows the app again, as it is.
   }
+}
+
+function forget(id: string) {
+  try {
+    localStorage.removeItem(KEPT + id);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+
+/** Another tab saw this removal to its end while this one waited for it, one way or the other. */
+function ended(id: string): boolean {
+  try {
+    return localStorage.getItem(KEPT + id) === null;
+  } catch {
+    return false;
+  }
+}
+
+/** One tab at a time removes an app: a reload, or a second tab, that goes on with a removal waits for the one at it. */
+const alone = <T>(id: string, fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(`${KEPT}${id}`, fn) : fn());
+
+function changed() {
   snapshot = { removing: new Set([...pending.keys(), ...gone]), failure };
   for (const l of listeners) l();
 }
@@ -63,14 +88,16 @@ export function takeRemoveFailure(): void {
 }
 
 /**
- * Removes the apps the person confirmed from Home: hidden at once (useRemovals), then each erased and its records
+ * Removes the apps the person confirmed: hidden at once (useRemovals), then each erased and its records
  * deleted (removeAppTimed), a few at once. Each still goes by its own counted files (`local`); one whose removal fails
- * comes back, with the first failure kept until Home shows it. Resolves once all have tried.
+ * comes back, with the first failure kept until Home shows it. Resolves once all have tried. `resumed`: ones begun
+ * before this page (resumeRemovals), which another tab may be at.
  */
-export async function removeApps(apps: { id: string; local: string[] | undefined }[]): Promise<void> {
+export async function removeApps(apps: { id: string; local: string[] | undefined }[], resumed = false): Promise<void> {
   const fresh = apps.filter((a) => !pending.has(a.id));
   for (const a of fresh) {
     pending.set(a.id, a.local);
+    if (!resumed) keep(a.id, a.local);
     let end = () => {};
     ends.set(a.id, { done: new Promise<void>((resolve) => (end = resolve)), end });
   }
@@ -79,10 +106,11 @@ export async function removeApps(apps: { id: string; local: string[] | undefined
   const worker = async () => {
     for (let i = next++; i < fresh.length; i = next++) {
       const { id, local } = fresh[i]!;
-      await removeAppTimed(id, local, "an app from Home").then(
-        () => gone.add(id),
-        (e: unknown) => (failure ??= e),
-      );
+      await alone(id, async () => {
+        if (resumed && ended(id)) return;
+        await removeAppTimed(id, local).finally(() => forget(id));
+        gone.add(id);
+      }).catch((e: unknown) => (failure ??= e));
       pending.delete(id);
       ends.get(id)?.end();
       ends.delete(id);
@@ -107,19 +135,19 @@ export async function untilRemoved(bundleId: string): Promise<void> {
   if (app) await removalOf(app.id);
 }
 
-/** At start: removals a reload cut short go on, by the files their confirm counted. */
+/** At start: removals a reload or a closed tab cut short go on, by the files their confirm counted. */
 export function resumeRemovals(): void {
   const cut = [...pending].map(([id, local]) => ({ id, local }));
   if (!cut.length) return;
   pending = new Map();
-  void removeApps(cut);
+  void removeApps(cut, true);
 }
 
 /**
  * removeAppWithFiles with the sandbox's erase, timed. `local`: the files on this device its confirm counted
- * (removeAppConfirm). `what` says which remove in the slow and failed reports.
+ * (removeAppConfirm).
  */
-export async function removeAppTimed(appId: string, local: string[] | undefined, what: "an app from Home" | "an app that can no longer open"): Promise<void> {
+async function removeAppTimed(appId: string, local: string[] | undefined): Promise<void> {
   const started = performance.now();
   // Each step from its start to the next one's: "check" reads what goes, "records" deletes the app's and its files' rows.
   const marks: [EraseMark | "check" | "records", number][] = [["check", started]];
@@ -132,13 +160,11 @@ export async function removeAppTimed(appId: string, local: string[] | undefined,
     }, local);
   } catch (e) {
     failed = true;
-    fileRemoveFailed(what, e, Math.round((performance.now() - started) / 1000));
+    fileRemoveFailed(e, Math.round((performance.now() - started) / 1000));
     throw e;
   } finally {
     const ended = performance.now();
     marks.forEach(([step, at], i) => fileShellTiming(`remove app: ${step}`, (marks[i + 1]?.[1] ?? ended) - at));
     fileShellTiming(failed ? "remove app (failed)" : "remove app", ended - started);
-    const seconds = Math.round((ended - started) / 1000);
-    if (!failed && seconds >= 5 && what !== "an app from Home") fileShellError("remove-slow", `Removing ${what} took ${seconds} s`);
   }
 }

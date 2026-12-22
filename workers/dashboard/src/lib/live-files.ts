@@ -239,12 +239,13 @@ const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").
 
 /**
  * Removes an app (Apps → Remove): its files on this device, their data and its code. LiveWorkers stay on their hosts.
- * `confirmed`: the files on this device the confirm counted (removeAppConfirm's `local`); when they changed since (a
- * file made in another window), nothing is removed, so the person is asked again.
+ * `confirmed`: the files on this device the confirm counted (removeAppConfirm's `local`); when there are others now
+ * (a file made in another window), nothing is removed, so the person is asked again. Fewer is no reason to stop: a
+ * removal that was cut short and goes on finds the ones it deleted gone.
  */
 export async function removeAppWithFiles(appId: string, erase: Eraser, confirmed?: string[]): Promise<void> {
   const app = (await listApps()).find((a) => a.id === appId);
-  if (confirmed && localIds(await liveFilesOf(appId)).join("\n") !== [...confirmed].sort().join("\n")) {
+  if (confirmed && localIds(await liveFilesOf(appId)).some((id) => !confirmed.includes(id))) {
     throw Object.assign(new Error(`${app?.name ?? "The app"}'s files on this device changed since you were asked. Nothing was removed; remove it again to see what goes.`), { code: "files-changed" });
   }
   // Its data first, once: if that fails, nothing is gone. Then its files' rows, and the note of removed files that
@@ -252,8 +253,10 @@ export async function removeAppWithFiles(appId: string, erase: Eraser, confirmed
   if (app) {
     await erase(app).catch((e: unknown) => {
       // The erase's code goes with it (sandbox.ts eraseOrigin): a timeout or the sandbox's refusal.
-      const code = (e as { code?: unknown } | null)?.code;
-      throw Object.assign(new Error(`Couldn't delete ${app.name}'s data on this device, so it wasn't removed: ${e instanceof Error ? e.message : String(e)}`, { cause: e }), { code: typeof code === "string" ? code : "erase" });
+      const { code, begun } = (e as { code?: unknown; begun?: unknown } | null) ?? {};
+      const why = e instanceof Error ? e.message : String(e);
+      // Once the erase began, some of the data may be gone: never "it wasn't removed" as if it were whole.
+      throw Object.assign(new Error(begun ? `Couldn't finish removing ${app.name}. Some of its data on this device may already be gone. Remove it again to finish. ${why}` : `Couldn't delete ${app.name}'s data on this device, so it wasn't removed: ${why}`, { cause: e }), { code: typeof code === "string" ? code : "erase" });
     });
   }
   const ids = (await liveFilesOf(appId)).map((g) => g.id);

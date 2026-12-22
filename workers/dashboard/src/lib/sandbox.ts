@@ -525,7 +525,8 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
 async function eraseAt(url: string, id: string, key: string | undefined, mark?: (step: EraseMark) => void): Promise<void> {
   // Its companion origin may take 10 s (workers/sandbox/src/erase-copy.ts), the origin itself 15 s more.
   // Its error keeps the frame's code ("no-sandbox": no answer in time; else the sandbox's refusal), for the remove's
-  // report, and with no answer, the step the page last said it was on ("load": it never started erasing).
+  // report, and with no answer, the step the page last said it was on ("load": it never started erasing). `begun`: it had
+  // started, so some of the data may be gone.
   let step = "load";
   const onOther = (data: Record<string, unknown>) => {
     if (data.type === "alto:erase-step" && (data.step === "others" || data.step === "origin")) mark?.((step = data.step));
@@ -533,7 +534,8 @@ async function eraseAt(url: string, id: string, key: string | undefined, mark?: 
   mark?.("load");
   await hiddenBootFrame(url, (post) => post({ type: "alto:erase", id, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 60_000, onOther }).done.catch(
     (e: unknown) => {
-      throw (e as { code?: unknown } | null)?.code === "no-sandbox" ? Object.assign(e as Error, { step }) : e;
+      const begun = step !== "load";
+      throw Object.assign(e as Error, { begun, ...((e as { code?: unknown }).code === "no-sandbox" ? { step } : {}) });
     },
   );
 }

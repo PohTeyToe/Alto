@@ -38,7 +38,7 @@ export const SHELL_APP = "alto-shell";
  * The codes the shell files: its pages' (workers/sandbox/src/page-reports.ts PageCode) and its own (fileShellError
  * takes a ShellCode, so a new one fails the typecheck until it is here).
  */
-export const SHELL_CODES = ["uncaught", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "shell-css", "open-failed", "move-failed", "remove-failed", "remove-slow", "storage-move", "key-move"] as const;
+export const SHELL_CODES = ["uncaught", "rejection", "console-error", "console-warn", "csp", "resource", "chunk", "shell-css", "open-failed", "move-failed", "remove-failed", "storage-move", "key-move"] as const;
 export type ShellCode = (typeof SHELL_CODES)[number];
 /**
  * What the shell counts, no error: they come the same way, and are logged as "shell-count", apart from the errors

@@ -1,6 +1,6 @@
 import { setFileAddress, tabAt } from "../lib/file-addresses";
 import { fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
-import { removeAppTimed } from "../lib/remove-app";
+import { removeApps } from "../lib/remove-app";
 import { errorMessage } from "../lib/error-reports";
 import { publisherLabel } from "../lib/publisher";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -777,13 +777,13 @@ function RemoveApp({ app, className }: { app: InstalledApp; className: string })
   const [failed, setFailed] = useState<string>();
   const [asking, setAsking] = useState<{ title: string; text: string; action: string; local: string[] }>();
   const ask = () => removeAppConfirm(app).then(setAsking, (e: unknown) => setFailed(shownError(e)));
-  // Removing erases the app's origin in a hidden sandbox frame first, which can take many seconds: the dialog stays up
-  // meanwhile, saying so. Once the app is gone, this pane says its file is no longer here.
+  const navigate = useNavigate();
+  // To Home, as its own Remove: the app is gone from there at once and erased behind it, and back there with why if that
+  // fails. Its tabs close with it (AppHost).
   const remove = () => {
-    setFailed(undefined);
-    return removeAppTimed(app.id, asking?.local, "an app that can no longer open")
-      .catch((e: unknown) => setFailed(shownError(e)))
-      .finally(() => setAsking(undefined));
+    void removeApps([{ id: app.id, local: asking?.local }]);
+    setAsking(undefined);
+    navigate("/");
   };
   return (
     <>
@@ -791,7 +791,7 @@ function RemoveApp({ app, className }: { app: InstalledApp; className: string })
       <button className={className} onClick={() => void ask()}>
         Remove {app.name}
       </button>
-      {asking && <ConfirmDialog title={asking.title} text={asking.text} action={asking.action} busy="Removing…" onClose={() => setAsking(undefined)} onConfirm={remove} />}
+      {asking && <ConfirmDialog title={asking.title} text={asking.text} action={asking.action} onClose={() => setAsking(undefined)} onConfirm={remove} />}
     </>
   );
 }

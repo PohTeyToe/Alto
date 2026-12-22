@@ -119,18 +119,18 @@ export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "
 }
 
 /**
- * A remove that failed (`what`: which remove), filed as the shell's "remove-failed" with why, in fixed words:
+ * A remove that failed, filed as the shell's "remove-failed" with why, in fixed words:
  * "timeout/<step>" (the sandbox frame didn't answer in time; the step it was on, sandbox.ts eraseOrigin: "load", "others"
  * or "origin"), "refused/<code>" (the sandbox answered with an error; codes are its own fixed strings), "files-changed",
  * "erase" (the erase failed in the shell, before or after the frame), or "other".
  */
-export function fileRemoveFailed(what: string, e: unknown, seconds: number): void {
+export function fileRemoveFailed(e: unknown, seconds: number): void {
   const { code, step, cause } = (e as { code?: unknown; step?: unknown; cause?: unknown } | null) ?? {};
   const at = (cause as { step?: unknown } | null)?.step ?? step;
   const timeout = typeof at === "string" && /^[a-z]{1,10}$/.test(at) ? `timeout/${at}` : "timeout";
   const why =
     code === "no-sandbox" ? timeout : code === "files-changed" || code === "erase" ? code : typeof code === "string" && /^[a-z][a-z-]{0,39}$/.test(code) ? `refused/${code}` : "other";
-  fileShellError("remove-failed", `Removing ${what} failed (${why}) after ${seconds} s`);
+  fileShellError("remove-failed", `Removing an app failed (${why}) after ${seconds} s`);
 }
 
 /** One of the shell's own errors, filed as app "alto-shell" with the shell's route. */
