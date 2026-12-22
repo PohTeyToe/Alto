@@ -575,6 +575,8 @@ export interface CloudNotice {
   /** One notice per key: a newer one takes its place, and a push's notification closes once its notice is gone (src/lib/push.ts). */
   key?: string;
   path?: string;
+  /** Alto's line for an app the person never answered about notifications: what it sent shows once they allow it. */
+  held?: true;
 }
 
 export async function notifications(): Promise<CloudNotice[]> {

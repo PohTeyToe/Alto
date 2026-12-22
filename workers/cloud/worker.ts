@@ -368,7 +368,12 @@ export interface Notice {
    * as /a/<app>/<id> for an app's notify().
    */
   path?: string;
+  /** Alto's line in place of what the app sent, till the person allows it notifications (Inbox list). */
+  held?: true;
 }
+
+/** Whether a notice is Alto's own (a file filling up), not an app's words. */
+const ownNotice = (n: Notice) => n.key?.startsWith("storage ") === true;
 
 /**
  * A share waiting on its person (#membersCall): the file, who shared it, as what, and until when. It gives no access
@@ -422,13 +427,25 @@ export class Inbox extends DurableObject<Env> {
   }
   /**
    * Keeps a notice, in place of one with its key. `push` (an app's notify()): also sends it to the person's devices,
-   * if they allowed the app notifications, under the name they allowed it as. The Inbox keeps it either way.
+   * if they allowed the app notifications, under the name they allowed it as; until they do, list() doesn't show it.
+   * False, and nothing kept: the app sent this person LIMITS.notifyPerAppHour this hour.
    */
-  add(n: Notice, push = false) {
-    const rest = (this.ctx.storage.kv.get<Notice[]>("list") ?? []).filter((x) => n.key === undefined || x.key !== n.key);
-    this.ctx.storage.kv.put("list", [n, ...rest].slice(0, 100));
+  add(n: Notice, push = false): boolean {
+    const kv = this.ctx.storage.kv;
+    if (push) {
+      const hour = Math.floor(Date.now() / 3600_000);
+      const sent = kv.get<{ hour: number; apps: Record<string, number> }>("notices-sent");
+      const apps = sent?.hour === hour ? sent.apps : {};
+      if ((apps[n.app] ?? 0) >= LIMITS.notifyPerAppHour) return false;
+      kv.put("notices-sent", { hour, apps: { ...apps, [n.app]: (apps[n.app] ?? 0) + 1 } });
+    }
+    const rest = (kv.get<Notice[]>("list") ?? []).filter((x) => n.key === undefined || x.key !== n.key);
+    // An app's oldest go first, so none pushes out another's notices, or Alto's own.
+    let mine = 0;
+    kv.put("list", [n, ...rest].filter((x) => ownNotice(x) || x.app !== n.app || ++mine <= LIMITS.noticesPerApp).slice(0, 100));
     const policy = push ? this.pushApps()[n.app] : undefined;
     if (policy?.allowed && policy.name) this.ctx.waitUntil(this.#push(n, policy.name));
+    return true;
   }
   /** Takes out the notice with this key, once what it told of is over. */
   remove(key: string) {
@@ -436,8 +453,23 @@ export class Inbox extends DurableObject<Env> {
     const rest = all.filter((x) => x.key !== key);
     if (rest.length !== all.length) this.ctx.storage.kv.put("list", rest);
   }
+  /**
+   * The notices as the person sees them, newest first. An app's words show only once they allowed it notifications: one
+   * they never answered has one line, in Alto's words, from its newest notice (`held`); one they refused has none.
+   */
   list(): Notice[] {
-    return this.ctx.storage.kv.get<Notice[]>("list") ?? [];
+    const apps = this.pushApps();
+    const held = new Set<string>();
+    const out: Notice[] = [];
+    for (const n of this.ctx.storage.kv.get<Notice[]>("list") ?? []) {
+      const policy = apps[n.app];
+      if (ownNotice(n) || policy?.allowed) out.push(n);
+      else if (!policy && !held.has(n.app)) {
+        held.add(n.app);
+        out.push({ app: n.app, title: "Wants to send you notifications", at: n.at, held: true });
+      }
+    }
+    return out;
   }
 
   // Web push (workers/cloud/push.ts): each app's notifications grant, and the devices the person turned notifications on for.
@@ -670,6 +702,16 @@ export class Workspace extends DurableObject<Env> {
     kv.put(`relay:${id}`, Date.now());
     return true;
   }
+  /** One of this person's files ran `n` schedules: when they may go on, once all its files ran LIMITS.schedulesPerPersonHour this hour. */
+  schedulesRan(n: number): number | null {
+    const kv = this.ctx.storage.kv;
+    const hour = Math.floor(Date.now() / 3600_000);
+    const ran = kv.get<{ hour: number; n: number }>("schedules-ran");
+    const now = (ran?.hour === hour ? ran.n : 0) + n;
+    kv.put("schedules-ran", { hour, n: now });
+    return now > LIMITS.schedulesPerPersonHour ? (hour + 1) * 3600_000 : null;
+  }
+
   relayGone(id: string): void {
     this.ctx.storage.kv.delete(`relay:${id}`);
   }
@@ -702,16 +744,6 @@ export class Workspace extends DurableObject<Env> {
   sessions(): string[] {
     return [...this.ctx.storage.kv.list<number>({ prefix: "session:" })].sort((a, b) => b[1] - a[1]).map(([k]) => k.slice("session:".length));
   }
-  /** One of this person's files ran `n` schedules: when they may go on, once all its files ran LIMITS.schedulesPerPersonHour this hour. */
-  schedulesRan(n: number): number | null {
-    const kv = this.ctx.storage.kv;
-    const hour = Math.floor(Date.now() / 3600_000);
-    const ran = kv.get<{ hour: number; n: number }>("schedules-ran");
-    const now = (ran?.hour === hour ? ran.n : 0) + n;
-    kv.put("schedules-ran", { hour, n: now });
-    return now > LIMITS.schedulesPerPersonHour ? (hour + 1) * 3600_000 : null;
-  }
-
   forgetSession(id: string) {
     this.ctx.storage.kv.delete(`session:${id}`);
   }

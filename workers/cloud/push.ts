@@ -108,6 +108,15 @@ export function noticeRecipient(file: { owner: string; members: Record<string, u
   return who;
 }
 
+/**
+ * A notice's words as plain text: no control characters and none that turn the text's direction around, so what an app
+ * sends stays in its own line. `lines`: line breaks stay (a body's).
+ */
+export function noticeText(text: string, lines = false): string {
+  const plain = text.replace(/\r\n?/g, "\n").replace(/[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "");
+  return plain.replace(/\p{Cc}|[\u2028\u2029]/gu, (c) => (lines && c === "\n" ? c : " ")).trim();
+}
+
 /** An app's key for a notice, as notify() and removeNotification() take it: 1 to 64 printable ASCII characters. */
 const NOTICE_KEY = /^[\x20-\x7e]{1,64}$/;
 

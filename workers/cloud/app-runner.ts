@@ -23,7 +23,7 @@ import { loggedAlarm } from "./alarm-error";
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { Schedules } from "./schedules";
 import { storageNotice, storageNoticeKey, storageWarning } from "./storage-warning";
-import { appNoticeKey, noticeRecipient } from "./push";
+import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
@@ -2394,7 +2394,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * env.alto.notify({ title, body?, user?, key? }): a notice in the Inbox of the file's owner or a member
    * (noticeRecipient), which opens this file when tapped, and is pushed to their devices if they allowed the app
-   * notifications (Inbox add). A newer notice with the same key from this file replaces it (appNoticeKey).
+   * notifications (Inbox add); till they do, Alto shows only that the app wants to send some. A newer notice with the same key from this file replaces it (appNoticeKey).
    */
   async platformNotify(message: unknown): Promise<boolean> {
     this.#budget.charge();
@@ -2404,18 +2404,21 @@ export class AppRunner extends DurableObject<Env> {
     const key = appNoticeKey(meta.app, this.#id(meta), m.key, "notify");
     const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, m.user);
     if (this.#over("notify-rate", 3600_000, LIMITS.notifyPerHour)) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
-    // An Inbox still on the code before pushes takes the notice and leaves the second argument.
-    await this.ctx.exports.Inbox.getByName(user).add(
+    const title = noticeText(m.title).slice(0, 200);
+    if (!title) throw new Error("notify({ title, body?, user?, key? })");
+    const kept: boolean | undefined = await this.ctx.exports.Inbox.getByName(user).add(
       {
         app: meta.app,
-        title: m.title.slice(0, 200),
-        ...(typeof m.body === "string" ? { body: m.body.slice(0, 1000) } : {}),
+        title,
+        ...(typeof m.body === "string" ? { body: noticeText(m.body, true).slice(0, 1000) } : {}),
         ...(key ? { key } : {}),
         path: `/a/${encodeURIComponent(meta.app)}/${encodeURIComponent(this.#id(meta))}`,
         at: Date.now(),
       } satisfies Notice,
       true,
     );
+    // An Inbox on the code before the limit answers nothing: it kept it.
+    if (kept === false) throw new Error(`notify(): at most ${LIMITS.notifyPerAppHour} an hour to one person, from all of an app's files.`);
     log("notify", { app: meta.app });
     return true;
   }
@@ -3295,9 +3298,6 @@ export class AppRunner extends DurableObject<Env> {
     }));
   }
 
-  /**
-   * Facets can't set alarms, so schedules run from the supervisor's. The rules (at least once, retries) are
-   * workers/cloud/schedules.ts, the same on every host. A LiveWorker in Trash runs nothing: its schedules wait there
   /** Counts one schedule's run; past the hour's (LIMITS.schedulesPerFileHour, schedulesPerPersonHour), the next wake waits for the next hour (alarm). */
   async #scheduleRuns() {
     const meta = this.#meta();
@@ -3315,6 +3315,9 @@ export class AppRunner extends DurableObject<Env> {
     log("schedules-held", { app: meta.app, class: meta.className, ran: n });
   }
 
+  /**
+   * Facets can't set alarms, so schedules run from the supervisor's. The rules (at least once, retries) are
+   * workers/cloud/schedules.ts, the same on every host. A LiveWorker in Trash runs nothing: its schedules wait there
    * without a wake until it is restored (#trashCall) or purged.
    */
   async alarm() {
@@ -3327,9 +3330,6 @@ export class AppRunner extends DurableObject<Env> {
       return;
     }
     const live = () => this.#meta()?.deleted === undefined;
-    await loggedAlarm("AppRunner", () =>
-      this.#schedules.run(
-        this.#running() && live()
     // Over its hour's schedules (or its owner over all their files'): what is due waits for the next hour.
     const until = this.#kv.get<number>("schedules-held");
     if (until !== undefined && live()) {
@@ -3340,11 +3340,14 @@ export class AppRunner extends DurableObject<Env> {
       }
       this.#kv.delete("schedules-held");
     }
+    await loggedAlarm("AppRunner", () =>
+      this.#schedules.run(
+        this.#running() && live()
           ? async (id, data, info) => {
+              await this.#scheduleRuns();
               await this.#withFacet((facet) => facet.__altoScheduled(id, data, info));
             }
           : undefined,
-              await this.#scheduleRuns();
         // Moved to Trash while the batch runs: what is left of it waits for the restore.
         live,
       ),

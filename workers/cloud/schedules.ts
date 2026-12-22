@@ -37,7 +37,7 @@ export const SCHEDULE_LIMITS = {
   /** The wait before the second try; it doubles up to retryMaxMs. */
   retryMs: 5_000,
   retryMaxMs: 5 * 60_000,
-  /** Due schedules delivered per wake; the rest go on the next one, at once. */
+  /** Due schedules delivered per wake; the rest go on the next one. */
   batch: 20,
   /** The least time from one wake to the next, however soon a schedule is due: a handler that schedules itself for now runs again this much later. */
   wakeGapMs: 1_000,
