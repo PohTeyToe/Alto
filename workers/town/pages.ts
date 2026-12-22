@@ -31,6 +31,7 @@ header .tile{width:64px;height:64px;font-size:27px}
 ul{list-style:none;margin:28px 0 0;padding:0;border-top:1px solid var(--line)}
 li a{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none}
 li a:hover b{text-decoration:underline;text-underline-offset:2px}li span:last-child{min-width:0}b{font-weight:500}li small{display:block;font-size:13px;line-height:18px;color:var(--muted)}
+.says{margin-top:24px}.says:empty{display:none}
 .button{align-self:flex-start;margin-top:24px;padding:8px 18px;border-radius:999px;background:var(--solid);color:var(--on);text-decoration:none}
 a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 footer{margin-top:auto;padding-top:56px;font-size:13px;line-height:18px}`;
@@ -78,7 +79,7 @@ export function appPage(name: string, app: ShownApp): string {
   return page(
     `${title} by ${host}`,
     html`<header>${tile(title)}<div><h1>${title}</h1><p class="muted">By <a href="/">${host}</a></p></div></header>
-<p>${line(app.description, 200)}</p>
+<p class="says">${line(app.description, 200)}</p>
 <a class="button" href="${ALTO}/a/${app.did}">Open in Alto</a>
 <p class="muted">Version ${line(app.version, 40)}, ${day(app.updated)}</p>
 <footer>Not reviewed by Alto. It opens in a sandbox, apart from your other apps. ${report(townPage(name, app.slug).slice("https://".length))}</footer>`,
