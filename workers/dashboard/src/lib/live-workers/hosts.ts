@@ -217,6 +217,9 @@ export async function listOnHosts(app: HostedApp, cloud: CloudSide, others: Live
   return { entries: await withLinks(entries, cloud), missing };
 }
 
+/** What an app hears when a host doesn't answer: which one is the shell's to know, and only its own pages say it. */
+export const NO_ANSWER = "Alto can't reach what this needs right now. Try again in a moment.";
+
 /**
  * Routes a LiveWorker request: a Response, or undefined when it goes to the
  * cloud as it is (a LiveWorker in the cloud, or any non-LiveWorker path).
@@ -230,7 +233,12 @@ export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest
   }
 
   const create = /^\/actors\/([A-Z][A-Za-z0-9_]{0,63})$/.exec(pathname);
-  if (create && req.method === "POST") return createLiveWorker(app, create[1], cloud, { headers: req.headers, signal: req.signal });
+  if (create && req.method === "POST") {
+    const res = await createLiveWorker(app, create[1], cloud, { headers: req.headers, signal: req.signal });
+    // Nor which host it is that didn't answer.
+    const { error } = res.ok ? {} : ((await res.clone().json().catch(() => null)) as { error?: unknown } | null) ?? {};
+    return error === "no-host" ? json({ error, message: NO_ANSWER }, res.status) : res;
+  }
 
   const one = /^\/actor\/([^/?]+)(\/.*)?$/.exec(pathname);
   if (one) {

@@ -15,7 +15,7 @@ import {
 } from "./cloud";
 import { signIn } from "./sign-in";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
-import { liveWorkerHost } from "./live-workers/hosts";
+import { NO_ANSWER, liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
@@ -175,6 +175,17 @@ const READ_ONLY_ASKS = new Set([
   "alto:check-update",
 ]);
 const READ_ONLY = "This file is shown inside another app, read-only. Open it to change it.";
+
+/**
+ * What an app hears of an error of the shell's: its code, and its message, but the bridge's own words where the shell's may
+ * name one of the person's hosts: one that doesn't answer, or a request that failed (Chrome says to where).
+ */
+function told(e: unknown): { error: string; message: string } {
+  const error = (e as { code?: string })?.code ?? "error";
+  if (error === "unreachable" || error === "no-host") return { error, message: NO_ANSWER };
+  if (e instanceof TypeError) return { error, message: "Alto couldn't do that. Try again in a moment." };
+  return { error, message: e instanceof Error ? e.message : String(e) };
+}
 
 /** What the @alto-os/sdk SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
 async function cloudRequest(
@@ -1316,8 +1327,7 @@ export function launch(
         }, (e: unknown) =>
           reply({
             ...(e instanceof CloudError ? e.details : {}),
-            error: (e as { code?: string })?.code ?? "error",
-            message: e instanceof Error ? e.message : String(e),
+            ...told(e),
           }),
         )
         .finally(() => releaseHold?.());
@@ -1578,7 +1588,8 @@ export function launch(
             throw new ConnectionError("bad-request", "Unknown connections request.");
           }
         } catch (e) {
-          const err = e instanceof ConnectionError ? e : new ConnectionError("unavailable", e instanceof Error ? e.message : String(e));
+          const said = told(e);
+          const err = e instanceof ConnectionError ? e : new ConnectionError(said.error === "unreachable" ? said.error : "unavailable", said.message);
           if (provider && (err.code === "not-connected" || err.code === "reconnect")) {
             const signedOut = (await loadAccount()).status !== "signed-in";
             void seen.then(() => askToConnect(a, provider, signedOut), () => {});
