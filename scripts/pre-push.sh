@@ -77,6 +77,13 @@ while read -r _ local_sha remote_ref remote_sha; do
     echo "$raw" >&2
     status=1
   fi
+  # What a person decided (a permission, a limit) is never saved with its failure dropped: the caller says so.
+  raw=$(grep -rnE '\bvoid (setGrant|setLimit|enqueue)\(' workers/dashboard/src)
+  if [ -n "$raw" ]; then
+    echo "pre-push: a person's decision is saved here with \`void\`; handle its failure where they decided:" >&2
+    echo "$raw" >&2
+    status=1
+  fi
   # A transaction's own wait settles on abort too (a quota abort at commit fires abort, no error): done() in
   # workers/dashboard/src/lib/db.ts, or an onabort beside the oncomplete.
   for f in $(grep -rlE '\.oncomplete *=|addEventListener\("complete"' workers/dashboard/src | grep -v '^workers/dashboard/src/lib/db\.ts$'); do

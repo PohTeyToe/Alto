@@ -841,7 +841,11 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
     load();
     return onOutboxChanged((d) => d === did && load());
   }, [did]);
-  const change = (cap: Capability, grant: "granted" | "denied" | undefined) => void setGrant(did, cap, grant);
+  const [error, setError] = useState<string>();
+  const change = (cap: Capability, grant: "granted" | "denied" | undefined) => {
+    setError(undefined);
+    setGrant(did, cap, grant).catch((e: unknown) => setError(`Not saved: ${e instanceof Error ? e.message : String(e)}`));
+  };
   const caps = Object.keys(grants) as Capability[];
   if (caps.length === 0) return <p className={settingsHint}>Nothing asked for yet.</p>;
   return (
@@ -883,6 +887,13 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
         {cap === "ai" && grants.ai === "granted" && <AiSpendRow did={did} appName={appName} />}
         </Fragment>
       ))}
+      {error && (
+        <li>
+          <p className={settingsHint} role="alert">
+            {error}
+          </p>
+        </li>
+      )}
     </ul>
   );
 }

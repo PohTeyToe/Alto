@@ -8,15 +8,15 @@
 // at a time (a Web Lock), and a change in one tab is heard in the others (a BroadcastChannel).
 import { META, committed, req, store } from "./db";
 import { loadAccount } from "./cloud";
-import type { SpendLimit } from "./ai-spend";
-import type { AppPolicy } from "./ai-spend";
+import { DEFAULT_LIMIT, type SpendLimit } from "./ai-spend";
+import type { AiDecision, AppPolicy } from "./ai-spend";
 import type { ConnectionPolicy } from "../../../cloud/connections";
 import type { PushPolicy } from "../../../cloud/push";
 import { resourceLoaded } from "./account-resource";
 import { background } from "./stale-chunks";
 
 export type AccountCap = "ai" | "github" | "atproto" | "notifications";
-type Policy = AppPolicy | ConnectionPolicy | PushPolicy;
+type Policy = AiDecision | ConnectionPolicy | PushPolicy;
 
 /**
  * `at`: when the person made the change, on this device's clock. It goes with this device's clock as it is sent, and
@@ -36,12 +36,33 @@ const KEY = "grant-outbox";
 
 /** An answer the account may have and that couldn't be read now: neither a yes, a no, nor none. */
 export type Unread = "unread";
-/** Each capability's grants in the account, by app. */
+/** One capability's grants in the account, with this device's waiting changes: what the person decided here is known whether or not the account reads. */
+export interface Answers<P> {
+  /** The app's: its policy, undefined for none, or "unread". */
+  of(did: string): P | undefined | Unread;
+  /** Every app's that is known. */
+  known: [did: string, policy: P][];
+  /** Whether the account's own could be read. */
+  read: boolean;
+}
 export interface AccountView {
-  ai: Record<string, AppPolicy> | Unread;
-  github: Record<string, ConnectionPolicy> | Unread;
-  atproto: Record<string, ConnectionPolicy> | Unread;
-  notifications: Record<string, PushPolicy> | Unread;
+  /** An app's limit is "unread" where a decision without one waits and the account's can't be read. */
+  ai: Answers<{ allowed: boolean; limit: SpendLimit | Unread }>;
+  github: Answers<ConnectionPolicy>;
+  atproto: Answers<ConnectionPolicy>;
+  notifications: Answers<PushPolicy>;
+  /** An app's AI limit: undefined where the account has none for it. */
+  limitOf(did: string): SpendLimit | undefined | Unread;
+}
+
+/** The account last signed in on this device (permissions.ts moveSignedOutGrants writes it): whose decision one made while the sign-in can't be read is. */
+export const LAST_ACCOUNT_KEY = "permission-last-account";
+/** Whose account answers now: undefined for nobody's (signed out, or no sign-in here); `reached` false while the sign-in can't be read. */
+export async function whose(): Promise<{ id?: string; reached: boolean } | undefined> {
+  const account = await loadAccount();
+  if (account.status === "signed-in") return { id: account.user.id, reached: true };
+  if (account.status !== "unavailable" || !account.unreachable) return undefined;
+  return { id: (await req((await store("readonly", META)).get(LAST_ACCOUNT_KEY))) as string | undefined, reached: false };
 }
 
 async function read(): Promise<Op[]> {
@@ -90,7 +111,7 @@ async function accountPart(cap: AccountCap): Promise<{
     const m = await import("./ai-account");
     return {
       take: (did, policy) => m.takeAiPolicy(did, policy as AppPolicy | null),
-      put: (did, policy, as, at) => m.putAiPolicy(did, policy as AppPolicy | null, as, at),
+      put: (did, policy, as, at) => m.putAiPolicy(did, policy as AiDecision | null, as, at),
       held: async (did) => reached(await m.loadCloudAi(true)).apps[did]?.policy,
     };
   }
@@ -125,55 +146,84 @@ channel?.addEventListener("message", async (e: MessageEvent<{ did: string; cap: 
  */
 export async function enqueue(account: string, op: NewOp): Promise<void> {
   const full: Op = { at: Date.now(), ...op, id: crypto.randomUUID(), account } as Op;
-  await update((ops) => [
-    ...ops.filter((o) => !(o.account === account && o.did === op.did && o.cap === op.cap && (op.kind !== "limit" || o.kind === "limit"))),
-    full,
-  ]);
+  await update((ops) => {
+    const replaced = (o: Op) => o.account === account && o.did === op.did && o.cap === op.cap && (op.kind !== "limit" || o.kind === "limit");
+    // An AI decision without a limit keeps the one that waited to be sent.
+    if (full.kind === "set" && full.cap === "ai" && (full.policy as AiDecision).limit === undefined) {
+      const waited = ops.filter(replaced).map((o) => (o.kind === "limit" ? o.limit : o.kind === "set" ? (o.policy as AiDecision).limit : undefined)).filter((l) => l !== undefined).at(-1);
+      if (waited !== undefined) full.policy = { ...full.policy, limit: waited };
+    }
+    // One written down before a later answer that waits already (permissions.ts keepRefusals) comes too late.
+    if (ops.some((o) => replaced(o) && (o.at ?? 0) > (full.at ?? 0))) return ops;
+    return [...ops.filter((o) => !replaced(o)), full];
+  });
   changed(op.did, op.cap, true);
   void flush();
 }
 
 /** The waiting ops of the signed-in account for an app, by capability: pending, or failed with why (the last try's). */
 export async function pendingOf(did: string): Promise<Partial<Record<AccountCap, { error?: string }>>> {
-  const account = await loadAccount();
-  if (account.status !== "signed-in") return {};
+  const account = await whose();
   const out: Partial<Record<AccountCap, { error?: string }>> = {};
   for (const o of await read()) {
-    if (o.account !== account.user.id || o.did !== did) continue;
+    if (o.account !== account?.id || o.did !== did) continue;
     out[o.cap] = o.error ? { error: o.error } : (out[o.cap] ?? {});
   }
   return out;
 }
 
-const apply = (view: AccountView, op: Op) => {
-  const into = view[op.cap] as Record<string, Policy> | Unread;
-  if (into === "unread") return;
-  if (op.kind === "set") into[op.did] = op.policy;
-  else if (op.kind === "reset") delete into[op.did];
-  else if (op.kind === "upload") into[op.did] ??= op.policy;
-  else if (into[op.did]) into[op.did] = { ...(into[op.did] as AppPolicy), limit: op.limit };
-};
+/** The account's answers for `cap` (null: they couldn't be read) with `ops`, this device's waiting changes, on top. */
+function answers<P extends { allowed: boolean }>(cap: AccountCap, apps: Record<string, P> | null | undefined, ops: Op[]): Answers<P> & { limits: Map<string, SpendLimit> } {
+  const all = new Map<string, P | undefined>(Object.entries(apps ?? {}));
+  const of = (did: string) => (all.has(did) ? all.get(did) : apps ? undefined : "unread");
+  /** Limits waiting for an app whose grant isn't known. */
+  const limits = new Map<string, SpendLimit>();
+  for (const op of ops) {
+    if (op.cap !== cap) continue;
+    const had = of(op.did);
+    if (op.kind === "reset") all.set(op.did, undefined);
+    else if (op.kind === "limit") {
+      if (had === "unread") limits.set(op.did, op.limit);
+      else if (had) all.set(op.did, { ...had, limit: op.limit });
+    } else if (op.kind === "set" || had === undefined) {
+      const kept = had === "unread" ? "unread" : (had as { limit?: SpendLimit } | undefined)?.limit;
+      all.set(op.did, { ...(cap === "ai" && { limit: kept === undefined ? DEFAULT_LIMIT : kept }), ...op.policy } as unknown as P);
+    }
+  }
+  return { of, known: [...all].flatMap(([did, p]) => (p ? [[did, p] as [string, P]] : [])), read: !!apps, limits };
+}
 
 /** When the notifications' code last didn't load, and how long they then read as "unread" without waiting for its tries (7.5 s). */
 let pushMissedAt = -Infinity;
 const PUSH_AGAIN_MS = 30_000;
 
-/** The account's grants with its waiting ops on top, each capability's as it reads; undefined when nobody is signed in. */
+/**
+ * The account's grants with its waiting ops on top, each capability's as it reads; undefined when it is nobody's. With
+ * the sign-in out of reach, what waits for the account last signed in here is known, and the rest unread.
+ */
 export async function accountView(force = false): Promise<AccountView | undefined> {
-  const account = await loadAccount();
-  if (account.status !== "signed-in") return undefined;
-  const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
-  const wait = resourceLoaded("push") || Date.now() - pushMissedAt >= PUSH_AGAIN_MS;
-  const pushes = wait ? import("./push").then((m) => m.loadCloudPush(force), () => void (pushMissedAt = Date.now())) : undefined;
-  const [ai, conns, push] = await Promise.all([loadCloudAi(force), loadCloudConnections(force), pushes]);
-  const view: AccountView = {
-    ai: ai ? Object.fromEntries(Object.entries(ai.apps).flatMap(([did, a]) => (a.policy ? [[did, a.policy]] : []))) : "unread",
-    github: conns ? { ...conns.providers.github?.apps } : "unread",
-    atproto: conns ? { ...conns.providers.atproto?.apps } : "unread",
-    notifications: push ? { ...push.apps } : "unread",
+  const account = await whose();
+  if (!account) return undefined;
+  const load = async () => {
+    const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
+    const wait = resourceLoaded("push") || Date.now() - pushMissedAt >= PUSH_AGAIN_MS;
+    const pushes = wait ? import("./push").then((m) => m.loadCloudPush(force), () => void (pushMissedAt = Date.now())) : undefined;
+    return Promise.all([loadCloudAi(force), loadCloudConnections(force), pushes]);
   };
-  for (const op of await read()) if (op.account === account.user.id) apply(view, op);
-  return view;
+  const [ai, conns, push] = account.reached ? await load() : [];
+  const ops = (await read()).filter((op) => op.account === account.id);
+  const policies = ai && Object.fromEntries(Object.entries(ai.apps).flatMap(([did, a]) => (a.policy ? [[did, a.policy]] : [])));
+  const aiAnswers = answers<{ allowed: boolean; limit: SpendLimit | Unread }>("ai", policies, ops);
+  return {
+    ai: aiAnswers,
+    github: answers("github", conns && (conns.providers.github?.apps ?? {}), ops),
+    atproto: answers("atproto", conns && (conns.providers.atproto?.apps ?? {}), ops),
+    notifications: answers("notifications", push?.apps, ops),
+    limitOf: (did) => {
+      const p = aiAnswers.of(did);
+      return p === "unread" ? (aiAnswers.limits.has(did) ? aiAnswers.limits.get(did) : "unread") : p?.limit;
+    },
+  };
 }
 
 /** Sends one op; resolves, with what the account took, once it has it (or it no longer applies). Throws its refusal. */
@@ -242,9 +292,14 @@ export function flush(): Promise<void> {
   }
   running = alone(async () => {
     const account = await loadAccount();
-    if (account.status !== "signed-in") return;
-    const held = new Set<string>();
     let failed = false;
+    if (account.status !== "signed-in") {
+      // Nobody's to send now; with the sign-in out of reach, tried again soon.
+      failed = account.status === "unavailable" && !!account.unreachable && (await read()).length > 0;
+      if (failed) timer = setTimeout(() => void flush(), RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
+      return;
+    }
+    const held = new Set<string>();
     for (;;) {
       // Read again each time: another tab may have added, replaced or sent ops meanwhile.
       const op = (await read()).find((o) => o.account === account.user.id && !held.has(`${o.did} ${o.cap}`));

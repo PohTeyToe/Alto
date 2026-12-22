@@ -35,6 +35,8 @@ import { appForLaunch, holdBuild, updateNow } from "./updates";
 import { PRODUCT_NAME } from "../name";
 import { appVisible } from "./pwa";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";
+import { UNREACHABLE } from "./ai-budget";
+import { whose } from "./grant-outbox";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "./permissions";
 import { declares, notDeclared, type Api } from "./swbn/manifest";
 import { CapabilityError } from "./capabilities/errors";
@@ -1410,17 +1412,19 @@ export function launch(
               // Nothing to allow until it is connected: Connect first, the app's prompt after.
               let p = await loadCloudProvider(provider);
               if (!p?.connected) p = await loadCloudProvider(provider, true);
+              if (!p && (await whose())) throw new ConnectionError("unavailable", UNREACHABLE);
               if (p && !p.configured) throw new ConnectionError("not-configured", PROVIDER_REFUSALS[provider]["not-configured"]);
               if (!p?.connected) throw new ConnectionError("not-connected", PROVIDER_REFUSALS[provider]["not-connected"]);
               const denied = new ConnectionError("denied", PROVIDER_REFUSALS[provider].denied);
               // A yes is for the scopes its prompt named (GitHub's write, the Atmosphere's kinds of records): an app
               // that now declares more is asked again, with the prompt that names them.
+              // The answer is grantsOf's, which has a no that still waits to reach the account.
+              const grant = (await grantsOf(a.bundleId))[provider];
+              if (grant === "denied") throw denied;
+              if (grant === "unread") throw new ConnectionError("unavailable", UNREACHABLE);
               const policy = p.apps[a.bundleId];
-              if (!policy?.allowed || !declared![provider]!.scopes.every((s) => policy.scopes.includes(s))) {
-                if (policy && !policy.allowed) throw denied;
-                await seen;
-                if (!(await requestPermission(a, provider, !!policy))) throw denied;
-              }
+              if (grant !== "granted" || !declared![provider]!.scopes.every((s) => policy?.scopes.includes(s))) await seen;
+              if (!(await requestPermission(a, provider))) throw denied;
             }
             reply({ answer: await connectionCall(a.bundleId, declared, id, msg.request) });
           } else {

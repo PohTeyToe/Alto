@@ -12,7 +12,7 @@ import { CapabilityError } from "./capabilities/errors";
 import type { ShellModel } from "./capabilities/ai";
 
 export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "./ai-spend";
-import type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "./ai-spend";
+import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi } from "./ai-spend";
 
 const ai = accountResource<CloudAi>("ai");
 const call = ai.call;
@@ -46,14 +46,14 @@ export async function removeCloudKey(): Promise<void> {
  * account takes it only if no later decision stands there. Resolves with the decision that stands after (this one,
  * or the later one), which the kept answer takes before this resolves. Throws the account's refusal, with its code.
  */
-export async function putAiPolicy(did: string, policy: CloudPolicy | null | undefined, as?: string, at?: number): Promise<CloudPolicy | null> {
+export async function putAiPolicy(did: string, policy: AiDecision | null, as?: string, at?: number): Promise<CloudPolicy | null> {
   const query = new URLSearchParams({ ...(as ? { as } : {}), ...(at ? { at: String(at), now: String(Date.now()) } : {}) }).toString();
-  const res = await call(`/apps${query ? `?${query}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy ?? null }) });
+  const res = await call(`/apps${query ? `?${query}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy }) });
   if (!res.ok) {
     const f = await failure(res);
     throw Object.assign(new Error(f.message), { code: f.code });
   }
-  const stands = standing<CloudPolicy>(await res.json().catch(() => null), did, policy ?? null);
+  const stands = standing<CloudPolicy>(await res.json().catch(() => null), did, policy && { limit: DEFAULT_LIMIT, ...policy });
   takeAiPolicy(did, stands);
   void loadCloudAi(true);
   return stands;

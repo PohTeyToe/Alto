@@ -9,6 +9,9 @@ export interface AppPolicy {
   limit: SpendLimit;
 }
 
+/** A decision as the shell sends it: without a limit, the account keeps the app's own (or gives it DEFAULT_LIMIT). */
+export type AiDecision = Omit<AppPolicy, "limit"> & { limit?: SpendLimit };
+
 /** The account's AI as it answers the shell. */
 export interface AiSummary {
   key: { saved: boolean; hint?: string };

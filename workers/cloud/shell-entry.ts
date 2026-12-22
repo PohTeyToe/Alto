@@ -30,7 +30,7 @@ import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connecti
 import { CUSTOM_ID, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode } from "./connections";
 import { providerOf } from "./providers";
 import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
-import { type AiSummary, type AppPolicy } from "../dashboard/src/lib/ai-spend";
+import { type AiDecision, type AiSummary } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { ROOT, type DriveFile } from "./drive";
@@ -237,7 +237,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
     }
     if (path === "/ai/apps" && request.method === "PUT") {
       const raw = await body();
-      const patch: Record<string, AppPolicy | null> = {};
+      const patch: Record<string, AiDecision | null> = {};
       for (const [did, v] of Object.entries(raw)) {
         const p = parsePolicy(v);
         if (!aiApp(did) || p === undefined) return fail("bad-policy", `Not a policy for ${did.slice(0, 80)}.`, 400);

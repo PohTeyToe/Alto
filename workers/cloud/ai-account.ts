@@ -8,7 +8,7 @@
 // apiKey of a model call; no route returns it and nothing logs it.
 import { DurableObject } from "cloudflare:workers";
 import { aiKeysSecret, keyHint, keysKey, openKey, sealKey } from "./ai-keys";
-import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../dashboard/src/lib/ai-spend";
+import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 interface AiKeyEnv {
   /** Secret: 32 random bytes, base64. Without it no key can be saved or used. */
@@ -65,7 +65,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
    * later than the decision held (decidedAt), so the latest decision wins whichever device sends last. Answers each
    * app's decision as it stands after, applied or not.
    */
-  setPolicies(user: string, patch: Record<string, AppPolicy | null>, at: number): Record<string, AppPolicy | null> {
+  setPolicies(user: string, patch: Record<string, AiDecision | null>, at: number): Record<string, AppPolicy | null> {
     this.#bind(user);
     const all = this.#policies();
     const decided = this.ctx.storage.kv.get<Record<string, number>>("decided") ?? {};
@@ -73,7 +73,8 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     for (const [did, p] of Object.entries(patch)) {
       const applied = at > (decided[did] ?? 0);
       if (applied) {
-        if (p) all[did] = p;
+        // Sent without a limit (the shell couldn't read it): the app keeps its own.
+        if (p) all[did] = { allowed: p.allowed, limit: p.limit !== undefined ? p.limit : (all[did] ? all[did]!.limit : DEFAULT_LIMIT) };
         else delete all[did];
         decided[did] = at;
       }
@@ -184,10 +185,11 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
 }
 
 /** A policy as the shell sends it, or undefined. */
-export function parsePolicy(v: unknown): AppPolicy | null | undefined {
+export function parsePolicy(v: unknown): AiDecision | null | undefined {
   if (v === null) return null;
   const p = v as { allowed?: unknown; limit?: unknown } | undefined;
   if (typeof p?.allowed !== "boolean") return undefined;
-  const limit = p.limit === undefined ? DEFAULT_LIMIT : parseLimit(p.limit);
+  if (p.limit === undefined) return { allowed: p.allowed };
+  const limit = parseLimit(p.limit);
   return limit === undefined ? undefined : { allowed: p.allowed, limit };
 }

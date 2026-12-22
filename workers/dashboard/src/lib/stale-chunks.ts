@@ -11,10 +11,10 @@ export const CHUNK_FAILED = "Part of Alto didn't load. Reload to try again.";
 let noticed = false;
 
 /**
- * CHUNK_FAILED with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when the
+ * `words` with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when the
  * stylesheet didn't load (shell-styles.ts). It looks like the shell's other notices.
  */
-export function offerReload() {
+export function offerReload(words = CHUNK_FAILED) {
   if (noticed) return;
   noticed = true;
   const box = document.createElement("div");
@@ -25,7 +25,7 @@ export function offerReload() {
     "font:13px -apple-system, system-ui, sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.12)";
   box.setAttribute("role", "status");
   const text = document.createElement("span");
-  text.textContent = CHUNK_FAILED;
+  text.textContent = words;
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Reload";

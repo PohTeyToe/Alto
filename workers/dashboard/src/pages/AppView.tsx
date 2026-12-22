@@ -445,7 +445,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     if (heldDid !== bundleDid)
       void (app.permissions?.includes("local-network") ? requestPermission(app, "local-network") : Promise.resolve()).then(read);
     const off = onPermissionsChanged((changed) => {
-      if (changed === bundleDid) read();
+      if (changed === undefined || changed === bundleDid) read();
     });
     return () => {
       cancelled = true;

@@ -13,6 +13,7 @@ import { warmSandbox } from "./lib/sandbox";
 import { resumeRemovals } from "./lib/remove-app";
 import { db } from "./lib/db";
 import { listApps } from "./lib/apps";
+import { keepRefusals } from "./lib/permissions";
 import { listLiveFiles } from "./lib/live-files";
 import { loadAccount } from "./lib/cloud";
 import { restoreReturnHash, resumeHandoff } from "./lib/sign-in";
@@ -58,6 +59,7 @@ function start() {
   startPwa();
   warmSandbox();
   resumeRemovals();
+  void keepRefusals();
   void db().catch(() => {});
   if (location.pathname === "/") {
     void listApps().catch(() => {});

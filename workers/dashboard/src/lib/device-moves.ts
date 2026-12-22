@@ -107,8 +107,8 @@ async function askElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise
   // Read again now: a grant may have been made on another device.
   const view = await (await import("./grant-outbox")).accountView(true);
   if (!view) return "unknown";
-  const grants = Object.values(view);
-  if (grants.some((apps) => apps !== "unread" && did in apps)) return "cloud";
+  const grants = [view.ai, view.github, view.atproto, view.notifications].map((answers) => answers.of(did));
+  if (grants.some((p) => p && p !== "unread")) return "cloud";
   return grants.includes("unread") ? "unknown" : undefined;
 }
 

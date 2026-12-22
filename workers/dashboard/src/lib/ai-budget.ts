@@ -6,8 +6,7 @@
 // Prices and formats: src/lib/ai-spend.ts.
 import { META, committed, req, store } from "./db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "./ai-spend";
-import { loadAccount } from "./cloud";
-import { accountView, enqueue, onOutboxChanged } from "./grant-outbox";
+import { accountView, enqueue, onOutboxChanged, whose, type Unread } from "./grant-outbox";
 
 export const LIMITS = "ai-limits";
 const SPEND = "ai-spend";
@@ -29,23 +28,26 @@ export async function allLimits(): Promise<Record<string, SpendLimit>> {
 
 /**
  * The app's daily limit (the account's with this device's waiting changes, signed in); DEFAULT_LIMIT until one is
- * picked, and undefined while the account's can't be read.
+ * picked, and "unread" while the account's can't be.
  */
-export async function limitOf(did: string): Promise<SpendLimit | undefined> {
-  const ai = (await accountView())?.ai;
-  if (ai === "unread") return undefined;
-  const l = ai ? ai[did]?.limit : (await allLimits())[did];
-  return l === undefined ? DEFAULT_LIMIT : l;
+export async function limitOf(did: string): Promise<SpendLimit | Unread> {
+  const view = await accountView();
+  const account = view?.limitOf(did);
+  // Out of reach with a limit of this device's own (a guest's): that one.
+  const l = !view || account === "unread" ? (await allLimits())[did] : account;
+  return l !== undefined ? l : account === "unread" ? "unread" : DEFAULT_LIMIT;
 }
 
 /**
  * Sets the app's daily limit: signed in, through the outbox (src/lib/grant-outbox.ts), after the app's grant if that
- * still waits too; it holds here at once, and Settings shows it waiting or refused. Else on this device.
+ * still waits too; it holds here at once, and Settings shows it waiting or refused. Else on this device. Throws, for
+ * the person who picked it to read, while the sign-in can't be read: whose limit it is isn't known.
  */
 export async function setLimit(did: string, limit: SpendLimit): Promise<void> {
-  const account = await loadAccount();
-  if (account.status === "signed-in") {
-    await enqueue(account.user.id, { kind: "limit", did, cap: "ai", limit });
+  const account = await whose();
+  if (account && (!account.reached || !account.id)) throw new Error(UNREACHABLE);
+  if (account?.id) {
+    await enqueue(account.id, { kind: "limit", did, cap: "ai", limit });
     changed(did, "limit");
     return;
   }
@@ -55,6 +57,8 @@ export async function setLimit(did: string, limit: SpendLimit): Promise<void> {
   await committed(s.put(all, LIMITS));
   changed(did, "limit");
 }
+/** Why a change to the account's answers can't be made now. */
+export const UNREACHABLE = "Can't reach your Alto account right now. Try again in a moment.";
 
 /** Drops this device's limit for the app (the account holds it now). */
 export async function clearLimit(did: string): Promise<void> {

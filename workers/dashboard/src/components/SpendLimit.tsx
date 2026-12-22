@@ -8,6 +8,7 @@ import { AppIcon } from "./AppIcon";
 import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, parseLimit, type SpendLimit } from "../lib/ai-spend";
 import { limitOf, localSpent, onBudgetChanged, setLimit } from "../lib/ai-budget";
 import { loadCloudAi, onCloudAiChanged } from "../lib/ai-account";
+import type { Unread } from "../lib/grant-outbox";
 import { useAccount } from "../lib/cloud";
 import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "../lib/permissions";
 import { ghostButton } from "./Button";
@@ -88,21 +89,48 @@ export function LimitPicker({ value, onChange, label = "Spend limit" }: { value:
   );
 }
 
+/** How often a limit that couldn't be read is asked for again. */
+const UNREAD_AGAIN_MS = 5_000;
+
+/** The app's limit, read again as it changes and, while "unread", until it reads; undefined while it is first read. */
+function useLimit(did: string): SpendLimit | Unread | undefined {
+  const [limit, setLimit] = useState<{ did: string; limit: SpendLimit | Unread }>();
+  useEffect(() => {
+    let live = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      const limit = await limitOf(did);
+      if (!live) return;
+      setLimit({ did, limit });
+      clearTimeout(again);
+      if (limit === "unread") again = setTimeout(() => void load(), UNREAD_AGAIN_MS);
+    };
+    void load();
+    const offBudget = onBudgetChanged((d, what) => d === did && what === "limit" && void load());
+    const offCloud = onCloudAiChanged(() => void load());
+    return () => {
+      live = false;
+      clearTimeout(again);
+      offBudget();
+      offCloud();
+    };
+  }, [did]);
+  return limit?.did === did ? limit.limit : undefined;
+}
+
 /**
- * The app's limit and what it spent today: from the account when signed in
- * (its key serves both paths there), else this device's meter.
+ * What the app spent today: from the account when signed in (its key serves both paths there; "unread" while it can't
+ * be), else this device's meter.
  */
-function useAiSpend(did: string): { limit: SpendLimit; spent: number } | undefined {
+function useSpent(did: string): number | Unread | undefined {
   const account = useAccount();
-  const [state, setState] = useState<{ limit: SpendLimit; spent: number }>();
+  const [spent, setSpent] = useState<number | Unread>();
   useEffect(() => {
     let live = true;
     const load = async (force = false) => {
-      const limit = await limitOf(did);
-      const cloud = account.status === "signed-in" ? await loadCloudAi(force) : null;
-      const spent = cloud ? (cloud.apps[did]?.spent ?? 0) : await localSpent(did);
-      // Unread: what was shown stays, never the default in its place.
-      if (live && limit !== undefined) setState({ limit, spent });
+      const cloud = account.status === "signed-in" ? await loadCloudAi(force) : undefined;
+      const now = cloud ? (cloud.apps[did]?.spent ?? 0) : cloud === null ? "unread" : await localSpent(did);
+      if (live) setSpent(now);
     };
     void load(true);
     const offBudget = onBudgetChanged((d) => d === did && void load());
@@ -113,20 +141,27 @@ function useAiSpend(did: string): { limit: SpendLimit; spent: number } | undefin
       offCloud();
     };
   }, [did, account.status]);
-  return state;
+  return spent;
 }
 
 /** App info and Settings: "Today $0.12 of $5/day", and Change. */
 export function AiSpendRow({ did, appName }: { did: string; appName: string }) {
-  const spend = useAiSpend(did);
+  const limit = useLimit(did);
+  const spent = useSpent(did);
   const [editing, setEditing] = useState(false);
-  if (!spend) return null;
+  if (limit === undefined || spent === undefined) return null;
+  if (limit === "unread")
+    return (
+      <li>
+        <p className={settingsHint}>Can't read its AI limit from your Alto account right now.</p>
+      </li>
+    );
   return (
     <>
       <li className="ai-spend [.grant-list_&_strong]:font-book">
         <span>
-          Today <strong>{formatMicros(spend.spent)}</strong>
-          <span className={settingsAside}>{spend.limit === null ? " · No limit" : ` of ${formatLimit(spend.limit)}`}</span>
+          {spent === "unread" ? "Limit" : <>Today <strong>{formatMicros(spent)}</strong></>}
+          <span className={settingsAside}>{limit === null ? " · No limit" : spent === "unread" ? ` ${formatLimit(limit)}` : ` of ${formatLimit(limit)}`}</span>
         </span>
         <span className={settingsSaved}>
           <button type="button" className={ghostButton} onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
@@ -138,7 +173,7 @@ export function AiSpendRow({ did, appName }: { did: string; appName: string }) {
         <li className="ai-spend-edit [.grant-list_&]:block">
           <LimitEditor
             did={did}
-            value={spend.limit}
+            value={limit}
             label={`${shownName(appName)}'s AI spend limit`}
             onDone={() => setEditing(false)}
           />
@@ -201,10 +236,7 @@ export function LimitNoticeBar() {
 
 function RaiseDialog({ notice, onClose }: { notice: LimitNotice; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [value, setValue] = useState<SpendLimit>();
-  useEffect(() => {
-    void limitOf(notice.did).then(setValue);
-  }, [notice.did]);
+  const value = useLimit(notice.did);
   if (value === undefined) return null;
   return (
     <Dialog
@@ -213,8 +245,21 @@ function RaiseDialog({ notice, onClose }: { notice: LimitNotice; onClose: () => 
       heading={`${notice.appName}'s AI spend limit`}
       icon={<AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />}
     >
-      <p className={noticeLine}>It reached {formatLimit(value)} today. A higher limit lets it keep going; limits reset at midnight UTC.</p>
-      <LimitEditor did={notice.did} value={value === null ? null : nextUp(value)} label="New limit" onDone={() => ref.current?.close()} />
+      {value === "unread" ? (
+        <>
+          <p className={noticeLine}>Can't reach your Alto account right now, so its limit can't be read. It shows here once it can.</p>
+          <div className={dialogActions}>
+            <button type="button" className="ghost" onClick={() => ref.current?.close()}>
+              Close
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className={noticeLine}>It reached {formatLimit(value)} today. A higher limit lets it keep going; limits reset at midnight UTC.</p>
+          <LimitEditor did={notice.did} value={value === null ? null : nextUp(value)} label="New limit" onDone={() => ref.current?.close()} />
+        </>
+      )}
     </Dialog>
   );
 }

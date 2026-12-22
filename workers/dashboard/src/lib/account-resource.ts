@@ -37,7 +37,10 @@ export function accountResource<T>(prefix: string) {
     },
     async load(force = false): Promise<T | null> {
       if (cached !== undefined && !force) return cached;
-      if (!(await signedIn())) return (cached = null);
+      const account = await loadAccount();
+      // The sign-in itself out of reach: nobody's answer, so nothing kept.
+      if (account.status === "unavailable" && account.unreachable) return null;
+      if (account.status !== "signed-in") return (cached = null);
       if (!force && Date.now() - failedAt < RETRY_MS) return null;
       const res = await call("").catch(() => undefined);
       const body = res?.ok ? ((await res.json().catch(() => undefined)) as T | undefined) : undefined;

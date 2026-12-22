@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component<
 export const errorText = (error: unknown) => (isStaleChunk(error) ? CHUNK_FAILED : error instanceof Error ? error.message : typeof error === "string" ? error : "Unknown error");
 
 function OfferReload() {
-  useEffect(offerReload, []);
+  useEffect(() => offerReload(), []);
   return null;
 }
 
