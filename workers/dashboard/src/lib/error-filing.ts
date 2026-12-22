@@ -144,13 +144,14 @@ export function fileShellCount(code: CountCode, n: number): void {
 }
 
 /**
- * How long one of the shell's own actions took, as a tap's event on the shell's route: `target` in fixed words (never a
- * name of an app or file). Under 50 ms it isn't kept, as no slow spot is.
+ * How long one of the shell's own actions took, on its route: `target` in fixed words (never a name of an app or file).
+ * "tap": what the person waited for, from the press to what it showed; "idle": work behind the page, which nobody did.
+ * Under 50 ms it isn't kept, as no slow spot is.
  */
-export function fileShellTiming(target: string, ms: number): void {
+export function fileShellTiming(target: string, ms: number, interaction: "tap" | "idle"): void {
   perf.file(
     { app: SHELL_APP, version: shellBuild().slice(0, 12) },
-    { source: "event", interaction: "tap", route: location.pathname, target, count: 1, durations: [Math.round(ms)], at: new Date().toISOString() },
+    { source: "event", interaction, route: location.pathname, target, count: 1, durations: [Math.round(ms)], at: new Date().toISOString() },
   );
 }
 

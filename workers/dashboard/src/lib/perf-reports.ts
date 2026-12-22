@@ -9,7 +9,7 @@
 
 /** One group of slow frames (or one vital) since the last batch, as nomOS's perf groups take it. */
 export interface PerfReport {
-  /** event: one action the shell timed whole (its target names it in fixed words: "remove app", "remove app: load"). */
+  /** event: one action the shell timed whole (its target names it in fixed words: "remove app: off Home", a tap; "erase removed app: load", behind the page). */
   source: "loaf" | "longtask" | "event" | "lcp" | "inp" | "cls";
   route: string;
   interaction: "scroll" | "tap" | "typing" | "drag" | "load" | "idle";

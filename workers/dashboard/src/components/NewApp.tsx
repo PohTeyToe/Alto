@@ -18,15 +18,15 @@ const StartDialog = lazy(() => import("./StartDialog"));
 const AddAppSheet = lazy(() => import("./HomeSheets").then((m) => ({ default: m.AddAppSheet })));
 
 /**
- * Each way, and the dialogs they open: render `dialogs`. The shell alone calls it (Layout), as a fork's offer of the
- * person's files comes once its app opens, away from Home; the pages in it have it from there (useAddMenu).
+ * Each way, and the dialogs they open: render `dialogs`. The shell alone calls it (Layout), as a fork goes on away
+ * from what asked for it (ForkFlow.tsx has the order of its steps); the pages in it have it from there (useAddMenu).
  */
 export function useNewApp() {
   const navigate = useNavigate();
   const account = useAccount().status;
   const file = useAppFilePicker();
   const [sheet, setSheet] = useState<"start" | "create" | "url" | null>(null);
-  // A fork's files offer and its opening come after what asked for it has closed: what goes wrong then is an alert, as nothing else shows here.
+  // What goes wrong once a fork is made (ForkFlow.tsx) is an alert: what asked for it has closed, so nothing else shows it.
   const fail = (e: unknown) => window.alert(e instanceof Error ? e.message : String(e));
   const { goFromHere } = useOpenApp(fail);
   const flow = useForkFlow({ onError: fail });

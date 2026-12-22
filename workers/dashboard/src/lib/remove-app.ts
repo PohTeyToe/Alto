@@ -1,6 +1,7 @@
 // Removing an installed app as the person asked, from Home's Remove or an app that can no longer open: one path for
-// both. Each remove's time goes to the shell's perf reports, whole ("remove app") and step by step ("remove app: load"),
-// in fixed words and times only; a failed one is filed as remove-failed.
+// both. The shell's perf reports get, in fixed words and times only, how long the tap took to take the app off Home
+// ("remove app: off Home"), and apart from it, as work nobody waits for, the erase behind it, whole ("erase removed
+// app") and step by step ("erase removed app: load"). A failed one is filed as remove-failed.
 //
 // Remove answers at the tap and erases after (removeApps), so that work outlives the page that asked: which
 // apps are being removed, and a failure not shown yet, live here, below any page, and Home reads them as it mounts
@@ -114,6 +115,9 @@ export function takeRemoveFailure(): void {
  * comes back, with the first failure kept until Home shows it. Resolves once all have tried.
  */
 export async function removeApps(apps: Removal[]): Promise<void> {
+  // From the press itself (its event's time) to the paint that has the apps gone: a frame, and what comes after it.
+  const pressed = window.event?.timeStamp ?? performance.now();
+  requestAnimationFrame(() => setTimeout(() => fileShellTiming("remove app: off Home", performance.now() - pressed, "tap")));
   const fresh = apps.filter((a) => !pending.has(a.id)).map((a) => ({ ...a, at: Date.now() }));
   const done = each(fresh.map((a) => a.id), (id) => removeAppTimed(fresh.find((a) => a.id === id)!));
   // Kept once their locks are asked for: another tab hears of them now, and waits behind this one.
@@ -222,7 +226,7 @@ async function removeAppTimed(request: Removal & Kept): Promise<void> {
     throw e;
   } finally {
     const ended = performance.now();
-    marks.forEach(([step, at], i) => fileShellTiming(`remove app: ${step}`, (marks[i + 1]?.[1] ?? ended) - at));
-    fileShellTiming(failed ? "remove app (failed)" : "remove app", ended - started);
+    marks.forEach(([step, at], i) => fileShellTiming(`erase removed app: ${step}`, (marks[i + 1]?.[1] ?? ended) - at, "idle"));
+    fileShellTiming(failed ? "erase removed app (failed)" : "erase removed app", ended - started, "idle");
   }
 }
