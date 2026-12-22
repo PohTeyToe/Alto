@@ -103,6 +103,11 @@ export interface Env {
    */
   ALTO_AI_KEYS_SECRET?: string;
   APPOS_AI_KEYS_SECRET?: string;
+  /**
+   * Secret, as it lists people: names Alto's team would be known by, space separated. Only the team takes one as its
+   * handle (handles.ts). Unset: none is kept back.
+   */
+  ALTO_TEAM_NAMES?: string;
   /** Alto's GitHub App (workers/cloud/github.ts): client id and secret, Worker secrets. Without them GitHub is off. */
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
@@ -752,7 +757,7 @@ export type DriveOp =
 // --- Directory: handles (handles.ts). One for the host ("all").
 
 export class Directory extends DurableObject<Env> {
-  #dir = new HandleDirectory(this.ctx.storage.sql);
+  #dir = new HandleDirectory(this.ctx.storage.sql, this.env.ALTO_TEAM_NAMES);
   #discord = new DiscordLinks(this.ctx.storage.sql);
   // The Discord gate's links and flows (discord.ts).
   discordLinkOf(user: string) {

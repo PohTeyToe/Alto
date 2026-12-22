@@ -17,8 +17,8 @@
 //   relist    the catalog and the feed offer it again, at production as it is then.
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
+import { isKeptBack } from "./public-names";
 import { toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
-import { readsAsOurs } from "../dashboard/src/lib/our-names";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
 import { platformFields, UPDATES_TYPE, withPlatformFields } from "../dashboard/src/lib/swbn/platform-key.ts";
@@ -30,47 +30,9 @@ export const MAX_DEPLOY_BYTES = 30 * 1024 * 1024;
 /** The note on a deployment (a commit message, "first try"). */
 export const MAX_NOTE = 200;
 
-/** Store names nobody claims, as they are: words that read as the platform's own. A store that has one keeps it. */
-const RESERVED_STORES = new Set([
-  "mint", "store", "apps", "app", "system", "admin", "root", "staff", "team", "support", "help", "security", "settings",
-  "api", "www",
-]);
-
-/** Well-known names a store under would be taken for: nobody claims one, alone or with a word of GENERIC beside it. */
-const KNOWN = new Set(
-  (
-    "adobe airbnb airtable alibaba amazon amex android anthropic apple asana atlassian aws azure binance bitbucket chase chatgpt chrome " +
-    "claude cloudflare codex coinbase cursor databricks datadog deepmind discord disney docusign dropbox ebay facebook fedex figma firefox " +
-    "gemini github gitlab gmail google hubspot ibm icloud instagram intercom intuit jira kraken linear linkedin mastercard meta metamask " +
-    "microsoft mozilla netflix netlify nike notion nvidia openai oracle outlook paypal perplexity pinterest reddit revolut robinhood " +
-    "salesforce samsung shopify signal slack snapchat sony spotify square stripe supabase telegram tesla tiktok trello twilio twitch " +
-    "twitter uber venmo vercel visa whatsapp wise wordpress yahoo youtube zoom"
-  )
-    .split(" ")
-    .map(fold),
-);
-const GENERIC = new Set(["app", "apps", "account", "accounts", "admin", "billing", "dev", "help", "hq", "inc", "io", "labs", "login", "mint", "pay", "payments", "store", "studio", "support", "team", "the"].map(fold));
-
-/** A name as an eye may take it: 0 for o, and 1, i and l alike. */
-function fold(name: string): string {
-  return name.replaceAll("0", "o").replace(/[1i]/g, "l");
-}
-
-/** Whether `slug` is a well-known name, or one with only generic words around it (stripe, str1pe, s-t-r-i-p-e, stripe-support). */
-function knownIn(slug: string): boolean {
-  const parts = fold(slug).split("-");
-  if (KNOWN.has(parts.join(""))) return true;
-  while (parts.length > 1 && GENERIC.has(parts.at(-1)!)) parts.pop();
-  while (parts.length > 1 && GENERIC.has(parts[0]!)) parts.shift();
-  return KNOWN.has(parts.join(""));
-}
-
-/** Refuses a store name kept back (RESERVED_STORES), one that reads as Alto's (readsAsOurs), or a well-known one (KNOWN). A store that has one keeps it. */
+/** Refuses a store name kept back (public-names.ts). A store that has one keeps it. */
 export function checkClaimable(slug: string): void {
-  if (RESERVED_STORES.has(slug) || readsAsOurs(slug.toLowerCase())) {
-    throw new MintError("reserved", `The store name ${slug} is kept for Alto.`, 409);
-  }
-  if (knownIn(slug.toLowerCase())) throw new MintError("reserved", `The store name ${slug} is a well-known name. Pick one of your own.`, 409);
+  if (isKeptBack(slug)) throw new MintError("reserved", `The store name ${slug} is kept back: pick another.`, 409);
 }
 
 export function checkSlug(kind: "store" | "app", v: unknown): string {
