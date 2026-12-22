@@ -2,7 +2,7 @@
 // is drawn is the board's state with this person's gesture in hand laid over it (a drag, a stroke half drawn); a
 // gesture becomes commands only when it is let go, as one step of undo (ops.ts). The bar, the tools, what is over the
 // selection and the settings are their own files, and get what they need from here.
-import { Add01Icon, AiSparklesIcon, CanvasIcon, FloppyDiskIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiSparklesIcon, CanvasIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, ShimmerText, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type Peer, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
@@ -87,7 +87,7 @@ const DEMO_PROMPTS = [
 
 const NOBODY: readonly Peer[] = [];
 
-export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, draft: isDraft, peers = NOBODY, onPresence, onSave, onShare }: {
+export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, peers = NOBODY, onPresence, onShare }: {
   state: State;
   send: Send;
   canEdit: boolean;
@@ -99,14 +99,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   pictureMax?: number;
   /** How many have the board open by its link, this page among them: said in the bar once there are others. */
   here?: number;
-  /** Whether the board is an unsaved draft (lives on the host, not yet placed on Drive). */
-  draft?: boolean;
   /** The others on the board now. */
   peers?: readonly Peer[];
   /** Tells them where this page's cursor is, what is picked and what is in hand, whole each time. */
   onPresence?: (now: Omit<Presence, "tab">) => void;
-  /** Opens Alto's Save-to-Drive sheet for this board (Ctrl+S). Resolves true if saved. */
-  onSave?: () => Promise<boolean>;
   /** Opens Alto's Share sheet for the board. */
   onShare: () => Promise<unknown>;
 }) {
@@ -138,7 +134,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [fonts, setFonts] = useState(document.fonts.status === "loaded");
   useEffect(() => void document.fonts.ready.then(() => setFonts(true)), []);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const flash = (text: string, problem = true) => setToasts([{ id: Date.now(), text, problem }]);
+  const flash = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
 
   // Other connected tabs/people: their live drags merge underneath our own local gesture preview so everything moves
   // smoothly in real time (and connected arrows follow live too).
@@ -782,14 +778,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [genError, setGenError] = useState<string>();
   const genAbort = useRef<AbortController | null>(null);
 
-  const save = useEvent(() => {
-    if (!onSave) return;
-    void onSave().then(
-      (ok) => ok && flash("Saved to Drive", false),
-      (e: unknown) => flash(errorText(e)),
-    );
-  });
-
   const runGenerate = useEvent(async () => {
     if (!canEdit || genBusy) return;
     const asked = genPrompt.trim();
@@ -820,11 +808,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   // The keyboard
 
   const onKeyDown = useEvent((e: KeyboardEvent) => {
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s" && onSave) {
-      e.preventDefault();
-      save();
-      return;
-    }
     if (e.key === " " && !elsewhere(e.target)) {
       e.preventDefault();
       return setSpace(true);
@@ -881,14 +864,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   while (step < 14) step *= 2;
   const menu = (
     <>
-      {isDraft && onSave && (
-        <>
-          <Row icon={FloppyDiskIcon} shortcut="mod+s" onSelect={save}>
-            Save to Drive…
-          </Row>
-          <Line />
-        </>
-      )}
       {canEdit && (
         <>
           <Row icon={AiSparklesIcon} onSelect={() => (setGenError(undefined), setGenOpen(true))}>
@@ -1017,20 +992,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
             {canEdit && <IconButton icon={AiSparklesIcon} label="Generate board" on={genOpen} onClick={() => (setGenError(undefined), setGenOpen(true))} />}
             <IconButton icon={Settings01Icon} label="Settings" on={panel} onClick={() => setPanel(!panel)} />
           </div>
-          {isDraft && onSave && (
-            narrow ? (
-              <div className="pill">
-                <IconButton icon={FloppyDiskIcon} label="Save to Drive" shortcut="mod+s" onClick={save} />
-              </div>
-            ) : (
-              <Tip label="Save to Drive" shortcut="mod+s">
-                <button type="button" className="pill is-words" onClick={save}>
-                  <Icon name={FloppyDiskIcon} />
-                  <span>Save</span>
-                </button>
-              </Tip>
-            )
-          )}
           {narrow ? (
               <div className="pill">
                 <IconButton icon={Share08Icon} label="Share" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))} />

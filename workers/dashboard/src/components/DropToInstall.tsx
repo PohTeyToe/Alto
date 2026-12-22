@@ -1,9 +1,9 @@
-import { lazy, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { LazyPart } from "./ErrorBoundary";
 import { useNavigate } from "react-router";
 import { installFromFile, openFile } from "../lib/apps";
 import { consumeLaunchQueue } from "../lib/pwa";
-import { Toasts, type Toast } from "alto-ui/kit/toasts";
+import { say } from "../lib/say";
 
 const INSTALL_FILES = "alto:install-files";
 
@@ -49,13 +49,10 @@ function leftWindow(e: DragEvent) {
  */
 export function DropToInstall() {
   const [dragging, setDragging] = useState(false);
-  const [message, setMessage] = useState<Toast | null>(null);
   const depth = useRef(0);
   const navigate = useNavigate();
 
   useEffect(() => {
-    let last = 0;
-    const say = (text: string, problem = false) => setMessage({ id: ++last, text, problem });
     const failed = (error: unknown) => say(error instanceof Error ? error.message : String(error), true);
     // dragstart fires only for a drag from this page; dragend, wherever it was dropped or if it was cancelled.
     let inside = false;
@@ -139,23 +136,11 @@ export function DropToInstall() {
     };
   }, [navigate]);
 
-  useEffect(() => {
-    if (!message) return;
-    const t = setTimeout(() => setMessage(null), message.problem ? 6000 : 2500);
-    return () => clearTimeout(t);
-  }, [message]);
-
-  // One list for one message: Toasts takes a new list as a change.
-  const toasts = useMemo(() => (message ? [message] : []), [message]);
-
   return (
-    <>
-      {dragging && (
-        <div className="drop-overlay fixed inset-0 z-30 grid place-items-center p-3 bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] [backdrop-filter:blur(6px)] pointer-events-none [&_span]:grid [&_span]:place-items-center [&_span]:w-full [&_span]:h-full [&_span]:[border:1.5px_dashed_var(--muted)] [&_span]:rounded-lg [&_span]:text-foreground [&_span]:text-[length:15px] [&_span]:font-book" aria-hidden>
-          <span>Drop to install</span>
-        </div>
-      )}
-      <Toasts toasts={toasts} top="calc(var(--header-h) + 8px)" onClose={() => setMessage(null)} />
-    </>
+    dragging && (
+      <div className="drop-overlay fixed inset-0 z-30 grid place-items-center p-3 bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] [backdrop-filter:blur(6px)] pointer-events-none [&_span]:grid [&_span]:place-items-center [&_span]:w-full [&_span]:h-full [&_span]:[border:1.5px_dashed_var(--muted)] [&_span]:rounded-lg [&_span]:text-foreground [&_span]:text-[length:15px] [&_span]:font-book" aria-hidden>
+        <span>Drop to install</span>
+      </div>
+    )
   );
 }

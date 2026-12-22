@@ -19,7 +19,7 @@ import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, r
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
-import { startsAsDraft } from "./draft-apps";
+import { saveTab } from "./drafts";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
 import { allFiles, BROWSE_APP_DID, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
 import { askOwner } from "./owner-prompts";
@@ -226,9 +226,6 @@ async function cloudRequest(
               ...(liveFile.actor ? { actor: liveFile.actor } : {}),
               ...(liveFile.actors ? { actors: liveFile.actors } : {}),
               ...(liveFile.title ? { title: liveFile.title } : {}),
-              // As its host says now: it may have been saved on another device. Only for the apps that have drafts. While
-              // the cloud can't say, it may be one: the app keeps its Save until alto.files.list() answers that it isn't.
-              ...(liveFile.actor && !embed && startsAsDraft(current.bundleId) && (await isCloudDraft(liveFile.actor).catch(() => true)) ? { draft: true } : {}),
             },
           }
         : {}),
@@ -279,7 +276,9 @@ async function cloudRequest(
       return { actor };
     }
     case "alto:files-save": {
-      // alto.files.save(): the Save dialog when this frame's file is a draft; any other is saved already (picker.ts saveFile).
+      // Canvas's builds of Dec 21, 2026 (0.0.14 on) ask for the Save dialog themselves, on their own ⌘S (alto.files.save(),
+      // never released): they get it, and its answer. Remove on Jan 21, 2027, with its lines in sdk-requests.ts,
+      // shell-actions.ts and API_OF.
       const actor = liveFile?.actor;
       if (!actor) throw new CloudError("no-file", "Sign in to save files to your Drive.");
       const latest = await getLiveFile(liveFile.id);
@@ -1228,6 +1227,12 @@ export function launch(
       case "alto:painted":
         painted = true;
         settle();
+        break;
+      case "alto:save-key":
+        // From the app's page (inject.ts): ⌘S or Ctrl+S that the app did nothing with. An app may say it falsely, which
+        // counts as any dialog it opens does.
+        if (embed || !liveFile || !mayAct(app.id)) break;
+        void saveTab(liveFile.id).then(() => document.activeElement === document.body && iframe.focus());
         break;
       case "alto:hold":
         if (!revealed && typeof data.hold === "string") {

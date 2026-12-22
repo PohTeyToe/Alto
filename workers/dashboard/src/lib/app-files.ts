@@ -54,7 +54,6 @@ async function ownFiles(did: string, files: readonly HomeFile[], folders: readon
         address: fileUrl(f, origin) ?? (await standIn(did, f.key)),
         // On a host: the LiveWorker the app reads it through, for its own start page.
         ...(f.liveWorker ? { actor: f.liveWorker } : {}),
-        ...(f.draft ? { draft: true } : {}),
       },
     })),
   );

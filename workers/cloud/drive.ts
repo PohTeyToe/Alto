@@ -1,5 +1,4 @@
 import { randomId } from "./b64";
-import { startsAsDraft } from "../dashboard/src/lib/draft-apps";
 import { parseLiveWorkerId, type LiveWorkerRef } from "../dashboard/src/lib/live-workers/model";
 // A person's file tree on this host: their folders, and the name and
 // folder of each file they own. The AppStore of each app stays the truth for which files exist, who holds a
@@ -106,19 +105,6 @@ export class Tree {
     );
     const cols = new Set(sql.exec(`SELECT name FROM pragma_table_info('files')`).toArray().map((c) => c.name as string));
     if (!cols.has("draft")) sql.exec(`ALTER TABLE files ADD COLUMN draft INTEGER`);
-    this.#placeStrayDrafts();
-  }
-
-  /**
-   * For some hours on Dec 21, 2026 every app's new files were drafts, though only Canvas could save one. Another app's
-   * draft becomes the ordinary file New makes: at the top, under the first free name (one in Trash takes it on restore).
-   */
-  #placeStrayDrafts() {
-    for (const r of this.sql.exec(`SELECT app, id, name, trashed FROM files WHERE draft = 1 ORDER BY created`).toArray()) {
-      if (startsAsDraft(r.app as string)) continue;
-      const name = r.trashed === null ? freeName(r.name as string, this.#taken(ROOT)) : (r.name as string);
-      this.sql.exec(`UPDATE files SET folder = ?, name = ?, draft = NULL WHERE app = ? AND id = ?`, ROOT, name, r.app, r.id);
-    }
   }
 
   list(): { folders: Folder[]; files: DriveFile[] } {
@@ -199,11 +185,11 @@ export class Tree {
     return f;
   }
 
-  /** A new file: the first free name from `base` at the top (or in `folder`), or an unsaved draft (`draft` true, for an app that starts with one). The same file again keeps its entry. */
+  /** A new file: the first free name from `base` at the top (or in `folder`), or an unsaved draft (`draft` true). The same file again keeps its entry. */
   add(app: string, id: string, base: string, now: number, folder = ROOT, { draft = false }: { draft?: boolean } = {}): DriveFile {
     const had = this.get(app, id);
     if (had) return had;
-    if (draft && startsAsDraft(app)) {
+    if (draft) {
       this.sql.exec(`INSERT INTO files (app, id, folder, name, draft, created) VALUES (?, ?, ?, ?, 1, ?)`, app, id, ROOT, baseName(base), now);
       return this.get(app, id)!;
     }

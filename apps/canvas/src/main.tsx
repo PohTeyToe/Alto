@@ -85,11 +85,10 @@ function Name() {
 }
 
 /** The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it. */
-function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorker; moveIn: string[]; initialDraft?: boolean }) {
+function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
   const canEdit = useCanWrite(worker);
-  const [draft, setDraft] = useState(initialDraft);
   const [tab] = useState(() => newId());
   const [profileNames, setProfileNames] = useState<Record<string, string>>({});
   const peerUsers = (state?.peers ?? [])
@@ -158,23 +157,6 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
     const timer = setTimeout(() => alto.reportError("presence-unseen"), 10_000);
     return () => clearTimeout(timer);
   }, [unseen]);
-  const onSave = useCallback(async () => {
-    const saved = await alto.files.save();
-    if (!saved) return false;
-    setDraft(false);
-    return true;
-  }, []);
-  // Saved by Alto (its own ⌘S, or Share) or on another device: heard of when this page has the focus again.
-  const stillDraft = useCallback(() => void alto.files.list().then((files) => files.some((f) => f.actor === worker.id && !f.draft) && setDraft(false), () => {}), [worker.id]);
-  useEffect(() => {
-    if (!draft) return;
-    window.addEventListener("focus", stillDraft);
-    return () => window.removeEventListener("focus", stillDraft);
-  }, [stillDraft, draft]);
-  const onShare = useCallback(async () => {
-    await alto.share(worker.id);
-    if (draft) stillDraft();
-  }, [worker.id, draft, stillDraft]);
   const moving = useRef(false);
   useEffect(() => {
     if (!state || moving.current || !moveIn.length) return;
@@ -193,11 +175,9 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
       connection={connection}
       pictures={pictures}
       keepPicture={keepPicture}
-      draft={draft}
       peers={others}
       onPresence={attended ? onPresence : undefined}
-      onSave={worker.roles.includes("owner") ? onSave : undefined}
-      onShare={onShare}
+      onShare={() => alto.share(worker.id)}
     />
   );
 }
@@ -421,13 +401,13 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
 }
 
 /** `link`: the board is shared by a link; `sharing`: one just made on this page. `welcome`: the board in this browser is Home's Welcome file, which starts as the Welcome board (welcome.ts). */
-type Shown = { worker?: LiveWorker; draft?: boolean; local?: string; welcome?: boolean; link?: LiveText; sharing?: boolean; problem?: string; moveIn?: string[] };
+type Shown = { worker?: LiveWorker; local?: string; welcome?: boolean; link?: LiveText; sharing?: boolean; problem?: string; moveIn?: string[] };
 
 function Page() {
   const [shown, setShown] = useState<Shown>();
   useEffect(() => void start().then(setShown), []);
   if (!shown) return <Opening />;
-  if (shown.worker) return <LiveBoard worker={shown.worker} moveIn={shown.moveIn ?? []} initialDraft={shown.draft} />;
+  if (shown.worker) return <LiveBoard worker={shown.worker} moveIn={shown.moveIn ?? []} />;
   if (shown.link) return <LinkBoard live={shown.link} sharing={shown.sharing} />;
   if (shown.local) return <LocalBoard key={shown.local} storage={shown.local} first={shown.welcome ? welcome : undefined} onLinked={(link) => setShown({ link, sharing: true })} />;
   return (
@@ -452,7 +432,6 @@ async function start(): Promise<Shown> {
   const link = await alto.liveText().catch(() => undefined);
   if (link) return { link };
   let id: string | undefined;
-  let draft = false;
   const moveIn: string[] = [];
   try {
     const file = await alto.liveFile();
@@ -460,7 +439,6 @@ async function start(): Promise<Shown> {
     // too, while no host can take it.
     if (file && !file.actor) return { local: localKey(file.id), welcome: file.id === WELCOME_FILE };
     id = file?.actor ?? (await alto.files.open({ kind: "Canvas" }))?.ids[0];
-    draft = file?.draft === true;
     if (file) moveIn.push(localKey(file.id));
   } catch (e) {
     if (signedOut(e)) return { local: localKey() };
@@ -471,7 +449,7 @@ async function start(): Promise<Shown> {
     const worker = await alto.liveWorkers.open(id);
     // The board made signed out, with no file, goes into a file of the person's own, never one shared with them.
     if (worker.roles.includes("owner") && localStorage.getItem(LOCAL_KEY)) moveIn.push(LOCAL_KEY);
-    return { worker, draft, moveIn: [...new Set(moveIn)] };
+    return { worker, moveIn: [...new Set(moveIn)] };
   } catch (e) {
     if (signedOut(e)) return { local: localKey() };
     return { problem: errorText(e) };

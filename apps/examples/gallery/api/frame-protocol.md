@@ -21,6 +21,7 @@ The host keeps a freshly loaded frame hidden until it paints and releases any st
 | Message | Direction | Payload | Description |
 |---|---|---|---|
 | `alto:location` | `frame → parent` | `{ type, path: string, owned: boolean, state?: unknown, push?: boolean }` | Sent on load and on every `history.pushState`, `history.replaceState`, `popstate`, and `hashchange`. When `owned` is `true`, `pushState` is rewritten to `replaceState` so the shell owns browser history entries. |
+| `alto:save-key` | `frame → parent` | `{ type }` | Sent when the person pressed ⌘S or Ctrl+S and the app did nothing with it (no `preventDefault`). Alto saves a draft; the browser's own Save dialog never opens. |
 | `alto:own-history` | `parent → frame` | `{ type, own: boolean }` | Toggles shell-owned history mode inside the frame; triggers an immediate `alto:location` report. |
 | `alto:navigate` | `parent → frame` | `{ type, path: string, state?: unknown }` | Navigates the running app to a same-origin path (`/a?b#c`; rejects external URLs and reserved paths). Updates `history` and dispatches `popstate` (and `hashchange` if the hash changed). |
 | `alto:pinch-in` | `parent → frame` | `{ type, x: number, y: number, deltaY: number, deltaMode?: number }` | Forwards a trackpad pinch gesture captured by the parent over the iframe as a synthetic `ctrlKey` `WheelEvent` at `(x, y)` inside the app. |
@@ -72,7 +73,7 @@ Handled by Alto's shell.
 | `alto:live-file` / `alto:live-file:reply` | `app ↔ shell` (`ask`, `[port2]`) | `{}` → `{ url: string }` (or `error: "not-live"`) | Attaches a `MessagePort` to the current collaborative live file (`serveLiveFile`). |
 | `alto:share-file` | `app ↔ shell` (`ask`) | `{ data: unknown }` → `{ url: string, created: boolean }` | Creates or updates a shareable live file link. |
 | `alto:share-sheet` | `app ↔ shell` (`ask`) | `{ actor?: string }` → `{}` | Opens the shell's Share sheet for a file (requires user gesture). |
-| `alto:new-grain` | `app ↔ shell` (`ask`) | `{}` → `{ file: string, kind: "local" \| "cloud" }` | Opens the shell's New dialog for this app and returns the created live file ID. |
+| `alto:new-grain` | `app ↔ shell` (`ask`) | `{}` → `{ file: string, kind: "local" \| "cloud" }` | Makes a new file of this app, a blank draft or through the shell's New dialog, and returns its live file ID. |
 | `alto:open-grain` | `app ↔ shell` (`ask`) | `{ file: string }` → `{}` | Switches to or opens another of this app's live files by ID. |
 | `alto:move-file` | `app ↔ shell` (`ask`) | `{}` → `{ actor?: string }` | Compatibility query returning the file's `actor` after `alto:hello` migrated a local file to a host. |
 | `alto:removed-done` | `app → shell` (`tell`) | `{ ids: string[] }` | Acknowledges that the app deleted local data for the removed file IDs reported in `alto:hello`. |
@@ -87,7 +88,6 @@ Handled by Alto's shell.
 | `alto:files-recent` | `app ↔ shell` (`ask`) | `{ limit?: number }` → `{ files: AppFile[] }` | Returns this app's recently opened files. |
 | `alto:files-open` | `app ↔ shell` (`ask`) | `{ multiple?: boolean, kind?: string }` → `{ ids: string[], workspace?: string }` | Opens the shell's file picker for this app. |
 | `alto:files-new` | `app ↔ shell` (`ask`) | `{ kind?: string }` → `{ actor: string }` | Opens the shell's New file dialog and returns the new LiveWorker actor ID. |
-| `alto:files-save` | `app ↔ shell` (`ask`) | `{ name?: string }` → `{ name: string, folder: string }` | Opens the shell's Save dialog when the frame's file is a draft; any other file is saved already and stays as it is. |
 | `alto:files-open-address` | `app ↔ shell` (`ask`) | `{ address: string }` → `{}` | Opens one of this app's own files by address. |
 | `alto:files-all` | `app ↔ shell` (`ask`) | `{}` → `FileIndex` | Privileged (Files app only): lists indexed files and folders across all apps and hosts. |
 | `alto:files-open-in` | `app ↔ shell` (`ask`) | `{ key: string }` → `{}` | Privileged (Files app only): opens an indexed file in its owning app. |

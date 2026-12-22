@@ -200,11 +200,15 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
 
   // Slow spots (slow-spots.ts), as alto:perf-report for the shell to file (workers/dashboard/src/lib/perf-reports.ts).
   slowSpots((report) => post({ type: "alto:perf-report", report }));
-  // ⌘S or Ctrl+S that the app does nothing with never opens the browser's own "Save page", which would save the shell's
-  // page. The last word goes to a listener added while the key is on its way, after every one of the app's own: they see
+  // ⌘S or Ctrl+S that the app does nothing with is the shell's (alto:save-key): it never opens the browser's own "Save
+  // page", which would save the shell's page. The last word goes to a listener added while the key is on its way, after every one of the app's own: they see
   // the key as it came.
   const saveKey = (e: KeyboardEvent) => (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key?.toLowerCase() === "s";
-  const noSavePage = (e: KeyboardEvent) => void (saveKey(e) && e.preventDefault());
+  const noSavePage = (e: KeyboardEvent) => {
+    if (!saveKey(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    if (!e.repeat) post({ type: "alto:save-key" });
+  };
   window.addEventListener(
     "keydown",
     (e) => {

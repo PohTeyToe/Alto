@@ -246,8 +246,6 @@ export interface AppFile {
    * (`"alto": { "startPage": true }`) can show what is in it. Missing for a file on this device.
    */
   actor?: string;
-  /** Unsaved draft: lives on its host, not placed on Drive yet. */
-  draft?: boolean;
 }
 
 /** A folder on a host (alto.files.all()). `parent` is "" at the top. */
@@ -294,8 +292,6 @@ export interface LiveFile {
   /** A workspace (alto.multiple): the LiveWorkers it names, on any hosts. Open each and merge them. */
   actors?: string[];
   title?: string;
-  /** Unsaved draft: lives on its host, not placed in a Drive folder yet. */
-  draft?: boolean;
 }
 
 /**
@@ -2018,19 +2014,6 @@ export const alto = {
       }
     },
     /**
-     * The shell's Save dialog for this frame's current file (e.g., Ctrl+S on an unsaved draft): the user picks a
-     * folder and a name on the file's host, placing it on their Drive. Resolves to `{ name, folder }`, or null when
-     * they cancelled.
-     */
-    async save({ name }: { name?: string } = {}): Promise<{ name: string; folder: string } | null> {
-      try {
-        return await ask<{ name: string; folder: string }>("alto:files-save", { ...(name ? { name } : {}) }, 24 * 3600_000);
-      } catch (e) {
-        if (e instanceof CloudError && e.code === "cancelled") return null;
-        throw e;
-      }
-    },
-    /**
      * The Files app only (did:web:appos.assistant-ui.workers.dev:apps:files), and Browse (…:apps:browse), which may
      * call whatever is the Files app's below:
      * every file of every app, on this device and every host, read-only:
@@ -2147,8 +2130,9 @@ export const alto = {
     },
   },
   /**
-   * Makes a new file of this app and opens it in its own tab: through the shell's New dialog (host, folder, name)
-   * when the app has LiveWorkers, else on this device. Null when the user cancelled the dialog.
+   * Makes a new file of this app and opens it in its own tab, as New on the app's start page does: a blank draft, which
+   * Alto saves to a folder when the person does; the shell's New dialog (host, folder, name) for an app with a home file
+   * or server files; on this device without LiveWorkers. Null when the user cancelled the dialog.
    */
   async newLiveFile(): Promise<{ id: string; kind: "local" | "cloud" } | null> {
     try {

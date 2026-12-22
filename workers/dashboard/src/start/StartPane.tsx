@@ -16,7 +16,7 @@ import { ConfirmDialog } from "../components/HomeSheets";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import { classesOf, pickFiles, saveFile } from "../lib/picker";
-import { startsAsDraft } from "../lib/draft-apps";
+import { startsAsDraft } from "../lib/drafts";
 import { CLOUD } from "../lib/live-workers/model";
 import { eraseAppData, launch, markOpenStart, openShare } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
@@ -178,11 +178,11 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
   }, [active, own, busy]);
 
-  // Opened with no files yet, on any host, an app whose files start as drafts (draft-apps.ts) goes straight to a new one.
+  // Opened with no files yet, on any host, an app whose files start as drafts (drafts.ts) goes straight to a new one.
   // Only for the first list this page gets: deleting the last file here leaves the page as it is.
   useEffect(() => {
     if (!active || onPick || !app || app.startPage || !own || busy || autoOpened.current) return;
-    if (own.length || !startsAsDraft(app.bundleId) || (where !== CLOUD && where !== DEVICE)) return void (autoOpened.current = true);
+    if (own.length || !startsAsDraft(app) || (where !== CLOUD && where !== DEVICE)) return void (autoOpened.current = true);
     let stale = false;
     void surelyNoFiles(app).then((none) => {
       if (stale) return;

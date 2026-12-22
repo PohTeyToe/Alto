@@ -10,7 +10,6 @@ export const FILES_CALLS = [
   "list",
   "recent",
   "create",
-  "save",
   "all",
   "openInApp",
   "closeOpenWeb",

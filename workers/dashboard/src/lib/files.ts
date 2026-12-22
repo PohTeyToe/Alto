@@ -17,7 +17,7 @@ import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWork
 import { appManifest, installFrom, servedFrom } from "./hosted";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts } from "./picker";
-import { startsAsDraft } from "./draft-apps";
+import { startsAsDraft } from "./drafts";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
 // What the shell answers alto.files.all(): the SDK's published types (packages/sdk).
@@ -559,14 +559,14 @@ export async function newPlace(app: InstalledApp): Promise<string> {
 
 /**
  * New as the shell offers it (alto.newLiveFile(), an app's start page): a draft for an app whose files start as one
- * (draft-apps.ts) when it goes to the cloud, the one host with drafts; else the New dialog (host, folder, name), or a
+ * (drafts.ts) when it goes to the cloud, the one host with drafts; else the New dialog (host, folder, name), or a
  * file on this device when the app has no LiveWorkers or there is no host to make one on. The live file id, or null
  * when the person cancelled.
  */
 export async function newOf(app: InstalledApp): Promise<string | null> {
   const place = await newPlace(app);
   if (place === DEVICE) return newFile(app);
-  if (place === CLOUD && startsAsDraft(app.bundleId)) {
+  if (place === CLOUD && startsAsDraft(app)) {
     const made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled" });
     dropCloudTreeCache();
     return liveFileForLiveWorker(app, made.id, "new", "Untitled");
