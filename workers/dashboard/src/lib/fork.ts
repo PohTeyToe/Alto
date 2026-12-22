@@ -11,12 +11,13 @@ import { driveChange, filesUnread } from "./cloud";
 import { appBytes } from "./hosted";
 import { notifyLiveFilesChanged } from "./live-files";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
+import { shownName } from "./shown-name";
 import { innerBundle } from "./swbn/integrity";
 
 /** The one confirm before a fork, on every screen that offers it. */
-export function forkConfirm(app: Pick<InstalledApp, "name">): { title: string; text: string; action: string } {
+export function forkConfirm(app: Pick<InstalledApp, "name" | "bundleId">): { title: string; text: string; action: string } {
   return {
-    title: `Fork ${app.name}?`,
+    title: `Fork ${shownName(app.name, app.bundleId)}?`,
     text: "It becomes your own app. Nobody checks or updates it, and it starts empty, without the original's sign-ins or permissions.",
     action: "Fork",
   };

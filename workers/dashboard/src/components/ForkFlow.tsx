@@ -20,7 +20,7 @@ type Ask = { title: string; text: string; action: string; decline?: string; run:
 export function useForkFlow({ onError }: { onError: (e: unknown) => void }) {
   const [ask, setAsk] = useState<Ask>();
   const asks = useRef(0);
-  const start = async (app: Pick<InstalledApp, "id" | "name">, open: (tab: string) => void) => {
+  const start = async (app: Pick<InstalledApp, "id" | "name" | "bundleId">, open: (tab: string) => void) => {
     // Loaded on first use: the header's New app has it too, and has no other use for it.
     const { filesForkConfirm, forkApp, forkConfirm, forkFiles, ownedFiles } = await import("../lib/fork");
     return new Promise<boolean>((resolve, reject) => {

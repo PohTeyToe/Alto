@@ -31,7 +31,7 @@ export function useNewApp() {
   const { goFromHere } = useOpenApp(fail);
   const flow = useForkFlow({ onError: fail });
   /** Forks `app` and opens the fork (ForkFlow.tsx). False when they cancel; rejects when the fork fails. */
-  const fork = (app: Pick<AppSummary, "id" | "name">) => flow.start(app, goFromHere());
+  const fork = (app: Pick<AppSummary, "id" | "name" | "bundleId">) => flow.start(app, goFromHere());
   const close = () => setSheet(null);
   const start = () => setSheet("start");
   const create = () => setSheet("create");

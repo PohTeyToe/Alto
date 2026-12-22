@@ -174,7 +174,7 @@ export function AiSpendRow({ did, appName }: { did: string; appName: string }) {
           <LimitEditor
             did={did}
             value={limit}
-            label={`${shownName(appName)}'s AI spend limit`}
+            label={`${shownName(appName, did)}'s AI spend limit`}
             onDone={() => setEditing(false)}
           />
         </li>

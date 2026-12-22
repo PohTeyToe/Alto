@@ -28,7 +28,7 @@ export const onOwnerPrompts = prompts.on;
 export const answerOwnerPrompt = prompts.answer;
 
 /** Asks the owner and waits for their answer. */
-export async function askOwner(prompt: Omit<OwnerPrompt, "id" | "answer">): Promise<boolean> {
-  const [allow] = await prompts.ask({ ...prompt, appName: shownName(prompt.appName) });
+export async function askOwner({ did, ...prompt }: Omit<OwnerPrompt, "id" | "answer"> & { did: string }): Promise<boolean> {
+  const [allow] = await prompts.ask({ ...prompt, appName: shownName(prompt.appName, did) });
   return allow;
 }

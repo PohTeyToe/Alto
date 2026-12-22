@@ -91,7 +91,7 @@ async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" 
  */
 export async function requestInstall(asker: InstalledApp, bytes: unknown): Promise<AppSummary> {
   const what = await describeBundle(bytes);
-  const [install] = await prompts.ask({ appName: shownName(asker.name, asker.bundleId), icon: asker.icon, appKey: asker.key, publisher: authorLine(asker), ...what, name: shownName(what.name), ...(what.installed ? { installed: { ...what.installed, name: shownName(what.installed.name) } } : {}) });
+  const [install] = await prompts.ask({ appName: shownName(asker.name, asker.bundleId), icon: asker.icon, appKey: asker.key, publisher: authorLine(asker), ...what, name: shownName(what.name, what.did), ...(what.installed ? { installed: { ...what.installed, name: shownName(what.installed.name, what.did) } } : {}) });
   if (!install || what.installed?.kind === "current" || what.installed?.kind === "moving") throw new CloudError("declined", `${what.name} wasn't installed.`);
   const same = what.installed?.kind === "open" && (await listApps()).find((a) => a.bundleId === what.did);
   return same || installBundle(bytes as ArrayBuffer, { kind: "file", value: `${what.name}.wbn` });

@@ -5,7 +5,6 @@
 // it signs. Every public URL to a file needs this one grant. The app only asks
 // (alto.requestOpenWeb()); the grant lives on the LiveWorker in the cloud,
 // and App info and the Files app show it and close it. Closed by default.
-import { shownName } from "./shown-name";
 import { authorLine } from "./publisher";
 import type { InstalledApp } from "./apps";
 import { backendApp, shareCall } from "./backend";
@@ -50,7 +49,7 @@ export function requestOpenWeb(app: InstalledApp, liveWorker: string, fileName: 
     const info = await shareCall<{ isOwner: boolean; openWeb?: OpenWebState | null }>(backendApp(app), liveWorker, "_info");
     if (info.openWeb) return { open: true, ...(info.openWeb.url ? { url: info.openWeb.url } : {}) };
     if (!info.isOwner) throw new CloudError("forbidden", "Only the file's owner can open it to the web.");
-    const allow = await askOwner({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), fileName });
+    const allow = await askOwner({ did: app.bundleId, appName: app.name, icon: app.icon, appKey: app.key, publisher: authorLine(app), fileName });
     if (!allow) return { open: false };
     const state = await setOpenWeb(app, liveWorker, true);
     return state ? { open: true, ...(state.url ? { url: state.url } : {}) } : { open: false };

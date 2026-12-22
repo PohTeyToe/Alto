@@ -68,7 +68,7 @@ export const onDeletePrompts = prompts.on;
 export const answerDeletePrompt = prompts.answer;
 
 /** Asks the person whether to delete `file` for the app `by`, saying what that does, and waits for their answer. */
-export async function askDelete(file: HomeFile, by: Asker): Promise<boolean> {
-  const [yes] = await prompts.ask({ ...deleteAsk([file]), ...by, appName: shownName(by.appName) });
+export async function askDelete(file: HomeFile, { did, ...by }: Asker & { did: string }): Promise<boolean> {
+  const [yes] = await prompts.ask({ ...deleteAsk([file]), ...by, appName: shownName(by.appName, did) });
   return yes;
 }

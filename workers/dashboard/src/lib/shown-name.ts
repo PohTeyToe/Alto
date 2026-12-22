@@ -1,8 +1,9 @@
 // An app's name as Alto's own questions and notices show it (PermissionPrompts, SpendLimit, @alto-os/host's built-in
 // permission dialog): the app's own words, so on one line and at most 40 characters, never a paragraph that reads as
-// Alto's. Given the app's `did`, a name that reads as Alto's own says it isn't, unless the app is Alto's.
+// Alto's. A name that reads as Alto's own says it isn't, unless the app
+// (`did`; undefined for what has none, as a file or another site) is Alto's.
 
-export function shownName(name: string, did?: string): string {
+export function shownName(name: string, did: string | undefined): string {
   const one = name.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim();
   const cut = (max: number) => (one.length > max ? `${one.slice(0, max - 1)}…` : one || "This app");
   return did !== undefined && readsAsAlto(one) && !ALTO_APP.test(did) ? `${cut(40 - NOT_ALTO.length)}${NOT_ALTO}` : cut(40);

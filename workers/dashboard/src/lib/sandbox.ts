@@ -1,4 +1,3 @@
-import { shownName } from "./shown-name";
 import { getApp, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
@@ -404,8 +403,8 @@ async function cloudRequest(
         erase: eraseAppData,
         share: openShare,
         open: (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
-        askFork: (fork, fileName) => askOwner({ appName: fork.name, icon: fork.icon, appKey: fork.key, publisher: authorLine(fork), fileName, fork: true }),
-        askDelete: (file) => askDelete(file, { appName: current.name, icon: current.icon, appKey: current.key, publisher: authorLine(current) }),
+        askFork: (fork, fileName) => askOwner({ did: fork.bundleId, appName: fork.name, icon: fork.icon, appKey: fork.key, publisher: authorLine(fork), fileName, fork: true }),
+        askDelete: (file) => askDelete(file, { did: current.bundleId, appName: current.name, icon: current.icon, appKey: current.key, publisher: authorLine(current) }),
       }, !files);
     }
     case "alto:files-all":
@@ -1748,7 +1747,8 @@ export function launch(
         const page = fileHost(liveFile?.actor, location.origin) === location.origin ? signInPage(app.bundleId, url.searchParams.get("flow") ?? "") : Promise.resolve(undefined);
         page.catch(() => {});
         void seen.then(() => Promise.all([forFile().catch(() => undefined), page])).then(([file, to]) => askToLeave({
-          appName: shownName(app.name, app.bundleId),
+          did: app.bundleId,
+          appName: app.name,
           icon: app.icon,
           appKey: app.key,
           publisher: authorLine(app),
