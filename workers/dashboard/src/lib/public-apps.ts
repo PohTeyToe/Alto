@@ -30,13 +30,13 @@ export const DRAW_ENTRY = {
 
 /** Canvas: its folder is public, as Stickies' is. */
 export const CANVAS_ENTRY = {
-  id: "did:web:appos.assistant-ui.workers.dev:apps:canvas",
+  id: "did:web:alto-os.com:apps:canvas",
   name: "Canvas",
   category: "create",
   description: "Boards without edges. Draw, write, drop in shapes, stickies and pictures, and connect them, live for everyone on the board and for their agents.",
   icon: "canvas/icon.svg",
-  publisher: "appos.assistant-ui.workers.dev",
-  feed: "canvas/updates.json",
+  publisher: "alto-os.com",
+  feed: "canvas/feed.json",
   bundle: "canvas/canvas.wbn",
 };
 

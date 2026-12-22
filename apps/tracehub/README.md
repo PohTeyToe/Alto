@@ -1,6 +1,6 @@
 # TraceHub
 
-`apps/tracehub` (did:web:appos.assistant-ui.workers.dev:apps:tracehub, DID document
+`apps/tracehub` (did:web:alto-os.com:apps:tracehub, DID document
 `workers/dashboard/public/apps/tracehub/did.json`) is a TraceHub host of your own: each file is one host, and a person's home file,
 `…/<handle>/TraceHub`, is the address `tracehub setup` asks for. The tracehub CLI signs in to that file through
 Alto's OAuth (its client document is `https://tracehub.aui.dev/cli/appos-client.json`) and uploads, retracts and

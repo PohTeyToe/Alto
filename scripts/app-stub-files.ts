@@ -9,7 +9,7 @@ import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex,
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const now = Date.now();
-const app = (name: string) => ({ did: `did:web:appos.assistant-ui.workers.dev:apps:${name.toLowerCase()}`, name });
+const app = (name: string) => ({ did: `did:web:alto-os.com:apps:${name.toLowerCase()}`, name });
 const cloud = { host: "cloud", hostLabel: "Alto cloud", location: "Alto cloud" };
 
 const index: FileIndex = {

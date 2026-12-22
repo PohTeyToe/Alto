@@ -1,6 +1,6 @@
 # Bakeoff
 
-`apps/bakeoff` (did:web:appos.assistant-ui.workers.dev:apps:bakeoff) runs a coding agent on a prompt and shows what it
+`apps/bakeoff` (did:web:alto-os.com:apps:bakeoff) runs a coding agent on a prompt and shows what it
 built, for reading where our docs and APIs trip agents up. You write a prompt and pick an agent (Claude Code, or
 Antigravity where a runner has agy signed in), its model and effort; a runner takes the run, and the agent starts in a
 fresh empty repository with one empty commit and runs on exactly that prompt to its end. A run can start from a base

@@ -1,6 +1,6 @@
 # Markdown
 
-`apps/markdown` (did:web:appos.assistant-ui.workers.dev:apps:markdown, DID
+`apps/markdown` (did:web:alto-os.com:apps:markdown, DID
 document `workers/dashboard/public/apps/markdown/did.json`) is a Markdown viewer and editor:
 each file is one document, titled by its first H1, kept in its LiveWorker
 (`backend/index.ts`, alto.actors.Doc) on the person's host. Signed out, a new file

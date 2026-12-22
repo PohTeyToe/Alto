@@ -16,10 +16,10 @@
       "files",
       "ai"
     ],
-    "did": "did:web:appos.assistant-ui.workers.dev:apps:canvas",
+    "did": "did:web:alto-os.com:apps:canvas",
     "movesIn": true,
     "extension": "canvas",
-    "update": "https://appos.assistant-ui.workers.dev/apps/canvas/updates.json",
+    "update": "https://alto-os.com/apps/canvas/feed.json",
     "actors": {
       "Canvas": {
         "main": "backend.js"

@@ -1,6 +1,6 @@
 # Docs
 
-`apps/docs` (did:web:appos.assistant-ui.workers.dev:apps:docs) is documents in blocks, one document per file, live for
+`apps/docs` (did:web:alto-os.com:apps:docs) is documents in blocks, one document per file, live for
 everyone on the file and for their agents. A block is a paragraph, a heading, a to-do, a list item, a quote, a callout,
 code, a table or a divider.
 

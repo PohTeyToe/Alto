@@ -6,5 +6,5 @@ everyone's or one person's. The history is indexed in the person's home file (`b
 one SQL row per commit), so the page opens on it at once. On open it asks GitHub, through Alto's GitHub service
 (`alto.github.fetch`, the person's own GitHub, connected once in Alto Settings), only for what's new since the last
 head it saw (compare, which also brings the commits of branches merged since), and backfills older history page by
-page until the first commit (`src/sync.ts`). Its DID is did:web:appos.assistant-ui.workers.dev:apps:shiplog (its document
+page until the first commit (`src/sync.ts`). Its DID is did:web:alto-os.com:apps:shiplog (its document
 is `workers/dashboard/public/apps/shiplog/did.json`). Release: `pnpm app publish shiplog` (Mint signs it).

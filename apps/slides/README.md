@@ -1,6 +1,6 @@
 # Slides
 
-`apps/slides` (did:web:appos.assistant-ui.workers.dev:apps:slides) is slide decks in Markdown, one deck per file, live
+`apps/slides` (did:web:alto-os.com:apps:slides) is slide decks in Markdown, one deck per file, live
 for everyone on the file and for their agents. A line of `---` with a blank line before it starts the next slide, as in
 Marp and reveal.js; without the blank line it is a setext heading, as in any Markdown, and inside a fenced code block it
 is code. A slide whose only lines are an h1 and up to two short lines is a title slide, centered.

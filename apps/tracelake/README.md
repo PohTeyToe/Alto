@@ -1,6 +1,6 @@
 # Tracelake
 
-`apps/tracelake` (did:web:appos.assistant-ui.workers.dev:apps:tracelake) keeps your coding agents' sessions (Claude
+`apps/tracelake` (did:web:alto-os.com:apps:tracelake) keeps your coding agents' sessions (Claude
 Code, Antigravity CLI) as the agents wrote them, byte for byte, and reads each one as a trajectory (`@assistant-ui/trajectory`'s
 format). The raw files are the record; the trajectory is made from them each time a session is read, so a better converter needs no re-import.
 
