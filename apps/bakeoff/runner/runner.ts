@@ -54,8 +54,7 @@
 // dist/bakeoff-runner.mjs, which runs from anywhere.
 // It runs for good, so run it under a supervisor that restarts it, with the token from a secret store. On Simon's Mac
 // mini it is the launchd job com.yonom.bakeoff-runner (~/Library/LaunchAgents), which runs
-// `nomos secret run CLAUDE_TOKEN_ACCOUNT3:CLAUDE_CODE_OAUTH_TOKEN -- node ~/.bakeoff/bakeoff-runner.mjs <link>` (craft
-// runs need ANTHROPIC_API_KEY in that line too) and
+// `node ~/.bakeoff/bakeoff-runner.mjs <link>` with CLAUDE_CODE_OAUTH_TOKEN (and, for craft runs, ANTHROPIC_API_KEY) and
 // logs to ~/.bakeoff/runner.log; `launchctl bootout gui/$(id -u)/com.yonom.bakeoff-runner` stops it. A run it was
 // running when it stopped fails at its next claim, and its next start removes that run's folders, sign-in and container
 // (sweep).
