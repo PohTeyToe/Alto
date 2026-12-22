@@ -3,6 +3,7 @@
 // Save on a draft's tab (components/SaveDraft.tsx), Share, and Move in Files.
 import { useEffect, useState } from "react";
 import { getApp, type InstalledApp } from "./apps";
+import { dropCloudTreeCache } from "./cloud";
 import type { TabFile } from "./file-agents";
 import { getLiveFile, onLiveFilesChanged } from "./live-files";
 import { classesOf, currentPick, isCloudDraft, saveFile } from "./picker";
@@ -20,24 +21,30 @@ const AGAIN_MS = 5_000;
 
 /**
  * The tabs whose files were drafts when last read, or were just made as one (files.ts newOf), kept on this device: such
- * a tab has its Save from its first paint, before its file or the cloud is read. The newest MOST of them.
+ * a tab has its Save from its first paint, before its file or the cloud is read. The newest MOST of them. Every window
+ * of Alto writes it, so it is read afresh each time, and a change in one is heard in the others (`storage`).
  */
 const KEPT = "alto:drafts";
 const MOST = 100;
-let drafts: string[] = [];
-try {
-  const kept: unknown = JSON.parse(localStorage.getItem(KEPT) ?? "[]");
-  if (Array.isArray(kept)) drafts = kept.filter((id) => typeof id === "string");
-} catch {
-  // Nothing kept: each is known once the cloud is read.
+/** The list while the browser keeps nothing: for this page only. */
+let unkept: string[] = [];
+
+function keptDrafts(): string[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(KEPT) ?? "[]");
+    return Array.isArray(kept) ? kept.filter((id) => typeof id === "string") : [];
+  } catch {
+    return unkept;
+  }
 }
 
 /** Notes whether the file of tab `id` (its live file) is a draft. */
 export function noteDraft(id: string, is = true): void {
+  const drafts = keptDrafts();
   if (drafts.includes(id) === is) return;
-  drafts = [...drafts.filter((d) => d !== id), ...(is ? [id] : [])].slice(-MOST);
+  unkept = [...drafts.filter((d) => d !== id), ...(is ? [id] : [])].slice(-MOST);
   try {
-    localStorage.setItem(KEPT, JSON.stringify(drafts));
+    localStorage.setItem(KEPT, JSON.stringify(unkept));
   } catch {
     // For this page only.
   }
@@ -46,24 +53,37 @@ export function noteDraft(id: string, is = true): void {
 /** Whether the file of tab `id` is a draft, which only its owner has: read again as files change here and as Alto gets the focus back (it may have been saved elsewhere). */
 export function useIsDraft(id: string, file: TabFile | null): boolean {
   const lw = file?.lw;
-  const [draft, setDraft] = useState(() => drafts.includes(id));
+  const [draft, setDraft] = useState(() => keptDrafts().includes(id));
   useEffect(() => {
-    setDraft(drafts.includes(id));
+    let last = keptDrafts().includes(id);
+    setDraft(last);
     if (!lw) return;
     let gone = false;
     let again: ReturnType<typeof setTimeout> | undefined;
+    let turn = 0;
     const read = () => {
       clearTimeout(again);
+      const mine = ++turn;
       isCloudDraft(lw).then(
         (is) => {
+          if (gone || mine !== turn) return;
           noteDraft(id, is);
-          if (!gone) setDraft(is);
+          setDraft((last = is));
         },
         // Not known: what was known stands, until it is.
-        () => !gone && (again = setTimeout(read, AGAIN_MS)),
+        () => !gone && mine === turn && (again = setTimeout(read, AGAIN_MS)),
       );
     };
     read();
+    // Another window saved it, or made it: shown at once, and the cloud is asked afresh, as what this page read is older.
+    const heard = (e: StorageEvent) => {
+      const is = keptDrafts().includes(id);
+      if (e.key !== KEPT || is === last) return;
+      setDraft((last = is));
+      dropCloudTreeCache();
+      read();
+    };
+    window.addEventListener("storage", heard);
     const offFiles = onLiveFilesChanged(read);
     window.addEventListener("focus", read);
     return () => {
@@ -71,6 +91,7 @@ export function useIsDraft(id: string, file: TabFile | null): boolean {
       clearTimeout(again);
       offFiles();
       window.removeEventListener("focus", read);
+      window.removeEventListener("storage", heard);
     };
   }, [id, lw]);
   return draft;
