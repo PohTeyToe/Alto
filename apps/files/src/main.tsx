@@ -32,7 +32,7 @@ import { ArrowUpDown, Cloud, Ellipsis, FilePlus, Folder, FolderPlus, LayoutGrid,
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
+import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { fileMeta, findFiles, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
 
@@ -154,7 +154,7 @@ async function renameFile(f: IndexedFile) {
 
 async function moveFile(f: IndexedFile) {
   const to = await moveDialog(f.host, f.title);
-  if (to !== null && to !== (f.folder ?? "")) await run(() => alto.files.move(f.key, to, { from: f.title }), `Couldn't move ${f.title}`);
+  if (to !== null && (isDraft(f) || to !== (f.folder ?? ""))) await run(() => alto.files.move(f.key, to, { from: f.title }), `Couldn't move ${f.title}`);
 }
 
 /** Deletes a file. Alto asks first, saying what Delete does to it (Trash, for good, or only off this view); a no changes nothing. */
@@ -200,7 +200,7 @@ function fileItems(f: IndexedFile): Item[] {
   return [
     { label: `Open in ${f.app.name}`, run: () => openFile(f) },
     ...(owner || (f.host === "device" && !f.workspace) ? [{ label: "Rename…", run: () => void renameFile(f) }] : []),
-    ...(owner && index.folders.some((x) => x.host === f.host) ? [{ label: "Move to…", run: () => void moveFile(f) }] : []),
+    ...(canMove(index, f) ? [{ label: "Move to…", run: () => void moveFile(f) }] : []),
     ...(f.host === "cloud" && !f.install && !f.workspace ? [{ label: "Share…", run: () => void alto.files.share(f.key).catch((e: Error) => say(e.message)) }] : []),
     ...(f.url ? [{ label: "Copy link", run: () => void copyLink(f) }] : []),
     // A copy on its host: a duplicate, or into a fork of its app on this device (Alto asks before that one).
@@ -729,7 +729,7 @@ function Host({ v, view }: { v: typeof shown; view: Extract<View, { level: "host
           tabbable={at === f.key}
           open={() => openFile(f)}
           items={() => fileItems(f)}
-          {...(ownsFile(index, f) && dragProps("file", f.key))}
+          {...(canMove(index, f) && dragProps("file", f.key))}
         />
       ))}
     </>

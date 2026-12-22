@@ -607,6 +607,8 @@ export function fileIndex(
       host: f.host,
       hostLabel: hostLabel(f.host),
       location: fileLocation(f),
+      // Read by alto-ui/files (isDraft), in no SDK type yet.
+      ...(f.draft ? { draft: true } : {}),
       ...(f.size !== undefined ? { size: f.size } : {}),
       ...(f.at !== undefined ? { at: f.at } : {}),
       ...(f.liveFile?.live || f.shared || (f.role && f.role !== "owner") ? { shared: true as const } : {}),

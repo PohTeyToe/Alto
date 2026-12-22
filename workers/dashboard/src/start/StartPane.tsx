@@ -131,7 +131,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     const load = () => {
       const mine = ++run;
       void Promise.all([loadOwnFiles(app), newPlace(app)]).then(
-        ([files, place]) => {
+        ([{ own: files }, place]) => {
           if (mine !== run) return;
           setOwn(files);
           // One that is gone (deleted, or renamed: its address changed) is no longer selected.
@@ -464,11 +464,9 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                     <MenuItem icon="pencil-edit-02" onClick={() => setRenaming({ address: menu.file!.entry.address, name: menu.file!.entry.name })}>
                       Rename
                     </MenuItem>
-                    {!menu.file.file.draft && (
-                      <MenuSub icon="folder-01" label="Move to folder">
-                        {places((folder) => act(change(menu.file!, "move", { folder })), menu.file.entry.folder)}
-                      </MenuSub>
-                    )}
+                    <MenuSub icon="folder-01" label="Move to folder">
+                      {places((folder) => act(change(menu.file!, "move", { folder })), menu.file.file.draft ? undefined : menu.file.entry.folder)}
+                    </MenuSub>
                     <MenuSeparator />
                     <MenuItem icon="delete-02" danger onClick={() => setDeleting([menu.file!])}>
                       Delete

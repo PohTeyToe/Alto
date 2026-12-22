@@ -193,7 +193,9 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     }
     case "move": {
       const id = owned(f, "moved");
-      await driveChange({ op, app: f.app.bundleId, id, folder: str(msg.folder) ?? "", ...(typeof msg.from === "string" ? { from: msg.from } : {}) });
+      const r = await driveChange({ op, app: f.app.bundleId, id, folder: str(msg.folder) ?? "", ...(typeof msg.from === "string" ? { from: msg.from } : {}) });
+      // A draft is saved there, maybe under the next free name.
+      if (f.draft && f.liveFile && r.file) await updateLiveFile(f.liveFile.id, { title: r.file.name });
       return {};
     }
     case "delete": {

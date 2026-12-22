@@ -14,7 +14,7 @@ import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, L
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
-import { ownsFile, pathTo } from "alto-ui/files";
+import { canMove, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { entriesIn, findEntries, folderId, hostLabel, hostsThat, items, keepingWhile, missingFrom, moveTargets, nearest, placeName, placeOf, samePlace, stateOf, type Entry, type Place, type SortBy } from "./files";
 import { About, BrowseContext, DRAG, dragged, EntryItems, Pane, SortItems, SORTS, touch, useBrowse, type Browse, type Dragged, type View } from "./pane";
 
@@ -63,7 +63,7 @@ function startPlace(): Place {
 /** A question over the page: a name to type, a folder to pick, or a yes before something is gone. */
 type Ask = { n: number } & (
   | { kind: "name"; title: string; value: string; action: string; done: (name: string) => Promise<string | undefined> }
-  | { kind: "move"; title: string; value: string; targets: { value: string; label: string }[]; done: (folder: string) => void }
+  | { kind: "move"; title: string; value: string; draft?: boolean; targets: { value: string; label: string }[]; done: (folder: string) => void }
   | { kind: "confirm"; title: string; text: string; action: string; done: () => unknown }
 );
 type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
@@ -310,7 +310,7 @@ function MoveDialog({ ask, open, onClose }: { ask: AskOf<"move">; open: boolean;
           <button type="button" className="outline-btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="solid-btn" disabled={to === ask.value} onClick={() => (onClose(), ask.done(to))}>
+          <button type="button" className="solid-btn" disabled={to === ask.value && !ask.draft} onClick={() => (onClose(), ask.done(to))}>
             Move
           </button>
         </>
@@ -512,6 +512,8 @@ function App() {
         kind: "move",
         title: `Move ${entry.name}`,
         value: entry.kind === "file" ? (placeOf(index, entry.file) as Extract<Place, { at: "folder" }>).folder : entry.folder.parent,
+        // Where it is now is a choice for a draft: moving it there saves it.
+        draft: entry.kind === "file" && isDraft(entry.file),
         targets: moveTargets(index, at, entry.kind === "folder" ? entry.folder.id : undefined),
         done: (to) => void run(() => (entry.kind === "file" ? alto.files.move(entry.file.key, to, { from: entry.name }) : alto.files.folders.move(at, entry.folder.id, to)), `Couldn't move ${entry.name}.`),
       });
@@ -594,7 +596,7 @@ function App() {
     // The shell's New dialog, here: the person picks the app, and the file opens in it.
     newFile: host && host.id !== "device" ? () => void run(() => alto.files.newFile(host.id, folder), "Couldn't make the file.") : undefined,
     dragOf(entry) {
-      if (!index || entry.kind === "trashed" || (entry.kind === "file" && !ownsFile(index, entry.file))) return {};
+      if (!index || entry.kind === "trashed" || (entry.kind === "file" && !canMove(index, entry.file))) return {};
       const carried: Dragged = entry.kind === "file" ? { kind: "file", key: entry.file.key, host: entry.file.host } : { kind: "folder", key: entry.folder.id, host: entry.folder.host };
       return { draggable: true, onDragStart: (e: DragEvent) => (e.dataTransfer.setData(DRAG, JSON.stringify(carried)), void (e.dataTransfer.effectAllowed = "move")) };
     },

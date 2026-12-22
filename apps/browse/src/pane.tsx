@@ -29,7 +29,7 @@ import { CopyButton } from "alto-ui/kit/code";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, useContext, useEffect, useRef, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
+import { canMove, daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
 import { countIn, folderEntries, hostLabel, items, missingFrom, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
 
 export type View = "icons" | "list" | "columns";
@@ -224,7 +224,7 @@ export function EntryItems({ entry }: { entry: Entry }) {
       <Item icon={Home01Icon} onSelect={() => b.addToHome(entry)}>Add to Home</Item>
       <Line />
       {b.canRename(entry) && <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>Rename…</Item>}
-      {owner && index.folders.some((d) => d.host === f.host) && <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>}
+      {canMove(index, f) && <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>}
       {/* A copy on its host: a duplicate, or into a fork of its app on this device (Alto asks before that one). */}
       {owner && inCloud && <Item icon={Copy01Icon} onSelect={() => b.fork(f)}>Duplicate</Item>}
       {f.forks?.map((fork) => (

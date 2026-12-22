@@ -68,8 +68,14 @@ export function sharedHow(f: IndexedFile): string {
   return f.location.startsWith(`${f.hostLabel} · `) ? f.location.slice(f.hostLabel.length + 3) : f.location === f.hostLabel ? "" : f.location;
 }
 
-/** What a file is, in a list: its app, and whether it is a draft (not saved to a folder yet), which only its location says. */
-export const fileKind = (f: IndexedFile): string => (sharedHow(f) === "draft" ? `${f.app.name} draft` : f.app.name);
+/** Whether a file is a draft, in no folder until it is saved: the shell's `draft`, which no SDK type names yet. */
+export const isDraft = (f: IndexedFile): boolean => (f as { draft?: true }).draft === true;
+
+/** Whether the person may move a file: theirs, with a folder there to go to. A draft can go to the top too: moving it saves it. */
+export const canMove = (index: FileIndex, f: IndexedFile): boolean => ownsFile(index, f) && (isDraft(f) || index.folders.some((d) => d.host === f.host));
+
+/** What a file is, in a list: its app, and whether it is a draft. */
+export const fileKind = (f: IndexedFile): string => (isDraft(f) ? `${f.app.name} draft` : f.app.name);
 
 /** Days until a file in Trash goes for good, at least 0. */
 export const daysLeft = (purgeAt: number) => Math.max(0, Math.ceil((purgeAt - Date.now()) / 86400_000));

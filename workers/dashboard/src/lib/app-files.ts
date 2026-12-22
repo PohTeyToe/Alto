@@ -148,8 +148,11 @@ export async function surelyNoFiles(app: InstalledApp): Promise<boolean> {
   return !tree.unread && !tree.files.some((f) => f.app.did === app.bundleId) && hosts.every(Boolean);
 }
 
-/** The app's files the person can reach now: its LiveWorkers on every host, its files on this device, their names and folders. */
-export async function loadOwnFiles(app: InstalledApp): Promise<Own[]> {
+/**
+ * The app's files the person can reach now: its LiveWorkers on every host, its files on this device, their names and
+ * folders. `unread`: the cloud couldn't say the last two, nor which are drafts.
+ */
+export async function loadOwnFiles(app: InstalledApp): Promise<{ own: Own[]; unread: boolean }> {
   const [liveWorkers, liveFiles, hidden, tree] = await Promise.all([
     listLiveWorkers(backendApp(app)),
     liveFilesOf(app.id),
@@ -157,5 +160,5 @@ export async function loadOwnFiles(app: InstalledApp): Promise<Own[]> {
     // Each cloud file's name, folder and address there, and the person's folders.
     ownCloudTree(),
   ]);
-  return ownFiles(app.bundleId, appHomeFiles(app, liveFiles, liveWorkers, hidden, tree.named), tree.hostFolders, location.origin);
+  return { own: await ownFiles(app.bundleId, appHomeFiles(app, liveFiles, liveWorkers, hidden, tree.named), tree.hostFolders, location.origin), unread: tree.unread };
 }

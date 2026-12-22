@@ -9,6 +9,7 @@ import {
   CloudError,
   createLiveText,
   driveChange,
+  filesUnread,
   loadAccount,
   resolvePath,
 } from "./cloud";
@@ -212,8 +213,9 @@ async function cloudRequest(
               ...(liveFile.actor ? { actor: liveFile.actor } : {}),
               ...(liveFile.actors ? { actors: liveFile.actors } : {}),
               ...(liveFile.title ? { title: liveFile.title } : {}),
-              // As its host says now: it may have been saved on another device. Only for the apps that have drafts.
-              ...(liveFile.actor && !embed && startsAsDraft(current.bundleId) && (await isCloudDraft(liveFile.actor)) ? { draft: true } : {}),
+              // As its host says now: it may have been saved on another device. Only for the apps that have drafts. While
+              // the cloud can't say, it may be one: the app keeps its Save until alto.files.list() answers that it isn't.
+              ...(liveFile.actor && !embed && startsAsDraft(current.bundleId) && (await isCloudDraft(liveFile.actor)) !== false ? { draft: true } : {}),
             },
           }
         : {}),
@@ -292,7 +294,9 @@ async function cloudRequest(
     case "alto:files-open-address": {
       // alto.files.list(), recent() and open(address): this app's own files the person can reach, what they are and
       // where, never their data, never another app's (src/lib/app-files.ts).
-      const own = await loadOwnFiles(current);
+      const { own, unread } = await loadOwnFiles(current);
+      // A draft would pass for a saved file.
+      if (unread && startsAsDraft(current.bundleId)) throw filesUnread();
       if (msg.type === "alto:files-list") return { files: listOwn(own, typeof msg.folder === "string" ? msg.folder : undefined) };
       if (msg.type === "alto:files-recent") return { files: recentOwn(own, msg.limit) };
       const file = ownAt(own, msg.address);
@@ -352,7 +356,7 @@ async function cloudRequest(
       const files = mayListFiles(did);
       if (!files) {
         if (!["rename", "move", "delete", "share"].includes(String(msg.op))) throw new CloudError("forbidden", "Only the Files app changes other apps' files.");
-        const file = ownAt(await loadOwnFiles(current), msg.key);
+        const file = ownAt((await loadOwnFiles(current)).own, msg.key);
         if (!file) throw new CloudError("no-file", "None of this app's files you can reach is at that address.");
         const folder = msg.op === "move" ? await ownFolderId(typeof msg.folder === "string" ? msg.folder : "") : undefined;
         if (msg.op === "move" && folder === undefined) throw new CloudError("no-folder", "You have no folder at that path.");
@@ -1424,7 +1428,7 @@ export function launch(
             if (typeof msg.url !== "string") throw new ConnectionError("bad-request", "add({ url }): the server's https address.");
             // For a file's LiveWorker to use it: the file this frame runs, or the one of this app's files the page names.
             const liveWorker = typeof msg.liveWorker === "string" ? msg.liveWorker : liveFile?.actor;
-            const file = liveWorker ? (await loadOwnFiles(a)).find((o) => o.file.liveWorker === liveWorker) : undefined;
+            const file = liveWorker ? (await loadOwnFiles(a)).own.find((o) => o.file.liveWorker === liveWorker) : undefined;
             if (liveWorker && !file) throw new ConnectionError("no-file", "That isn't one of this app's files you can open.");
             const added = await requestConnection(a, { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) }, file?.file.title || a.name, () => mayAdd(app.id));
             if (added === null) throw new ConnectionError("rate-limited", ADD_PAUSED);

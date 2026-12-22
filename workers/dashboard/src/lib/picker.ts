@@ -12,7 +12,7 @@ import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./
 import { backendApp, fileTitle, listLiveWorkers, newLiveWorker } from "./backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "./live-files";
 import { appManifest } from "./hosted";
-import { CloudError, driveChange, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder } from "./cloud";
+import { CloudError, driveChange, filesUnread, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder } from "./cloud";
 
 export interface PickRequest {
   id: number;
@@ -155,10 +155,11 @@ export async function saveOnHost(app: InstalledApp, liveWorker: string, { name, 
   return { name: savedName, folder: savedFolder };
 }
 
-/** Whether a cloud LiveWorker is currently an unsaved draft (not yet placed on Drive). */
-export async function isCloudDraft(liveWorker: string): Promise<boolean> {
+/** Whether a LiveWorker is a draft, which only the cloud has; undefined when the cloud can't be read now, which is neither. */
+export async function isCloudDraft(liveWorker: string): Promise<boolean | undefined> {
   if (parseLiveWorkerId(liveWorker)?.host !== CLOUD) return false;
-  const { named } = await ownCloudTree();
+  const { named, unread } = await ownCloudTree();
+  if (unread) return undefined;
   return named.get(liveWorker)?.draft === true;
 }
 
@@ -172,11 +173,10 @@ export async function saveFile(
   liveWorker: string,
   { name, heading }: { name?: string; heading?: string } = {},
 ): Promise<{ name: string; folder: string } | null> {
-  if (!(await isCloudDraft(liveWorker))) {
-    const { named, unread } = await ownCloudTree();
-    // Not known to be saved: say so, rather than that it is.
-    if (unread) throw new CloudError("unreachable", "Alto can't reach your files right now. Try again in a moment.");
-    const f = named.get(liveWorker);
+  const draft = await isCloudDraft(liveWorker);
+  if (draft === undefined) throw filesUnread();
+  if (!draft) {
+    const f = (await ownCloudTree()).named.get(liveWorker);
     return { name: f?.title ?? name ?? app.name, folder: f?.folder ?? "" };
   }
   const last = lastPlace(app.bundleId);

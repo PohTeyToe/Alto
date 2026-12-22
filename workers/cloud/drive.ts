@@ -252,14 +252,18 @@ export class Tree {
     return this.get(app, id)!;
   }
 
-  /** Moves a file into a folder (ROOT: the top). Refused when its name is taken there, or while it is still a draft. */
+  /**
+   * Moves a file into a folder (ROOT: the top). Refused when its name is taken there. A draft is saved there, under the
+   * next free name while nobody named it ("Untitled (2)").
+   */
   move(app: string, id: string, folder: string, from?: string): DriveFile {
     const f = this.#needFile(app, id, from);
-    if (f.draft) throw new DriveError("Save this draft to your Drive first.", "draft", 409);
     this.#needFolder(folder);
-    if (f.folder === folder) return f;
-    if (this.#taken(folder).has(key(f.name))) throw new DriveError(`There's already "${f.name}" there.`, "name-taken", 409);
-    this.sql.exec(`UPDATE files SET folder = ? WHERE app = ? AND id = ?`, folder, app, id);
+    if (f.folder === folder && !f.draft) return f;
+    const taken = this.#taken(folder);
+    const name = f.draft && !f.named ? freeName(f.name, taken) : f.name;
+    if (taken.has(key(name))) throw new DriveError(`There's already "${f.name}" there.`, "name-taken", 409);
+    this.sql.exec(`UPDATE files SET folder = ?, name = ?, draft = NULL WHERE app = ? AND id = ?`, folder, name, app, id);
     return this.get(app, id)!;
   }
 
