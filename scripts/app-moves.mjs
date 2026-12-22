@@ -28,6 +28,7 @@ import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDoc
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
 import { MOVE_HOLD_MS, SET_TIMES } from "../workers/cloud/move-times.ts";
+import { committedApps, logEntries } from "./committed-apps.mjs";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -87,13 +88,10 @@ if (command === "keys") {
   console.log(`ALTO_APPS_MOVED is ${live ? "set: a proof landed here starts its app's move" : "unset: no old document says it moved"}.\n`);
   // Moved for good: their new DIDs are live, so their documents must stay, and their proofs with them (each install that
   // comes back later checks its move by it).
-  const res = await fetch(`https://${NEW_HOST}/api/cloud/did-moves`);
-  if (!res.ok) throw new Error(`app-moves: the host's committed moves answered ${res.status}.`);
-  const committed = new Set((await res.json()).moves.flatMap((m) => (oldApp(m.from) && m.to === newDid(oldApp(m.from)) ? [oldApp(m.from)] : [])));
+  const entries = await logEntries();
+  const committed = await committedApps(entries);
   // The log sets a time only on an app's first entry: one it knows already waits the whole 72 hours.
-  const log = await fetch(`https://${NEW_HOST}/api/cloud/recovery-log/entries`);
-  if (!log.ok) throw new Error(`app-moves: the Alto Recovery Log's entries answered ${log.status}.`);
-  const known = new Set((await log.json()).entries.map((e) => oldApp(JSON.parse(e).from)));
+  const known = new Set(entries.map((e) => oldApp(e.from)));
   const atOnce = (app) => !known.has(app) && Object.hasOwn(SET_TIMES, app) && Date.now() >= Date.parse(SET_TIMES[app]) + MOVE_HOLD_MS;
   const when = (app) =>
     committed.has(app) ? "committed already: it moved for good" : !movedToEntry(app) ? undefined : atOnce(app) ? "commits AT ONCE, for good, at the host's first check: taking the proof out cancels nothing" : "commits after 72 hours: taking the proof out before then cancels it";
