@@ -247,6 +247,10 @@ export class Store {
     this.#sql(`INSERT OR IGNORE INTO unread_mentions (user, message) VALUES (?, ?)`, user, message);
     this.#sql(`DELETE FROM unread_mentions WHERE user = ?1 AND message NOT IN (SELECT u.message FROM unread_mentions u JOIN messages m ON m.id = u.message WHERE u.user = ?1 ORDER BY m.n DESC LIMIT ?2)`, user, LIMITS.unread);
   }
+  /** This message doesn't mention them any more. */
+  dropUnread(user: string, message: string): void {
+    this.#sql(`DELETE FROM unread_mentions WHERE user = ? AND message = ?`, user, message);
+  }
   /** They have read stream `stream` up to `n`. */
   readUnread(user: string, stream: string, n: number): void {
     this.#sql(`DELETE FROM unread_mentions WHERE user = ? AND message IN (SELECT id FROM messages WHERE coalesce(thread_id, channel) = ? AND n <= ?)`, user, stream, n);
@@ -737,14 +741,23 @@ const CommunityHost = resource((file: CommunityFile) => {
   /** Who `raw` mentions, written by the caller: people on the file, and everyone for an admin; `had` stay while they are written. */
   const mentioned = (ctx: StatewireHost.Ctx, raw: string, had: Mention[] = []): Mention[] =>
     mentionsIn(raw, [...(isAdmin(ctx) ? [{ id: EVERYONE, name: "everyone" }] : []), ...state.members.filter((m) => m.role).map((m) => ({ id: m.id, name: m.name ?? m.id })), ...had.map((m) => ({ id: m.id, name: m.as }))]);
-  /** A new message by `author` mentions these: each has one more to read. */
-  const tell = (mentions: Mention[], id: string, author: string) => {
+  /**
+   * Message `id` by `author` mentions these, and no one else: each who hasn't read past it has it to read. A page says so
+   * once for a message, however often its words change.
+   */
+  const tell = (mentions: Mention[], id: string, author: string, stream: string, n: number) => {
     const all = mentions.some((m) => m.id === EVERYONE);
-    for (const m of state.members)
-      if (m.role && m.id !== author && (all || mentions.some((x) => x.id === m.id))) {
-        file.store.addUnread(m.id, id);
-        unreadAgain(m.id);
-      }
+    const named = new Set(state.members.filter((m) => m.role && m.id !== author && (all || mentions.some((x) => x.id === m.id))).map((m) => m.id));
+    const had = Object.keys(state.mentions).filter((user) => state.mentions[user]!.some((m) => m.id === id));
+    for (const user of had.filter((u) => !named.has(u))) {
+      file.store.dropUnread(user, id);
+      unreadAgain(user);
+    }
+    for (const user of named) {
+      if (had.includes(user) || (state.reads[user]?.[stream] ?? 0) >= n) continue;
+      file.store.addUnread(user, id);
+      unreadAgain(user);
+    }
   };
   /** An id for a new thread: no channel's or thread's, since both name streams. */
   const freshStream = (id: string) => {
@@ -850,7 +863,7 @@ const CommunityHost = resource((file: CommunityFile) => {
       else c.last = { id, n, author: user };
       // What they wrote, they have read.
       mark(user, stream, id, n);
-      tell(mentions, id, user);
+      tell(mentions, id, user, stream, n);
       remount(stream);
       return { id };
     },
@@ -869,7 +882,9 @@ const CommunityHost = resource((file: CommunityFile) => {
       if (m.authorKind !== "person" || m.author !== this.caller.auth) reject("Only its author edits a message.", "forbidden");
       const kept = words(raw, !!m.files);
       if (kept === m.text) return { id };
-      file.store.edit(id, kept, mentioned(this, kept, m.mentions), Date.now());
+      const mentions = mentioned(this, kept, m.mentions);
+      file.store.edit(id, kept, mentions, Date.now());
+      tell(mentions, id, m.author, m.thread ?? m.channel, m.n);
       changed(m);
       return { id };
     },
@@ -942,7 +957,7 @@ const CommunityHost = resource((file: CommunityFile) => {
       c.last = { id, n, author: user };
       mark(user, c.id, id, n);
       mark(user, id, id, n);
-      tell(mentions, id, user);
+      tell(mentions, id, user, id, n);
       return { id };
     },
     threadEdit(id: string, changes: { title?: string; tags?: string[]; locked?: boolean; solved?: boolean }) {
