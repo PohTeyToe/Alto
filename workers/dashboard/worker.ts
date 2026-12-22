@@ -1123,7 +1123,9 @@ async function agentbaseDownload(request: Request, env: Env, pathname: string): 
     if (typeof named !== "string" || !AGENTBASE_FILE.test(`/agentbase/${named}`) || !named.endsWith(".zip")) return notFound();
     file = named;
   }
-  const object = request.method === "HEAD" ? await env.DOWNLOADS.head(`agentbase/${file}`) : await env.DOWNLOADS.get(`agentbase/${file}`);
+  const key = `agentbase/${file}`;
+  const download = request.method === "GET" ? await env.DOWNLOADS.get(key) : null;
+  const object = request.method === "HEAD" ? await env.DOWNLOADS.head(key) : download;
   if (!object) return notFound();
   const headers = new Headers({
     "Content-Type": object.httpMetadata?.contentType ?? (file.endsWith(".json") ? "application/json" : "application/zip"),
@@ -1134,7 +1136,7 @@ async function agentbaseDownload(request: Request, env: Env, pathname: string): 
     "X-Content-Type-Options": "nosniff",
   });
   if (file.endsWith(".zip")) headers.set("Content-Disposition", 'attachment; filename="Agentbase.zip"');
-  return new Response("body" in object ? object.body : null, { headers });
+  return new Response(download?.body ?? null, { headers });
 }
 
 /**
