@@ -58,6 +58,11 @@ interface Entry {
   state: State;
   from: string;
   to: string;
+  /**
+   * Ms since 1970, the host's: when it first saw the documents point at each other, this time round. An entry counts for
+   * that stretch of pointing alone, so none counts for a move that was cancelled and started again.
+   */
+  seen: number;
   /** Ms since 1970, set by the log: when the move was found (a host counts from it), committed or cancelled. */
   time: number;
   /** Ms since 1970: when the log wrote the entry. */
@@ -113,14 +118,15 @@ export class RecoveryLog extends DurableObject<Env> {
   }
 
   /**
-   * The standing pending entry of `from`'s move to `to`, written now unless there is one, with its proofs for a host that
-   * last saw the tree of `known`. Throws for a move this log doesn't take.
+   * The standing pending entry of `from`'s move to `to` that the host first saw at `seen`, written now unless there is one,
+   * with its proofs for a host that last saw the tree of `known`. Throws for a move this log doesn't take.
    */
-  async pending(from: string, to: string, known: number): Promise<LoggedEntry> {
+  async pending(from: string, to: string, seen: number, known: number): Promise<LoggedEntry> {
     const app = firstPartyMove(from, to);
     if (!app) throw new Error("This log takes only first-party apps' moves.");
+    const standing = (e: Entry | undefined) => e?.state === "pending" && e.to === to && e.seen === seen;
     let at = this.#newest(from);
-    if (at?.entry.state !== "pending" || at.entry.to !== to) {
+    if (!at || !standing(at.entry)) {
       const fetcher = didFetcher(this.env, this.ctx.exports);
       const checked = await checkMove(from, to, fetcher);
       if (!checked.ok) throw new Error(checked.why);
@@ -129,11 +135,11 @@ export class RecoveryLog extends DurableObject<Env> {
       // Read again: the object took other calls while the documents were read.
       at = this.#newest(from);
       if (at?.entry.state === "committed") throw new Error(`${from}'s move is committed already.`);
-      if (at?.entry.state !== "pending" || at.entry.to !== to) {
+      if (!at || !standing(at.entry)) {
         const now = Date.now();
         const set = at || !Object.hasOwn(SET_TIMES, app) ? now : Date.parse(SET_TIMES[app]!);
         if (!Number.isFinite(set)) throw new Error(`${app}'s set time isn't a time.`);
-        at = this.#append({ v: 1, type: "succession", state: "pending", from, to, time: Math.min(set, now), published: now, proof: checked.proof, key });
+        at = this.#append({ v: 1, type: "succession", state: "pending", from, to, seen, time: Math.min(set, now), published: now, proof: checked.proof, key });
       }
     }
     const leaves = await this.#leaves();
@@ -146,12 +152,12 @@ export class RecoveryLog extends DurableObject<Env> {
     };
   }
 
-  /** Notes that the host committed or cancelled `from`'s move to `to`, at `time`. Said again, it is noted once. */
-  note(state: "committed" | "cancelled", from: string, to: string, time: number): void {
+  /** Notes that the host committed or cancelled, at `time`, `from`'s move to `to` it first saw at `seen`. Said again, it is noted once. */
+  note(state: "committed" | "cancelled", from: string, to: string, time: number, seen: number): void {
     if (!firstPartyMove(from, to)) throw new Error("This log takes only first-party apps' moves.");
-    const newest = this.#newest(from)?.entry;
-    if (newest?.state === "committed" || (newest?.state === state && newest.to === to)) return;
-    this.#append({ v: 1, type: "succession", state, from, to, time, published: Date.now() });
+    const known = this.ctx.storage.sql.exec(`SELECT leaf FROM entries WHERE from_did = ?`, from).toArray().map((r) => JSON.parse(String(r.leaf)) as Entry);
+    if (known.some((e) => e.state === "committed" || (e.state === state && e.to === to && e.seen === seen))) return;
+    this.#append({ v: 1, type: "succession", state, from, to, seen, time, published: Date.now() });
   }
 
   #newest(from: string): { index: number; leaf: string; entry: Entry } | undefined {
@@ -209,11 +215,11 @@ export interface KnownHead {
 }
 
 /**
- * The host's check of what the log answered for `from`'s move to `to`: the time to count from, and the head to
+ * The host's check of what the log answered for `from`'s move to `to`, which it first saw at `seen`: the time to count from, and the head to
  * remember. Throws a why when the entry doesn't count. It says nothing of what the documents say now: the host reads
  * those itself.
  */
-export async function countedFrom(from: string, to: string, got: LoggedEntry, known: KnownHead | undefined, vkey = RECOVERY_LOG_VKEY): Promise<{ time: number; head: KnownHead }> {
+export async function countedFrom(from: string, to: string, seen: number, got: LoggedEntry, known: KnownHead | undefined, vkey = RECOVERY_LOG_VKEY): Promise<{ time: number; head: KnownHead }> {
   const hashes = (list: string[]) =>
     list.map((h) => {
       const bytes = unb64(h);
@@ -226,7 +232,7 @@ export async function countedFrom(from: string, to: string, got: LoggedEntry, kn
   if (known && !(await verifyConsistency(known.size, unb64(known.root)!, head.size, head.root, hashes(got.consistency)))) throw new Error("the head doesn't extend the last one seen");
   if (!(await verifyInclusion(await leafHash(got.leaf), got.index, head.size, hashes(got.inclusion), head.root))) throw new Error("the entry isn't in the log");
   const e = JSON.parse(got.leaf) as Partial<Entry>;
-  if (e.v !== 1 || e.type !== "succession" || e.state !== "pending" || e.from !== from || e.to !== to) throw new Error("the entry isn't this pending move");
+  if (e.v !== 1 || e.type !== "succession" || e.state !== "pending" || e.from !== from || e.to !== to || e.seen !== seen) throw new Error("the entry isn't this pending move");
   if (!Number.isSafeInteger(e.time) || !Number.isSafeInteger(e.published) || e.time! < 0 || e.time! > e.published! || e.published! > Date.now() + 60_000) throw new Error("the entry's times aren't times");
   if (typeof e.key !== "string" || !(await verifyMoveProof(from, to, e.proof, [e.key]))) throw new Error("the entry carries no proof by its key");
   return { time: e.time!, head: { size: head.size, root: b64(head.root) } };

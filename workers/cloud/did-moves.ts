@@ -28,7 +28,12 @@
 // A move of one of Alto's own apps is also written to the Alto Recovery Log (recovery-log.ts), which sets a time on it:
 // `since` is that time when it is earlier than this host's first sight and the entry checks out (countedFrom). An entry
 // changes nothing else: both documents are read and checked the same. When the log can't be asked, or its entry doesn't check
-// out, `since` is the first sight. A move's end is written there too (#tell), tried again until it is.
+// out, `since` is the first sight.
+// Invariant: a time from the log counts only for the stretch of pointing it was set on. Three things keep it: the move is
+// written here, with when it was first seen (`seen`), before the log is asked, and an entry counts only for that `seen`;
+// every end of such a move, a redirect too, is written to `ended` in the same write that ends it, and kept until the log
+// has it; and no time is asked of the log for a DID with an end still there, so the log never gives a set time to a DID
+// whose earlier move it doesn't know of.
 //
 // Every pending move is checked each hour (the alarm), and whenever anyone watches it (App info does, for the app it
 // shows; a publisher can GET /api/cloud/did-moves?from=<DID>): so a document that stops pointing cancels within the hour.
@@ -99,10 +104,15 @@ export class DidMoves extends DurableObject<Env> {
       `CREATE TABLE IF NOT EXISTS moves (from_did TEXT PRIMARY KEY, to_did TEXT NOT NULL, state TEXT NOT NULL, proof TEXT, since INTEGER NOT NULL, checked_at INTEGER NOT NULL, at INTEGER NOT NULL, why TEXT)`,
     );
     if (!ctx.storage.sql.exec(`PRAGMA table_info(moves)`).toArray().some((c) => c.name === "op")) ctx.storage.sql.exec(`ALTER TABLE moves ADD COLUMN op TEXT`);
-    // The end of a move the Alto Recovery Log has been told (#tell). The moves from before the log aren't told.
-    if (!ctx.storage.sql.exec(`PRAGMA table_info(moves)`).toArray().some((c) => c.name === "logged")) {
-      ctx.storage.sql.exec(`ALTER TABLE moves ADD COLUMN logged TEXT`);
-      ctx.storage.sql.exec(`UPDATE moves SET logged = state WHERE state != 'pending'`);
+    // When a pending move was first seen, this time round, whatever time the Alto Recovery Log set (`since`).
+    const columns = ctx.storage.sql.exec(`PRAGMA table_info(moves)`).toArray().map((c) => c.name);
+    if (!columns.includes("seen")) ctx.storage.sql.exec(`ALTER TABLE moves ADD COLUMN seen INTEGER`);
+    if (columns.includes("logged")) ctx.storage.sql.exec(`ALTER TABLE moves DROP COLUMN logged`);
+    // The ends of first-party moves the Alto Recovery Log hasn't been told of yet, in order (#tell). The moves that ended
+    // before the log: the cancelled ones are told, so none of them gets a set time later; the committed ones never move.
+    if (!ctx.storage.sql.exec(`SELECT 1 FROM sqlite_master WHERE name = 'ended'`).toArray().length) {
+      ctx.storage.sql.exec(`CREATE TABLE ended (id INTEGER PRIMARY KEY AUTOINCREMENT, from_did TEXT NOT NULL, to_did TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL)`);
+      for (const m of ctx.storage.sql.exec(`SELECT * FROM moves WHERE state = 'cancelled'`).toArray().map(asMove)) this.#end(m, "cancelled", m.at);
     }
     // A did:key's cancel (an op with `to: null`), kept for good.
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS cancels (from_did TEXT PRIMARY KEY, op TEXT NOT NULL)`);
@@ -182,44 +192,53 @@ export class DidMoves extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const pending = this.ctx.storage.sql.exec(`SELECT * FROM moves WHERE state = 'pending'`).toArray().map(asMove);
     for (const move of pending) await this.#check(move.from, move).catch((e) => log("did-move-check-error", { from: move.from, error: e instanceof Error ? e.message.slice(0, 200) : String(e) }));
-    for (const move of this.#untold()) await this.#tell(move);
+    await this.#tell();
     await this.#schedule();
   }
 
-  /** The ended moves the Alto Recovery Log takes and hasn't been told of. */
-  #untold(): DidMove[] {
-    if (!RECOVERY_LOG_VKEY) return [];
-    const rows = this.ctx.storage.sql.exec(`SELECT * FROM moves WHERE state != 'pending' AND logged IS NOT state`).toArray().map(asMove);
-    return rows.filter((m) => firstPartyMove(m.from, m.to));
+  /** When `from`'s move here was first seen, this time round. */
+  #seen(from: string): number {
+    const r = this.ctx.storage.sql.exec(`SELECT seen, since FROM moves WHERE from_did = ?`, from).toArray()[0];
+    return Number(r?.seen ?? r?.since ?? 0);
   }
 
-  /** Tells the Alto Recovery Log that `move` ended. Whether it knows now; the alarm tries again when it doesn't. */
-  async #tell(move: DidMove): Promise<boolean> {
-    try {
-      await this.ctx.exports.RecoveryLog.getByName("log").note(move.state, move.from, move.to, move.at);
-      this.ctx.storage.sql.exec(`UPDATE moves SET logged = state WHERE from_did = ? AND state = ? AND at = ?`, move.from, move.state, move.at);
-      return true;
-    } catch (e) {
-      log("recovery-log-failed", { from: move.from, message: `the log wasn't told: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}` });
-      return false;
+  /** Writes that `move`, as it is here now, ended: call it in the same turn as the write that ends it. */
+  #end(move: DidMove, state: "committed" | "cancelled", at: number): void {
+    if (!firstPartyMove(move.from, move.to)) return;
+    this.ctx.storage.sql.exec(`INSERT INTO ended (from_did, to_did, state, at, seen) VALUES (?, ?, ?, ?, ?)`, move.from, move.to, state, at, this.#seen(move.from));
+  }
+
+  /** The ends the Alto Recovery Log hasn't been told of. */
+  #untold(): Row[] {
+    return RECOVERY_LOG_VKEY ? this.ctx.storage.sql.exec(`SELECT * FROM ended ORDER BY id`).toArray() : [];
+  }
+
+  /** Tells the Alto Recovery Log every end it doesn't know, in order; the alarm tries again when it can't. */
+  async #tell(): Promise<void> {
+    for (const e of this.#untold()) {
+      try {
+        await this.ctx.exports.RecoveryLog.getByName("log").note(String(e.state), String(e.from_did), String(e.to_did), Number(e.at), Number(e.seen));
+      } catch (error) {
+        return log("recovery-log-failed", { from: String(e.from_did), message: `the log wasn't told: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}` });
+      }
+      this.ctx.storage.sql.exec(`DELETE FROM ended WHERE id = ?`, e.id);
     }
   }
 
   /**
-   * The time the Alto Recovery Log set on `from`'s move to `to`, both documents just read and pointing: its entry,
-   * written now if there is none, checked here (countedFrom). Undefined for a move it doesn't take, or when it can't be asked or its
-   * answer doesn't check out.
+   * The time the Alto Recovery Log set on `from`'s move to `to`, pending here and first seen at `seen`: its entry for it,
+   * written now if there is none, checked here (countedFrom). Undefined for a move it doesn't take, while it doesn't know an
+   * earlier end of `from`'s, or when it can't be asked or its answer doesn't check out.
    */
-  async #loggedAt(from: string, to: string): Promise<number | undefined> {
+  async #loggedAt(from: string, to: string, seen: number): Promise<number | undefined> {
     if (!RECOVERY_LOG_VKEY || !firstPartyMove(from, to)) return undefined;
-    // A cancel it wasn't told of yet goes first, or the cancelled move's entry would stand for this one.
-    const ended = this.#untold().find((m) => m.from === from);
-    if (ended && !(await this.#tell(ended))) return undefined;
+    await this.#tell();
+    if (this.#untold().some((e) => e.from_did === from)) return undefined;
     try {
       const kv = this.ctx.storage.kv;
       const known = kv.get<KnownHead>("log-head");
-      const got: LoggedEntry = await this.ctx.exports.RecoveryLog.getByName("log").pending(from, to, known?.size ?? 0);
-      const { time, head } = await countedFrom(from, to, got, known);
+      const got: LoggedEntry = await this.ctx.exports.RecoveryLog.getByName("log").pending(from, to, seen, known?.size ?? 0);
+      const { time, head } = await countedFrom(from, to, seen, got, known);
       if (head.size > (kv.get<KnownHead>("log-head")?.size ?? -1)) kv.put("log-head", head);
       return time;
     } catch (e) {
@@ -259,15 +278,11 @@ export class DidMoves extends DurableObject<Env> {
       target = to ?? row?.to;
       checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AltoMovedTo` };
     }
-    const loggedAt = checked.ok && target ? await this.#loggedAt(from, target) : undefined;
     // The object took other calls while the documents were read: what follows is written from what is here now, and a
     // did:key's op counts only while it is still its key's newest and no cancel came (propose's checks, made again). A
     // newer op is checked in its place, so the move always comes to the key's newest word.
-    // And a move cancelled meanwhile starts over: the time the log set on it no longer counts.
-    const before = row;
     row = this.status(from);
     if (row?.state === "committed") return row;
-    const over = row?.state === "cancelled" && row.at !== before?.at;
     if (op && parseDid(from)?.method === "key") {
       if (sql.exec(`SELECT 1 FROM cancels WHERE from_did = ?`, from).toArray().length) {
         this.#why = "its key signed a cancel while it was checked";
@@ -288,16 +303,31 @@ export class DidMoves extends DurableObject<Env> {
     if (result.ok && target) {
       this.#unread.delete(from);
       const fresh = !row || row.state !== "pending" || row.to !== target;
-      const since = Math.min(fresh ? now : row!.since, (over ? undefined : loggedAt) ?? now);
-      const commit = now >= since + MOVE_HOLD_MS;
-      const state: MoveState = commit ? "committed" : "pending";
-      const at = commit ? now : since + MOVE_HOLD_MS;
-      sql.exec(
-        `INSERT OR REPLACE INTO moves (from_did, to_did, state, proof, since, checked_at, at, why, op) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-        from, target, state, result.proof ?? null, since, now, at, op && op.to === target ? JSON.stringify(op) : null,
-      );
-      if (fresh || commit) log(commit ? "did-move-committed" : "did-move-pending", { from, to: target });
-      if (commit) for (const move of this.#untold()) await this.#tell(move);
+      // Its own for each time round, so an entry of the log for an earlier one never counts for this one.
+      const seen = fresh ? Math.max(Date.now(), this.#seen(from) + 1) : this.#seen(from);
+      // It pointed at another DID until now: that move is over.
+      if (fresh && row?.state === "pending") this.#end(row, "cancelled", seen);
+      const write = (since: number): boolean => {
+        const at = Date.now();
+        const commit = at >= since + MOVE_HOLD_MS;
+        sql.exec(
+          `INSERT OR REPLACE INTO moves (from_did, to_did, state, proof, since, checked_at, at, why, op, seen) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+          from, target, commit ? "committed" : "pending", result.proof ?? null, since, now, commit ? at : since + MOVE_HOLD_MS, op && op.to === target ? JSON.stringify(op) : null, seen,
+        );
+        if (commit) this.#end(this.status(from)!, "committed", at);
+        return commit;
+      };
+      const since = fresh ? seen : row!.since;
+      let commit = write(since);
+      if (fresh) log("did-move-pending", { from, to: target });
+      if (!commit) {
+        const loggedAt = await this.#loggedAt(from, target, seen);
+        // The object took other calls meanwhile: only while this is still the move, this time round.
+        const held = this.status(from);
+        if (loggedAt !== undefined && loggedAt < since && held?.state === "pending" && held.to === target && this.#seen(from) === seen) commit = write(loggedAt);
+      }
+      if (commit) log("did-move-committed", { from, to: target });
+      await this.#tell();
       await this.#schedule();
       return this.status(from);
     }
@@ -315,9 +345,10 @@ export class DidMoves extends DurableObject<Env> {
     }
     this.#unread.delete(from);
     const why = result.ok ? "" : result.why;
+    this.#end(row, "cancelled", now);
     sql.exec(`UPDATE moves SET state = 'cancelled', checked_at = ?, at = ?, why = ? WHERE from_did = ?`, now, now, why, from);
     log("did-move-failed", { from, to: row.to, message: `${from}'s move to ${row.to} was cancelled: ${why}` });
-    for (const move of this.#untold()) await this.#tell(move);
+    await this.#tell();
     await this.#schedule();
     return this.status(from);
   }

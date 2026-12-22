@@ -9,12 +9,14 @@ A public, append-only log of Alto's own apps moving from one DID to another. Any
 One kind of entry, a succession, as JSON:
 
   { "v": 1, "type": "succession", "state": "pending" | "committed" | "cancelled",
-    "from": "<old DID>", "to": "<new DID>", "time": <ms>, "published": <ms>,
+    "from": "<old DID>", "to": "<new DID>", "seen": <ms>, "time": <ms>, "published": <ms>,
     "proof": "<signature>", "key": "<public key>" }
 
 - pending: Alto's host found both DID documents pointing at each other. proof is the old DID's key's signature over
   "alto-did-move\\n<from>\\n<to>" (base64url), and key is that key as the old document listed it. Only pending entries have them.
 - committed: the host made the move final. cancelled: the documents stopped pointing at each other first.
+- seen is when the host first saw the documents point at each other, this time round. An entry counts for that stretch
+  alone: a move that was cancelled and starts again gets a new entry, and waits the whole 72 hours.
 - time is set by the log. published is when the log wrote the entry, by its own clock.
 
 An app's newest entry is the one that stands.
