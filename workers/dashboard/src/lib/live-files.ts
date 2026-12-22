@@ -9,6 +9,7 @@
 // app's first live file (`primary`) owns what the origin held before live files.
 import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
+import { parseLiveWorkerId } from "./live-workers/model";
 import { mayListFiles } from "./public-apps";
 import { tabMemo } from "./tab-memo";
 
@@ -35,6 +36,8 @@ export interface LiveFile {
   from: "home" | "link" | "file" | "new";
   /** The app's first live file: it owns the origin's data from before live files. */
   primary?: boolean;
+  /** The app's home file (alto.home) on its host, as that host last listed it: known here while the host doesn't answer. */
+  home?: true;
   createdAt: number;
   openedAt?: number;
   /** SHA-512 of the build it last ran (the inner .wbn, like share links). */
@@ -159,6 +162,19 @@ export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "
   await putLiveFile({ ...g, ...patch });
   // Home sorts by when a file was opened.
   notifyLiveFilesChanged();
+}
+
+/** Keeps which of an app's files here is its home file on `host`, as the host just said (`home`: its LiveWorker; none there when undefined). */
+export async function rememberHome(did: string, host: string, home: string | undefined): Promise<void> {
+  const changed = (g: LiveFile) => g.did === did && !!g.actor && parseLiveWorkerId(g.actor)?.host === host && !!g.home !== (g.actor === home);
+  if (!(await listLiveFiles()).some(changed)) return;
+  const files = await store("readwrite", LIVE_FILES);
+  for (const g of ((await req(files.getAll())) as LiveFile[]).filter(changed)) {
+    const { home: _was, ...rest } = g;
+    files.put(g.actor === home ? { ...rest, home: true } : rest);
+  }
+  await done(files.transaction);
+  invalidateLiveFilesCache();
 }
 
 /**

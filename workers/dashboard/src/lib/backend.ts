@@ -20,6 +20,7 @@ import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { createLiveWorker, listOnHosts, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
+import { rememberHome } from "./live-files";
 import { innerBundle } from "./swbn/integrity";
 import { shellOnlyCall } from "./shell-calls";
 import { readManifest } from "./swbn/manifest";
@@ -361,9 +362,13 @@ export interface HostList {
 
 /**
  * The user's LiveWorkers of this app, each host's as it answers: the cloud's first. `hosts`: the ones to ask besides the
- * cloud.
+ * cloud. The home file each names is remembered on this device (live-files.ts rememberHome).
  */
 export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
+  const said = async (host: string, entries: LiveWorkerEntry[]) => {
+    await rememberHome(app.did, host, entries.find((e) => e.home)?.id).catch(() => {});
+    return entries;
+  };
   const cloud = async () => {
     if (!declares(app)) return [];
     const acct = await loadAccount();
@@ -371,12 +376,12 @@ export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): H
     if (acct.status !== "signed-in") return acct.status === "unavailable" && acct.unreachable ? undefined : [];
     return kept(`${acct.user.id}\0${CLOUD}\0${app.did}`, async () => {
       const listed = await listOnHosts(app, cloudSide(app), [], AbortSignal.timeout(CLOUD_LIST_MS)).catch(() => undefined);
-      return listed && "entries" in listed && !listed.missing.length ? listed.entries : undefined;
+      return listed && "entries" in listed && !listed.missing.length ? said(CLOUD, listed.entries) : undefined;
     });
   };
   return [
     { host: CLOUD, entries: cloud() },
-    ...hosts.map((h) => ({ host: h.id, entries: kept(`${h.id}\0${app.did}`, () => h.list(app).catch(() => undefined)) })),
+    ...hosts.map((h) => ({ host: h.id, entries: kept(`${h.id}\0${app.did}`, () => h.list(app).then((entries) => said(h.id, entries), () => undefined)) })),
   ];
 }
 

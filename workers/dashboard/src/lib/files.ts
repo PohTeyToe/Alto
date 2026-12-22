@@ -11,9 +11,9 @@ import { forksOf, mayFork } from "./file-fork";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "./live-workers/hosts";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
-import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, newLiveWorker, callByDid, type TrashEntry } from "./backend";
+import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type TrashEntry } from "./backend";
 import { cloudTreeDrops, CloudError, filesUnread, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder, type CloudTrashed } from "./cloud";
-import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, type Eraser, type LiveFile } from "./live-files";
+import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, rememberHome, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installFrom, servedFrom } from "./hosted";
 import { SO_FAR_MS } from "./so-far";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
@@ -475,6 +475,32 @@ export function findOpen(appId: string): Promise<string | undefined> {
  */
 export const openMakesFile = (app: InstalledApp): boolean => !app.extension || (!app.startPage && startsAsDraft(app));
 
+const hostOf = (liveWorker: string) => parseLiveWorkerId(liveWorker)?.host ?? CLOUD;
+
+/**
+ * The app's one home file: the default host's when it has one, without waiting for the others; else the one another host
+ * has. In place of a host that doesn't answer, what this device knows: the file here that host last listed as its home
+ * file (`liveFile`), and no other. `missing`: with none known, the hosts it may be on.
+ */
+async function homeAt(app: InstalledApp): Promise<{ liveFile: string } | { liveWorker?: string; missing: string[] }> {
+  const lists = liveWorkersByHost(backendApp(app));
+  const defaultHost = defaultLiveWorkerHost();
+  const homeIn = (entries: LiveWorkerEntry[] | undefined) => entries?.find((e) => e.home)?.id;
+  const first = await lists.find((l) => l.host === defaultHost)?.entries;
+  const own = homeIn(first);
+  if (own) return { liveWorker: own, missing: [] };
+  const known = (await liveFilesOf(app.id)).filter((g) => g.home && g.actor && !inTrash.has(g.actor));
+  const knownOn = (hosts: string[]) => known.find((g) => hosts.includes(hostOf(g.actor!)));
+  if (!first && knownOn([defaultHost])) return { liveFile: knownOn([defaultHost])!.id };
+  const all = await Promise.all(lists.map(async (l) => ({ host: l.host, home: homeIn(await l.entries), missing: !(await l.entries) })));
+  const missing = all.filter((l) => l.missing).map((l) => l.host);
+  // While the default host may have one this device doesn't know of, another host's counts only when it was opened here.
+  const other = all.find((l) => l.home && (first || known.some((g) => g.actor === l.home)))?.home;
+  if (other) return { liveWorker: other, missing };
+  const kept = knownOn(missing);
+  return kept ? { liveFile: kept.id } : { missing };
+}
+
 async function whereAppOpens(appId: string, make: boolean): Promise<string | undefined> {
   const app = await getApp(appId);
   if (!app) throw new Error("That app is gone.");
@@ -488,23 +514,15 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
     if (!make) return undefined;
   }
   const b = backendApp(app);
-  const { entries: liveWorkers, missing } = app.remote ? { entries: [], missing: [] } : await listLiveWorkers(b);
   if (app.home) {
-    const cls = firstClass(app);
-    const home = liveWorkers.some((e) => e.home);
-    if (!make && !home) return undefined;
-    // The home rule: the app's one home file. The default host's when it has one, else the one another host has; made
-    // on the default host only when no host has one yet.
-    const homes = liveWorkers.filter((e) => e.home);
-    const defaultHost = defaultLiveWorkerHost();
-    let liveWorker = (homes.find((e) => parseLiveWorkerId(e.id)?.host === defaultHost) ?? homes[0])?.id;
-    if (!liveWorker && missing.length) {
-      // It may be on a host that doesn't answer. A file there this device opened before is opened, and says what is wrong,
-      // rather than a second home file made elsewhere. With none known, the app opens on a new one, as on a first open.
-      const known = (await liveFilesOf(app.id)).find((g) => g.actor && missing.includes(parseLiveWorkerId(g.actor)?.host ?? ""));
-      if (known) return known.id;
-    }
+    const at: Awaited<ReturnType<typeof homeAt>> = app.remote ? { missing: [] } : await homeAt(app);
+    if ("liveFile" in at) return at.liveFile;
+    let liveWorker = at.liveWorker;
+    if (!make) return liveWorker && (await findLiveWorkerLiveFile(app.id, liveWorker))?.id;
     if (!liveWorker) {
+      // It may be on a host that didn't answer: never a second home file, nor another file in its place.
+      if (at.missing.length) throw filesUnread(at.missing);
+      const cls = firstClass(app);
       if (!cls) throw new Error(`${app.name} has no home file on any host yet.`);
       try {
         liveWorker = (await newLiveWorker(b, cls, { home: true })).id;
@@ -516,8 +534,11 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
         return local ? openHomeFile(local) : (await newLiveFile(app)).id;
       }
     }
-    return make ? liveFileForLiveWorker(app, liveWorker) : (await findLiveWorkerLiveFile(app.id, liveWorker))?.id;
+    const id = await liveFileForLiveWorker(app, liveWorker);
+    await rememberHome(app.bundleId, hostOf(liveWorker), liveWorker);
+    return id;
   }
+  const { entries: liveWorkers } = app.remote ? { entries: [] } : await listLiveWorkers(b);
   const own = homeFiles([app], await liveFilesOf(app.id), new Map([[app.id, liveWorkers]]), new Set([...(await hiddenLiveWorkers()), ...inTrash]));
   // Newest first: the one opened last here.
   if (own.length) return make ? openHomeFile(own[0]) : own[0].liveFile?.id;
