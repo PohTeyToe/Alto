@@ -796,6 +796,7 @@ function App() {
           done: () => run(() => alto.files.purge(entry.file.key), `Couldn't delete ${entry.name}.`),
         });
     },
+    forkApp: ({ key, name }) => void run(() => alto.files.openInApp(`fork:${key}`), `Couldn't fork ${name}.`),
     share: (f) => void alto.files.share(f.key).catch((e: unknown) => say(`Couldn't share ${f.title}. ${why(e)}`, true)),
     copyLink(listed) {
       // Its address now: the list may have changed under an open menu (a folder renamed).

@@ -50,7 +50,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appsOf, authorOf, awaited, changedAt, countIn, dropWord, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharingOf, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
+import { appFiles, appsOf, authorOf, awaited, changedAt, countIn, didDocument, dropWord, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharingOf, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
 import { sheetPicture } from "./sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
@@ -123,6 +123,8 @@ export interface Browse {
   /** Into a folder on its host, by the folder's id. */
   moveTo: (entry: Entry, folder: string) => void;
   remove: (entry: Entry) => void;
+  /** Makes an app the person's own, as another one: Alto asks first, and opens it. */
+  forkApp: (app: ListedApp) => void;
   share: (file: IndexedFile) => void;
   copyLink: (file: IndexedFile) => void;
   fork: (file: IndexedFile, into?: string) => void;
@@ -446,6 +448,7 @@ function EntryItems({ entry }: { entry: Entry }) {
         {!inApps(b) && <Item icon={DashboardSquare01Icon} onSelect={() => b.go({ at: "apps" }, entry.id)}>Show in Applications</Item>}
         <InfoItem select={entry.id} />
         <FavoriteItem entry={entry} />
+        {entry.app.forkable && <Item icon={GitForkIcon} onSelect={() => b.forkApp(entry.app)}>Fork…</Item>}
         <DropItem entry={entry} />
       </>
     );
@@ -901,7 +904,7 @@ function Heart({ entry }: { entry: Entry }) {
   );
 }
 
-/** The Info tab, about what is selected, else about the place: its picture, its name and who it is by, the file itself where its app shows it, both staying at the top, what there is to say scrolling under them, and what takes it away at the foot. */
+/** The Info tab, about what is selected, else about the place: its picture, its name and who it is by, the file itself where its app shows it, both staying at the top, what there is to say scrolling under them, and at the foot what forks an app and what takes a thing away. */
 export function Info() {
   const b = useBrowse();
   const { index } = b;
@@ -912,6 +915,7 @@ export function Info() {
   const shown = entry ?? (b.index && !b.query && b.place.at === "folder" ? entryOf(b.index, folderId(b.place.host, b.place.folder)) : undefined);
   const by = index && shown && authorOf(index, shown);
   const drop = entry && dropWord(entry);
+  const fork = entry?.kind === "app" && entry.app.forkable ? entry.app : undefined;
   return (
     <div className="info">
       {index && (
@@ -934,12 +938,20 @@ export function Info() {
       <ScrollFade className="info-about">
         <About entry={entry} place={shown} />
       </ScrollFade>
-      {drop && (
+      {(fork || drop) && (
         <footer className="info-foot">
-          <button type="button" className="solid-btn is-danger" onClick={() => b.remove(entry)}>
-            <Icon name={dropIcon(drop)} />
-            {drop}
-          </button>
+          {fork && (
+            <button type="button" className="muted-btn" onClick={() => b.forkApp(fork)}>
+              <Icon name={GitForkIcon} />
+              Fork
+            </button>
+          )}
+          {drop && (
+            <button type="button" className="solid-btn is-danger" onClick={() => b.remove(entry!)}>
+              <Icon name={dropIcon(drop)} />
+              {drop}
+            </button>
+          )}
         </footer>
       )}
     </div>
@@ -1025,14 +1037,62 @@ function FolderPick({ entry, host, folder, unsaved }: { entry: Entry; host: stri
 }
 const TargetIcon = ({ folder }: { folder?: IndexedFolder }) => (folder ? <Picture src={folderPicture({ color: folder.color })} size={16} /> : null);
 
-/** How many tools show before Show all. */
-const FEW_TOOLS = 5;
+/** How many of a long list show before Show all. */
+const FEW = 5;
+/** A list's first few, and a button for the rest. `rows` draws some of them. */
+function Few<T>({ of, rows }: { of: T[]; rows: (some: T[]) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  // One more row is no longer than the button to show it.
+  if (of.length <= FEW + 1) return rows(of);
+  return (
+    <>
+      {rows(of.slice(0, FEW))}
+      <Fold open={all}>{rows(of.slice(FEW))}</Fold>
+      <button type="button" className="outline-btn about-all" aria-expanded={all} onClick={() => setAll(!all)}>
+        {all ? "Show fewer" : `Show all ${of.length}`}
+      </button>
+    </>
+  );
+}
+
+/** The files of an app, each a press away from open. */
+function AppFiles({ app }: { app: ListedApp }) {
+  const b = useBrowse();
+  const files = appFiles(b.index!, app);
+  return (
+    <section>
+      <h4>Files</h4>
+      {files.length ? (
+        <Few
+          of={files}
+          rows={(some) => (
+            <ul>
+              {some.map((file) => (
+                <li key={file.id}>
+                  <button type="button" className="about-file" onClick={() => b.open(file)}>
+                    <Glyph entry={file} size={24} />
+                    <span>
+                      <Name entry={file} />
+                    </span>
+                    <small>{sentence(openedOf(file))}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        />
+      ) : (
+        <p>No files yet</p>
+      )}
+    </section>
+  );
+}
+
 /** What agents can do with a file, through its app. An app that gives them nothing to do has no such part. */
 function Tools({ app }: { app: ListedApp }) {
   const b = useBrowse();
   const can = saysTools(b.index!);
   const [tools, setTools] = useState(() => toolsKnown(app));
-  const [all, setAll] = useState(false);
   useEffect(() => {
     if (!can || tools) return;
     let gone = false;
@@ -1054,8 +1114,6 @@ function Tools({ app }: { app: ListedApp }) {
       ))}
     </dl>
   );
-  // One more row is no longer than the button to show it.
-  const few = tools && tools.length > FEW_TOOLS + 1 ? FEW_TOOLS : undefined;
   return (
     <section aria-label="Tools">
       <h4>Tools</h4>
@@ -1070,17 +1128,24 @@ function Tools({ app }: { app: ListedApp }) {
           </div>
         }
       >
-        {tools && rows(tools.slice(0, few))}
-        {few && (
-          <>
-            <Fold open={all}>{rows(tools!.slice(few))}</Fold>
-            <button type="button" className="outline-btn about-all" aria-expanded={all} onClick={() => setAll(!all)}>
-              {all ? "Show fewer" : `Show all ${tools!.length}`}
-            </button>
-          </>
-        )}
+        {tools && <Few of={tools} rows={rows} />}
       </SkeletonReveal>
     </section>
+  );
+}
+
+/** An app's DID, and the document its publisher keeps at it. A plain link: alto.openExternal refuses Alto's own pages, where most of them are. */
+function AppId({ did }: { did: string }) {
+  const url = didDocument(did);
+  return (
+    <Fact name="App ID" note={did}>
+      {url && (
+        <a className="outline-btn" href={url} target="_blank" rel="noopener noreferrer">
+          {did.startsWith("did:web:") ? "did.json" : "Document"}
+          <Icon name={ArrowUpRight01Icon} size={14} />
+        </a>
+      )}
+    </Fact>
   );
 }
 
@@ -1187,12 +1252,13 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
           {main}
           {type}
           {version && <Fact name="Version">{version}</Fact>}
-          <Fact name="Files">{filesOf(index, entry.app)}</Fact>
           <Fact name="Added">
             <When at={added} />
           </Fact>
           {home(entry.app)}
+          <AppId did={entry.app.did} />
         </Facts>
+        <AppFiles key={`files:${entry.id}`} app={entry.app} />
         <Tools key={entry.id} app={entry.app} />
       </>
     );

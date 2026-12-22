@@ -1,4 +1,4 @@
-import { getApp, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { getApp, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "./apps";
 import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, uploadedBuild, warmBackend } from "./backend";
@@ -24,7 +24,7 @@ import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { addLocation, allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, FAVORITE, favorite, filesChange, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
+import { addLocation, allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, FAVORITE, favorite, filesChange, FORK, forkListed, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { say } from "./say";
 import { askOwner } from "./owner-prompts";
@@ -94,6 +94,13 @@ export const OPEN_QUICK = "alto:quick-open";
 export const openQuickOpen = () => void window.dispatchEvent(new Event(OPEN_QUICK));
 /** Asks the shell for its New app dialog, the header's Create (Layout listens). */
 export const OPEN_NEW_APP = "alto:open-new-app";
+/** Asks the shell to fork an app, by its one fork flow: detail is a ForkAsk (Layout listens). */
+export const OPEN_FORK = "alto:open-fork";
+export interface ForkAsk {
+  app: AppSummary;
+  /** How it went: the flow's own answer, false when the person said no. */
+  answer: (forked: Promise<boolean>) => void;
+}
 /** Asks the shell to show a file's Share sheet: detail { appId, LiveWorker } (Layout listens). */
 export const OPEN_SHARE = "alto:open-share";
 /**
@@ -437,6 +444,10 @@ async function cloudRequest(
       }
       if (typeof msg.key === "string" && msg.key.startsWith(REMOVE)) {
         await removeListed(msg.key.slice(REMOVE.length), (question) => askGone(question, askerOf(current)));
+        return {};
+      }
+      if (typeof msg.key === "string" && msg.key.startsWith(FORK)) {
+        await forkListed(msg.key.slice(FORK.length), (forked) => new Promise((answer) => window.dispatchEvent(new CustomEvent<ForkAsk>(OPEN_FORK, { detail: { app: forked, answer } }))));
         return {};
       }
       if (typeof msg.key === "string" && msg.key.startsWith(TOOLS)) return { ...(await toolsOf(msg.key.slice(TOOLS.length))) };

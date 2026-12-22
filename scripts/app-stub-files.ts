@@ -29,7 +29,7 @@ const onHome = { onHome: true };
 const leave = { drop: "leave" };
 const remove = { drop: "remove" };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
-const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", description, version, added: now - days * DAY, ...remove, ...(name === "Slides" ? {} : onHome) });
+const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", description, version, added: now - days * DAY, ...remove, forkable: true as const, ...(name === "Slides" ? {} : onHome) });
 
 const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; favorites: string[]; you?: { name: string }; account: { name: string } | null } = {
   store: true,
@@ -106,6 +106,11 @@ alto.files.openInApp = async (key) => {
   }
   if (key.startsWith("remove:")) {
     index.apps = index.apps.filter((a) => a.key !== key.slice("remove:".length));
+    return;
+  }
+  if (key.startsWith("fork:")) {
+    const of = index.apps.find((a) => a.key === key.slice("fork:".length))!;
+    index.apps.push({ ...of, key: `${of.key}-fork-${++made}`, did: `did:key:zStubFork${made}`, name: `${of.name} fork`, by: "Made on this device", added: Date.now() });
     return;
   }
   if (key.startsWith("off-home:")) {

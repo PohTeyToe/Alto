@@ -28,6 +28,8 @@ export interface ListedApp {
   onHome?: true;
   /** It can be removed from here. Not from an older shell. */
   drop?: "remove";
+  /** It can be forked from here. Not from an older shell. */
+  forkable?: true;
 }
 /** The apps here. Undefined from an older shell, which says neither them nor what is on Home. */
 export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).apps;
@@ -126,6 +128,8 @@ const appEntry = (app: ListedApp): Entry => ({ id: app.key, kind: "app", name: a
 const appEntries = (index: FileIndex) => (appsOf(index) ?? []).map(appEntry);
 /** How many files an app has. */
 export const filesOf = (index: FileIndex, app: ListedApp) => index.files.filter((f) => f.app.did === app.did).length;
+/** The files of an app, wherever each is, the last opened first. */
+export const appFiles = (index: FileIndex, app: ListedApp) => inOrder(index, index.files.filter((f) => f.app.did === app.did).map(fileEntry), { by: "date", back: false });
 
 /** What a folder holds. */
 const folderEntries = (index: FileIndex, host: string, folder: string): Entry[] => [
@@ -401,6 +405,14 @@ export function authorOf(index: FileIndex, entry: Entry): string | undefined {
   // On any other host they may go by another name.
   const host = entry.kind === "folder" ? entry.folder.host : entry.file.host;
   return `by ${((host === "cloud" || host === "device") && accountIn(index)?.name) || "you"}`;
+}
+
+/** The address of an app's DID document, where its publisher lists the keys that may sign it (the shell's swbn/identity.ts reads the same one). A did:key has none: it is its key. */
+export function didDocument(did: string): string | undefined {
+  if (did.startsWith("did:plc:")) return `https://plc.directory/${did}`;
+  if (!did.startsWith("did:web:")) return;
+  const [host, ...path] = did.slice("did:web:".length).split(":");
+  return `https://${[host, ...(path.length ? path : [".well-known"]), "did.json"].join("/")}`;
 }
 
 /** How many things a folder holds. */

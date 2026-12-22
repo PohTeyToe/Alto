@@ -10,7 +10,7 @@
 import { addHomePin, changeFavorites, getApp, getFavorites, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, type AppSummary } from "./apps";
 import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
-import { forkFile } from "./fork";
+import { forkFile, forkRefusal } from "./fork";
 import { builtListing } from "./hosted";
 import { callByDid } from "./backend";
 import { CloudError, driveChange, dropCloudTreeCache, filesUnread, loadAccount } from "./cloud";
@@ -58,6 +58,8 @@ interface ListedApp {
   onHome?: true;
   /** What takes it away: `REMOVE`. A file says so too where that isn't Delete: "leave" is `LEAVE`, "remove" its delete from this device alone. */
   drop: "remove";
+  /** It can be forked (`FORK`). */
+  forkable?: true;
 }
 
 /**
@@ -110,6 +112,7 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
         added: a.addedAt,
         ...(appOn(a) ? onHome : {}),
         drop: "remove" as const,
+        ...(forkRefusal(a) ? {} : { forkable: true as const }),
       })),
   };
 }
@@ -152,6 +155,15 @@ export async function removeListed(key: string, ask: Ask): Promise<void> {
   const { local, ...question } = await removeAppConfirm(app);
   if (!(await ask(question))) throw new CloudError("cancelled", "Nothing was removed.");
   void removeApps([{ id: app.id, local, install: app.install }]);
+}
+
+/** What Browse's Fork opens, before the app's key. `forkable` on an app in alto.files.all() says it can be. */
+export const FORK = "fork:";
+/** Forks an app by the shell's one fork flow (`flow`: false when the person says no), which asks first and opens the fork. */
+export async function forkListed(key: string, flow: (app: AppSummary) => Promise<boolean>): Promise<void> {
+  const app = key.startsWith(APP) ? (await listApps()).find((a) => a.id === key.slice(APP.length)) : undefined;
+  if (!app) throw new CloudError("no-app", "That app is gone.");
+  if (!(await flow(app))) throw new CloudError("cancelled", "Nothing was forked.");
 }
 
 /** What Browse's Info panel opens for an app's tools, before the app's key. `tools` in alto.files.all() says this shell has it. */

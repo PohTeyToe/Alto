@@ -574,6 +574,7 @@
 /* What takes it away. */
 .info-foot {
   display: flex;
+  gap: 8px;
   flex: none;
   padding: 12px 16px;
   box-shadow: inset 0 1px var(--line);
@@ -751,6 +752,34 @@ button.about-goes:is(:hover, :focus-visible) > span:last-child {
 }
 .about li > small {
   flex: none;
+}
+/* One of an app's files: the row is the button. */
+.about-file {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  text-align: start;
+}
+.about-file > .glyph {
+  flex: none;
+}
+.about-file > span:not(.glyph) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.about-file > small {
+  flex: none;
+}
+.about-file:is(:hover, :focus-visible) > span:not(.glyph) {
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 3px;
 }
 
 /* The path, under the pane: each folder on the way here, and how many things this one holds. */
