@@ -2,10 +2,11 @@
 
 import { sha256 } from "./src/lib/swbn/digest";
 import { STARTUP } from "./startup";
+import { ENTRY_RETRY } from "./entry-retry";
 import { REMOTE_BROKER_PATH } from "./src/lib/broker-path";
 
-// Allow only the exact inline script the build put in index.html.
-const startupHash = btoa(String.fromCharCode(...await sha256(new TextEncoder().encode(STARTUP))));
+// Allow only the exact inline scripts the build put in index.html and explore/index.html.
+const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(async (script) => `'sha256-${btoa(String.fromCharCode(...await sha256(new TextEncoder().encode(script))))}'`))).join(" ");
 
 /**
  * `apps`: the app origins frames may load from. `issuer`: the accounts issuer
@@ -35,7 +36,7 @@ export function csp(apps: string, issuer?: string, broker?: string): string {
   }
   return [
     "default-src 'self'",
-    `script-src 'self' 'sha256-${startupHash}'`,
+    `script-src 'self' ${inline}`,
     "style-src 'self' 'unsafe-inline'",
     // https: for account avatars (Google, GitHub, …); connect-src allows as much.
     "img-src 'self' data: blob: https:",

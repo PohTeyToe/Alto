@@ -13,7 +13,8 @@ import { watchSlowSpots } from "../../../sandbox/src/slow-spots";
 import { watchPageReports } from "../../../sandbox/src/page-reports";
 import { watchCommits } from "./react-commits";
 import { withKeepalive } from "./keepalive";
-import { isStaleChunk, watchStaleChunks } from "./stale-chunks";
+import { isStaleChunk } from "./chunk-retry";
+import { watchStaleChunks } from "./stale-chunks";
 
 const hostOf = (id: string) => liveWorkerHosts().find((h) => h.id === id);
 

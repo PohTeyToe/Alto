@@ -33,7 +33,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readJsonc } from "./jsonc.mjs";
-import { promote } from "./promote.mjs";
+import { promote, uploadedVersion } from "./promote.mjs";
 
 const [step, dirArg] = process.argv.slice(2);
 if (!["build", "sign", "deploy"].includes(step) || !dirArg) {
@@ -236,6 +236,8 @@ async function promoteAll(uploaded, previous) {
   if (!p.ok) finish({ parts: { ...all, ...p.parts }, errors: p.errors }, 1);
   // Its own deadline: the step's, less 30 s for the rollback, so it always ends with its summary before the step does.
   env.ALTO_VERIFY_DEADLINE = String(DEADLINE - 30_000);
+  // Which version is this deploy's, for the check to tell a missing file from a machine still on the version before.
+  env.ALTO_VERSION_ID = uploadedVersion(join(versions, "alto.version.json"));
   const v = await parts([["verify", "node", ["scripts/verify-live.mjs"]]]);
   const done = { ...all, ...p.parts, ...v.parts };
   if (v.ok) finish({ parts: done });

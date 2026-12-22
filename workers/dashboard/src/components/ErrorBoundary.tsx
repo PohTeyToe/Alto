@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from "react";
-import { handleStaleChunk } from "../lib/stale-chunks";
+import { isStaleChunk } from "../lib/chunk-retry";
 
 /**
  * Keeps one part of the shell's failure to itself: a render that throws shows `fallback` instead of taking the whole
@@ -25,8 +25,8 @@ export class ErrorBoundary extends Component<
   }
 
   componentDidCatch(error: unknown) {
-    // A lazy part whose chunk failed to load: lib/stale-chunks.ts reloads, offers a reload, or files it.
-    if (handleStaleChunk(error)) return;
+    // A lazy part whose chunk failed to load: lib/stale-chunks.ts has it, and reloads or offers a reload.
+    if (isStaleChunk(error)) return;
     reportError(error);
   }
 

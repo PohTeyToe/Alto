@@ -54,6 +54,8 @@ import { DISCORD_GATE } from "../cloud/discord";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  /** Which uploaded version of the Worker this is. */
+  VERSION?: { id: string };
   CLOUD?: DbatCloud & DiscordCloud & {
     fetch(request: Request): Promise<Response>;
     /** The record of sign-in renewals (workers/cloud/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
@@ -1156,6 +1158,9 @@ export default {
   fetch: (request: Request, env: Env, ctx: Ctx): Promise<Response> => leaving(request, () => answer(request, env, ctx)),
 };
 
+/** A built file named by its contents' hash: the shell's, or the landing page's. */
+const isHashed = (pathname: string) => pathname.startsWith("/assets/") || pathname.startsWith("/explore/assets/");
+
 async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const requestUrl = new URL(request.url);
   // www.alto-os.com is the apex's: a GET or HEAD gets 301, anything else 308, which keeps its method and body.
@@ -1301,9 +1306,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
       res = new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     }
     // A chunk this deploy doesn't have, which the assets' page fallback answers with the page's HTML: a 404, never
-    // kept, so no browser stores the page as the chunk (src/lib/stale-chunks.ts).
-    if (pathname.startsWith("/assets/") && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
-      res = new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+    // kept, so no browser stores the page as the chunk. It says which version answered: the deploy's check
+    // (scripts/verify-live.mjs) tells a file missing from its version from a machine still running another.
+    if (isHashed(pathname) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+      res = new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(env.VERSION && { "Alto-Version": env.VERSION.id }) } });
     }
     if (pathname.startsWith("/static/")) res = await ranged(request, res);
   }
@@ -1343,7 +1349,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // upload is the release.
     h.set("Cache-Control", "no-cache");
     h.set("Access-Control-Allow-Origin", "*");
-  } else if (pathname.startsWith("/assets/") && res.ok) {
+  } else if (isHashed(pathname) && res.ok) {
     h.set("Cache-Control", "public, max-age=31536000, immutable");
   }
   // A publisher's CLI (any script under /apps/) is a file to download and run on Node, never one this origin runs: its

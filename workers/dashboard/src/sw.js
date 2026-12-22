@@ -62,6 +62,13 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await cache.addAll(PRECACHE.map(offlineRequest));
+    // Right after a deploy the page can still be the version before's, whose files aren't in this cache: not installed,
+    // and the next update check tries again.
+    const page = await (await cache.match(INDEX, { ignoreVary: true })).text();
+    if (PRECACHE.some((path) => path.startsWith("/assets/") && !page.includes(path))) {
+      await caches.delete(CACHE);
+      throw new Error("The page is another version's");
+    }
     if (self.registration.active) await fill(cache);
   })());
 });

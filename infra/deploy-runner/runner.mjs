@@ -29,12 +29,13 @@
 //   github_app_id, github_app_key  the assistant-ui-harvest GitHub App, which posts each deploy's check
 //
 // Each run is a line of logs/runs.jsonl (its phases' times) and a line of logs/runner.log; its whole output is
-// logs/runs/<sha>.log. A failed deploy's line says "deploy failed", which nomOS's error sources read from the Mac.
+// logs/runs/<sha>.log, and a commit's later runs <sha>-2.log and on, so a failed run's stays. A failed
+// deploy's line says "deploy failed", which nomOS's error sources read from the Mac.
 // GET / is the runner's state and last runs; POST /kick deploys main now (even when deployed already, with the pre-push hook's header); GET /main is
 // main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
-import { chmodSync, chownSync, closeSync, constants, existsSync, fstatSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { chmodSync, chownSync, closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 
@@ -97,8 +98,8 @@ let state = readState();
 // O_NONBLOCK, then only a regular file is written: a FIFO or a device planted there would hold root's open or write.
 const { O_APPEND, O_CREAT, O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY, O_WRONLY } = constants;
 let logsFd;
-/** Appends `text` to the log at `rel` under LOGS ("runner.log", "runs/<sha>.log"); `fresh` empties it first. */
-function writeLog(rel, text, fresh = false) {
+/** Appends `text` to the log at `rel` under LOGS ("runner.log", "runs/<sha>.log"). */
+function writeLog(rel, text) {
   logsFd ??= openSync(LOGS, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
   const at = rel.lastIndexOf("/");
   const folder = at < 0 ? undefined : openSync(`/proc/self/fd/${logsFd}/${rel.slice(0, at)}`, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
@@ -106,7 +107,6 @@ function writeLog(rel, text, fresh = false) {
     const fd = openSync(`/proc/self/fd/${folder ?? logsFd}/${rel.slice(at + 1)}`, O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_APPEND, 0o644);
     try {
       if (!fstatSync(fd).isFile()) throw Object.assign(new Error(`logs/${rel} isn't a file`), { code: "ENOTFILE" });
-      if (fresh) ftruncateSync(fd, 0);
       writeSync(fd, text);
     } finally {
       closeSync(fd);
@@ -407,14 +407,15 @@ async function deploy(reasons) {
   }
   // A commit that failed is tried again only when asked (its push, or POST /kick), not on every poll or reconnect.
   if (sha === state.failed && !reasons.some((r) => r.after === sha || r.force || r.prepush === sha)) return;
-  const out = `runs/${sha}.log`;
+  let out = `runs/${sha}.log`;
+  for (let n = 2; existsSync(join(LOGS, out)); n++) out = `runs/${sha}-${n}.log`;
   try {
-    writeLog(out, `${new Date().toISOString()} deploying ${sha} for ${JSON.stringify(reasons)}\n`, true);
+    writeLog(out, `${new Date().toISOString()} deploying ${sha} for ${JSON.stringify(reasons)}\n`);
   } catch (e) {
     log(`logs/${out} not written: ${e.code ?? e.message}`);
   }
   current = { sha, startedAt: new Date(t0).toISOString(), phase: "fetch", ...(prepush && { prepush: true }) };
-  const record = { sha, startedAt: new Date(t0).toISOString(), reasons, times, parts: {}, ...(prepush && { prepush: true }) };
+  const record = { sha, log: out, startedAt: new Date(t0).toISOString(), reasons, times, parts: {}, ...(prepush && { prepush: true }) };
   try {
     // Each user's own checkout of the commit: init (once), fetch, check out, clean (node_modules stay).
     const checkout = async (as) => {
@@ -534,7 +535,7 @@ async function deploy(reasons) {
     Object.assign(record, { ok: false, total: Date.now() - t0, error: e instanceof Error ? e.message : String(e) });
     state = { ...state, failed: sha };
     saveState(state);
-    log(`deploy failed: ${sha.slice(0, 8)} at ${current?.phase}: ${record.error} (logs/runs/${sha}.log)`);
+    log(`deploy failed: ${sha.slice(0, 8)} at ${current?.phase}: ${record.error} (logs/${out})`);
   } finally {
     await stopBuilder().catch((e) => log(`after ${sha?.slice(0, 8)}: ${e.message}`));
     confirmed?.stop();
@@ -614,7 +615,7 @@ async function report(record, reasons) {
     const end = Date.parse(record.liveAt);
     await post(record.sha, "success", `Live in ${secs(end - at(record.sha))}`, `${short} is live on ${LIVE_URL}.\n\n${phases}`, end);
   } else if (record.superseded) await post(record.sha, "success", "Skipped: nothing to deploy", `A newer commit (${String(record.superseded).slice(0, 8)}) deploys in its place.`);
-  else if (record.error) await post(record.sha, "failure", `Failed at ${Object.keys(record.times).at(-1) ?? "start"}`, `${record.error}\n\nThe runner's log: ~/.alto-deploy-runner/logs/runner/runs/${record.sha}.log on the Mac mini.\n\n${phases}`);
+  else if (record.error) await post(record.sha, "failure", `Failed at ${Object.keys(record.times).at(-1) ?? "start"}`, `${record.error}\n\nThe runner's log: ~/.alto-deploy-runner/logs/runner/${record.log} on the Mac mini.\n\n${phases}`);
   // A push deployed already (its pre-push did, say) has its check.
   const others = new Set(reasons.map((r) => r.after).filter((x) => x && x !== record.sha && x !== state.deployed && !recent.some((r) => r.sha === x && r.ok)));
   const instead = record.ok ? `${short}, newer, deployed in its place.` : `${short}, newer, took its place: its Deploy check has the result.`;

@@ -91,7 +91,7 @@ if (navigator.serviceWorker?.controller) addEventListener("load", async () => {
     return fresh.ok;
   }
   const repaired = await repair().catch(() => false);
-  if (window.altoStarted) return;
+  if (window.altoStarted || window.altoRetrying) return;
   if (repaired) location.reload();
   else document.getElementById("root").textContent = "Couldn't start Alto. Reconnect and reload.";
 }, { once: true });

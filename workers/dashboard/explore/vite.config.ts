@@ -6,12 +6,14 @@ import react from "@vitejs/plugin-react";
 import { join } from "node:path";
 import { storeApps } from "./store-apps.ts";
 import { docs } from "./guides.ts";
+import { ENTRY_RETRY } from "../entry-retry.ts";
 
 const root = join(import.meta.dirname, "..");
 
 export default defineConfig({
   root,
   publicDir: false,
+  define: { "import.meta.env.ALTO_ENTRY_RETRY": JSON.stringify(ENTRY_RETRY) },
   plugins: [react(), storeApps(), docs()],
   build: {
     outDir: "dist",

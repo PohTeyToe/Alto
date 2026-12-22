@@ -28,6 +28,8 @@
   // workers/cloud/discord.ts, which needs the cloud's DISCORD_CLIENT_SECRET and DISCORD_BOT_TOKEN). It locks out everyone
   // signed in who isn't in the server: Simon's to turn on, and off after the beta.
   "vars": { "AUI_ENV": "production", "ALTO_MEMBERS_ONLY": "1", "ALTO_DISCORD_GATE": "0", "ALTO_MOVED_TO": "https://alto-os.com", "ALTO_APPS_MOVED": "1" },
+  // Which version answers: a 404 for a built file says so (worker.ts).
+  "version_metadata": { "binding": "VERSION" },
   // CLOUD_APP: /api/cloud/app/*, what apps send through their backend handle.
   "services": [
     { "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" },

@@ -1,0 +1,38 @@
+// A lazy import whose file isn't there is made again, with growing pauses, for 7.5 s: for some seconds after a deploy
+// (or a rollback) some of Cloudflare's machines still run the version without it. One that fails to the end is handed
+// to stale-chunks.ts, which reloads or says so, whatever the caller then does with the error. The build puts this
+// around every lazy import (scripts/chunk-retry.ts), so it imports nothing.
+
+const PAUSES = [500, 1000, 2000, 4000];
+
+/**
+ * A failed dynamic import or module preload, in Chromium's, WebKit's or Firefox's words, or Vite's; or WebKit's for a
+ * chunk answered with a page (a deploy from before the dashboard Worker answered 404).
+ */
+export function isStaleChunk(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|'text\/html' is not a valid JavaScript MIME type/i.test(
+    message,
+  );
+}
+
+let failed: (error: unknown) => void = () => {};
+/** Who hears of a lazy import that failed every try (stale-chunks.ts). */
+export function onChunkFailed(listener: (error: unknown) => void) {
+  failed = listener;
+}
+
+export async function retried<T>(load: () => Promise<T>): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await load();
+    } catch (error) {
+      if (!isStaleChunk(error)) throw error;
+      if (tries === PAUSES.length) {
+        failed(error);
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, PAUSES[tries]));
+    }
+  }
+}

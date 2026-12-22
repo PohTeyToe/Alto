@@ -9,6 +9,8 @@ import { reactRuntime, reactTemplate } from "../../scripts/react-runtime.ts";
 import { altoRelay } from "../../scripts/relay.ts";
 import { devBackend, devBackendProxy } from "../../scripts/dev-backend.ts";
 import { STARTUP } from "./startup.ts";
+import { ENTRY_RETRY } from "./entry-retry.ts";
+import { chunkRetry } from "../../scripts/chunk-retry.ts";
 import { clientMetadata } from "./client-metadata.ts";
 import { BUNDLES_ORIGIN } from "./src/lib/bundle-url.ts";
 import { storeApps } from "./explore/store-apps.ts";
@@ -54,9 +56,11 @@ export default defineConfig({
   define: {
     "import.meta.env.ALTO_BUNDLES_ORIGIN": JSON.stringify(BUNDLES_ORIGIN),
     "import.meta.env.ALTO_STARTUP": JSON.stringify(STARTUP),
+    "import.meta.env.ALTO_ENTRY_RETRY": JSON.stringify(ENTRY_RETRY),
   },
   plugins: [
     noTrajectoryConverter,
+    chunkRetry(),
     keepComponentNames,
     react(),
     // Tailwind's utilities for the shell (src/tailwind.css).

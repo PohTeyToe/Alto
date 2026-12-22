@@ -54,5 +54,5 @@ pre-push path needs the pushing clone's `.git` mounted at `/host/alto.git`; with
   `~/.alto-deploy-runner/logs/runner` by the `alto-deploy-logs` container (`mirror-logs.mjs`). The watchdog's are
   `~/.alto-deploy-runner/logs/watch.log`.
 - Each run: `~/.alto-deploy-runner/logs/runner/runs.jsonl` (phase times, push to live), `runner.log` (a line each; a failure
-  says `deploy failed`), `runs/<sha>.log` (all its output).
+  says `deploy failed`), `runs/<sha>.log` (all its output; a commit's second run is `<sha>-2.log`, and so on).
 - Restart: `docker restart alto-deploy-runner`. After changing the runner or a secret: `sh infra/deploy-runner/install.sh`.

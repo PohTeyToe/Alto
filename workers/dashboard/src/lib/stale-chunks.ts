@@ -1,24 +1,14 @@
-// A page loaded before a deploy can ask for a lazy chunk by a hash the new deploy no longer has. The deploy keeps old
-// chunks for a day (scripts/deploy-dashboard.mjs), so this is rare. When a chunk fails to load, the shell asks for it
-// once more: gone (404) means a newer Alto is live, and the page reloads onto it, the URL holding the person's place.
-// An error that names no chunk (WebKit's) asks the page instead: another build there means the same. Then the page
-// reloads; or, while an app is open (its unsaved work is the app's, not the shell's), a notice
-// offers the reload. A chunk that answers is a real error, filed as one; a request that fails is the network, and
-// nothing is filed or reloaded. A reload done in the last 10 minutes refuses another, so it can't loop.
+// A lazy chunk that failed every try (chunk-retry.ts). A page loaded before a deploy can ask for one by a hash the new
+// deploy no longer has; the deploy keeps old chunks for a day (scripts/deploy-dashboard.mjs), so this is rare. The shell
+// asks for it once more: gone (404) means another Alto is live, and the page reloads onto it, the URL holding the
+// person's place; or, while an app is open (its unsaved work is the app's, not the shell's), a notice offers the reload.
+// An error that names no chunk (WebKit's) asks the page instead: another build there means the same. A chunk that
+// answers now is filed, and one the network didn't bring isn't; both show a notice, so nothing that was clicked fails
+// without a word. A reload done in the last 10 minutes refuses another, so it can't loop.
+import { isStaleChunk, onChunkFailed } from "./chunk-retry";
 
 const KEY = "alto:stale-chunk-reload";
 const WINDOW_MS = 10 * 60_000;
-
-/**
- * A failed dynamic import or module preload, in Chromium's, WebKit's or Firefox's words, or Vite's; or WebKit's for a
- * chunk answered with a page (a deploy from before the dashboard Worker answered 404).
- */
-export function isStaleChunk(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
-  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|'text\/html' is not a valid JavaScript MIME type/i.test(
-    message,
-  );
-}
 
 let report: (message: string) => void = () => {};
 let noticed = false;
@@ -47,10 +37,10 @@ export function reloadOrNotice(): boolean {
 }
 
 /**
- * "Alto updated." with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when
+ * `words` with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when
  * stylesheet didn't load (shell-styles.ts). It looks like the shell's other notices.
  */
-function showNotice() {
+function showNotice(words = "Alto updated. Reload to get the new version.") {
   if (noticed) return;
   noticed = true;
   const box = document.createElement("div");
@@ -61,7 +51,7 @@ function showNotice() {
     "font:13px -apple-system, system-ui, sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.12)";
   box.setAttribute("role", "status");
   const text = document.createElement("span");
-  text.textContent = "Alto updated. Reload to get the new version.";
+  text.textContent = words;
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Reload";
@@ -98,24 +88,19 @@ async function chunkGone(error: unknown): Promise<boolean | undefined> {
   }
 }
 
-/**
- * Takes a chunk that failed to load: true when `error` is one (the caller then neither shows nor files it as its own);
- * what follows is decided once the chunk is asked for again.
- */
-export function handleStaleChunk(error: unknown): boolean {
-  if (!isStaleChunk(error)) return false;
-  void chunkGone(error).then((gone) => {
-    if (gone === undefined) return;
-    if (!gone) return report(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
-    reloadOrNotice();
-  });
-  return true;
+async function chunkFailed(error: unknown) {
+  const gone = await chunkGone(error);
+  if (gone) return void reloadOrNotice();
+  if (gone === false) report(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+  showNotice("Part of Alto didn't load. Reload to try again.");
 }
 
-/** A dynamic import's rejection that nothing caught; `fileError` files a chunk that is there but failed anyway. */
+/** Hears of each lazy import that failed every try; `fileError` files a chunk that is there but failed anyway. */
 export function watchStaleChunks(fileError: (message: string) => void): void {
   report = fileError;
+  onChunkFailed((error) => void chunkFailed(error));
+  // Its rejection, when nothing caught it: said already.
   window.addEventListener("unhandledrejection", (e) => {
-    if (handleStaleChunk(e.reason)) e.preventDefault();
+    if (isStaleChunk(e.reason)) e.preventDefault();
   });
 }
