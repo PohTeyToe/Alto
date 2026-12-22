@@ -3,7 +3,7 @@
 // live. The publisher's signature over the upload (partsProof) is its only credential (workers/dashboard/worker.ts storeUpload); the dashboard then
 // serves it at the app's feed and file paths (workers/dashboard/store-uploads.ts), so installed copies update.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,13 +33,13 @@ export async function newestBuild(did) {
  * The apps in `repo` whose manifest names their new DID while the host hasn't committed their move there: an app whose
  * DID document here is still its old DID's (workers/dashboard/app-moves.ts). A build of the new DID made before the commit
  * keeps its data apart from the app's for good, so none is released and no such manifest is pushed until then
- * (committed-apps.mjs; throws when the host can't say). `only`: one app's folder.
+ * (committed-apps.mjs; throws when the host can't say). `apps`: the folders to look at; the host is asked only when one
+ * of them has a new DID to be sure of.
  */
-export async function namedTooEarly(repo, only) {
+export async function namedTooEarly(repo, apps) {
   const read = (path) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined);
-  const early = readdirSync(join(repo, "apps")).filter(
+  const early = apps.filter(
     (app) =>
-      (!only || app === only) &&
       read(join(repo, "apps", app, "manifest.json"))?.alto?.did === newDid(app) &&
       read(join(repo, "workers/dashboard/public/apps", app, "did.json"))?.id === oldDid(app),
   );

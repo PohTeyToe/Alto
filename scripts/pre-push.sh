@@ -124,12 +124,18 @@ while read -r _ local_sha remote_ref remote_sha; do
     const bad = ids.filter((id) => !parseDid(id));
     if (bad.length) { console.error(`pre-push: these listed apps no longer parse as DIDs (identity.ts parseDid), so they would stop opening: ${bad.join(", ")}`); process.exit(1); }
   ' || status=1
-  # No manifest names an app's new DID before the host committed its move there (scripts/app-store.mjs namedTooEarly).
+  # No manifest this push gives another DID names one its app's move isn't committed to (scripts/app-store.mjs
+  # namedTooEarly). The host is asked about those alone, so a push that changes none goes through while it is down.
   node --input-type=module -e '
+    import { execFileSync } from "node:child_process";
     import { namedTooEarly } from "./scripts/app-store.mjs";
-    const early = await namedTooEarly(process.cwd());
+    const [from, to] = process.argv.slice(1);
+    const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const did = (sha, file) => { try { return JSON.parse(git("show", `${sha}:${file}`)).alto?.did; } catch { return undefined; } };
+    const changed = git("diff", "--name-only", "--diff-filter=d", from, to, "--", "apps/*/manifest.json").split("\n").filter((file) => file && did(from, file) !== did(to, file));
+    const early = await namedTooEarly(process.cwd(), changed.map((file) => file.split("/")[1]));
     if (early.length) { console.error(`pre-push: the host has not committed these apps\u0027 moves, and their manifests name the new DID already: ${early.join(", ")}. Land it once scripts/committed-apps.mjs has them.`); process.exit(1); }
-  ' || status=1
+  ' "$remote_sha" "$local_sha" || status=1
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
   raw=$(grep -rnE 'keptDid\((app\)|[^)]*(\.did\b|\b(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest)\b))' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:')
   if [ -n "$raw" ]; then

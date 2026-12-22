@@ -93,7 +93,7 @@ function buildAs(version, build) {
 }
 
 // The manifest's DID is one the host has yet to commit the app's move to: nothing is released as it (app-store.mjs).
-if (!asDid && (await namedTooEarly(repo, name)).length) {
+if (!asDid && (await namedTooEarly(repo, [name])).length) {
   console.error(`app publish ${name}: skipped: its manifest names ${did}, and the host hasn't committed its move there yet. A build of it now would keep its data apart from the app's.`);
   process.exit(1);
 }
