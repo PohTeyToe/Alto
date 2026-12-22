@@ -173,7 +173,8 @@ export async function storeTools(c: CatalogApp): Promise<McpTool[] | null> {
 export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   // A first install can recover its origin salt while the feed and bundle load. newPlacement awaits the same read.
   void getSalt().catch(() => {});
-  // On its other first-party DID here: that copy (app-moves.ts copyOf).
+  // On its other first-party DID here: that copy (app-moves.ts copyOf), once no removal of one is under way.
+  await untilRemoved(c.id);
   const here = copyOf(await listApps(), c.id);
   if (here && here.bundleId !== c.id) return here;
   const hint = c.latest;

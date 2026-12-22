@@ -10,6 +10,7 @@
 // next tab there is. It goes on only on the install it was asked for, unused since: for any other it stops, and says so.
 import { useSyncExternalStore } from "react";
 import { appWithBundleId, getApp, replaced, sameInstall, updateApp } from "./apps";
+import { firstPartyDids } from "../../app-moves";
 import { fileRemoveFailed, fileShellTiming } from "./error-filing";
 import { liveFilesOf, removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "./sandbox";
@@ -186,10 +187,12 @@ export function removalOf(appId: string): Promise<void> | undefined {
   return ends.get(appId)?.done;
 }
 
-/** Resolves once no app here with this bundle id (its DID) is being removed: at once when none is. */
-export async function untilRemoved(bundleId: string): Promise<void> {
-  const app = await appWithBundleId(bundleId);
-  if (app) await removalOf(app.id);
+/** Resolves once no copy here of the app with this DID is being removed, on any DID it has had (app-moves.ts): at once when none is. */
+export async function untilRemoved(did: string): Promise<void> {
+  for (const one of firstPartyDids(did)) {
+    const app = await appWithBundleId(one);
+    if (app) await removalOf(app.id);
+  }
 }
 
 /** At start: every removal kept in this browser goes on, and each asked for in another tab from now on is followed. */

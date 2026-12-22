@@ -485,6 +485,8 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
       heading={
         installed?.kind === "current"
           ? `${installed.name} is already on ${installed.to} or newer`
+          : installed?.kind === "moving"
+            ? `${installed.name} is here already`
           : installed?.kind === "open"
             ? `Open ${installed.name} from ${prompt.appName}?`
             : installed
@@ -497,6 +499,8 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
       <p className={noticeLine}>
         {installed?.kind === "current" ? (
           `${prompt.appName} offered ${installed.name} ${installed.to}; ${installed.from} is installed, so nothing changes.`
+        ) : installed?.kind === "moving" ? (
+          `${prompt.appName} offered ${installed.name} ${installed.to}, under another address of the same app. Yours gets its updates by itself, so nothing changes.`
         ) : installed?.kind === "open" ? (
           `${installed.name} ${installed.from} is installed already, from this same bundle; nothing changes.`
         ) : (
@@ -506,7 +510,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
         )}
       </p>
       <div className={dialogActions}>
-        {installed?.kind === "current" ? (
+        {installed?.kind === "current" || installed?.kind === "moving" ? (
           <button type="button" autoFocus onClick={() => answer(false)}>
             OK
           </button>

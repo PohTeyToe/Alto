@@ -38,9 +38,10 @@ export interface InstallPrompt {
   /**
    * When the DID is installed already: the installed app's name, its release and this bundle's. "update": this one is
    * newer; "open": the very bundle installed, which only opens it; "current": not newer, so there is nothing to install,
-   * and closing the notice is a no.
+   * and closing the notice is a no; "moving": here on another DID the app has had, whose move brings its builds, so
+   * there is nothing to install either.
    */
-  installed?: { name: string; from: string; to: string; kind: "update" | "open" | "current" };
+  installed?: { name: string; from: string; to: string; kind: "update" | "open" | "current" | "moving" };
   answer: (install: boolean) => void;
 }
 
@@ -74,9 +75,9 @@ async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" 
   // window blurs) or hears a refusal, and work done only for an installed app (up to 32 MB, which it picks) would time
   // as one.
   const hash = await sha256Hex(bytes);
-  const installed = (await listApps()).find((a) => a.bundleId === did);
+  const installed = (await (await import("./did-moves")).movedApp(did)).app;
   if (!installed) return { name, did };
-  const kind = installed.hash === hash ? "open" : compareReleases(manifest, installed) > 0 ? "update" : "current";
+  const kind = installed.bundleId !== did ? "moving" : installed.hash === hash ? "open" : compareReleases(manifest, installed) > 0 ? "update" : "current";
   return { name, did, installed: { name: installed.name, from: releaseLabel(installed), to: releaseLabel(manifest), kind } };
 }
 
@@ -88,7 +89,7 @@ async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" 
 export async function requestInstall(asker: InstalledApp, bytes: unknown): Promise<AppSummary> {
   const what = await describeBundle(bytes);
   const [install] = await prompts.ask({ appName: shownName(asker.name), icon: asker.icon, appKey: asker.key, publisher: authorLine(asker), ...what, name: shownName(what.name), ...(what.installed ? { installed: { ...what.installed, name: shownName(what.installed.name) } } : {}) });
-  if (!install || what.installed?.kind === "current") throw new CloudError("declined", `${what.name} wasn't installed.`);
+  if (!install || what.installed?.kind === "current" || what.installed?.kind === "moving") throw new CloudError("declined", `${what.name} wasn't installed.`);
   const same = what.installed?.kind === "open" && (await listApps()).find((a) => a.bundleId === what.did);
   return same || installBundle(bytes as ArrayBuffer, { kind: "file", value: `${what.name}.wbn` });
 }

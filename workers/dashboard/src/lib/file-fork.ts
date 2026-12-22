@@ -5,6 +5,7 @@
 // Whose fork an app is comes from what this shell wrote down as it made the fork (AppSource.of, src/lib/fork.ts), and
 // the fork's key being one this device holds. A bundle's alto.heritage is credit anyone can write: an app that only
 // says it was forked from Mail is never offered Mail's files.
+import { movedFromOf, type InstalledApp } from "./apps";
 import type { Heritage } from "./swbn/manifest";
 
 /** What this needs of an installed app. */
@@ -17,8 +18,9 @@ export interface ForkApp {
   /** The did:key this device signed it with, when it did. */
   signedHere?: string;
   heritage?: Heritage[];
-  /** The DIDs it ran as before (apps.ts movedFromOf): a fork made then names one of those. */
-  movedFrom?: string[] | string;
+  /** What it ran as before (apps.ts movedFromOf reads both): a fork made then names one of those DIDs. */
+  movedFrom?: InstalledApp["movedFrom"];
+  formerOrigins?: InstalledApp["formerOrigins"];
 }
 
 /** What this needs of a listed file. */
@@ -30,7 +32,7 @@ export interface ForkFile {
   role?: string;
   workspace?: unknown;
   install?: unknown;
-  app: Pick<ForkApp, "id" | "bundleId" | "movedFrom">;
+  app: Pick<ForkApp, "id" | "bundleId" | "movedFrom" | "formerOrigins">;
 }
 
 /** Whether a copy of the file can be made at all: a file on the Alto cloud that the user owns, of an app on this device. */
@@ -45,8 +47,8 @@ function forkedHere(a: Pick<ForkApp, "bundleId" | "source" | "signedHere" | "her
 }
 
 /** The forks of an app that the person made on this device. Heritage alone never makes an app one of them. */
-export function forksOf<T extends Pick<ForkApp, "bundleId" | "source" | "signedHere" | "heritage">>(app: Pick<ForkApp, "bundleId" | "movedFrom">, apps: Iterable<T>): T[] {
-  const dids = [app.bundleId, ...[app.movedFrom ?? []].flat()];
+export function forksOf<T extends Pick<ForkApp, "bundleId" | "source" | "signedHere" | "heritage">>(app: Pick<ForkApp, "bundleId" | "movedFrom" | "formerOrigins">, apps: Iterable<T>): T[] {
+  const dids = [app.bundleId, ...movedFromOf(app)];
   return [...apps].filter((a) => a.bundleId !== app.bundleId && dids.includes(forkedHere(a) ?? ""));
 }
 
