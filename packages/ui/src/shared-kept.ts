@@ -7,6 +7,8 @@ export interface Kept<S> {
   sync(): boolean;
   /** Changes it: `make` is laid over what is kept now, never over what this window last saw. Whether the browser kept it. */
   change(make: (state: S) => S): boolean;
+  /** A moment after a change: lays it again over what is kept, which another window may have written without it. */
+  settle(): void;
 }
 
 /**
@@ -14,9 +16,9 @@ export interface Kept<S> {
  * for a text that isn't one. `first`: the document while nothing is kept.
  *
  * Every window writes the whole text, so each reads it again right before it writes: a write from what a window last saw
- * would take out what another added since. What this browser had no room for stays in this window, laid over each newer
- * text, and is written with the next change that fits. Two windows that write within the same few milliseconds, faster
- * than the browser tells one of the other, still end with the later one's.
+ * would take out what another added since. Two that write at the same moment, faster than the browser tells one of the
+ * other, both look again once it has (settle), so `make` may be laid twice and must come to the same. What this browser
+ * had no room for stays in this window, laid over each newer text, and is written with the next change that fits.
  */
 export function keptDocument<S>(key: string, read: (text: string, was: S | undefined) => S | undefined, first: () => S, storage: Pick<Storage, "getItem" | "setItem"> = localStorage): Kept<S> {
   const get = () => {
@@ -28,34 +30,41 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
   };
   let text = get();
   let state = (text === null ? undefined : read(text, undefined)) ?? first();
-  /** Changes this browser hasn't kept: they are only here. */
-  let owed: ((state: S) => S)[] = [];
-  const sync = () => {
-    const now = get();
-    if (now === text) return false;
-    text = now;
-    // Gone (moved into a file, say) or not one: what is here stays.
-    const theirs = now === null ? undefined : read(now, state);
-    if (theirs === undefined) return false;
-    state = owed.reduce<S>((s, make) => make(s), theirs);
+  /** This window's changes that may not be kept: no room for them, or another window wrote at the same moment. */
+  let mine: ((state: S) => S)[] = [];
+  /** Reads what is kept, with this window's changes over it; undefined for none, or a text that isn't one. */
+  const look = (): string | undefined => {
+    text = get();
+    const theirs = text === null ? undefined : read(text, state);
+    if (theirs === undefined) return undefined;
+    state = mine.reduce<S>((s, make) => make(s), theirs);
+    return text!;
+  };
+  const write = (): boolean => {
+    const made = JSON.stringify(state);
+    try {
+      storage.setItem(key, made);
+    } catch {
+      return false;
+    }
+    text = made;
     return true;
   };
   return {
     state: () => state,
-    sync,
+    // Gone (moved into a file, say): what is here stays.
+    sync: () => get() !== text && look() !== undefined,
     change(make) {
-      sync();
+      if (get() !== text) look();
       state = make(state);
-      owed.push(make);
-      const made = JSON.stringify(state);
-      try {
-        storage.setItem(key, made);
-      } catch {
-        return false;
-      }
-      text = made;
-      owed = [];
-      return true;
+      mine.push(make);
+      return write();
+    },
+    settle() {
+      if (!mine.length) return;
+      const kept = look();
+      // Gone since: moved elsewhere with what it held, so it isn't put back.
+      if (kept === undefined || kept === JSON.stringify(state) || write()) mine = [];
     },
   };
 }
@@ -69,25 +78,45 @@ export function sameItems<T extends { id: string }>(next: T[], was: readonly T[]
   });
 }
 
+/** How long a browser may take to tell a window what another wrote. */
+const SETTLE_MS = 80;
+
 /** keptDocument in a page: what another window writes shows here as it is written. */
 export function useKept<S>(key: string, read: (text: string, was: S | undefined) => S | undefined, first: () => S): [S, (make: (state: S) => S) => boolean] {
   const doc = useRef<Kept<S>>(undefined);
   doc.current ??= keptDocument(key, read, first);
   const [state, setState] = useState(doc.current.state);
-  const [change] = useState(() => (make: (state: S) => S) => {
-    const kept = doc.current!.change(make);
-    setState(() => doc.current!.state());
-    return kept;
+  const [change] = useState(() => {
+    let waiting = false;
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+      waiting = false;
+      doc.current!.settle();
+      setState(() => doc.current!.state());
+    };
+    return (make: (state: S) => S) => {
+      const kept = doc.current!.change(make);
+      setState(() => doc.current!.state());
+      if (!waiting) {
+        waiting = true;
+        // One window at a time, where the browser has locks.
+        void (navigator.locks ? navigator.locks.request(`kept:${key}`, settle).catch(settle) : settle());
+      }
+      return kept;
+    };
   });
   useEffect(() => {
     const look = () => doc.current!.sync() && setState(() => doc.current!.state());
     const heard = (e: StorageEvent) => (e.key === key || e.key === null) && look();
+    const leave = () => doc.current!.settle();
     addEventListener("storage", heard);
+    addEventListener("pagehide", leave);
     // A page the browser had put to sleep heard nothing meanwhile.
     document.addEventListener("visibilitychange", look);
     look();
     return () => {
       removeEventListener("storage", heard);
+      removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", look);
     };
   }, [key]);
