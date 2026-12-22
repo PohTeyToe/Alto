@@ -22,9 +22,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { serve, type StatewireNode } from "statewire/node";
 import { findSession, kinds, sessionLog, sessionOfLog, type Found, type Stores } from "./agents.ts";
-import { localOnly, staticFile, traceHandler, type TraceHandler } from "./host.ts";
+import { listenLocal, staticFile, traceHandler, type TraceHandler } from "./host.ts";
 import { tail } from "./tailer.ts";
 import { createTrace } from "./trace.ts";
 
@@ -94,13 +93,12 @@ export async function serveTraces(o: ServeOptions): Promise<{ url: string; close
   for (const name of Object.keys(o.warm)) if (!NAME.test(name)) throw new Error(`--warm ${name}: a name is lowercase letters, digits and dashes`);
   const say = o.log ?? (() => {});
   const running = new Map<string, Running>();
-  let origins: string[] = [];
 
   const start = (found: Found): Running => {
     const { kind, root, log } = found;
     const session = sessionOfLog(found);
     const trace = createTrace(session, kind);
-    const served = traceHandler(trace, { viewer: o.viewer, fonts: o.fonts, allowedOrigins: origins });
+    const served = traceHandler(trace, { viewer: o.viewer, fonts: o.fonts, allowedOrigins: listening.origins });
     const tailer = tail({
       url: "http://trace",
       token: served.token,
@@ -198,20 +196,18 @@ export async function serveTraces(o: ServeOptions): Promise<{ url: string; close
     return counted(r, await r.served.handler(inner));
   };
 
-  const local = localOnly(o.port, handle);
-  origins = local.origins;
-  let listening: StatewireNode.Listening;
+  const listening = await listenLocal(o.port, handle);
   try {
     await follow();
-    listening = await serve(local.handler, { port: o.port, hostname: "127.0.0.1" });
   } catch (error) {
+    await listening.close();
     await Promise.allSettled([...running.values()].map(stop));
     throw error;
   }
   const following = setInterval(() => void follow().catch(() => {}), FOLLOW_MS);
   const sweeping = setInterval(() => void sweep().catch(() => {}), 60_000);
   return {
-    url: `http://127.0.0.1:${listening.port}`,
+    url: listening.url,
     close: async () => {
       clearInterval(following);
       clearInterval(sweeping);

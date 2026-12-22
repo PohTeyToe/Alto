@@ -367,6 +367,13 @@ export function localOnly(port: number, handler: (request: Request) => Promise<R
   };
 }
 
+/** Bind first so the host check and every trace's origins use the port chosen for `--port 0`. */
+export async function listenLocal(port: number, handler: (request: Request) => Promise<Response>) {
+  const listening = await serve((request) => local.handler(request), { port, hostname: "127.0.0.1" });
+  const local = localOnly(listening.port, handler);
+  return { url: local.origins[0]!, origins: local.origins, close: listening.close };
+}
+
 export interface Listening {
   url: string;
   token: string;
@@ -375,12 +382,16 @@ export interface Listening {
 
 /** Serves `trace` on 127.0.0.1:`port`. */
 export async function listen(trace: Trace, { port, viewer, fonts }: { port: number; viewer: string; fonts: string }): Promise<Listening> {
-  let served: TraceHandler | undefined;
-  const local = localOnly(port, (request) => served!.handler(request));
-  served = traceHandler(trace, { viewer, fonts, allowedOrigins: local.origins });
-  const listening = await serve(local.handler, { port, hostname: "127.0.0.1" });
+  let served: TraceHandler;
+  const listening = await listenLocal(port, (request) => served.handler(request));
+  try {
+    served = traceHandler(trace, { viewer, fonts, allowedOrigins: listening.origins });
+  } catch (error) {
+    await listening.close();
+    throw error;
+  }
   return {
-    url: `http://127.0.0.1:${listening.port}`,
+    url: listening.url,
     token: served.token,
     close: async () => {
       await listening.close();
