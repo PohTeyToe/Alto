@@ -1041,6 +1041,7 @@ export { DbatStore } from "./dbat";
 export { AgentSession } from "./agent-session";
 export { AgentbaseHost, AgentTrace } from "./agentbase";
 export { DidMoves } from "./did-moves";
+export { RecoveryLog } from "./recovery-log";
 
 /**
  * `search` without the parameters `names` holds (by name as URLSearchParams reads it), the rest byte for byte and in

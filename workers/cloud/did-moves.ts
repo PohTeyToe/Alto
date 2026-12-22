@@ -10,7 +10,7 @@
 //   pending    a check where either couldn't be read (a 5xx, a timeout): that says
 //              nothing about the move, so it stays, read again in 1, 2, 4 … minutes
 //              (at most hourly)                                                         -> pending
-//   pending    the first check at or after since + 72 h that reads both still pointing -> committed
+//   pending    a check at or after since + 72 h that reads both still pointing         -> committed
 //   cancelled  watch(from) again, both pointing                                          -> pending, the 72 h from now
 //   committed  for good: never checked again, nothing in the documents undoes it
 //
@@ -25,12 +25,18 @@
 // that DID's key has said no, so no op of it starts a move again here. The ops are kept verbatim and listed with the
 // committed move, for anyone to check against the did:key itself.
 //
+// A move of one of Alto's own apps is also written to the Alto Recovery Log (recovery-log.ts), which sets a time on it:
+// `since` is that time when it is earlier than this host's first sight and the entry checks out (countedFrom). An entry
+// changes nothing else: both documents are read and checked the same. When the log can't be asked, or its entry doesn't check
+// out, `since` is the first sight. A move's end is written there too (#tell), tried again until it is.
+//
 // Every pending move is checked each hour (the alarm), and whenever anyone watches it (App info does, for the app it
 // shows; a publisher can GET /api/cloud/did-moves?from=<DID>): so a document that stops pointing cancels within the hour.
 // A cancel is reported (did-move-failed, which nomOS's errors read), and so is a pending move unread for UNREAD_ALERT_MS.
 // One object for the host: moves are few, and the committed list is one read.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
+import { countedFrom, firstPartyMove, RECOVERY_LOG_VKEY, type KnownHead, type LoggedEntry } from "./recovery-log";
 import { didFetcher, log, type Env } from "./worker";
 
 /** How long both documents must keep pointing at each other before the move commits. */
@@ -57,7 +63,7 @@ export interface DidMove {
   proof?: string;
   /** A did:key's move: the op its key signed (identity.ts MoveOp), verbatim. */
   op?: MoveOp;
-  /** When both documents were first seen pointing, this time round. */
+  /** When both documents were first seen pointing, this time round, or the earlier time the Alto Recovery Log set. */
   since: number;
   /** When the documents were last read. */
   checkedAt: number;
@@ -93,6 +99,11 @@ export class DidMoves extends DurableObject<Env> {
       `CREATE TABLE IF NOT EXISTS moves (from_did TEXT PRIMARY KEY, to_did TEXT NOT NULL, state TEXT NOT NULL, proof TEXT, since INTEGER NOT NULL, checked_at INTEGER NOT NULL, at INTEGER NOT NULL, why TEXT)`,
     );
     if (!ctx.storage.sql.exec(`PRAGMA table_info(moves)`).toArray().some((c) => c.name === "op")) ctx.storage.sql.exec(`ALTER TABLE moves ADD COLUMN op TEXT`);
+    // The end of a move the Alto Recovery Log has been told (#tell). The moves from before the log aren't told.
+    if (!ctx.storage.sql.exec(`PRAGMA table_info(moves)`).toArray().some((c) => c.name === "logged")) {
+      ctx.storage.sql.exec(`ALTER TABLE moves ADD COLUMN logged TEXT`);
+      ctx.storage.sql.exec(`UPDATE moves SET logged = state WHERE state != 'pending'`);
+    }
     // A did:key's cancel (an op with `to: null`), kept for good.
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS cancels (from_did TEXT PRIMARY KEY, op TEXT NOT NULL)`);
     // The newest op of each did:key posted here (taken or not): an op older than it, or as old but another, is refused,
@@ -171,7 +182,50 @@ export class DidMoves extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const pending = this.ctx.storage.sql.exec(`SELECT * FROM moves WHERE state = 'pending'`).toArray().map(asMove);
     for (const move of pending) await this.#check(move.from, move).catch((e) => log("did-move-check-error", { from: move.from, error: e instanceof Error ? e.message.slice(0, 200) : String(e) }));
+    for (const move of this.#untold()) await this.#tell(move);
     await this.#schedule();
+  }
+
+  /** The ended moves the Alto Recovery Log takes and hasn't been told of. */
+  #untold(): DidMove[] {
+    if (!RECOVERY_LOG_VKEY) return [];
+    const rows = this.ctx.storage.sql.exec(`SELECT * FROM moves WHERE state != 'pending' AND logged IS NOT state`).toArray().map(asMove);
+    return rows.filter((m) => firstPartyMove(m.from, m.to));
+  }
+
+  /** Tells the Alto Recovery Log that `move` ended. Whether it knows now; the alarm tries again when it doesn't. */
+  async #tell(move: DidMove): Promise<boolean> {
+    try {
+      await this.ctx.exports.RecoveryLog.getByName("log").note(move.state, move.from, move.to, move.at);
+      this.ctx.storage.sql.exec(`UPDATE moves SET logged = state WHERE from_did = ? AND state = ? AND at = ?`, move.from, move.state, move.at);
+      return true;
+    } catch (e) {
+      log("recovery-log-failed", { from: move.from, message: `the log wasn't told: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}` });
+      return false;
+    }
+  }
+
+  /**
+   * The time the Alto Recovery Log set on `from`'s move to `to`, both documents just read and pointing: its entry,
+   * written now if there is none, checked here (countedFrom). Undefined for a move it doesn't take, or when it can't be asked or its
+   * answer doesn't check out.
+   */
+  async #loggedAt(from: string, to: string): Promise<number | undefined> {
+    if (!RECOVERY_LOG_VKEY || !firstPartyMove(from, to)) return undefined;
+    // A cancel it wasn't told of yet goes first, or the cancelled move's entry would stand for this one.
+    const ended = this.#untold().find((m) => m.from === from);
+    if (ended && !(await this.#tell(ended))) return undefined;
+    try {
+      const kv = this.ctx.storage.kv;
+      const known = kv.get<KnownHead>("log-head");
+      const got: LoggedEntry = await this.ctx.exports.RecoveryLog.getByName("log").pending(from, to, known?.size ?? 0);
+      const { time, head } = await countedFrom(from, to, got, known);
+      if (head.size > (kv.get<KnownHead>("log-head")?.size ?? -1)) kv.put("log-head", head);
+      return time;
+    } catch (e) {
+      log("recovery-log-failed", { from, to, message: `its entry doesn't count: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}` });
+      return undefined;
+    }
   }
 
   /** The newest op of the did:key `from` posted here (propose), taken or not. */
@@ -205,11 +259,15 @@ export class DidMoves extends DurableObject<Env> {
       target = to ?? row?.to;
       checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AltoMovedTo` };
     }
+    const loggedAt = checked.ok && target ? await this.#loggedAt(from, target) : undefined;
     // The object took other calls while the documents were read: what follows is written from what is here now, and a
     // did:key's op counts only while it is still its key's newest and no cancel came (propose's checks, made again). A
     // newer op is checked in its place, so the move always comes to the key's newest word.
+    // And a move cancelled meanwhile starts over: the time the log set on it no longer counts.
+    const before = row;
     row = this.status(from);
     if (row?.state === "committed") return row;
+    const over = row?.state === "cancelled" && row.at !== before?.at;
     if (op && parseDid(from)?.method === "key") {
       if (sql.exec(`SELECT 1 FROM cancels WHERE from_did = ?`, from).toArray().length) {
         this.#why = "its key signed a cancel while it was checked";
@@ -230,8 +288,8 @@ export class DidMoves extends DurableObject<Env> {
     if (result.ok && target) {
       this.#unread.delete(from);
       const fresh = !row || row.state !== "pending" || row.to !== target;
-      const since = fresh ? now : row!.since;
-      const commit = !fresh && now >= since + MOVE_HOLD_MS;
+      const since = Math.min(fresh ? now : row!.since, (over ? undefined : loggedAt) ?? now);
+      const commit = now >= since + MOVE_HOLD_MS;
       const state: MoveState = commit ? "committed" : "pending";
       const at = commit ? now : since + MOVE_HOLD_MS;
       sql.exec(
@@ -239,7 +297,8 @@ export class DidMoves extends DurableObject<Env> {
         from, target, state, result.proof ?? null, since, now, at, op && op.to === target ? JSON.stringify(op) : null,
       );
       if (fresh || commit) log(commit ? "did-move-committed" : "did-move-pending", { from, to: target });
-      if (!commit) await this.#schedule();
+      if (commit) for (const move of this.#untold()) await this.#tell(move);
+      await this.#schedule();
       return this.status(from);
     }
     if (row?.state !== "pending") return row;
@@ -258,11 +317,17 @@ export class DidMoves extends DurableObject<Env> {
     const why = result.ok ? "" : result.why;
     sql.exec(`UPDATE moves SET state = 'cancelled', checked_at = ?, at = ?, why = ? WHERE from_did = ?`, now, now, why, from);
     log("did-move-failed", { from, to: row.to, message: `${from}'s move to ${row.to} was cancelled: ${why}` });
+    for (const move of this.#untold()) await this.#tell(move);
+    await this.#schedule();
     return this.status(from);
   }
 
-  /** The next re-read: in an hour, or sooner when a pending move is due to commit or an unread one to be read again. */
+  /** The next re-read: in an hour, or sooner when a pending move is due to commit, an unread one to be read again, or the log to be told. */
   async #schedule(): Promise<void> {
+    if (this.#untold().length) {
+      const [retry, current] = [Date.now() + RETRY_MS, await this.ctx.storage.getAlarm()];
+      if (current === null || current > retry) await this.ctx.storage.setAlarm(retry);
+    }
     const rows = this.ctx.storage.sql.exec(`SELECT MIN(at) AS due FROM moves WHERE state = 'pending'`).toArray();
     const due = rows[0]?.due;
     if (due === null || due === undefined) return;

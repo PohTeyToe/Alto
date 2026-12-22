@@ -29,7 +29,9 @@
     // Apps moving to another DID (did-moves.ts, AUI-1063).
     { "tag": "v15", "new_sqlite_classes": ["DidMoves"] },
     // Agentbase hosts and their sessions' logs (agentbase.ts, AUI-1156).
-    { "tag": "v16", "new_sqlite_classes": ["AgentbaseHost", "AgentTrace"] }
+    { "tag": "v16", "new_sqlite_classes": ["AgentbaseHost", "AgentTrace"] },
+    // The Alto Recovery Log (recovery-log.ts, AUI-1063).
+    { "tag": "v17", "new_sqlite_classes": ["RecoveryLog"] }
   ],
   "worker_loaders": [{ "binding": "LOADER" }],
   // Blob storage for actors (env.alto.blobs, workers/cloud/blobs.ts): each actor's files under a prefix of its own.

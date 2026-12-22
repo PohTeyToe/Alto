@@ -42,6 +42,7 @@ import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKe
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
 import type { By } from "./decided";
 import { fail, json } from "./answers";
+import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
 import { agentsRoute } from "./agent-sessions-routes";
 import { agentbaseHostRoute, registerHost } from "./agentbase";
 import { SESSION_APP } from "./agent-sessions";
@@ -941,6 +942,21 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         return json({ error: "try-again", message: "The host couldn't take the move now. Try again." }, 503, { "Retry-After": "60" });
       }
       return json({ move });
+    }
+    // The Alto Recovery Log (recovery-log.ts, AUI-1063): public, all of it. recovery-log-page.ts describes these paths.
+    const logPath = request.method === "GET" ? /^\/recovery-log(?:\/(checkpoint|key|entries|inclusion|consistency))?$/.exec(path) : null;
+    if (logPath) {
+      const text = (body: string) => new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" } });
+      const recovery = this.ctx.exports.RecoveryLog.getByName("log");
+      if (!logPath[1]) return text(RECOVERY_LOG_PAGE);
+      if (logPath[1] === "checkpoint") return text(await recovery.checkpoint());
+      if (logPath[1] === "key") return text(`${await recovery.vkey()}\n`);
+      const open = { "Access-Control-Allow-Origin": "*" };
+      if (logPath[1] === "entries") return json({ entries: await recovery.entries() }, 200, open);
+      const count = (name: string) => (/^(0|[1-9]\d{0,14})$/.test(url.searchParams.get(name) ?? "") ? Number(url.searchParams.get(name)) : -1);
+      const [a, b] = logPath[1] === "inclusion" ? [count("index"), count("size")] : [count("from"), count("to")];
+      const hashes = a < 0 || b < 0 ? undefined : await (logPath[1] === "inclusion" ? recovery.inclusion(a, b) : recovery.consistency(a, b));
+      return hashes ? json({ hashes }, 200, open) : fail("bad-request", "The log has no such tree or entry.", 400);
     }
     // Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
     // bundles by hash: the sandbox resolves the DIDs, Alto reads the feeds; a store's catalog is
