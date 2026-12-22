@@ -105,14 +105,14 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   onArrived: (ids: string[]) => void;
   onInvite: () => void;
 }) {
-  const { stream, older, readOlder } = useStream(place.id, documents, send, touched, problem);
+  const { stream, older, readOlder, broke } = useStream(place.id, documents, send, touched, problem);
   const [replying, setReplying] = useState<Message>();
   const [editing, setEditing] = useState<string>();
   const [flash, setFlash] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   /** Where the person had read to as the stream opened: the "New" line stays above the first message after it. */
-  const [readFrom] = useState(read);
+  const [readFrom, setReadFrom] = useState(read);
   const byId = new Map(members.map((m) => [m.id, m]));
   const nameOf = (id: string) => byId.get(id)?.name ?? (id === me ? "You" : "Someone");
 
@@ -163,16 +163,37 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     return () => seen.disconnect();
   }, [more, messages[0]?.id]);
 
+  /** The first message in the list `is` true of, reading older ones until it is here; nothing if there is none, or they can't be read. */
+  async function reach(is: (row: HTMLElement) => boolean): Promise<HTMLElement | undefined> {
+    for (;;) {
+      const rows = [...(scroller.current?.querySelectorAll<HTMLElement>("[data-id]") ?? [])];
+      const row = rows.find(is);
+      if (row || !rows[0] || !(await readOlder(rows[0].dataset.id!))) return row;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  }
+  // After a break (a reconnect), what came meanwhile is under the "New" line, and someone who had scrolled up is taken
+  // back to the message they were at, or to the newest if it can't be read.
+  const spot = useRef<{ n: number; top: number }>(undefined);
+  useEffect(() => {
+    if (!broke) return;
+    setReadFrom(broke.after);
+    if (atBottom.current || !spot.current) return;
+    const { n, top } = spot.current;
+    const box = scroller.current!;
+    loading.current = true;
+    // The last one at or before it: that one, or the one before it if it was deleted.
+    void reach((row) => Number(row.dataset.n) <= n && !(Number((row.nextElementSibling as HTMLElement | null)?.dataset.n) <= n)).then((el) => {
+      loading.current = false;
+      if (el) box.scrollTop += el.getBoundingClientRect().top - top;
+      else box.scrollTop = box.scrollHeight;
+    });
+  }, [broke]);
+
   /** Shows a message (one a reply answers, or a pinned one), reading older history until it is here. */
   async function jump(id: string) {
     atBottom.current = false;
-    const find = () => scroller.current?.querySelector<HTMLElement>(`[data-id="${id}"]`);
-    while (!find()) {
-      const oldest = scroller.current?.querySelector<HTMLElement>("[data-id]")?.dataset.id;
-      if (!oldest || !(await readOlder(oldest))) break;
-      await new Promise((r) => requestAnimationFrame(r));
-    }
-    const el = find();
+    const el = await reach((row) => row.dataset.id === id);
     if (!el) return;
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     setFlash(id);
@@ -194,6 +215,10 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
         onScroll={(e) => {
           const box = e.currentTarget;
           atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+          if (loading.current) return;
+          const { left, top, width, height } = box.getBoundingClientRect();
+          const at = document.elementFromPoint(left + width / 2, top + height / 2)?.closest<HTMLElement>("[data-id]");
+          if (at) spot.current = { n: Number(at.dataset.n), top: at.getBoundingClientRect().top };
         }}
         onClick={openLinks}
       >
