@@ -403,12 +403,14 @@ export interface Notice {
   path?: string;
   /** Alto's line in place of what the app sent, till the person allows it notifications (Inbox list). */
   held?: true;
+  /** Alto's own words (a file filling up, an invite), not the app's: as list() says, never kept. */
+  own?: true;
 }
 
 /** The Inbox key of an invite's notice, which goes with the invite. */
 export const inviteNoticeKey = (app: string, id: string) => `invite ${app} ${id}`;
 
-/** Whether a notice is Alto's own (a file filling up, an invite), not an app's words. An app's key starts otherwise (push.ts appNoticeKey). */
+/** Whether a notice is Alto's own, not an app's words. An app's key starts otherwise (push.ts appNoticeKey). */
 const ownNotice = (n: Notice) => /^(?:storage|invite) /.test(n.key ?? "");
 
 /**
@@ -493,14 +495,18 @@ export class Inbox extends DurableObject<Env> {
   /**
    * The notices as the person sees them, newest first. An app's words show only once they allowed it notifications: one
    * they never answered has one line, in Alto's words, from its newest notice (`held`); one they refused has none.
+   * Alto's own always show (`own`), an invite's while the invite is open.
    */
   list(): Notice[] {
     const apps = this.pushApps();
     const held = new Set<string>();
+    const invited = new Set(this.invites().map((i) => inviteNoticeKey(i.app, i.id)));
     const out: Notice[] = [];
     for (const n of this.ctx.storage.kv.get<Notice[]>("list") ?? []) {
       const policy = apps[n.app];
-      if (ownNotice(n) || policy?.allowed) out.push(n);
+      if (ownNotice(n)) {
+        if (!n.key!.startsWith("invite ") || invited.has(n.key!)) out.push({ ...n, own: true });
+      } else if (policy?.allowed) out.push(n);
       else if (!policy && !held.has(n.app)) {
         held.add(n.app);
         out.push({ app: n.app, title: "Wants to send you notifications", at: n.at, held: true });
