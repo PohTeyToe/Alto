@@ -8,7 +8,6 @@ import {
   AppList,
   AppsSkeleton,
   ConfirmDialog,
-  Trash,
   useLongPress,
   type AppsItem,
 } from "../components/HomeSheets";
@@ -23,11 +22,12 @@ import { choosesAll, useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
-import { closeTab, getTabInfo, getTabs, openTab, setStartPath, useTabInfoVersion, useTabs } from "../lib/tabs";
+import { getTabInfo, openTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, SLOTS, STARTERS, mayListFiles, standInKeys, starterKey } from "../lib/public-apps";
+import { openBrowse } from "../lib/open-browse";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, useAccount, type CloudTrashed } from "../lib/cloud";
@@ -74,7 +74,6 @@ type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "icon"; key: str
 
 type Sheet =
   | { kind: "info"; appId: string }
-  | { kind: "trash" }
   | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
 
 const sheetKeys = new WeakMap<object, number>();
@@ -83,21 +82,21 @@ const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCou
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
-/** The most the dock holds before Trash: its own icons and three more. On a phone its icons shrink to fit. */
+/** The most the dock holds before Ask Alto: its own icons and four more. On a phone its icons shrink to fit. */
 const DOCK_MAX = 7;
 /**
  * What the dock starts with, in this order: the App Store, and two of the store's apps, Browse and Alto examples.
  * Browse is for everyone, signed in or not (lib/public-apps.ts BROWSE_ENTRY); the other two are the store's members'.
- * After them, past a line, are Trash and Ask Alto (DOCK_END). Agents, Developer and Settings have no icon on Home, in
+ * After them, past a line, is Ask Alto (DOCK_END). Agents, Developer and Settings have no icon on Home, in
  * any view: Agents is in the header by the account, Developer is Create's and Quick Open's, Settings is in the
  * account's menu.
  */
 const DOCKED = [STORE_ID, "browse", "examples"];
 /**
- * The dock's end, which no drag moves and the layout doesn't hold: neither is an app, so neither has an app's Remove.
- * Trash is where deleted files are; Ask Alto is hidden by its own menu, and shown again by Home's.
+ * The dock's end, which no drag moves and the layout doesn't hold: Ask Alto. It is not an app, so it has no Remove: its own
+ * menu hides it, and Home's shows it again.
  */
-const DOCK_END = ["trash", "chat"];
+const DOCK_END = ["chat"];
 /**
  * What Home leaves to the library (the View menu's Library), whoever is signed in and wherever it runs: the Files
  * app. A place an older layout saved for it is not used.
@@ -171,7 +170,7 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
  * Home: the person's apps, an icon and a name each, and a dock at the bottom. On a desktop the icons are a grid in
  * rows from the top left, over a dock at the bottom edge whose icons grow under the pointer, with a dot under
  * each one that is open. On a phone it is a phone's home screen: the icons four to a row, over the dock. The dock starts with DOCKED: the App Store for its members (src/store), and the store's
- * Browse and Alto examples; and it ends with Trash and Ask Alto, past a line (DOCK_END).
+ * Browse and Alto examples; and it ends with Ask Alto, past a line (DOCK_END). With nothing in it there is no dock, but while an icon is dragged. Trash is Browse's.
  * The Files app is the library's (TUCKED); Agents, Developer and Settings have no icon here. Every app can be removed,
  * for good, and Ask Alto hidden. A drag moves any other icon among the others, into the dock or
  * out of it, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or a long press on the ground opens
@@ -289,7 +288,7 @@ export function Dashboard() {
     };
   }, []);
 
-  const needsLiveWorkersNow = sheet?.kind === "info" || sheet?.kind === "trash";
+  const needsLiveWorkersNow = sheet?.kind === "info";
   const [idleReady, setIdleReady] = useState(needsLiveWorkersNow);
   useEffect(() => {
     if (idleReady) return;
@@ -319,7 +318,7 @@ export function Dashboard() {
 
   const liveWorkersActive = idleReady || needsLiveWorkersNow;
 
-  // Every host's LiveWorkers: after the local Apps grid paints (or immediately when Trash or App info shows),
+  // Every host's LiveWorkers: after the local Apps grid paints (or immediately when App info shows),
   // and again when apps, hosts or the sign-in change.
   useEffect(() => {
     if (!liveWorkersActive) return;
@@ -518,12 +517,7 @@ export function Dashboard() {
    * open already starts over there.
    */
   async function pinTab(pin: HomePin): Promise<string> {
-    if (pin.kind === "folder") {
-      const id = await openApp((await appFor(BROWSE_ENTRY)).id);
-      if (getTabs().includes(id)) closeTab(id);
-      setStartPath(id, `/?host=${encodeURIComponent(pin.host ?? "")}&folder=${encodeURIComponent(pin.id)}`);
-      return id;
-    }
+    if (pin.kind === "folder") return openBrowse(`/?host=${encodeURIComponent(pin.host ?? "")}&folder=${encodeURIComponent(pin.id)}`);
     const f = await pinnedFile(pin);
     return f ? openHomeFile(f) : (await welcomeFile(pin)).id;
   }
@@ -601,7 +595,6 @@ export function Dashboard() {
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
   // Removed, and in the App Store to add again: in no view here. With no App Store, the library has it.
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);
-  icons.set("trash", { key: "trash", name: "Trash", icon: "/icons/trash.svg", appKey: "trash", open: () => setSheet({ kind: "trash" }) });
   icons.set("chat", { key: "chat", name: "Ask Alto", appKey: "chat", face: true, open: toggleChat });
   const chatHidden = !!saved.hidden?.includes("chat");
   // In the person's own order, or by name (the header's View menu): then a drag still moves an icon into the dock or
@@ -724,7 +717,7 @@ export function Dashboard() {
   const menuKey = menu?.kind === "icon" && icons.has(menu.key) ? menu.key : undefined;
   const menuIcon = menuKey ? icons.get(menuKey) : undefined;
   const menuApp = menuKey ? appOf(menuKey) : undefined;
-  /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the App Store, Trash, Ask Alto) are not. */
+  /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the App Store, Ask Alto) are not. */
   const menuIsApp = !!menuApp || (!!menuKey && notHere.has(menuKey));
   /** The file or folder it is, when it is one put on Home (lib/apps.ts HomePin). */
   const menuPin = menuKey ? pinOf(menuKey) : undefined;
@@ -891,11 +884,14 @@ export function Dashboard() {
       {/* The dock: at the bottom of the pane while Home scrolls behind it. */}
       <div className="dock-area sticky bottom-2 z-1 mt-auto pt-4 flex flex-col items-center gap-3 pointer-events-none max-desk:bottom-3 max-desk:pt-8">
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
-        {/* Ask Alto, the dock's last icon, past Trash: Alto's face, which opens the chat (components/Sidebar.tsx). */}
+        {/* Ask Alto, the dock's last icon: Alto's face, which opens the chat (components/Sidebar.tsx). */}
         {/* Loading again (a pull), it is its skeleton, as the rest of Home is. */}
-        <SkeletonReveal loading={reloading} skeleton={<AppGrid items={dockItems} end={dockEnd} className={dockGrid} skeleton />}>
-          <AppGrid items={dockItems} end={dockEnd} className={dockGrid} label="Dock" drag={drag} listRef={drag.dock} />
-        </SkeletonReveal>
+        {/* With nothing in it there is none, but while an icon is in hand: it can be dropped where the dock was. */}
+        {(dockItems.length > 0 || dockEnd.length > 0 || dragging) && (
+          <SkeletonReveal loading={reloading} skeleton={<AppGrid items={dockItems} end={dockEnd} className={dockGrid} skeleton />}>
+            <AppGrid items={dockItems} end={dockEnd} className={`${dockGrid} min-w-15`} label="Dock" drag={drag} listRef={drag.dock} />
+          </SkeletonReveal>
+        )}
       </div>
 
       {menu?.kind === "add" && (
@@ -937,7 +933,7 @@ export function Dashboard() {
       {/* On one icon, whatever it is: open it; where it stands (the dock, Home, among the picked); what an app can do
           besides (its info, a download, a fork); and last, apart, Remove. One that isn't here until its first open
           (one Home starts with, one of the store's in the dock) has the same: what takes the app itself adds it
-          first (appHere). Trash only opens, and Ask Alto is only hidden. */}
+          first (appHere). Ask Alto is only hidden. */}
       {menuKey && menuIcon && !menuSeveral && (
         <Menu label={menuIcon.name} x={menu!.x} y={menu!.y} onClose={closeMenu}>
           {/* A file or a folder on Home: how it shows among the icons, as a phone's home screen has a widget's sizes
@@ -1049,9 +1045,6 @@ export function Dashboard() {
             }}
           />
         </LazyPart>
-      )}
-      {sheet?.kind === "trash" && (
-        <Trash files={trashed} onClose={() => setSheet(null)} onChanged={() => setRelist((n) => n + 1)} onError={fail} />
       )}
       {sheet?.kind === "confirm" && (
         <ConfirmDialog

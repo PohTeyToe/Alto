@@ -149,7 +149,7 @@ export const DRIVE_HELP = `  alto drive [ls] [--all] [--json]
                                   Rename one of your files: <file> is its id, its path or its name. Refused when the
                                   name is taken in its folder.
   alto drive rm <file>            Move one of your files to Trash; it is deleted for good after 30 days. To delete it
-                                  now, use Delete forever in Alto's Trash.
+                                  now, use Delete forever in Browse's Trash.
   alto drive restore <file>       Take one of your files back out of Trash (alto drive ls --all lists them).
   Every drive command takes --host <host> (default: ALTO_SITE, else ${DEFAULT_SITE}) and uses your
   sign-in there (alto login <host>).`;

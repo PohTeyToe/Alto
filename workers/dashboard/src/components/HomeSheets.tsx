@@ -1,8 +1,7 @@
 // Home's app grid, the App Store's list (src/store) and Home's sheets. Shared dialogs live in Dialog.tsx.
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { IconButton, ghostButton } from "./Button";
 import { Dialog, dialogActions } from "./Dialog";
-import { Menu, MenuItem } from "./Menu";
 import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
@@ -11,10 +10,7 @@ import { Tooltip } from "./Tooltip";
 import { WIDGET_SLOT } from "./FileWidgets";
 import type { HomeDrag } from "./useHomeDrag";
 import { chooses } from "./useMarquee";
-import { listApps } from "../lib/apps";
-import { listAllLiveWorkers, purgeFile, restoreFile, trashFiles, type TrashFile } from "../lib/files";
-import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
-import { appFieldError, appGrid, appInfo, appInfoMore, homeGridCells, iconTile, newApp, newAppClose, newAppHead, newAppProblem, newAppScroll, sheetLook } from "./looks";
+import { appFieldError, appGrid, homeGridCells, iconTile, sheetLook } from "./looks";
 
 
 
@@ -172,7 +168,7 @@ export function useLongPress() {
  * Home's apps, and its dock (`label` "Dock"). Opening an app goes into it, or to its start page for a file-based
  * app (src/lib/files.ts, openApp). With `drag` (useHomeDrag), a drag moves an icon, and a touch held still opens
  * its menu through it (its onLift) in place of the long press here. `listRef`: the list, which the drag measures.
- * `end`: icons that stay at the list's end, past a line (the dock's Trash): no drag takes them, or lands after them.
+ * `end`: icons that stay at the list's end, past a line (the dock's Ask Alto): no drag takes them, or lands after them.
  * `skeleton`: the same grid as its skeleton, each icon, widget card and name a placeholder where it is, while the page
  * loads again (pages/Dashboard.tsx): nothing in it can be pressed.
  */
@@ -410,89 +406,6 @@ function openHandlers(a: AppsItem, longPress: ReturnType<typeof useLongPress>) {
 }
 
 /**
- * Trash: the files the person deleted, after aiellie.apps' Apps (apps/apps/src/system.tsx Trash), in the dialog New app
- * has here (StartDialog.tsx): a card each, with its app and its days left. A press puts it back; at its corner, a menu
- * with that and Delete now.
- */
-export function TrashSheet({
-  files,
-  onClose,
-  onRestore,
-  onPurge,
-}: {
-  files: TrashFile[];
-  onClose: () => void;
-  onRestore: (t: TrashFile) => Promise<void>;
-  onPurge: (t: TrashFile) => void;
-}) {
-  const [error, setError] = useState<string | null>(null);
-  const now = Date.now();
-  const restore = (t: TrashFile) => void onRestore(t).then(() => setError(null), (e: Error) => setError(e.message));
-  return (
-    <Dialog className={`${newApp} ${appInfo}`} dismissOnBackdrop onClose={onClose} aria-labelledby="trash-title">
-      <div className={newAppScroll}>
-        <IconButton icon="cancel-01" label="Close" className={newAppClose} onClick={onClose} />
-        <header className={newAppHead}>
-          <img src="/icons/trash.svg" alt="" width={20} height={20} draggable={false} />
-          <h2 id="trash-title">Trash</h2>
-        </header>
-        {/* Trash, in New app's dialog: what it is for, over its cards. */}
-        <p className="trash-note m-0 pt-1 px-2 pb-5 text-muted-foreground">
-          {files.length === 0 ? "The Trash is empty. A file you delete can be put back from here." : `Files here are deleted for good after ${TRASH_DAYS} days. A press puts one back.`}
-        </p>
-        {error && (
-          <p className={newAppProblem} role="alert">
-            {error}
-          </p>
-        )}
-        {files.length > 0 && (
-          <ul className="new-app-cards grid m-0 pt-3 px-0 pb-0 list-none [&_button]:w-full [&_button]:text-inherit [&_button]:leading-[20px] [&_button]:text-center [&_button:disabled:not([aria-busy])]:opacity-50 @max-[640px]:gap-[20px_12px] grid-cols-[repeat(4,1fr)] gap-[20px_12px] [.app-info_&]:pt-3.5 @max-[640px]:grid-cols-[repeat(3,1fr)] @max-[430px]:grid-cols-[repeat(2,1fr)] [&>li]:relative" aria-label="Deleted files">
-            {files.map((t) => {
-              const left = daysLeft(t.deleted, now);
-              return (
-                <li key={t.key} data-file={t.key}>
-                  <button type="button" aria-label={`Put back ${t.title}`} onClick={() => restore(t)}>
-                    <span className="new-app-card grid place-items-center aspect-[7/5] border border-(color:--start-card-edge) rounded-[10px] [background:var(--start-card)_padding-box] [transition:background-color_80ms_ease-out] [.new-app-cards_button:is(:hover,_:active):not(:disabled)>&]:bg-(color:--start-tile-2) [.new-app-cards_button[aria-busy]>&]:bg-(color:--start-tile-2) [&.new-app-card]:[.new-app-cards_button:focus-visible>&]:bg-(color:--start-tile-3) @max-[430px]:[--icon:56px] [--icon:56px] mb-2.5" aria-hidden>
-                      <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
-                    </span>
-                    {t.title}
-                    <small>{`${t.app.name}, ${left === 1 ? "1 day left" : `${left} days left`}`}</small>
-                  </button>
-                  <TrashMore file={t} onRestore={() => restore(t)} onPurge={() => onPurge(t)} />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </Dialog>
-  );
-}
-
-/** At a deleted file's card's corner: put it back, or delete it now. */
-function TrashMore({ file, onRestore, onPurge }: { file: TrashFile; onRestore: () => void; onPurge: () => void }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button ref={trigger} type="button" className={appInfoMore} aria-label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="more-horizontal" />
-      </button>
-      {open && (
-        <Menu label={file.title} anchor={trigger.current} align="end" onClose={() => setOpen(false)}>
-          <MenuItem icon="arrow-left-01" onClick={onRestore}>
-            Put back
-          </MenuItem>
-          <MenuItem icon="delete-02" danger onClick={onPurge}>
-            Delete now
-          </MenuItem>
-        </Menu>
-      )}
-    </>
-  );
-}
-
-/**
  * Are you sure? For deleting data, its action in red; `harmless` for one that takes nothing away, in the plain primary
  * (a fork). `decline`: what the way out says. An onConfirm that answers a promise keeps the dialog up while it runs, its action
  * saying `busy` (else its own name) and nothing else to press, so a slow delete never reads as one that did nothing;
@@ -627,47 +540,6 @@ export function AddAppSheet({ onClose, onSubmit }: { onClose: () => void; onSubm
         </div>
       </form>
     </Dialog>
-  );
-}
-
-/**
- * Home's Trash, wherever it opens (Home's dock, Developer's sidebar): the sheet, Restore, and Delete now after its
- * question. `files`: the page's own list of them, read again after each change through `onChanged`; without it, Trash
- * lists them itself while it shows.
- */
-export function Trash({ files, onClose, onChanged, onError }: { files?: TrashFile[]; onClose: () => void; onChanged?: () => void; onError: (e: unknown) => void }) {
-  const [listed, setListed] = useState<TrashFile[]>([]);
-  const [purging, setPurging] = useState<TrashFile | null>(null);
-  const [relist, setRelist] = useState(0);
-  useEffect(() => {
-    if (files) return;
-    let stale = false;
-    void Promise.all([listApps(), listAllLiveWorkers()]).then(
-      ([apps, m]) => !stale && setListed(trashFiles(apps, m.trash, m.trashElsewhere)),
-      () => {},
-    );
-    return () => {
-      stale = true;
-    };
-  }, [files, relist]);
-  const changed = () => {
-    setRelist((n) => n + 1);
-    onChanged?.();
-  };
-  return purging ? (
-    <ConfirmDialog
-      key={purging.key}
-      title={`Delete ${purging.title} now?`}
-      text="It's deleted for good, for everyone who had access. This can't be undone."
-      action="Delete now"
-      onClose={() => setPurging(null)}
-      onConfirm={() => {
-        setPurging(null);
-        void purgeFile(purging).then(changed, onError);
-      }}
-    />
-  ) : (
-    <TrashSheet files={files ?? listed} onClose={onClose} onRestore={(t) => restoreFile(t).then(changed)} onPurge={setPurging} />
   );
 }
 

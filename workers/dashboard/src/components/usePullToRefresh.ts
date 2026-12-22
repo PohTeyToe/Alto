@@ -14,7 +14,7 @@ const BACK_MS = 300;
  * finger, with give, and goes back up at the let-go. Drawn here rather than left to the browser: the document never
  * scrolls or bounces (tailwind.css html, body), and a home-screen web app or a web view has no pull of its own. A touch
  * something else took (an icon's drag) is never a pull, and neither is one that starts in what the page holds above
- * its ground (ground): a sheet, a dialog (Home's Trash, App info, Add's dialogs are inline <dialog>s in it), or a list
+ * its ground (ground): a sheet, a dialog (App info, Add's dialogs are inline <dialog>s in it), or a list
  * of its own that can still scroll up, where a drag down is that thing's.
  */
 export function usePullToRefresh(ref: RefObject<HTMLElement | null>, onRefresh: () => void) {

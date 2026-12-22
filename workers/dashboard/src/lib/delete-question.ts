@@ -17,7 +17,7 @@ export function deleteAsk(files: readonly HomeFile[]): { title: string; text: st
   const what = one ? files[0]!.title : `${files.length} files`;
   if (kinds.every((k) => k === "remove")) return { title: `Remove ${what}?`, text: one ? "It leaves your files and stays with its owner." : "They leave your files and stay with their owners.", action: "Remove" };
   if (kinds.every((k) => k === "trash")) {
-    return { title: `Move ${what} to Trash?`, text: `${one ? "It's" : "They're"} deleted for good after 30 days. Until then ${one ? "it's" : "they're"} in Trash in the Alto cloud, and nobody can open ${one ? "it" : "them"}.`, action: "Move to Trash" };
+    return { title: `Move ${what} to Trash?`, text: `${one ? "It's" : "They're"} deleted for good after 30 days. Until then ${one ? "it's" : "they're"} in Browse's Trash, and nobody can open ${one ? "it" : "them"}.`, action: "Move to Trash" };
   }
   // Deleted for good, or a mix: a sentence for each kind there is, counted when they're mixed. A file on this device has
   // nobody else in it; one on a host does.
@@ -27,7 +27,7 @@ export function deleteAsk(files: readonly HomeFile[]): { title: string; text: st
   const who = (n: number) => (n === files.length ? (one ? "It" : "They") : String(n));
   const verb = (n: number, single: string, plural: string) => (n === 1 ? single : plural);
   const text = [
-    trash && `${who(trash)} ${verb(trash, "goes", "go")} to Trash in the Alto cloud, where nobody can open ${verb(trash, "it", "them")}, and ${verb(trash, "is", "are")} deleted for good after 30 days.`,
+    trash && `${who(trash)} ${verb(trash, "goes", "go")} to Trash, in Browse, where nobody can open ${verb(trash, "it", "them")}, and ${verb(trash, "is", "are")} deleted for good after 30 days.`,
     gone && `${who(gone)} ${verb(gone, "is", "are")} deleted for good now, for everyone who has access.`,
     local && `${who(local)} ${verb(local, "is", "are")} deleted from this device for good.`,
     left && `${who(left)} ${verb(left, "leaves", "leave")} your files and ${verb(left, "stays", "stay")} with ${verb(left, "its", "their")} owner.`,

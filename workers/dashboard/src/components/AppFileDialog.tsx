@@ -19,7 +19,7 @@ export default function AppFileDialog({ onClose, onFile, kind: which = "app" }: 
   const dialog = useRef<HTMLDialogElement>(null);
   const kind = KINDS[which];
   return (
-    // Sheets: Trash, confirm, Create app and Open by URL (HomeSheets.tsx).
+    // Sheets: confirm, Create app and Open by URL (HomeSheets.tsx).
     <Dialog ref={dialog} className={sheetLook} dismissOnBackdrop onClose={onClose} heading={kind.heading}>
       <FileInput
         accept={isIos() ? undefined : kind.accept}

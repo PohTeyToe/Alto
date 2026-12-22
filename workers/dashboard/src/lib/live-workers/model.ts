@@ -121,6 +121,3 @@ export const purgeAt = (deleted: number) => deleted + TRASH_DAYS * DAY;
 
 /** Whether a LiveWorker deleted at `deleted` is due to go for good at `now`. */
 export const trashExpired = (deleted: number, now: number) => now >= purgeAt(deleted);
-
-/** Whole days until it goes, at least 0 ("1" on its last day). */
-export const daysLeft = (deleted: number, now: number) => Math.max(0, Math.ceil((purgeAt(deleted) - now) / DAY));

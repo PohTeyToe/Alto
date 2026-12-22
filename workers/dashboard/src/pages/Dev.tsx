@@ -8,7 +8,7 @@ import { AppsEmpty } from "../components/AppsEmpty";
 import { Button, IconButton } from "../components/Button";
 import { useAppFilePicker } from "../components/DropToInstall";
 import { GooeyPlus, type GooeyAction } from "../components/GooeyPlus";
-import { ConfirmDialog, Trash } from "../components/HomeSheets";
+import { ConfirmDialog } from "../components/HomeSheets";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { Panels, usePanels } from "../components/Panels";
@@ -21,6 +21,7 @@ import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { openQuickOpen } from "../lib/sandbox";
+import { BROWSE_TRASH, openBrowse } from "../lib/open-browse";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { copyOf } from "../../app-moves";
 import type { DevApp } from "../lib/dev-store";
@@ -84,7 +85,7 @@ const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
  * /dev/connectors is what the assistant works with (its skills), laid out as /dev is. The person's apps, their files
  * and the store are lists under the Chat page's plus. An
  * installed app opens as a dev app does (/dev/<its id>), to look at: itself running, beside the files of its build,
- * read-only. The sidebar also goes to Trash. While it is put away, a
+ * read-only. The sidebar also goes to Trash, in Browse. While it is put away, a
  * gooey plus beside the assistant has its first rows and Quick open.
  */
 export function Dev() {
@@ -122,7 +123,6 @@ export function Dev() {
   const [catalog, setCatalog] = useState<CatalogApp[] | Error>();
   /** Counts Chat's Store's Try again: each loads the catalog again. */
   const [catalogTry, setCatalogTry] = useState(0);
-  const [trash, setTrash] = useState(false);
   const [menu, setMenu] = useState<DevMenu | null>(null);
   const [creating, setCreating] = useState(false);
   /** Add's "Zip file…", open. */
@@ -352,7 +352,7 @@ export function Dev() {
               repo={repo}
               onRepoOpen={repoOpen}
               at={inChat ? "chat" : inConnectors ? "connectors" : undefined}
-              onTrash={() => setTrash(true)}
+              onTrash={() => void openBrowse(BROWSE_TRASH).then(goFromHere(), fail)}
             />
           }
           right={
@@ -547,7 +547,6 @@ export function Dev() {
             />
           </LazyPart>
         )}
-        {trash && <Trash onClose={() => setTrash(false)} onError={fail} />}
         {deleting && (
           <ConfirmDialog
             key={deleting.id}

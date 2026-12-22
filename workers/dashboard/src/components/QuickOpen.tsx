@@ -10,9 +10,13 @@ import { Dialog } from "./Dialog";
 import { Icon, type IconName } from "./Icon";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
+import { useAccount } from "../lib/cloud";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, loadFileTree, openApp, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
+import { BROWSE_TRASH, openBrowse } from "../lib/open-browse";
 import { openWhenReady } from "../lib/opening";
+import { BROWSE_ENTRY } from "../lib/public-apps";
+import { copyOf } from "../../app-moves";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
 import { SETTINGS_FINDS } from "../lib/settings-panes";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
@@ -54,6 +58,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const store = useStoreAccess();
+  const signedIn = useAccount().status === "signed-in";
   const [apps, setApps] = useState<AppSummary[] | Error>([]);
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
   const [tree, setTree] = useState<{ files: HomeFile[]; folders: HostFolder[] } | Error>();
@@ -104,6 +109,10 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "Drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
     PLACES.filter((p) => typed || !p.within).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
+    // Trash is the Alto cloud's, and Browse shows it: to a person who removed Browse too, who is told it is added.
+    signedIn
+      ? [{ key: "place:trash", group: "Files", name: "Trash", meta: `Files you deleted, kept 30 days.${apps instanceof Error || copyOf(apps, BROWSE_ENTRY.id) ? "" : " It's in Browse, which this adds."}`, does: "Open in Browse", icon: "delete-02", open: async () => ({ tab: await openBrowse(BROWSE_TRASH) }) }]
+      : [],
     files,
   ];
   // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match
