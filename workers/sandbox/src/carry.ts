@@ -156,6 +156,7 @@ export interface Carried {
   files: number;
 }
 
+/** Its message is a sentence of its own: App info puts "Not moved yet:" or "Not yet:" before it. */
 export class CarryError extends Error {
   constructor(
     message: string,
@@ -248,7 +249,7 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
       } else if (d?.type === "alto:carry-noted") {
         finish();
       } else if (d?.type === "alto:carry-busy") {
-        finish(new CarryError("The app is still open in a tab or window, so it hasn't moved yet.", "carry-busy"));
+        finish(new CarryError("The app is still open in a tab or window.", "carry-busy"));
       } else if (d?.type === "alto:carry-refused") {
         finish(new CarryError(`The app's old copy refused: ${typeof d.why === "string" ? d.why : "no reason"}.`, "carry-refused"));
       } else if (d?.type === "alto:carry-failed") {
