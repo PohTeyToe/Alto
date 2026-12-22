@@ -1,21 +1,27 @@
 #!/usr/bin/env node
 // The first-party apps' move to alto-os.com (AUI-1063, workers/dashboard/app-moves.ts): every app whose DID is
 // did:web:appos.assistant-ui.workers.dev:apps:<app> (a did.json in workers/dashboard/public/apps/<app>/) moves to
-// did:web:alto-os.com:apps:<app>, which the same Worker serves on alto-os.com with the key Mint holds and AltoMovedFrom.
+// did:web:alto-os.com:apps:<app>, which the same Worker serves on alto-os.com with the key Mint holds and the old DID named in it.
 //
+//   node scripts/app-moves.mjs keys      Mint makes the P-384 key of each new DID that has no document yet, into
+//                                        workers/dashboard/app-new-keys.json: once landed and deployed, alto-os.com
+//                                        serves its document, naming the old DID. Harmless: the old one says nothing yet
 //   node scripts/app-moves.mjs prove     signs the proof of each app's move that has none yet with the key Mint holds
-//                                        (once the new document is live), into workers/dashboard/app-moves.json,
-//                                        checked against the old document's keys; the proofs there already stay as
-//                                        they are
-//   node scripts/app-moves.mjs dry-run   what `flip` changes, read live: per app, the entry its old document gains,
-//                                        and whether the move would hold (proof, new document, a build on its feed)
-//   node scripts/app-moves.mjs flip      refuses unless every app with a proof is ready (dry-run); then sets ALTO_APPS_MOVED to "1" in workers/dashboard/wrangler.jsonc: once landed
-//                                        and deployed, every old document says AltoMovedTo, and the host's 72 hours
-//                                        start for each app. Simon's to approve; nothing here lands it.
+//                                        for the old DID (once the new document is live), into
+//                                        workers/dashboard/app-moves.json, checked against the old document's keys; the
+//                                        proofs there already stay as they are. ALTO_APPS_MOVED is "1" in
+//                                        workers/dashboard/wrangler.jsonc, so LANDING A PROOF STARTS THAT APP'S MOVE: its
+//                                        old document says AltoMovedTo once deployed, and the host's 72 hours start.
+//                                        Simon's to approve. Taking the proof out again, while the move is pending,
+//                                        cancels it
+//   node scripts/app-moves.mjs dry-run   what landing the proofs here changes, read live: per app, the entry its old
+//                                        document gains, and whether the move would hold (proof, new document, a build on
+//                                        its feed). Exits 1 when an app with a proof here isn't ready
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, oldApp, oldDid, oldDocument, OLD_HOST } from "../workers/dashboard/app-moves.ts";
-import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
+import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, oldApp, oldDid, oldDocument, OLD_HOST } from "../workers/dashboard/app-moves.ts";
+import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, parseDid, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
@@ -23,6 +29,7 @@ import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
 const repo = resolve(import.meta.dirname, "..");
 const dir = join(repo, "workers/dashboard/public/apps");
 const proofsFile = join(repo, "workers/dashboard/app-moves.json");
+const keysFile = join(repo, "workers/dashboard/app-new-keys.json");
 const wrangler = join(repo, "workers/dashboard/wrangler.jsonc");
 
 /** Every first-party app with a DID document here, by folder, with its document. */
@@ -37,7 +44,20 @@ const fetcher = (u) => fetchDidDocument(new URL(u, "https://cli.invalid"));
 
 const [command] = process.argv.slice(2);
 
-if (command === "prove") {
+if (command === "keys") {
+  const keys = JSON.parse(readFileSync(keysFile, "utf8"));
+  for (const { app } of apps) {
+    if (keys[app] || movedToEntry(app)) continue;
+    // Mint says why it refused (not signed in: mint login) on stderr. A DID with no document yet needs no proof.
+    const out = execFileSync(process.execPath, [join(repo, "apps/mint/cli/mint.ts"), "key", "create", newDid(app), "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+    const key = JSON.parse(out).key;
+    if (typeof key !== "string" || parseDid(`did:key:${key}`)?.key.type !== "p384") throw new Error(`${app}: Mint didn't answer a P-384 key for ${newDid(app)}.`);
+    keys[app] = key;
+    // Kept as each is made: Mint makes a DID's key once.
+    writeFileSync(keysFile, `${JSON.stringify(keys, null, 2)}\n`);
+    console.log(`${app}: Mint holds ${newDid(app)}'s key ${key}.`);
+  }
+} else if (command === "prove") {
   // A proof there already stays: re-signing one would change a move that may be under way.
   const proofs = JSON.parse(readFileSync(proofsFile, "utf8"));
   const missing = [];
@@ -60,34 +80,22 @@ if (command === "prove") {
   if (missing.length) console.log(`No proof from Mint for: ${missing.join(", ")}.`);
 } else if (command === "dry-run") {
   const live = /"ALTO_APPS_MOVED":\s*"1"/.test(readFileSync(wrangler, "utf8"));
-  console.log(`ALTO_APPS_MOVED is ${live ? "set: landed, the old documents say AltoMovedTo" : "unset: flip sets it"}.\n`);
+  console.log(`ALTO_APPS_MOVED is ${live ? "set: a proof landed here starts its app's move" : "unset: no old document says it moved"}.\n`);
+  const notReady = [];
   let ready = 0;
   for (const a of apps) {
     const { ok, text } = await readiness(a);
     if (ok) ready++;
+    else if (movedToEntry(a.app)) notReady.push(a.app);
     console.log(text);
   }
   console.log(`${ready} of ${apps.length} ready. Not moved here: a DID document with no app here, did:key apps, other hosts' did:web, Mint's did:web:${OLD_HOST}:mint:… apps.`);
-} else if (command === "flip") {
-  const text = readFileSync(wrangler, "utf8");
-  if (/"ALTO_APPS_MOVED":\s*"1"/.test(text)) {
-    console.log("ALTO_APPS_MOVED is set already.");
-    process.exit(0);
-  }
-  // Every app with a proof moves at once: each must be ready (dry-run), or its proof comes out of app-moves.json first.
-  const flipping = apps.filter(({ app }) => movedToEntry(app));
-  const notReady = [];
-  for (const a of flipping) if (!(await readiness(a)).ok) notReady.push(a.app);
   if (notReady.length) {
-    console.error(`app-moves: not ready: ${notReady.join(", ")} (dry-run says why). Make them ready, or take their proofs out of ${proofsFile}.`);
-    process.exit(1);
+    console.error(`app-moves: not ready: ${notReady.join(", ")}. Make them ready, or take their proofs out of ${proofsFile}, before landing.`);
+    process.exitCode = 1;
   }
-  const next = text.replace(/("ALTO_MOVED_TO": "https:\/\/alto-os\.com")/, '$1, "ALTO_APPS_MOVED": "1"');
-  if (next === text) throw new Error(`app-moves: no "ALTO_MOVED_TO" var in ${wrangler} to set ALTO_APPS_MOVED beside.`);
-  writeFileSync(wrangler, next);
-  console.log(`Set ALTO_APPS_MOVED in ${wrangler}. Landing it deploys the AltoMovedTo entries (dry-run shows them).`);
 } else {
-  console.error("usage: node scripts/app-moves.mjs prove | dry-run | flip");
+  console.error("usage: node scripts/app-moves.mjs keys | prove | dry-run");
   process.exit(1);
 }
 
@@ -133,24 +141,26 @@ async function readiness({ app, doc }) {
   const entry = movedToEntry(app);
   if (!old) lines.push(`old document: couldn't read it`);
   else if (movedToFromDidDocument(old, from)) lines.push(`old document: says AltoMovedTo ${movedToFromDidDocument(old, from).to} already`);
-  else lines.push(`old document: no AltoMovedTo (as it should be until the flip)`);
-  if (!entry) lines.push(`flip adds: nothing (no proof: run prove with its key)`);
-  else lines.push(`flip adds to ${from}'s service: ${JSON.stringify(entry)}`);
+  else lines.push(`old document: no AltoMovedTo (as it should be until its proof lands)`);
+  if (!entry) lines.push(`landing adds: nothing (no proof: run prove with its key)`);
+  else lines.push(`landing adds to ${from}'s service: ${JSON.stringify(entry)}`);
   // The document as the old host will serve it, checked as the host checks a move.
   const after = old && entry ? oldDocument(old, true) : undefined;
   const proofOk = !!after && (await verifyMoveProof(from, to, entry.proof, keysFromDidDocument(old, from)));
   if (entry) lines.push(`proof: ${proofOk ? "verifies against the old document's keys" : "DOESN'T verify"}`);
-  // The new document lists the old one's keys, less those kept as files (newDocument).
-  const newKeys = next ? keysFromDidDocument(next, to) : [];
-  const sameKeys = !!old && newKeys.length > 0 && newKeys.every((k) => keysFromDidDocument(old, from).includes(k));
+  // The new document lists the key Mint made for it alone, or, for the apps that moved first, the old one's keys less
+  // those kept as files (newDocument).
+  const listed = next ? keysFromDidDocument(next, to) : [];
+  const made = NEW_KEYS[app] && keysFromDidDocument(newDocument(doc), to);
+  const keysOk = made ? listed.length === 1 && listed[0] === made[0] && listed[0].startsWith("p384:") : !!old && listed.length > 0 && listed.every((k) => keysFromDidDocument(old, from).includes(k));
   const backed = !!next && movedFromDidDocument(next, to).includes(from);
   const expected = JSON.stringify(newDocument(doc)) === JSON.stringify(next);
-  lines.push(`new document (https://${NEW_HOST}/apps/${app}/did.json): ${next ? `${sameKeys ? "the old document's keys" : "OTHER KEYS"}, ${backed ? "AltoMovedFrom the old DID" : "NO AltoMovedFrom"}${expected ? "" : ", not what this checkout makes"}` : "couldn't read it"}`);
+  lines.push(`new document (https://${NEW_HOST}/apps/${app}/did.json): ${next ? `${!keysOk ? "OTHER KEYS" : made ? "the P-384 key Mint made, alone" : "the old document's keys"}, ${backed ? "names the old DID" : "DOESN'T NAME the old DID"}${expected ? "" : ", not what this checkout makes"}` : "couldn't read it"}`);
   const build = await newestOnFeed(app, to);
   lines.push(`new feed (https://${NEW_HOST}${newFeedPath(app)}): ${build}`);
   // What the host would find once the old document says it moved: the documents pointing at each other.
   const check = after ? await checkMove(from, to, async (u) => (new URL(u, "https://x").searchParams.get("id") === from ? Response.json(after) : fetcher(u))) : undefined;
-  const ok = !!check?.ok && proofOk && sameKeys && build.startsWith("build ");
+  const ok = !!check?.ok && proofOk && keysOk && backed && expected && build.startsWith("build ");
   if (check && !check.ok) lines.push(`host check: ${check.why}`);
   lines.push(`=> ${ok ? "ready" : "NOT ready"}`);
   return { ok, text: `${app}  ${from} -> ${to}\n  ${lines.join("\n  ")}\n` };
