@@ -96,7 +96,6 @@ const SIDES = [
 /** Who is here, at the sidebar's foot. */
 function You() {
   const { index } = useBrowse();
-  const { closeSheet } = usePanels();
   const account = index && accountIn(index);
   return (
     <SkeletonReveal
@@ -108,13 +107,7 @@ function You() {
         </div>
       }
     >
-      {index && (
-        <Menu label="Account" side="top" width={216} trigger={<SidebarAccount name={account?.name ?? "Guest"} image={account?.image} />}>
-          <Item icon={Settings01Icon} onSelect={() => (closeSheet(), void alto.openSettings().catch(() => {}))}>
-            Alto Settings
-          </Item>
-        </Menu>
-      )}
+      {index && <SidebarAccount still name={account?.name ?? "Guest"} image={account?.image} />}
     </SkeletonReveal>
   );
 }
@@ -149,6 +142,11 @@ function Places() {
           <SidebarItem {...row({ at: "files" })}>Files</SidebarItem>
           <SidebarItem {...row({ at: "shared" })}>Shared</SidebarItem>
         </>
+      }
+      last={
+        <SidebarItem icon={Settings01Icon} onClick={() => (closeSheet(), b.openSettings())}>
+          Settings
+        </SidebarItem>
       }
       foot={(b.index ? accountIn(b.index) !== undefined : !b.failed) && <You />}
     >
@@ -797,6 +795,7 @@ function App() {
         done: () => run(() => alto.files.emptyTrash(shown), "Couldn't empty Trash."),
       });
     },
+    openSettings: () => void alto.openSettings().catch((e: unknown) => say(`Couldn't open Settings. ${why(e)}`, true)),
     // Alto shows it beside this one, or in its place.
     openStore: index && hasStore(index) && place.at === "apps" && !query.trim() ? () => void alto.files.openInApp("app:store").catch((e: unknown) => say(`Couldn't open the App Store. ${why(e)}`, true)) : undefined,
     newFolder: keeps && (() => {

@@ -131,6 +131,8 @@ export interface Browse {
   /** Takes it off: it stays where it is. */
   offHome: (entry: Entry) => void;
   emptyTrash: () => void;
+  /** Opens Alto's Settings, over Browse. */
+  openSettings: () => void;
   /** Opens Alto's App Store, from Applications, for a person who has it. */
   openStore: (() => void) | undefined;
   /** New, on every page: in this folder, or at the top of the host that keeps folders. Undefined with no such host here. */

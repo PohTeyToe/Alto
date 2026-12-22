@@ -7,8 +7,8 @@ import { Icon, type AnyIcon } from "./icons";
 import { Fold } from "./motion";
 import { ScrollFade } from "./scroll-fade";
 
-/** `end`: a button beside the name, such as Search. `nav`: the pages, which stay put while what is under them scrolls. `foot`: a `SidebarAccount`, or rows. */
-export function Sidebar({ label, name, end, nav, foot, children }: { label: string; name?: ReactNode; end?: ReactNode; nav?: ReactNode; foot?: ReactNode; children?: ReactNode }) {
+/** `end`: a button beside the name, such as Search. `nav`: the pages, which stay put while what is under them scrolls. `last`: rows that stay put under that, such as Settings. `foot`: a `SidebarAccount`, or rows. */
+export function Sidebar({ label, name, end, nav, last, foot, children }: { label: string; name?: ReactNode; end?: ReactNode; nav?: ReactNode; last?: ReactNode; foot?: ReactNode; children?: ReactNode }) {
   return (
     <nav className="sidebar" aria-label={label}>
       {(name || end) && (
@@ -19,6 +19,7 @@ export function Sidebar({ label, name, end, nav, foot, children }: { label: stri
       )}
       {nav && <div className="sidebar-nav">{nav}</div>}
       <ScrollFade className="sidebar-list">{children}</ScrollFade>
+      {last && <div className="sidebar-nav">{last}</div>}
       {foot && <div className="sidebar-foot">{foot}</div>}
     </nav>
   );
@@ -85,14 +86,22 @@ export function SidebarItem({ icon, selected, note, badge, end, href, onClick, c
   );
 }
 
-/** Who is here, at the foot: the `trigger` of a `Menu` that opens upward. */
-export const SidebarAccount = ({ name, detail, image, ref, ...props }: { name: string; detail?: string; image?: string; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) => (
-  <button type="button" className="sidebar-account" ref={ref} {...props}>
-    <Avatar name={name} image={image} size={20} />
-    <span>
-      {name}
-      {detail && <small> · {detail}</small>}
-    </span>
-    <Icon name={UnfoldMoreIcon} />
-  </button>
-);
+/** Who is here, at the foot: the `trigger` of a `Menu` that opens upward, or with `still` their name alone. */
+export function SidebarAccount({ name, detail, image, still, ref, ...props }: { name: string; detail?: string; image?: string; still?: boolean; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  const who = (
+    <>
+      <Avatar name={name} image={image} size={20} />
+      <span>
+        {name}
+        {detail && <small> · {detail}</small>}
+      </span>
+    </>
+  );
+  if (still) return <div className="sidebar-account">{who}</div>;
+  return (
+    <button type="button" className="sidebar-account" ref={ref} {...props}>
+      {who}
+      <Icon name={UnfoldMoreIcon} />
+    </button>
+  );
+}
