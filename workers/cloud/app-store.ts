@@ -116,7 +116,7 @@ export class AppStore extends DurableObject<Env> {
     // updated: when it last changed, to the minute, as its runner saw it (made, then written to; alto.files.list()).
     // storage: the room for blobs its owner gave it past the 1 GB every file has (its runner holds it; for App info).
     // Only the missing ones: any other failure of an ALTER (the object's storage full) throws here, not later as "no such column".
-    const has = new Set(sql.exec<{ name: string }>("SELECT name FROM pragma_table_info('rooms')").toArray().map((c) => c.name));
+    const has = new Set(sql.exec("SELECT name FROM pragma_table_info('rooms')").toArray().map((c) => c.name));
     for (const col of ["deleted INTEGER", "title TEXT", "size INTEGER", "open_web INTEGER", "updated INTEGER", "storage INTEGER"]) {
       if (!has.has(col.split(" ")[0]!)) sql.exec(`ALTER TABLE rooms ADD COLUMN ${col}`);
     }
