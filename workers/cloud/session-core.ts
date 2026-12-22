@@ -384,6 +384,7 @@ export class SessionCore {
         ...(f.kind ? { kind: f.kind, connection: f.connection, url: f.url } : {}),
         ...(f.by ? { by: f.by } : {}),
         readOnly: f.readOnly === true,
+        ...(f.viewing ? { viewing: true as const } : {}),
         off: f.off ?? [],
         tools: f.tools.map((t) => t.name),
         readOnlyTools: f.tools.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name),

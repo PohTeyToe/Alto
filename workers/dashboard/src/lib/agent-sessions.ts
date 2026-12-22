@@ -11,6 +11,8 @@ export interface SessionFile {
   url?: string;
   /** Its switches: only read-only tools, and tools off. */
   readOnly: boolean;
+  /** Opened to view only: the session relays its reading tools alone, whatever the switches say. */
+  viewing?: true;
   off: string[];
   readOnlyTools: string[];
   alias: string;

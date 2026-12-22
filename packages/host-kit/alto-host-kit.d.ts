@@ -997,6 +997,7 @@ export declare class SessionCore {
       url?: string;
       by?: string;
       readOnly: boolean;
+      viewing?: true;
       off: string[];
       tools: string[];
       readOnlyTools: string[];
