@@ -1,6 +1,6 @@
 // The tailer: sends a session's files to a trace host (host.ts) as they grow, read-only, from where the host is. It
 // opens each file for reading only (no lock: the agent keeps writing it), reads with a position (pread) from the
-// offset the host acked, and starts over if the file shrinks or the host asks (409).
+// offset the host acked, and starts over if the file shrinks, is replaced or the host asks (409).
 //
 //   a log (.jsonl)            its new bytes up to the last complete line, at most CHUNK_MAX at a time (a line longer
 //                             than that goes whole); Offset and Prefix-Digest (sha256 of the PREFIX bytes before it)
@@ -40,6 +40,8 @@ export interface TailerOptions {
 interface Sending {
   /** What the host holds (undefined: not asked yet). */
   acked?: number;
+  /** The last log opened at this path, even if it had no new lines. */
+  logId?: { dev: bigint; ino: bigint };
   restart?: boolean;
   busy: boolean;
   again: boolean;
@@ -103,9 +105,12 @@ export function tail(options: TailerOptions): { close(): void } {
       let chunk: Buffer<ArrayBuffer>;
       let prefix: Buffer;
       try {
-        const size = fstatSync(fd).size;
-        // The log can grow back to its old size while we wait for a complete line or retry a failed send.
-        if (size < s.acked!) s.restart = true;
+        const { dev, ino, size: bytes } = fstatSync(fd, { bigint: true });
+        const size = Number(bytes);
+        const replaced = s.logId && (s.logId.dev !== dev || s.logId.ino !== ino);
+        if (!s.logId || replaced) s.logId = { dev, ino };
+        // Remember the restart even if the log grows back while we wait for a complete line or retry.
+        if (replaced || size < s.acked!) s.restart = true;
         if (s.restart) s.acked = 0;
         if (size === s.acked) return;
         let length = Math.min(CHUNK_MAX, size - s.acked!);
