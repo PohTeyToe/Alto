@@ -34,6 +34,7 @@
 // (its LiveWorkers, sign-in scopes, config) under the old DID and knows nothing of the move, so the app stays on its old
 // DID there and here, and keeps working: no host says yet that it took a move (the planned GET
 // /alto-host/v1/did-moves). It follows, data and all, at the first scan after its files there are gone.
+import { copyOf, NEW_KEYS, newApp, oldApp } from "../../app-moves";
 import { getApp, listApps, movedFromOf, replaceBundle, updateApp, verifySigned, type AppSummary, type InstalledApp } from "./apps";
 import { pinOf } from "./app-source";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
@@ -109,6 +110,12 @@ async function lookFor(did: string, listed?: ReadonlyMap<string, DidMove>): Prom
   const apps = await listApps().catch(() => [] as AppSummary[]);
   const here = apps.find((a) => a.bundleId === did) ?? apps.find((a) => movedFromOf(a).includes(did));
   if (here) return { did: here.bundleId, app: here };
+  // One of Alto's own apps with a new DID built in here (app-new-keys.json), on its other DID: that copy at once. The list
+  // has a move only minutes after it commits, and a second copy added meanwhile would stay, beside one that never moves
+  // (followMoves). Both DIDs are known from this shell alone, never from what a link, a file or an app says.
+  const name = newApp(did) ?? oldApp(did);
+  const own = name && Object.hasOwn(NEW_KEYS, name) ? copyOf(apps, did) : undefined;
+  if (own) return { did: own.bundleId, app: own };
   const moves = listed ?? (await committedMoves().catch(() => undefined));
   const newest = (of: string) => {
     let at = of;
