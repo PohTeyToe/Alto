@@ -103,7 +103,7 @@ export function TagList({ thread, tags }: { thread: Thread; tags: string[] }) {
   );
 }
 
-function TagPicker({ tags, picked, onPick, label }: { tags: string[]; picked: string[]; onPick: (tags: string[]) => void; label: string }) {
+export function TagPicker({ tags, picked, onPick, label }: { tags: string[]; picked: string[]; onPick: (tags: string[]) => void; label: string }) {
   if (!tags.length) return null;
   return (
     <div className="post-tags" role="group" aria-label={label}>

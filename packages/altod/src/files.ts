@@ -17,7 +17,7 @@ import { codePath, keptBuild } from "./bundles.ts";
 import { boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, NoMethodError, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed } from "./kit.ts";
 import type { FileRow, Store } from "./store.ts";
-import { isPlatformHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
+import { isPlatformHeader } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 
 export interface BoxLimits {
   /** Wall time for one call into the box, and for starting it. */
@@ -230,8 +230,7 @@ export function fileObject(o: FilesOptions) {
       blobDelete: (key: unknown) => blobWrite(blobs.delete(key)),
       blobList: (options?: { after?: unknown; limit?: unknown }) => blobs.list(options),
     });
-    /** Who a call is for: the owner, or a viewer when the call says it is one at most (a file shown inside another app). */
-    const callerOf = (request: Request) => ({ user: owner.id, roles: [roleCapOf(request) ?? "owner"] });
+    const caller = { user: owner.id, roles: ["owner"] };
 
     const originsOf = (did: string) =>
       new Set([...o.store.shellOrigins(), ...(o.appOrigins?.(did) ?? [])]);
@@ -399,7 +398,7 @@ export function fileObject(o: FilesOptions) {
     app.post("/control/rpc", async (c) => {
       const { method, args } = (await c.req.json()) as { method: string; args: unknown[] };
       try {
-        const result = await withWorker((worker) => worker.rpc(method, args, callerOf(c.req.raw)));
+        const result = await withWorker((worker) => worker.rpc(method, args, caller));
         return c.json({ result: result === undefined ? null : result });
       } catch (e) {
         return answer(e, "rpc-error", 400);
@@ -412,7 +411,6 @@ export function fileObject(o: FilesOptions) {
       const path = url.pathname.slice("/app".length) || "/";
       const headers = new Headers(c.req.raw.headers);
       for (const k of Array.from(headers.keys())) if (isPlatformHeader(k)) headers.delete(k);
-      const caller = callerOf(c.req.raw);
       headers.set("x-alto-user", caller.user);
       headers.set("x-alto-roles", caller.roles.join(","));
       const method = c.req.method;

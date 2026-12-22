@@ -35,7 +35,6 @@ import {
 } from "./kit.ts";
 import { createSessions } from "./session.ts";
 import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
-import { ROLE_CAP_HEADER, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 import { fileMinute, openStore, storePath, type FileRow, type Store } from "./store.ts";
 
 export interface AltodOptions {
@@ -244,11 +243,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
 
   async function actor(request: Request, app: string, segments: string[]): Promise<Response> {
     const id = segments[0] ?? "";
-    // A file shown inside another app (alto.embedFile, a widget on Home) runs as a viewer at most, and not as its owner
-    // for this host's own calls. The cap only lowers, so any caller may send it.
-    const cap = roleCapOf(request);
     if (segments.length === 2 && segments[1] === "_delete" && request.method === "POST") {
-      if (cap) return fail(403, "read-only", "This file is shown inside another app, read-only.");
       if (!parseHostLiveWorkerId(id) || !store.beginFileDeletion(id, app)) return fail(404, "no-actor", "There's no such live file here.");
       await finishDeletion(id);
       log(`deleted ${id} (${app})`);
@@ -270,9 +265,9 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
             id: file.id,
             className: file.className,
             owner: store.owner()!.id,
-            isOwner: !cap,
+            isOwner: true,
             me: store.owner()!.id,
-            roles: [cap ?? "owner"],
+            roles: ["owner"],
             openWeb: null,
             storage: {
               bytes: BLOB_LIMITS.totalBytes,
@@ -306,7 +301,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           if (!body || typeof body.method !== "string") return fail(400, "bad-rpc", "Send { method, args }.");
           const res = await toFile(id, "control/rpc", {
             method: "POST",
-            headers: { "content-type": "application/json", ...(cap ? { [ROLE_CAP_HEADER]: cap } : {}) },
+            headers: { "content-type": "application/json" },
             body: JSON.stringify({ method: body.method, args: Array.isArray(body.args) ? body.args : [] }),
           });
           return fromBoxes(res);

@@ -4,6 +4,8 @@ import type { Mention } from "./community";
 
 /** Who a mention of everyone names. */
 export const EVERYONE = "*";
+/** What it is written as: no agent's name. */
+export const EVERYONE_NAME = "everyone";
 
 /** `names`: who may be mentioned here, EVERYONE among them where the writer may. Two people with one name are both mentioned. */
 export function mentionsIn(text: string, names: { id: string; name: string }[]): Mention[] {

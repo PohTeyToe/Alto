@@ -4,10 +4,11 @@ import { Avatar, Icon } from "alto-ui/kit";
 import { UserGroupIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { Mention } from "../backend/src/community";
+import { AgentFace } from "./agents";
 import { EVERYONE } from "../backend/src/mentions";
 
-/** Someone a message can mention. */
-export type Mentionable = { id: string; name: string; image?: string };
+/** Someone a message can mention: a person, or an agent. */
+export type Mentionable = { id: string; name: string; image?: string; agent?: boolean };
 
 /** What is typed of a name right before the caret, from its "@" on. */
 const TYPED = /(?:^|[\s(])@([^\n@]{0,40})$/;
@@ -73,7 +74,7 @@ export function useMentionPicker(box: RefObject<HTMLTextAreaElement | null>, tex
       <ul id={id} className="menu mention-list" role="listbox" aria-label="People to mention">
         {list.map((p, i) => (
           <li key={p.id} id={`${id}-${i}`} className="mi" role="option" aria-selected={i === on} data-highlighted={i === on || undefined} onPointerMove={() => i !== on && setAt(i)} onMouseDown={(e) => (e.preventDefault(), pick(p))}>
-            {p.id === EVERYONE ? <Icon name={UserGroupIcon} /> : <Avatar name={p.name} image={p.image} size={16} />}
+            {p.id === EVERYONE ? <Icon name={UserGroupIcon} /> : p.agent ? <AgentFace name={p.name} size={16} /> : <Avatar name={p.name} image={p.image} size={16} />}
             <span className="mi-text">{p.name}</span>
           </li>
         ))}

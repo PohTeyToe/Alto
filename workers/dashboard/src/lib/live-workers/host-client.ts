@@ -62,11 +62,6 @@
 //   x-alto-app: <app DID>               the app the shell is running (it
 //                                        verified the bundle's signature)
 //
-// and, on what the shell carries for a file shown inside another app (alto.embedFile, a widget on Home):
-//   x-alto-role-cap: viewer             the call runs as a viewer at most. The host takes it from any caller, since it
-//                                        only lowers; the app's own calls (/api/cloud/app/v1) carry it too. A host from
-//                                        before it ignores it, and such a call runs as the user.
-//
 //   GET  /actors                  this app's LiveWorkers there → { actors }
 //   POST /actors/<Class>          a new LiveWorker → 201 { id, name, role }
 //   POST /actors/<Class>?home     the app's home file: 201 when new, 200 after
@@ -108,7 +103,7 @@ import { CLOUD, HOST_RE, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, 
 import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
 import { bundleHash } from "../swbn/verify";
 import type { ErrorReport } from "../error-reports";
-import { ROLE_CAP_HEADER, isPlatformHeader } from "../cloud-headers";
+import { isPlatformHeader } from "../cloud-headers";
 import { withKeepalive } from "../keepalive";
 
 export const HOST_API = "/alto-host/v1";
@@ -663,19 +658,13 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return pending;
   }
 
-  /**
-   * A request's headers to this host: `from`'s, then the shell's own (its token, `proof`, the app), which nothing the app
-   * sent overrides. Of `from`'s x-alto-* only the cap goes on: backend.ts drops a frame's own and sets it for a frame
-   * that is shown inside another app.
-   */
+  /** A request's headers to this host: `from`'s, then the shell's own (its token, `proof`, the app), which nothing the app sent overrides. */
   #headers(app: HostedApp | undefined, proof: string, from?: HeadersInit): Headers {
     const headers = new Headers(from);
-    const cap = headers.get(ROLE_CAP_HEADER);
     for (const k of [...headers.keys()]) if (k === "authorization" || k === "dpop" || isPlatformHeader(k)) headers.delete(k);
     headers.set("authorization", `DPoP ${this.#token}`);
     headers.set("dpop", proof);
     if (app) headers.set(APP_HEADER, app.did);
-    if (cap) headers.set(ROLE_CAP_HEADER, cap);
     return headers;
   }
 

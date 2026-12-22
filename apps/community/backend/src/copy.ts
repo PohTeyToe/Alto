@@ -1,6 +1,7 @@
 // A community as one JSON document, to take out of its file (copyOf) and into a new one (Import): everything said and who
 // said it, by id, with the members' names. Not in it: the bytes of files (a message says which it had), who has read
-// what, who is an admin, and who was removed. Its format is a promise: a later version adds to it and still reads this one,
+// what, who is an admin, who was removed, and which sessions its agents were: they are in it by name, among the members
+// who left, and don't come along. Its format is a promise: a later version adds to it and still reads this one,
 // and this one leaves out what it doesn't know. Times are in milliseconds, `slow` in seconds. The messages are in order;
 // a thread or a pin whose message was deleted while the copy was made is left out on its way in.
 //
@@ -30,7 +31,7 @@ const PIECE = 200;
  * the messages there were by then. Every field is named here, so nothing gets into the format by itself.
  */
 export function* copyOf(store: Store, people: Person[]): Generator<string> {
-  const { community, categories, channels, threads, members, pins } = store.state(people);
+  const { community, categories, channels, threads, members, agents, pins } = store.state(people);
   const last = store.newest();
   const head = {
     format: FORMAT,
@@ -39,7 +40,7 @@ export function* copyOf(store: Store, people: Person[]): Generator<string> {
     community: { name: community.name, about: community.about, welcome: community.welcome, at: community.at },
     categories: categories.map(({ id, name, pos }) => ({ id, name, pos })),
     channels: channels.map(({ id, name, topic, forum, tags, category, pos, adminsOnly, slow, at }) => ({ id, name, topic, forum, tags, category, pos, adminsOnly, slow, at })),
-    members: members.map(({ id, name, role, joinedAt }) => ({ id, name, role, joinedAt })),
+    members: [...members.map(({ id, name, role, joinedAt }) => ({ id, name, role, joinedAt })), ...agents.map(({ id, name }) => ({ id, name, role: null }))],
     threads: threads.map(({ id, channel, root, title, suggested, by, at, locked, solved, tags }) => ({ id, channel, root, title, suggested, by, at, locked, solved, tags })),
     pins: pins.map(({ channel, message, by, at }) => ({ channel, message, by, at })),
   };

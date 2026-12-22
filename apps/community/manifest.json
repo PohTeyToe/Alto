@@ -13,7 +13,8 @@
   ],
   "alto": {
     "apis": [
-      "files"
+      "files",
+      "agents"
     ],
     "did": "did:web:alto-os.com:apps:community",
     "extension": "community",

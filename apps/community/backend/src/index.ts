@@ -8,18 +8,20 @@
 //     and the platform hands to onMcp(). The Alto CLI reaches the same tools: `alto attach <link>`, then
 //     `alto community <tool>`.
 //   From Alto, as someone's access changes (shared, a role changed, removed, left): onAccess, which the host shows as
-//     a join or leave line in the welcome channel.
+//     a join or leave line in the welcome channel. And as an agent session that had the file open ends: onSessionEnded,
+//     and the agent it was leaves.
 //
 // A new file is seeded on its first request: its channels and the owner's welcome (Store.seed). Who calls is the person
 // the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets in without one, nor
 // does someone an admin removed (host.ts kick): every door answers them 403 "removed".
 import { DurableObject } from "cloudflare:workers";
+import { fileEvents } from "@alto-os/sdk/statewire";
 import { Downloads } from "./copy";
 import { Files, type Blobs } from "./files";
 import { communityHost, Heard, Store, type AccessEvent, type Person } from "./host";
 
-/** How long an access change waits for the host to act on it before the platform is told to try again. */
-const ACCESS_WAIT_MS = 10_000;
+/** How long what Alto tells the file waits for the host to act on it before the platform is told to try again. */
+const HEARD_WAIT_MS = 10_000;
 
 /** The part of env.alto this file calls. */
 type Platform = { members(): Promise<{ owner: string }>; people(): Promise<Person[]>; blobs?: Blobs; caller(): { user?: string; roles: string[]; via?: string } | undefined };
@@ -29,6 +31,9 @@ export class Community extends DurableObject {
   #files = new Files(this.#store, () => this.#alto.blobs);
   #downloads = new Downloads();
   #access = new Heard<AccessEvent>();
+  #sessionEnds = new Heard<string>();
+  /** The file's MCP events, kept in its SQLite: made with the file, so none is lost before the host is built. */
+  #events = fileEvents(this.ctx.storage.sql);
   #host: ((request: Request) => Promise<Response>) | undefined;
   #seeding: Promise<void> | undefined;
 
@@ -49,7 +54,7 @@ export class Community extends DurableObject {
       await this.#seeding;
     }
     if (!this.#host) {
-      this.#host = communityHost({ store: this.#store, files: this.#files, access: this.#access, people: () => this.#alto.people(), atomic: (fn) => this.ctx.storage.transactionSync(fn) }, this.env, this.ctx.storage.sql);
+      this.#host = communityHost({ store: this.#store, files: this.#files, access: this.#access, sessionEnds: this.#sessionEnds, events: this.#events, people: () => this.#alto.people(), atomic: (fn) => this.ctx.storage.transactionSync(fn) }, this.env, this.ctx.storage.sql);
       void this.#files.sweep();
       // A copy that stopped part way in, its page closed.
       this.#store.dropParts();
@@ -62,12 +67,22 @@ export class Community extends DurableObject {
     return this.#store.seeded() ? this.#store.community().name : undefined;
   }
 
-  /** Someone's access changed: the host shows it. Not done in time, it throws, and the platform tells it again. */
-  async onAccess(event: AccessEvent): Promise<void> {
+  /** Someone's access changed: the host shows it. */
+  onAccess(event: AccessEvent): Promise<void> {
+    return this.#tell(this.#access, event);
+  }
+
+  /** An agent session that had this file open ended: the agent it was leaves. */
+  onSessionEnded({ session }: { session: string }): Promise<void> {
+    return this.#tell(this.#sessionEnds, session);
+  }
+
+  /** Hands the host what Alto told the file. Not done in time, it throws, and the platform tells it again. */
+  async #tell<T>(heard: Heard<T>, event: T): Promise<void> {
     await this.#built();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([this.#access.tell(event), new Promise((_, fail) => (timer = setTimeout(() => fail(new Error("Community's host didn't take the access change in time.")), ACCESS_WAIT_MS)))]);
+      await Promise.race([heard.tell(event), new Promise((_, fail) => (timer = setTimeout(() => fail(new Error("Community's host didn't take it in time.")), HEARD_WAIT_MS)))]);
     } finally {
       clearTimeout(timer);
     }

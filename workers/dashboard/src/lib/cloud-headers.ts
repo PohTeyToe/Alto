@@ -17,14 +17,11 @@ export const SHELL_CALL_HEADER = "x-alto-shell";
 /**
  * On an app frame's call to a LiveWorker, from the frame of a file another app shows (alto.embedFile), set by the shell
  * on what it carries and by @alto-os/sdk on the frame's own calls: the call runs as a viewer at most, whatever the
- * person's role (the only value is "viewer"). It can only lower a role, so a host (the cloud, altod) takes it from any
- * caller. A WebSocket names it as ROLE_CAP_PARAM, since a browser's socket carries no headers.
+ * person's role (the only value is "viewer"). It can only lower a role, so the cloud takes it from any caller. A
+ * WebSocket names it as ROLE_CAP_PARAM, since a browser's socket carries no headers.
  */
 export const ROLE_CAP_HEADER = "x-alto-role-cap";
 export const ROLE_CAP_PARAM = "alto_cap";
-/** The most a request may run as, as it says itself: "viewer", or undefined for the person's own role. */
-export const roleCapOf = (request: Request): "viewer" | undefined =>
-  (request.headers.get(ROLE_CAP_HEADER) ?? new URL(request.url).searchParams.get(ROLE_CAP_PARAM)) === "viewer" ? "viewer" : undefined;
 
 /**
  * A header only the platform sets: x-alto-*, and x-appos-*, which builds from before the rename (Dec 2026) still read

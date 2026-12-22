@@ -4,12 +4,13 @@
 // as a reconnect (history.ts). What the person sends shows at once and is marked "Not sent. Retry" if it fails; its words are never lost.
 import { ArrowTurnBackwardIcon, ArrowUp02Icon, Attachment01Icon, BubbleChatIcon, Cancel01Icon, Copy01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
-import { Avatar, IconButton, Item, LearnMore, Menu, TextReveal } from "alto-ui/kit";
+import { Avatar, Fold, IconButton, Item, LearnMore, Menu, ShimmerText, TextReveal } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { copyText } from "alto-ui/clipboard";
 import { Markdown } from "alto-ui/markdown";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { LIMITS, quoted, type Member, type Message, type State, type Thread } from "../backend/src/community";
+import { LIMITS, quoted, type Agent, type Member, type Message, type State, type Thread } from "../backend/src/community";
+import { AgentFace, answering } from "./agents";
 import { MessageFiles, UploadTray, type Upload } from "./files";
 import { replies } from "./forum";
 import { useStream, type Documents } from "./history";
@@ -52,7 +53,7 @@ function openLinks(e: MouseEvent) {
 /** What a system line says happened. */
 const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed", imported: "brought this community in from a copy" };
 
-export function StreamView({ place, start, documents, send, touched, read, me, members, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, mentionable, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
+export function StreamView({ place, start, documents, send, touched, read, me, members, agents, working, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, mentionable, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
   place: Place;
   /** What the top of its history says. */
   start?: ReactNode;
@@ -64,6 +65,9 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   read: number;
   me?: string;
   members: Member[];
+  agents: Agent[];
+  /** The person's own agents that are at work now, wherever. */
+  working: Agent[];
   /** Whether the person is more than a guest: they react. */
   canWrite: boolean;
   /** Whether the person may write here; if not, why (shown where the composer would be), or nothing for a guest. */
@@ -114,7 +118,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   /** Where the person had read to as the stream opened, or the newest message shown before the last break: the "New" line stays above the first message after it. */
   const [readFrom, setReadFrom] = useState(read);
   const byId = new Map(members.map((m) => [m.id, m]));
-  const nameOf = (id: string) => byId.get(id)?.name ?? (id === me ? "You" : "Someone");
+  const nameOf = (id: string) => byId.get(id)?.name ?? agents.find((a) => a.id === id)?.name ?? (id === me ? "You" : "Someone");
 
   // The document's messages, after the older ones history brought that it no longer holds.
   const doc = stream?.messages ?? [];
@@ -208,6 +212,13 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
 
   const newAt = messages.find((m) => m.n > readFrom && m.author !== me && m.authorKind !== "system")?.id;
 
+  const busy = new Intl.ListFormat("en").format(answering(working, place.slow.channel, messages).map((a) => a.name));
+  // Kept while the line folds away.
+  const said = useRef("");
+  if (busy) said.current = `${busy} ${busy.includes(" and ") ? "are" : "is"} answering…`;
+  /** The live agent a reply is to, by its name: it hears a reply that mentions it. */
+  const replyAgent = replying?.authorKind === "agent" ? agents.find((a) => a.id === replying.author && a.endedAt === undefined)?.name : undefined;
+
   let previous: Message | undefined;
   return (
     <div className="stream" data-stream={place.id}>
@@ -230,7 +241,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
           {stream && !messages.length && !waiting.length && <p className="quiet stream-empty">No messages yet. Say hello.</p>}
           <ol className="messages" aria-label={`Messages in ${place.label}`}>
             {messages.map((m) => {
-              const run = previous && !m.replyTo && m.authorKind === "person" && previous.authorKind === m.authorKind && previous.author === m.author && m.at - previous.at < RUN_MS && newAt !== m.id;
+              const run = previous && !m.replyTo && m.authorKind !== "system" && previous.authorKind === m.authorKind && previous.author === m.author && m.at - previous.at < RUN_MS && newAt !== m.id;
               previous = m;
               const author = byId.get(m.author);
               const thread = threads?.get(m.id);
@@ -309,10 +320,15 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
               </li>
             ))}
           </ol>
+          <Fold open={!!busy}>
+            <p className="answering" role="status">
+              <ShimmerText>{said.current}</ShimmerText>
+            </p>
+          </Fold>
         </div>
       </div>
       {canPost ? (
-        <Composer key={place.id} place={place} returned={returned} mentionable={mentionable} replying={replying} replyName={replying ? nameOf(replying.author) : ""} onCancelReply={() => setReplying(undefined)} uploads={uploads} dropping={dropping} onAttach={onAttach} onRetryUpload={onRetryUpload} onRemoveUpload={onRemoveUpload} onSend={(text) => {
+        <Composer key={place.id} place={place} returned={returned} mentionable={mentionable} replying={replying} replyName={replying ? nameOf(replying.author) : ""} replyAgent={replyAgent} onCancelReply={() => setReplying(undefined)} uploads={uploads} dropping={dropping} onAttach={onAttach} onRetryUpload={onRetryUpload} onRemoveUpload={onRemoveUpload} onSend={(text) => {
           atBottom.current = true;
           onSend(text, replying?.id);
           setReplying(undefined);
@@ -371,11 +387,12 @@ function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, name
           <span>{quoted(m.reply)}</span>
         </button>
       )}
-      <div className="message-side">{run ? <time className="message-time-short">{new Date(m.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time> : <Avatar name={name} image={image} size={32} />}</div>
+      <div className="message-side">{run ? <time className="message-time-short">{new Date(m.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time> : m.authorKind === "agent" ? <AgentFace name={name} size={32} /> : <Avatar name={name} image={image} size={32} />}</div>
       <div className="message-main">
         {!run && (
           <div className="message-head">
             <b>{name}</b>
+            {m.authorKind === "agent" && <span className="tag">Agent</span>}
             <time>{when(m.at)}</time>
             {pinned && <small>Pinned</small>}
           </div>
@@ -483,12 +500,14 @@ export function putBack(p: Pending) {
   sentAt.delete(p.channel);
 }
 
-function Composer({ place, returned, mentionable, replying, replyName, onCancelReply, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend }: {
+function Composer({ place, returned, mentionable, replying, replyName, replyAgent, onCancelReply, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend }: {
   place: Place;
   returned: number;
   mentionable: Mentionable[];
   replying?: Message;
   replyName: string;
+  /** The name of the agent it answers, which hears of it only if it is mentioned: so the reply starts with that. */
+  replyAgent?: string;
   onCancelReply: () => void;
   uploads: Upload[];
   /** Files are being dragged over the page. */
@@ -514,7 +533,13 @@ function Composer({ place, returned, mentionable, replying, replyName, onCancelR
   // A message put back is in the draft by now.
   useEffect(() => setText(drafts.get(place.id) ?? ""), [returned]);
   useEffect(() => {
-    if (replying) box.current?.focus();
+    if (!replying) return;
+    box.current?.focus();
+    if (!replyAgent) return;
+    const tag = `@${replyAgent}`;
+    setText((t) => (t.includes(tag) ? t : `${tag} ${t}`));
+    // Not replying after all, with nothing written yet.
+    return () => setText((t) => (t.trim() === tag ? "" : t));
   }, [replying?.id]);
   function send() {
     if (!ready) return;

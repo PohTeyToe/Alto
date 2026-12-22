@@ -4,10 +4,11 @@
 // cloudTransport: the main state is every page's (each receives only its own read markers), and the open channel's and
 // thread's messages are their documents, which view asks for (history.ts). Invite is Alto's Share sheet. The owner and
 // admins make, change, order and delete channels and categories, pin messages, lock threads, delete anyone's messages and
-// remove people; the owner makes admins and lets the removed back in. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
+// remove people; the owner makes admins and lets the removed back in. The owner and admins add agents from a channel's
+// menu (agents.tsx). Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
-import { Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, BubbleChatIcon, CheckmarkCircle02Icon, Delete02Icon, Download01Icon, FolderAddIcon, HashtagIcon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, Settings01Icon, Share08Icon, SquareLock01Icon, SquareUnlock01Icon, Upload01Icon, UserAdd01Icon, UserBlock01Icon, UserGroupIcon, UserRemove01Icon, UserStar01Icon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { Add01Icon, BotIcon, ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, BubbleChatIcon, CheckmarkCircle02Icon, Delete02Icon, Download01Icon, FolderAddIcon, HashtagIcon, LinkSquare02Icon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, Settings01Icon, Share08Icon, SquareLock01Icon, SquareUnlock01Icon, Upload01Icon, UserAdd01Icon, UserBlock01Icon, UserGroupIcon, UserRemove01Icon, UserStar01Icon } from "@hugeicons/core-free-icons";
+import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Avatar, ChoiceField, Confirm, GooeyPlus, IconButton, Item, Line, Menu, Pop, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
@@ -16,7 +17,7 @@ import { useCanWrite } from "alto-ui/live";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire, type Statewire } from "statewire";
-import { channelName, LIMITS, quoted, SLOW, suggestedTitle, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread, type Unread } from "../backend/src/community";
+import { channelName, LIMITS, quoted, SLOW, suggestedTitle, type Agent, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread, type Unread } from "../backend/src/community";
 import type { Commands } from "../backend/src/host";
 import { downloadCopy, importCopy } from "./copy";
 import { useFileDrop, useUploads } from "./files";
@@ -25,6 +26,7 @@ import { ForumView, PostDialog, replies, TagList, ThreadDialog } from "./forum";
 import type { Documents } from "./history";
 import type { Mentionable } from "./mentions";
 import { EVERYONE } from "../backend/src/mentions";
+import { AgentDialog, AgentFace, hearsWords, useAgents } from "./agents";
 import { putBack, StreamView, when, type Pending } from "./stream";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
@@ -131,9 +133,9 @@ const lastShown = () => {
   }
 };
 
-/** The open dialog: a channel's or category's (making one, or changing one), the community's, a new post's, or a thread's (starting one from `root`, or changing one). */
-type Editing = { what: "channel"; channel?: Channel; category: string | null } | { what: "category"; category?: Category } | { what: "community" } | { what: "post"; channel: Channel } | { what: "thread"; thread: Thread } | { what: "threadNew"; root: Message };
-type Deleting = { channel: Channel } | { category: Category } | { message: Message } | { post: Thread } | { member: Member };
+/** The open dialog: a channel's or category's (making one, or changing one), the community's, a new post's, a thread's (starting one from `root`, or changing one), or an agent's (adding one to `channel`, or changing one). */
+type Editing = { what: "channel"; channel?: Channel; category: string | null } | { what: "category"; category?: Category } | { what: "community" } | { what: "post"; channel: Channel } | { what: "thread"; thread: Thread } | { what: "threadNew"; root: Message } | { what: "agent"; agent?: Agent; channel?: string };
+type Deleting = { channel: Channel } | { category: Category } | { message: Message } | { post: Thread } | { member: Member } | { agent: Agent };
 
 function CommunityPage({ worker, state, send, documents, me, canEdit, connection, live }: { worker: LiveWorker; state: State; send: Send; documents?: Documents; me?: string; canEdit: boolean; connection: Connection; live: boolean }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -217,7 +219,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
     work.then(() => setToasts((all) => all.filter((t) => t.id !== id)), problem);
   }
   /** Nothing in it yet but its welcome, so a copy can take its place (the host has the last word). */
-  const isNew = !state.threads.length && !state.categories.length && state.channels.every((c) => !c.last || c.id === state.community.welcome);
+  const isNew = !state.threads.length && !state.agents.length && !state.categories.length && state.channels.every((c) => !c.last || c.id === state.community.welcome);
   const invite = () => void alto.share(worker.id).catch(problem);
 
   /** A thread that has something new for the person: they follow it (they have a marker in it), or it mentions them. */
@@ -227,7 +229,11 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   const mentionsIn = (c: Channel) => mentions.filter((m) => channelOf(m.stream) === c.id).length;
   const unread = (c: Channel) => c.id !== channel?.id && ((!!c.last && c.last.author !== me && c.last.n > (marks[c.id] ?? 0)) || state.threads.some((t) => t.channel === c.id && unreadThread(t)));
   const alone = state.members.filter((m) => m.role).length <= 1;
-  const nameOf = (id: string) => state.members.find((m) => m.id === id)?.name ?? "Someone";
+  const nameOf = (id: string) => (state.members.find((m) => m.id === id) ?? state.agents.find((a) => a.id === id))?.name ?? "Someone";
+  const sessions = useAgents(state, me, send);
+  const agents = state.agents.filter((a) => a.endedAt === undefined);
+  const working = agents.filter((a) => sessions.get(a.id)?.state === "working");
+  const addAgent = isAdmin && agents.length < LIMITS.agents ? (channel: string) => setEditing({ what: "agent", channel }) : undefined;
   const cannotPost = !canEdit ? undefined : channel?.adminsOnly && !isAdmin ? `Only the owner and admins post in #${channel.name}.` : undefined;
   const canPost = canEdit && !cannotPost;
   const locked = !!thread?.locked && !isAdmin;
@@ -268,7 +274,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
       },
     };
   });
-  const mentionable: Mentionable[] = [...state.members.filter((m) => m.role && m.id !== me).map((m) => ({ id: m.id, name: m.name ?? m.id, image: m.image })), ...(isAdmin ? [{ id: EVERYONE, name: "everyone" }] : [])];
+  const mentionable: Mentionable[] = [...state.members.filter((m) => m.role && m.id !== me).map((m) => ({ id: m.id, name: m.name ?? m.id, image: m.image })), ...agents.map((a) => ({ id: a.id, name: a.name, agent: true })), ...(isAdmin ? [{ id: EVERYONE, name: "everyone" }] : [])];
   const deletePost = (t: Thread) => channel?.forum && (isAdmin || !t.count);
   // Files let go over the open thread go there, anywhere else to the channel.
   const dropping = useFileDrop(
@@ -287,6 +293,8 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
     read: marks[id] ?? 0,
     me,
     members: state.members,
+    agents: state.agents,
+    working,
     canWrite: canEdit,
     isAdmin,
     worker,
@@ -319,6 +327,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
     if ("channel" in d) return { title: `Delete #${d.channel.name}?`, action: "Delete", about: d.channel.forum ? "Its posts are gone for everyone, for good." : "Its messages are gone for everyone, for good.", run: () => send.channelDelete(d.channel.id) };
     if ("category" in d) return { title: `Delete ${d.category.name}?`, action: "Delete", about: "Its channels stay, above every category.", run: () => send.categoryDelete(d.category.id) };
     if ("member" in d) return { title: `Remove ${d.member.name ?? d.member.id}?`, action: "Remove", about: "They can't read or write here any more, and an invite link doesn't let them back in. Their messages stay.", run: () => send.kick(d.member.id) };
+    if ("agent" in d) return { title: `Remove ${d.agent.name}?`, action: "Remove", about: `It can't read or write here any more. Its messages stay.${sessions.get(d.agent.id)?.startedHere ? " Its session ends." : ""}`, run: () => send.agentRemove(d.agent.id) };
     const from = "post" in d ? d.post : threads.find((t) => t.root === d.message.id);
     const root = "post" in d ? d.post.root : d.message.id;
     const about = !from || (!channel?.forum && !from.count) ? "It's gone for everyone." : deletePost(from) ? "The post and its replies are gone for everyone, for good." : "Its words are gone for everyone. The replies stay.";
@@ -337,7 +346,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
         sizes={{ right: ["296px", "240px", "420px"] }}
         headers={{
           left: <CommunityMenu name={state.community.name} isAdmin={isAdmin} canInvite={rank === "owner"} onInvite={invite} onDownload={() => busy("Preparing a copy", downloadCopy(worker, state.community.name))} onImport={rank === "owner" && isNew ? (file) => busy("Bringing the copy in", importCopy(send, file)) : undefined} onSettings={() => setEditing({ what: "community" })} onNewChannel={() => setEditing({ what: "channel", category: null })} onNewCategory={() => setEditing({ what: "category" })} />,
-          main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).map((p) => p.message)} pinned={() => send.pinned(channel.id)} threads={channel.forum ? [] : threads} unreadThread={unreadThread} onThread={openThread} inThread={!!thread} onMembers={toMembers} nameOf={nameOf} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onDelete={() => setDeleting({ channel })} onShare={invite} />,
+          main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).map((p) => p.message)} pinned={() => send.pinned(channel.id)} threads={channel.forum ? [] : threads} unreadThread={unreadThread} onThread={openThread} inThread={!!thread} onMembers={toMembers} nameOf={nameOf} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onAgent={addAgent && (() => addAgent(channel.id))} onDelete={() => setDeleting({ channel })} onShare={invite} />,
           right: thread && channel ? (
             <ThreadHead
               thread={thread}
@@ -368,6 +377,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             onNew={(category) => setEditing({ what: "channel", category })}
             onNewCategory={() => setEditing({ what: "category" })}
             onEdit={(c) => setEditing({ what: "channel", channel: c, category: c.category })}
+            onAgent={addAgent}
             onDelete={(c) => setDeleting({ channel: c })}
             onRenameCategory={(category) => setEditing({ what: "category", category })}
             onDeleteCategory={(category) => setDeleting({ category })}
@@ -389,7 +399,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             firstRun={false}
             pending={pending.filter((p) => p.thread === thread.id)}
           />
-        ) : <MemberList members={state.members} here={state.here} me={me} rank={rank} onAdmin={(m, on) => void run(send.setAdmin(m.id, on))} onRemove={(member) => setDeleting({ member })} />}
+        ) : <MemberList members={state.members} agents={state.agents} sessions={sessions} channels={ordered} nameOf={nameOf} onEditAgent={(agent) => setEditing({ what: "agent", agent })} onRemoveAgent={(agent) => setDeleting({ agent })} onShowAgent={(id) => void run(alto.agents.show(sessions.get(id)!.id))} here={state.here} me={me} rank={rank} onAdmin={(m, on) => void run(send.setAdmin(m.id, on))} onRemove={(member) => setDeleting({ member })} />}
       >
         <ThreadPanel opened={opened} thread={thread?.id} panel={panel} onClosed={() => setOpened(undefined)} />
         {channel?.forum ? (
@@ -442,6 +452,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
         )}
       </Panels>
       {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={() => setEditing(undefined)} onDone={(id) => openChannel(id)} send={send} problem={problem} />}
+      {editing?.what === "agent" && <AgentDialog agent={editing.agent} channel={editing.channel} channels={ordered} send={send} sessions={sessions} problem={problem} onClose={() => setEditing(undefined)} />}
       {editing?.what === "category" && <CategoryDialog category={editing.category} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
       {editing?.what === "community" && <CommunityDialog name={state.community.name} about={state.community.about} removed={state.removed ?? {}} onBack={(id) => void run(send.unkick(id))} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
       {editing?.what === "post" && (
@@ -620,7 +631,7 @@ function CommunityMenu({ name, isAdmin, canInvite, onInvite, onDownload, onImpor
 }
 
 /** The main header: the open channel's name (an admin's menu) and its topic; its threads, pins, Members and Share across from them. */
-function Bar({ channel, pins, pinned, threads, unreadThread, onThread, inThread, onMembers, nameOf, onPinned, isAdmin, viewOnly, onEdit, onDelete, onShare }: { channel: Channel; pins: string[]; pinned: () => Promise<Message[]>; threads: Thread[]; unreadThread: (t: Thread) => boolean; onThread: (id: string) => void; inThread: boolean; onMembers: () => void; nameOf: (id: string) => string; onPinned: (id: string) => void; isAdmin: boolean; viewOnly: boolean; onEdit: () => void; onDelete: () => void; onShare: () => void }) {
+function Bar({ channel, pins, pinned, threads, unreadThread, onThread, inThread, onMembers, nameOf, onPinned, isAdmin, viewOnly, onEdit, onAgent, onDelete, onShare }: { channel: Channel; pins: string[]; pinned: () => Promise<Message[]>; threads: Thread[]; unreadThread: (t: Thread) => boolean; onThread: (id: string) => void; inThread: boolean; onMembers: () => void; nameOf: (id: string) => string; onPinned: (id: string) => void; isAdmin: boolean; viewOnly: boolean; onEdit: () => void; onAgent?: () => void; onDelete: () => void; onShare: () => void }) {
   const { toggle, isOpen } = usePanels();
   const narrow = useNarrow();
   const name = (
@@ -639,6 +650,11 @@ function Bar({ channel, pins, pinned, threads, unreadThread, onThread, inThread,
             <Item icon={PencilEdit02Icon} onSelect={onEdit}>
               Edit channel
             </Item>
+            {onAgent && (
+              <Item icon={BotIcon} onSelect={onAgent}>
+                Add an agent
+              </Item>
+            )}
             <Item icon={Delete02Icon} danger onSelect={onDelete}>
               Delete channel
             </Item>
@@ -723,7 +739,7 @@ function PinnedList({ read, nameOf, onPick }: { read: () => Promise<Message[]>; 
  * The sidebar: the channels above every category, then a folding section for each category, in order. Unread ones are
  * in ink; the open one is gray. An admin's rows have a menu, and drag to another place.
  */
-function ChannelList({ categories, inCategory, open, unread, mentions, isAdmin, me, rank, onOpen, onNew, onNewCategory, onEdit, onDelete, onRenameCategory, onDeleteCategory, onMove, onMoveCategory, onInvite }: {
+function ChannelList({ categories, inCategory, open, unread, mentions, isAdmin, me, rank, onOpen, onNew, onNewCategory, onEdit, onAgent, onDelete, onRenameCategory, onDeleteCategory, onMove, onMoveCategory, onInvite }: {
   categories: Category[];
   inCategory: (id: string | null) => Channel[];
   open?: string;
@@ -737,6 +753,8 @@ function ChannelList({ categories, inCategory, open, unread, mentions, isAdmin, 
   onNew: (category: string | null) => void;
   onNewCategory: () => void;
   onEdit: (c: Channel) => void;
+  /** Adds an agent to the channel of this id. */
+  onAgent?: (channel: string) => void;
   onDelete: (c: Channel) => void;
   onRenameCategory: (c: Category) => void;
   onDeleteCategory: (c: Category) => void;
@@ -780,6 +798,11 @@ function ChannelList({ categories, inCategory, open, unread, mentions, isAdmin, 
               <Item icon={PencilEdit02Icon} onSelect={() => onEdit(c)}>
                 Edit channel
               </Item>
+              {onAgent && (
+                <Item icon={BotIcon} onSelect={() => onAgent(c.id)}>
+                  Add an agent
+                </Item>
+              )}
               <Item icon={ArrowUp01Icon} disabled={i === 0} onSelect={() => onMove(c, c.category, i - 1)}>
                 Move up
               </Item>
@@ -880,24 +903,69 @@ function ChannelList({ categories, inCategory, open, unread, mentions, isAdmin, 
 const RANK_WORDS: Record<Rank, string> = { owner: "Owner", admin: "Admin", member: "Member", guest: "Guest" };
 
 /**
- * The right panel: who is in the community, as Owner, Admins, Members and Guests, a dot on those who have it open now.
- * The owner makes and unmakes admins and removes anyone; an admin removes members and guests.
+ * The right panel: who is in the community, as Owner, Admins, Members, Agents and Guests, a dot on those who have it open
+ * now, and the agents that left. The owner makes and unmakes admins and removes anyone; an admin removes members and
+ * guests. Who added an agent changes it and opens its session; they and the owner remove it.
  */
-function MemberList({ members, here, me, rank, onAdmin, onRemove }: { members: Member[]; here: string[]; me?: string; rank: Rank; onAdmin: (m: Member, on: boolean) => void; onRemove: (m: Member) => void }) {
+function MemberList({ members, agents, sessions, channels, nameOf, onEditAgent, onRemoveAgent, onShowAgent, here, me, rank, onAdmin, onRemove }: { members: Member[]; agents: Agent[]; sessions: Map<string, AgentSession>; channels: Channel[]; nameOf: (id: string) => string; onEditAgent: (a: Agent) => void; onRemoveAgent: (a: Agent) => void; onShowAgent: (id: string) => void; here: string[]; me?: string; rank: Rank; onAdmin: (m: Member, on: boolean) => void; onRemove: (m: Member) => void }) {
   const isOwner = rank === "owner";
   const removes = (m: Member) => m.role !== "owner" && (isOwner || (rank === "admin" && !m.admin));
   const all = members.filter((m) => m.role).sort((a, b) => Number(here.includes(b.id)) - Number(here.includes(a.id)));
+  const live = agents.filter((a) => a.endedAt === undefined);
+  const left = agents.filter((a) => a.endedAt !== undefined).sort((a, b) => b.endedAt! - a.endedAt!);
+  const agentRow = (a: Agent) => {
+    const mine = a.by === me;
+    const session = sessions.get(a.id);
+    const on = a.endedAt === undefined;
+    return (
+      <li key={a.id} className="member is-agent">
+        <span className="member-face">
+          <AgentFace name={a.name} size={28} live={on} />
+        </span>
+        <span className="member-name">
+          {a.name}
+          <small>{`${mine ? "Your" : `${nameOf(a.by)}'s`} agent`}</small>
+          {on && <small>{session?.state === "error" ? "Stopped on its computer" : hearsWords(a, channels)}</small>}
+        </span>
+        {on && (rank === "owner" || (mine && rank !== "guest")) && (
+          <Menu label={a.name} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" size={16} />}>
+            {session && (
+              <Item icon={LinkSquare02Icon} onSelect={() => onShowAgent(a.id)}>
+                Open its session
+              </Item>
+            )}
+            {mine && rank !== "member" && (
+              <Item icon={PencilEdit02Icon} onSelect={() => onEditAgent(a)}>
+                Channels and hearing
+              </Item>
+            )}
+            <Item icon={UserBlock01Icon} danger onSelect={() => onRemoveAgent(a)}>
+              Remove from community
+            </Item>
+          </Menu>
+        )}
+      </li>
+    );
+  };
+  const agentGroup = (label: string, list: Agent[]) =>
+    list.length > 0 && (
+      <section key={label} className="member-group" aria-label={label}>
+        <h3>{`${label} · ${list.length}`}</h3>
+        <ul>{list.map(agentRow)}</ul>
+      </section>
+    );
   const groups: [string, Member[]][] = [
     ["Owner", all.filter((m) => m.role === "owner")],
     ["Admins", all.filter((m) => m.role === "editor" && m.admin)],
     ["Members", all.filter((m) => m.role === "editor" && !m.admin)],
+    ["Agents", []],
     ["Guests", all.filter((m) => m.role === "viewer")],
   ];
   return (
     <div className="members">
       {groups.map(
         ([label, list]) =>
-          list.length > 0 && (
+          label === "Agents" ? agentGroup(label, live) : list.length > 0 && (
             <section key={label} className="member-group" aria-label={label}>
               <h3>{`${label} · ${list.length}`}</h3>
               <ul>
@@ -933,6 +1001,7 @@ function MemberList({ members, here, me, rank, onAdmin, onRemove }: { members: M
             </section>
           ),
       )}
+      {agentGroup("Left", left)}
     </div>
   );
 }

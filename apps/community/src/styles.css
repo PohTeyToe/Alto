@@ -222,7 +222,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.message-head > :is(time, small) {
+.message-head > :is(time, small, .tag) {
   flex: none;
   color: var(--ink-3);
   font-size: 12px;
@@ -259,6 +259,15 @@
 }
 .invite {
   margin-top: 12px;
+}
+
+/* Under the newest message, while one of the person's own agents is answering. */
+.answering {
+  margin: 0;
+  padding: 12px 0 0 44px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 /* What a message says, as Markdown: one size, its blocks close together; code in mono on the track. */
@@ -629,6 +638,23 @@
   font-weight: 500;
 }
 
+/* A finger's room around the small things in a message. */
+@media (pointer: coarse) {
+  .thread-link,
+  .quote,
+  .reaction {
+    position: relative;
+  }
+  :is(.thread-link, .quote, .reaction)::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+  .reaction::after {
+    inset-block: -2px;
+  }
+}
+
 /* A forum: how its posts are sorted and which tags they have, then the posts as rows in a card. */
 .forum-bar {
   display: flex;
@@ -770,6 +796,16 @@ button.tag[aria-pressed="true"] {
 .member-name > small {
   color: var(--ink-3);
   font-size: 12px;
+}
+/* Under an agent's name: whose it is, and what it hears. */
+.member.is-agent {
+  padding-block: 4px;
+}
+.is-agent > .member-name > small {
+  display: block;
+  overflow: hidden;
+  line-height: 16px;
+  text-overflow: ellipsis;
 }
 @media (hover: hover) {
   .member:not(:hover) > :last-child:not(.member-name, :focus-within, :has([aria-expanded="true"])) {
