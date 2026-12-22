@@ -16,7 +16,7 @@
 //   Inbox           one per user: notifications apps sent them, the apps they have files of, their profile
 //   Drive           one per user: their folders, and the name and folder of each file they own (drive.ts)
 //   Directory       one: handles, each person's unique name here, and their latest sign-in's membership, email
-//                   included, for members-only checks (handles.ts); the beta gate's Discord links (discord.ts)
+//                   included, for members-only checks (handles.ts); the Discord gate's links (discord.ts)
 //   Workspace       one per user: their webhook relays' count, which files they let an agent into, their agent
 //                   sessions and Agentbase hosts, and which app holds each of their OS roles (roles.ts)
 //   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
@@ -120,7 +120,7 @@ export interface Env {
   ALTO_VAPID_KEY?: string;
   APPOS_VAPID_KEY?: string;
   /**
-   * Secrets for the beta gate's Discord (discord.ts): the "nom" application's OAuth client secret, and its bot's token,
+   * Secrets for the Discord gate (discord.ts): the "nom" application's OAuth client secret, and its bot's token,
    * which checks who is in Alto's server and adds people to it. Unset: nobody can connect, and checks keep what's kept.
    */
   DISCORD_CLIENT_SECRET?: string;
@@ -687,15 +687,15 @@ export type DriveOp =
 export class Directory extends DurableObject<Env> {
   #dir = new HandleDirectory(this.ctx.storage.sql);
   #discord = new DiscordLinks(this.ctx.storage.sql);
-  // The beta gate's Discord links and flows (discord.ts).
+  // The Discord gate's links and flows (discord.ts).
   discordLinkOf(user: string) {
     return this.#discord.linkOf(user);
   }
-  discordLink(user: string, discord: string): boolean {
-    return this.#discord.link(user, discord, Date.now());
+  discordLink(user: string, discord: string, member = true): boolean | "used" {
+    return this.#discord.link(user, discord, member, Date.now());
   }
-  discordNoteCheck(user: string, discord: string, member: boolean): void {
-    this.#discord.noteCheck(user, discord, member, Date.now());
+  discordNoteCheck(user: string, discord: string, member: boolean, at = Date.now()): void {
+    this.#discord.noteCheck(user, discord, member, at);
   }
   discordBegin(user: string, back: string) {
     return this.#discord.begin(user, back, Date.now());

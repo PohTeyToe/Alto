@@ -13,7 +13,7 @@ import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, par
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { membershipNow, oauthRoute } from "./oauth-routes";
 import { accountsMembership } from "./accounts-membership";
-import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinishError, type DiscordStore } from "./discord";
+import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./discord";
 import { liveFileRoute } from "./livefile";
 import { relayRoute } from "./relay";
 import { cutAnswer, isRestart, toRunner } from "./runner-reset";
@@ -108,7 +108,7 @@ const membershipSeen = new Map<string, string>();
 const discordSeen = new Map<string, number>();
 const DISCORD_SEEN_MS = 60_000;
 
-/** The beta gate is on and this person isn't in Alto's Discord (discord.ts): a 403. */
+/** The Discord gate is on and this person isn't in Alto's Discord (discord.ts): a 403. */
 class NotInDiscord extends Error {}
 
 /** The few ops on a person's Drive, from a page's or a CLI's JSON; undefined for anything else. */
@@ -606,13 +606,13 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return r;
   }
 
-  // --- The beta gate (discord.ts): the dashboard asks these for a person whose sign-in it verified.
+  // --- The Discord gate (discord.ts): the dashboard asks these for a person whose sign-in it verified.
 
   #discordStore = (): DiscordStore => this.ctx.exports.Directory.getByName("all");
 
-  async #discordAccess(user: string): Promise<DiscordAccess> {
+  async #discordAccess(user: string, pressed = false): Promise<DiscordAccess> {
     if ((discordSeen.get(user) ?? 0) > Date.now()) return "member";
-    const access = await discordAccess(this.#discordStore(), this.env, user, log);
+    const access = await discordAccess(this.#discordStore(), this.env, user, log, pressed);
     if (access !== "member") discordSeen.delete(user);
     else {
       if (discordSeen.size >= 10_000) discordSeen.clear();
@@ -622,17 +622,17 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /** Whether `user` may use Alto now, while the gate is on. */
-  discordAccess(user: string): Promise<DiscordAccess> {
-    return this.#discordAccess(user);
+  discordAccess(user: string, pressed = false): Promise<DiscordAccess> {
+    return this.#discordAccess(user, pressed);
   }
 
   /** Connect Discord: the Discord page to send `user` to, coming back to `redirect`, then to `back`. */
-  discordBegin(user: string, back: string, redirect: string): Promise<string> {
-    return discordBegin(this.#discordStore(), user, back, redirect);
+  discordBegin(user: string, back: string, redirect: string, ask = false): Promise<string> {
+    return discordBegin(this.#discordStore(), user, back, redirect, ask);
   }
 
   /** Discord's callback, for `user` signed in on the browser that brought it. */
-  discordFinish(user: string, state: string, code: string, redirect: string): Promise<{ back: string } | { error: DiscordFinishError }> {
+  discordFinish(user: string, state: string, code: string, redirect: string): Promise<DiscordFinish> {
     return discordFinish(this.#discordStore(), this.env, user, state, code, redirect, log, (p) => this.ctx.waitUntil(p));
   }
 
@@ -726,7 +726,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // sign-in only the cloud verifies. Only the dashboard's binding reaches this entrypoint, with headers it wrote.
     const members = request.headers.get(MEMBERS_ONLY);
     if (p && members !== null && !p.member?.(members)) throw new NotAMember();
-    // The beta gate (discord.ts), on the same requests.
+    // The Discord gate (discord.ts), on the same requests.
     if (p && request.headers.get(DISCORD_GATE) === "1" && (await this.#discordAccess(p.id)) !== "member") throw new NotInDiscord();
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
   }

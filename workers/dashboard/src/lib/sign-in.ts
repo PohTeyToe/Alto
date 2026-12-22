@@ -17,14 +17,20 @@ export function leave(url: string) {
   location.assign(url);
 }
 
-/** Starts the Alto Cloud sign-in (assistant-ui accounts); comes back to `path` (the #fragment survives in sessionStorage). */
-export function signIn(path = location.pathname + location.search + location.hash) {
+/** Keeps `path`'s #fragment, which a redirect drops, for when this tab comes back to `path` (restoreReturnHash). */
+export function keepHash(path: string) {
   const url = new URL(path, location.origin);
   try {
     if (url.hash) sessionStorage.setItem(RETURN_HASH, JSON.stringify({ path: url.pathname + url.search, hash: url.hash }));
   } catch {
     /* storage blocked: the fragment is lost */
   }
+}
+
+/** Starts the Alto Cloud sign-in (assistant-ui accounts); comes back to `path` (the #fragment survives in sessionStorage). */
+export function signIn(path = location.pathname + location.search + location.hash) {
+  keepHash(path);
+  const url = new URL(path, location.origin);
   const back = url.pathname + url.search;
   if (ownJar()) handOff(back);
   else leave(`/api/auth/login?return=${encodeURIComponent(back)}`);

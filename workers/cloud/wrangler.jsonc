@@ -65,7 +65,7 @@
   },
   // Web push (push.ts) signs with ALTO_VAPID_KEY (APPOS_VAPID_KEY until that is set), a secret: node scripts/vapid-key.mjs makes one and says how to set it.
   // Without it, notices stay in the Inbox and nothing is pushed.
-  // The beta gate's Discord (discord.ts): DISCORD_CLIENT_SECRET (the "nom" application's) and DISCORD_BOT_TOKEN, secrets.
+  // The Discord gate (discord.ts): DISCORD_CLIENT_SECRET (the "nom" application's) and DISCORD_BOT_TOKEN, secrets.
   // The cleanup, hourly (worker.ts scheduled).
   "triggers": { "crons": ["23 * * * *"] },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.

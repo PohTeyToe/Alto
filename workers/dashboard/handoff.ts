@@ -98,6 +98,8 @@ export type HandoffDeps = {
   auth(request: Request): Promise<Response | null>;
   /** The origin a native app's hand-off ends at, when this is it. */
   native?: string;
+  /** What signing in takes besides, for Safari's first page to say (discord-gate.ts); unset: nothing. */
+  takes?: string;
 };
 
 /** What a hand-off was started with: accounts' page for the flow, its state, where the app goes after, whether the app is a native one, and whether it is Alto Desktop, whose browser may be any. */
@@ -161,11 +163,11 @@ async function started(store: HandoffStore, id: string | null | undefined): Prom
 }
 
 /** Safari's first page: only for someone who just tapped Sign in in the app. */
-function askContinue(id: string): Response {
+function askContinue(id: string, takes?: string): Response {
   return noStore(
     page(
       200,
-      `<p>Sign in to the Alto app on this device.</p>
+      `<p>Sign in to the Alto app on this device.${takes ? ` ${escape(takes)}` : ""}</p>
 <p>Only continue if you just tapped Sign in in the Alto app. If you didn't, close this page.</p>
 <form method="post" action="${HANDOFF}/open?h=${id}"><nav><button>Continue</button></nav></form>`,
     ),
@@ -295,7 +297,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     // The warning reads no record: it needs only the name, and Safari may load it before the app's /start lands.
     if (method === "GET") {
       await log("open", id);
-      return askContinue(id);
+      return askContinue(id, deps.takes);
     }
     if (method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
     // Only this page's own form continues: another site can't post it for the person.

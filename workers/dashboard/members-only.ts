@@ -1,4 +1,4 @@
-// Alto for members only (workers/dashboard/wrangler.jsonc ALTO_MEMBERS_ONLY, set in production for now; AUI-602): signing
+// Alto for members only (workers/dashboard/wrangler.jsonc ALTO_MEMBERS_ONLY, "1" for on; AUI-602): signing
 // in and the signed-in cloud routes are for App Store members (workers/dashboard/store.ts). Someone signed out is a
 // guest: Home (/), Explore (/explore), the privacy policy, the terms and the pages of what is on the device
 // (src/lib/shell-paths.ts GUEST_PAGES) are the shell as it is with no account, with the code it runs on (worker.ts shellFile). Any other page of the shell offers a guest sign-in, and someone signed in who is
@@ -37,7 +37,8 @@ export const isLandingPage = (pathname: string): boolean => pageAt(pathname) !==
 
 /**
  * The refusal page's one script (script-src 'self'), built with the landing page from explore/members-only.ts: Sign in
- * is the shell's own signIn() (src/lib/sign-in.ts), once only and keeping the #fragment (a link's key, #k=…).
+ * is the shell's own signIn() (src/lib/sign-in.ts), once only and keeping the #fragment (a link's key, #k=…). The
+ * Discord gate's page (discord-gate.ts) has it too.
  */
 export const SIGN_IN_SCRIPT = `${EXPLORE}members-only.js`;
 
@@ -46,9 +47,10 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 /**
  * The refusal as a page of its own, in place of the shell's page (worker.ts shellFile) and on dbat.ts's routes. Drawn
  * as the empty states are (the shell's .home-empty): in the middle, Alto's name, a line in the muted ink, and the ways on
- * as outlined pills. Installed apps' sign-in hand-off (handoff.ts) draws its pages with it too.
+ * as outlined pills. Installed apps' sign-in hand-off (handoff.ts) and the Discord gate (discord-gate.ts) draw their pages with it too. `title` is text,
+ * escaped here.
  */
-export function page(status: number, body: string): Response {
+export function page(status: number, body: string, title = "Alto"): Response {
   const html = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -61,21 +63,28 @@ export function page(status: number, body: string): Response {
   @media (prefers-color-scheme: dark) { :root { --ground: #111111; --ink: #ededed; --muted: #a0a0a0; --line: rgb(255 255 255 / 0.14); --hover: rgb(255 255 255 / 0.07); } }
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font: 14px/20px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; background: var(--ground); color: var(--muted); }
   main { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 22rem; padding: 24px; text-align: center; }
-  h1 { margin: 0; color: var(--ink); font-size: 17px; line-height: 24px; font-weight: 500; }
-  p { margin: 0; }
+  h1 { margin: 0; color: var(--ink); font-size: 17px; line-height: 24px; font-weight: 500; overflow-wrap: anywhere; }
+  p { margin: 0; text-wrap: balance; }
+  .small { font-size: 12px; line-height: 16px; }
   nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
   form { display: contents; }
   a, button { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; text-decoration: none; cursor: pointer; }
   a:hover, a:focus-visible, button:hover, button:focus-visible { background: var(--hover); outline: 0; }
+  a.primary { background: var(--ink); box-shadow: none; color: var(--ground); }
+  a.primary:hover { opacity: 0.88; }
+  a.primary:focus-visible { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink); }
 </style>
 <main>
-<h1>Alto</h1>
+<h1>${escape(title)}</h1>
 ${body}
 </main>
 </html>
 `;
   return new Response(html, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
+
+/** Whether Alto is for members only: ALTO_MEMBERS_ONLY is "1". */
+export const membersOnly = (env: { ALTO_MEMBERS_ONLY?: string }) => env.ALTO_MEMBERS_ONLY === "1";
 
 /**
  * The answer for someone who isn't a member, or null for a member. A page load gets a page: signed out, with Sign

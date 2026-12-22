@@ -10,7 +10,7 @@ import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { Panels } from "../components/Panels";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
-import { loadCatalog, loadUnpublished, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { loadCatalog, loadUnpublished, useStoreAccess, useUnpublishedAccess, type CatalogApp } from "../lib/catalog";
 import { useAssistant } from "../lib/assistant";
 import { setTabInfo } from "../lib/tabs";
 import { createDevApp, forkToDraft, removeDevApp, zipToDraft } from "../lib/dev-apps";
@@ -69,7 +69,8 @@ export function Dev() {
   const infoFiles = useFiles(info !== null);
   /** A question a store app's menu asks before it acts. */
   const store = useStoreAccess();
-  /** The repository's apps the store doesn't list yet: for members, as the store is. */
+  const member = useUnpublishedAccess();
+  /** The repository's apps the store doesn't list yet: for members. */
   const [unpublished, setUnpublished] = useState<CatalogApp[]>([]);
   /** The store's apps, for their logos. */
   const [catalog, setCatalog] = useState<CatalogApp[]>([]);
@@ -145,12 +146,12 @@ export function Dev() {
 
   useEffect(() => {
     let stale = false;
-    if (store) void loadUnpublished().then((list) => !stale && setUnpublished(list), () => {});
+    if (member) void loadUnpublished().then((list) => !stale && setUnpublished(list), () => {});
     else setUnpublished([]);
     return () => {
       stale = true;
     };
-  }, [store]);
+  }, [member]);
 
   useEffect(() => {
     let stale = false;

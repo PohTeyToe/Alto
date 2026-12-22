@@ -1,4 +1,5 @@
-// Who sees the App Store (workers/dashboard/worker.ts): people signed in with a
+// Who sees the App Store (workers/dashboard/worker.ts storeFile). With open sign-up (ALTO_MEMBERS_ONLY off), everyone
+// signed in, and its apps' feeds and builds are for anyone. While Alto is for members only: people signed in with a
 // verified @assistant-ui.com email or one the worker's STORE_EXTRA_MEMBERS
 // lists, and accounts' staff.
 // The catalog and the apps only the store lists answer 401 signed out and 403

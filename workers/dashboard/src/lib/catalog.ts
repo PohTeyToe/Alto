@@ -6,11 +6,10 @@
 // feed like any app. Its sandbox keeps what it checked, so it opens offline
 // from then on.
 //
-// Only accounts staff or a verified email, @assistant-ui.com or one the
-// worker's STORE_EXTRA_MEMBERS lists (organization membership doesn't count),
-// sees the store: the hosted dashboard's worker answers the catalog with 401
-// signed out and 403 to anyone else (workers/dashboard/store.ts), and Home shows the
-// App Store only while the catalog loads (useStoreAccess).
+// Who sees it (workers/dashboard/store.ts): with open sign-up, everyone signed in who is in Alto's Discord; while Alto is
+// for members only, accounts staff and a verified email, @assistant-ui.com or one the worker's STORE_EXTRA_MEMBERS lists
+// (organization membership doesn't count). The hosted dashboard's worker answers the catalog with 401 signed out and 403
+// to anyone else, and Home shows the App Store only while the catalog loads (useStoreAccess).
 
 import { useEffect, useState } from "react";
 import { copyOf } from "../../app-moves";
@@ -35,6 +34,7 @@ import { isStartId } from "./tab-ids";
 import { storeChecked } from "./updates";
 
 const CATALOG_URL = "/apps/catalog.json";
+const UNPUBLISHED_URL = "/apps/unpublished.json";
 
 export interface CatalogApp {
   /** The app's DID: what an installed copy's bundleId must equal. */
@@ -122,11 +122,11 @@ function parseCatalog(json: unknown, base: string): CatalogApp[] {
 
 /**
  * The apps in the repository that the store doesn't list yet (scripts/app-icons.ts unpublished), as the catalog has
- * its own: for members too. One with a build uploaded has it as `latest` and opens as a store app does; one without
+ * its own: for members alone, with open sign-up too (useUnpublishedAccess). One with a build uploaded has it as `latest` and opens as a store app does; one without
  * has nothing to open.
  */
 export async function loadUnpublished(): Promise<CatalogApp[]> {
-  const apps = await loadCatalog("/apps/unpublished.json");
+  const apps = await loadCatalog(UNPUBLISHED_URL);
   return Promise.all(apps.map(async (c) => ({ ...c, latest: await newestBuild(c) })));
 }
 
@@ -134,7 +134,7 @@ export async function loadCatalog(path = CATALOG_URL): Promise<CatalogApp[]> {
   const abs = new URL(path, location.href).href;
   const res = await fetch(abs, { cache: "no-cache" });
   if (res.status === 401) throw new Error(`Sign in to Alto with your assistant-ui account to see ${STORE_NAME}.`);
-  if (res.status === 403) throw new Error("Adding apps is for verified @assistant-ui.com emails and a few listed others.");
+  if (res.status === 403) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? "This account can't add apps.");
   if (!res.ok) throw new Error(`Couldn't load the apps (${res.status}).`);
   return parseCatalog(await res.json(), abs);
 }
@@ -269,13 +269,21 @@ function storeAccess(key: string): Promise<boolean> {
     // Only the session Home started can use its access check. A session refresh drops both (cloud.ts).
     const initial = window.altoHome?.store;
     delete window.altoHome;
-    const open = initial ?? fetch(new URL(CATALOG_URL, location.href), { method: "HEAD", cache: "no-cache", credentials: "same-origin" }).then(
-      (res) => res.ok,
-      () => false,
-    );
-    access = { key, open };
+    access = { key, open: initial ?? answers(CATALOG_URL) };
   }
   return access.open;
+}
+
+const answers = (path: string): Promise<boolean> =>
+  fetch(new URL(path, location.href), { method: "HEAD", cache: "no-cache", credentials: "same-origin" }).then(
+    (res) => res.ok,
+    () => false,
+  );
+
+let unpublished: typeof access;
+function unpublishedAccess(key: string): Promise<boolean> {
+  if (unpublished?.key !== key) unpublished = { key, open: answers(UNPUBLISHED_URL) };
+  return unpublished.open;
 }
 
 /** Whether the App Store is there for who is signed in now, as useStoreAccess says: false while that is still being asked. */
@@ -289,17 +297,22 @@ export async function storeOpen(): Promise<boolean> {
  * hidden. Signed out it isn't asked for: the hosted worker refuses it then, and pnpm dev, which serves the catalog to
  * anyone as a file, is the same as it.
  */
-export function useStoreAccess(): boolean {
+export const useStoreAccess = (): boolean => useAccess(storeAccess);
+
+/** Whether this person may see the apps the store doesn't list yet (loadUnpublished), asked as useStoreAccess asks. */
+export const useUnpublishedAccess = (): boolean => useAccess(unpublishedAccess);
+
+function useAccess(ask: (key: string) => Promise<boolean>): boolean {
   const account = useAccount();
   const key = account.status === "signed-in" ? `in:${account.user.id}` : undefined;
   const [open, setOpen] = useState<{ key: string; open: boolean } | null>(null);
   useEffect(() => {
     if (!key) return;
     let stale = false;
-    void storeAccess(key).then((ok) => !stale && setOpen({ key, open: ok }));
+    void ask(key).then((ok) => !stale && setOpen({ key, open: ok }));
     return () => {
       stale = true;
     };
-  }, [key]);
+  }, [key, ask]);
   return key !== undefined && open?.key === key && open.open;
 }
