@@ -118,6 +118,14 @@
   opacity: 0;
 }
 
+/* Its shape while it is read. */
+.you-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+}
 /* The sidebar's tree, before it is known. */
 .places-wait {
   display: grid;

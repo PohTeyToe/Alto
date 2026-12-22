@@ -33,6 +33,8 @@ export const hasStore = (index: FileIndex) => (index as { store?: true }).store 
 export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newApp === true;
 /** Who the person is, as Alto has them signed in (`you`, in no SDK type yet). */
 export const youIn = (index: FileIndex) => (index as { you?: { name: string; image?: string } }).you;
+/** The account the person is in Alto with, null for a guest (the shell's `account`, in no SDK type yet). Undefined when it can't say: an older shell says only `you`. */
+export const accountIn = (index: FileIndex) => (index as { account?: { name: string; image?: string } | null }).account ?? ("account" in index ? null : youIn(index));
 /** Whether the shell takes a file or a folder off Home for Browse (its `offHome`, in no SDK type yet). */
 export const takesOffHome = (index: FileIndex) => (index as { offHome?: true }).offHome === true;
 /** Whether the shell says what tools an app's files give agents (its `tools`, in no SDK type yet). */

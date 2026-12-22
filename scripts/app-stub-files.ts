@@ -28,13 +28,14 @@ const onHome = { onHome: true };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), description, version, added: now - days * DAY, ...(name === "Slides" ? {} : onHome) });
 
-const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; tools: true; you: { name: string } } = {
+const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; tools: true; you?: { name: string }; account: { name: string } | null } = {
   store: true,
   newApp: true,
   newLocation: true,
   offHome: true,
   tools: true,
-  you: { name: "Simon Reed" },
+  // With ?guest in the address, nobody is signed in.
+  ...(new URLSearchParams(location.search).has("guest") ? { account: null } : { you: { name: "Simon Reed" }, account: { name: "Simon Reed" } }),
   apps: [
     listed("Board", "A board of cards in columns, live for everyone on it.", 40, "0.0.31"),
     listed("Docs", "Documents people and their agents write together.", 12, "0.0.18"),

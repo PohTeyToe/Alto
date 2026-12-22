@@ -7,7 +7,7 @@ import { pathTo } from "alto-ui/files";
 import { Avatar, Icon, Skeleton } from "alto-ui/kit";
 import { usePanels } from "alto-ui/kit/panels";
 import { useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
-import { appsOf, awaited, entriesIn, folderId, folderInOrder, inOrder, placeName, placeOf, youIn, type Entry, type Place } from "./files";
+import { accountIn, appsOf, awaited, entriesIn, folderId, folderInOrder, inOrder, placeName, placeOf, type Entry, type Place } from "./files";
 import { Glyph, placeIcon, useBrowse } from "./pane";
 
 const YOU = "you";
@@ -82,7 +82,8 @@ export function PlaceTree({ index }: { index: FileIndex }) {
   const b = useBrowse();
   const { closeSheet } = usePanels();
   const [opened, setOpened] = useOpened();
-  const you = youIn(index);
+  const you = accountIn(index);
+  const name = you?.name ?? (you === null ? "Guest" : "You");
   const place = nodeOf(b.place);
   // What is selected in the place shown, where the tree has it in sight: else the place.
   const seen = b.picked && !isInside(b.picked) && opened.includes(place) ? b.picked.id : place;
@@ -112,7 +113,7 @@ export function PlaceTree({ index }: { index: FileIndex }) {
 
   return (
     <Tree className="tree" aria-label="Everything you have" mode="none" expandOnPress={false} current={b.query ? null : seen} expanded={opened} onExpandedChange={setOpened} onAction={press}>
-      <Branch id={YOU} label={you?.name ?? "You"} icon={<Avatar name={you?.name ?? "You"} image={you?.image} size={20} />} inside>
+      <Branch id={YOU} label={name} icon={<Avatar name={name} image={you?.image} size={20} />} inside>
         {apps && (
           <Branch id="apps" label="Applications" icon={<Icon name={placeIcon({ at: "apps" })} />} inside={apps.length > 0}>
             <Things entries={apps} />

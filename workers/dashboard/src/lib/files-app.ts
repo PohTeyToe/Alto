@@ -8,6 +8,7 @@
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
 import { addHomePin, getApp, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, type AppSummary } from "./apps";
+import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile } from "./fork";
 import { builtListing } from "./hosted";
@@ -59,9 +60,10 @@ interface ListedApp {
  * on Home, in the grid or the dock, and whether the person has the App Store. `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked.
  */
-export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; store?: true; you?: { name: string; image?: string } }> {
-  const [t, apps, { hidden }, pins, account] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount()]);
+export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
+  const [t, apps, { hidden }, pins, account, saved] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount(), loadHosts()]);
   const you = account.status === "signed-in" ? account.user : undefined;
+  const first = accountsOf(account, saved)[0];
   const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
   const off = new Set(hidden);
   const pinned = new Set(pins.map((p) => p.key).filter((key) => !off.has(key)));
@@ -79,6 +81,8 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
     ...((await storeOpen()) ? { store: true } : {}),
     // The root of Browse's tree.
     ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),
+    // Who the foot of Browse's sidebar names, as the header's menu does: null for a guest, signed in nowhere. Left out while the cloud can't say.
+    ...(first ? { account: { name: first.label, ...(first.image ? { image: first.image } : {}) } } : account.status === "signed-out" ? { account: null } : {}),
     files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}) })),
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
     apps: apps

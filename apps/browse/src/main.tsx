@@ -7,17 +7,17 @@
 // Nothing is kept here but how the person likes to look at it. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, FilterIcon, HierarchySquare01Icon, ListViewIcon, MoreHorizontalIcon, Search01Icon, SortByDown02Icon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, FilterIcon, HierarchySquare01Icon, ListViewIcon, MoreHorizontalIcon, Search01Icon, Settings01Icon, SortByDown02Icon, Store01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
 import { composing, radioKeys } from "alto-ui/keys";
-import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, Line, Menu, ScrollFade, Sidebar, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
+import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, Line, Menu, ScrollFade, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
 import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { addsLocations, appsOf, awaited, choicesIn, entriesIn, facetsOf, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, type Entry, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, entriesIn, facetsOf, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, type Entry, type Order, type Place, type SortBy } from "./files";
 import { LookFields, LookPicture } from "./look";
 import { PlaceTree } from "./tree";
 import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Info, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
@@ -93,6 +93,32 @@ const SIDES = [
   { value: "list", label: "List", icon: ListViewIcon },
 ] as const;
 
+/** Who is here, at the sidebar's foot. */
+function You() {
+  const { index } = useBrowse();
+  const { closeSheet } = usePanels();
+  const account = index && accountIn(index);
+  return (
+    <SkeletonReveal
+      loading={!index}
+      skeleton={
+        <div className="you-wait">
+          <Skeleton width={20} height={20} circle />
+          <Skeleton width={88} />
+        </div>
+      }
+    >
+      {index && (
+        <Menu label="Account" side="top" width={216} trigger={<SidebarAccount name={account?.name ?? "Guest"} image={account?.image} />}>
+          <Item icon={Settings01Icon} onSelect={() => (closeSheet(), void alto.openSettings().catch(() => {}))}>
+            Alto Settings
+          </Item>
+        </Menu>
+      )}
+    </SkeletonReveal>
+  );
+}
+
 function Places() {
   const b = useBrowse();
   const { closeSheet } = usePanels();
@@ -124,6 +150,7 @@ function Places() {
           <SidebarItem {...row({ at: "shared" })}>Shared</SidebarItem>
         </>
       }
+      foot={(b.index ? accountIn(b.index) !== undefined : !b.failed) && <You />}
     >
       <SidebarSection
         label="Locations"
