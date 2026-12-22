@@ -1,7 +1,8 @@
 // What the cloud's Tail (worker.ts) logs about one invocation of app code, beside its console output: an
 // `app-invocation` line for one that ran out of CPU or memory, threw (except an event stream whose reader went away,
 // readerGone), or used half its CPU limit or more, so a CPU problem is one query by app and route.
-// This file alone decides which invocations get that line: the Tail logs whatever invocationLine returns.
+// A schedule's delivery gets an `app-schedule` line from much less on (scheduleLine).
+// This file alone decides which invocations get those lines: the Tail logs whatever the two return.
 
 import { OBJECT_GONE } from "./runner-reset";
 
@@ -63,6 +64,20 @@ export function invocationLine(e: TracedInvocation & { exceptions?: { message?: 
   const logged = outcomeLogged || (e.cpuTime ?? 0) >= cpuLimitMs / 2;
   if (!logged) return undefined;
   return { outcome: e.outcome, cpuMs: e.cpuTime, wallMs: e.wallTime, route: routeOf(e.event) };
+}
+
+/** A scheduled call that used this much CPU, or took this long, gets an `app-schedule` line. */
+const SCHEDULE_LOGGED_MS = 250;
+
+/**
+ * The `app-schedule` line's fields for `e`, or undefined when it isn't a schedule's delivery (onSchedule) or was a small
+ * one. It shows what a schedule costs long before the CPU limit, where app-invocation starts (AUI-1201: a tick cut off
+ * for its CPU, with nothing logged about the ones before it). An own event, not app-invocation: nomOS pulls those.
+ */
+export function scheduleLine(e: TracedInvocation) {
+  if (routeOf(e.event) !== "rpc __altoScheduled") return undefined;
+  if (Math.max(e.cpuTime ?? 0, e.wallTime ?? 0) < SCHEDULE_LOGGED_MS) return undefined;
+  return { outcome: e.outcome, cpuMs: e.cpuTime, wallMs: e.wallTime };
 }
 
 /**

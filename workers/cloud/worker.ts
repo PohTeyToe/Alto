@@ -46,7 +46,7 @@ import { FileQuota, LiveFile } from "./livefile";
 import { HookRelay } from "./relay";
 import { RELAY_LIMITS } from "./relay-client";
 import { SignInRenewals } from "./renewals";
-import { invocationLine, logText, readerGone, routeOf, type TracedInvocation } from "./invocation-log";
+import { invocationLine, logText, readerGone, routeOf, scheduleLine, type TracedInvocation } from "./invocation-log";
 import { readJson } from "./bodies";
 import { gatewayResponse, isAltoGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
 import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manifest";
@@ -828,7 +828,8 @@ export class Gateway extends WorkerEntrypoint<Env> {
 
 /**
  * Collects app code's console output into Workers Logs, and an `app-invocation` line for each invocation that hit a
- * limit, threw or came near the CPU limit (workers/cloud/invocation-log.ts).
+ * limit, threw or came near the CPU limit, and an `app-schedule` line for each schedule of 250 ms or more
+ * (workers/cloud/invocation-log.ts).
  */
 export class Tail extends WorkerEntrypoint<Env> {
   async tail(events: ({ logs?: { level: string; message: unknown }[]; exceptions?: { message: string }[] } & TracedInvocation)[]) {
@@ -847,6 +848,8 @@ export class Tail extends WorkerEntrypoint<Env> {
       else for (const x of e.exceptions ?? []) log("app-exception", { app, message: x.message, ...(route && { route }) });
       const invocation = invocationLine(e, LIMITS.cpuMs);
       if (invocation) log("app-invocation", { app, ...invocation });
+      const schedule = scheduleLine(e);
+      if (schedule) log("app-schedule", { app, ...schedule });
     }
   }
 }
