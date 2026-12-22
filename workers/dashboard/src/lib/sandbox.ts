@@ -181,7 +181,6 @@ async function cloudRequest(
   open: (id: string) => void = (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
   agents?: AgentsWatch,
 ): Promise<Record<string, unknown>> {
-  if (isShellAction(msg) && !mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). Its title is the file's own, so a set-title is let go quietly.
   if (embed?.role === "viewer" && !READ_ONLY_ASKS.has(String(msg.type))) {
@@ -818,6 +817,16 @@ export function launch(
     void shows.then(resolve);
   });
   seen.catch(() => {});
+  /**
+   * Runs `act`, which puts something of the shell's before the person (a dialog, a sheet, a tab, its words) for this
+   * app: once they see the frame, and within the app's limit (shell-actions.ts). Every message that does so goes through
+   * here, or needs a press in the frame (clickedIn) and counts itself.
+   */
+  const showing = async <T>(act: () => T | Promise<T>): Promise<T> => {
+    await seen;
+    if (!mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
+    return act();
+  };
   // requestPermission, but a question waits till the person sees the frame (seen); an answer they gave doesn't.
   const ask = async (a: InstalledApp, cap: Capability) => {
     if (!(await grantsOf(a.bundleId))[cap] && !(await seen.then(() => true, () => false))) return false;
@@ -1211,8 +1220,8 @@ export function launch(
         return;
       }
       const releaseHold = msg.type === "alto:hello" && msg.preflight === true ? undefined : hold?.();
-      void (isShellAction(msg) ? seen : Promise.resolve())
-        .then(() => cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch))
+      const answer = () => cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch);
+      void (isShellAction(msg) ? showing(answer) : answer())
         .then(reply, (e: unknown) =>
           reply({
             ...(e instanceof CloudError ? e.details : {}),
@@ -1229,10 +1238,13 @@ export function launch(
         settle();
         break;
       case "alto:save-key":
-        // From the app's page (inject.ts): ⌘S or Ctrl+S that the app did nothing with. An app may say it falsely, which
-        // counts as any dialog it opens does.
-        if (embed || !liveFile || !mayAct(app.id)) break;
-        void saveTab(liveFile.id).then(() => document.activeElement === document.body && iframe.focus());
+        // From the app's page (inject.ts): ⌘S or Ctrl+S that the app did nothing with. An app may say it falsely: with no
+        // press in its frame (it loads out of sight, or another tab is shown) it is dropped.
+        if (embed || !liveFile || !clickedIn(iframe)) break;
+        void showing(() => saveTab(liveFile.id)).then(
+          () => document.activeElement === document.body && iframe.focus(),
+          () => {},
+        );
         break;
       case "alto:hold":
         if (!revealed && typeof data.hold === "string") {
@@ -1328,7 +1340,7 @@ export function launch(
                 pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
                 return;
               }
-              void cloudRequest(app, liveFile, { type: "alto:share-sheet", actor: liveWorker }, embed, currentApp).catch((e: unknown) =>
+              void showing(() => cloudRequest(app, liveFile, { type: "alto:share-sheet", actor: liveWorker }, embed, currentApp)).catch((e: unknown) =>
                 pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() }),
               );
             },
@@ -1433,6 +1445,7 @@ export function launch(
           } else if (op === "add") {
             if (!declared!.custom) throw new ConnectionError("not-declared", "This app doesn't declare alto.connections.custom in its manifest.");
             // A dialog, and before it the cloud's probe of the address the app chose: counted as a shell action.
+            await seen;
             if (!mayAdd(app.id)) throw new ConnectionError("rate-limited", ADD_PAUSED);
             if (!mayAct(app.id)) throw new ConnectionError("rate-limited", RATE_LIMITED);
             if (typeof msg.url !== "string") throw new ConnectionError("bad-request", "add({ url }): the server's https address.");

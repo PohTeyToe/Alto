@@ -43,6 +43,8 @@ let rev = 0;
 let saved = "";
 /** Someone else changed the lines the typing here changed too: nothing saves over theirs until Save (⌘S). */
 let held = false;
+/** The last save didn't go through, and the page says so until one does. */
+let unsaved = false;
 /** The text box, while editing. */
 let editor: HTMLTextAreaElement | null = null;
 let picker: HTMLInputElement | null = null;
@@ -177,6 +179,7 @@ async function flush(now = false) {
   } else await saveDoc(id, text).catch(() => (stored = false));
   live?.save(text);
   nameFile();
+  unsaved = !stored;
   if (stored) return say("Saved");
   // Not tried again: the next edit tries once more, and someone else's text goes under it meanwhile (hear).
   if (refused) return say(`Couldn't save. ${refused}`, 0);
@@ -309,7 +312,9 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (writable) setEditing(!editing);
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-    e.preventDefault();
+    // The key is Alto's too, which saves a draft to a folder and says Saved: not over a save of this page's that is held
+    // or didn't go through.
+    if (held || unsaved) e.preventDefault();
     // Held: the person chose their version over the lines someone else changed.
     const over = held;
     held = false;
