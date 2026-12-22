@@ -116,9 +116,8 @@ export async function modelCall(
   if (!("apiKey" in auth)) return refusalResponse(auth);
   fitOutput(options, modelId, auth.maxOutputTokens);
   withRefusalFallback(options, modelId);
-  meter.hold(auth.held);
-  // Charged once, however the call ends: its usage, or for one stopped or cut off before the provider said, what it
-  // held (the provider bills those too, and what it wrote unseen). Nothing for a call the provider refused before answering.
+  // Charged once, however the call ends: its usage, or for one stopped or cut off before the provider said, its prompt,
+  // what it streamed and what it may have written unseen (callMeter), which the provider bills too. Nothing for a call the provider refused before answering.
   let ended = false;
   const end = (micros: number) => {
     if (ended) return;
@@ -127,6 +126,8 @@ export async function modelCall(
   };
 
   const model = createAnthropic({ apiKey: auth.apiKey })(modelId);
+  // One that isn't streamed shows nothing of what it writes, as thinking does (""): all its time counts.
+  meter.hold(auth.held, call.streaming ? modelId : "");
   const opts = { ...options, abortSignal: call.signal } as Parameters<typeof model.doStream>[0];
   try {
     if (!call.streaming) {
@@ -141,9 +142,16 @@ export async function modelCall(
     const { stream } = await model.doStream(opts);
     const enc = new TextEncoder();
     const reader = stream.getReader();
-    // Pulled by hand, not piped: a reader that goes away cancels this stream, and the call is still charged.
+    // Pulled by hand, not piped: a reader that goes away cancels this stream, and the call is still charged. `idle`: since
+    // when nobody pulls, while the model may write on.
+    let idle: number | undefined;
+    const read = () => {
+      if (idle !== undefined) meter.unread(Date.now() - idle);
+      idle = undefined;
+    };
     const body = new ReadableStream<Uint8Array>({
       async pull(controller) {
+        read();
         for (;;) {
           let next: ReadableStreamReadResult<{ type: string; error?: unknown; usage?: unknown }>;
           try {
@@ -163,10 +171,12 @@ export async function modelCall(
           if (part.type === "raw") continue;
           const out = part.type === "error" ? { type: "error", error: plain(part.error).message } : part;
           controller.enqueue(enc.encode(`data: ${JSON.stringify(out)}\n\n`));
+          idle = Date.now();
           return;
         }
       },
       async cancel(reason) {
+        read();
         await end(meter.cost(modelId));
         await reader.cancel(reason).catch(() => {});
       },
