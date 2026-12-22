@@ -2,11 +2,16 @@
 // Files, Shared, Trash, and each host), and what is in one of them. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
 import type { FileIndex, IndexedFile, IndexedFolder, TrashedFile } from "@alto-os/sdk";
 import { findByName } from "alto-ui/find";
-import { byName, fileOrder, folderOf, moveTargets as targetsOn, pathTo, sharedHow, type FileSort } from "alto-ui/files";
+import { byName, folderOf, moveTargets as targetsOn, pathTo, sharedHow } from "alto-ui/files";
 
 /** Where the pane is: one of the sidebar's lists, or a folder on a host ("" is the host's top). Library is everything, Home what is on Alto's Home, and Files every host's top as one. */
 export type Place = { at: "library" } | { at: "recents" } | { at: "apps" } | { at: "home" } | { at: "files" } | { at: "shared" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
-export type SortBy = FileSort;
+export type SortBy = "name" | "kind" | "size" | "date";
+/** What things are in order of. Sizes and dates run from the largest and the newest; `back`: the other way. */
+export interface Order {
+  by: SortBy;
+  back: boolean;
+}
 
 /** An app on this device (the shell's `apps`, in no SDK type yet). */
 export interface ListedApp {
@@ -24,6 +29,8 @@ export interface ListedApp {
 export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).apps;
 /** Whether the person has the App Store (the shell's `store`, in no SDK type yet). */
 export const hasStore = (index: FileIndex) => (index as { store?: true }).store === true;
+/** Whether Alto's New app dialog opens from here (the shell's `newApp`, in no SDK type yet): an older shell has no way to it. */
+export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newApp === true;
 /** Whether the shell says a thing is on Home (its `onHome`, in no SDK type yet). */
 const onHome = (thing: object) => (thing as { onHome?: true }).onHome === true;
 
@@ -66,61 +73,183 @@ export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileI
 
 const fileEntry = (file: IndexedFile): Entry => ({ id: `file:${file.key}`, kind: "file", name: file.title, file });
 const appEntry = (app: ListedApp): Entry => ({ id: app.key, kind: "app", name: app.name, app });
-const appEntries = (index: FileIndex) => [...(appsOf(index) ?? [])].sort((a, b) => byName(a.name, b.name)).map(appEntry);
+const appEntries = (index: FileIndex) => (appsOf(index) ?? []).map(appEntry);
 /** How many files an app has. */
 export const filesOf = (index: FileIndex, app: ListedApp) => index.files.filter((f) => f.app.did === app.did).length;
 
-/** Folders by name, then apps, then files in the order chosen. */
-const inOrder = (folders: IndexedFolder[], files: IndexedFile[], sort: SortBy, apps: Entry[] = []): Entry[] => [
-  ...[...folders].sort((a, b) => byName(a.name, b.name)).map(folderEntry),
-  ...apps,
-  ...[...files].sort(fileOrder(sort)).map(fileEntry),
+/** What a folder holds. */
+const folderEntries = (index: FileIndex, host: string, folder: string): Entry[] => [
+  ...index.folders.filter((d) => d.host === host && d.parent === folder).map(folderEntry),
+  ...index.files.filter((f) => f.host === host && folderOf(index, f) === folder).map(fileEntry),
 ];
+export const folderInOrder = (index: FileIndex, host: string, folder: string, order: Order) => inOrder(index, folderEntries(index, host, folder), order);
 
-/** A folder's folders, then its files. */
-export const folderEntries = (index: FileIndex, host: string, folder: string, sort: SortBy): Entry[] =>
-  inOrder(index.folders.filter((d) => d.host === host && d.parent === folder), index.files.filter((f) => f.host === host && folderOf(index, f) === folder), sort);
-
-/** What a place holds. Library is every folder, app and file, wherever each is. Recents are the last 50 opened here, newest first, whatever the order chosen. */
-export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place, sort: SortBy): Entry[] {
-  if (place.at === "folder") return folderEntries(index, place.host, place.folder, sort);
-  if (place.at === "library") return inOrder(index.folders, index.files, sort, appEntries(index));
+/** What a place holds, in no order (inOrder). Library is every folder, app and file, wherever each is. Recents are the last 50 opened here. */
+export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place): Entry[] {
+  if (place.at === "folder") return folderEntries(index, place.host, place.folder);
+  if (place.at === "library") return [...index.folders.map(folderEntry), ...appEntries(index), ...index.files.map(fileEntry)];
   if (place.at === "apps") return appEntries(index);
-  if (place.at === "home") return inOrder(index.folders.filter(onHome), index.files.filter(onHome), sort, appEntries(index).filter((e) => e.kind === "app" && onHome(e.app)));
-  if (place.at === "files") return inOrder(index.folders.filter((d) => !d.parent), index.files.filter((f) => !folderOf(index, f)), sort);
-  if (place.at === "trash") return [...trash].sort((a, b) => b.deleted - a.deleted).map((file) => ({ id: `trash:${file.key}`, kind: "trashed", name: file.title, file }));
-  if (place.at === "recents") return index.files.filter((f) => f.at !== undefined).sort(fileOrder("date")).slice(0, 50).map(fileEntry);
-  return index.files.filter((f) => f.shared).sort(fileOrder(sort)).map(fileEntry);
+  if (place.at === "home") return [...index.folders.filter(onHome).map(folderEntry), ...(appsOf(index) ?? []).filter(onHome).map(appEntry), ...index.files.filter(onHome).map(fileEntry)];
+  if (place.at === "files") return [...index.folders.filter((d) => !d.parent).map(folderEntry), ...index.files.filter((f) => !folderOf(index, f)).map(fileEntry)];
+  if (place.at === "trash") return trash.map((file) => ({ id: `trash:${file.key}`, kind: "trashed", name: file.title, file }));
+  if (place.at === "recents") return index.files.filter((f) => f.at !== undefined).sort((a, b) => b.at! - a.at!).slice(0, 50).map(fileEntry);
+  return index.files.filter((f) => f.shared).map(fileEntry);
 }
 
-/** The one order a place has, whatever the order chosen: Recents and Trash are newest first, Applications by name. */
-export const orderOf = (place: Place, query: string): SortBy | undefined => (query ? undefined : place.at === "recents" || place.at === "trash" ? "date" : place.at === "apps" ? "name" : undefined);
+// --- Their order
+
+/** The orders to choose from in a place, by the words its list has over its columns, and which way each runs. */
+export function sortsOf(place: Place): { value: SortBy; label: string; ways: [string, string] }[] {
+  const name = { value: "name" as const, label: "Name", ways: AZ };
+  const kind = { value: "kind" as const, label: "Kind", ways: AZ };
+  if (place.at === "apps") return [name, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
+  if (place.at === "trash") return [name, kind, { value: "date", label: "Deleted", ways: DATES }];
+  return [name, kind, { value: "size", label: "Size", ways: ["Largest first", "Smallest first"] }, { value: "date", label: "Opened", ways: DATES }];
+}
+const AZ: [string, string] = ["A to Z", "Z to A"];
+const DATES: [string, string] = ["Newest first", "Oldest first"];
+
+/** The places that are about what was last, so they start from the newest and keep an order of their own. */
+export const isTimed = (place: Place) => place.at === "recents" || place.at === "trash";
+
+const RANK = { folder: 0, app: 1, file: 2, trashed: 2 };
+/** What a thing's order goes by, where that is a number: its size, how much it holds, or when. Undefined when nothing says. */
+function amountOf(index: FileIndex, entry: Entry, by: SortBy): number | undefined {
+  if (by === "size") return entry.kind === "folder" ? countIn(index, entry.folder) : entry.kind === "app" ? filesOf(index, entry.app) : entry.kind === "file" ? entry.file.size : undefined;
+  if (by === "date") return entry.kind === "app" ? entry.app.added : entry.kind === "file" ? entry.file.at : entry.kind === "trashed" ? entry.file.deleted : undefined;
+  return undefined;
+}
+/** Folders, then apps, then files, each in the order chosen. What it says nothing of comes last either way, and a tie goes by name. */
+export function inOrder(index: FileIndex, entries: Entry[], { by, back }: Order): Entry[] {
+  const way = back ? -1 : 1;
+  const kind = (e: Entry) => (by === "kind" && (e.kind === "file" || e.kind === "trashed") ? e.file.app.name : "");
+  return entries
+    .map((entry) => ({ entry, amount: amountOf(index, entry, by) }))
+    .sort(({ entry: a, amount: x }, { entry: b, amount: y }) => {
+      const amounts = x === y ? 0 : x === undefined ? 1 : y === undefined ? -1 : (y - x) * way;
+      return RANK[a.kind] - RANK[b.kind] || amounts || byName(kind(a), kind(b)) * way || byName(a.name, b.name) * (by === "name" ? way : 1) || a.id.localeCompare(b.id);
+    })
+    .map(({ entry }) => entry);
+}
+
+// --- What a filter lets through
+
+export type FilterBy = "kind" | "app" | "host" | "home" | "role" | "sharing" | "by" | "date" | "size";
+/** What was chosen of each thing there is to filter by. One of them is enough; with nothing chosen, everything is. */
+export type Filter = { [by in FilterBy]?: string[] };
+export const NO_FILTER: Filter = {};
+export const filters = (f: Filter) => Object.values(f).some((chosen) => chosen.length > 0);
+
+export interface Choice {
+  value: string;
+  label: string;
+  icon?: string;
+}
+/** Something to filter by. `of`: what it says of a thing, nothing where it has nothing to say. `order`: its choices', else they go by name. */
+export interface Facet {
+  by: FilterBy;
+  label: string;
+  of: (entry: Entry) => Choice[];
+  order?: string[];
+}
+const say = (...labels: (string | false | undefined)[]): Choice[] => labels.flatMap((label) => (label ? [{ value: label, label }] : []));
+
+const KINDS = { folder: "Folders", app: "Applications", file: "Files", trashed: "Files" };
+export const ROLES = { owner: "Owner", editor: "Can edit", viewer: "Can view" };
+const SHARING = { none: "Only you", people: "Shared with people", link: "Shared by link", web: "Open to the web" };
+const SIZES = ["Under 10 KB", "10 to 100 KB", "100 KB to 1 MB", "Over 1 MB"];
+const HOME = ["On Home", "Not on Home"];
+
+/** What a file's role is: its host's word, and the person's own on this device. */
+const roleOf = (f: IndexedFile) => f.role ?? (f.host === "device" ? "owner" : undefined);
+function sharingOf(f: IndexedFile): Choice[] {
+  const link = hasLink(f);
+  // One shared with nobody named and by no link is shared all the same: its host says so and no more.
+  const people = (peopleIn(f)?.count ?? 0) > 1 || (!!f.role && f.role !== "owner") || (!!f.shared && !link);
+  return say(!people && !link && !f.openWeb && SHARING.none, people && SHARING.people, link && SHARING.link, f.openWeb && SHARING.web);
+}
+/** Whose a file shared with the person is. */
+const sharerOf = (f: IndexedFile) => peopleIn(f)?.people.find((p) => p.role === "owner" && !p.you)?.name;
+const sizeIn = (bytes: number) => SIZES[bytes < 10 * 1024 ? 0 : bytes < 100 * 1024 ? 1 : bytes < 1024 * 1024 ? 2 : 3];
+
+/** All there is to filter by, the same in every place, in the order it is shown. Only the date is another: when an app was added, or a file deleted. */
+export function facetsOf(index: FileIndex, place: Place, query: string): Facet[] {
+  const at = query ? "library" : place.at;
+  const ofFile = (what: (f: IndexedFile) => Choice[]) => (e: Entry) => (e.kind === "file" ? what(e.file) : []);
+  return [
+    { by: "kind", label: "Kind", order: Object.values(KINDS), of: (e) => say(KINDS[e.kind]) },
+    { by: "app", label: "App", of: (e) => (e.kind === "file" || e.kind === "trashed" ? [{ value: e.file.app.did, label: e.file.app.name, icon: e.file.app.icon }] : []) },
+    {
+      by: "host",
+      label: "Location",
+      order: index.hosts.map((h) => h.id),
+      of: (e) => {
+        const host = e.kind === "folder" ? e.folder.host : e.kind === "app" ? undefined : e.file.host;
+        return host === undefined ? [] : [{ value: host, label: hostLabel(index, host) }];
+      },
+    },
+    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
+    // The folders listed are the person's own.
+    { by: "role", label: "Role", order: Object.values(ROLES), of: (e) => (e.kind === "folder" ? say(ROLES.owner) : ofFile((f) => say(ROLES[roleOf(f)!]))(e)) },
+    { by: "sharing", label: "Sharing", order: Object.values(SHARING), of: ofFile(sharingOf) },
+    { by: "by", label: "Shared by", of: ofFile((f) => say(sharerOf(f))) },
+    {
+      by: "date",
+      label: at === "apps" ? "Added" : at === "trash" ? "Deleted" : "Opened",
+      order: DAYS,
+      of: (e) => (e.kind === "file" ? say(daysOf(e.file.at)) : e.kind === "trashed" ? say(daysOf(e.file.deleted)) : e.kind === "app" && at === "apps" ? say(daysOf(e.app.added)) : []),
+    },
+    { by: "size", label: "Size", order: SIZES, of: ofFile((f) => (f.size === undefined ? [] : say(sizeIn(f.size)))) },
+  ];
+}
+
+export const passes = (facets: Facet[], filter: Filter, entry: Entry) =>
+  facets.every(({ by, of }) => !filter[by]?.length || of(entry).some((c) => filter[by]!.includes(c.value)));
+
+export interface Choices extends Pick<Facet, "by" | "label"> {
+  choices: Choice[];
+  /** Whether it tells some of what is here from the rest. */
+  tells: boolean;
+}
+/** What there is to choose from among these. */
+export function choicesIn(facets: Facet[], entries: Entry[]): Choices[] {
+  return facets.map(({ by, label, of, order }) => {
+    const said = entries.map(of);
+    const choices = [...new Map(said.flat().map((c) => [c.value, c])).values()];
+    choices.sort((a, b) => (order ? order.indexOf(a.value) - order.indexOf(b.value) : byName(a.label, b.label)));
+    return { by, label, choices, tells: choices.length > 1 || (choices.length === 1 && said.some((c) => !c.length)) };
+  });
+}
 
 /** Whether what is shown comes from folders everywhere, so where each file is says more than what it is. */
 export const gathers = (place: Place, query: string) => !!query || place.at === "library" || place.at === "recents" || place.at === "shared";
 
+const NEVER = "Not opened on this device";
+const DAYS = ["Today", "Previous 7 days", "Previous 30 days", "Earlier", NEVER];
 /** The days a date is in, by the calendar. No "Yesterday": ago() counts hours, and would say it of another day at times. */
 function daysOf(at: number | undefined): string {
-  if (at === undefined) return "Not opened on this device";
+  if (at === undefined) return NEVER;
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400_000);
-  return days <= 0 ? "Today" : days <= 7 ? "Previous 7 days" : days <= 30 ? "Previous 30 days" : "Earlier";
+  return DAYS[days <= 0 ? 0 : days <= 7 ? 1 : days <= 30 ? 2 : 3]!;
 }
 
-/** Things in order of `order`, in the groups it makes: days, or kinds, the folders and the apps before them. A name and a size make none. */
-export function groupsOf(entries: Entry[], order: SortBy): { label?: string; entries: Entry[] }[] {
-  if (order === "name" || order === "size") return [{ entries }];
+/** Things in order of `by`, in groups: folders, apps, then files, by the day or the kind when in that order. One kind of thing alone needs no name over it. */
+export function groupsOf(entries: Entry[], by: SortBy): { label?: string; entries: Entry[] }[] {
   const groups = new Map<string, Entry[]>();
+  const parted = by === "kind" || by === "date";
   for (const entry of entries) {
-    const label = entry.kind === "folder" ? "Folders" : entry.kind === "app" ? "Applications" : order === "kind" ? entry.file.app.name : daysOf(entry.kind === "trashed" ? entry.file.deleted : entry.file.at);
+    const label = entry.kind === "folder" ? "Folders" : entry.kind === "app" ? "Applications" : by === "kind" ? entry.file.app.name : by === "date" ? daysOf(entry.kind === "trashed" ? entry.file.deleted : entry.file.at) : "Files";
     const group = groups.get(label);
     if (group) group.push(entry);
     else groups.set(label, [entry]);
   }
+  const [first] = entries;
+  if (groups.size === 1 && !(parted && (first!.kind === "file" || first!.kind === "trashed"))) return [{ entries }];
   return [...groups].map(([label, entries]) => ({ label, entries }));
 }
 
 /** Search: the apps here and the files on every host whose name has `query` in it, best match first. Names only. */
-export const findEntries = (index: FileIndex, query: string, sort: SortBy): Entry[] => findByName([...appEntries(index), ...inOrder([], index.files, sort)], query, (e) => e.name);
+export const findEntries = (index: FileIndex, query: string): Entry[] => findByName([...appEntries(index), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name)), query, (e) => e.name);
 
 
 export const hostLabel = (index: FileIndex, host: string) => index.hosts.find((h) => h.id === host)?.label ?? host;

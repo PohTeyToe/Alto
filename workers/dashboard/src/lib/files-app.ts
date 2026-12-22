@@ -32,6 +32,8 @@ export const BROWSE_ASKS_AGAIN = 10;
 
 /** What the key of an app in alto.files.all() begins with, before its id here. The App Store's is STORE_ID. */
 const APP = "app:";
+/** What Browse's New › App opens (alto.files.openInApp()): the shell's New app dialog. `newApp` in alto.files.all() says this shell has it. */
+export const NEW_APP = "app:new";
 /** An app on this device, as alto.files.all() lists it. Read by Browse alone (apps/browse/src/files.ts), in no SDK type yet. */
 interface ListedApp {
   /** What alto.files.openInApp() opens it by. */
@@ -52,7 +54,7 @@ interface ListedApp {
  * on Home, in the grid or the dock, and whether the person has the App Store. `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked.
  */
-export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; store?: true }> {
+export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; store?: true }> {
   const [t, apps, { hidden }, pins] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins()]);
   const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
   const off = new Set(hidden);
@@ -64,6 +66,7 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
   const onHome = { onHome: true as const };
   return {
     ...index,
+    newApp: true,
     ...((await storeOpen()) ? { store: true } : {}),
     files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}) })),
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),

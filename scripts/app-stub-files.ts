@@ -2,7 +2,7 @@
 // scripts/app-stub-client.ts: a small index in memory, so their hosts, folders, menus and Trash can be seen under
 // app:stub. The calls change it as the shell would (workers/dashboard/src/lib/files-app.ts), and a reload starts it
 // over. It holds this device, the Alto cloud with two folders and a file in Trash, a file shared with the person as
-// editor, one of theirs shared with five people, one shared by link, and one of theirs whose app isn't here (install); with them the apps here, what of it all is on Home, and the App Store. Open in its app, Share and New are the shell's own windows:
+// editor, one of theirs shared with five people, one shared by link, and one of theirs whose app isn't here (install); with them the apps here, what of it all is on Home, the App Store and New app. Open in its app, Share and New are the shell's own windows:
 // they stay refused, as outside Alto.
 import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../packages/sdk/src/index.ts";
 
@@ -26,8 +26,9 @@ const onHome = { onHome: true };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), description, version, added: now - days * DAY, ...(name === "Slides" ? {} : onHome) });
 
-const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true } = {
+const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true } = {
   store: true,
+  newApp: true,
   apps: [
     listed("Board", "A board of cards in columns, live for everyone on it.", 40, "0.0.31"),
     listed("Docs", "Documents people and their agents write together.", 12, "0.0.18"),

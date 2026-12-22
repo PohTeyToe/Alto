@@ -235,7 +235,7 @@
   height: 100%;
 }
 .rows-head > button:is(:hover, :focus-visible),
-.rows-head > :is([aria-pressed="true"], [data-on]) {
+.rows-head > [aria-pressed="true"] {
   color: var(--ink);
 }
 .rows-body {

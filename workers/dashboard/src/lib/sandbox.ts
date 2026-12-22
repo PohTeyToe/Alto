@@ -24,7 +24,7 @@ import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen } from "./files-app";
+import { allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, NEW_APP } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { say } from "./say";
 import { askOwner } from "./owner-prompts";
@@ -92,6 +92,8 @@ export const openSettings = (pane: SettingsPane = "ai", setting?: string) => voi
 export const OPEN_QUICK = "alto:quick-open";
 /** Opens Quick open over the page that is open, as ⌘K does. */
 export const openQuickOpen = () => void window.dispatchEvent(new Event(OPEN_QUICK));
+/** Asks the shell for its New app dialog, the header's Create (Layout listens). */
+export const OPEN_NEW_APP = "alto:open-new-app";
 /** Asks the shell to show a file's Share sheet: detail { appId, LiveWorker } (Layout listens). */
 export const OPEN_SHARE = "alto:open-share";
 /**
@@ -412,6 +414,11 @@ async function cloudRequest(
       // The Files app only: every file's place, never its data (src/lib/files-app.ts).
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app lists every file.");
       if (msg.type === "alto:files-all") return { ...(await allFiles(did, isBrowseApp(did) && (current.build ?? 0) >= BROWSE_ASKS_AGAIN)) };
+      // New › App in Browse.
+      if (msg.key === NEW_APP) {
+        window.dispatchEvent(new Event(OPEN_NEW_APP));
+        return {};
+      }
       const id = typeof msg.key === "string" ? await liveFileToOpen(msg.key) : undefined;
       if (!id) throw new CloudError("no-file", "That file is gone.");
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id }));

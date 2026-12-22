@@ -8,19 +8,25 @@ import {
   CloudIcon,
   Copy01Icon,
   DashboardSquare01Icon,
+  DashboardSquareAddIcon,
   Delete02Icon,
   Edit02Icon,
   FileAddIcon,
   Files01Icon,
+  FilterIcon,
   Folder01Icon,
   FolderAddIcon,
   FolderExportIcon,
+  GalleryThumbnailsIcon,
   GitForkIcon,
+  GridViewIcon,
   Home01Icon,
   InformationCircleIcon,
   LaptopIcon,
+  LayoutThreeColumnIcon,
   LibraryIcon,
   Link01Icon,
+  ListViewIcon,
   Search01Icon,
   ServerStack01Icon,
   SmartPhone01Icon,
@@ -40,15 +46,14 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
-import { awaited, countIn, entryOf, filesOf, folderEntries, groupsOf, hasLink, hostLabel, items, liveUrl, missingFrom, peopleIn, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
+import { awaited, countIn, entryOf, filesOf, filters, folderInOrder, groupsOf, hasLink, hostLabel, items, liveUrl, makesApps, missingFrom, NO_FILTER, peopleIn, placeName, placeOf, ROLES, samePlace, sharing, sortsOf, whereFile, whereIs, type Choices, type Entry, type Filter, type Order, type Place, type SortBy } from "./files";
 
 export type View = "icons" | "list" | "columns" | "gallery";
-/** In the order of the list's columns, by the same words. */
-export const SORTS: { value: SortBy; label: string }[] = [
-  { value: "name", label: "Name" },
-  { value: "kind", label: "Kind" },
-  { value: "size", label: "Size" },
-  { value: "date", label: "Opened" },
+export const VIEWS: { value: View; label: string; icon: AnyIcon }[] = [
+  { value: "icons", label: "Icons", icon: GridViewIcon },
+  { value: "list", label: "List", icon: ListViewIcon },
+  { value: "columns", label: "Columns", icon: LayoutThreeColumnIcon },
+  { value: "gallery", label: "Gallery", icon: GalleryThumbnailsIcon },
 ];
 
 /** A tap opens on a touch screen, where there is no double press. */
@@ -75,7 +80,10 @@ export interface Browse {
   place: Place;
   /** What is typed in Search. While there is any, `entries` are the apps and files it finds, on every host. */
   query: string;
+  /** What is shown: what the filter lets through, in order. */
   entries: Entry[];
+  /** How many there are without the filter. */
+  total: number;
   /** Searches for what was typed. */
   find: (query: string) => void;
   selected: string;
@@ -83,10 +91,14 @@ export interface Browse {
   picked: Entry | undefined;
   /** The view in use: columns only on a page wide enough. */
   view: View;
-  /** What the things are in order of. */
-  order: SortBy;
-  /** Whether the person may choose the order here. */
-  canSort: boolean;
+  setView: (view: View) => void;
+  /** What the things are in order of. What Search found is best match first. */
+  order: Order;
+  setOrder: (order: Order) => void;
+  filter: Filter;
+  setFilter: (filter: Filter) => void;
+  /** What there is to filter by here. */
+  choices: Choices[];
   /** What is here comes from folders everywhere, so each file says where it is instead of what. */
   gathered: boolean;
   /** The folder, crumb or column something is being dragged over. */
@@ -99,7 +111,6 @@ export interface Browse {
   select: (id: string) => void;
   /** The keyboard's focus goes to what is selected once the page has drawn, or to the first thing. */
   focusSoon: () => void;
-  setSort: (sort: SortBy) => void;
   open: (entry: Entry) => void;
   canRename: (entry: Entry) => boolean;
   rename: (entry: Entry) => void;
@@ -115,9 +126,11 @@ export interface Browse {
   emptyTrash: () => void;
   /** Opens Alto's App Store, from Applications, for a person who has it. */
   openStore: (() => void) | undefined;
-  /** New folder and New file, where this place takes them. */
+  /** New, on every page: in this folder, or at the top of the host that keeps folders. Undefined with no such host here. */
   newFolder: (() => void) | undefined;
   newFile: (() => void) | undefined;
+  /** Alto's New app dialog. */
+  newApp: () => void;
   dragOf: (entry: Entry) => HTMLAttributes<HTMLElement>;
   dropOn: (id: string, host: string, folder: string) => HTMLAttributes<HTMLElement>;
 }
@@ -180,7 +193,7 @@ function SharedMark({ entry, brief }: { entry: Entry; brief?: boolean }) {
 }
 
 const kindOf = (entry: Entry) => (entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
-const openedOf = (entry: Entry) => (entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
+const openedOf = (entry: Entry) => (entry.kind === "app" ? `added ${ago(entry.app.added)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
 /** A file's size, or how much there is in a folder or of an app. */
 function sizeOf(index: FileIndex, entry: Entry): string {
   if (entry.kind === "folder") return items(countIn(index, entry.folder));
@@ -212,15 +225,97 @@ const lineOf = (b: Browse, entry: Entry): string =>
 const tileNote = (b: Browse, entry: Entry): string =>
   entry.kind === "folder" || (entry.kind === "app" && inApps(b)) ? sizeOf(b.index!, entry) : b.gathered && entry.kind === "file" ? placeName(b.index, placeOf(b.index!, entry.file)) : kindOf(entry);
 
-// --- What can be done with a thing: the same rows in the menu of a right press and in the bar's More.
+// --- The menus. The bar has each of them, and a right press on the page all of them; a right press on a thing, and the
+// bar's More, have what can be done with it.
 
-export function SortItems() {
+export function ViewItems() {
   const b = useBrowse();
-  return SORTS.map((s) => (
-    <Item key={s.value} checked={b.order === s.value} onSelect={() => b.setSort(s.value)}>
-      {s.label}
+  const narrow = useNarrow();
+  return VIEWS.filter((v) => !narrow || v.value !== "columns").map((v) => (
+    <Item key={v.value} icon={v.icon} checked={b.view === v.value} onSelect={() => b.setView(v.value)}>
+      {v.label}
     </Item>
   ));
+}
+
+/** What to go by, then which way. */
+export function SortItems() {
+  const b = useBrowse();
+  const { by, back } = b.order;
+  const sorts = sortsOf(b.place);
+  return (
+    <>
+      {sorts.map((s) => (
+        <Item key={s.value} checked={by === s.value} onSelect={() => b.setOrder({ by: s.value, back: by === s.value && back })}>
+          {s.label}
+        </Item>
+      ))}
+      <Line />
+      {sorts.find((s) => s.value === by)!.ways.map((way, i) => (
+        <Item key={way} checked={back === (i === 1)} onSelect={() => b.setOrder({ by, back: i === 1 })}>
+          {way}
+        </Item>
+      ))}
+    </>
+  );
+}
+
+/** Whether there is anything to filter by, or a filter to take off. */
+export const canFilter = ({ choices, filter }: Browse) => choices.some((c) => c.tells) || filters(filter);
+
+/** All there is to filter by, each with its choices beside it: any number of them, and the menu stays for the next. One that says the same of everything here is off. */
+export function FilterItems() {
+  const b = useBrowse();
+  return (
+    <>
+      {b.choices.map(({ by, label, choices, tells }) => {
+        const chosen = b.filter[by] ?? [];
+        const [first, ...more] = choices.filter((c) => chosen.includes(c.value));
+        return (
+          <Fragment key={by}>
+            {(by === "role" || by === "date") && <Line />}
+            {tells || chosen.length > 0 ? (
+              <Sub label={first ? `${label}: ${first.label}${more.length ? ` +${more.length}` : ""}` : label}>
+                {choices.map((c) => (
+                  <Item
+                    key={c.value}
+                    icon={by === "host" ? placeIcon({ at: "folder", host: c.value, folder: "" }) : undefined}
+                    media={by !== "app" ? undefined : c.icon ? <img src={c.icon} alt="" width={16} height={16} /> : <Plate size={16} letter={[...c.label][0]?.toUpperCase()} />}
+                    checked={chosen.includes(c.value)}
+                    keepOpen
+                    onSelect={() => b.setFilter({ ...b.filter, [by]: chosen.includes(c.value) ? chosen.filter((v) => v !== c.value) : [...chosen, c.value] })}
+                  >
+                    {c.label}
+                  </Item>
+                ))}
+              </Sub>
+            ) : (
+              <Item disabled end={<Icon name="chevron-right" size={16} />}>
+                {label}
+              </Item>
+            )}
+          </Fragment>
+        );
+      })}
+      <Line />
+      <Item disabled={!filters(b.filter)} onSelect={() => b.setFilter(NO_FILTER)}>
+        Clear filter
+      </Item>
+    </>
+  );
+}
+
+/** What New makes. `named`: in a menu with other things in it, so each says New itself. */
+export function NewItems({ named }: { named?: boolean }) {
+  const b = useBrowse();
+  const label = (what: string) => (named ? `New ${what}` : what[0]!.toUpperCase() + what.slice(1));
+  return (
+    <>
+      <Item icon={FolderAddIcon} disabled={!b.newFolder} onSelect={b.newFolder}>{label("folder")}</Item>
+      <Item icon={FileAddIcon} disabled={!b.newFile} onSelect={b.newFile}>{label("file")}</Item>
+      {(!b.index || makesApps(b.index)) && <Item icon={DashboardSquareAddIcon} disabled={!b.index} onSelect={b.newApp}>{label("app")}</Item>}
+    </>
+  );
 }
 
 /** Shows the Info panel about what is selected. */
@@ -305,17 +400,27 @@ function EntryItems({ entry }: { entry: Entry }) {
 /** What can be done with the place itself. */
 function PlaceItems() {
   const b = useBrowse();
+  const narrow = useNarrow();
   return (
     <>
-      {b.newFolder && <Item icon={FolderAddIcon} onSelect={b.newFolder}>New folder</Item>}
-      {b.newFile && <Item icon={FileAddIcon} onSelect={b.newFile}>New file…</Item>}
+      <NewItems named />
       {b.openStore && <Item icon={Store01Icon} onSelect={b.openStore}>Open App Store</Item>}
-      {(b.newFolder || b.newFile || b.openStore) && <Line />}
-      {b.canSort && (
+      <Line />
+      <Sub icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" width={180}>
+        <ViewItems />
+      </Sub>
+      {!b.query && (
         <Sub icon={SortByDown02Icon} label="Sort by" width={180}>
           <SortItems />
         </Sub>
       )}
+      {/* On a phone the bar's alone: a third menu has nowhere to go there. */}
+      {!narrow && canFilter(b) && (
+        <Sub icon={FilterIcon} label="Filter">
+          <FilterItems />
+        </Sub>
+      )}
+      <Line />
       <InfoItem select="" />
       {b.place.at === "trash" && b.trash.length > 0 && (
         <>
@@ -327,7 +432,7 @@ function PlaceItems() {
   );
 }
 
-/** What can be done with what is selected, else with the place. */
+/** What can be done with what is selected, else with the page. */
 export function MenuItems() {
   const { picked } = useBrowse();
   return picked ? <EntryItems entry={picked} /> : <PlaceItems />;
@@ -410,7 +515,7 @@ const leadOf = (entries: Entry[], selected: string) => (entries.some((e) => e.id
 function Grouped({ entries, children }: { entries: Entry[]; children: (entry: Entry) => ReactNode }) {
   const b = useBrowse();
   if (b.query) return entries.map(children);
-  return groupsOf(entries, b.order).map(({ label, entries }) =>
+  return groupsOf(entries, b.order.by).map(({ label, entries }) =>
     label ? (
       <div key={label} className="group" role="group" aria-label={label}>
         <p aria-hidden>{label}</p>
@@ -480,29 +585,24 @@ function Rows() {
   const lead = leadOf(b.entries, b.selected);
   const heads: { label: string; value?: SortBy }[] =
     b.place.at === "trash" && !b.query
-      ? [{ label: "Name" }, { label: "Kind" }, { label: "Deleted", value: "date" }, { label: "Gone for good in" }]
+      ? [...sortsOf(b.place), { label: "Gone for good in" }]
       : inApps(b)
-        ? [{ label: "Name", value: "name" }, { label: "About" }, { label: "Files" }, { label: "Added" }]
-        : SORTS.map((s) => (b.gathered && s.value === "kind" ? { label: "Where" } : s));
+        ? sortsOf(b.place).flatMap((s) => (s.value === "name" ? [s, { label: "About" }] : [s]))
+        : sortsOf(b.place).map((s) => (b.gathered && s.value === "kind" ? { label: "Where" } : s));
+  const { by, back } = b.order;
   return (
     <div className="rows" data-wide={b.gathered || inApps(b) || undefined}>
       <div className="rows-head">
         {heads.map(({ label, value }) => {
-          const on = value === b.order;
-          const words = (
-            <>
+          const on = value === by;
+          // Pressed again, it runs the other way. What Search found has no order to choose.
+          return value && !b.query ? (
+            <button key={label} type="button" aria-pressed={on} onClick={() => b.setOrder({ by: value, back: on && !back })}>
               {label}
-              {on && <Icon name="chevron-down" size={14} />}
-            </>
-          );
-          return value && b.canSort ? (
-            <button key={label} type="button" aria-pressed={on} onClick={() => b.setSort(value)}>
-              {words}
+              {on && <Icon name={back ? "chevron-up" : "chevron-down"} size={14} />}
             </button>
           ) : (
-            <span key={label} data-on={on || undefined}>
-              {words}
-            </span>
+            <span key={label}>{label}</span>
           );
         })}
       </div>
@@ -541,8 +641,7 @@ function Columns() {
   const next = picked?.kind === "folder" ? picked.folder : undefined;
   const all = next ? [...levels, next.id] : levels;
   const host = place?.host ?? next?.host ?? "";
-  const here = place ? folderEntries(index, place.host, place.folder, b.order) : b.entries;
-  const lead = leadOf(here, b.selected);
+  const lead = leadOf(b.entries, b.selected);
   // Its right end is where the person is: it comes into view as they go deeper.
   const node = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -562,11 +661,11 @@ function Columns() {
       <ScrollFade x>
         {!place && (
           <div className="column" role="listbox" aria-label={b.query ? "Found" : placeName(index, b.place)}>
-            <Grouped entries={here}>{(entry) => <ColumnRow key={entry.id} entry={entry} lead={entry.id === lead} open={entry.id === picked?.id && !!next} />}</Grouped>
+            <Grouped entries={b.entries}>{(entry) => <ColumnRow key={entry.id} entry={entry} lead={entry.id === lead} open={entry.id === picked?.id && !!next} />}</Grouped>
           </div>
         )}
         {all.map((folder, i) => {
-          const list = folder === place?.folder ? here : folderEntries(index, host, folder, b.order);
+          const list = folder === place?.folder ? b.entries : folderInOrder(index, host, folder, b.order);
           const id = `column:${folder}`;
           return (
             <div key={i} className="column" role="listbox" aria-label={folder ? (index.folders.find((d) => d.host === host && d.id === folder)?.name ?? "") : hostLabel(index, host)} data-over={b.over === id || undefined} {...b.dropOn(id, host, folder)}>
@@ -662,7 +761,6 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
     <dd>{children}</dd>
   </div>
 );
-const ROLES = { owner: "Owner", editor: "Can edit", viewer: "Can view" };
 
 /** Whether a menu or a dialog that `slot` isn't in is open. */
 function useCovered(slot: RefObject<HTMLElement | null>) {
@@ -724,7 +822,7 @@ function About({ entry }: { entry: Entry | undefined }) {
   return (
     <div className="about">
       <h3>{entry ? <Name entry={entry} /> : b.query ? "Search" : placeName(index, b.place)}</h3>
-      <p>{entry ? [kindOf(entry), sizeOf(index, entry)].filter(Boolean).join(" · ") : b.query ? `${b.entries.length} found` : items(b.entries.length)}</p>
+      <p>{entry ? [kindOf(entry), sizeOf(index, entry)].filter(Boolean).join(" · ") : b.query ? `${b.total} found` : items(b.total)}</p>
       {entry && <MainButton entry={entry} className="solid-btn" />}
       <Facts entry={entry} />
       {within && (
@@ -891,6 +989,15 @@ function Nothing() {
   const b = useBrowse();
   const place = b.place;
   const index = b.index!;
+  if (b.total)
+    return (
+      <>
+        <p>Nothing here matches the filter.</p>
+        <button type="button" className="outline-btn" onClick={() => b.setFilter(NO_FILTER)}>
+          Clear filter
+        </button>
+      </>
+    );
   // A host out of reach isn't empty.
   const unreachable = missingFrom(index, place, b.query, "unreachable").map((h) => h.label);
   if (place.at === "trash" && !b.query && b.trashFailed && !unreachable.length) unreachable.push(hostLabel(index, "cloud"));
@@ -990,7 +1097,7 @@ export function Pane() {
                 onClick={(e: MouseEvent) => void ((e.target as Element).closest("[data-id], button, a") || b.select(""))}
                 {...(here && b.view !== "columns" ? b.dropOn("pane", here.host, here.folder) : {})}
               >
-                {!b.entries.length && !(here && b.view === "columns") ? (
+                {!b.entries.length && (b.total > 0 || !(here && b.view === "columns")) ? (
                   <div className="alone">
                     <Nothing />
                   </div>

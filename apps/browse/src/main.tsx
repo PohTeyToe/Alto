@@ -7,24 +7,22 @@
 // Nothing is kept here but how the person likes to look at it. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, FileAddIcon, FolderAddIcon, GalleryThumbnailsIcon, GridViewIcon, LayoutThreeColumnIcon, ListViewIcon, MoreHorizontalIcon, Search01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, FilterIcon, MoreHorizontalIcon, Search01Icon, SortByDown02Icon, Store01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
 import { composing, radioKeys } from "alto-ui/keys";
-import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, Line, Menu, ScrollFade, Sidebar, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
+import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Line, Menu, ScrollFade, Sidebar, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
 import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appsOf, awaited, entriesIn, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, items, keepingWhile, missingFrom, moveTargets, nearest, orderOf, placeName, placeOf, samePlace, type Entry, type Place, type SortBy } from "./files";
-import { BrowseContext, DRAG, dragged, Info, MenuItems, Pane, placeIcon, SortItems, SORTS, touch, useBrowse, type Browse, type Dragged, type View } from "./pane";
+import { appsOf, awaited, choicesIn, entriesIn, facetsOf, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, type Entry, type Order, type Place, type SortBy } from "./files";
+import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Info, MenuItems, NewItems, Pane, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
 
-const VIEWS: { value: View; label: string; icon: typeof GridViewIcon }[] = [
-  { value: "icons", label: "Icons", icon: GridViewIcon },
-  { value: "list", label: "List", icon: ListViewIcon },
-  { value: "columns", label: "Columns", icon: LayoutThreeColumnIcon },
-  { value: "gallery", label: "Gallery", icon: GalleryThumbnailsIcon },
-];
+/** The orders as they are kept: a "-" before one that runs the other way. */
+const SORTS = (["name", "kind", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
+type Kept = (typeof SORTS)[number];
+const orderFrom = (kept: Kept): Order => ({ by: kept.replace("-", "") as SortBy, back: kept.startsWith("-") });
 /** Browse runs no file of its own, so there is no connection to lose: the toasts only say what went wrong. */
 const ONLINE = { degraded: false as const, reconnect() {} };
 
@@ -96,7 +94,7 @@ function Places() {
     onClick: () => (b.go(place), closeSheet()),
   });
   /** How many things are there when it is opened, as the path says then. */
-  const count = (place: Place) => (awaited(index!, place, "").length ? <Skeleton width={14} /> : entriesIn(index!, b.trash, place, "name").length || undefined);
+  const count = (place: Place) => (awaited(index!, place, "").length ? <Skeleton width={14} /> : entriesIn(index!, b.trash, place).length || undefined);
   return (
     <Sidebar
       label="Places"
@@ -145,8 +143,9 @@ function Places() {
   );
 }
 
-// --- The bar: the kit's pills, in the main panel's header. Left: going back and forward, then where this is. Right: what
-// can be done here, then its order and view, Search, and the Info panel's toggle.
+// --- The bar: the kit's pills, in the main panel's header, the same on every page. Left: going back and forward, then
+// where this is. Right: New, how the page is shown, what of it is shown (its order and the filter), Search, then what is
+// selected (More, and the Info panel's toggle). What a page can't do stays in its place, off, so nothing moves.
 
 function Search({ box, autoFocus, onClose }: { box: RefObject<HTMLInputElement | null>; autoFocus?: boolean; onClose?: () => void }) {
   const { query, find, focusSoon } = useBrowse();
@@ -184,18 +183,19 @@ function Search({ box, autoFocus, onClose }: { box: RefObject<HTMLInputElement |
   );
 }
 
-function Bar({ trail, step, setView, searching, setSearching, box }: { trail: { places: Place[]; at: number }; step: (by: number) => void; setView: (view: View) => void; searching: boolean; setSearching: (on: boolean) => void; box: RefObject<HTMLInputElement | null> }) {
+function Bar({ trail, step, searching, setSearching, box }: { trail: { places: Place[]; at: number }; step: (by: number) => void; searching: boolean; setSearching: (on: boolean) => void; box: RefObject<HTMLInputElement | null> }) {
   const b = useBrowse();
   const { isOpen } = usePanels();
   const narrow = useNarrow();
   // With both panels open the bar may be short of room on a wide page too: what it holds goes by its own width.
   const first = useRef<HTMLDivElement>(null);
-  const [fits, setFits] = useState<"all" | "words" | "icons">(narrow ? "icons" : "all");
-  const short = fits !== "all";
-  /** Room for a button with words in it. Without it the menu has what it does; a phone, whose menu is a long press's, always shows it. */
-  const words = narrow || fits !== "icons";
+  const [fits, setFits] = useState<"words" | "icons" | "pill">(narrow ? "pill" : "words");
+  /** No room for words on buttons. */
+  const tight = fits !== "words";
+  /** One pill, with a menu for the views, and Search over the bar. */
+  const short = fits === "pill";
   useLayoutEffect(() => {
-    const sizes = new ResizeObserver(([bar]) => setFits(bar!.contentRect.width < 420 ? "icons" : bar!.contentRect.width < 570 ? "words" : "all"));
+    const sizes = new ResizeObserver(([bar]) => setFits(bar!.contentRect.width < 540 ? "pill" : bar!.contentRect.width < 690 ? "icons" : "words"));
     sizes.observe(first.current!.parentElement!);
     return () => sizes.disconnect();
   }, []);
@@ -205,7 +205,42 @@ function Bar({ trail, step, setView, searching, setSearching, box }: { trail: { 
   }, [short, searching, setSearching]);
   // On a short one it takes the whole bar while it is open.
   if (short && (searching || b.query)) return <Search box={box} autoFocus={searching} onClose={() => setSearching(false)} />;
-  const adds = !!(b.newFolder || b.newFile);
+  const filtered = filters(b.filter);
+  /** What only this page has. */
+  const own = b.openStore ? { label: "App Store", icon: Store01Icon, run: b.openStore } : b.place.at === "trash" && !b.query && b.trash.length > 0 ? { label: "Empty Trash", icon: Delete02Icon, run: b.emptyTrash } : undefined;
+  const add = (
+    <>
+      {own && tight && <IconButton icon={own.icon} label={own.label} onClick={own.run} />}
+      <Menu
+        label="New"
+        align="end"
+        width={160}
+        trigger={
+          tight ? (
+            <IconButton icon={Add01Icon} label="New" />
+          ) : (
+            <button type="button" className="pill is-words">
+              <Icon name={Add01Icon} />
+              <span>New</span>
+            </button>
+          )
+        }
+      >
+        <NewItems />
+      </Menu>
+    </>
+  );
+  const filter = (
+    <Menu label="Filter" align="end" width={200} disabled={!canFilter(b)} trigger={<IconButton icon={FilterIcon} label={filtered ? "Filter, on" : "Filter"} className={cx(filtered && "is-on")} />}>
+      <FilterItems />
+    </Menu>
+  );
+  // What a right press on the selected thing has. On a touch screen a long press has it, and a tap opens, so nothing stays selected.
+  const more = !touch && (
+    <Menu label={b.picked?.name ?? "More"} align="end" width={220} disabled={!b.picked} trigger={<IconButton icon={MoreHorizontalIcon} label={b.picked ? `More for ${b.picked.name}` : "More"} />}>
+      <MenuItems />
+    </Menu>
+  );
   // An open panel has its toggle itself. A sheet's stays here, under it, for the focus to come back to.
   const left = (narrow || !isOpen("left")) && <PanelToggle side="left" />;
   const right = (narrow || !isOpen("right")) && <PanelToggle side="right" />;
@@ -217,70 +252,53 @@ function Bar({ trail, step, setView, searching, setSearching, box }: { trail: { 
         {!short && <IconButton icon={ArrowRight01Icon} label="Forward" shortcut="mod+]" disabled={trail.at === trail.places.length - 1} onClick={() => step(1)} />}
       </div>
       <span className="bar-title">{b.query ? "Search" : placeName(b.index, b.place)}</span>
-      {b.place.at === "trash" && !b.query && b.trash.length > 0 && words && (
-        <button type="button" className="pill is-words" onClick={b.emptyTrash}>
-          Empty Trash
+      {own && !tight && (
+        <button type="button" className="pill is-words" onClick={own.run}>
+          {own.label}
         </button>
       )}
-      {b.openStore && words && (
-        <button type="button" className="pill is-words" onClick={b.openStore}>
-          App Store
-        </button>
-      )}
-      {(adds || !touch || short) && (
+      {short ? (
+        // With little room it is one pill, and the order is with the views.
         <div className="pill">
-          {adds && (
-            <Menu label="New" align="end" trigger={<IconButton icon={Add01Icon} label="New" />}>
-              {b.newFolder && <Item icon={FolderAddIcon} onSelect={b.newFolder}>New folder</Item>}
-              {b.newFile && <Item icon={FileAddIcon} onSelect={b.newFile}>New file…</Item>}
-            </Menu>
-          )}
-          {/* The menu of a right press. On a touch screen a long press has it, and a tap opens, so nothing stays selected. */}
-          {!touch && (
-            <Menu label={b.picked?.name ?? "More"} align="end" width={220} trigger={<IconButton icon={MoreHorizontalIcon} label={b.picked ? `More for ${b.picked.name}` : "More"} />}>
-              <MenuItems />
-            </Menu>
-          )}
-          {short && (
-            <Menu label="View" align="end" width={180} trigger={<IconButton icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" />}>
-              {VIEWS.filter((v) => !narrow || v.value !== "columns").map((v) => (
-                <Item key={v.value} icon={v.icon} checked={b.view === v.value} onSelect={() => setView(v.value)}>
-                  {v.label}
-                </Item>
-              ))}
-              {b.canSort && (
-                <>
-                  <Line />
-                  <div role="group" aria-label="Sort by">
-                    <div className="menu-label" aria-hidden>
-                      Sort by
-                    </div>
-                    <SortItems />
-                  </div>
-                </>
-              )}
-            </Menu>
-          )}
-          {short && <IconButton icon={Search01Icon} label="Search" shortcut="/" onClick={() => setSearching(true)} />}
-          {short && right}
-        </div>
-      )}
-      {!short && (
-        <>
-          <div className="pill">
-            {/* It stays where a place has one order of its own, so what is beside it doesn't move from place to place. */}
-            <Menu label="Sort by" align="end" width={180} trigger={<IconButton icon={SortByDown02Icon} label="Sort by" disabled={!b.canSort} />}>
+          {add}
+          <Menu label="View" align="end" width={180} trigger={<IconButton icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" />}>
+            <ViewItems />
+            <Line />
+            <div role="group" aria-label="Sort by">
+              <div className="menu-label" aria-hidden>
+                Sort by
+              </div>
               <SortItems />
-            </Menu>
-            <span className="pill-line" />
-            <div className="views" role="radiogroup" aria-label="View" onKeyDown={(e) => radioKeys(e, (i) => setView(VIEWS[i]!.value))}>
+            </div>
+          </Menu>
+          {filter}
+          <IconButton icon={Search01Icon} label="Search" shortcut="/" onClick={() => setSearching(true)} />
+          {!narrow && more}
+          {right}
+        </div>
+      ) : (
+        <>
+          {tight ? <div className="pill">{add}</div> : add}
+          <div className="pill">
+            <div className="views" role="radiogroup" aria-label="View" onKeyDown={(e) => radioKeys(e, (i) => b.setView(VIEWS[i]!.value))}>
               {VIEWS.map((v) => (
-                <IconButton key={v.value} icon={v.icon} label={v.label} role="radio" aria-checked={b.view === v.value} tabIndex={b.view === v.value ? 0 : -1} className={cx(b.view === v.value && "is-on")} onClick={() => setView(v.value)} />
+                <IconButton key={v.value} icon={v.icon} label={v.label} role="radio" aria-checked={b.view === v.value} tabIndex={b.view === v.value ? 0 : -1} className={cx(b.view === v.value && "is-on")} onClick={() => b.setView(v.value)} />
               ))}
             </div>
           </div>
+          <div className="pill">
+            <Menu label="Sort by" align="end" width={180} disabled={!!b.query} trigger={<IconButton icon={SortByDown02Icon} label="Sort by" />}>
+              <SortItems />
+            </Menu>
+            {filter}
+          </div>
           <Search box={box} />
-          {right && <div className="pill">{right}</div>}
+          {(more || right) && (
+            <div className="pill">
+              {more}
+              {right}
+            </div>
+          )}
         </>
       )}
     </>
@@ -339,7 +357,7 @@ function PathBar() {
       </span>
       {!missingFrom(index, b.place, b.query, "unreachable").length && (
         <SkeletonReveal loading={awaited(index, b.place, b.query).length > 0} skeleton={<Skeleton width={44} />}>
-          <span className="path-count">{b.query ? `${b.entries.length} found` : items(b.entries.length)}</span>
+          <span className="path-count">{[b.entries.length < b.total && `${b.entries.length} of`, b.query ? `${b.total} found` : items(b.total)].filter(Boolean).join(" ")}</span>
         </SkeletonReveal>
       )}
     </footer>
@@ -458,7 +476,9 @@ function App() {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [view, setView] = useKept<View>("view", ["icons", "list", "columns", "gallery"], "icons");
-  const [sort, setSort] = useKept<SortBy>("sort", SORTS.map((s) => s.value), "name");
+  const [sort, setSort] = useKept<Kept>("sort", SORTS, "name");
+  const [timed, setTimed] = useKept<Kept>("sort-timed", SORTS, "date");
+  const [filter, setFilter] = useState(NO_FILTER);
   const [over, setOver] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [ask, setAsk] = useState<Ask>();
@@ -517,17 +537,25 @@ function App() {
 
   // A host or folder that went away: the nearest place still there.
   const place = index ? nearest(index, trail.places[trail.at]!) : trail.places[trail.at]!;
-  const entries = !index ? [] : query.trim() ? findEntries(index, query, sort) : entriesIn(index, trash, place, sort);
+  // Recents and Trash have an order of their own, and every other page shares one: by name where it has no such order.
+  const chosen = orderFrom(isTimed(place) ? timed : sort);
+  const order = sortsOf(place).some((s) => s.value === chosen.by) ? chosen : { by: isTimed(place) ? ("date" as const) : ("name" as const), back: false };
+  const all = !index ? [] : query.trim() ? findEntries(index, query) : inOrder(index, entriesIn(index, trash, place), order);
+  const facets = index ? facetsOf(index, place, query.trim()) : [];
+  const entries = filters(filter) ? all.filter((e) => passes(facets, filter, e)) : all;
   // What is selected is one of the things here: one that moved away or was deleted is selected no more.
   const picked = entries.find((e) => e.id === selected);
-  // Where New puts things: in Library and Files, on the host that keeps folders.
-  const host = query ? undefined : index?.hosts.find((h) => (place.at === "folder" ? h.id === place.host : (place.at === "library" || place.at === "files") && h.folders));
-  const folder = place.at === "folder" ? place.folder : "";
+  // Where New puts things: in this folder, else at the top of the host that keeps folders. This device takes neither.
+  const own = place.at === "folder" ? index?.hosts.find((h) => h.id === place.host) : undefined;
+  const keeps = own?.folders ? own : index?.hosts.find((h) => h.folders);
+  const takes = own && own.id !== "device" ? own : keeps;
+  const folderOn = (host: { id: string }) => (place.at === "folder" && host.id === place.host ? place.folder : "");
 
   function go(next: Place, select = "") {
     setTrail((t) => (samePlace(t.places[t.at]!, next) ? t : { places: [...t.places.slice(0, t.at + 1), next], at: t.at + 1 }));
     setSelected(select);
     setQuery("");
+    setFilter(NO_FILTER);
     setSearching(false);
   }
   // The address is the place's, and one that Alto gives a running Browse (a popstate, as Back's) is where it goes.
@@ -546,6 +574,7 @@ function App() {
     setTrail((t) => ({ ...t, at: Math.min(t.places.length - 1, Math.max(0, t.at + by)) }));
     setSelected("");
     setQuery("");
+    setFilter(NO_FILTER);
   }
   function up() {
     if (place.at !== "folder" || !place.folder || !index) return;
@@ -565,7 +594,6 @@ function App() {
   const canRename = (entry: Entry) => !!index && entry.kind !== "app" && (entry.kind === "folder" || (entry.kind === "file" && (ownsFile(index, entry.file) || (entry.file.host === "device" && !entry.file.workspace))));
   const asks = (a: Ask extends infer A ? (A extends Ask ? Omit<A, "n"> : never) : never) => setAsk({ ...a, n: ++asked } as Ask);
 
-  const fixed = orderOf(place, query.trim());
   const b: Browse = {
     index,
     trash,
@@ -575,12 +603,17 @@ function App() {
     place,
     query: query.trim(),
     entries,
+    total: all.length,
     selected,
     picked,
     // Columns are for a page with room for them.
     view: view === "columns" && narrow ? "list" : view,
-    order: fixed ?? sort,
-    canSort: !fixed,
+    setView,
+    order,
+    setOrder: ({ by, back }) => (isTimed(place) ? setTimed : setSort)(back ? `-${by}` : by),
+    filter,
+    setFilter,
+    choices: choicesIn(facets, all),
     gathered: gathers(place, query.trim()),
     over,
     load: () => void load(),
@@ -588,7 +621,6 @@ function App() {
     up,
     select: setSelected,
     focusSoon,
-    setSort,
     find: (text) => (setQuery(text), setSelected("")),
     open(entry) {
       if (entry.kind === "folder") go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
@@ -689,27 +721,30 @@ function App() {
     },
     // Alto shows it beside this one, or in its place.
     openStore: index && hasStore(index) && place.at === "apps" && !query.trim() ? () => void alto.files.openInApp("app:store").catch((e: unknown) => say(`Couldn't open the App Store. ${why(e)}`, true)) : undefined,
-    newFolder: host?.folders
-      ? () =>
-          asks({
-            kind: "name",
-            title: "New folder",
-            value: "Untitled folder",
-            action: "Create",
-            done: async (name) => {
-              try {
-                const made = await alto.files.folders.create(host.id, name, folder);
-                await load();
-                setSelected(folderId(host.id, made.id));
-              } catch (e) {
-                return why(e);
-              }
-              return undefined;
-            },
-          })
-      : undefined,
-    // The shell's New dialog, here: the person picks the app, and the file opens in it.
-    newFile: host && host.id !== "device" ? () => void run(() => alto.files.newFile(host.id, folder), "Couldn't make the file.") : undefined,
+    newFolder: keeps && (() => {
+      // On a page that wouldn't show it, it says where it goes, and goes there.
+      const there: Place = { at: "folder", host: keeps.id, folder: folderOn(keeps) };
+      const here = place.at === "library" || place.at === "files" || samePlace(place, there);
+      asks({
+        kind: "name",
+        title: here ? "New folder" : `New folder on ${keeps.label}`,
+        value: "Untitled folder",
+        action: "Create",
+        done: async (name) => {
+          try {
+            const made = await alto.files.folders.create(keeps.id, name, there.folder);
+            await load();
+            go(here ? place : there, folderId(keeps.id, made.id));
+          } catch (e) {
+            return why(e);
+          }
+          return undefined;
+        },
+      });
+    }),
+    // The shell's New dialog, there: the person picks the app, and the file opens in it.
+    newFile: takes && (() => void run(() => alto.files.newFile(takes.id, folderOn(takes)), "Couldn't make the file.")),
+    newApp: () => void alto.files.openInApp("app:new").catch((e: unknown) => say(`Couldn't start a new app. ${why(e)}`, true)),
     dragOf(entry) {
       if (!index || entry.kind === "trashed" || entry.kind === "app" || (entry.kind === "file" && !canMove(index, entry.file))) return {};
       const carried: Dragged = entry.kind === "file" ? { kind: "file", key: entry.file.key, host: entry.file.host } : { kind: "folder", key: entry.folder.id, host: entry.folder.host };
@@ -770,7 +805,7 @@ function App() {
   return (
     <BrowseContext value={b}>
       <Panels
-        headers={{ left: "Browse", main: <Bar trail={trail} step={step} setView={setView} searching={searching} setSearching={setSearching} box={box} />, right: "Info" }}
+        headers={{ left: "Browse", main: <Bar trail={trail} step={step} searching={searching} setSearching={setSearching} box={box} />, right: "Info" }}
         sizes={{ left: ["208px", "160px", "320px"], right: ["320px", "232px", "560px"] }}
         toggles={{ left: false, right: false }}
         left={<Places />}
