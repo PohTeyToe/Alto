@@ -36,6 +36,7 @@ import {
 import { createSessions } from "./session.ts";
 import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
+import { releaseLabel } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 import { fileMinute, openStore, storePath, type FileRow, type Store } from "./store.ts";
 
 export interface AltodOptions {
@@ -205,9 +206,10 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
 
   /**
    * The build the shell runs (x-alto-client-hash) against the file's: a newer one the host keeps moves the file to it.
-   * A file never moves to a build older than file.ran, the newest build its data has run.
+   * A file never moves to a build older than file.ran, the newest build its data has run. Only the owner's call moves it
+   * (`isOwner`), as in the cloud: a view-only one waits, since the move runs the app's onUpgrade on the file's data.
    */
-  async function gate(file: FileRow, hash: string | null): Promise<Response | undefined> {
+  async function gate(file: FileRow, hash: string | null, isOwner: boolean): Promise<Response | undefined> {
     if (!hash) return fail(400, "client-version", "Send x-alto-client-hash: the hash of the build the shell runs.");
     const build = await keptBuild({ store, dataDir }, hash);
     if (!build || build.did !== file.did) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
@@ -219,7 +221,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     // Recovery can take long enough for another call to switch builds or delete the file.
     const current = store.file(file.id);
     if (!current) return fail(404, "no-actor", "There's no such live file here.");
-    if (current.build !== file.build) return gate(current, hash);
+    if (current.build !== file.build) return gate(current, hash, isOwner);
     // The file's build can't run here (its files are gone). The shell's own build takes over unless the file's data
     // already ran a newer build than it: older code never runs on data a newer build's onUpgrade changed.
     const ran = current.ran && store.build(current.ran);
@@ -230,6 +232,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       (!ran || releaseLess(releaseOf(build.record), releaseOf(ran.record)))
     )
       return fail(409, "build-gone", "This file ran a newer build of the app than this one, and its build's files are gone from this host. Open it from an Alto that runs that build; it sends the build again.", { hash: file.build });
+    if (!isOwner)
+      return fail(409, "upgrade-pending", `This file isn't on version ${releaseLabel(releaseOf(build.record))} of the app yet. Open the file itself to update it.`);
     store.setBuild(file.id, hash, now());
     return undefined;
   }
@@ -292,7 +296,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         case "_rpc": {
           if (method !== "POST") return fail(405, "method", "POST.");
           const refused =
-            (await gate(file, request.headers.get("x-alto-client-hash"))) ?? classGone(id);
+            (await gate(file, request.headers.get("x-alto-client-hash"), !cap)) ?? classGone(id);
           if (refused) return refused;
           const bytes = await readBytes(request, RPC_BYTES);
           if (!bytes) return fail(413, "too-big", "Request bodies are capped at 1 MB.");
@@ -321,7 +325,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if ((request.headers.get("upgrade") ?? "").toLowerCase() === "websocket") {
       return fail(501, "no-sockets", "Live sockets to files on this host aren't supported yet.");
     }
-    const refused = (await gate(file, request.headers.get("x-alto-client-hash"))) ?? classGone(id);
+    const refused = (await gate(file, request.headers.get("x-alto-client-hash"), !cap)) ?? classGone(id);
     if (refused) return refused;
     const body = method === "GET" || method === "HEAD" ? undefined : await readBytes(request, FETCH_BYTES);
     if (body === undefined && method !== "GET" && method !== "HEAD")

@@ -87,8 +87,8 @@ Anything else is refused at `start`, before altod serves.
   through the shell. An open stream can outlast a call's time limit, and its box makes it on a tenth of a core. A stream ends,
   in an error, at its first chunk after the sign-in it was opened with ends: `altod revoke` or `passwd`, or for an
   app's own call, its token's 10 minutes.
-- **Gives the app `env.alto`**: who's calling (you, as the owner), people, blobs, a sealing key, and the origins its
-  pages call from (`env.alto.origins`, which Statewire's origin check reads): the shells signed in, and the app's own
+- **Gives the app `env.alto`**: who's calling (you, as the owner, or as a viewer when the file is shown inside
+  another app), people, blobs, a sealing key, and the origins its pages call from (`env.alto.origins`, which Statewire's origin check reads): the shells signed in, and the app's own
   page, on each origin one of its app tokens was handed to. altod keeps blobs and the key in a folder of its own beside
   the box's, which the box can't reach. When a shell or app page adds an origin on the same build, the next call
   updates `env.alto.origins` in the running box. Pending saves and open streams continue. If a shell origin is
@@ -96,7 +96,8 @@ Anything else is refused at `start`, before altod serves.
 - **Moves a file to a newer build** when the shell runs one. Calls already in the box get until their usual deadline
   to finish. A streamed answer counts as finished at its headers, so an open stream can disconnect at the switch.
   New calls wait for the switch and the class's `onUpgrade(from, to)`. Even an older shell then gets the newer
-  build. See [Recovering an upgrade](#recovering-an-upgrade) if the switch fails.
+  build. See [Recovering an upgrade](#recovering-an-upgrade) if the switch fails. A file shown inside another app
+  is never moved from there: its calls get `409 upgrade-pending` until you open the file itself.
 - **Hands each app a token of its own** (the spec's "App tokens", with the kit's broker and record). An app's frame
   asks altod's broker page, framed by the shell, for a 10-minute token. It then calls its file at
   `/api/cloud/app/v1/actor/…` itself, so its data never passes through the shell. A token names one app and the origin
