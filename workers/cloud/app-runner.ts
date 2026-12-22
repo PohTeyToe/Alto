@@ -110,7 +110,7 @@ async function bodyBytes(request: Request): Promise<BodyInit | null | undefined>
 
 /** A LiveWorker reads its feeds on a request at most this often (in memory; the store's poll is the rest). */
 const FEED_MEMO_MS = 60_000;
-/** The shortest wait before a build's keys are asked about again while a stream is open (AppRunner #watchKeys). */
+/** The shortest wait before a build's keys are asked about again while a stream is open (AppRunner #watchKeys), or for a wake (alarm). */
 const KEYS_RETRY_MS = 60_000;
 /** How long schedules wait before a build that may not run is asked about again (alarm). */
 const SCHEDULES_REFUSED_MS = 3600_000;
@@ -3356,9 +3356,12 @@ export class AppRunner extends DurableObject<Env> {
       try {
         await this.#keysHold(running);
       } catch (e) {
-        if (!(e instanceof BuildRefused)) throw e;
+        // Refused, or it couldn't be asked just now (a deploy, the store not answering): either way the wake comes again.
+        // Never thrown: an alarm that keeps throwing is dropped by the runtime, and every schedule of the file with it.
+        const refused = e instanceof BuildRefused;
+        if (!refused) log("schedules-unchecked", { app: running.did, message: e instanceof Error ? e.message.slice(0, 200) : String(e) });
         this.#schedules.forget();
-        await this.ctx.storage.setAlarm(Date.now() + SCHEDULES_REFUSED_MS);
+        await this.ctx.storage.setAlarm(Date.now() + (refused ? SCHEDULES_REFUSED_MS : KEYS_RETRY_MS));
         return;
       }
     }
