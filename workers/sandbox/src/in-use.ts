@@ -23,6 +23,8 @@ export function watchUse(): () => { idle: number; waiting?: string } {
   const CARRIED_MIN = 4;
   /** The most commands a socket sent that wait for their answer. */
   const MAX_COMMANDS = 1000;
+  /** How many commands their host didn't take are remembered. */
+  const MAX_REFUSED = 20;
   /** How long the page has to show what its host just said on a socket. */
   const SHOWN_MS = 100;
   /** An editor may still be reading what was pasted or dropped this long after. */
@@ -56,9 +58,9 @@ export function watchUse(): () => { idle: number; waiting?: string } {
   // The fields the person was in. One rule: a field waits while it holds text not known to be saved, whoever put it there
   // (typing, an editor's own paste or shortcut, an app that puts a refused message back). Known to be saved: what it held
   // as they came to it; any text that got to a host or this device's storage whole; and what a saved text became as a
-  // host spoke while they wrote nothing (someone else's edit). The one exception: a field they left with its text saved,
+  // host spoke while they wrote nothing in it (someone else's edit). The one exception: a field they left with its text saved,
   // that the page has since used for something else (another layer's number). Where none of that is sure, it waits.
-  type Kept = { saved: string; /** When it was last empty: the same words sent before then aren't these. */ since: number; /** What it held as they left it; none while they are in it. */ left?: string };
+  type Kept = { saved: string; /** Until when the person may last have written in it. While they haven't, what the page puts there is as it loaded it. */ wrote?: number; /** When it was last empty: the same words sent before then aren't these. */ since: number; /** What it held as they left it; none while they are in it. */ left?: string };
   const fields = new Map<HTMLElement, Kept>();
   const fieldOf = (e: Event): HTMLElement | undefined => {
     const el = e.composedPath()[0];
@@ -77,13 +79,22 @@ export function watchUse(): () => { idle: number; waiting?: string } {
   };
   /** Text not known to be saved whose field went, and when: an app that shows it again in a new field (a draft per channel) hasn't saved it since. */
   const gone = new Map<string, number>();
+  /** What commands their host didn't take held: an app may put it back in a field nobody wrote in since. */
+  let refused: string[] = [];
+  /** Since when text a page shows is known not to be saved, if it is. */
+  const unsaved = (text: string) => (text.trim() ? (gone.get(text) ?? (text.length >= CARRIED_MIN && !isNumber(text) && refused.some((body) => holds(body, text)) ? performance.now() : undefined)) : undefined);
   /** The fields whose text would be lost now. */
   const drafts = () => {
-    if (gone.size)
+    if (gone.size || refused.length)
       for (const el of document.querySelectorAll<HTMLElement>("textarea, input, [contenteditable]")) {
-        const at = fields.has(el) ? undefined : gone.get(textOf(el));
-        if (at !== undefined) fields.set(el, { saved: "", since: at });
+        const at = fields.get(el)?.wrote ? undefined : unsaved(textOf(el));
+        if (at !== undefined) fields.set(el, { saved: "", since: at, wrote: at });
       }
+    for (const [el, kept] of fields) {
+      if (kept.wrote) continue;
+      kept.saved = textOf(el);
+      if (kept.left !== undefined) kept.left = kept.saved;
+    }
     const out: { el: HTMLElement; kept: Kept; now: string }[] = [];
     for (const [el, kept] of fields) {
       const now = textOf(el);
@@ -96,16 +107,10 @@ export function watchUse(): () => { idle: number; waiting?: string } {
     }
     return out;
   };
-  /** When the person last wrote something, and last pasted or dropped. */
-  let wrote = -Infinity;
-  let pasted = -Infinity;
-  on(["keydown", "input", "paste", "cut", "drop"], (e) => {
-    // A key that only moves the caret writes nothing.
-    if (e.type !== "keydown" || !/^(Arrow|Home|End|Page|Shift|Control|Alt|Meta|Tab|Escape|CapsLock)/.test((e as KeyboardEvent).key)) wrote = performance.now();
-    if (e.type === "paste" || e.type === "drop") pasted = wrote;
-  });
-  /** The text before the last key. */
-  let key = { text: "", at: -Infinity };
+  /** Whether a key may write: one that only moves the caret doesn't. */
+  const writes = (e: Event) => !/^(Arrow|Home|End|Page|Shift|Control|Alt|Meta|Tab|Escape|CapsLock)/.test((e as KeyboardEvent).key);
+  /** The text before the last Enter in rich text, and where. */
+  let key: { text: string; at: number; el?: HTMLElement } = { text: "", at: -Infinity };
   on(["focusin"], (e) => {
     const el = fieldOf(e);
     if (!el) return;
@@ -113,9 +118,10 @@ export function watchUse(): () => { idle: number; waiting?: string } {
     const now = textOf(el);
     const kept = fields.get(el);
     // Enter may split a block: the rest of its text is in this one now, and isn't saved as such.
-    if (performance.now() - key.at < 200 && now && key.text.endsWith(now)) fields.set(el, { saved: "", since: key.at });
+    if (key.el && key.el !== el && el.isContentEditable && performance.now() - key.at < 200 && now && key.text.endsWith(now)) fields.set(el, { saved: "", since: key.at, wrote: key.at });
     else if (kept && waits(now, kept)) kept.left = undefined;
-    else fields.set(el, { saved: now, since: performance.now() });
+    // One written in before stays so: what was sent from it may be put back.
+    else fields.set(el, { saved: now, since: performance.now(), wrote: kept?.wrote });
   });
   on(["focusout"], (e) => {
     const el = fieldOf(e);
@@ -127,13 +133,29 @@ export function watchUse(): () => { idle: number; waiting?: string } {
     const el = fieldOf(e);
     if (!el) return;
     const text = textOf(el);
-    if (e.type === "keydown") key = { text, at: performance.now() };
-    if (!text || !fields.has(el)) fields.set(el, { saved: text, since: performance.now() });
+    if (e.type === "keydown") key = { text, at: performance.now(), ...((e as KeyboardEvent).key === "Enter" && el.isContentEditable && { el }) };
+    drafts();
+    if (!text || !fields.has(el)) fields.set(el, { saved: text, since: performance.now(), wrote: fields.get(el)?.wrote });
+    // An arrow steps a number.
+    const steps = el instanceof HTMLInputElement && /^Arrow(Up|Down)$/.test((e as KeyboardEvent).key ?? "");
+    if (e.type !== "keydown" || steps || writes(e)) fields.get(el)!.wrote = performance.now() + (e.type === "paste" || e.type === "drop" ? PASTED_MS : 0);
+  });
+  /** The field that has the caret, or had it last: a button's press may write there. */
+  let caret: HTMLElement | undefined;
+  on(["focusin"], (e) => void (caret = fieldOf(e) ?? caret));
+  on(["click"], (e) => {
+    const kept = caret && fields.get(caret);
+    if (!kept || !(e.target instanceof Element) || !e.target.closest("button, [role]") || caret!.contains(e.target)) return;
+    drafts();
+    kept.wrote = performance.now();
   });
   on(["input"], (e) => {
     const el = fieldOf(e);
     // Nothing said it was coming: all of it may be new.
-    if (el && !fields.has(el)) fields.set(el, { saved: "", since: performance.now() });
+    if (!el) return;
+    if (!fields.has(el)) fields.set(el, { saved: "", since: performance.now() });
+    const kept = fields.get(el)!;
+    kept.wrote = Math.max(kept.wrote ?? 0, performance.now());
   });
   /** Whether a body has the number `text` shows, as the field rounds it, or as a share of 1 where it shows percent. */
   const numberIn = (whole: string, text: string) => {
@@ -176,25 +198,117 @@ export function watchUse(): () => { idle: number; waiting?: string } {
     return () => settle(sent, at);
   };
   let hearing = false;
-  /** A host spoke on a socket: a saved text that changes now, with the person writing nothing, is as the host has it. */
+  /** The host spoke again meanwhile: the page has SHOWN_MS from then. */
+  let again = false;
+  /** A host spoke: a saved text that changes now, with the person writing nothing in it, is as the host has it. */
   const heard = () => {
-    if (hearing || !fields.size) return;
+    if (hearing) return void (again = true);
+    if (!fields.size) return;
     const at = performance.now();
     const before = [...fields].flatMap(([el, kept]) => (kept.saved.trim() && textOf(el) === kept.saved ? [{ el, kept, text: kept.saved }] : []));
     if (!before.length) return;
     hearing = true;
-    setTimeout(() => {
+    const look = () => {
+      if (again) {
+        again = false;
+        return void setTimeout(look, SHOWN_MS);
+      }
       hearing = false;
-      if (wrote > at || pasted > at - PASTED_MS) return;
       for (const { el, kept, text } of before) {
-        if (kept.saved !== text) continue;
+        if (kept.saved !== text || (kept.wrote ?? 0) > at) continue;
         kept.saved = textOf(el);
         if (kept.left !== undefined) kept.left = kept.saved;
       }
-    }, SHOWN_MS);
+    };
+    setTimeout(look, SHOWN_MS);
   };
 
-  // Calls. The answers themselves are untouched: the browser's own record of a load says when a streamed one ended.
+  /**
+   * The Statewire commands (@alto-os/sdk/statewire) one client sent. The host answers each by its number, and only a
+   * result saved its text: one rejected, failed, crashed, or answered by nobody saved nothing.
+   */
+  const commandsOf = () => {
+    const waiting = new Map<string, { arrived?: () => void; body: string }>();
+    const read = (data: unknown): { protocol?: unknown; seq?: unknown; type?: unknown; params?: unknown }[] | undefined => {
+      if (typeof data !== "string" || !data.includes('"cmd":')) return undefined;
+      try {
+        const { cmd } = JSON.parse(data) as { cmd?: unknown };
+        return Array.isArray(cmd) ? cmd : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const numberOf = (c: { protocol?: unknown; seq?: unknown }) => `${String(c.protocol)} ${String(c.seq)}`;
+    return {
+      waits: () => waiting.size > 0,
+      clear: () => waiting.clear(),
+      /** A frame on its way; false when it holds no commands. */
+      sent(data: unknown): boolean {
+        const its = read(data);
+        if (!its) return false;
+        for (const c of its) {
+          const body = JSON.stringify(c.params) ?? "";
+          const arrived = carries(body);
+          if (arrived) waiting.set(numberOf(c), { arrived, body });
+        }
+        // The oldest of those nobody answers go (a cursor's, many a second).
+        for (const oldest of waiting.keys()) {
+          if (waiting.size <= MAX_COMMANDS) break;
+          waiting.delete(oldest);
+        }
+        return true;
+      },
+      answered(data: unknown) {
+        for (const c of (waiting.size && read(data)) || []) {
+          const its = waiting.get(numberOf(c));
+          if (!its || c.type === undefined || c.type === "applied") continue;
+          waiting.delete(numberOf(c));
+          if (c.type === "result") its.arrived?.();
+          else refused = [...refused.slice(1 - MAX_REFUSED), its.body];
+        }
+      },
+    };
+  };
+  // Over HTTP a client's commands go in its attach (/sw/stream) and its frames (/sw/frames), and the answers come on the
+  // stream: frames name its lease, the attach its client id.
+  const clients = new Map<string, ReturnType<typeof commandsOf>>();
+  const leases = new Map<string, ReturnType<typeof commandsOf>>();
+  /** The stream as it is, each chunk handed on at once; its lines are read only while a command waits for its answer. */
+  const readAnswers = (res: Response, commands: ReturnType<typeof commandsOf>): Response => {
+    let decoder = new TextDecoder();
+    /** The line so far; undefined in the middle of one whose start wasn't read. */
+    let line: string | undefined = "";
+    const read = (chunk: Uint8Array) => {
+      heard();
+      if (!commands.waits()) {
+        decoder = new TextDecoder();
+        line = chunk[chunk.length - 1] === 10 ? "" : undefined;
+        return;
+      }
+      const lines = decoder.decode(chunk, { stream: true }).split("\n");
+      lines[0] = line === undefined ? "" : line + lines[0];
+      const whole = lines.length > 1;
+      const rest = lines.pop()!;
+      for (const l of lines) if (l.startsWith("data:")) commands.answered(l.slice(5));
+      line = (line === undefined && !whole) || rest.length > CARRIED_MAX ? undefined : rest;
+    };
+    const body = res.body!.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, out) {
+          try {
+            read(chunk);
+          } catch {
+            // The stream goes on: its text waits.
+          }
+          out.enqueue(chunk);
+        },
+      }),
+    );
+    return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+  };
+
+  // Calls. The answers themselves are untouched, but for Statewire's stream (readAnswers): the browser's own record of a
+  // load says when a streamed one ended.
   const calls = new Set<{ url: string; at: number }>();
   /** When the file's host was first out of reach, until an answer or a socket from it. */
   let lost: number | undefined;
@@ -221,11 +335,19 @@ export function watchUse(): () => { idle: number; waiting?: string } {
         const url = new URL(req ? req.url : String(input), document.baseURI);
         url.hash = "";
         // A call to a file's host has the app's token (@alto-os/sdk's directFetch).
-        const toHost = new Headers(init?.headers ?? req?.headers).has("authorization");
+        const headers = new Headers(init?.headers ?? req?.headers);
+        const toHost = headers.has("authorization");
         // Statewire's stream stays open for as long as the page does.
-        const counts = method !== "GET" && method !== "HEAD" && !url.pathname.endsWith("/sw/stream");
+        const stream = url.pathname.endsWith("/sw/stream");
+        const counts = method !== "GET" && method !== "HEAD" && !stream;
         const call = counts ? { url: url.href, at: performance.now() } : undefined;
-        const arrived = counts ? carries(init?.body) : undefined;
+        // Its frames are carried by their commands' answers, never by the call's own.
+        const frames = url.pathname.endsWith("/sw/frames");
+        const arrived = counts && !frames ? carries(init?.body) : undefined;
+        const id = headers.get("Statewire-Client-Id") ?? "";
+        const commands = stream ? (clients.get(id) ?? commandsOf()) : frames ? leases.get(headers.get("Statewire-Lease") ?? "") : undefined;
+        const body = commands && init?.body;
+        commands?.sent(body instanceof ArrayBuffer || ArrayBuffer.isView(body) ? new TextDecoder().decode(body as BufferSource) : body);
         if (call) calls.add(call);
         answer.then(
           (res) => {
@@ -239,6 +361,16 @@ export function watchUse(): () => { idle: number; waiting?: string } {
             if (toHost && (error as { name?: unknown } | null)?.name === "TypeError") lost ??= performance.now();
           },
         );
+        if (stream && commands) {
+          clients.set(id, commands);
+          return answer.then((res) => {
+            if (!res.ok || !res.body) return res;
+            const lease = res.headers.get("Statewire-Lease");
+            for (const [old, its] of leases) if (its === commands) leases.delete(old);
+            if (lease) leases.set(lease, commands);
+            return readAnswers(res, commands);
+          });
+        }
       } catch {
         // Arguments fetch itself refuses.
       }
@@ -252,30 +384,14 @@ export function watchUse(): () => { idle: number; waiting?: string } {
       sockets.add(ws);
       ws.addEventListener("open", () => void (lost = undefined));
       ws.addEventListener("close", () => sockets.delete(ws));
-      // What a socket sent got there once the host says anything after it: one whose network went still takes data. A
-      // Statewire command (@alto-os/sdk/statewire) only once the host answers it, by its number, with a result: one
-      // rejected, failed, crashed, or answered by nobody saved nothing.
+      // What a socket sent got there once the host says anything after it: one whose network went still takes data.
       let sent: (() => void)[] = [];
-      const commands = new Map<string, () => void>();
-      const commandsIn = (data: unknown): { protocol?: unknown; seq?: unknown; type?: unknown; params?: unknown }[] | undefined => {
-        if (typeof data !== "string" || !data.includes('"cmd":')) return undefined;
-        try {
-          const { cmd } = JSON.parse(data) as { cmd?: unknown };
-          return Array.isArray(cmd) ? cmd : undefined;
-        } catch {
-          return undefined;
-        }
-      };
-      const numberOf = (c: { protocol?: unknown; seq?: unknown }) => `${String(c.protocol)} ${String(c.seq)}`;
+      const commands = commandsOf();
       ws.addEventListener("message", ({ data }) => {
         const got = sent;
         sent = [];
         for (const arrived of got) arrived();
-        for (const c of (commands.size && commandsIn(data)) || []) {
-          if (c.type === undefined || c.type === "applied") continue;
-          if (c.type === "result") commands.get(numberOf(c))?.();
-          commands.delete(numberOf(c));
-        }
+        commands.answered(data);
         heard();
       });
       ws.addEventListener("close", () => {
@@ -285,22 +401,9 @@ export function watchUse(): () => { idle: number; waiting?: string } {
       const send = ws.send;
       ws.send = function (data) {
         send.call(ws, data);
-        if (ws.readyState !== 1 || !(fields.size || gone.size)) return;
-        const its = commandsIn(data);
-        if (!its) {
-          const arrived = carries(data);
-          if (arrived) sent.push(arrived);
-          return;
-        }
-        for (const c of its) {
-          const arrived = carries(JSON.stringify(c.params));
-          if (arrived) commands.set(numberOf(c), arrived);
-        }
-        // The oldest of those nobody answers go (a cursor's, many a second).
-        for (const oldest of commands.keys()) {
-          if (commands.size <= MAX_COMMANDS) break;
-          commands.delete(oldest);
-        }
+        if (ws.readyState !== 1 || commands.sent(data)) return;
+        const arrived = carries(data);
+        if (arrived) sent.push(arrived);
       };
       return ws;
     },
