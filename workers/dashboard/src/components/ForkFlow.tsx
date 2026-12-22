@@ -1,24 +1,28 @@
 // The one way an app is forked (lib/fork.ts), on every screen that offers it: its confirm (forkConfirm) first, then the
-// fork, then, when the person owns files of the original, the offer to fork those too (filesForkConfirm). The only
-// caller of forkApp, so no screen forks without asking (Alto's pre-push check holds that).
+// fork, which opens as Home opens an app, and, when the person owns files of the original, the offer to fork those too
+// (filesForkConfirm). The only caller of forkApp, so no screen forks without asking (Alto's pre-push check holds that).
+// The shell alone calls it (NewApp.tsx useNewApp), so a fork that opens takes no screen's dialog away with it.
 import { useRef, useState } from "react";
 import { getApp, type AppSummary, type InstalledApp } from "../lib/apps";
+import { openApp } from "../lib/files";
 import { ConfirmDialog } from "./HomeSheets";
 
 type Ask = { title: string; text: string; action: string; decline?: string; run: () => Promise<void>; n: number; cancel?: () => void };
 
 /**
- * `start(app)`: asks, then forks; it answers the fork once it is made, or undefined when the person cancels, and rejects
- * when the fork fails. The files offer follows it: `onFilesForked` once they are copied, `onError` when they can't be.
+ * `start(app, open)`: asks, then forks; it answers whether it was forked (false: the person cancelled), and rejects when
+ * that fails. The fork then goes to `open`, by the tab id to go to: at once, with the files offer over it, but an app
+ * that opens on its home file only after the offer is answered, as its first open makes that file when there is none,
+ * and the copy of the person's own is to be it. `onError`: the files couldn't be copied, or the fork couldn't open.
  * Render `dialog`.
  */
-export function useForkFlow({ onFilesForked, onError }: { onFilesForked?: (count: number) => void; onError: (e: unknown) => void }) {
+export function useForkFlow({ onError }: { onError: (e: unknown) => void }) {
   const [ask, setAsk] = useState<Ask>();
   const asks = useRef(0);
-  const start = async (app: Pick<InstalledApp, "id" | "name">) => {
+  const start = async (app: Pick<InstalledApp, "id" | "name">, open: (tab: string) => void) => {
     // Loaded on first use: the header's New app has it too, and has no other use for it.
     const { filesForkConfirm, forkApp, forkConfirm, forkFiles, ownedFiles } = await import("../lib/fork");
-    return new Promise<AppSummary | undefined>((resolve, reject) => {
+    return new Promise<boolean>((resolve, reject) => {
       setAsk({
         ...forkConfirm(app),
         n: ++asks.current,
@@ -30,23 +34,24 @@ export function useForkFlow({ onFilesForked, onError }: { onFilesForked?: (count
             reject(e);
             return;
           }
-          resolve(fork);
+          resolve(true);
+          const show = () => void openApp(fork.id).then(open, onError);
+          const waits = fork.home && !fork.extension;
+          if (!waits) show();
           const original = await getApp(app.id);
           const files = original ? await ownedFiles(original) : [];
-          if (!files.length) return;
+          if (!files.length) return waits ? show() : undefined;
           setAsk({
             ...filesForkConfirm(files.length, fork),
             // The fork is made already: a no is to its files alone.
             decline: "Not now",
             n: ++asks.current,
-            run: async () => {
-              await forkFiles(app.id, files, fork.id);
-              onFilesForked?.(files.length);
-            },
+            run: () => forkFiles(app.id, files, fork.id).finally(waits ? show : undefined),
+            cancel: waits ? show : undefined,
           });
         },
         // Closed: cancelled, unless the fork was made or failed already (a later resolve is a no-op).
-        cancel: () => resolve(undefined),
+        cancel: () => resolve(false),
       });
     });
   };

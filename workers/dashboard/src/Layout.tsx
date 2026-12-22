@@ -23,7 +23,7 @@ import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
 import { SkeletonWait } from "./components/SkeletonReveal";
-import { NewAppMenu, useNewApp } from "./components/NewApp";
+import { AddMenu, NewAppMenu, useNewApp } from "./components/NewApp";
 import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPane } from "./lib/sandbox";
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
@@ -224,6 +224,7 @@ export function Layout() {
     return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
   return (
+    <AddMenu value={add}>
     <div className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--header-h:calc(48px_+_var(--safe-top))] [--chrome-border:color-mix(in_srgb,var(--border)_60%,var(--bg))] [--chrome-inner-border:color-mix(in_srgb,var(--border)_50%,var(--bg))] [--chrome-shadow:0_1px_2px_rgb(0_0_0_/_0.04),0_8px_24px_rgb(0_0_0_/_0.06)] [--tab-surface:var(--bg)] [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] ${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
       {/* The shell in panels: the header and the page, and beside them the sidebar, which is the chat. */}
       <WithSidebar sidebar={sidebar}>
@@ -272,7 +273,7 @@ export function Layout() {
             )}
           >
             <Suspense fallback={<SkeletonWait label="Opening the page" className={pageWait} />}>
-              <Outlet context={add} />
+              <Outlet />
             </Suspense>
           </ErrorBoundary>
           <AppHost side={side} />
@@ -321,6 +322,7 @@ export function Layout() {
         </LazyPart>
       )}
     </div>
+    </AddMenu>
   );
 }
 

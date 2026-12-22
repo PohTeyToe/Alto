@@ -1,9 +1,8 @@
 // The ways to get a new app: the header's Create (its New app dialog, StartDialog.tsx) and Home's Add menu.
-import { lazy, useState } from "react";
+import { createContext, lazy, useContext, useState } from "react";
 import { LazyPart } from "./ErrorBoundary";
-import { useNavigate, useOutletContext } from "react-router";
+import { useNavigate } from "react-router";
 import type { AppSummary } from "../lib/apps";
-import { openApp } from "../lib/files";
 import { openWhenReady } from "../lib/opening";
 import { useOpenApp } from "../lib/use-open-app";
 import { AGENTS_DOCS } from "../name";
@@ -20,7 +19,7 @@ const AddAppSheet = lazy(() => import("./HomeSheets").then((m) => ({ default: m.
 
 /**
  * Each way, and the dialogs they open: render `dialogs`. The shell alone calls it (Layout), as a fork's offer of the
- * person's files comes once its app opens, away from Home; Home has it from there (useAddMenu).
+ * person's files comes once its app opens, away from Home; the pages in it have it from there (useAddMenu).
  */
 export function useNewApp() {
   const navigate = useNavigate();
@@ -31,16 +30,8 @@ export function useNewApp() {
   const fail = (e: unknown) => window.alert(e instanceof Error ? e.message : String(e));
   const { goFromHere } = useOpenApp(fail);
   const flow = useForkFlow({ onError: fail });
-  /**
-   * Forks `app` (ForkFlow.tsx): its confirm, the fork, which opens as Home opens an app, and the offer of the person's
-   * files, over either. False when they cancel; rejects when the fork fails.
-   */
-  const fork = async (app: Pick<AppSummary, "id" | "name">) => {
-    const open = goFromHere();
-    const made = await flow.start(app);
-    if (made) void openApp(made.id).then(open, fail);
-    return !!made;
-  };
+  /** Forks `app` and opens the fork (ForkFlow.tsx). False when they cancel; rejects when the fork fails. */
+  const fork = (app: Pick<AppSummary, "id" | "name">) => flow.start(app, goFromHere());
   const close = () => setSheet(null);
   const start = () => setSheet("start");
   const create = () => setSheet("create");
@@ -101,8 +92,9 @@ export function useNewApp() {
   };
 }
 
-/** The shell's useNewApp, for a page in it. */
-export const useAddMenu = () => useOutletContext<ReturnType<typeof useNewApp>>();
+/** The shell's useNewApp, for a page or an app's pane in it. */
+export const AddMenu = createContext<ReturnType<typeof useNewApp> | null>(null);
+export const useAddMenu = () => useContext(AddMenu)!;
 
 /** The header's plus, which opens the New app dialog (`start`): the first bar at the header's end, on Home. */
 export function NewAppMenu({ start }: { start: () => void }) {

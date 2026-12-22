@@ -5,8 +5,9 @@
 //
 // A file is forked on its host (POST /actor/<id>/_fork, workers/cloud/fork.ts): a copy of its data, into the fork just
 // made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork, files-app.ts). The vault is never copied, nor who the file is shared with.
-import { appWithBundleId, getApp, installBundle, type AppSummary, type InstalledApp } from "./apps";
+import { appWithBundleId, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "./backend";
+import { driveChange } from "./cloud";
 import { appBytes } from "./hosted";
 import { notifyLiveFilesChanged } from "./live-files";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
@@ -44,8 +45,9 @@ export async function forkApp(id: string): Promise<AppSummary> {
   }
   if (!bytes.byteLength) throw new Error(`${app.name} can't be forked: its build isn't on this device.`);
   // Loaded here only: it brings the packer, which the home screen has no other use for.
-  const { forkWbn } = await import("./fork-bundle");
-  const wbn = forkWbn(innerBundle(new Uint8Array(bytes)), { did: app.bundleId, name: app.name, version: app.version, build: app.build });
+  const { forkName, forkWbn } = await import("./fork-bundle");
+  const name = forkName(app.name, (app.heritage ?? []).map((h) => h.name), (await listApps()).map((a) => a.name));
+  const wbn = forkWbn(innerBundle(new Uint8Array(bytes)), { did: app.bundleId, name: app.name, version: app.version, build: app.build }, name);
   if (!wbn) throw new Error(`${app.name} can't be forked yet: its bundle wasn't packed with Alto's packer.`);
   const fork = await installBundle(wbn.buffer.slice(wbn.byteOffset, wbn.byteOffset + wbn.byteLength) as ArrayBuffer, { kind: "fork", value: `Fork of ${app.name}`, of: app.bundleId });
   // A new key each time, so never the original or an earlier fork.
@@ -57,7 +59,7 @@ export async function forkApp(id: string): Promise<AppSummary> {
 export function filesForkConfirm(count: number, fork: Pick<AppSummary, "name">): { title: string; text: string; action: string } {
   return {
     title: count === 1 ? "Also fork your 1 file?" : `Also fork your ${count} files?`,
-    text: `Your fork of ${fork.name} gets a copy of ${count === 1 ? "it" : "each"} and will read everything in ${count === 1 ? "it" : "them"}. The ${count === 1 ? "original stays" : "originals stay"} as ${count === 1 ? "it is" : "they are"}.`,
+    text: `${fork.name} gets a copy of ${count === 1 ? "it" : "each"} and will read everything in ${count === 1 ? "it" : "them"}. The ${count === 1 ? "original stays" : "originals stay"} as ${count === 1 ? "it is" : "they are"}.`,
     action: count === 1 ? "Fork file" : "Fork files",
   };
 }
@@ -65,10 +67,17 @@ export function filesForkConfirm(count: number, fork: Pick<AppSummary, "name">):
 /** Whether a file can be forked from here: one on the Alto cloud (other hosts have no _fork yet). */
 const forkableFile = (liveWorker: string | undefined): liveWorker is string => !!liveWorker && parseLiveWorkerId(liveWorker)?.host === CLOUD;
 
+/** A file of the person's that can be forked. `home`: the app's home file, whose copy is the fork's (workers/cloud/app-runner.ts). */
+interface OwnedFile {
+  id: string;
+  title: string;
+  home?: true;
+}
+
 /** The files of `app` the person owns that can be forked, by id with their names. */
-export async function ownedFiles(app: InstalledApp): Promise<{ id: string; title: string }[]> {
+export async function ownedFiles(app: InstalledApp): Promise<OwnedFile[]> {
   const files = await listLiveWorkers(backendApp(app)).catch(() => []);
-  return files.filter((f) => f.role === "owner" && forkableFile(f.id)).map((f) => ({ id: f.id, title: f.title ?? f.name }));
+  return files.filter((f) => f.role === "owner" && forkableFile(f.id)).map((f) => ({ id: f.id, title: f.title ?? f.name, ...(f.home ? { home: true as const } : {}) }));
 }
 
 /**
@@ -91,12 +100,15 @@ export async function forkFile(fromId: string, liveWorker: string, intoId?: stri
 }
 
 /** Forks each of `files` into the fork `intoId`, one after another. Throws once all were tried, naming how many failed. */
-export async function forkFiles(fromId: string, files: { id: string }[], intoId: string): Promise<void> {
+export async function forkFiles(fromId: string, files: OwnedFile[], intoId: string): Promise<void> {
+  const [from, into] = await Promise.all([getApp(fromId), getApp(intoId)]);
   let failed = 0;
   let last: unknown;
   for (const f of files) {
     try {
-      await forkFile(fromId, f.id, intoId);
+      const copy = await forkFile(fromId, f.id, intoId);
+      // A home file still called what its app is: the fork's is called what the fork is. The name alone, so a no is fine.
+      if (f.home && into && f.title === from?.name) await driveChange({ op: "rename", auto: true, app: into.bundleId, id: copy.id, name: into.name }).catch(() => {});
     } catch (e) {
       failed++;
       last = e;

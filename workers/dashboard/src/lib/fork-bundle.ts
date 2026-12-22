@@ -29,9 +29,25 @@ export function forkedManifest(manifest: Record<string, unknown>, from: ForkedFr
 }
 
 /**
- * The unsigned .wbn of a fork of the app whose .wbn is `wbn`. Undefined for a bundle Alto's packer didn't write, or
+ * What a fork of the app `name` is called: "My Canvas", or "My Canvas 2" when that is `taken`. A fork of one of those
+ * counts on from it, never "My My Canvas": `from`, the names of the apps it was forked from (its heritage), tell a
+ * number given here from one in the app's own name ("Route 66").
+ */
+export function forkName(name: string, from: readonly (string | undefined)[], taken: readonly string[]): string {
+  const mine = (n: string) => (/^my /i.test(n) ? n : `My ${n}`);
+  const counted = /^(.+) \d+$/.exec(name)?.[1];
+  const base = counted && from.some((f) => f && mine(f) === counted) ? counted : mine(name);
+  const used = new Set(taken.map((t) => t.toLowerCase()));
+  for (let n = 1; ; n++) {
+    const next = n === 1 ? base : `${base} ${n}`;
+    if (!used.has(next.toLowerCase())) return next;
+  }
+}
+
+/**
+ * The unsigned .wbn of a fork of the app whose .wbn is `wbn`, called `name` when given. Undefined for a bundle Alto's packer didn't write, or
  * one without a manifest: those can't be forked yet.
  */
-export function forkWbn(wbn: Uint8Array, from: ForkedFrom, now = new Date()): Uint8Array | undefined {
-  return manifestRewriter(wbn)?.((manifest) => forkedManifest(manifest, from, now.toISOString().slice(0, 10)));
+export function forkWbn(wbn: Uint8Array, from: ForkedFrom, name?: string): Uint8Array | undefined {
+  return manifestRewriter(wbn)?.((manifest) => ({ ...forkedManifest(manifest, from, new Date().toISOString().slice(0, 10)), ...(name ? { name, short_name: name } : {}) }));
 }
