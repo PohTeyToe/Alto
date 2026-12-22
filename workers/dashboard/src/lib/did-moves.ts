@@ -152,7 +152,7 @@ export async function afterMove<T extends { id: string }>(app: T, read: (id: str
   return navigator.locks.request(moveLock(app.id), { mode: "shared" }, async () => (await read(app.id)) ?? app);
 }
 
-/** How often a tab reads the committed moves, and how soon again while one waits only for its app to be closed. */
+/** How often a tab reads the committed moves, and how soon again while one waits only for its app to be out of use. */
 export const MOVES_EVERY_MS = 6 * 60 * 60 * 1000;
 export const MOVES_AGAIN_MS = 2 * 60 * 1000;
 

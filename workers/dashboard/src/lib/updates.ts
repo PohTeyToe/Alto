@@ -917,7 +917,7 @@ export function startUpdateChecks(): () => void {
   let stopped = false;
   let movesAt = 0;
   let again: ReturnType<typeof setTimeout> | undefined;
-  // Apps that moved to another DID (src/lib/did-moves.ts). One waiting for its app to be closed is asked about again soon.
+  // Apps that moved to another DID (src/lib/did-moves.ts). One waiting for its app to be out of use is asked about again soon.
   const follow = async () => {
     movesAt = Date.now();
     clearTimeout(again);
