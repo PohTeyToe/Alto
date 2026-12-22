@@ -23,7 +23,7 @@ import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parseLimitAlone, parsePolicy } from "./ai-account";
 import { aiByRole, pickHolder } from "./roles";
-import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecrets } from "./mint";
+import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
 import { aiKeysSecret, isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
@@ -792,6 +792,25 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
+   * The shell's Publish (mint.ts, alto.town). GET /publish: the person's public name and what they published. POST
+   * /publish?source=&name= with the app's .wbn: publishes it, or its next build. DELETE /publish?app=: takes it off.
+   */
+  async #publish(request: Request, user: string): Promise<Response> {
+    const q = new URL(request.url).searchParams;
+    try {
+      if (request.method === "GET") return json(await publishing(this.ctx.exports, user));
+      if (request.method === "DELETE") return json(await unpublishApp(this.ctx.exports, user, q.get("app") ?? ""));
+      if (request.method !== "POST") return fail("method", "POST it.", 405);
+      const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);
+      if (!bytes) return fail("too-big", `An app of over ${MAX_DEPLOY_BYTES >> 20} MB can't be published yet.`, 413);
+      return json(await publishApp(this.ctx.exports, user, { bytes, source: q.get("source") ?? "", name: q.get("name") ?? undefined }));
+    } catch (e) {
+      if (e instanceof MintError) return fail(e.code, e.message, e.status);
+      throw e;
+    }
+  }
+
+  /**
    * GET /dbcr/<app DID>/start?flow=… and /dbcr/<app DID>/callback?code&state (oauth-signin.ts), from the person's
    * browser: the dashboard forwards the session (as for /api/cloud) and the flow cookie (DBCR_FLOW_HEADER).
    */
@@ -1242,6 +1261,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const r: { handle?: string; error?: { code: string; message: string; status: number } } = await this.ctx.exports.Directory.getByName("all").set(user, body?.handle);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json({ handle: r.handle });
     }
+    if (path === "/publish") return this.#publish(request, user);
     const who = /^\/people\/([^/]+)$/.exec(path);
     if (who && request.method === "GET") {
       // Invite by handle: the person it names, with what Alto shows of them. Never an email.

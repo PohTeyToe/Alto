@@ -1,7 +1,8 @@
 // Mint's rules (AUI-844): your own app store, a deployments cloud for Alto apps. No Workers imports;
 // workers/cloud/mint.ts is the Durable Object that keeps a store.
 //
-// One app is one identity from its first deploy to production: did:web:<Mint's host>:mint:<store>:<app>. Mint holds
+// One app is one identity from its first deploy to production: did:web:<name>.alto.town:apps:<app>, under its person's
+// public name (town-did.ts), or, in a store from before Dec 22, 2026, did:web:<Mint's host>:mint:<store>:<app>. Mint holds
 // the app's P-384 signing key (made inside its Durable Object, never sent anywhere) and serves its DID document, so
 // the author never handles a key. Every deploy is the same app at another build:
 //
@@ -17,7 +18,6 @@
 //   relist    the catalog and the feed offer it again, at production as it is then.
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
-import { isKeptBack } from "./public-names";
 import { toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
@@ -30,9 +30,19 @@ export const MAX_DEPLOY_BYTES = 30 * 1024 * 1024;
 /** The note on a deployment (a commit message, "first try"). */
 export const MAX_NOTE = 200;
 
-/** Refuses a store name kept back (public-names.ts). A store that has one keeps it. */
-export function checkClaimable(slug: string): void {
-  if (isKeptBack(slug)) throw new MintError("reserved", `The store name ${slug} is kept back: pick another.`, 409);
+/** Builds one person may have Mint sign in a day, and the apps they may have, taken off ones too: a script's flood stops here. */
+export const MAX_DEPLOYS_A_DAY = 50;
+export const MAX_APPS = 100;
+
+/** A Mint name for an app from its own, "my-canvas" for "My Canvas", that `taken` doesn't have: "my-canvas-2" then. */
+export function appSlug(name: string, taken: (slug: string) => boolean): string {
+  const plain = name.normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  // No Latin letter or digit in it: "app". One that starts with a digit: "app-2048".
+  const base = (/^[a-z]/.test(plain) ? plain : `app-${plain}`).slice(0, 28).replace(/-+$/, "");
+  for (let n = 1; ; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    if (!taken(slug)) return slug;
+  }
 }
 
 export function checkSlug(kind: "store" | "app", v: unknown): string {
@@ -52,7 +62,7 @@ export class MintError extends Error {
   }
 }
 
-/** Where a store's things live, from Mint's origin (https://appos.assistant-ui.workers.dev). */
+/** Where the things of a store from before alto.town live, from Mint's origin (https://appos.assistant-ui.workers.dev). */
 export function mintUrls(origin: string, store: string, app: string) {
   const host = new URL(origin).host;
   const base = `${origin}/mint/${store}/${app}`;

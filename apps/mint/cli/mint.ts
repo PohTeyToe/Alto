@@ -2,7 +2,8 @@
 // mint: your own app store, from a terminal (apps/mint, workers/cloud/mint.ts).
 //
 //   mint login                         sign in to Alto (a device login: a link and a code to approve)
-//   mint store [<name>]                your store; with a name, make it (one each; the name can't change later)
+//   mint store [<name>]                your store; with a name, make it. The name is your Alto handle, and your page is
+//                                      <name>.alto.town: a new name changes your handle, at most once in 30 days
 //   mint deploy [<dir|file>] [--app <name>] [--note "<text>"] [--store <name>]
 //                                      deploy a build: a .wbn, a folder's dist/app.wbn, or a built folder
 //                                      (its dist/, else itself), packed here. Prints its link, which opens it in Alto.
@@ -16,6 +17,9 @@
 //   mint unlist <app>                  take it off your store's catalog and empty its feed: nobody new gets it, and
 //                                      installed copies keep the build they run (its DID document stays)
 //   mint relist <app>                  offer it again, at production
+//   mint takedown|restore <name>[/<app>]
+//                                      Alto's team only: take a person's name or app (or a DID) off alto.town, or put it
+//                                      back. Its DID document goes too, so installed copies stop within minutes
 //   mint sign <file.wbn|dir> [--out <file.wbn>]
 //                                      sign an app you hold a key for here, as it is: the app its manifest's alto.did
 //                                      names. Writes the signed .wbn (<name>.signed.wbn) and prints the App Store upload's proof for it (5 minutes);
@@ -72,6 +76,7 @@ const USAGE = `usage:
   mint rollback <app>                production goes back to the build before
   mint unlist <app>                  off your catalog, its feed empty; installed copies keep their build
   mint relist <app>                  offer it again
+  mint takedown|restore <name>[/<app>]   Alto's team only: a name or an app off alto.town, or back
   mint sign <file.wbn|dir> [--out <file.wbn>]
                                      sign an app whose key Mint holds, as it is (its manifest's alto.did)
   mint key add <did> --key <file.pem>    Mint holds the app's key; you own it
@@ -217,7 +222,7 @@ async function main() {
       return;
     case "store": {
       const answer = args[0] ? await call("create-store", { store: args[0] }) : await call("store");
-      return out(answer, () => say(answer.store ? `Your store: ${answer.store.slug}. Its catalog: ${answer.store.catalog}` : "You have no store yet: mint store <name>, or mint deploy --store <name>."));
+      return out(answer, () => say(answer.store ? `Your store: ${answer.store.slug}. What it offers: ${answer.store.catalog}` : "You have no store yet: mint store <name>, or mint deploy --store <name>."));
     }
     case "deploy": {
       const { bytes, from, folder } = buildAt(args[0] ?? ".");
@@ -277,6 +282,12 @@ async function main() {
             : `${args[0]} is ${answer.unchanged ? "listed already" : "listed again"}${answer.app.production ? `, at production ${built(answer.app.production)}` : ""}.`,
         ),
       );
+    }
+    case "takedown":
+    case "restore": {
+      if (!args[0]) die(USAGE, 2);
+      const answer = await call(command, { what: args[0] });
+      return out(answer, () => say(answer.down ? `${args[0]} is down: its pages, DID documents and feeds are gone within a minute, and nothing new is published there. Put it back: mint restore ${args[0]}` : `${args[0]} is back.`));
     }
     case "sign": {
       const { bytes, from, folder } = buildAt(args[0] ?? ".");
