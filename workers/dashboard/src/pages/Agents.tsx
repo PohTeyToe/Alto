@@ -198,7 +198,7 @@ export function Agents() {
           <h1>Agents</h1>
           <p className={agentsHint}>
             Run coding agents on your Mac and follow them here.{" "}
-            {isUnread(account) ? UNREAD_WORDS : <>Sign in to start one. <button className={linkButton} onClick={() => signIn()}>Sign in</button>. Alto is private for now: a new account has no access yet.</>}
+            {isUnread(account) ? UNREAD_WORDS : <>Sign in to start one. <button className={linkButton} onClick={() => signIn()}>Sign in</button>. Alto is new, so signing in means joining our Discord, to tell us what breaks.</>}
           </p>
         </AgentsHead>
         <GetMacApp />

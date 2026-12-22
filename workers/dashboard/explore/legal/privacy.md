@@ -32,7 +32,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 **Logs and error reports.** Our servers log requests, with your IP address, browser, and the page asked for. We also count some requests by IP address to stop abuse. When something breaks or is slow, Alto sends us the error message, the app, the page's path and what kind of device it is. We don't add your name, but these can contain a handle, a file name, or words an app put there.
 
-**Discord.** During the beta we may ask you to connect Discord. If you do, we keep your Discord ID and whether you are in our server.
+**Discord.** During the beta we may ask you to connect Discord. If you do, we keep your Discord ID and whether you are in our server. Joining through Discord adds you to our Discord server, where other members can see you.
 
 ## What stays with you
 

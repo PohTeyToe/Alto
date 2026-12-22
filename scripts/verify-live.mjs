@@ -55,8 +55,8 @@ const PAGES = {
   "/mac": { build: "landing", draws: ["mac"] },
   // The landing page's build: the text, then its Explore.
   "/privacy": { build: "landing", program: true, draws: ["legal"], next: "/explore", then: ["explore"] },
-  // Where a stranger is refused, at a link to a file in someone's account: the refusal's plain page (members-only.ts page).
-  // Whoever changes who is refused (wrangler*.jsonc ALTO_MEMBERS_ONLY) changes this with it.
+  // Where a stranger is refused, at a link to a file in someone's account: the Discord gate's page (discord-gate.ts).
+  // Whoever changes who is refused (wrangler*.jsonc ALTO_DISCORD_GATE) changes this with it: ["shell"] once nobody is.
   "/a/did:web:alto-os.com:apps:canvas/cloud-Deck-deploycheck00000": { draws: ["refused"] },
 };
 /** Which build a page's HTML is of, by the script it names. */
