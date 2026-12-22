@@ -359,7 +359,7 @@ async function fileAtPath(raw: string, exports: any): Promise<{ app: string; lw:
   } catch {
     return undefined;
   }
-  const owner: string | null = await exports.Directory.getByName("all").userOf(handle);
+  const owner: string | null = await exports.Directory.getByName("all").userOf(handle, true);
   if (!owner) return undefined;
   const hit: { app: string; id: string } | null = await exports.Drive.getByName(owner).resolve(segments.slice(1));
   return hit ? { app: hit.app, lw: hit.id, name: segments.at(-1)! } : undefined;

@@ -906,7 +906,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     } catch {
       return none();
     }
-    const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(handle);
+    const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(handle, true);
     if (!owner) return none();
     const hit: { app: string; id: string } | null = await this.ctx.exports.Drive.getByName(owner).resolve(segments.slice(1));
     const ref = hit && parseLiveWorkerId(hit.id);

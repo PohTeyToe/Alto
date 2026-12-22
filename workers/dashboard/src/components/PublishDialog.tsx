@@ -166,10 +166,9 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
           </p>
         )}
         <ul className={points}>
-          <li>Anyone can see it, add it to their Alto and read its code.</li>
-          <li>You can take it down again. People who have it by then keep it.</li>
-          <li>It doesn't follow your changes: publish again to send an update.</li>
-          <li>It is an app of its own and starts empty. Your files here don't go with it.</li>
+          <li>Anyone can see it, get it and read its code, until you take it down.</li>
+          <li>It starts empty: none of your files go with it.</li>
+          <li>Later changes go out only when you publish again.</li>
         </ul>
         {asksName ? (
           <div className="mt-5">

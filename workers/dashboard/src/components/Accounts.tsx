@@ -316,7 +316,7 @@ function HandleRow() {
             <button type="button" className={ghostButton} onClick={() => (setEditing(false), setError(""))}>
               Cancel
             </button>
-            <p className={settingsHint}>You can change it once every 30 days. Nobody else can ever take @{handle}, but your files' addresses that start with it stop working.</p>
+            <p className={settingsHint}>You can change it once every 30 days. @{handle} stays yours: addresses that start with it keep working, and nobody else can take it.</p>
           </form>
         ) : (
           <>

@@ -788,8 +788,9 @@ export class Directory extends DurableObject<Env> {
   handleOf(user: string): string | null {
     return this.#dir.handleOf(user);
   }
-  userOf(handle: string): string | null {
-    return this.#dir.userOf(handle);
+  /** Who has `handle`; with `past`, who had it too: an old handle is never anyone else's, so its files' addresses go on. */
+  userOf(handle: string, past = false): string | null {
+    return past ? (this.#dir.holder(handle)?.user ?? null) : this.#dir.userOf(handle);
   }
   holder(handle: string): Holder | null {
     return this.#dir.holder(handle);

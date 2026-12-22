@@ -1,7 +1,7 @@
 // Handles: each person's unique, URL-safe name on this host, the one other people
 // invite them by and the first segment of their files' paths. The id stays what the platform keys
 // everything by; a handle only points at it, and can change, once every RENAME_MS. A handle is never someone else's
-// after: git remotes, addresses, invites and apps' DIDs still name it, and whoever took it next would get them.
+// after: files' addresses, git remotes and apps' DIDs still name it, and go on (worker.ts Directory userOf).
 //
 // A person's first sign-in claims one from their email's local part ("simon@…" → "simon", then "simon-2", …), which the
 // auth adapter derives (handleFrom).
