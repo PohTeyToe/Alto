@@ -112,6 +112,8 @@ async function bodyBytes(request: Request): Promise<BodyInit | null | undefined>
 const FEED_MEMO_MS = 60_000;
 /** The shortest wait before a build's keys are asked about again while a stream is open (AppRunner #watchKeys). */
 const KEYS_RETRY_MS = 60_000;
+/** How long schedules wait before a build that may not run is asked about again (alarm). */
+const SCHEDULES_REFUSED_MS = 3600_000;
 /** How often a running facet's secrets are compared with the app's newest (AppStore.secretsRev). */
 const SECRETS_RECHECK_MS = 60_000;
 /** The longest wait between two tries at secrets that didn't open, while their revision stays the same (the wait doubles
@@ -3347,6 +3349,18 @@ export class AppRunner extends DurableObject<Env> {
         return;
       }
       this.#kv.delete("schedules-held");
+    }
+    // A build its publisher no longer signs runs none of them, and loses none: they wait for one that may run.
+    const running = this.#running();
+    if (running && live()) {
+      try {
+        await this.#keysHold(running);
+      } catch (e) {
+        if (!(e instanceof BuildRefused)) throw e;
+        this.#schedules.forget();
+        await this.ctx.storage.setAlarm(Date.now() + SCHEDULES_REFUSED_MS);
+        return;
+      }
     }
     await loggedAlarm("AppRunner", () =>
       this.#schedules.run(
