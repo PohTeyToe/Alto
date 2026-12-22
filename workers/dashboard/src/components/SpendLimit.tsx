@@ -1,8 +1,9 @@
 // AI spend limits in the shell's UI: the picker (the permission prompt, App
 // info, Settings, the "reached its limit" notice) and today's spend.
+import { radioKeys } from "alto-ui/keys";
 import { shownName } from "../lib/shown-name";
 import { Dialog, dialogActions } from "./Dialog";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppIcon } from "./AppIcon";
 import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, parseLimit, type SpendLimit } from "../lib/ai-spend";
 import { limitOf, localSpent, onBudgetChanged, setLimit } from "../lib/ai-budget";
@@ -38,21 +39,14 @@ export function LimitPicker({ value, onChange, label = "Spend limit" }: { value:
     else if (c === "custom") onChange(parseLimit(Number(custom)) ?? undefined);
     else onChange(c);
   };
-  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!by) return;
-    e.preventDefault();
-    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("[role='radio']")];
-    const next = (all.indexOf(e.target as HTMLElement) + by + all.length) % all.length;
-    all[next]!.focus();
-    setToField(false);
-    pick(CHOICES[next]!.value);
-  };
   return (
     // AI spend limits
     <fieldset className="limit-picker mt-4 mx-0 mb-0 p-0 border-0 min-w-0 [&_legend]:p-0 [&_legend]:mb-2 [&_legend]:text-ui [&_legend]:text-muted-foreground">
       <legend>{label}</legend>
-      <div className="limit-choices flex flex-wrap gap-1.5 [&_button]:h-7.5 [&.limit-choices]:[&_button]:py-0 [&.limit-choices]:[&_button]:px-2.5 [&_button]:border [&_button]:border-border [&_button]:rounded-full [&_button]:bg-background [&.limit-choices]:[&_button]:text-foreground [&_button]:[font-family:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] [&.limit-choices]:[&_button]:text-ui [&_button]:cursor-pointer [&_button[aria-checked='true']]:border-(color:--accent) [&_button[aria-checked='true']]:bg-(color:--accent) [&.limit-choices]:[&_button[aria-checked='true']]:text-background" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+      <div className="limit-choices flex flex-wrap gap-1.5 [&_button]:h-7.5 [&.limit-choices]:[&_button]:py-0 [&.limit-choices]:[&_button]:px-2.5 [&_button]:border [&_button]:border-border [&_button]:rounded-full [&_button]:bg-background [&.limit-choices]:[&_button]:text-foreground [&_button]:[font-family:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] [&.limit-choices]:[&_button]:text-ui [&_button]:cursor-pointer [&_button[aria-checked='true']]:border-(color:--accent) [&_button[aria-checked='true']]:bg-(color:--accent) [&.limit-choices]:[&_button[aria-checked='true']]:text-background" role="radiogroup" aria-label={label} onKeyDown={(e) => radioKeys(e, (i) => {
+        setToField(false);
+        pick(CHOICES[i]!.value);
+      })}>
         {CHOICES.map((c) => (
           <button
             key={c.value}

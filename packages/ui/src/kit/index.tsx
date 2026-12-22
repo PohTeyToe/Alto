@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { composing } from "../keys";
+import { composing, radioKeys } from "../keys";
 import { Icon, type AnyIcon, type IconName } from "./icons";
 import { IconSwap } from "./motion";
 import { ScrollFade } from "./scroll-fade";
@@ -238,17 +238,8 @@ export function Pop({ trigger, disabled, tip, side = "bottom", align = "center",
 /** One choice of a few, as icons on a grey track: one stop for Tab, where the arrow keys choose. `value` undefined: none is chosen. */
 export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T | undefined; options: { value: T; label: string; icon: AnyIcon }[]; onChange: (value: T) => void }) {
   const stop = Math.max(0, options.findIndex((o) => o.value === value));
-  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!by) return;
-    e.preventDefault();
-    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("[role='radio']")];
-    const next = (all.indexOf(e.target as HTMLElement) + by + all.length) % all.length;
-    all[next]!.focus();
-    onChange(options[next]!.value);
-  };
   return (
-    <div className="seg" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+    <div className="seg" role="radiogroup" aria-label={label} onKeyDown={(e) => radioKeys(e, (i) => onChange(options[i]!.value))}>
       {options.map((o, i) => (
         <Tip key={o.value} label={o.label}>
           <button type="button" role="radio" tabIndex={i === stop ? 0 : -1} aria-checked={o.value === value} aria-label={o.label} onMouseDown={keep} onClick={() => onChange(o.value)}>

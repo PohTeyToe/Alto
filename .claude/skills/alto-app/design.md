@@ -53,7 +53,7 @@ written under it.
 | send or add what was typed | `.send`, round, at the end of its field |
 | choose from a list, or find the less used things | `Menu` with `Item`, `Sub`, `Line` |
 | show anything else from a button | `Pop` |
-| choose one of two to four | `Segments` |
+| choose one of two to four | `Segments`; choices drawn another way are a `radiogroup` too, whose arrow keys are `alto-ui/keys`' `radioKeys` |
 | choose one of more | `ChoiceField` |
 | turn one thing on or off | `Switch`, in a `.panel-switch` label |
 | type | `.field` around an `input` or a `textarea`, with `useDraft` when the words are the file's; `NumberField` for a number; `.field` around an `input type="time"` for a time |
