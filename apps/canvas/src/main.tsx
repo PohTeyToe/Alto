@@ -141,8 +141,18 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
       alto.reportError("presence-refused", e);
     }
   }, [setContext, tab]);
-  // This page says who is on it as soon as it opens. A file that never shows it back shows it to no one: Alto hears.
-  const unseen = connection.status === "connected" && !state?.peers?.some((p) => p.tab === tab);
+  // Someone is at this page once it has their pointer or their keys: a board shown as a widget on Home never does, and
+  // isn't one more person here.
+  const [attended, setAttended] = useState(() => document.hasFocus());
+  useEffect(() => {
+    if (attended) return;
+    const come = () => setAttended(true);
+    const signs = ["focus", "pointermove", "pointerdown", "keydown"];
+    for (const sign of signs) addEventListener(sign, come, { once: true });
+    return () => signs.forEach((sign) => removeEventListener(sign, come));
+  }, [attended]);
+  // It says so at once, then. A file that never shows it back shows it to no one: Alto hears.
+  const unseen = attended && connection.status === "connected" && !state?.peers?.some((p) => p.tab === tab);
   useEffect(() => {
     if (!unseen) return;
     const timer = setTimeout(() => alto.reportError("presence-unseen"), 10_000);
@@ -185,7 +195,7 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
       keepPicture={keepPicture}
       draft={draft}
       peers={others}
-      onPresence={onPresence}
+      onPresence={attended ? onPresence : undefined}
       onSave={worker.roles.includes("owner") ? onSave : undefined}
       onShare={onShare}
     />
