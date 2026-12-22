@@ -396,13 +396,19 @@ export function Dashboard() {
   async function openPicked(ids: string[]) {
     const open = goFromHere();
     let last: string | undefined;
+    /** A folder's place in Browse, which only showing it goes to: it is shown over the others. */
+    let folder: string | undefined;
     for (const id of ids) {
       const entry = notHere.get(id);
       if (entry) openTab((last = await openStoreApp(entry)));
       else if (appOf(id)) openTab((last = await openApp(appOf(id)!.id)));
-      else if (pinOf(id)) openTab((last = await pinTab(pinOf(id)!)));
+      else if (pinOf(id)) {
+        const to = await pinTab(pinOf(id)!);
+        if (to.startsWith("/")) folder = to;
+        else openTab((last = to));
+      }
     }
-    if (last) open(last);
+    if (folder ?? last) open((folder ?? last)!);
     else icons.get(ids[0]!)?.open();
   }
   /**
@@ -511,10 +517,9 @@ export function Dashboard() {
   const pinOf = (key: string) => (key.startsWith(PIN) ? pins.find((p) => p.key === key) : undefined);
   const isPinned = (pin: HomePin) => (f: HomeFile) => f.key === pin.id || f.liveFile?.id === pin.id;
   /**
-   * The tab a file or a folder on Home opens. A file's is its own, in its app; Welcome isn't made until its first open,
+   * What a file or a folder on Home opens: a file's tab, or for a folder an address in the shell (openBrowse). A file's is its own, in its app; Welcome isn't made until its first open,
    * which adds Canvas as Canvas's own first open does, and Canvas draws the board (apps/canvas/src/welcome.ts). A
-   * folder's is Browse's, which starts in the folder its address names (apps/browse/src/main.tsx startPlace): one
-   * open already starts over there.
+   * folder's is Browse's, in the folder its address names (apps/browse/src/main.tsx placeAt).
    */
   async function pinTab(pin: HomePin): Promise<string> {
     if (pin.kind === "folder") return openBrowse(`/?host=${encodeURIComponent(pin.host ?? "")}&folder=${encodeURIComponent(pin.id)}`);
@@ -889,7 +894,7 @@ export function Dashboard() {
         {/* With nothing in it there is none, but while an icon is in hand: it can be dropped where the dock was. */}
         {(dockItems.length > 0 || dockEnd.length > 0 || dragging) && (
           <SkeletonReveal loading={reloading} skeleton={<AppGrid items={dockItems} end={dockEnd} className={dockGrid} skeleton />}>
-            <AppGrid items={dockItems} end={dockEnd} className={`${dockGrid} min-w-15`} label="Dock" drag={drag} listRef={drag.dock} />
+            <AppGrid items={dockItems} end={dockEnd} className={dockGrid} label="Dock" drag={drag} listRef={drag.dock} />
           </SkeletonReveal>
         )}
       </div>

@@ -111,7 +111,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     PLACES.filter((p) => typed || !p.within).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     // Trash is the Alto cloud's, and Browse shows it: to a person who removed Browse too, who is told it is added.
     signedIn
-      ? [{ key: "place:trash", group: "Files", name: "Trash", meta: `Files you deleted, kept 30 days.${apps instanceof Error || copyOf(apps, BROWSE_ENTRY.id) ? "" : " It's in Browse, which this adds."}`, does: "Open in Browse", icon: "delete-02", open: async () => ({ tab: await openBrowse(BROWSE_TRASH) }) }]
+      ? [{ key: "place:trash", group: "Files", name: "Trash", meta: `Files you deleted, kept 30 days.${apps instanceof Error || copyOf(apps, BROWSE_ENTRY.id) ? "" : " It's in Browse, which this adds."}`, does: "Open in Browse", icon: "delete-02", open: async () => ({ path: await openBrowse(BROWSE_TRASH) }) }]
       : [],
     files,
   ];
