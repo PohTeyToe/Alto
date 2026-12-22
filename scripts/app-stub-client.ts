@@ -17,7 +17,7 @@ export { default } from "../packages/sdk/src/index.ts";
 
 /**
  * Whether the app has a LiveWorker (app-stub.mjs defines it): its file is then the stub's LiveWorker, else a local one.
- * ?local=<id> opens the file of that id that was made on this device (as CodeStorage's v1 ones). As the shell does
+ * ?local=<id> opens the file of that id that was made on this device (as Forge's v1 ones). As the shell does
  * signed in, it has moved to the stub's LiveWorker under its own id; ?signedout keeps it on the device. New
  * (alto.newLiveFile()) then opens the stub's LiveWorker as the new file.
  */

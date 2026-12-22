@@ -75,7 +75,7 @@ function clientBuild(raw: string): number | undefined {
  * Alto file token as `Bearer <token>` or as git's Basic password or user (`alto git-credential`). Any other bearer is
  * "refused", and so is anything that carries one of Alto's tokens or an accounts one, however it is written
  * (another scheme, a tab, two headers joined, `Bearer <token>` as a Basic password, base64url: token.ts jwtsIn),
- * since the rest (undefined: an app's own Basic login, CodeStorage's git tokens) reaches an app its owner opened to
+ * since the rest (undefined: an app's own Basic login, Forge's git tokens) reaches an app its owner opened to
  * the web as it came. `issuers`: whose JWTs are the platform's (isPlatformJwt).
  */
 function credentialOf(auth: string | null, issuers: ReadonlySet<string>): { kind: "alto"; token: string } | { kind: "refused" } | undefined {
