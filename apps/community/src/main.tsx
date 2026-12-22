@@ -6,7 +6,7 @@
 // admins make, change, order and delete channels and categories, pin messages, lock threads, delete anyone's messages and
 // remove people; the owner makes admins and lets the removed back in. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
-import { Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, BubbleChatIcon, CheckmarkCircle02Icon, Delete02Icon, FolderAddIcon, HashtagIcon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, Settings01Icon, Share08Icon, SquareLock01Icon, SquareUnlock01Icon, UserAdd01Icon, UserBlock01Icon, UserGroupIcon, UserRemove01Icon, UserStar01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, BubbleChatIcon, CheckmarkCircle02Icon, Delete02Icon, Download01Icon, FolderAddIcon, HashtagIcon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, Settings01Icon, Share08Icon, SquareLock01Icon, SquareUnlock01Icon, Upload01Icon, UserAdd01Icon, UserBlock01Icon, UserGroupIcon, UserRemove01Icon, UserStar01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Avatar, ChoiceField, Confirm, GooeyPlus, IconButton, Item, Line, Menu, Pop, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
@@ -18,6 +18,7 @@ import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire, type Statewire } from "statewire";
 import { channelName, LIMITS, SLOW, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread, type Unread } from "../backend/src/community";
 import type { Commands } from "../backend/src/host";
+import { downloadCopy, importCopy } from "./copy";
 import { useFileDrop, useUploads } from "./files";
 import { FormDialog } from "./form";
 import { ForumView, PostDialog, replies, TagList, ThreadDialog } from "./forum";
@@ -202,6 +203,14 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
     });
   }
   const uploads = useUploads(worker, (id) => send.discard(id), problem);
+  /** Says what is going on while it takes long, and then what went wrong, if anything did. */
+  function busy(text: string, work: Promise<unknown>) {
+    const id = Date.now();
+    setToasts([{ id, text, busy: true }]);
+    work.then(() => setToasts((all) => all.filter((t) => t.id !== id)), problem);
+  }
+  /** Nothing in it yet but its welcome, so a copy can take its place (the host has the last word). */
+  const isNew = !state.threads.length && !state.categories.length && state.channels.every((c) => !c.last || c.id === state.community.welcome);
   const invite = () => void alto.share(worker.id).catch(problem);
 
   /** A thread that has something new for the person: they follow it (they have a marker in it), or it mentions them. */
@@ -319,7 +328,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
         toggles={{ right: false }}
         sizes={{ right: ["296px", "240px", "420px"] }}
         headers={{
-          left: <CommunityMenu name={state.community.name} isAdmin={isAdmin} canInvite={rank === "owner"} onInvite={invite} onSettings={() => setEditing({ what: "community" })} onNewChannel={() => setEditing({ what: "channel", category: null })} onNewCategory={() => setEditing({ what: "category" })} />,
+          left: <CommunityMenu name={state.community.name} isAdmin={isAdmin} canInvite={rank === "owner"} onInvite={invite} onDownload={() => busy("Preparing a copy", downloadCopy(worker, state.community.name))} onImport={rank === "owner" && isNew ? (file) => busy("Bringing the copy in", importCopy(send, file)) : undefined} onSettings={() => setEditing({ what: "community" })} onNewChannel={() => setEditing({ what: "channel", category: null })} onNewCategory={() => setEditing({ what: "category" })} />,
           main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).length} pinned={() => send.pinned(channel.id)} threads={channel.forum ? [] : threads} unreadThread={unreadThread} onThread={openThread} inThread={!!thread} onMembers={toMembers} nameOf={nameOf} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onDelete={() => setDeleting({ channel })} onShare={invite} />,
           right: thread && channel ? (
             <ThreadHead
@@ -550,43 +559,55 @@ const ThreadStart = ({ thread, tags }: { thread: Thread; tags: string[] }) => (
 );
 
 /** The left header: the community's name as a pill, with its menu. */
-function CommunityMenu({ name, isAdmin, canInvite, onInvite, onSettings, onNewChannel, onNewCategory }: { name: string; isAdmin: boolean; canInvite: boolean; onInvite: () => void; onSettings: () => void; onNewChannel: () => void; onNewCategory: () => void }) {
-  if (!isAdmin && !canInvite)
-    return (
-      <span className="community-name">
-        <span>{name}</span>
-      </span>
-    );
+function CommunityMenu({ name, isAdmin, canInvite, onInvite, onDownload, onImport, onSettings, onNewChannel, onNewCategory }: { name: string; isAdmin: boolean; canInvite: boolean; onInvite: () => void; onDownload: () => void; onImport?: (file: File) => void; onSettings: () => void; onNewChannel: () => void; onNewCategory: () => void }) {
+  const picker = useRef<HTMLInputElement>(null);
   return (
-    <Menu
-      label={name}
-      width={240}
-      trigger={
-        <button type="button" className="pill is-words community-name">
-          <span>{name}</span>
-        </button>
-      }
-    >
-      {canInvite && (
-        <Item icon={UserAdd01Icon} onSelect={onInvite}>
-          Invite people
+    <>
+      <Menu
+        label={name}
+        width={240}
+        trigger={
+          <button type="button" className="pill is-words community-name">
+            <span>{name}</span>
+          </button>
+        }
+      >
+        {canInvite && (
+          <Item icon={UserAdd01Icon} onSelect={onInvite}>
+            Invite people
+          </Item>
+        )}
+        {isAdmin && (
+          <>
+            <Item icon={Settings01Icon} onSelect={onSettings}>
+              Community settings
+            </Item>
+            <Line />
+            <Item icon={HashtagIcon} onSelect={onNewChannel}>
+              New channel
+            </Item>
+            <Item icon={FolderAddIcon} onSelect={onNewCategory}>
+              New category
+            </Item>
+            <Line />
+          </>
+        )}
+        <Item icon={Download01Icon} onSelect={onDownload}>
+          Download a copy
         </Item>
-      )}
-      {isAdmin && (
-        <>
-          <Item icon={Settings01Icon} onSelect={onSettings}>
-            Community settings
+        {onImport && (
+          <Item icon={Upload01Icon} onSelect={() => picker.current?.click()}>
+            Bring in a copy
           </Item>
-          <Line />
-          <Item icon={HashtagIcon} onSelect={onNewChannel}>
-            New channel
-          </Item>
-          <Item icon={FolderAddIcon} onSelect={onNewCategory}>
-            New category
-          </Item>
-        </>
-      )}
-    </Menu>
+        )}
+      </Menu>
+      <input ref={picker} type="file" accept=".json,application/json" hidden aria-label="Copy to bring in" onChange={(e) => {
+        const file = e.target.files?.[0];
+        // The same file may be picked again.
+        e.target.value = "";
+        if (file) onImport?.(file);
+      }} />
+    </>
   );
 }
 

@@ -2,7 +2,8 @@
 // file. Its data lives in the LiveWorker's own SQLite, and one Statewire host per file (host.ts) serves both doors:
 //
 //   Through Alto, signed in (the page, never a CLI or an agent): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
-//   Through Alto, signed in (the page only, too): /files/<id>, the files on messages (files.ts)
+//   Through Alto, signed in (the page only, too): /files/<id>, the files on messages (files.ts), and GET /copy, the
+//     whole community as one JSON document (copy.ts)
 //   Through Alto, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares (alto.mcp)
 //     and the platform hands to onMcp(). The Alto CLI reaches the same tools: `alto attach <link>`, then
 //     `alto community <tool>`.
@@ -13,6 +14,7 @@
 // the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets in without one, nor
 // does someone an admin removed (host.ts kick): every door answers them 403 "removed".
 import { DurableObject } from "cloudflare:workers";
+import { COPY_CHARS, copyOf } from "./copy";
 import { Files, type Blobs } from "./files";
 import { communityHost, Heard, Store, type AccessEvent, type Person } from "./host";
 
@@ -46,7 +48,7 @@ export class Community extends DurableObject {
       await this.#seeding;
     }
     if (!this.#host) {
-      this.#host = communityHost({ store: this.#store, files: this.#files, access: this.#access, people: () => this.#alto.people() }, this.env, this.ctx.storage.sql);
+      this.#host = communityHost({ store: this.#store, files: this.#files, access: this.#access, people: () => this.#alto.people(), atomic: (fn) => this.ctx.storage.transactionSync(fn) }, this.env, this.ctx.storage.sql);
       void this.#files.sweep();
     }
     return this.#host;
@@ -74,8 +76,16 @@ export class Community extends DurableObject {
     const user = caller?.user;
     const host = await this.#built();
     if (user && this.#store.isRemoved(user)) return Response.json({ error: "removed", message: "You were removed from this community." }, { status: 403 });
+    if (new URL(request.url).pathname === "/copy") return this.#copy(caller?.roles ?? []);
     const file = /^\/files\/([\w-]+)$/.exec(new URL(request.url).pathname);
     return file ? this.#files.fetch(request, file[1]!, caller) : host(request);
+  }
+
+  async #copy(roles: string[]): Promise<Response> {
+    if (!roles.length) return Response.json({ error: "forbidden", message: "Only people in this community can take a copy of it." }, { status: 403 });
+    const copy = copyOf(this.#store, await this.#alto.people(), COPY_CHARS);
+    if (!copy) return Response.json({ error: "too-big", message: `This community is over ${COPY_CHARS >> 20} MB, the most one copy holds. Its owner can fork it in Files instead.` }, { status: 413 });
+    return new Response(new Blob(copy), { headers: { "content-type": "application/json", "content-disposition": "attachment", "x-content-type-options": "nosniff", "cache-control": "no-store" } });
   }
 
   /** The file's MCP server: the platform's /mcp, with who calls. */
@@ -84,7 +94,7 @@ export class Community extends DurableObject {
   }
 
   /**
-   * The page's door: /sw, the host's state and commands, and /files, the files on messages (any other path is 404). Only the page's: a CLI or an agent
+   * The page's door: /sw, the host's state and commands, /files, the files on messages, and /copy (any other path is 404). Only the page's: a CLI or an agent
    * (caller().via) holds its person's role here, and the owner's could remove people. Its door is onMcp, as a member.
    */
   async fetch(request: Request): Promise<Response> {

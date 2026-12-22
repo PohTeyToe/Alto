@@ -2,15 +2,11 @@
    color of its own, as Inbox has none; people's words and pictures bring theirs. */
 @import "alto-ui/kit.css";
 
-/* The left header: the community's name, a pill with its menu (or plain words for a member). */
+/* The left header: the community's name, a pill with its menu. */
 .community-name {
   min-width: 0;
   max-width: 100%;
   font-weight: 500;
-}
-span.community-name {
-  display: flex;
-  padding: 0 4px;
 }
 .community-name > span {
   overflow: hidden;

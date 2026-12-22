@@ -109,7 +109,7 @@ export type Reaction = { emoji: string; users: string[] };
 
 /**
  * One message. `n` orders them (the file's own count). A system message's `text` is what happened ("joined", "left",
- * "removed") and its `author` who it happened to. `thread`: the one it is in. `deleted`: kept as "Message deleted"
+ * "removed", or "imported": they brought a copy in) and its `author` who it happened to. `thread`: the one it is in. `deleted`: kept as "Message deleted"
  * because a reply quotes it or a thread started from it.
  */
 export type Message = {

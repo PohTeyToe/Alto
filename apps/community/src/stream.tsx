@@ -50,7 +50,7 @@ function openLinks(e: MouseEvent) {
 }
 
 /** What a system line says happened. */
-const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed" };
+const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed", imported: "brought this community in from a copy" };
 
 export function StreamView({ place, start, documents, send, touched, read, me, members, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, mentionable, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
   place: Place;
