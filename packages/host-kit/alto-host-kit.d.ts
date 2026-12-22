@@ -304,6 +304,7 @@ export interface LiveWorkerHost {
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
   list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]>;
   files(signal?: AbortSignal): Promise<HostFile[]>;
+  askAgain(): void;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
   holdBuild?(app: HostedApp, again: boolean): Promise<string>;
   errorReports?(app: HostedApp, reports: ErrorReport[]): Promise<void>;
@@ -387,6 +388,7 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
   list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]>;
   files(signal?: AbortSignal): Promise<HostFile[]>;
+  askAgain(): void;
   /** The person's agents signed in to the host by device login, with what each may do and did. Kit 17. */
   logins(): Promise<HostLogin[]>;
   /** Ends one of them at once. Kit 17. */
