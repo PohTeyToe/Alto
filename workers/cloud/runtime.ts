@@ -71,7 +71,7 @@ export const noMethod = (answer: unknown): string | undefined => {
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, WS_LISTEN, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./alto-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, WS_LISTEN, WS_STATE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./alto-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -1272,6 +1272,8 @@ function wrap(Base, name) {
       return this.#socket("webSocketError", ws, [ws, error]);
     }
     #socket(name, ws, args) {
+      // Closed here already (#close): what its other side still sends isn't heard (as inContext in alto-prims.js).
+      if (name === "webSocketMessage" && apply(WS_STATE, ws, []) !== 1) return undefined;
       const app = this.#app;
       const fn = app[name];
       if (typeof fn !== "function") return undefined;
@@ -1446,6 +1448,7 @@ export const STARTS_WITH = String.prototype.startsWith;
 export const SLICE = String.prototype.slice;
 export const WS_CLOSE = WebSocket.prototype.close;
 export const WS_LISTEN = WebSocket.prototype.addEventListener;
+export const WS_STATE = Reflect.getOwnPropertyDescriptor(WebSocket.prototype, "readyState").get;
 export const ALS_GET = AsyncLocalStorage.prototype.getStore;
 export const ALS_RUN = AsyncLocalStorage.prototype.run;
 export const HEADERS_GET = Headers.prototype.get;
@@ -1464,7 +1467,7 @@ const ACCEPT = WebSocket.prototype.accept;
 const ADD = WebSocket.prototype.addEventListener;
 const REMOVE = WebSocket.prototype.removeEventListener;
 const SNAPSHOT = AsyncLocalStorage.snapshot;
-const READY_STATE = Reflect.getOwnPropertyDescriptor(WebSocket.prototype, "readyState").get;
+const READY_STATE = WS_STATE;
 const { apply: APPLY, defineProperty: DEFINE, ownKeys: KEYS } = Reflect;
 const contexts = new WM();
 const wrappers = new WM();
@@ -1525,6 +1528,9 @@ function inContext(ws, listener) {
   let w = APPLY(WM_GET, mine, [listener]);
   if (!w) {
     w = function (...args) {
+      // Closed here, by the app or by the platform (access that ended, #close): the other side may not have answered, and
+      // workerd still hands over what it sends. As in a browser, nothing is heard from then on.
+      if (args[0]?.type === "message" && stateOf(ws) !== 1) return undefined;
       const fn = typeof listener === "function" ? listener : listener.handleEvent;
       const self = typeof listener === "function" ? this : listener;
       const run = APPLY(WM_GET, contexts, [ws]);
