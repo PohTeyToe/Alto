@@ -521,12 +521,7 @@
   display: inline-flex;
   align-items: flex-start;
   pointer-events: none;
-  transition: transform 60ms linear;
   will-change: transform;
-}
-/* The agent's own place comes with every frame (draw.ts). */
-.cv-peer-cursor[data-peer="agent"] {
-  transition: none;
 }
 .cv-peer-cursor > svg {
   flex: none;
@@ -565,9 +560,4 @@
 }
 .cv-peer-dot + .cv-peer-dot {
   margin-left: -3px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cv-peer-cursor {
-    transition: none;
-  }
 }

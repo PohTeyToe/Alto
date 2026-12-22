@@ -4,15 +4,16 @@
 // selection and the settings are their own files, and get what they need from here.
 import { Add01Icon, AiSparklesIcon, CanvasIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type Peer, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
-import { ItemView, type Pictures } from "./items";
+import type { Pictures } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
-import { Overlay } from "./overlay";
+import { held, Stage } from "./stage";
 import { paint } from "./pickers";
 import { pictureOf } from "./pictures";
 import { SettingsPanel } from "./settings";
@@ -63,14 +64,6 @@ type Gesture =
   | { kind: "draw"; id: string; points: Pt[]; z: number }
   | { kind: "make"; id: string; start: Pt; from?: string; z: number }
   | { kind: "erase"; ids: Set<string> };
-
-/** The items of the board, each where it is. Its own component, so that panning and zooming, which change none of them, draw none again. */
-const World = memo(function World({ items, byId, parts, editing, faint, ready, pictures, onText, onFit }: { items: readonly Item[]; byId: ById; parts: Drawing["parts"]; editing?: string; faint?: ReadonlySet<string>; ready: boolean; pictures: Pictures; onText: (id: string, text: string, need: number) => void; onFit: (item: Item, need: number) => void }) {
-  return items.map((item) => {
-    const ends = item.kind === "line" ? endsOf(item, byId) : undefined;
-    return <ItemView key={item.id} item={item} ax={ends?.a.x} ay={ends?.a.y} bx={ends?.b.x} by={ends?.b.y} flat={ends?.flat} upTo={parts.get(item.id)?.stroke} editing={item.id === editing} faint={!!faint?.has(item.id)} ready={ready} pictures={pictures} onText={onText} onFit={onFit} />;
-  });
-});
 
 /** A function that stays the same one, and calls the newest `fn`: for a listener put on once, and for what a memo is given. */
 function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) => T {
@@ -162,7 +155,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
             const mine = preview?.get(item.id);
             if (mine) return { ...item, ...mine } as Item;
             const theirs = remoteLive?.get(item.id);
-            if (theirs) return { ...item, ...theirs } as Item;
+            if (theirs) return held(item, theirs);
             return item;
           })
         : items;
@@ -172,7 +165,9 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           return part ? (drawn(item, part) ?? []) : drawer.unseen(item.id) ? [] : [item];
         })
       : all;
-    return draft && !items.some((i) => i.id === draft.id) ? [...seen, draft] : seen;
+    // What is being drawn by hand, here and by the others, until the board has it.
+    const begun = [draft, ...peers.map((p) => p.drawing)].filter((d) => d !== undefined && !items.some((i) => i.id === d.id)) as Item[];
+    return begun.length ? [...seen, ...begun] : seen;
   }, [items, preview, peers, draft, drawing, drawer]);
   const byId = useMemo(() => new Map(shown.map((item) => [item.id, item])), [shown]);
   const real = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
@@ -181,6 +176,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   // What the others see of this page: a new selection goes at once, the cursor and what is in hand about 30 times a
   // second, and less often the more people hear it or the more items move.
   const presence = useRef<Omit<Presence, "tab">>({ selection: [] });
+  type Said = { cursor?: Pt; selection?: string[]; live?: Record<string, LiveBox>; drawing?: Item };
   const presenceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const presenceLast = useRef(0);
   const flushPresence = useEvent(() => {
@@ -189,10 +185,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     presenceLast.current = performance.now();
     onPresence?.(presence.current);
   });
-  const pushPresence = useEvent((patch: { cursor?: Pt; selection?: string[]; live?: Record<string, LiveBox> }, immediate = false) => {
+  const pushPresence = useEvent((patch: Said, immediate = false) => {
     if (!onPresence) return;
-    const { cursor, selection, live } = { ...presence.current, ...patch };
-    presence.current = { selection: selection!, ...(cursor && { cursor }), ...(live && { live }) };
+    const { cursor, selection, live, drawing } = { ...presence.current, ...patch };
+    presence.current = { selection: selection!, ...(cursor && { cursor }), ...(live && { live }), ...(drawing && { drawing }) };
     const every = Math.max(33, 4 * peers.length, 2 * Object.keys(live ?? {}).length);
     const wait = presenceLast.current + every - performance.now();
     if (immediate || wait <= 0) flushPresence();
@@ -207,12 +203,16 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     }
     const live: Record<string, LiveBox> = {};
     for (const [id, patch] of [...preview].slice(0, MAX_PRESENT)) {
-      const { x, y, w, h, rot } = { ...real.get(id), ...patch } as Partial<LiveBox>;
+      const { x, y, w, h, rot, size, from, to } = { ...real.get(id), ...patch } as Partial<LiveBox>;
       if (x === undefined || y === undefined) continue;
-      live[id] = { x, y, ...(patch.w !== undefined && { w }), ...(patch.h !== undefined && { h }), ...(patch.rot !== undefined && { rot }) };
+      live[id] = { x, y, ...(patch.w !== undefined && { w }), ...(patch.h !== undefined && { h }), ...(patch.rot !== undefined && { rot }), ...(patch.size !== undefined && { size }), ...(patch.from !== undefined && { from }), ...(patch.to !== undefined && { to }) };
     }
     pushPresence({ live });
   }, [preview, real, pushPresence]);
+  // What is being drawn, the pen's strokes aside: those come once they are done.
+  useEffect(() => {
+    if (draft ? draft.kind !== "pen" : presence.current.drawing) pushPresence({ drawing: draft }, !draft);
+  }, [draft, pushPresence]);
   // Once the board has what a gesture made, the gesture's own copy goes: until then it stays, so nothing jumps back.
   const gesture = useRef<Gesture>(undefined);
   useEffect(() => {
@@ -228,6 +228,13 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [, setTick] = useState(0);
   /** The items this page changed last: their words are fitted here (fit). */
   const touched = useRef(new Set<string>());
+  /** When this page last changed each item itself: what it changed is there at once, where another's change glides (stage.tsx). */
+  const moved = useRef(new Map<string, number>());
+  const mine = useEvent((id: string) => {
+    // An item the agent draws has its size from the drawing in every frame (draw.ts).
+    if (drawing.parts.has(id)) moved.current.set(id, performance.now());
+    return !!preview?.has(id) || draft?.id === id || performance.now() - (moved.current.get(id) ?? -Infinity) < 1000;
+  });
   const sendOp = async (op: Op) => {
     for (const batch of batches(op.add ?? [])) await send.add(batch);
     if (op.change?.length) await send.change(op.change);
@@ -242,7 +249,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       undone.current = [];
       setTick((n) => n + 1);
     }
-    for (const id of [...(op.add ?? []), ...(op.change ?? [])].map((i) => i.id)) touched.current.add(id);
+    for (const { id } of [...(op.add ?? []), ...(op.change ?? [])]) touched.current.add(id), moved.current.set(id, performance.now());
     sendOp(op).catch((e: unknown) => {
       // Refused: what the gesture left over the board goes, so nothing that isn't on it stays drawn.
       setDraft(undefined);
@@ -728,8 +735,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
    * never take turns.
    */
   const onFit = useEvent((item: Item, need: number) => {
-    // One that is being drawn is measured once it is whole.
-    if (!canEdit || gesture.current || preview || !real.has(item.id) || drawing.parts.has(item.id)) return;
+    // Not one that is being drawn, that anyone has in hand, or that is on its way (stage.tsx): only as the board has it.
+    if (!canEdit || gesture.current || preview || drawing.parts.has(item.id) || real.get(item.id) !== item) return;
     if (Math.abs(need - item.h) < 1) return;
     if (need > item.h || (item.kind === "text" && touched.current.has(item.id))) send.change([{ id: item.id, h: need }]).catch(() => {});
   });
@@ -1030,7 +1037,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         tabIndex={-1}
         style={{ backgroundSize: `${step}px ${step}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
+        // What is in hand is drawn in the frame its pointer moved in, not in a task React finds time for after it.
+        onPointerMove={(e) => flushSync(() => onPointerMove(e))}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onPointerLeave={() => pushPresence({ cursor: undefined }, true)}
@@ -1042,10 +1050,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           void addPictures([...e.dataTransfer.files].filter((f) => f.type.startsWith("image/")), toBoard(e.clientX, e.clientY));
         }}
       >
-        <div className="cv-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
-          <World items={shown} byId={byId} parts={drawing.parts} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} />
-        </div>
-        <Overlay view={view} picked={editing ? [] : picked} byId={byId} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining ? byId.get(joining) : undefined} quiet={busy} peers={peers} agent={drawing.cursor} />
+        <Stage items={shown} parts={drawing.parts} peers={peers} agent={drawing.cursor} mine={mine} view={view} picked={sel} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining} quiet={busy} />
       </div>
       {!items.length && !draft && !isMaking && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
 

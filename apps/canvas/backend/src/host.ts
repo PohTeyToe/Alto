@@ -56,15 +56,18 @@ function presenceOf(said: Readonly<Record<string, unknown>>, writes: boolean): P
   if (writes) {
     for (const [id, raw] of Object.entries((said.live ?? {}) as object).slice(0, MAX_PRESENT)) {
       const box = raw as Record<string, unknown> | null;
-      const at = { x: near(box?.x), y: near(box?.y), w: near(box?.w), h: near(box?.h), rot: near(box?.rot, 360) };
+      const end = (v: unknown) => (v === null || (typeof v === "string" && ID.test(v)) ? v : undefined);
+      const at = { x: near(box?.x), y: near(box?.y), w: near(box?.w), h: near(box?.h), rot: near(box?.rot, 360), size: near(box?.size, 400), from: end(box?.from), to: end(box?.to) };
       if (ID.test(id) && at.x !== undefined && at.y !== undefined) live[id] = Object.fromEntries(Object.entries(at).filter(([, v]) => v !== undefined)) as LiveBox;
     }
   }
+  const drawing = writes && said.drawing ? itemOf(said.drawing) : "";
   return {
     tab: typeof said.tab === "string" && ID.test(said.tab) ? said.tab : "",
     ...(x !== undefined && y !== undefined ? { cursor: { x, y } } : {}),
     selection: Array.isArray(said.selection) ? said.selection.slice(0, MAX_PRESENT).filter((id): id is string => typeof id === "string" && ID.test(id)) : [],
     ...(Object.keys(live).length ? { live } : {}),
+    ...(typeof drawing !== "string" && drawing.kind !== "pen" ? { drawing } : {}),
   };
 }
 
@@ -156,7 +159,7 @@ Words are text, size (pixels), font (sans, serif, mono), bold, italic, align (le
 
 const CanvasHost = resource((file: CanvasFile) => {
   const [state] = useStatewireState<State>(() => ({ items: file.board.items(), settings: file.board.settings(), peers: [] }));
-  const [here] = useState(() => ({ peers: new Map<StatewireHost.Attach, Peer>(), timer: undefined as ReturnType<typeof setTimeout> | undefined }));
+  const [here] = useState(() => ({ peers: new Map<StatewireHost.Attach, Peer>(), timer: undefined as ReturnType<typeof setTimeout> | undefined, told: 0 }));
   const added = useMcpEvent({ description: "A new item, added on the page or by an agent. A stroke comes with the count of its points.", payload: ITEM });
   const { emit } = added;
   useEffect(() => file.events.attach({ added: emit }), [file, emit]);
@@ -165,8 +168,10 @@ const CanvasHost = resource((file: CanvasFile) => {
   // command is recorded in the file's SQLite so that it never runs twice, and this comes many times a second, only the
   // newest counts, and none of it is kept. A page says it again whenever it attaches.
   const tell = () => {
+    // At once, unless it was just told: a page says it as often itself, and waiting again for each would lose every other one.
     here.timer ??= setTimeout(() => {
       here.timer = undefined;
+      here.told = Date.now();
       const shown = (state.peers ??= []);
       const now = new Map([...here.peers.values()].map((p) => [p.id, p]));
       for (let i = shown.length - 1; i >= 0; i--) if (!now.has(shown[i]!.id)) shown.splice(i, 1);
@@ -175,13 +180,13 @@ const CanvasHost = resource((file: CanvasFile) => {
         if (!seen) shown.push(peer);
         else {
           if (seen.selection.join() !== peer.selection.join()) seen.selection = peer.selection;
-          for (const part of ["cursor", "live"] as const) {
+          for (const part of ["cursor", "live", "drawing"] as const) {
             if (peer[part] === undefined) delete seen[part];
             else if (JSON.stringify(seen[part]) !== JSON.stringify(peer[part])) Object.assign(seen, { [part]: peer[part] });
           }
         }
       }
-    }, PRESENCE_MS);
+    }, Math.max(0, here.told + PRESENCE_MS - Date.now()));
   };
   const contextChanged = (_protocol: string, said: Readonly<Record<string, unknown>>, attach: StatewireHost.Attach, id?: string) => {
     const { auth, claims } = attach.caller;

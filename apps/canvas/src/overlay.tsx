@@ -13,19 +13,7 @@ import { paint } from "./pickers";
 const CORNERS = ["nw", "ne", "se", "sw"];
 const SIDES = ["n", "e", "s", "w"];
 
-/** `quiet`: a gesture is in hand, and the handles are out of its way. `canEdit`: there are handles at all. */
-export function Overlay({
-  view,
-  picked,
-  byId,
-  canEdit,
-  band,
-  guides,
-  joining,
-  quiet,
-  peers = [],
-  agent,
-}: {
+export type OverlayProps = {
   view: View;
   picked: readonly Item[];
   byId: ById;
@@ -38,7 +26,21 @@ export function Overlay({
   peers?: readonly Peer[];
   /** Where the agent that draws a board is (draw.ts). */
   agent?: Pt;
-}) {
+};
+
+/** `quiet`: a gesture is in hand, and the handles are out of its way. `canEdit`: there are handles at all. */
+export function Overlay({
+  view,
+  picked,
+  byId,
+  canEdit,
+  band,
+  guides,
+  joining,
+  quiet,
+  peers = [],
+  agent,
+}: OverlayProps) {
   const at = (b: Box, rot = 0): CSSProperties => ({ left: b.x * view.k + view.x, top: b.y * view.k + view.y, width: b.w * view.k, height: b.h * view.k, rotate: rot ? `${rot}deg` : undefined });
   const [one] = picked;
   const single = picked.length === 1 ? one : undefined;

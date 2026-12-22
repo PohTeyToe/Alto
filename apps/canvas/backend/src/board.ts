@@ -76,7 +76,8 @@ export type Settings = {
   lineEnd: Head;
 };
 
-export type LiveBox = { x: number; y: number; w?: number; h?: number; rot?: number };
+/** An item in someone's hand: its place, the size its words take on with it, and for a line's end what it is joined to (null: nothing). */
+export type LiveBox = { x: number; y: number; w?: number; h?: number; rot?: number; size?: number; from?: string | null; to?: string | null };
 /** The most items of one person's selection, and of their drag, the others are shown. */
 export const MAX_PRESENT = 200;
 /** What a page says of the person on it, whole each time: Statewire's context, which the file keeps nowhere. */
@@ -88,6 +89,8 @@ export type Presence = {
   selection: string[];
   /** Where the items in hand are, before the drag, resize or turn is done and saved. */
   live?: Record<string, LiveBox>;
+  /** The item they are drawing, not on the board yet; a pen stroke comes once it is done. */
+  drawing?: Item;
 };
 /** Someone on the board now: one per connection, which the file names, with the person the platform verified. The page shows their account's name; `name` is for one that has none. */
 export type Peer = Presence & { id: string; user: string; name: string; color: Color };
