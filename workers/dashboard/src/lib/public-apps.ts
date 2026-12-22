@@ -42,13 +42,13 @@ export const CANVAS_ENTRY = {
 
 /** Browse: its folder is public, as Stickies' is. Home's dock starts with it, for everyone (SLOTS). */
 export const BROWSE_ENTRY = {
-  id: "did:web:appos.assistant-ui.workers.dev:apps:browse",
+  id: "did:web:alto-os.com:apps:browse",
   name: "Browse",
   category: "system",
   description: "Your files on every host, as a file manager shows them: places in a sidebar, folders, search, Trash.",
   icon: "browse/icon.svg",
-  publisher: "appos.assistant-ui.workers.dev",
-  feed: "browse/updates.json",
+  publisher: "alto-os.com",
+  feed: "browse/feed.json",
   bundle: "browse/browse.wbn",
 };
 
