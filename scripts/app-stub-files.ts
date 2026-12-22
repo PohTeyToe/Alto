@@ -38,11 +38,12 @@ const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newAp
   ],
   hosts: [
     { id: "device", label: "This device" },
-    { id: "cloud", label: "Alto cloud", folders: true, trash: true },
+    // `looks`: it keeps a folder's color and icon (in no SDK type yet).
+    { id: "cloud", label: "Alto cloud", folders: true, trash: true, ...{ looks: true } },
   ],
   folders: [
     { id: "work", host: "cloud", name: "Work", parent: "", ...onHome },
-    { id: "plans", host: "cloud", name: "Plans", parent: "work" },
+    { id: "plans", host: "cloud", name: "Plans", parent: "work", color: "purple", icon: "launch" },
   ],
   files: [
     { key: "device-groceries", title: "Groceries", app: app("Notes"), host: "device", hostLabel: "This device", location: "This device", size: 2_400, at: now - 2 * HOUR },
@@ -131,16 +132,18 @@ alto.files.fork = async (key, { into, from } = {}) => {
 alto.files.closeOpenWeb = async (key) => {
   delete fileOf(key).openWeb;
 };
-alto.files.folders.create = async (host, name, parent = "") => {
+alto.files.folders.create = async (host, name, parent = "", { color, icon } = {}) => {
   keepsFolders(host);
   if (parent) folderOf(host, parent);
-  const d = { id: `folder-${++made}`, host, name, parent };
+  const d: IndexedFolder = { id: `folder-${++made}`, host, name, parent, ...(color ? { color } : {}), ...(icon ? { icon } : {}) };
   index.folders.push(d);
   return { ...d };
 };
-alto.files.folders.rename = async (host, id, name) => {
+alto.files.folders.rename = async (host, id, name, look = {}) => {
   const d = folderOf(host, id);
   d.name = name;
+  if (look.color !== undefined) d.color = look.color || undefined;
+  if (look.icon !== undefined) d.icon = look.icon || undefined;
   return { ...d };
 };
 alto.files.folders.move = async (host, id, parent) => {

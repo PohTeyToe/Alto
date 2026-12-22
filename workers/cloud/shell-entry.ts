@@ -120,8 +120,10 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
     if (op === "save") return { op, app, id, name: body!.name, folder: str(body!.folder) ?? ROOT };
     return { op, app, id, folder: str(body!.folder) ?? ROOT, ...(from !== undefined ? { from } : {}) };
   }
-  if (op === "mkdir") return { op, name: body!.name, parent: str(body!.parent) ?? ROOT };
-  if (op === "folder" && id) return { op, id, ...(body!.name !== undefined ? { name: body!.name } : {}), ...(str(body!.parent) !== undefined ? { parent: str(body!.parent) } : {}) };
+  // A folder's look goes along as it came: drive.ts says what one is.
+  const look = { ...(body?.color !== undefined ? { color: body.color } : {}), ...(body?.icon !== undefined ? { icon: body.icon } : {}) };
+  if (op === "mkdir") return { op, name: body!.name, parent: str(body!.parent) ?? ROOT, ...look };
+  if (op === "folder" && id) return { op, id, ...(body!.name !== undefined ? { name: body!.name } : {}), ...(str(body!.parent) !== undefined ? { parent: str(body!.parent) } : {}), ...look };
   if (op === "rmdir" && id) return { op, id };
   return undefined;
 }
@@ -860,7 +862,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * The person's file tree (workers/cloud/drive.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
-   * rename, move, save, mkdir, folder (rename or move one), rmdir.
+   * rename, move, save, mkdir, folder (rename or move one, or change its look), rmdir.
    */
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);

@@ -421,6 +421,9 @@ export interface CloudFolder {
   id: string;
   name: string;
   parent: string;
+  /** How its picture looks (alto-ui/folder). */
+  color?: string;
+  icon?: string;
 }
 
 const CLOUD_TREE_TTL_MS = 5_000;

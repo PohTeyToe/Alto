@@ -16,7 +16,9 @@ import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appsOf, awaited, choicesIn, entriesIn, facetsOf, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, type Entry, type Order, type Place, type SortBy } from "./files";
+import type { FolderLook } from "alto-ui/folder";
+import { appsOf, awaited, choicesIn, entriesIn, facetsOf, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, type Entry, type Order, type Place, type SortBy } from "./files";
+import { LookFields, LookPicture } from "./look";
 import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Info, MenuItems, NewItems, Pane, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
@@ -75,7 +77,8 @@ function addressOf(place: Place): string {
 
 /** A question over the page: a name to type, a folder to pick, or a yes before something is gone. */
 type Ask = { n: number } & (
-  | { kind: "name"; title: string; value: string; action: string; done: (name: string) => Promise<string | undefined> }
+  /** `look`: it is a folder's, whose color and icon are asked for too. */
+  | { kind: "name"; title: string; value: string; look?: FolderLook; action: string; done: (name: string, look?: FolderLook) => Promise<string | undefined> }
   | { kind: "move"; title: string; value: string; draft?: boolean; targets: { value: string; label: string }[]; done: (folder: string) => void }
   | { kind: "confirm"; title: string; text: string; action: string; done: () => unknown }
 );
@@ -369,6 +372,7 @@ function PathBar() {
 function NameDialog({ ask, open, onClose }: { ask: AskOf<"name">; open: boolean; onClose: () => void }) {
   const form = useId();
   const [name, setName] = useState(ask.value);
+  const [look, setLook] = useState(ask.look);
   const [error, setError] = useState<string>();
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -377,7 +381,7 @@ function NameDialog({ ask, open, onClose }: { ask: AskOf<"name">; open: boolean;
     const next = name.replace(/\s+/g, " ").trim();
     if (!next || busy) return;
     setBusy(true);
-    const problem = await ask.done(next);
+    const problem = await ask.done(next, look);
     setBusy(false);
     if (problem === undefined) return onClose();
     // The name stays, with why it wasn't taken.
@@ -400,12 +404,14 @@ function NameDialog({ ask, open, onClose }: { ask: AskOf<"name">; open: boolean;
         </>
       }
     >
-      <form id={form} noValidate onSubmit={submit}>
+      <form id={form} className="ask" noValidate onSubmit={submit}>
+        {look && <LookPicture look={look} />}
         <ErrorShake error={error} tries={tries}>
           <label className="field">
             <input aria-label="Name" aria-invalid={!!error} maxLength={120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => (setName(e.target.value), setError(undefined))} onFocus={(e) => e.target.select()} />
           </label>
         </ErrorShake>
+        {look && <LookFields look={look} onChange={setLook} />}
       </form>
     </Dialog>
   );
@@ -630,16 +636,18 @@ function App() {
     rename(entry) {
       if (!canRename(entry)) return;
       const was = entry.name;
+      const had = entry.kind === "folder" && keepsLooks(index!, entry.folder.host) ? { color: entry.folder.color, icon: entry.folder.icon } : undefined;
       asks({
         kind: "name",
-        title: `Rename ${was}`,
+        title: `${had ? "Edit" : "Rename"} ${was}`,
         value: was,
-        action: "Rename",
-        done: async (name) => {
-          if (name === was) return undefined;
+        look: had,
+        action: had ? "Save" : "Rename",
+        done: async (name, look = {}) => {
+          if (name === was && (look.color ?? "") === (had?.color ?? "") && (look.icon ?? "") === (had?.icon ?? "")) return undefined;
           try {
             if (entry.kind === "file") await alto.files.rename(entry.file.key, name, { from: was });
-            else if (entry.kind === "folder") await alto.files.folders.rename(entry.folder.host, entry.folder.id, name);
+            else if (entry.kind === "folder") await alto.files.folders.rename(entry.folder.host, entry.folder.id, name, look);
           } catch (e) {
             return why(e);
           }
@@ -729,10 +737,11 @@ function App() {
         kind: "name",
         title: here ? "New folder" : `New folder on ${keeps.label}`,
         value: "Untitled folder",
+        look: keepsLooks(index!, keeps.id) ? {} : undefined,
         action: "Create",
-        done: async (name) => {
+        done: async (name, look) => {
           try {
-            const made = await alto.files.folders.create(keeps.id, name, there.folder);
+            const made = await alto.files.folders.create(keeps.id, name, there.folder, look);
             await load();
             go(here ? place : there, folderId(keeps.id, made.id));
           } catch (e) {

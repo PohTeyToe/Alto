@@ -41,12 +41,14 @@ import { alto, type FileIndex, type IndexedFile, type TrashedFile } from "@alto-
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
 import { Avatar, AvatarGroup, cx, Icon, Item, Line, ScrollFade, Skeleton, SkeletonReveal, Sub, useNarrow, type AnyIcon } from "alto-ui/kit";
+import { folderPicture } from "alto-ui/folder";
 import { CopyButton } from "alto-ui/kit/code";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
-import { awaited, countIn, entryOf, filesOf, filters, folderInOrder, groupsOf, hasLink, hostLabel, items, liveUrl, makesApps, missingFrom, NO_FILTER, peopleIn, placeName, placeOf, ROLES, samePlace, sharing, sortsOf, whereFile, whereIs, type Choices, type Entry, type Filter, type Order, type Place, type SortBy } from "./files";
+import { awaited, countIn, entryOf, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, NO_FILTER, peopleIn, placeName, placeOf, ROLES, samePlace, sharing, sortsOf, whereFile, whereIs, type Choices, type Entry, type Filter, type Order, type Place, type SortBy } from "./files";
+import { sheetPicture } from "./sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
 export const VIEWS: { value: View; label: string; icon: AnyIcon }[] = [
@@ -153,12 +155,23 @@ function Plate({ size, icon, letter }: { size: number; icon?: AnyIcon; letter?: 
   );
 }
 
-/** A folder, or an app's icon, for the app or a file of its: the app's first letter when it has none. */
+const Picture = ({ src, size }: { src: string; size: number }) => <img className="glyph" src={src} alt="" width={size} height={size} draggable={false} />;
+
+/** An app's icon: its first letter when it has none. */
+const AppPicture = ({ app, size }: { app: { name: string; icon?: string }; size: number }) => (app.icon ? <Picture src={app.icon} size={size} /> : <Plate size={size} letter={[...app.name][0]?.toUpperCase()} />);
+
+/** A folder, an app's icon, or for a file a page with its app's icon on the corner. */
 export function Glyph({ entry, size }: { entry: Entry; size: number }) {
-  if (entry.kind === "folder") return <Plate size={size} icon={Folder01Icon} />;
-  const { name, icon } = entry.kind === "app" ? entry.app : entry.file.app;
-  if (icon) return <img className="glyph" src={icon} alt="" width={size} height={size} draggable={false} />;
-  return <Plate size={size} letter={[...name][0]?.toUpperCase()} />;
+  // Too small a one has no room for its icon, and keeps its color.
+  if (entry.kind === "folder") return <Picture src={folderPicture(size < 32 ? { color: entry.folder.color } : entry.folder)} size={size} />;
+  if (entry.kind === "app") return <AppPicture app={entry.app} size={size} />;
+  const small = size < 32;
+  return (
+    <span className="glyph is-file" style={{ width: size, height: size }} aria-hidden>
+      <Picture src={sheetPicture(entry.file.app, small)} size={size} />
+      <AppPicture app={entry.file.app} size={Math.round(size * (small ? 0.58 : 0.53))} />
+    </span>
+  );
 }
 
 /** A file's name, with its app's extension after it: for show, never part of the name. */
@@ -220,10 +233,6 @@ const cellsOf = (b: Browse, entry: Entry): string[] =>
 /** The same in one line, where there are no columns: in a list with little room, and in the gallery. */
 const lineOf = (b: Browse, entry: Entry): string =>
   (entry.kind === "app" && inApps(b) ? [whatOf(b, entry)] : entry.kind === "trashed" ? [kindOf(entry), `deleted ${ago(entry.file.deleted)}`, `${leftOf(entry.file)} left`] : [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)]).filter(Boolean).join(" · ");
-
-/** The one thing a tile has room for: how much a folder holds or an app has, a thing's kind, or the folder a file is in. */
-const tileNote = (b: Browse, entry: Entry): string =>
-  entry.kind === "folder" || (entry.kind === "app" && inApps(b)) ? sizeOf(b.index!, entry) : b.gathered && entry.kind === "file" ? placeName(b.index, placeOf(b.index!, entry.file)) : kindOf(entry);
 
 // --- The menus. The bar has each of them, and a right press on the page all of them; a right press on a thing, and the
 // bar's More, have what can be done with it.
@@ -354,7 +363,7 @@ function EntryItems({ entry }: { entry: Entry }) {
         <InfoItem select={entry.id} />
         <Item icon={Home01Icon} onSelect={() => b.addToHome(entry)}>Add to Home</Item>
         <Line />
-        <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>Rename…</Item>
+        <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>{keepsLooks(index, entry.folder.host) ? "Edit…" : "Rename…"}</Item>
         <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>
         <Line />
         <Item icon={Delete02Icon} danger shortcut="mod+delete" onSelect={() => b.remove(entry)}>Delete</Item>
@@ -515,7 +524,7 @@ const leadOf = (entries: Entry[], selected: string) => (entries.some((e) => e.id
 function Grouped({ entries, children }: { entries: Entry[]; children: (entry: Entry) => ReactNode }) {
   const b = useBrowse();
   if (b.query) return entries.map(children);
-  return groupsOf(entries, b.order.by).map(({ label, entries }) =>
+  return groupsOf(b.index!, entries, b.order.by).map(({ label, entries }) =>
     label ? (
       <div key={label} className="group" role="group" aria-label={label}>
         <p aria-hidden>{label}</p>
@@ -528,17 +537,13 @@ function Grouped({ entries, children }: { entries: Entry[]; children: (entry: En
 }
 
 function Tile({ entry, lead }: { entry: Entry; lead: boolean }) {
-  const b = useBrowse();
   return (
     <div className="tile" {...useOption(entry, lead)}>
       <Glyph entry={entry} size={48} />
       <span className="tile-name">
         <Name entry={entry} />
       </span>
-      <span className="tile-meta">
-        <span>{tileNote(b, entry)}</span>
-        <SharedMark entry={entry} brief />
-      </span>
+      <SharedMark entry={entry} brief />
     </div>
   );
 }
@@ -798,11 +803,13 @@ export function Info() {
   const open = usePanels().isOpen("right");
   const entry = b.picked;
   const url = entry?.kind === "file" ? liveUrl(entry.file) : undefined;
+  // With nothing picked it is about the place: a folder looks as it does in its own.
+  const shown = entry ?? (b.index && !b.query && b.place.at === "folder" && b.place.folder ? entryOf(b.index, folderId(b.place.host, b.place.folder)) : undefined);
   return (
     <div className="info">
       {b.index && (
         <div className="preview">
-          {entry ? <Glyph entry={entry} size={72} /> : <Plate size={72} icon={b.query ? Search01Icon : placeIcon(b.place)} />}
+          {shown ? <Glyph entry={shown} size={72} /> : <Plate size={72} icon={b.query ? Search01Icon : placeIcon(b.place)} />}
           {open && url && <LiveFile key={url} url={url} />}
         </div>
       )}

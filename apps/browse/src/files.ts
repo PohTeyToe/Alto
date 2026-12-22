@@ -71,6 +71,9 @@ export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileI
   return { ...next, files: [...next.files.filter((f) => !kept.has(f.key)), ...files], folders: [...next.folders.filter((d) => !asked.has(d.host)), ...was.folders.filter((d) => asked.has(d.host))] };
 }
 
+/** Whether a host keeps a folder's color and icon (the shell's `looks`, in no SDK type yet): an older shell drops them. */
+export const keepsLooks = (index: FileIndex, host: string) => (index.hosts.find((h) => h.id === host) as { looks?: true } | undefined)?.looks === true;
+
 const fileEntry = (file: IndexedFile): Entry => ({ id: `file:${file.key}`, kind: "file", name: file.title, file });
 const appEntry = (app: ListedApp): Entry => ({ id: app.key, kind: "app", name: app.name, app });
 const appEntries = (index: FileIndex) => (appsOf(index) ?? []).map(appEntry);
@@ -101,12 +104,14 @@ export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place):
 /** The orders to choose from in a place, by the words its list has over its columns, and which way each runs. */
 export function sortsOf(place: Place): { value: SortBy; label: string; ways: [string, string] }[] {
   const name = { value: "name" as const, label: "Name", ways: AZ };
-  const kind = { value: "kind" as const, label: "Kind", ways: AZ };
+  // Where there are only files, a file's kind is the app it is of.
+  const kind = { value: "kind" as const, label: "Kind", ways: isTimed(place) || place.at === "shared" ? AZ : KIND_WAYS };
   if (place.at === "apps") return [name, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
   if (place.at === "trash") return [name, kind, { value: "date", label: "Deleted", ways: DATES }];
   return [name, kind, { value: "size", label: "Size", ways: ["Largest first", "Smallest first"] }, { value: "date", label: "Opened", ways: DATES }];
 }
 const AZ: [string, string] = ["A to Z", "Z to A"];
+const KIND_WAYS: [string, string] = ["Folders first", "Files first"];
 const DATES: [string, string] = ["Newest first", "Oldest first"];
 
 /** The places that are about what was last, so they start from the newest and keep an order of their own. */
@@ -119,15 +124,20 @@ function amountOf(index: FileIndex, entry: Entry, by: SortBy): number | undefine
   if (by === "date") return entry.kind === "app" ? entry.app.added : entry.kind === "file" ? entry.file.at : entry.kind === "trashed" ? entry.file.deleted : undefined;
   return undefined;
 }
-/** Folders, then apps, then files, each in the order chosen. What it says nothing of comes last either way, and a tie goes by name. */
+/**
+ * Things in the order chosen. By kind they are folders, apps, then files; by size too, as how much a folder holds is no
+ * size to a file's. What it says nothing of comes last either way, and a tie goes by name.
+ */
 export function inOrder(index: FileIndex, entries: Entry[], { by, back }: Order): Entry[] {
   const way = back ? -1 : 1;
+  const parts = by === "kind" ? way : by === "size" ? 1 : 0;
   const kind = (e: Entry) => (by === "kind" && (e.kind === "file" || e.kind === "trashed") ? e.file.app.name : "");
   return entries
     .map((entry) => ({ entry, amount: amountOf(index, entry, by) }))
     .sort(({ entry: a, amount: x }, { entry: b, amount: y }) => {
       const amounts = x === y ? 0 : x === undefined ? 1 : y === undefined ? -1 : (y - x) * way;
-      return RANK[a.kind] - RANK[b.kind] || amounts || byName(kind(a), kind(b)) * way || byName(a.name, b.name) * (by === "name" ? way : 1) || a.id.localeCompare(b.id);
+      const rank = RANK[a.kind] - RANK[b.kind];
+      return rank * parts || amounts || byName(kind(a), kind(b)) * way || byName(a.name, b.name) * (by === "name" ? way : 1) || rank || a.id.localeCompare(b.id);
     })
     .map(({ entry }) => entry);
 }
@@ -233,18 +243,20 @@ function daysOf(at: number | undefined): string {
   return DAYS[days <= 0 ? 0 : days <= 7 ? 1 : days <= 30 ? 2 : 3]!;
 }
 
-/** Things in order of `by`, in groups: folders, apps, then files, by the day or the kind when in that order. One kind of thing alone needs no name over it. */
-export function groupsOf(entries: Entry[], by: SortBy): { label?: string; entries: Entry[] }[] {
+/** Things in order of `by`, in the groups it makes, each with its name: the kinds, or the days. Any other order has none. Files alone are of one kind, so theirs are the apps they are of. */
+export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { label?: string; entries: Entry[] }[] {
+  if (by !== "kind" && by !== "date") return [{ entries }];
   const groups = new Map<string, Entry[]>();
-  const parted = by === "kind" || by === "date";
+  const mixed = entries.some((e) => e.kind === "folder" || e.kind === "app");
   for (const entry of entries) {
-    const label = entry.kind === "folder" ? "Folders" : entry.kind === "app" ? "Applications" : by === "kind" ? entry.file.app.name : by === "date" ? daysOf(entry.kind === "trashed" ? entry.file.deleted : entry.file.at) : "Files";
+    const at = amountOf(index, entry, "date");
+    const label = by === "date" ? (at === undefined ? "No date" : daysOf(at)) : mixed || !("file" in entry) ? KINDS[entry.kind] : entry.file.app.name;
     const group = groups.get(label);
     if (group) group.push(entry);
     else groups.set(label, [entry]);
   }
-  const [first] = entries;
-  if (groups.size === 1 && !(parted && (first!.kind === "file" || first!.kind === "trashed"))) return [{ entries }];
+  // One kind of thing alone needs no name over it.
+  if (groups.size === 1 && by === "kind" && mixed) return [{ entries }];
   return [...groups].map(([label, entries]) => ({ label, entries }));
 }
 

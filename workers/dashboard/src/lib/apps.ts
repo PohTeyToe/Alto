@@ -14,6 +14,7 @@ import { tabMemo } from "./tab-memo";
 import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
+import type { FolderLook } from "alto-ui/folder";
 import { copyOf } from "../../app-moves";
 import { isTeamOnly } from "../../team-apps";
 import { DRAW_ENTRY, STARTER, standInKeys } from "./public-apps";
@@ -757,8 +758,9 @@ export interface HomePin {
   id: string;
   /** A folder's host. */
   host?: string;
-  /** Its name when it was put here: shown until its host says. */
+  /** Its name when it was put here, and a folder's look (alto-ui/folder): shown until its host says. */
   name: string;
+  look?: FolderLook;
   /** A file's app, by its DID. */
   app?: string;
   /**

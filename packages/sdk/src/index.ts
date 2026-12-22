@@ -254,6 +254,9 @@ export interface IndexedFolder {
   host: string;
   name: string;
   parent: string;
+  /** The color and icon the person gave it, by their names in Alto. */
+  color?: string;
+  icon?: string;
 }
 
 /**
@@ -2116,11 +2119,13 @@ export const alto = {
       async addToHome(host: string, id: string): Promise<boolean> {
         return (await ask<{ added: boolean }>("alto:files-do", { op: "home", host, id }, 60_000)).added;
       },
-      async create(host: string, name: string, parent = ""): Promise<IndexedFolder> {
-        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "mkdir", host, name, parent }, 60_000)).folder;
+      /** `look`: its color and icon, by their names in Alto. */
+      async create(host: string, name: string, parent = "", look: Pick<IndexedFolder, "color" | "icon"> = {}): Promise<IndexedFolder> {
+        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "mkdir", host, name, parent, color: look.color, icon: look.icon }, 60_000)).folder;
       },
-      async rename(host: string, id: string, name: string): Promise<IndexedFolder> {
-        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "folder", host, id, name }, 60_000)).folder;
+      /** With `look`, how it looks changes too: "" takes its color or its icon off, and one left out stays. */
+      async rename(host: string, id: string, name: string, look: Pick<IndexedFolder, "color" | "icon"> = {}): Promise<IndexedFolder> {
+        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "folder", host, id, name, color: look.color, icon: look.icon }, 60_000)).folder;
       },
       async move(host: string, id: string, parent: string): Promise<IndexedFolder> {
         return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "folder", host, id, parent }, 60_000)).folder;

@@ -112,7 +112,7 @@
   padding-top: 18px;
 }
 
-/* A file is its app's icon, or the app's first letter on a plate like one. A folder is on that plate too. */
+/* A file is its app's icon, or the app's first letter on a plate like one. A folder is a picture of its own (alto-ui/folder.svg). */
 .glyph {
   display: grid;
   place-items: center;
@@ -125,8 +125,21 @@
   font-weight: 500;
   line-height: 1;
 }
+/* A file: a page, white in dark too, and its app's icon over the corner. */
+.glyph.is-file {
+  position: relative;
+}
+.is-file > .glyph + .glyph {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.is-file > .is-plate {
+  background: #6b7280;
+  color: #fff;
+}
 /* On gray it is the page's own color, or it would be gone. */
-:is(.tile, .row, .column-row, .thumb):is(:hover, :focus-visible, [data-open]):not([aria-selected="true"]) .is-plate {
+:is(.tile, .row, .column-row, .thumb):is(:hover, :focus-visible, [data-open]):not([aria-selected="true"]) .is-plate:not(.is-file > *) {
   background: var(--surface);
 }
 .ext,
@@ -172,22 +185,6 @@
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-.tile-meta {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  margin-top: -4px;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 16px;
-}
-.tile-meta > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* A list: a name, then what it is, how large and when it was opened. Its head stays while the rows scroll. */
@@ -615,4 +612,58 @@
 }
 .path-count {
   font-variant-numeric: tabular-nums;
+}
+
+/* What a folder is called and how it looks. */
+.ask {
+  display: grid;
+  gap: 14px;
+}
+.look-picture {
+  justify-self: center;
+  margin: -6px 0 -4px;
+}
+.look-colors,
+.look-icons {
+  display: grid;
+  justify-content: space-between;
+}
+.look-colors {
+  grid-template-columns: repeat(9, 24px);
+}
+.look-colors > button {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+}
+.look-colors > button > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: scale 80ms var(--ease);
+}
+.look-colors > button:is(:hover, :focus-visible) > span {
+  scale: 1.1;
+}
+.look-colors > button[aria-checked="true"] > span {
+  outline: 1.5px solid var(--navy);
+  outline-offset: 2px;
+}
+.look-icons {
+  grid-template-columns: repeat(8, 34px);
+  row-gap: 4px;
+}
+.look-icons > button {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--ink-2);
+}
+.look-icons > button:hover {
+  background: var(--hover);
+}
+.look-icons > button[aria-checked="true"] {
+  background: var(--tint);
+  color: var(--on-tint);
 }

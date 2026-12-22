@@ -178,11 +178,12 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
   }
   if (op === "mkdir" || op === "folder" || op === "rmdir") {
     if (msg.host !== CLOUD) throw new CloudError("unsupported", "Only the Alto cloud keeps folders yet.");
+    const look = { ...(str(msg.color) !== undefined ? { color: msg.color } : {}), ...(str(msg.icon) !== undefined ? { icon: msg.icon } : {}) };
     const r = await driveChange(
       op === "mkdir"
-        ? { op, name: msg.name, parent: str(msg.parent) ?? "" }
+        ? { op, name: msg.name, parent: str(msg.parent) ?? "", ...look }
         : op === "folder"
-          ? { op, id: msg.id, ...(msg.name !== undefined ? { name: msg.name } : {}), ...(str(msg.parent) !== undefined ? { parent: msg.parent } : {}) }
+          ? { op, id: msg.id, ...(msg.name !== undefined ? { name: msg.name } : {}), ...(str(msg.parent) !== undefined ? { parent: msg.parent } : {}), ...look }
           : { op, id: msg.id },
     );
     return r.folder ? { folder: { ...r.folder, host: CLOUD } } : {};
@@ -196,7 +197,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       if (tree.states.has(host)) throw filesUnread([host]);
       const folder = tree.folders.find((d) => d.host === host && d.id === msg.id);
       if (!folder) throw new CloudError("no-folder", "That folder is gone.");
-      return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name }) };
+      return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name, look: { color: folder.color, icon: folder.icon } }) };
     }
     const f = await findFile(msg.key);
     if (!f || f.app.bundleId === self) throw gone();

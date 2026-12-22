@@ -849,7 +849,8 @@ export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: stri
 
 /**
  * What alto.files.all() answers: every file, read-only, and every host, this device first. `states`: the hosts whose
- * files aren't all in it, which only Browse reads (`state` on the host; apps/browse/src/files.ts), so it is in no SDK type.
+ * files aren't all in it, which only Browse reads (`state` on the host; apps/browse/src/files.ts), so it is in no SDK type;
+ * nor is `looks`: the host keeps a folder's color and icon.
  */
 export function fileIndex(
   files: HomeFile[],
@@ -861,8 +862,8 @@ export function fileIndex(
   const ids = [DEVICE, CLOUD, ...savedHosts];
   for (const f of files) if (!ids.includes(f.host)) ids.push(f.host);
   return {
-    hosts: ids.map((id) => ({ id, label: hostLabel(id), ...(id === CLOUD ? { folders: true as const, trash: true as const } : {}), ...(states.has(id) ? { state: states.get(id) } : {}) })),
-    folders: folders.map((f) => ({ id: f.id, host: f.host, name: f.name, parent: f.parent })),
+    hosts: ids.map((id) => ({ id, label: hostLabel(id), ...(id === CLOUD ? { folders: true as const, trash: true as const, looks: true } : {}), ...(states.has(id) ? { state: states.get(id) } : {}) })),
+    folders: folders.map(({ id, host, name, parent, color, icon }) => ({ id, host, name, parent, ...(color ? { color } : {}), ...(icon ? { icon } : {}) })),
     files: files.map((f) => ({
       key: f.key,
       title: f.title,

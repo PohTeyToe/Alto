@@ -568,14 +568,15 @@ export function Dashboard() {
   for (const pin of pins) {
     if (pin.kind === "folder") {
       const inside = [
-        ...folders.filter((d) => d.host === pin.host && d.parent === pin.id).map((d) => ({ key: d.id, name: d.name, appKey: d.id, folder: true as const })),
+        ...folders.filter((d) => d.host === pin.host && d.parent === pin.id).map((d) => ({ key: d.id, name: d.name, appKey: d.id, folder: { color: d.color } })),
         ...files.filter((f) => f.host === pin.host && f.folder === pin.id).map((f) => ({ key: f.key, name: f.title, icon: f.app.icon, appKey: f.app.key, file: true as const })),
       ];
+      const folder = folders.find((d) => d.host === pin.host && d.id === pin.id);
       icons.set(pin.key, {
         key: pin.key,
-        name: folders.find((d) => d.host === pin.host && d.id === pin.id)?.name ?? pin.name,
+        name: folder?.name ?? pin.name,
         appKey: pin.key,
-        folder: true,
+        folder: folder ?? pin.look ?? {},
         running: false,
         description: `Folder · ${hostLabel(pin.host ?? "")}`,
         open: () => openPin(pin),
