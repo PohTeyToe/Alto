@@ -12,12 +12,13 @@
  *   playing    sound or video with sound is playing
  *
  * `owes`: the page keeps text of theirs that no host took yet, though no field may show it any more: the page alone has
- * it, and sends it again. For CALL_MAX_MS after it was last sent; one its host refused for good too, as long.
+ * it, and sends it again. For CALL_MAX_MS after it was last sent; one its host refused for good too, as long. `dropped`:
+ * all of it is text whose field went and that was never seen sent: the person may have thrown it away.
  *
  * Where it can't tell, it says something waits: the person has the notice's Update. Kept free of imports and of
  * anything outside it: it is stringified into the page (inject.ts), before the app's own scripts.
  */
-export function watchUse(): () => { idle: number; waiting?: string; owes: boolean } {
+export function watchUse(): () => { idle: number; waiting?: string; owes: boolean; dropped?: true } {
   /** A call not seen to end counts as running this long at most. */
   const CALL_MAX_MS = 10 * 60_000;
   /** What the person did this soon before the host went out of reach may not have got there either. */
@@ -205,9 +206,11 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
   };
   /**
    * The commands that hold text the person wrote and that no host took yet, and when each was last sent: no field may
-   * show it any more, and the page alone keeps it and sends it again.
+   * show it any more, and the page alone keeps it and sends it again. `beside`, of one that only may hold their text
+   * (mayBeTheirs): the texts not known to be saved then. Once none of them is, it is owed no longer.
    */
-  const owed = new Map<string, number>();
+  const owed = new Map<string, { at: number; beside?: string[] }>();
+  const unsavedNow = () => new Set([...gone.keys(), ...drafts().map((d) => d.now)]);
   const theirs = (body: string) => [...gone.keys(), ...[...fields.keys()].map(textOf)].some((text) => text.trim() && holds(body, text));
   /**
    * Whether a command may hold text of theirs that isn't recognised in it: an app may send it trimmed, cut in parts or
@@ -216,7 +219,8 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
   const mayBeTheirs = (body: string) => owed.size < MAX_COMMANDS && (gone.size > 0 || drafts().length > 0) && /:\s*"[^"]|[[,]\s*"[^"]+"\s*[\],]/.test(body);
   /** Whether the page keeps text of theirs that no host has, in the last CALL_MAX_MS: in a command, or gone with its field. */
   const owes = (now: number) => {
-    for (const [body, at] of owed) if (now - at >= CALL_MAX_MS) owed.delete(body);
+    const left = owed.size ? unsavedNow() : undefined;
+    for (const [body, { at, beside }] of owed) if (now - at >= CALL_MAX_MS || (beside && !beside.some((text) => left!.has(text)))) owed.delete(body);
     return owed.size > 0 || [...gone.values()].some(({ went }) => now - went < CALL_MAX_MS);
   };
   let hearing = false;
@@ -272,9 +276,11 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
           const body = JSON.stringify(c.params) ?? "";
           const arrived = carries(body);
           // Sent again, it is still owed, though no field is left to hold its text: its answer counts all the same.
-          const due = owed.has(body) || (!!arrived && (theirs(body) || mayBeTheirs(body)));
+          const had = owed.get(body);
+          const sure = had ? !had.beside : !!arrived && theirs(body);
+          const due = sure || !!had || (!!arrived && mayBeTheirs(body));
           if (arrived || due) waiting.set(numberOf(c), { arrived, body });
-          if (due) owed.set(body, performance.now());
+          if (due) owed.set(body, { at: performance.now(), ...(!sure && { beside: [...unsavedNow()] }) });
         }
         // The oldest of those nobody answers go (a cursor's, many a second).
         for (const oldest of waiting.keys()) {
@@ -291,7 +297,13 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
           if (c.type === "result") {
             owed.delete(its.body);
             its.arrived?.();
-          } else refused = [...refused.slice(1 - MAX_REFUSED), its.body];
+          } else {
+            refused = [...refused.slice(1 - MAX_REFUSED), its.body];
+            // It only may have held what is still all in its fields, which hold the page themselves.
+            const beside = owed.get(its.body)?.beside;
+            const shown = beside && new Set(drafts().map((d) => d.now));
+            if (beside?.every((text) => shown!.has(text))) owed.delete(its.body);
+          }
         }
       },
     };
@@ -488,6 +500,9 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
   };
   return () => {
     const now = performance.now();
-    return { idle: now - touched, waiting: waiting(now), owes: owes(now) };
+    // First: it finds the fields that went, whose text owes() counts.
+    const why = waiting(now);
+    const held = owes(now);
+    return { idle: now - touched, waiting: why, owes: held, ...(held && !owed.size && { dropped: true as const }) };
   };
 }

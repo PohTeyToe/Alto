@@ -49,7 +49,7 @@ import {
 } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
-import { whenQuiet, type Waits } from "../lib/build-moves";
+import { isUnsaved, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
 import { holds } from "../lib/let-go";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
@@ -399,9 +399,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const [generation, setGeneration] = useState(0);
-  /** The app is to move to another DID, and the frame keeps something its host hasn't taken since then (let-go.ts): said once that has lasted UNSAVED_MS. */
-  const unsaved = useRef<number>(undefined);
-  const [sayUnsaved, setSayUnsaved] = useState<boolean | "closed">(false);
+  /** The app is to move to another DID, and the frame keeps text not known to be saved (let-go.ts): said once that has lasted UNSAVED_MS, until it is saved. */
+  const [sayUnsaved, setSayUnsaved] = useState<Unsaved | "closed">();
   /** Its frame is away while the app moves to another DID (let-go.ts). */
   const [paused, setPaused] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -593,18 +592,24 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const runsApp = app?.id;
   useEffect(() => {
     if (!runsApp) return;
-    return holds({
+    const use = {
+      frames: () => [...(slot.current?.querySelectorAll<HTMLIFrameElement>(":scope > iframe, .app-embeds > .loaded > iframe") ?? [])],
+      working: () => isHeld(id),
+      looked: () => isShowing.current && document.visibilityState === "visible",
+    };
+    // A move asks only every few minutes: from the first time text holds it, the frame is asked here till it is saved.
+    let stop: (() => void) | undefined;
+    const saved = () => {
+      stop?.();
+      stop = undefined;
+      setSayUnsaved(undefined);
+    };
+    const release = holds({
       appId: runsApp,
       running: () => !!frame.current?.isConnected,
-      use: {
-        frames: () => [...(slot.current?.querySelectorAll<HTMLIFrameElement>(":scope > iframe, .app-embeds > .loaded > iframe") ?? [])],
-        working: () => isHeld(id),
-        looked: () => isShowing.current && document.visibilityState === "visible",
-      },
+      use,
       held: (why) => {
-        unsaved.current = why === "unsent" || why === "text" ? (unsaved.current ?? Date.now()) : undefined;
-        const long = unsaved.current !== undefined && Date.now() - unsaved.current >= UNSAVED_MS;
-        setSayUnsaved((was) => (long ? was || true : false));
+        if (isUnsaved(why)) stop ??= whileUnsaved({ ...use, after: UNSAVED_MS, say: (now) => setSayUnsaved((was) => (was === "closed" ? was : now)), end: saved });
       },
       pause: () => {
         restartAt.current = at.current;
@@ -615,6 +620,10 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       },
       resume: () => setPaused(false),
     });
+    return () => {
+      release();
+      saved();
+    };
   }, [id, runsApp]);
 
   // The file's backend may move to a newer build while the page is open: the page follows (matchBackend).
@@ -854,7 +863,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         />
       )}
       <div ref={slot} style={{ display: "contents" }} />
-      {app && !next && sayUnsaved === true && <UnsavedNotice name={app.name} onClose={() => setSayUnsaved("closed")} />}
+      {app && !next && sayUnsaved && sayUnsaved !== "closed" && <UnsavedNotice name={app.name} why={sayUnsaved} onClose={() => setSayUnsaved("closed")} />}
       {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => moveTo(next)} onClose={() => setWaits("closed")} />}
     </div>
   );
@@ -870,10 +879,12 @@ const CloseNotice = ({ onClose }: { onClose: () => void }) => (
 );
 
 /** Something written here hasn't been saved for UNSAVED_MS, and the app's move waits for it (let-go.ts). */
-function UnsavedNotice({ name, onClose }: { name: string; onClose: () => void }) {
+function UnsavedNotice({ name, why, onClose }: { name: string; why: Unsaved; onClose: () => void }) {
   return (
-    <div className={frameNotice} role="status" data-unsaved>
-      <span>Something you wrote in {name} isn't saved yet. Copy it before you close this tab.</span>
+    <div className={frameNotice} role="status" data-unsaved={why}>
+      <span>
+        Something you wrote in {name} isn't saved yet. {why === "text" ? "Copy it before you close this tab." : "Keep this tab open."}
+      </span>
       <CloseNotice onClose={onClose} />
     </div>
   );
@@ -887,7 +898,7 @@ function UpdateNotice({ name, waits, onUpdate, onClose }: { name: string; waits:
   return (
     <div className={frameNotice} role="status" data-update-waits={waits}>
       <span>
-        {name} has an update.{waits === "text" || waits === "unsent" ? " What you wrote here may not be saved yet." : ""}
+        {name} has an update.{isUnsaved(waits) ? " What you wrote here may not be saved yet." : ""}
       </span>
       <button type="button" className={ghostButton} onClick={onUpdate}>
         Update
