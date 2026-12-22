@@ -33,9 +33,8 @@ export const RESERVED_METHODS = [
  * runtime started it again on its own under a supervisor that attached the one before. That happens with no word to
  * the supervisor: on Cloudflare a facet left idle about 15 s while its supervisor stayed up started again on the next
  * call without the supervisor's startup callback (facet-repro, Dec 13), so no attach was on its way. The supervisor
- * attaches this one and makes the call once more (app-runner.ts #withFacet). A WebSocket event or an alarm reaches the
- * facet without its supervisor, so the facet asks to be attached itself before the app's handler runs
- * (FACET_ATTACHER). It is an answer, not a throw: a throw is
+ * attaches this one and makes the call once more (app-runner.ts #withFacet). A WebSocket event reaches the facet
+ * without its supervisor, so the facet asks it itself before the app's handler runs (FACET_ATTACHER). It is an answer, not a throw: a throw is
  * the app's exception in its Tail, and nothing of the app's ran. A fetch() answers 503 with FACET_UNATTACHED_HEADER;
  * every other call answers { [FACET_UNATTACHED]: true }. An app that answers the same itself is only called again once.
  */
@@ -43,7 +42,7 @@ const FACET_UNATTACHED = "alto: this LiveWorker's facet started again with nothi
 const FACET_UNATTACHED_HEADER = "x-alto-unattached";
 /**
  * The key, in an attach-first facet's Worker Loader env, of its link to its supervisor's attach (worker.ts FacetAttach):
- * attach() makes the supervisor check the facet and attach it if nothing is (app-runner.ts platformAttach). Not a
+ * attach() makes the supervisor attach it if nothing is, or answer false: its app may not run (app-runner.ts platformAttach). Not a
  * secret's name (those are upper case), and kept out of the env the app's class gets.
  */
 export const FACET_ATTACHER = "altoAttach";
@@ -71,7 +70,7 @@ export const noMethod = (answer: unknown): string | undefined => {
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, WS_LISTEN, WS_STATE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./alto-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, DATE_NOW, SLICE, STARTS_WITH, WS_CLOSE, WS_LISTEN, WS_STATE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./alto-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -346,6 +345,9 @@ const READS = { __proto__: null, get: true, list: true, delete: true, deleteAll:
 // schedules rewinds its supervisor's storage too, who may open the file among it, at that object's next restart (on
 // Cloudflare, Dec 13).
 const NO_REWIND = { __proto__: null, onNextSessionRestoreBookmark: null };
+// Nor an alarm: it would run app code with no word to the supervisor. Cloudflare refuses one in a facet today ("Facets
+// currently cannot set alarms"); this holds on every host, whatever the runtime comes to allow. The app has schedules.
+const NO_ALARM = { __proto__: null, setAlarm: () => { throw new ERROR("A LiveWorker sets no alarm: use env.alto.schedule(when, data)."); } };
 /** Whether an exec's query is one SELECT and nothing after it (a ; only at its end), which writes nothing. */
 const SELECT_ONLY = /^\s*SELECT\b[^;]*;?\s*$/i;
 const oneSelect = (query) => typeof query === "string" && matches(SELECT_ONLY, query);
@@ -446,6 +448,7 @@ function sealCtx(ctx, acceptWebSocket) {
     {
       __proto__: null,
       ...NO_REWIND,
+      ...NO_ALARM,
       sql: { get: () => sealedSql },
       kv: { get: () => sealedKv },
       // A transaction is one unit: whatever it wrote (txn.put, sql.exec, …) is checked as it ends, and rolled back with it.
@@ -685,8 +688,8 @@ function makeAlto(state) {
   };
   // In a backend's constructor: every env.alto call that answers with a promise (schedule, cancelSchedule, notify,
   // removeNotification, members, webhookUrl, signUrl, sealKey, profiles, people) waits there until the platform attaches, which the host does
-  // before its first call into the backend (app-runner.ts #withFacet; the facet asks for it before a WebSocket event or
-  // an alarm, #whenAttached), and then goes on as anywhere. The rest (identity,
+  // before its first call into the backend (app-runner.ts #withFacet; the facet asks for it before a WebSocket event,
+  // #whenAttached), and then goes on as anywhere. The rest (identity,
   // instance, caller, blobs, connections, github, host) throw until then. So a constructor may start such a call, as
   // Harvest arms its schedule, but must not hold the object for it: awaited inside ctx.blockConcurrencyWhile, it never
   // answers, since the attach is itself a call into the object and waits for the block to end.
@@ -741,7 +744,7 @@ function makeAlto(state) {
       const now = current();
       // Code run for a caller answers as that caller. One with no user the platform vouches for (the open web, a signed
       // URL, a WebSocket event with no person behind it, a webhook delivery, an access change) is nobody, never the
-      // owner. Only code no caller started (the constructor, an alarm) runs as the owner.
+      // owner. Only code no caller started (the constructor, its timers) runs as the owner.
       if (now) return Object.freeze({ app: info.app, user: now.user, roles: Object.freeze([...(now.roles ?? [])]) });
       return Object.freeze({ app: info.app, user: info.owner, roles: Object.freeze(["owner"]) });
     },
@@ -1061,6 +1064,8 @@ function realOf(ctx) {
 const CALLER_TAG = "appos.caller:";
 /** How often the supervisor hears that WebSocket messages keep changing the file (#wrote). */
 const TELL_CHANGED_MS = 30_000;
+/** How long an attached facet runs its WebSockets' events before it asks its supervisor again whether it may (#whenAttached). */
+const ASK_MS = 60_000;
 
 /**
  * The class the runtime makes a backend's object of. That object is the platform's: app code never holds it, so the
@@ -1126,7 +1131,7 @@ function wrap(Base, name) {
       if (STORAGE_BYTES !== null) sealed = sealCtx(ctx, accept);
       else {
         // A host without a quota (app-stub, a host-kit host that sets none) still seals storage, for its rewind alone.
-        const storage = seal(read(REAL.storage, ctx, "storage"), NO_REWIND, forward);
+        const storage = seal(read(REAL.storage, ctx, "storage"), { ...NO_REWIND, ...NO_ALARM }, forward);
         sealed = seal(ctx, { __proto__: null, storage: { get: () => storage }, acceptWebSocket: accept }, forward);
       }
       // The link to the supervisor's attach (ATTACHER) is the platform's: the app's class gets the env without it.
@@ -1147,27 +1152,29 @@ function wrap(Base, name) {
       return ATTACH_FIRST && !this.#state.platform;
     }
     /**
-     * Runs go, the app's handler for an event that reaches the facet without its supervisor (a hibernated WebSocket's,
-     * an alarm), once the facet is attached: one the runtime started again on its own has nothing attached, so it asks
-     * its supervisor (ATTACHER) first, and env.alto works in the handler as in any other. Events that come meanwhile
-     * wait for the same ask, in order. If the ask fails (a supervisor on a build without it, during a deploy or after a
-     * revert) or the host gives no link, the handler runs as it is: env.alto's promise calls wait for the next attach.
+     * Runs go, the app's handler for an event that reaches the facet without its supervisor (a hibernated WebSocket's),
+     * once the supervisor (ATTACHER) said it may: asked when nothing is attached, as in a facet the runtime started
+     * again on its own (it attaches it, so env.alto works in the handler as in any other), and ASK_MS after the last
+     * ask. Told no (the file is in Trash, its build's key revoked), go never runs. Events that come meanwhile wait for
+     * the same ask, in order. If the ask fails (a supervisor on a build without it, during a deploy or after a revert)
+     * or the host gives no link, the handler runs as it is: env.alto's promise calls wait for the next attach.
      */
     #whenAttached(go) {
       const state = this.#state;
       if (!state.attaching) {
-        if (!this.#unattached() || !state.attacher) return go();
+        if (!state.attacher || (!this.#unattached() && DATE_NOW() - state.asked < ASK_MS)) return go();
         state.attaching = this.#askAttach();
       }
       return this.#after(state.attaching, go);
     }
     async #after(attaching, go) {
-      await attaching;
-      return go();
+      return (await attaching) === false ? undefined : go();
     }
     async #askAttach() {
       try {
-        await this.#state.attacher.attach();
+        const may = await this.#state.attacher.attach();
+        if (may !== false) this.#state.asked = DATE_NOW();
+        return may;
       } catch {
       } finally {
         this.#state.attaching = null;
@@ -1303,13 +1310,10 @@ function wrap(Base, name) {
           : { user: undefined, roles: [], socket: true };
       return this.#whenAttached(() => run(store, () => apply(fn, app, args)));
     }
-    alarm(info) {
-      const app = this.#app;
-      return typeof app.alarm === "function" ? this.#whenAttached(() => app.alarm(info)) : undefined;
-    }
     __altoAttach(platform, info) {
       this.#state.platform = platform;
       this.#state.info = info;
+      this.#state.asked = DATE_NOW();
       this.#state.attached?.();
       return true;
     }
@@ -1467,6 +1471,7 @@ export const REJECT = Promise.reject;
 export const ERROR = Error;
 export const IS_ARRAY = Array.isArray;
 export const JSON_PARSE = JSON.parse;
+export const DATE_NOW = Date.now;
 export const JSON_STRINGIFY = JSON.stringify;
 export const STARTS_WITH = String.prototype.startsWith;
 export const SLICE = String.prototype.slice;

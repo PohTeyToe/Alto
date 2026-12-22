@@ -110,6 +110,8 @@ async function bodyBytes(request: Request): Promise<BodyInit | null | undefined>
 
 /** A LiveWorker reads its feeds on a request at most this often (in memory; the store's poll is the rest). */
 const FEED_MEMO_MS = 60_000;
+/** The shortest wait before a build's keys are asked about again while a stream is open (AppRunner #watchKeys). */
+const KEYS_RETRY_MS = 60_000;
 /** How often a running facet's secrets are compared with the app's newest (AppStore.secretsRev). */
 const SECRETS_RECHECK_MS = 60_000;
 /** The longest wait between two tries at secrets that didn't open, while their revision stays the same (the wait doubles
@@ -148,6 +150,13 @@ class BuildRefused extends Error {
   constructor(refusal: KeysRefusal) {
     super(refusal.message);
     this.refusal = refusal;
+  }
+}
+
+/** The file may not run (AppRunner #mayRun): it is in Trash, purged, never made, or a fork still being copied. */
+class FileGone extends Error {
+  constructor() {
+    super("This file was deleted.");
   }
 }
 
@@ -388,6 +397,7 @@ export class AppRunner extends DurableObject<Env> {
     const call: KeptCall = { ...asked, app: await storageDid(this.ctx.exports, asked.app) };
     const res = await this.#handle(request, call).catch((e) => {
       if (e instanceof BuildRefused) return fail(e.refusal.error, e.refusal.message, e.refusal.status);
+      if (e instanceof FileGone) return fail("no-actor", e.message, 404);
       // A deploy reset this object, Cloudflare dropped its connection, or its facet was replaced for a new build,
       // mid-request: the edge tries a read again (workers/cloud/runner-reset.ts). Not an error of the code's.
       if (isRestart(e)) {
@@ -1411,12 +1421,44 @@ export class AppRunner extends DurableObject<Env> {
     throw new BuildRefused(held);
   }
 
+  /** The file and its build when app code may run for it: it is here, not in Trash, and not a fork still being copied. */
+  #mayRun(): { meta: Meta; running: Deployed } {
+    const meta = this.#meta();
+    const running = this.#running();
+    if (!meta || meta.deleted !== undefined || meta.forking || !running) throw new FileGone();
+    return { meta, running };
+  }
+
+  /** While streams the facet answered are open, no call may come: the build's keys are asked about again as their answer runs out. */
+  #keysTimer?: ReturnType<typeof setTimeout>;
+  #watchKeys() {
+    if (this.#keysTimer !== undefined || !this.#open.size || !this.#keysHeld) return;
+    this.#keysTimer = setTimeout(() => {
+      this.#keysTimer = undefined;
+      const running = this.#running();
+      if (!running || !this.#open.size) return;
+      this.#keysHold(running).then(
+        () => this.#watchKeys(),
+        (e) => {
+          // Refused, the facet and its streams ended (#keysHold). Couldn't ask: again in a minute.
+          if (e instanceof BuildRefused || !this.#open.size) return;
+          this.#keysHeld = { hash: running.bundleHash, until: Date.now() + KEYS_RETRY_MS };
+          this.#watchKeys();
+        },
+      );
+    }, Math.max(KEYS_RETRY_MS, this.#keysHeld.until - Date.now()));
+  }
+
+  /**
+   * The one way to the app's code: every call into it goes through here (#withFacet), so nothing starts or reaches the
+   * facet of a file that may not run (#mayRun) or a build its publisher no longer signs (#keysHold). What reaches a
+   * running facet without its supervisor asks here first, once a minute (runtime.ts #whenAttached, platformAttach).
+   */
   async #facet(): Promise<FacetStub> {
     // A fork is reading this file's database (#asCopier): the app starts again once it is done.
     while (this.#copying) await this.#copying.catch(() => {});
-    const running = this.#running()!;
-    await this.#keysHold(running);
-    const meta = this.#meta()!;
+    await this.#keysHold(this.#mayRun().running);
+    const { meta, running } = this.#mayRun();
     const config = (code: string) => ({
       compatibilityDate: COMPATIBILITY_DATE,
       compatibilityFlags: [...COMPATIBILITY_FLAGS],
@@ -1464,6 +1506,8 @@ export class AppRunner extends DurableObject<Env> {
         }
       }
     }
+    // Again after the waits above: the file may have gone to Trash meanwhile.
+    this.#mayRun();
     this.#facetBuild = build;
     const facet = this.ctx.facets.get("app", async () => {
       // The runtime starts the facet: on its own too, under a supervisor that attached the one before. This one has
@@ -1550,14 +1594,20 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The facet's own ask (worker.ts FacetAttach): a WebSocket event or an alarm reached it with nothing attached, as one
-   * the runtime started again on its own is. A call that finds it so attaches it (#withFacet); one that finds it
-   * attached does nothing more.
+   * The facet's own ask (worker.ts FacetAttach): a WebSocket event reached it with nothing attached, as one the runtime
+   * started again on its own is, or a minute after it last asked. It is attached if it wasn't. False: the app may not
+   * run (#facet), its facet is ended, and the event doesn't reach it.
    */
-  async platformAttach(): Promise<void> {
+  async platformAttach(): Promise<boolean> {
     this.#budget.charge();
-    if (!this.#meta() || !this.#running()) return;
-    await this.#withFacet((facet) => facet.__altoSize());
+    try {
+      await this.#withFacet((facet) => facet.__altoSize());
+      return true;
+    } catch (e) {
+      if (!(e instanceof FileGone || e instanceof BuildRefused)) throw e;
+      this.#endFacet(e.message);
+      return false;
+    }
   }
 
   /**
@@ -1616,9 +1666,9 @@ export class AppRunner extends DurableObject<Env> {
       let running: Deployed;
       let facet: FacetStub;
       do {
-        running = this.#running()!;
+        running = this.#mayRun().running;
         facet = await this.#facet();
-      } while (this.#running()!.bundleHash !== running.bundleHash);
+      } while (this.#mayRun().running.bundleHash !== running.bundleHash);
       const which = this.#budget.facet;
       this.#busy++;
       try {
@@ -2149,6 +2199,7 @@ export class AppRunner extends DurableObject<Env> {
     });
     for (const [, set] of sets) set.add(made.cut);
     this.#open.add(made.cut);
+    this.#watchKeys();
     return made.res;
   }
 
@@ -2923,6 +2974,7 @@ export class AppRunner extends DurableObject<Env> {
         facet.fetch(new Request("https://actor.invalid/_webhook", { method: "POST", headers, body })),
       );
     } catch (e) {
+      if (e instanceof FileGone) return none();
       // A deploy's reset or a dropped connection: the sender retries a 503 (workers/cloud/runner-reset.ts).
       const cut = isRestart(e);
       log(cut ? "webhook-cut" : "webhook-error", { app: meta.app, message: e instanceof Error ? e.message.slice(0, cut ? 200 : undefined) : String(e) });
