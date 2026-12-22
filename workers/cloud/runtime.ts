@@ -1472,19 +1472,38 @@ const open = Object.create(null);
 let opened = 0;
 /** The sockets the app accepted that are still open: a frozen [socket, run in its accept's context] each, a copy. */
 export function acceptedSockets() {
-  sweep();
+  sweep(false);
   const out = [];
   const keys = KEYS(open);
   for (let i = 0; i < keys.length; i++) {
     const record = open[keys[i]];
-    DEFINE(out, i, { __proto__: null, value: freeze([record.ws, record.run]), enumerable: true });
+    if (stateOf(record.ws) === null) continue;
+    DEFINE(out, out.length, { __proto__: null, value: freeze([record.ws, record.run]), enumerable: true });
   }
   return out;
 }
-/** Drops the closed sockets, as each one's own state says: never on a close event, which the app can dispatch itself. */
-function sweep() {
+/**
+ * A socket's own state, or null for one that isn't this object's: a file has this isolate to itself (app-runner.ts), and
+ * keeps it when its object is made again (Trash and back, a restart, a reset), but the runtime lets no object touch what
+ * the one before it held, and says so by throwing.
+ */
+function stateOf(ws) {
+  try {
+    return APPLY(READY_STATE, ws, []);
+  } catch {
+    return null;
+  }
+}
+/**
+ * Drops the closed sockets, as each one's own state says: never on a close event, which the app can dispatch itself.
+ * ended: those of an object before this one too, which ended with it. Only accept knows that it runs in the file's object.
+ */
+function sweep(ended) {
   const keys = KEYS(open);
-  for (let i = 0; i < keys.length; i++) if (APPLY(READY_STATE, open[keys[i]].ws, []) === 3) delete open[keys[i]];
+  for (let i = 0; i < keys.length; i++) {
+    const state = stateOf(open[keys[i]].ws);
+    if (state === 3 || (ended && state === null)) delete open[keys[i]];
+  }
 }
 const method = (name, value) => DEFINE(WebSocket.prototype, name, { __proto__: null, value, writable: true, configurable: true });
 method("accept", function accept(...args) {
@@ -1492,7 +1511,7 @@ method("accept", function accept(...args) {
   const run = APPLY(SNAPSHOT, AsyncLocalStorage, []);
   APPLY(WM_SET, contexts, [this, run]);
   // Each accept clears out the closed ones, so they don't pile up between revocations.
-  sweep();
+  sweep(true);
   const id = "s" + opened++;
   // The platform's own record, never handed out: acceptedSockets gives the app a frozen copy of it.
   open[id] = { __proto__: null, ws: this, run };
