@@ -38,9 +38,11 @@ function publisherOf(did: NonNullable<ReturnType<typeof parseDid>>, mintHost: st
   if (mint) return ALTO_STORES.has(mint.store) && isPlatformHost(did.host!) ? { who: mint.store, proven: true } : { who: `${mint.store} on Mint, not reviewed by Alto`, proven: false };
   const path = did.path ?? [];
   if (isPlatformHost(did.host!)) {
-    const own = path.length === 2 && path[0] === "apps" && !did.host!.endsWith(".alto.town");
+    const own = path.length === 2 && (path[0] === "apps" || path[0] === "shell") && !did.host!.endsWith(".alto.town");
     return own ? { who: did.host!, proven: true } : { who: `${[did.host, ...path].join("/")}, not reviewed by Alto`, proven: false };
   }
+  // Alto's maker, whose domain gives no paths to anyone else: the Board is there.
+  if (did.host === "assistant-ui.com") return { who: did.host, proven: true };
   return { who: [did.host, ...path].join("/"), proven: path.length === 0 };
 }
 

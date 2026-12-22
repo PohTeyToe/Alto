@@ -9,8 +9,8 @@ export function shownName(name: string, did?: string): string {
 }
 
 const NOT_ALTO = " (not by Alto)";
-/** Alto's own apps, by their DIDs: on its own hosts, and its Mint store's. */
-const ALTO_APP = /^did:web:(alto-os\.com:apps:|appos\.assistant-ui\.workers\.dev:(apps:|mint:assistant-ui:))[a-z0-9-]+$/;
+/** Alto's own apps, by their DIDs, old and new: on its own hosts, its maker's (the Board), and its Mint store's. */
+const ALTO_APP = /^did:web:(alto-os\.com:apps:|appos\.assistant-ui\.workers\.dev:(apps:|shell:|mint:assistant-ui:)|assistant-ui\.com:apps:)[a-z0-9-]+$/;
 /** Letters an eye takes for one of Alto's: capital I, 1 and | for l, 0 for o, and the Cyrillic and Greek ones drawn the same. */
 const ALIKE: Record<string, string> = { "1": "l", "|": "l", "ı": "l", "і": "l", "ӏ": "l", "ι": "l", "0": "o", "о": "o", "ο": "o", "а": "a", "α": "a", "т": "t", "τ": "t" };
 
