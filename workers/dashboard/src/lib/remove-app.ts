@@ -4,8 +4,8 @@
 //
 // Remove answers at the tap and erases after (removeApps), so that work outlives the page that asked: which
 // apps are being removed, and a failure not shown yet, live here, below any page, and Home reads them as it mounts
-// (useRemovals). They are kept for this browser (localStorage) too: an erase cut short, by a reload or by its tab
-// closing, still hides the app the next time Alto opens, and goes on (resumeRemovals), so none is left half erased.
+// (useRemovals). They are kept for the tab too: a reload mid-erase still hides the app, and goes on erasing it
+// (resumeRemovals).
 import { useSyncExternalStore } from "react";
 import { appWithBundleId } from "./apps";
 import { fileRemoveFailed, fileShellTiming } from "./error-filing";
@@ -31,7 +31,8 @@ const listeners = new Set<() => void>();
 function readKept(): [string, string[] | undefined][] {
   try {
     return Object.keys(localStorage)
-      .filter((k) => k.startsWith(KEPT))
+      // Only in the tab that asked: in any other, the app may have been installed again since, over the same record.
+      .filter((k) => k.startsWith(KEPT) && sessionStorage.getItem(k) !== null)
       .map((k) => {
         const local = JSON.parse(localStorage.getItem(k)!) as unknown;
         return [k.slice(KEPT.length), Array.isArray(local) ? (local as string[]) : undefined];
@@ -44,6 +45,7 @@ function readKept(): [string, string[] | undefined][] {
 function keep(id: string, local: string[] | undefined) {
   try {
     localStorage.setItem(KEPT + id, JSON.stringify(local ?? null));
+    sessionStorage.setItem(KEPT + id, "");
   } catch {
     // Storage blocked or full: a reload mid-erase shows the app again, as it is.
   }
@@ -52,6 +54,7 @@ function keep(id: string, local: string[] | undefined) {
 function forget(id: string) {
   try {
     localStorage.removeItem(KEPT + id);
+    sessionStorage.removeItem(KEPT + id);
   } catch {
     // Storage blocked: nothing was kept.
   }
@@ -135,7 +138,7 @@ export async function untilRemoved(bundleId: string): Promise<void> {
   if (app) await removalOf(app.id);
 }
 
-/** At start: removals a reload or a closed tab cut short go on, by the files their confirm counted. */
+/** At start: removals a reload cut short go on, by the files their confirm counted. */
 export function resumeRemovals(): void {
   const cut = [...pending].map(([id, local]) => ({ id, local }));
   if (!cut.length) return;
