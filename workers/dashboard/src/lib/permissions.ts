@@ -21,7 +21,7 @@ import { authorLine, type PublisherOf } from "./publisher";
 import { shownName } from "./shown-name";
 import { META, committed, done, req, store } from "./db";
 import { allLimits, clearLimit, LIMITS, onBudgetChanged, setLimit } from "./ai-budget";
-import { accountView, enqueue, flush, onOutboxChanged } from "./grant-outbox";
+import { accountView, enqueue, flush, onOutboxChanged, settled, type AccountCap } from "./grant-outbox";
 import { DEFAULT_LIMIT } from "./ai-spend";
 import { loadAccount } from "./cloud";
 import { signedIn } from "./account-resource";
@@ -390,7 +390,8 @@ export function askAgain(app: Asker, cap: Capability): Promise<{ allowed: boolea
  * (setGrant: Settings, App info), so an app can't ask over and over. `again` asks even after a yes (the app now
  * declares more than the person saw). It answers no without asking when the manifest doesn't declare `cap`, for
  * notifications without account pushes, signed in with the account unreadable, after a kept Don't allow, and after a
- * question closed in this page (NoReason).
+ * question closed in this page (NoReason). Signed in, a yes the account keeps resolves once the account has it
+ * (grant-outbox.ts settled), so a call made on it isn't refused for arriving first.
  */
 export function requestPermission(app: Asker, cap: Capability, again = false): Promise<boolean> {
   return askPermission(app, cap, again).then((r) => r.allowed);
@@ -414,13 +415,18 @@ export function askPermission(app: Asker, cap: Capability, again = false): Promi
     const scopes = isProvider(cap) ? app.connections?.[cap]?.scopes ?? [] : undefined;
     const covered = async () => !scopes || !isProvider(cap) || coversScopes(await allowedScopes(did, cap), scopes);
     if (grant === "denied") return { allowed: false, why: "denied" };
-    if (grant === "granted" && !again && (await covered())) return { allowed: true };
+    // A yes is answered once the account has it: the account checks the call that comes next.
+    const allowed = async () => {
+      if (inAccount(cap)) await settled(did, cap as AccountCap);
+      return { allowed: true };
+    };
+    if (grant === "granted" && !again && (await covered())) return allowed();
     if (dismissed.has(k)) return { allowed: false, why: "dismissed" };
     const [answer, limit] = await prompts.ask({ appName: shownName(app.name), icon: app.icon, appKey: app.key, publisher: authorLine(app), cap, ...(scopes ? { scopes } : {}) });
     // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), with the grant.
     if (answer) await setGrant(did, cap, answer, scopes, limit);
     else dismissed.add(k);
-    return answer === "granted" ? { allowed: true } : { allowed: false, why: answer === "denied" ? "denied" : "closed" };
+    return answer === "granted" ? allowed() : { allowed: false, why: answer === "denied" ? "denied" : "closed" };
   })().finally(() => pending.delete(k));
   pending.set(k, p);
   return p;

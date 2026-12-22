@@ -20,14 +20,15 @@ type Policy = AppPolicy | ConnectionPolicy | PushPolicy;
  * `at`: when the person made the change, on this device's clock. It goes with this device's clock as it is sent, and
  * the cloud compares times only on its own clock: the change's age on this one, taken from the cloud's now
  * (workers/cloud/shell-entry.ts decidedAt). So a clock that runs ahead or behind doesn't change which decision wins.
+ * `error`: why the last try failed; `refused`: the account answered it with a no, rather than being out of reach.
  */
-export type Op = { id: string; account: string; did: string; cap: AccountCap; at?: number; error?: string } & (
+export type Op = { id: string; account: string; did: string; cap: AccountCap; at?: number; error?: string; refused?: boolean } & (
   | /** The decision, whole: a yes or no with its limit (AI), scopes (a provider's) or name (notifications). */ { kind: "set"; policy: Policy }
   | /** Forget it: the app asks again. */ { kind: "reset" }
   | /** AI's new daily limit, onto whatever the account then holds. */ { kind: "limit"; limit: SpendLimit }
   | /** A grant made signed out on this device: taken only where the account has none for the app. */ { kind: "upload"; policy: Policy }
 );
-type NewOp = Op extends infer O ? (O extends Op ? Omit<O, "id" | "account" | "error" | "at"> & { at?: number } : never) : never;
+type NewOp = Op extends infer O ? (O extends Op ? Omit<O, "id" | "account" | "error" | "refused" | "at"> & { at?: number } : never) : never;
 
 const KEY = "grant-outbox";
 
@@ -170,6 +171,34 @@ async function send(op: Op): Promise<Taken> {
   return policy ? put({ ...policy, limit: op.limit }) : undefined;
 }
 
+/** The longest settled() waits: past it the call goes out, and the account's answer says why it can't. */
+const SETTLE_MS = 60_000;
+
+/**
+ * Resolves once the signed-in account has taken this device's waiting changes to the app's `cap`: a call the account
+ * checks goes out after the yes it needs (askPermission), however slow the connection, or once it is back. Also
+ * resolves when the account refused the change, or after SETTLE_MS. The account decides on the call either way.
+ */
+export async function settled(did: string, cap: AccountCap): Promise<void> {
+  const account = await loadAccount();
+  if (account.status !== "signed-in") return;
+  const waits = async () => (await read()).some((o) => o.account === account.user.id && o.did === did && o.cap === cap && !o.refused);
+  if (!(await waits())) return;
+  await new Promise<void>((resolve) => {
+    const end = () => {
+      off();
+      clearTimeout(timeout);
+      resolve();
+    };
+    const check = () => void waits().then((w) => w || end(), end);
+    const off = onOutboxChanged((d, c) => d === did && c === cap && check());
+    const timeout = setTimeout(end, SETTLE_MS);
+    // It may have been taken since the first look; and one waiting for its next try is tried now.
+    check();
+    if (!running) void flush();
+  });
+}
+
 const RETRY_MS = [2_000, 10_000, 30_000, 120_000];
 let tries = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -204,11 +233,14 @@ export function flush(): Promise<void> {
         taken = await send(op);
       } catch (e) {
         const error = e instanceof Error ? e.message : typeof (e as { message?: unknown })?.message === "string" ? (e as { message: string }).message : String(e);
-        await update((ops) => ops.map((o) => (o.id === op.id ? { ...o, error } : o)));
+        // A refusal has the account's code; a failed fetch has none, and "unavailable" is a cloud that is down.
+        const code = (e as { code?: unknown })?.code;
+        const refused = typeof code === "string" && code !== "unavailable";
+        await update((ops) => ops.map((o) => (o.id === op.id ? { ...o, error, refused } : o)));
         changed(op.did, op.cap);
         held.add(`${op.did} ${op.cap}`);
         failed = true;
-        if ((e as { code?: unknown }).code === "other-user") {
+        if (code === "other-user") {
           void loadAccount(true);
           break;
         }
