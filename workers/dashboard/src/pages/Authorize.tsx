@@ -200,8 +200,8 @@ export function Authorize({ device = false }: { device?: boolean }) {
             <span>As</span>
             <span>
               {req.session ? req.file.agentsOpen
-                  ? `${me}, in any of your files: it can list and open them in this session (read-only unless it asks for more, never beyond your own access), and use the files you open there. Turn off "Agents can open files" on the session's page to keep it to what you open; disconnect it in Agents, in Alto's menu.`
-                  : `${me}, in the files you open in this session, at the role you open each with. Nothing else, and you can disconnect it in Agents, in Alto's menu.` : `${me}, ${req.role}. It can do what you can do in this file, and nothing in your other files.`}
+                  ? `${me}, in any of your files: it can list and open them in this session (read-only unless it asks for more, never beyond your own access), and use the files you open there. Turn off "Agents can open files" on the session's page to keep it to what you open; disconnect it in Alto's Agents.`
+                  : `${me}, in the files you open in this session, at the role you open each with. Nothing else, and you can disconnect it in Alto's Agents.` : `${me}, ${req.role}. It can do what you can do in this file, and nothing in your other files.`}
             </span>
           </li>
           <li>

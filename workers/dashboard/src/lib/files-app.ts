@@ -21,7 +21,7 @@ import { updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 import { firstPartyDids } from "../../app-moves";
 
-/** The Files app's DIDs (old and moved): the app Home's dock keeps. */
+/** The Files app's DIDs (old and moved). */
 export const FILES_APP_DIDS = new Set([
   "did:web:appos.assistant-ui.workers.dev:apps:files",
   "did:web:alto-os.com:apps:files",
@@ -36,7 +36,7 @@ export const BROWSE_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:brows
  */
 export const BROWSE_ASKS_AGAIN = 10;
 
-/** Whether the app with this DID is the Files app, which Home's dock keeps and the store's list leaves out. */
+/** Whether the app with this DID is the Files app, an app as any other but for what it may list. */
 export function isFilesApp(did: string | undefined): boolean {
   return did !== undefined && FILES_APP_DIDS.has(did);
 }

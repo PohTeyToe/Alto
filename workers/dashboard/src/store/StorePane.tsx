@@ -7,14 +7,16 @@ import { AppList, AppsSkeleton, type AppsItem } from "../components/HomeSheets";
 import { Panels, usePanels } from "../components/Panels";
 import { toggleChat } from "../components/Sidebar";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
-import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { copyOf } from "../../app-moves";
+import { getHomeLayout, listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
 import { loadCatalog, storeTools, type CatalogApp } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
 import { getSalt } from "../lib/origins";
+import { standInKeys } from "../lib/public-apps";
 import { openSettings } from "../lib/sandbox";
 import type { McpTool } from "../lib/swbn/mcp-listing";
 import { setTabInfo } from "../lib/tabs";
-import { BUILTIN_APPS } from "../lib/tab-ids";
+import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { errorLine, floatBar, activeLook, appPane } from "../components/looks";
 
@@ -32,11 +34,11 @@ const PREVIEWS = import.meta.glob<string>("../../explore/previews/*.jpg", { eage
 const preview = (name: string) => PREVIEWS[`../../explore/previews/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.jpg`];
 
 /** The System shelf's order: Alto's own first, then the store's other system apps as the catalog has them. */
-const SYSTEM_FIRST = ["Files", "Browse", "Settings", "Assistant", "Agents"];
+const SYSTEM_FIRST = ["App Store", "Files", "Browse", "Settings", "Assistant", "Agents"];
 const systemRank = (name: string) => (SYSTEM_FIRST.indexOf(name) + 1 || SYSTEM_FIRST.length + 1);
 
-/** A card on a shelf: a store app, or a part of Alto itself (Settings, the assistant, Agents), which is always here and only opens. */
-type StoreApp = AppsItem & { shelf: string; publisher: string; about: string; needs?: string; /** The store's entry: none for a part of Alto. */ app?: CatalogApp };
+/** A card on a shelf: a store app, or a part of Alto itself (Settings, the assistant, Agents), which is always here and only opens. The App Store lists itself too: Add puts its icon back on Home. `toHome`: an app here that is off Home, put back on it. */
+type StoreApp = AppsItem & { shelf: string; publisher: string; about: string; needs?: string; /** The store's entry: none for a part of Alto. */ app?: CatalogApp; toHome?: () => void };
 
 /** The store's apps under their shelves. A press on one shows its details in the panel beside them. */
 function Shelves({ items, shown, onPick }: { items: StoreApp[]; shown?: string; onPick: (id: string) => void }) {
@@ -124,7 +126,10 @@ function Details({ item }: { item: StoreApp }) {
           <h2>{item.name}</h2>
           <p>By {item.publisher}</p>
         </div>
-        <Button onClick={item.open}>{item.added ? "Open" : "Add"}</Button>
+        <div className="flex flex-wrap justify-end gap-1.5">
+          {item.toHome && <Button className="secondary" onClick={item.toHome}>Add to Home</Button>}
+          <Button disabled={item.onHome} onClick={item.open}>{item.onHome ? "On Home" : item.added ? "Open" : "Add"}</Button>
+        </div>
       </header>
       <p>{item.about}</p>
       {picture && <img src={picture} alt="" width={800} height={500} />}
@@ -144,7 +149,7 @@ function Details({ item }: { item: StoreApp }) {
           </div>
         )}
         <div>
-          <dt>In your apps</dt>
+          <dt>{item.key === STORE_ID ? "On Home" : "In your apps"}</dt>
           <dd>{item.added ? "Yes" : "Not yet"}</dd>
         </div>
       </dl>
@@ -164,6 +169,8 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
   const [catalog, setCatalog] = useState<CatalogApp[] | Error>();
   const [reread, setReread] = useState(0);
   const [apps, setApps] = useState<AppSummary[]>([]);
+  /** The icons that are off Home (lib/apps.ts SavedHome). */
+  const [offHome, setOffHome] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   /** What the list is narrowed to, and whether its field is open in the bar. */
   const [query, setQuery] = useState("");
@@ -200,7 +207,10 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
 
   useEffect(() => {
     let stale = false;
-    const refresh = () => void listApps().then((list) => !stale && setApps(list), () => {});
+    const refresh = () => {
+      void listApps().then((list) => !stale && setApps(list), () => {});
+      void getHomeLayout().then((home) => !stale && setOffHome(home.hidden ?? []), () => {});
+    };
     refresh();
     const off = onAppsChanged(refresh);
     return () => {
@@ -209,7 +219,15 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
     };
   }, []);
 
+  const putOnHome = (keys: string[]) => void setHomeHidden(keys, false).catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  /** Every key an app here may be off Home by, when it is. The Files app is never on it: the library has it. */
+  const hiddenBy = (c: CatalogApp) => {
+    const copy = copyOf(apps, c.id);
+    const keys = copy ? [copy.id, ...standInKeys(c.id)] : [];
+    return !keys.includes("files") && keys.some((k) => offHome.includes(k)) ? keys : undefined;
+  };
   const toItem = ({ app: c, added, description, open }: StoreItem): StoreApp => ({
+    toHome: hiddenBy(c) && (() => putOnHome(hiddenBy(c)!)),
     app: c,
     shelf: shelfOf(c.category),
     publisher: c.publisher,
@@ -226,13 +244,15 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
   });
   // Alto's own, on the System shelf beside the store's: always here, so each only opens. Agents is the cloud's: only signed in.
   const own = (key: string, name: string, icon: string, about: string, open: () => void, needs?: string): StoreApp => ({ shelf: "system", publisher: "Alto", key, appKey: key, name, icon, description: about, about, needs, added: true, open });
+  const onHome = !offHome.includes(STORE_ID);
   const builtin = [
+    { ...own(STORE_ID, BUILTIN_APPS.store.name, BUILTIN_APPS.store.icon, "Apps to add to Alto. Right-click Home, or touch and hold it, to open it.", () => putOnHome([STORE_ID])), description: "Apps to add to Alto.", added: onHome, onHome },
     own("settings", "Settings", "/icons/settings.svg", "AI and voice, app permissions, your account and how Alto looks.", () => openSettings()),
     own("assistant", "Assistant", "/icons/icon.svg", "Chat with Alto, in a panel beside what you have open.", toggleChat),
     ...(signedIn ? [own("agents", "Agents", "/icons/agents.svg", "Your coding agents' sessions in the cloud.", () => navigate("/agents"), "sign-in")] : []),
   ];
   const list = (needle: string) => {
-    const { items, empty } = storeList(Array.isArray(catalog) ? catalog : [], apps, needle, true);
+    const { items, empty } = storeList(Array.isArray(catalog) ? catalog : [], apps, needle);
     return { items: [...items.map(toItem), ...builtin.filter((a) => a.name.toLowerCase().includes(needle.trim().toLowerCase()))], empty };
   };
   const listed = list(query);

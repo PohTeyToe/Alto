@@ -1,5 +1,7 @@
 // The App Store's entries everyone gets, not only its members (who alone may read public/apps/catalog.json): each word
-// for word as the catalog lists it, which scripts/app-icons.ts checkCatalog holds them to at build.
+// for word as the catalog lists it, which scripts/app-icons.ts checkCatalog holds them to at build. And the apps Home
+// has an icon for before the person has them (SLOTS, STARTERS), each of which can be removed as any app can.
+import { firstPartyDids } from "../../app-moves.ts";
 
 /** Stickies: its folder is public, as every app's this dashboard is the DID host of. */
 export const STICKIES_ENTRY = {
@@ -38,7 +40,7 @@ export const CANVAS_ENTRY = {
   bundle: "canvas/canvas.wbn",
 };
 
-/** Browse: its folder is public, as Stickies' is. Home's dock starts with it, for everyone (pages/Dashboard.tsx DOCKED). */
+/** Browse: its folder is public, as Stickies' is. Home's dock starts with it, for everyone (SLOTS). */
 export const BROWSE_ENTRY = {
   id: "did:web:appos.assistant-ui.workers.dev:apps:browse",
   name: "Browse",
@@ -57,3 +59,27 @@ export const BROWSE_ENTRY = {
 export const STARTERS = [STICKIES_ENTRY, CANVAS_ENTRY];
 /** Every entry here that Home shows whoever is signed in: each is held to the catalog's at build (scripts/app-icons.ts checkCatalog). */
 export const FOR_EVERYONE = [...STARTERS, BROWSE_ENTRY];
+
+/**
+ * The store's apps Home has an icon for before they are here, by that icon's key, which stays the app's once it is here:
+ * so its place, and its removal, are kept whether it is installed, updated or moved to another DID. Browse and Alto
+ * examples start in the dock, Files in the library alone (pages/Dashboard.tsx DOCKED, TUCKED).
+ */
+export const SLOTS: Record<string, string> = {
+  browse: BROWSE_ENTRY.id,
+  examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples",
+  files: "did:web:appos.assistant-ui.workers.dev:apps:files",
+};
+/** What the key of the icon of an app a signed-out Home starts with (STARTERS) begins with, before the app's DID. */
+export const STARTER = "starter:";
+/** That key for the app `did`: by the oldest DID it had, so where it was put, and that it was taken off, outlast its move. */
+export const starterKey = (did: string) => STARTER + firstPartyDids(did).at(-1);
+
+/** The keys of the icons that stand for the app `did` while it isn't here: none for most. Removing the app takes them off Home too (apps.ts removeApp), and adding it from the App Store puts them back. */
+export function standInKeys(did: string): string[] {
+  const dids = firstPartyDids(did);
+  return [...Object.keys(SLOTS).filter((key) => dids.includes(SLOTS[key]!)), ...STARTERS.filter((e) => dids.includes(e.id)).map((e) => starterKey(e.id))];
+}
+
+/** Whether the app `did` only lists the person's files (Files and Browse): removing it touches none, which its removal says. */
+export const listsFiles = (did: string | undefined): boolean => did !== undefined && standInKeys(did).some((key) => key === "files" || key === "browse");

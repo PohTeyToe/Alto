@@ -9,6 +9,7 @@
 // app's first live file (`primary`) owns what the origin held before live files.
 import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
+import { listsFiles } from "./public-apps";
 import { tabMemo } from "./tab-memo";
 
 export interface LiveFile {
@@ -40,6 +41,7 @@ export interface LiveFile {
   hash?: string;
 }
 
+/** The list Home's icons off it are in too (apps.ts HIDDEN_KEY): neither drops the other's. */
 const HIDDEN = "home-hidden";
 const liveFilesMemo = tabMemo("live-files", async () => (await req((await store("readonly", LIVE_FILES)).getAll())) as LiveFile[]);
 
@@ -211,7 +213,7 @@ export async function deleteLiveFile(id: string, erase: Eraser, created?: number
  * The one confirm before removeAppWithFiles (Home's Remove, an app that can no longer open): its data on this device
  * always goes, with any files here; files on hosts stay, and so does the cloud copy of a file shared by link.
  */
-export async function removeAppConfirm(app: { id: string; name: string }): Promise<{ title: string; text: string; action: string; local: string[] }> {
+export async function removeAppConfirm(app: { id: string; name: string; bundleId?: string }): Promise<{ title: string; text: string; action: string; local: string[] }> {
   const { local, ...ask } = await removeAppsConfirm([app]);
   return { ...ask, local: local[0]! };
 }
@@ -220,7 +222,7 @@ export async function removeAppConfirm(app: { id: string; name: string }): Promi
  * Remove's question for one app or several (Home's picked apps), in the same words: what goes on this device, counted
  * now, and `local`, each app's files there, which the removal checks against (removeAppWithFiles).
  */
-export async function removeAppsConfirm(apps: { id: string; name: string }[]): Promise<{ title: string; text: string; action: string; local: string[][] }> {
+export async function removeAppsConfirm(apps: { id: string; name: string; bundleId?: string }[]): Promise<{ title: string; text: string; action: string; local: string[][] }> {
   const each = await Promise.all(apps.map((a) => liveFilesOf(a.id)));
   const local = each.map(localIds);
   const here = local.reduce((n, l) => n + l.length, 0);
@@ -230,9 +232,13 @@ export async function removeAppsConfirm(apps: { id: string; name: string }[]): P
     each.some((files, i) => files.length > local[i]!.length) ? `${Its} files on your hosts stay there.` : "",
     // A file shared by link (`live`) is a row here, but its data stays in the Alto cloud for whoever has the link.
     each.some((files) => files.some((f) => f.kind === "local" && f.live)) ? "Files shared by link stay open to anyone with the link." : "",
+    // Files and Browse show every file there is, so it is said that none goes with them.
+    ...apps.filter((a) => listsFiles(a.bundleId)).map((a) => `The files ${a.name} lists stay where they are.`),
   ];
   const title = apps.length === 1 ? `Remove ${apps[0]!.name}?` : `Remove ${apps.length} apps?`;
-  return { title, text: text.filter(Boolean).join(" "), action: "Remove", local };
+  // Alone, one has nothing here but its view of them.
+  const lister = apps.length === 1 && listsFiles(apps[0]!.bundleId);
+  return { title, text: lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" "), action: "Remove", local };
 }
 
 const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").map((f) => f.id).sort();
@@ -284,7 +290,7 @@ export async function hiddenLiveWorkers(): Promise<Set<string>> {
 export async function hideLiveWorker(liveWorker: string, erase: Eraser): Promise<void> {
   const s = await store("readwrite", META);
   const list = ((await req(s.get(HIDDEN))) as string[] | undefined) ?? [];
-  await committed(s.put([...new Set([...list, liveWorker])].slice(-1000), HIDDEN));
+  await committed(s.put([...new Set([...list, liveWorker])], HIDDEN));
   await deleteLiveWorkerLiveFiles(liveWorker, erase);
 }
 

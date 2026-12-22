@@ -966,7 +966,7 @@ async function address(request: Request, env: Env): Promise<Response> {
 async function sessionMcp(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD_APP) return Response.json({ error: "no-cloud" }, { status: 404 });
   if (fromBrowser(request)) {
-    return Response.json({ error: "browser", message: "Agents reach an agent session with a token; open it in Agents, in Alto's menu." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: "browser", message: "Agents reach an agent session with a token; open it in Alto's Agents." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const url = new URL(request.url);
   const headers = new Headers();

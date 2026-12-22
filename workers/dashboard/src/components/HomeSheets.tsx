@@ -50,6 +50,8 @@ export interface AppsItem {
   status?: string;
   /** A store app: in your apps already (a check) or not yet (a plus). */
   added?: boolean;
+  /** The App Store's own entry while its icon is on Home: there is nothing to add or open, so its button only says so. */
+  onHome?: boolean;
   /** "Update available", with a badge. */
   update?: string;
   /** Picked on Home (a drag over the ground): ringed. */
@@ -313,8 +315,8 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
             </span>
           </button>
           {a.added !== undefined && (
-            <button type="button" className="button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]! secondary" aria-label={`${a.added ? "Open" : "Add"} ${a.name}`} onClick={a.open}>
-              {a.added ? "Open" : "Add"}
+            <button type="button" className="button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]! secondary" disabled={a.onHome} aria-label={a.onHome ? `${a.name} is on Home` : `${a.added ? "Open" : "Add"} ${a.name}`} onClick={a.open}>
+              {a.onHome ? "On Home" : a.added ? "Open" : "Add"}
             </button>
           )}
           {/* Home's rows: what a right-click opens, for a finger and for who doesn't know to right-click. */}

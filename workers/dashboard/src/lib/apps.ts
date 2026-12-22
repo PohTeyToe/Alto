@@ -14,8 +14,7 @@ import { tabMemo } from "./tab-memo";
 import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
-import { DRAW_ENTRY } from "./public-apps";
-import { firstPartyDids } from "../../app-moves";
+import { DRAW_ENTRY, STARTER, standInKeys } from "./public-apps";
 import { removalLock, removalOf } from "./remove-app";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
@@ -673,10 +672,6 @@ const DOCK_KEY = "home-dock";
 const NO_STARTER_KEY = "home-no-draw";
 const HIDDEN_KEY = "home-hidden";
 const removedStarters = (kept: unknown): string[] => (kept === true ? [DRAW_ENTRY.id] : Array.isArray(kept) ? (kept as string[]) : []);
-/** What the key of the icon of an app a signed-out Home starts with (lib/public-apps.ts STARTERS) begins with, before the app's DID. */
-export const STARTER = "starter:";
-/** That key for the app `did`: by the oldest DID it had, so where it was put, and that it was taken off, outlast its move. */
-export const starterKey = (did: string) => STARTER + firstPartyDids(did).at(-1);
 /**
  * The icons off Home, by their keys. Until Dec 19, 2026 a starter that was removed was kept apart (NO_STARTER_KEY), and
  * gone for good: it is off Home as any other now, and the next change here keeps it with them.
@@ -687,7 +682,7 @@ const hiddenKeys = (hidden: unknown, noStarter: unknown): string[] => [
 
 /**
  * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: pages/Dashboard.tsx SHELL_KEYS,
- * such as "store" or "agents") in the grid's order, and the ones in the dock in its order. Trash is never in it: it is
+ * such as "store" or "browse") in the grid's order, and the ones in the dock in its order. Trash is never in it: it is
  * the dock's end, always. `dock` is missing until the person has moved
  * an icon: Home then puts its own there.
  */
@@ -695,8 +690,9 @@ export interface SavedHome {
   order: string[];
   dock?: string[];
   /**
-   * The icons the person took off Home (Hide from Home, or Remove on an app Home starts with, which keeps nothing), by
-   * their keys: the library has them, and puts them back.
+   * The icons the person took off Home, by their keys: hidden (Hide from Home, which the library undoes), or removed:
+   * an app Home has an icon for by itself (lib/public-apps.ts standInKeys), or the App Store, which the App Store
+   * undoes. Ask Alto's is "chat". No update, catalog or sign-in takes one out again: only the person does.
    */
   hidden?: string[];
 }
@@ -708,13 +704,17 @@ export async function getHomeLayout(): Promise<SavedHome> {
   return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}), ...(off.length ? { hidden: off } : {}) };
 }
 
-/** Takes icons off Home, by their keys, or puts them back on it. */
-export async function setHomeHidden(keys: string[], hidden: boolean): Promise<void> {
-  const tx = await transaction(META, "readwrite");
-  const meta = tx.objectStore(META);
+async function putHidden(meta: IDBObjectStore, keys: string[], hidden: boolean): Promise<void> {
+  if (!keys.length) return;
   const others = hiddenKeys(await req(meta.get(HIDDEN_KEY)), await req(meta.get(NO_STARTER_KEY))).filter((k) => !keys.includes(k));
   meta.put(hidden ? [...others, ...keys] : others, HIDDEN_KEY);
   meta.delete(NO_STARTER_KEY);
+}
+
+/** Takes icons off Home, by their keys, or puts them back on it. */
+export async function setHomeHidden(keys: string[], hidden: boolean): Promise<void> {
+  const tx = await transaction(META, "readwrite");
+  await putHidden(tx.objectStore(META), keys, hidden);
   await done(tx);
   notifyAppsChanged();
 }
@@ -932,7 +932,8 @@ export async function keysOf(app: Pick<InstalledApp, "signedHere" | "moving" | "
 
 /**
  * Deletes what this device's database holds of the app, once its data is erased: its files' rows, the note of removed
- * files that only the app would have read, its record, and last its `keys` (keysOf, read before the erase). A lost key
+ * files that only the app would have read, its record, and last its `keys` (keysOf, read before the erase). The icons
+ * that would stand for it on Home now that it isn't here (standInKeys) go too, so it stays removed. A lost key
  * can't be made again, so it is all one transaction, which first reads that the record is still the install `asked`
  * names: another there by now stays whole (replaced), and a write that fails leaves everything, to remove again.
  */
@@ -944,6 +945,7 @@ export async function removeApp(id: string, asked: Pick<InstalledApp, "install">
   if (!other) {
     for (const f of files) if (f.app === id) tx.objectStore(LIVE_FILES).delete(f.id);
     tx.objectStore(META).delete(REMOVED_PREFIX + id);
+    if (app) await putHidden(tx.objectStore(META), standInKeys(app.bundleId), true);
     tx.objectStore(APPS).delete(id);
     for (const key of keys) tx.objectStore(KEYS).delete(key);
   }

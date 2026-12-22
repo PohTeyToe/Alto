@@ -135,4 +135,7 @@ option adds more people. The stub has no `_info`, so a page that asks for the fi
 
 Fix what you see before you say it is done. Then tell the person how to open it, and what you didn't check.
 
+Every app can be removed, Alto's own too, and stays removed until the person adds it again: no update, catalog or
+sign-in brings one back (`SLOTS` in `workers/dashboard/src/lib/public-apps.ts` has the ones Home starts with).
+
 Publishing an app, and adding it to the App Store's catalog, is for a person to decide: ask first.

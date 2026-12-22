@@ -1,5 +1,5 @@
 /**
- * `alto session …`: Alto agent sessions (Agents in Alto's menu; workers/cloud/agent-session.ts), on the CLI's own sign-in
+ * `alto session …`: Alto agent sessions (Alto's Agents; workers/cloud/agent-session.ts), on the CLI's own sign-in
  * (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/agents`.
  *
  *   alto session ls [--json]                          your sessions

@@ -82,7 +82,7 @@ Every command:
 ${HOST_HELP}
 ${DRIVE_HELP}
   alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id>
-                                  Your Alto agent sessions (Agents, in Alto's menu): one MCP server you connect any agent to,
+                                  Your Alto agent sessions (Alto's Agents): one MCP server you connect any agent to,
                                   and the files you open in it for the agent.
   alto session connect <url|id>   Connect this machine's agent to a session; alto session headers <id> prints its
                                   headers (harness-launcher's headersCommand).

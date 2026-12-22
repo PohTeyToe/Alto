@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useNavigate } from "react-router";
+import { NavLink, useNavigate } from "react-router";
 import { notifications, signOut, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAccounts } from "../lib/accounts";
 import { appWithBundleId, type InstalledApp } from "../lib/apps";
 import { setDefaultHost } from "../lib/live-workers/saved-hosts";
+import { CLOUD } from "../lib/live-workers/model";
 import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { useStoreAccess } from "../lib/catalog";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { openQuickOpen, openSettings } from "../lib/sandbox";
-import { IconButton } from "./Button";
+import { IconButton, iconButton } from "./Button";
 import { Tooltip } from "./Tooltip";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
@@ -27,10 +28,10 @@ import { barButton, barWords, floatBar, headerMenu } from "./looks";
 
 
 /**
- * Signed out, first a bar with What is Alto? (the landing page) and Sign in. Search, on Home the View menu and, while Home's tips are on, their lit bulb (components/Help.tsx TipsBar), then the person (the first signed-in account's face or letters and its name, or
- * Guest; a phone's has the face alone) and Alto's menu, laid out as aiellie.apps' is (apps/apps/src/me.tsx): Settings, on Home Help (which lets its actions out from under the account's bar, components/Help.tsx HelpGoo) and Install Alto (Chromium's install dialog, or the iOS hint); the
- * accounts the shell is signed in to, the default one checked; Manage accounts (in Settings) and Sign in or Sign out of
- * the Alto Cloud (where it has a sign-in); the notifications apps sent; and, beside the version, the theme.
+ * Signed out, first a bar with What is Alto? (the landing page) and Sign in. Search, on Home the View menu and, while Home's tips are on, their lit bulb (components/Help.tsx TipsBar), Agents (signed in; a phone's is in the account's menu), then the person (the first signed-in account's face or letters and its name, or
+ * Guest; a phone's has the face alone) and Alto's menu, laid out after aiellie.apps' (apps/apps/src/me.tsx): in one section the
+ * accounts the shell is signed in to, the default one checked, Manage accounts (in Settings) and Sign in or Sign out of
+ * the Alto Cloud (where it has a sign-in); then Settings, a phone's Agents and View, on Home Help (which lets its actions out from under the account's bar, components/Help.tsx HelpGoo) and Install Alto (Chromium's install dialog, or the iOS hint); the notifications apps sent; and, beside the version, the theme.
  */
 export function HeaderMenus({ onHome }: { onHome: boolean }) {
   const { accounts, cloud, saved } = useAccounts();
@@ -69,6 +70,21 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
       </div>
       {onHome && !phone && <ViewMenu />}
       {onHome && <TipsBar />}
+      {cloud.status === "signed-in" && !phone && (
+        // Agent sessions (pages/Agents.tsx) are the cloud's: only signed in. Lit on any of its pages, as Home's tab is on Home.
+        <div className={floatBar}>
+          <Tooltip
+            side="bottom"
+            trigger={
+              <NavLink to="/agents" className={`${iconButton} size-9 [&.active]:bg-selected`} aria-label="Agents" tabIndex={0} draggable={false}>
+                <Icon name="robot-01" size={18} />
+              </NavLink>
+            }
+          >
+            Agents
+          </Tooltip>
+        </div>
+      )}
       {/* The account menu's Help (components/Help.tsx HelpGoo): a bar's size, surface and ink, so its actions are of
          the header's bars, as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast
          after the goo runs them together. It has no plus: it lies under the account's bar, at the end its face is at,
@@ -110,9 +126,40 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
       {viewing && onHome && phone && <ViewPopup anchor={button.current} onClose={() => setViewing(false)} />}
       {open && (
         <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={220} className={headerMenu} onClose={() => setOpen(false)}>
+          {accounts.length > 0 && (
+            <>
+              <MenuLabel>Accounts</MenuLabel>
+              {/* Every account and what is done with them, in one section. All are signed in at once: the checked one is the default, where new files go. */}
+              {accounts.map((a) => (
+                <MenuItem key={a.host} media={<Avatar label={a.label} image={a.image} />} checked={saved?.default === a.host} onClick={() => void setDefaultHost(a.host)}>
+                  {a.label}
+                </MenuItem>
+              ))}
+            </>
+          )}
+          <MenuItem icon="user-multiple" onClick={() => openSettings("accounts")}>
+            Manage accounts
+          </MenuItem>
+          {cloud.status === "signed-out" && (
+            <MenuItem icon="login-01" onClick={() => void signIn()}>
+              Sign in
+            </MenuItem>
+          )}
+          {cloud.status === "signed-in" && (
+            <MenuItem icon="logout-01" onClick={() => void signOut()}>
+              {/* Of several, it signs out of the Alto Cloud's alone. */}
+              {accounts.length > 1 ? `Sign out of ${accounts.find((a) => a.host === CLOUD)?.label}` : "Sign out"}
+            </MenuItem>
+          )}
+          <MenuSeparator />
           <MenuItem icon="settings-01" onClick={() => openSettings()}>
             Settings
           </MenuItem>
+          {phone && cloud.status === "signed-in" && (
+            <MenuItem icon="robot-01" onClick={() => navigate("/agents")}>
+              Agents
+            </MenuItem>
+          )}
           {onHome && phone && (
             <MenuItem icon="filter-horizontal" onClick={() => setViewing(true)}>
               View
@@ -126,32 +173,6 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
           {installable && (
             <MenuItem icon="download-01" onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
               Install {PRODUCT_NAME}
-            </MenuItem>
-          )}
-          <MenuSeparator />
-          {accounts.length > 0 && (
-            <>
-              <MenuLabel>Accounts</MenuLabel>
-              {/* All are signed in at once: the checked one is the default, where new files go. */}
-              {accounts.map((a) => (
-                <MenuItem key={a.host} media={<Avatar label={a.label} image={a.image} />} checked={saved?.default === a.host} onClick={() => void setDefaultHost(a.host)}>
-                  {a.label}
-                </MenuItem>
-              ))}
-              <MenuSeparator />
-            </>
-          )}
-          <MenuItem icon="user-multiple" onClick={() => openSettings("accounts")}>
-            Manage accounts
-          </MenuItem>
-          {cloud.status === "signed-out" && (
-            <MenuItem icon="login-01" onClick={() => void signIn()}>
-              Sign in
-            </MenuItem>
-          )}
-          {cloud.status === "signed-in" && (
-            <MenuItem icon="logout-01" onClick={() => void signOut()}>
-              Sign out
             </MenuItem>
           )}
           <MenuSeparator />
@@ -208,15 +229,15 @@ const SHOWS = [
   { value: "grid", label: "Icons", icon: "grid-view" },
   { value: "list", label: "List", icon: "left-to-right-list-bullet" },
 ] as const;
-/** What Home shows and how, as a menu's rows: its sets, then how its apps show, each with its choices in a menu beside it: for the header's View menu, and Home's own on its ground (pages/Dashboard.tsx). */
-export function ViewRows() {
+/** What Home shows and how, as a menu's rows: its sets, then how its apps show, each with its choices in a menu beside it: for the header's View menu, and Home's own on its ground (pages/Dashboard.tsx), which opens the App Store itself, so it has no Store row (`noStore`). */
+export function ViewRows({ noStore }: { noStore?: boolean }) {
   const view = useHomeView();
   const { sets, sort, size } = view;
   // The store is for its members: for anyone else it isn't offered, nor shown (pages/Dashboard.tsx).
   const store = useStoreAccess();
   return (
     <>
-      {SETS.filter((s) => store || s.value !== "store").map((s) => (
+      {SETS.filter((s) => (store && !noStore) || s.value !== "store").map((s) => (
         <MenuItem key={s.value} icon={s.icon} checked={sets[0] === s.value} onClick={() => setHomeView({ sets: sets[0] === s.value ? [] : [s.value] })}>
           {s.label}
         </MenuItem>
