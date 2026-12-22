@@ -60,8 +60,8 @@ export interface Deployed {
    * the service ignores it.
    */
   connections?: { github?: { scopes: ("read" | "write")[] }; atproto?: { scopes: string[] }; custom?: true };
-  /** alto.apis: the Alto APIs the build may use; absent means every API. */
-  apis?: ("ai" | "microphone" | "notifications" | "files" | "install" | "sign-in" | "file-fetch")[];
+  /** If alto.apis is absent, the build may use every API except "notifications" and "agents". */
+  apis?: ("ai" | "microphone" | "notifications" | "agents" | "files" | "install" | "sign-in" | "file-fetch")[];
   /** alto.roles: the OS roles the build can fill. */
   roles?: "ai-gateway"[];
   /** SHA-256 of the actor module, hex ("" without LiveWorkers). */
@@ -268,6 +268,7 @@ export interface LiveWorkerEntry {
   title?: string;
   folder?: string;
   path?: string;
+  draft?: true;
   updated?: number;
 }
 export interface LiveWorkerHostRequest {
@@ -301,8 +302,8 @@ export interface LiveWorkerHost {
   readonly alwaysOn?: boolean;
   readonly localNetwork?: boolean;
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
-  list(app: HostedApp): Promise<LiveWorkerEntry[]>;
-  files(): Promise<HostFile[]>;
+  list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]>;
+  files(signal?: AbortSignal): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
   holdBuild?(app: HostedApp, again: boolean): Promise<string>;
   errorReports?(app: HostedApp, reports: ErrorReport[]): Promise<void>;
@@ -384,7 +385,7 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   constructor(config: { url: string; token: string; key: CryptoKeyPair }, deps?: { fetch?: typeof fetch });
   readonly origin: string;
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
-  list(app: HostedApp): Promise<LiveWorkerEntry[]>;
+  list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]>;
   files(signal?: AbortSignal): Promise<HostFile[]>;
   /** The person's agents signed in to the host by device login, with what each may do and did. Kit 17. */
   logins(): Promise<HostLogin[]>;
