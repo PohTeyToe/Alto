@@ -3,6 +3,7 @@
 // their password, and the shell trades the code (PKCE S256) for an opaque host token bound to its DPoP key.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { validateHeaderValue } from "node:http";
+import { cookieOf } from "../../../workers/cloud/cookies.ts";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import { b64url, dpopKey, sha256, type ReplayStore } from "./dpop.ts";
 import { HOST_API } from "./kit.ts";
@@ -11,6 +12,9 @@ import type { Sessions } from "./session.ts";
 import type { Store, TokenRow } from "./store.ts";
 
 const AUTHORIZE_PATH = "/authorize";
+/** Marks a browser the owner signed in on before: its wrong passwords are counted apart from everyone else's. */
+const KNOWN_COOKIE = "__Host-altod_known";
+const KNOWN_S = 365 * 24 * 60 * 60;
 
 const CODE_MS = 60_000;
 const PENDING_MS = 10 * 60_000;
@@ -74,9 +78,26 @@ export function createSignIn(options: SignInOptions) {
   const clients = new Map<string, { client: Client; at: number }>();
   let fetching = 0;
   const codes = new Map<string, Code>();
-  const guard = lockout(now);
+  const everyone = lockout(now);
+  const known = new Map<string, ReturnType<typeof lockout>>();
   const lastUsed = new Map<string, number>();
   const requestKey = randomBytes(32);
+
+  // Keyed by the owner's kept password: a new password makes every browser a stranger again.
+  const knownMac = (id: string) => createHmac("sha256", store.owner()?.password ?? requestKey).update(`known ${id}`).digest();
+  /**
+   * The count of wrong passwords this request falls under: its own, from a browser the owner signed in on before, else
+   * the one everyone shares, so a stranger's guesses never keep the owner out where they've signed in before.
+   */
+  const guardOf = (request: Request) => {
+    const [id, sig] = (cookieOf(request.headers.get("cookie"), KNOWN_COOKIE) ?? "").split(".");
+    const got = Buffer.from(sig ?? "", "base64url");
+    const want = knownMac(id ?? "");
+    if (!id || got.length !== want.length || !timingSafeEqual(got, want)) return everyone;
+    let own = known.get(id);
+    if (!own) known.set(id, (own = lockout(now)));
+    return own;
+  };
 
   const prune = () => {
     const t = now();
@@ -220,6 +241,7 @@ export function createSignIn(options: SignInOptions) {
     if (form.get("decision") === "deny") return back(p.redirectUri, { error: "access_denied", state: p.state });
     const owner = store.owner();
     if (!owner) return page(503, errorPage("This host has no owner yet. Run altod init on it."));
+    const guard = guardOf(request);
     const wait = guard.take();
     if (wait > 0)
       return page(
@@ -246,7 +268,9 @@ export function createSignIn(options: SignInOptions) {
     const had = await options.sessions.current(request);
     if (had) options.sessions.end(had.sid);
     const { sid, cookie } = await options.sessions.open();
-    return [cookie, ...((await options.signedIn?.(request, sid)) ?? [])];
+    const id = b64url(randomBytes(16));
+    const mark = `${KNOWN_COOKIE}=${id}.${knownMac(id).toString("base64url")}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${KNOWN_S}`;
+    return [cookie, mark, ...((await options.signedIn?.(request, sid)) ?? [])];
   }
 
   function back(redirectUri: string, params: Record<string, string>, cookies: string[] = []): Response {
@@ -268,6 +292,7 @@ export function createSignIn(options: SignInOptions) {
     const to = returnPath(form.get("return"));
     const owner = store.owner();
     if (!owner) return page(503, errorPage("This host has no owner yet. Run altod init on it."));
+    const guard = guardOf(request);
     const wait = guard.take();
     if (wait > 0) return page(429, loginPage(to, owner.name, `Too many wrong passwords. Try again in ${Math.ceil(wait / 1000)} s.`));
     let right = false;

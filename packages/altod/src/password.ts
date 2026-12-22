@@ -32,8 +32,8 @@ export async function checkPassword(password: string, stored: string): Promise<b
 
 /**
  * Wrong answers in a row, and when the next try may come: free for the first 5, then 2 s doubling to 15 minutes. One
- * for the whole host (it has one owner), so a guesser anywhere slows every sign-in until the owner gets it right. One
- * check runs at a time: guesses sent together would all pass a check of the count made before any of them finished.
+ * for everyone the host doesn't know (it has one owner), and one for each browser the owner signed in on before
+ * (signin.ts guardOf). One check runs at a time: guesses sent together would all pass a check of the count made before any of them finished.
  */
 export function lockout(now: () => number = Date.now) {
   let wrong = 0;
