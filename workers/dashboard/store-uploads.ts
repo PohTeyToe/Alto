@@ -7,7 +7,7 @@ import catalog from "./public/apps/catalog.json";
 import { normalize } from "./store";
 import { isTeamOnly } from "./team-apps";
 import { bundleUrl } from "./src/lib/bundle-url";
-import { NEW_HOST, newApp, newDid, newFeedPath } from "./app-moves";
+import { movedAway, NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "./app-moves";
 
 /** An uploaded build, as the cloud lists them: newest first. */
 export interface Upload {
@@ -47,7 +47,8 @@ for (const app of LISTED) {
 
 /**
  * The published app whose file is at this path on `host`, if any. On alto-os.com, <app>/feed.json is the feed of the
- * app's new DID there (app-moves.ts); every other file is the same on both hosts.
+ * app's new DID there (app-moves.ts); every other file is the same on both hosts. A moved app's updates.json stays its
+ * old DID's feed, whose document names it: a copy held on the old DID refuses the new one's builds.
  */
 export function appFileAt(pathname: string, host?: string): AppFile | undefined {
   const p = normalize(pathname);
@@ -67,7 +68,8 @@ export function appFileAt(pathname: string, host?: string): AppFile | undefined 
     if (!own) return undefined;
     did = `did:web:appos.assistant-ui.workers.dev:apps:${own}`;
   }
-  if (name === "updates.json") return { did, kind: "feed", own };
+  const app = newApp(did);
+  if (name === "updates.json") return { did: app && movedAway(oldDid(app)) ? oldDid(app) : did, kind: "feed", own };
   // .swbn: the address before Alto bundles (AUI-846), as above.
   if (own && (name === `${own}.wbn` || name === `${own}.swbn`)) return { did, kind: "bundle", own };
   const build = /-(\d{1,9})\.s?wbn$/.exec(name);

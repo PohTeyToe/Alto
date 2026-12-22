@@ -27,7 +27,7 @@ import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./sto
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, refusal } from "./members-only";
 import { isLegal, pageAt } from "./explore/pages";
 import { parseMintPath } from "../cloud/mint-core";
-import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
+import { movedAway, NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
@@ -466,7 +466,8 @@ async function appFile(request: Request, env: Env): Promise<Response> {
       console.error("store feed", file.did, e instanceof Error ? e.message : String(e));
       return Response.json({ error: "cloud-error", message: "The App Store didn't answer. Try again." }, { status: 503, headers: { "Retry-After": "2" } });
     }
-    if (file.kind === "feed") return uploads.length ? Response.json(uploadsFeed(uploads, file.did)) : NOT_FOUND();
+    // A moved app's old DID may have no build left: its feed then lists none, which a check reads as up to date.
+    if (file.kind === "feed") return uploads.length || movedAway(file.did) ? Response.json(uploadsFeed(uploads, file.did)) : NOT_FOUND();
     const upload = file.kind === "build" ? uploads.find((u) => u.build === file.build) : uploads[0];
     if (!upload) return NOT_FOUND();
     if (file.kind === "cli") return (await cliFile(file.did, upload.hash, file.file)) ?? NOT_FOUND();
