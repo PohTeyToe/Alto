@@ -16,6 +16,7 @@ import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHo
 import { cloudTreeDrops, CloudError, filesUnread, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder, type CloudTrashed, type FilePeople } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installFrom, servedFrom } from "./hosted";
+import { alreadyOffered } from "./offered";
 import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
 import { firstPartyDids } from "../../app-moves";
 import { SO_FAR_MS } from "./so-far";
@@ -326,18 +327,18 @@ const bundlePath = (url: string) => /(\.wbn|\/bundles\/[^/]+\/[0-9a-f]{64})$/i.t
  */
 export async function installRef(ref: AppRef, fromLink: boolean): Promise<AppSummary> {
   // Only the app the host named: its file runs under that DID.
-  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { did: ref.did, fromLink });
+  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { allowed: alreadyOffered, did: ref.did, fromLink });
   const src = ref.src;
-  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { did: ref.did, fromLink });
+  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { allowed: alreadyOffered, did: ref.did, fromLink });
   const res = await fetch(src, { credentials: "omit" });
   if (!res.ok) throw new Error(`Couldn't get ${ref.name ?? "the app"} from ${src} (${res.status}).`);
   if ((res.headers.get("content-type") ?? "").includes("json")) {
     const newest = pickUpdate(parseUpdateManifest(await res.json(), src), undefined);
     if (!newest) throw new Error(`${src} lists no build of ${ref.name ?? "the app"}.`);
-    return installFrom(newest.src, { did: ref.did, hash: newest.hash, fromLink });
+    return installFrom(newest.src, { allowed: alreadyOffered, did: ref.did, fromLink, hash: newest.hash });
   }
   const bytes = await res.arrayBuffer();
-  return installFrom(src, { did: ref.did, download: async () => bytes, fromLink });
+  return installFrom(src, { allowed: alreadyOffered, did: ref.did, fromLink, download: async () => bytes });
 }
 
 // --- Delete

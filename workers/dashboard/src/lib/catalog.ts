@@ -19,6 +19,7 @@ import { accountNow, useAccount } from "./cloud";
 import { openApp } from "./files";
 import { addedByPerson } from "./first-open";
 import { appBytes, appFileText, installFrom, installHosted, servedFrom } from "./hosted";
+import { alreadyOffered } from "./offered";
 import { getSalt } from "./origins";
 import { prioritizeApp } from "./pwa";
 import { DEV_ORIGINS } from "./remote-apps";
@@ -182,7 +183,7 @@ export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   if (hint && Date.now() >= hint.checked && Date.now() - hint.checked < 60_000) {
     const { src, hash } = hint.entry;
     // A pruned or stale hint falls back to the feed. No record is written before checking the expected hash.
-    const hosted = await installHosted(src, { kind: "url", value: src }, c.id, { expectedHash: hash }).catch(() => null);
+    const hosted = await installHosted(src, { kind: "url", value: src }, c.id, { expectedHash: hash, allowed: alreadyOffered }).catch(() => null);
     if (hosted) {
       await storeChecked(hosted.id, hint.entry, hint.checked);
       return hosted;
@@ -190,7 +191,7 @@ export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   }
   const build = await newestBuild(c);
   const src = build?.entry.src ?? c.bundle;
-  const app = await installFrom(src, { did: c.id, hash: build?.entry.hash, followsUrl: !build });
+  const app = await installFrom(src, { did: c.id, hash: build?.entry.hash, followsUrl: !build, allowed: alreadyOffered });
   if (build && servedFrom(src)) await storeChecked(app.id, build.entry, build.checked);
   return app;
 }

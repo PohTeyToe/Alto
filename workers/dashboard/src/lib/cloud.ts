@@ -238,6 +238,9 @@ async function cloudAnswer<T>(res: Response): Promise<T> {
   return body;
 }
 
+/** Whether this person may add the app (workers/cloud/offers.ts): a CloudError when not. */
+export const askOffered = (did: string): Promise<unknown> => cloudJson(`/offers?${new URLSearchParams({ app: did })}`);
+
 // Keyed by app and hash, as the cloud keeps bundles: two apps can share one hash.
 const uploaded = new Set<string>();
 // A redial while the bundle is still going up waits on that upload instead of sending it again.

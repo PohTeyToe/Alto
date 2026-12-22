@@ -235,13 +235,13 @@ function mustBe(url: string, want: { did?: string; hash?: string }, got: { did: 
  */
 export async function installHosted(
   url: string,
-  source: AppSource = { kind: "url", value: url },
-  did?: string,
-  { followsUrl = false, expectedHash, allowed, fromLink = false }: { followsUrl?: boolean; expectedHash?: string; allowed?: (did: string) => Promise<void>; fromLink?: boolean } = {},
+  source: AppSource,
+  did: string | undefined,
+  { followsUrl = false, expectedHash, allowed, fromLink = false }: { followsUrl?: boolean; expectedHash?: string; allowed: (did: string) => Promise<void>; fromLink?: boolean },
 ): Promise<AppSummary> {
   const read = await readHosted(url, did);
   mustBe(url, { did, hash: expectedHash }, read);
-  await allowed?.(read.did);
+  await allowed(read.did);
   const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl, installing: true, fromLink });
   return summary;
 }
@@ -250,12 +250,13 @@ export async function installHosted(
  * The one way an app is got from a URL: read by range where its host serves apps (installHosted), so nothing is
  * downloaded; else downloaded whole (`download`, fetchBundle by default) and installed. Either way it must be the app
  * `did` names and the build `hash` names, when they are given (mustBe). `fallBack`: a range
- * read that fails is downloaded whole instead (else its error is the answer). `allowed` throws for an app this person may not add, before anything is kept.
+ * read that fails is downloaded whole instead (else its error is the answer). `allowed`
+ * throws for an app this person may not add, before anything is kept (offered.ts: `offered`, or `alreadyOffered`).
  * `fromLink`: a link brings it here, not the person (first-open.ts).
  */
 export async function installFrom(
   url: string,
-  options: { did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; allowed?: (did: string) => Promise<void>; fromLink?: boolean } = {},
+  options: { allowed: (did: string) => Promise<void>; did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; fromLink?: boolean },
 ): Promise<AppSummary> {
   const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url), allowed, fromLink } = options;
   // The DID an app here moved from: that app, as it moved (did-moves.ts), not a second copy on the old DID.
@@ -271,6 +272,6 @@ export async function installFrom(
     const signed = isSigned(new Uint8Array(bytes));
     mustBe(url, { did, hash }, { did: signed ? parseSignedBundle(new Uint8Array(bytes)).did : "", hash: signed && hash ? await bundleHash(bytes) : undefined });
   }
-  if (allowed && isSigned(new Uint8Array(bytes))) await allowed(parseSignedBundle(new Uint8Array(bytes)).did);
+  if (isSigned(new Uint8Array(bytes))) await allowed(parseSignedBundle(new Uint8Array(bytes)).did);
   return installBundle(bytes, source, { fromLink });
 }
