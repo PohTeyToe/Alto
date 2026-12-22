@@ -7,15 +7,15 @@
 // doesn't open in OPEN_MS says nothing of why (a browser tells a page no status), so the same attach goes over HTTP at
 // once: it is let in there, or its answer says why not, with the SDK's sheets. One failure says little (a slow start, a
 // host restarting), so a page on HTTP tries a socket beside its stream, first after RETRY_MS[0], then ever less often,
-// and moves to it once one is answered: a host or a network that takes none costs it a dial now and then. One that opened and
-// brought nothing leaves the page on HTTP. A person whose access changed (4403), or who was refused, is asked for over
-// HTTP until it answers, since only its answer says their role now (alto.onAccess).
+// and moves to it once one is answered: a host or a network that takes none, or lets nothing through, costs it a dial
+// now and then. A person whose access changed (4403), or who was refused, is asked for over HTTP until it answers, since
+// only its answer says their role now (alto.onAccess).
 import { backend, CloudError, type LiveWorker } from "./index.ts";
 
 /** How long a socket may take to open before its attach goes over HTTP: half of what Statewire gives a dial. */
 const OPEN_MS = 3_000;
 /** How long a page stays on HTTP before it tries a socket again, by how many failed in a row. */
-const RETRY_MS = [5_000, 30_000, 150_000, 600_000];
+const RETRY_MS = [5_000, 40_000, 150_000, 600_000];
 /** Quiet this long, the socket is pinged; a host that hibernates or runs no timers answers it. */
 const PING_MS = 10_000;
 /** A ping unanswered this long: the socket is dropped, and Statewire dials again. */
@@ -33,8 +33,10 @@ const HTTP_ONLY = new Set(["content-type", "accept", CLIENT_ID.toLowerCase()]);
 
 /** What this page found of a file's host. */
 interface Door {
-  /** No sockets for as long as the page lives: the host carries none, or one opened here and brought nothing. */
+  /** The host carries no sockets: HTTP for as long as the page lives. */
   http: boolean;
+  /** An attach on a socket that had opened got no answer: none goes over one until a socket beside the stream was answered. */
+  silent: boolean;
   /** The person's access is to be read, which only an answer over HTTP says: no socket until one came. */
   access: boolean;
   /** Sockets that failed in a row. */
@@ -60,7 +62,7 @@ function later(door: Door) {
 /** StatewireHttp's fetch for `liveWorker`, `sub` under it: "/sw/stream" or "/sw/frames". */
 export function statewireFetch(liveWorker: LiveWorker): Send {
   let door = doors.get(liveWorker.path);
-  if (!door) doors.set(liveWorker.path, (door = { http: false, access: false, failed: 0, retryAt: 0 }));
+  if (!door) doors.set(liveWorker.path, (door = { http: false, silent: false, access: false, failed: 0, retryAt: 0 }));
   const at = door;
   return async (sub, init) => {
     if (!sub.startsWith("/sw/stream")) {
@@ -68,7 +70,7 @@ export function statewireFetch(liveWorker: LiveWorker): Send {
       return lease.startsWith("socket-") ? sendFrame(lease, init) : liveWorker.fetch(sub, init);
     }
     try {
-      if (!at.http && !at.access && Date.now() >= at.retryAt) {
+      if (!at.http && !at.silent && !at.access && Date.now() >= at.retryAt) {
         const answer = await attach(liveWorker, at, init);
         if (answer) return answer;
         // Aborted meanwhile: Statewire dials again.
@@ -143,11 +145,15 @@ async function attach(liveWorker: LiveWorker, door: Door, init: RequestInit): Pr
   });
   if (first === undefined) {
     drop();
-    // Ended by the other side: a host restarting, say. Statewire gave up on it unanswered: a network that lets a socket
-    // open and nothing through it. Each try there would end a stream that works over HTTP, so there is no other. (One
-    // cancelled soon after its frame says nothing.)
-    if (!signal?.aborted) later(door);
-    else if (Date.now() - sentAt > OPEN_MS) door.http = true;
+    // Ended by the other side (a host restarting, say), or given up by Statewire, unanswered: a line that dropped, or a
+    // network that lets a socket open and nothing through it. One cancelled soon after its frame says nothing.
+    const silent = !!signal?.aborted && Date.now() - sentAt > OPEN_MS;
+    if (silent) {
+      door.silent = true;
+      // Statewire dialed again for it, and says so again if this stream ends within 30 s: the first try waits longer.
+      door.failed = Math.max(1, door.failed);
+    }
+    if (silent || !signal?.aborted) later(door);
     throw new Error("network");
   }
   if (refusesPerson(first)) {
@@ -181,6 +187,7 @@ function untilSocket(liveWorker: LiveWorker, door: Door, res: Response): Respons
         if (ended || door.http) return;
         if (!yes) return later(door), wait();
         door.retryAt = 0;
+        door.silent = false;
         stop();
         stream.close();
         reader.cancel().catch(() => {});
