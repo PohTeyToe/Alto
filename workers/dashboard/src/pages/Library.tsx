@@ -17,8 +17,8 @@ import { SkillBody } from "../components/SkillBody";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { Tabs } from "../components/Tabs";
 import { alone, errorLine } from "../components/looks";
-import { getHomeLayout, listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
-import { loadUnpublished, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { getHomeLayout, listApps, onAppsChanged, setHomeHidden, type AppSummary, type SavedHome } from "../lib/apps";
+import { awayEntry, loadUnpublished, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { SKILLS, type Skill } from "../lib/dev-skills";
 import { DEVICE, fileLocation, hostLabel, openHomeFile, unlisted, type FileTree, type HomeFile, type HostFolder } from "../lib/files";
@@ -140,7 +140,7 @@ function FileRow({ file, open }: { file: HomeFile; open: (file: HomeFile) => voi
 }
 
 /** An app the person took off Home (`hidden`: the keys its icon is hidden under there) says so, and Add to Home puts it back, under every one of them: Home had its own library for that once. */
-function AppRow({ app, launch, hidden = [] }: { app: AppSummary; launch: (id: string) => void; hidden?: string[] }) {
+function AppRow({ app, launch, hidden = [] }: { app: Pick<AppSummary, "id" | "key" | "name" | "icon" | "description">; launch: (id: string) => void; hidden?: string[] }) {
   return (
     <Row
       media={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
@@ -174,6 +174,22 @@ function useHidden(apps: AppSummary[] | Error | undefined): (app: AppSummary) =>
   return (app) => [slots.get(app.id), app.id, ...standInKeys(app.bundleId)].filter((key): key is string => !!key && hidden.has(key));
 }
 
+/** The apps on the person's Home that only their other devices have (lib/home-sync.ts), one hidden there too: a press adds it here. */
+function useAway(): ReactNode[] {
+  const { openFromStore } = useOpenApp(failed);
+  const [away, setAway] = useState<NonNullable<SavedHome["away"]>>([]);
+  useEffect(() => {
+    const read = () => void getHomeLayout().then((home) => setAway(home.away ?? []), () => {});
+    read();
+    return onAppsChanged(read);
+  }, []);
+  return away.map(({ key, off, app }) => (
+    <li key={key}>
+      <AppRow app={{ ...app, id: key, key: app.did }} launch={() => openFromStore(awayEntry(app))} hidden={off ? [key] : []} />
+    </li>
+  ));
+}
+
 /** The person's apps, as they change, without the ones being removed: undefined while they are read. */
 function useApps(): AppSummary[] | Error | undefined {
   const apps = useList<AppSummary>(listApps, onAppsChanged);
@@ -187,6 +203,7 @@ function Everything() {
   const tree = useFiles();
   const apps = useApps();
   const hidden = useHidden(apps);
+  const away = useAway();
   if (tree instanceof Error) return <Problem text={tree.message} />;
   const open = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
   const files = tree ? tree.files.filter(listed).sort(byOpened) : [];
@@ -212,12 +229,13 @@ function Everything() {
                 </li>
               ))}
             </Kind>
-            <Kind name="Apps" count={Array.isArray(apps) ? apps.length : 0}>
+            <Kind name="Apps" count={Array.isArray(apps) ? apps.length + away.length : 0}>
               {(Array.isArray(apps) ? apps : []).map((a) => (
                 <li key={a.id}>
                   <AppRow app={a} launch={(id) => void launch(id)} hidden={hidden(a)} />
                 </li>
               ))}
+              {away}
             </Kind>
             <Kind name="Files" count={files.length} partly={tree.states.size > 0}>
               {files.map((f) => (
@@ -237,16 +255,18 @@ function Apps() {
   const { launch } = useOpenApp(failed);
   const apps = useApps();
   const hidden = useHidden(apps);
+  const away = useAway();
   if (apps instanceof Error) return <Problem text={apps.message} />;
   return (
     <SkeletonReveal loading={!apps} skeleton={<RowsSkeleton />}>
-      {!apps ? null : apps.length ? (
+      {!apps ? null : apps.length + away.length ? (
         <ul className={rowGrid} aria-label="Apps">
           {apps.map((a) => (
             <li key={a.id}>
               <AppRow app={a} launch={(id) => void launch(id)} hidden={hidden(a)} />
             </li>
           ))}
+          {away}
         </ul>
       ) : (
         <Empty line="No apps yet." create />

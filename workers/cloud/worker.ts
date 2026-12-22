@@ -60,6 +60,7 @@ import { parseMintPath } from "./mint-core";
 import { ConnectionsAccount } from "./connections-account";
 import { NO_KEY_MESSAGE, overLimitMessage } from "../dashboard/src/lib/ai-spend";
 import { DriveError, ROOT, Tree, type DriveFile, type Folder } from "./drive";
+import { HomeRecords, type HomeAnswer, type HomeWrite } from "./home-layout";
 import { Directory as HandleDirectory } from "./handles";
 import { DiscordLinks } from "./discord";
 import { HandleError } from "../dashboard/src/lib/handles";
@@ -583,10 +584,39 @@ export class Inbox extends DurableObject<Env> {
   }
 }
 
-// --- Drive: one person's file tree here (drive.ts). The AppStores stay the truth for which files exist.
+// --- Drive: one person's file tree here (drive.ts). The AppStores stay the truth for which files exist. And their Home
+// (home-layout.ts), with a socket for each of their browsers that hears when it changed.
+
+const HOME = "home";
 
 export class Drive extends DurableObject<Env> {
   #tree = new Tree(this.ctx.storage.sql);
+  #home = new HomeRecords(this.ctx.storage.sql);
+  home(device: string, since: number, writes: HomeWrite[], expect?: number): HomeAnswer {
+    const was = this.#home.rev();
+    const answer = this.#home.sync(device, since, writes, expect);
+    if (answer.rev !== was) {
+      for (const ws of this.ctx.getWebSockets(HOME)) {
+        try {
+          ws.send(JSON.stringify({ t: "home", rev: answer.rev }));
+        } catch {
+          // Closing: it reads when it is back.
+        }
+      }
+    }
+    return answer;
+  }
+  /** GET /home/watch (shell-entry.ts, for the person alone): the socket only listens; a ping is answered without waking this. */
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response("Connect with a WebSocket.", { status: 426 });
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], [HOME]);
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
+    return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+  }
+  webSocketMessage() {}
+  webSocketClose() {}
+  webSocketError() {}
   list() {
     return this.#tree.list();
   }

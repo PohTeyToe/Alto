@@ -8,6 +8,7 @@
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
 import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
+import { accountNow } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { movePin, setPinned } from "./pinned";
@@ -301,9 +302,10 @@ export async function removeAppsConfirm(apps: { id: string; name: string; bundle
     ...apps.filter((a) => mayListFiles(a.bundleId)).map((a) => `The files ${a.name} lists stay where they are.`),
   ];
   const title = apps.length === 1 ? `Remove ${apps[0]!.name}?` : `Remove ${apps.length} apps?`;
+  const everywhere = accountNow().status === "signed-in" ? ` ${apps.length === 1 ? "It leaves" : "They leave"} Home on all your devices.` : "";
   // Alone, one has nothing here but its view of them.
   const lister = apps.length === 1 && mayListFiles(apps[0]!.bundleId);
-  return { title, text: lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" "), action: "Remove", local };
+  return { title, text: lister ? "Its settings on this device are deleted. Your files stay where they are." + everywhere : text.filter(Boolean).join(" ") + everywhere, action: "Remove", local };
 }
 
 const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").map((f) => f.id).sort();

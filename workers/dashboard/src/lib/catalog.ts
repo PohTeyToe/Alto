@@ -14,12 +14,13 @@
 
 import { useEffect, useState } from "react";
 import { copyOf } from "../../app-moves";
-import { listApps, type AppSummary } from "./apps";
+import { getApp, listApps, type AppSummary } from "./apps";
 import { accountNow, useAccount } from "./cloud";
 import { openApp } from "./files";
 import { addedByPerson } from "./first-open";
 import { appBytes, appFileText, installFrom, installHosted, servedFrom } from "./hosted";
-import { alreadyOffered } from "./offered";
+import { appIcon, type HomeApp } from "./home-records";
+import { alreadyOffered, offered } from "./offered";
 import { getSalt } from "./origins";
 import { prioritizeApp } from "./pwa";
 import { DEV_ORIGINS } from "./remote-apps";
@@ -53,6 +54,8 @@ export interface CatalogApp {
   latest?: StoreCheck;
   /** The newest signed bundle (.wbn), absolute. */
   bundle: string;
+  /** No listing of the store's: an app on the person's Home that isn't on this device, as another device of theirs described it (awayEntry). */
+  away?: HomeApp;
 }
 
 /** A feed read: the newest build it listed, and when (0: unknown, as after a redirect). */
@@ -165,6 +168,20 @@ export async function storeTools(c: CatalogApp): Promise<McpTool[] | null> {
   return listing && !("error" in listing) ? listing.tools : null;
 }
 
+/** The store's entry of an app on the person's Home, whichever of its DIDs each has. */
+const listing = (catalog: readonly CatalogApp[], app: HomeApp) => catalog.find((c) => appIcon(c.id) === appIcon(app.did));
+/** An app on the person's Home that isn't here, as its icon needs it and its first open adds it (storeApp). */
+export const awayEntry = (app: HomeApp, catalog?: readonly CatalogApp[]): CatalogApp => ({
+  id: app.did,
+  name: app.name,
+  icon: app.icon ?? listing(catalog ?? [], app)?.icon,
+  description: app.description ?? "",
+  publisher: "",
+  feed: app.feed,
+  bundle: app.bundle ?? "",
+  away: app,
+});
+
 /**
  * The App Store's Open: the app, served by the store's host (src/lib/hosted.ts), so nothing is downloaded. It is the
  * newest build the app's feed lists, which then updates it like any app; with no feed, the catalog's bundle, followed
@@ -173,6 +190,16 @@ export async function storeTools(c: CatalogApp): Promise<McpTool[] | null> {
  * doesn't serve apps (servedFrom).
  */
 export async function storeApp(c: CatalogApp): Promise<AppSummary> {
+  if (c.away) {
+    const listed = (await storeOpen()) && listing(await loadCatalog().catch(() => []), c.away);
+    if (listed) return storeApp(listed);
+    // From a URL, it opens from there.
+    if (c.away.url) {
+      const { openRemoteApp } = await import("./remote-apps");
+      return (await getApp((await openRemoteApp(c.away.url)).app))!;
+    }
+  }
+  const allowed = c.away ? offered : alreadyOffered(c);
   // A first install can recover its origin salt while the feed and bundle load. newPlacement awaits the same read.
   void getSalt().catch(() => {});
   // On its other first-party DID here: that copy (app-moves.ts copyOf), once no removal of one is under way.
@@ -183,7 +210,7 @@ export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   if (hint && Date.now() >= hint.checked && Date.now() - hint.checked < 60_000) {
     const { src, hash } = hint.entry;
     // A pruned or stale hint falls back to the feed. No record is written before checking the expected hash.
-    const hosted = await installHosted(src, { kind: "url", value: src }, c.id, { expectedHash: hash, allowed: alreadyOffered(c) }).catch(() => null);
+    const hosted = await installHosted(src, { kind: "url", value: src }, c.id, { expectedHash: hash, allowed }).catch(() => null);
     if (hosted) {
       await storeChecked(hosted.id, hint.entry, hint.checked);
       return hosted;
@@ -191,7 +218,7 @@ export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   }
   const build = await newestBuild(c);
   const src = build?.entry.src ?? c.bundle;
-  const app = await installFrom(src, { did: c.id, hash: build?.entry.hash, followsUrl: !build, allowed: alreadyOffered(c) });
+  const app = await installFrom(src, { did: c.id, hash: build?.entry.hash, followsUrl: !build, allowed });
   if (build && servedFrom(src)) await storeChecked(app.id, build.entry, build.checked);
   return app;
 }

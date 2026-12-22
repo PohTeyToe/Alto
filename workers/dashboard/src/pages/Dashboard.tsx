@@ -25,10 +25,12 @@ import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
 import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../lib/tabs";
-import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
+import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, movedFromOf, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
-import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, SLOTS, STARTERS, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
+import { appIcon } from "../lib/home-records";
+import { earlierHome, toldEarlier, restoreEarlier } from "../lib/home-sync";
 import { openBrowse } from "../lib/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../lib/offered";
@@ -39,8 +41,8 @@ import { CloudError, useAccount, type CloudTrashed, type Invite } from "../lib/c
 import { signIn } from "../lib/sign-in";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
-import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
-import { CLOUD } from "../lib/live-workers/model";
+import { liveWorkerHosts, type LiveWorkerEntry, type HostFile } from "../lib/live-workers/hosts";
+import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import type { TrashEntry } from "../lib/backend";
 import {
   fileLocation,
@@ -383,6 +385,14 @@ export function Dashboard() {
     takeRemoveFailure();
   }, [removeFailure]);
   const { go, goFromHere, launch, openFromStore, storeList } = useOpenApp(fail);
+  // Home became the person's from their other devices (lib/home-sync.ts): said once, with the way back.
+  useEffect(() => {
+    void earlierHome().then((e) => {
+      if (!e?.untold) return;
+      void toldEarlier();
+      setAlert({ id: Date.now(), text: "Home is now the same on all your devices", detail: `${touched() ? "Touch and hold" : "Right-click"} Home for this device's earlier one`, action: { label: "Use earlier", run: () => void restoreEarlier().catch(fail) } });
+    }, () => {});
+  }, [kept]);
 
   /** Taken at the press of an invite's Accept, what opens its file once it is accepted: as a joined one is (pages/ShareOpen.tsx), its app got first where it isn't here. Only while the person is still on Home, and it is the `last` they accepted. */
   const openerOfAccepted = () => {
@@ -465,7 +475,7 @@ export function Dashboard() {
   /** Takes icons off Home, by their keys, or puts them back on it. */
   function setOff(ids: string[], hidden: boolean) {
     // Back on Home under every name it was saved by.
-    if (!hidden) ids = [...ids, ...[...inSlot].flatMap(([was, now]) => (ids.includes(now) ? was : []))];
+    if (!hidden) ids = [...ids, ...[...names].flatMap(([was, now]) => (ids.includes(now) ? was : []))];
     setSaved((was) => ({ ...was, hidden: [...(was.hidden ?? []).filter((k) => !ids.includes(k)), ...(hidden ? ids : [])] }));
     void setHomeHidden(ids, hidden).catch(fail);
   }
@@ -487,7 +497,7 @@ export function Dashboard() {
     const one = others.length === 1 ? icons.get(others[0]!) : undefined;
     const detail = others.includes(STORE_ID)
       ? `${touched() ? "Touch and hold" : "Right-click"} Home to open the App Store`
-      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${store ? "The App Store has it" : "Explore has it"}`;
+      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${account === "signed-in" ? "Gone on all your devices. " : ""}${notHere.get(one?.key ?? "")?.away ? "A device that has it keeps it in its Library" : store ? "The App Store has it" : "Explore has it"}`;
     setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => setOff(others, false) } });
   }
   /** Ask Alto off the dock, or back in it: Home's own menu has the way back. */
@@ -516,7 +526,8 @@ export function Dashboard() {
   const homeApps = [...(apps?.values() ?? [])].filter((a) => !removing.has(a.id));
   // The app here each of SLOTS is, by its id: its icon keeps the slot's key, whatever a saved layout calls it.
   const inSlot = slotKeys(homeApps);
-  const saved = renamed(kept, inSlot);
+  const names = new Map([...inSlot, ...homeApps.map((a) => [appIcon(a.bundleId, movedFromOf(a)), inSlot.get(a.id) ?? a.id] as const)]);
+  const saved = renamed(kept, names);
   /** Whether an app with this DID is being removed: nothing stands in for it meanwhile, and it is off Home once it is gone (apps.ts removeApp). */
   const leaving = (did: string) => !!copyOf([...(apps?.values() ?? [])].filter((a) => removing.has(a.id)), did);
   // The store's catalog, for the icons of its apps that aren't here (SLOTS), and for the View menu's Store.
@@ -595,6 +606,9 @@ export function Dashboard() {
   }
   const openPin = (pin: HomePin) => void pinTab(pin).then(goFromHere(), fail);
   for (const pin of pins) {
+    // On a computer this browser doesn't know (the person's other devices do): nothing here could open it.
+    const host = pin.kind === "folder" ? pin.host : parseLiveWorkerId(pin.id)?.host;
+    if (host && host !== CLOUD && !liveWorkerHosts().some((h) => h.id === host)) continue;
     if (pin.kind === "folder") {
       const inside = [
         ...folders.filter((d) => d.host === pin.host && d.parent === pin.id).map((d) => ({ key: d.id, name: d.name, appKey: d.id, folder: { color: d.color } })),
@@ -646,6 +660,13 @@ export function Dashboard() {
     notHere.set(key, entry);
     icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, description: entry.description, open: () => openFromStore(entry) });
   }
+  // The apps on the person's Home that only their other devices have (lib/home-sync.ts): each is added by its first open.
+  const away = new Map((saved.away ?? []).filter(({ app }) => !copyOf(homeApps, app.did) && !leaving(app.did)).map((a) => [a.key, a]));
+  for (const [key, { app }] of away) {
+    const entry = awayEntry(app, catalog);
+    notHere.set(key, entry);
+    icons.set(key, { key, name: app.name, icon: entry.icon, appKey: app.did, description: app.description, open: () => openFromStore(entry) });
+  }
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
   // Removed, and in the App Store to add again: in no view here. With no App Store, Explore puts it back.
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);
@@ -675,7 +696,7 @@ export function Dashboard() {
   /** Keeps a layout: the shell's own icons, and apps still here, keep their places while hidden. */
   const saveLayout = (next: HomeLayout) => {
     if (view.sort === "name") next = { dock: next.dock, grid: [...own.grid.filter((k) => next.grid.includes(k)), ...next.grid.filter((k) => !own.grid.includes(k))] };
-    const home = withHidden(next, saved, (k) => SHELL_KEYS.has(k) || !apps || apps.has(k) || !!pinOf(k));
+    const home = withHidden(next, saved, (k) => SHELL_KEYS.has(k) || away.has(k) || !apps || apps.has(k) || !!pinOf(k));
     setSaved((was) => ({ ...was, ...home }));
     void setHomeLayout(home).catch(fail);
   };

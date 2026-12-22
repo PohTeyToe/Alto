@@ -158,6 +158,9 @@ export function loadAccount(force = false): Promise<Account> {
   return run;
 }
 
+/** Calls `fn` each time the sign-in is read, until the page goes. */
+export const onAccountChanged = (fn: () => void): void => void listeners.add(fn);
+
 /** Calls `fn` as the sign-in state changes, read here or told by another tab; reads it when nothing has yet. */
 export const onAccount = (fn: () => void) => {
   listeners.add(fn);
@@ -207,7 +210,9 @@ export function signOut() {
   // SIGN_OUT_PUSH_MS, then the logout goes on regardless. One that didn't end in time ends as the next page starts
   // signed out (startPush), and the account drops it when its next push answers 410.
   const pushEnded = import("./push").then((m) => m.endPushForSignOut()).catch(() => {});
-  void Promise.race([pushEnded, new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
+  // What the account alone has on Home goes with it (home-sync.ts).
+  const left = import("./home-sync").then((m) => m.leaveHome()).catch(() => {});
+  void Promise.race([Promise.all([pushEnded, left]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
 }
 const SIGN_OUT_PUSH_MS = 1_500;
 

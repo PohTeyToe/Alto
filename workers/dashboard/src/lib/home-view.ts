@@ -2,7 +2,7 @@
 // aiellie.apps' Apps has it (apps/apps/src/apps.tsx View): as icons on the desktop or as a list, their order, and their icons' size; and
 // by its first rows, one set as icons in Home's place: the library (all of the person's, the dock's too, and what they
 // took off Home), or the App Store's, for its members. And whether Home's tips are on (Help's Tips, from the account's menu: components/Help.tsx; components/Tips.tsx).
-// Kept per browser, as the theme is (theme.ts).
+// Kept per browser, as the theme is (theme.ts); signed in, the person's other devices get the order, the look and the size too (home-sync.ts).
 import { useMemo, useSyncExternalStore } from "react";
 import { useStoreAccess } from "./catalog";
 
@@ -27,7 +27,22 @@ function kept(): HomeView {
 
 let view = kept();
 
-export function setHomeView(next: Partial<HomeView>) {
+const pickedListeners = new Set<() => void>();
+/** Calls `fn` each time the person picks how Home shows, here (home-sync.ts keeps it for their other devices). */
+export const onHomeViewPicked = (fn: () => void): void => void pickedListeners.add(fn);
+export const viewNow = (): HomeView => view;
+
+if (typeof addEventListener === "function")
+  addEventListener("storage", (e: StorageEvent) => {
+    if (e.key !== KEY) return;
+    // How Home shows is the browser's; its set and its tips are the tab's.
+    const { show, sort, size } = kept();
+    view = { ...view, show, sort, size };
+    for (const tell of listeners) tell();
+  });
+
+/** `picked`: by the person here, rather than on another device. */
+export function setHomeView(next: Partial<HomeView>, picked = true) {
   view = { ...view, ...next };
   try {
     localStorage.setItem(KEY, JSON.stringify(view));
@@ -35,6 +50,7 @@ export function setHomeView(next: Partial<HomeView>) {
     // It holds for this page.
   }
   for (const tell of listeners) tell();
+  if (picked) for (const tell of pickedListeners) tell();
 }
 
 const useKeptView = () =>

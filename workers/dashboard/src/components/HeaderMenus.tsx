@@ -9,6 +9,7 @@ import { CLOUD } from "../lib/live-workers/model";
 import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { useStoreAccess } from "../lib/catalog";
+import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { applyUpdate, useInstall, usePwa } from "../lib/pwa";
 import { openQuickOpen, openSettings } from "../lib/sandbox";
@@ -274,6 +275,9 @@ export function ViewRows({ noStore }: { noStore?: boolean }) {
   const { sets, sort, size } = view;
   // The store is for its members: for anyone else it isn't offered, nor shown (pages/Dashboard.tsx).
   const store = useStoreAccess();
+  // This device's Home from before it was joined with the person's others, for a while (lib/home-sync.ts).
+  const [earlier, setEarlier] = useState(false);
+  useEffect(() => void earlierHome().then((e) => setEarlier(!!e), () => {}), []);
   return (
     <>
       {SETS.filter((s) => (store && !noStore) || s.value !== "store").map((s) => (
@@ -305,6 +309,11 @@ export function ViewRows({ noStore }: { noStore?: boolean }) {
           </MenuItem>
         ))}
       </MenuSub>
+      {earlier && (
+        <MenuItem icon="history" onClick={() => void restoreEarlier()}>
+          Use this device&apos;s earlier Home
+        </MenuItem>
+      )}
     </>
   );
 }

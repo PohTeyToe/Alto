@@ -35,6 +35,7 @@ import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { ROOT } from "./drive";
 import { filePeople } from "./file-people";
 import { filesAsTheyCome, listFiles } from "./file-list";
+import { homeWrites } from "./home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/lib/error-reports";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
@@ -1225,6 +1226,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // The person's file tree (workers/cloud/drive.ts): the page's, or a CLI's on their device login.
     const drive = path === "/drive" || path.startsWith("/drive/") ? path : path === "/cli/drive" || path.startsWith("/cli/drive/") ? path.slice(4) : undefined;
     if (drive) return this.#drive(request, drive, user);
+    // Their Home, the same on all their devices (workers/cloud/home-layout.ts), for the shell alone: POST /home sends a
+    // device's changes and answers what changed since it read last; GET /home/watch hears {"t":"home"} as it changes.
+    if (path === "/home" && request.method === "POST") {
+      const sent = homeWrites(await jsonBody(request), Date.now(), DECIDED_AGE_MAX_MS);
+      if (!sent) return fail("bad-request", "Send { device, since, now, writes: [{ k, v, at }] }.", 400);
+      // The page's sign-in may have changed since it wrote this down: another person's Home is never written.
+      if (new URL(request.url).searchParams.get("as") !== user) return fail("other-user", "Someone else is signed in now.", 409);
+      return json(await this.ctx.exports.Drive.getByName(user).home(sent.device, sent.since, sent.writes, sent.expect));
+    }
+    if (path === "/home/watch" && request.method === "GET") return this.ctx.exports.Drive.getByName(user).fetch(new Request("https://drive.internal/home", { headers: { upgrade: request.headers.get("upgrade") ?? "" } }));
     // /token: the shell's, per app, bound to the key its page names (`jkt`), so it stands only with that key's proof
     // for each request (routing.ts checkShell). /cli/token: the same for a CLI signed in by
     // device login (the dashboard worker sends it here only without an Origin);

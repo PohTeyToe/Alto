@@ -17,6 +17,7 @@ import { listApps } from "./lib/apps";
 import { keepDecisions } from "./lib/decisions";
 import { tellUnsaved } from "./lib/unsaved";
 import { listLiveFiles } from "./lib/live-files";
+import { startHomeSync } from "./lib/home-sync";
 import { loadAccount } from "./lib/cloud";
 import { restoreReturnHash, resumeHandoff } from "./lib/sign-in";
 import { syncAi } from "./lib/ai-account";
@@ -170,6 +171,7 @@ function start() {
   requestAnimationFrame(() => {
     startUpdateChecks();
     void startHosts();
+    startHomeSync();
     // Signed in: this device's AI key and each app's AI grant and limit reach the account.
     void loadAccount().then((a) => {
       if (a.status === "signed-in") void syncAi();
