@@ -193,7 +193,9 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
 
   function post(p: Pending) {
     setPending((all) => [...all.filter((x) => x.id !== p.id), { ...p, failed: false }]);
-    send.send(p.channel, p.id, p.text, p.replyTo, p.files?.map((f) => f.id), p.thread).catch((e: unknown) => {
+    // The file has it. Still waiting a moment later, it was deleted before this page saw it.
+    const sent = () => void setTimeout(() => setPending((all) => all.filter((x) => x.id !== p.id)), 2000);
+    send.send(p.channel, p.id, p.text, p.replyTo, p.files?.map((f) => f.id), p.thread).then(sent, (e: unknown) => {
       if (p.files && e instanceof StatewireSendError && "code" in e.failure && e.failure.code === "no-file") {
         // Its files waited too long and were dropped, so no retry can send it: it goes back to be sent again, with the files uploaded anew.
         setPending((all) => all.filter((x) => x.id !== p.id));
@@ -234,6 +236,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   const openChannel = (id: string, message?: string) => {
     setPicked(id);
     setGoTo(message === undefined ? undefined : { id: message });
+    setOpened(undefined);
   };
   // A mention that comes while the page is open says so, unless what it is in is in view; it goes once it is read, or after a while.
   const [news, setNews] = useState<Unread[]>([]);
@@ -334,7 +337,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
         sizes={{ right: ["296px", "240px", "420px"] }}
         headers={{
           left: <CommunityMenu name={state.community.name} isAdmin={isAdmin} canInvite={rank === "owner"} onInvite={invite} onDownload={() => busy("Preparing a copy", downloadCopy(worker, state.community.name))} onImport={rank === "owner" && isNew ? (file) => busy("Bringing the copy in", importCopy(send, file)) : undefined} onSettings={() => setEditing({ what: "community" })} onNewChannel={() => setEditing({ what: "channel", category: null })} onNewCategory={() => setEditing({ what: "category" })} />,
-          main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).length} pinned={() => send.pinned(channel.id)} threads={channel.forum ? [] : threads} unreadThread={unreadThread} onThread={openThread} inThread={!!thread} onMembers={toMembers} nameOf={nameOf} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onDelete={() => setDeleting({ channel })} onShare={invite} />,
+          main: channel && <Bar key={channel.id} channel={channel} pins={state.pins.filter((p) => p.channel === channel.id).map((p) => p.message)} pinned={() => send.pinned(channel.id)} threads={channel.forum ? [] : threads} unreadThread={unreadThread} onThread={openThread} inThread={!!thread} onMembers={toMembers} nameOf={nameOf} onPinned={(id) => setGoTo({ id })} isAdmin={isAdmin} viewOnly={!canEdit} onEdit={() => setEditing({ what: "channel", channel, category: channel.category })} onDelete={() => setDeleting({ channel })} onShare={invite} />,
           right: thread && channel ? (
             <ThreadHead
               thread={thread}
@@ -617,7 +620,7 @@ function CommunityMenu({ name, isAdmin, canInvite, onInvite, onDownload, onImpor
 }
 
 /** The main header: the open channel's name (an admin's menu) and its topic; its threads, pins, Members and Share across from them. */
-function Bar({ channel, pins, pinned, threads, unreadThread, onThread, inThread, onMembers, nameOf, onPinned, isAdmin, viewOnly, onEdit, onDelete, onShare }: { channel: Channel; pins: number; pinned: () => Promise<Message[]>; threads: Thread[]; unreadThread: (t: Thread) => boolean; onThread: (id: string) => void; inThread: boolean; onMembers: () => void; nameOf: (id: string) => string; onPinned: (id: string) => void; isAdmin: boolean; viewOnly: boolean; onEdit: () => void; onDelete: () => void; onShare: () => void }) {
+function Bar({ channel, pins, pinned, threads, unreadThread, onThread, inThread, onMembers, nameOf, onPinned, isAdmin, viewOnly, onEdit, onDelete, onShare }: { channel: Channel; pins: string[]; pinned: () => Promise<Message[]>; threads: Thread[]; unreadThread: (t: Thread) => boolean; onThread: (id: string) => void; inThread: boolean; onMembers: () => void; nameOf: (id: string) => string; onPinned: (id: string) => void; isAdmin: boolean; viewOnly: boolean; onEdit: () => void; onDelete: () => void; onShare: () => void }) {
   const { toggle, isOpen } = usePanels();
   const narrow = useNarrow();
   const name = (
@@ -673,9 +676,9 @@ function Bar({ channel, pins, pinned, threads, unreadThread, onThread, inThread,
               )}
             </Pop>
           )}
-          {pins > 0 && (
+          {pins.length > 0 && (
             <Pop label="Pinned messages" align="end" trigger={<IconButton icon={PinIcon} label="Pinned messages" />}>
-              {(close) => <PinnedList key={pins} read={pinned} nameOf={nameOf} onPick={(id) => (close(), onPinned(id))} />}
+              {(close) => <PinnedList key={pins.join()} read={pinned} nameOf={nameOf} onPick={(id) => (close(), onPinned(id))} />}
             </Pop>
           )}
           <IconButton icon={UserGroupIcon} label="Members" shortcut="mod+i" on={isOpen("right") && !inThread} onClick={() => (inThread && isOpen("right") ? onMembers() : toggle("right"))} />

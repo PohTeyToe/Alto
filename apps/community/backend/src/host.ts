@@ -443,11 +443,6 @@ export class Store {
     return this.#sql(`${SELECT} WHERE m.n > ? ORDER BY m.n LIMIT ?`, n, limit).map(messageOf);
   }
 
-  /** Whether its stream's document (its newest STREAM_SIZE) no longer reaches back to it. */
-  isOld(m: Message): boolean {
-    return Number(this.#sql(`SELECT count(*) AS c FROM (SELECT 1 FROM messages WHERE channel = ? AND thread_id IS ? AND n > ? LIMIT ?)`, m.channel, m.thread ?? null, m.n, STREAM_SIZE)[0]!.c) >= STREAM_SIZE;
-  }
-
   edit(id: string, text: string, mentions: Mention[], at: number): void {
     this.#sql(`UPDATE messages SET text = ?, mentioned = ?, edited_at = ? WHERE id = ?`, text, JSON.stringify(mentions), at, id);
   }
@@ -628,6 +623,9 @@ export const EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
 /** Seconds, as a person reads them: "12 s", "2 min". */
 const wait = (s: number) => (s < 60 ? `${s} s` : `${Math.ceil(s / 60)} min`);
 
+/** Words alone, to compare them without their Markdown and spaces. */
+const bare = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
 const NOT_NEW = "A copy goes into a new community. This one has messages or channels of its own already.";
 
 /** What a system message says of the person it is about. */
@@ -754,12 +752,13 @@ const CommunityHost = resource((file: CommunityFile) => {
   const unmount = (id: string) => {
     if (mounted.delete(id)) getStateHost(state)!.unmount(STREAM_PROTOCOL, [id]);
   };
-  /** Message `m` changed or went: its stream's document, the thread's that started from it, and pages showing it from further back. */
+  /** Message `m` changed or went: its stream's document, the thread's that started from it, and pages that have it from further back. */
   const changed = (m: Message) => {
     remount(m.thread ?? m.channel);
     const from = state.threads.find((t) => t.root === m.id);
     if (from) remount(from.id);
-    if (file.store.isOld(m)) state.touched = [...state.touched.slice(-19), { id: m.id, v: (state.touched.at(-1)?.v ?? 0) + 1 }];
+    // After the documents: a page that hears of it has them as they are now.
+    state.touched = [...state.touched.slice(-19), { id: m.id, stream: m.thread ?? m.channel, v: (state.touched.at(-1)?.v ?? 0) + 1 }];
   };
   /** A thread's count and newest message, after one came or went. */
   const recount = (id: string) => {
@@ -966,6 +965,12 @@ const CommunityHost = resource((file: CommunityFile) => {
       relast(c);
       if (whole && c.forum) return { deleted: id };
       if (m.thread) recount(m.thread);
+      // A thread named by the message's first words, as the page suggests, doesn't keep them.
+      const left = state.threads.find((t) => t.root === id);
+      if (left && !c.forum && bare(m.text).startsWith(bare(left.title))) {
+        left.title = "Deleted message";
+        file.store.setThread(left);
+      }
       changed(m);
       return { deleted: id };
     },

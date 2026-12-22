@@ -1,61 +1,135 @@
 // The messages of one stream as its view has them: its document (the newest, which the host keeps in step), and the older
 // ones history answered as the person scrolled up. Older ones are kept only while each new document goes on from the last:
-// then what slides out of it joins them, and one that changes is read again (State's `touched`). After any break they are
-// dropped, so scrolling up reads them as they are by then. After each reconnect there is no document until view answers:
-// the last one stays in view till then.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+// then what slides out of it joins them, as it was there, and one that changes is read again (State's `touched`). After any
+// break they are dropped, so scrolling up reads them as they are by then. After each reconnect there is no document until
+// view answers: the last one stays in view till then.
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { STREAM_PROTOCOL, STREAM_SIZE, type Message, type State, type Stream } from "../backend/src/community";
 import type { Send } from "./main";
 
 export type Documents = { get: (protocol: string, key?: readonly string[]) => unknown; subscribe: (listener: () => void) => () => void };
 
+/** How often one read of older messages starts over because the oldest one shown went meanwhile. */
+const TRIES = 3;
+
+type Ask = { history: (before: string) => Promise<Stream>; message: (id: string) => Promise<Message | null> };
+
+/** A stream's messages on the page. `ask`: the host's history and message for it. `draw` runs after each change. */
+export class Kept {
+  doc?: Stream;
+  older?: Stream;
+  /** The last break: `after` is the newest message shown before it. */
+  broke?: { after: number };
+  #cut = false;
+  /** How often the older ones were dropped: what was asked before a drop is no answer after it. */
+  #drops = 0;
+  readonly #ask: Ask;
+  readonly #draw: () => void;
+
+  constructor(ask: Ask, draw: () => void) {
+    this.#ask = ask;
+    this.#draw = draw;
+  }
+
+  /** The stream's document as it is now, or none while the page is cut off. */
+  follow(doc: Stream | undefined): void {
+    if (!doc) return void (this.#cut = true);
+    const before = this.doc?.messages ?? [];
+    const from = doc.messages[0]?.n ?? 0;
+    const goesOn = !this.#cut && (!before.length || before.at(-1)!.n >= from);
+    this.doc = doc;
+    this.#cut = false;
+    if (!goesOn) this.#break(before.at(-1));
+    // It holds the whole stream.
+    else if (!doc.more) this.#forget();
+    else if (this.older) this.older = { ...this.older, messages: [...this.older.messages.filter((m) => !before.length || m.n < before[0]!.n), ...before].filter((m) => m.n < from) };
+    this.#draw();
+  }
+
+  /** `newest`: the newest message shown till now, if any was. */
+  #break(newest: Message | undefined): void {
+    this.#forget();
+    if (newest) this.broke = { after: newest.n };
+  }
+
+  #forget(): void {
+    this.older = undefined;
+    this.#drops++;
+  }
+
+  /** What is older may not be so any more. */
+  drop(): void {
+    this.#break(this.doc?.messages.at(-1));
+    this.#draw();
+  }
+
+  /** Message `id` changed or went. */
+  async touch(id: string): Promise<void> {
+    // The document has it as it is.
+    if (!this.older || this.doc?.messages.some((m) => m.id === id)) return;
+    const drops = this.#drops;
+    try {
+      const now = await this.#ask.message(id);
+      if (this.#drops !== drops) return;
+      this.older = { ...this.older, messages: this.older.messages.flatMap((m) => (m.id === id ? (now ? [now] : []) : [requoted(m, id, now)])) };
+      this.#draw();
+    } catch {
+      if (this.#drops === drops) this.drop();
+    }
+  }
+
+  get #oldest(): Message | undefined {
+    return this.older?.messages[0] ?? this.doc?.messages[0];
+  }
+
+  /** Reads the messages before the oldest shown; answers whether any came. Throws what the host said. */
+  async readOlder(): Promise<boolean> {
+    for (let tries = 0; tries < TRIES; tries++) {
+      const first = this.#oldest;
+      if (!first || !(this.older ?? this.doc)!.more) return false;
+      // From here on what slides out of the document is kept, so new messages never make the answer miss.
+      this.older ??= { messages: [], more: true };
+      const drops = this.#drops;
+      const got = await this.#ask.history(first.id).catch((e: unknown) => {
+        // Deleted meanwhile: again, from the one that is oldest now.
+        if (this.#oldest?.id === first.id) throw e;
+      });
+      if (!got || this.#drops !== drops || this.#oldest?.id !== first.id) continue;
+      this.older = { messages: [...got.messages, ...(this.older?.messages ?? [])], more: got.more };
+      this.#draw();
+      return got.messages.length > 0;
+    }
+    return false;
+  }
+}
+
 /** Stream `id`'s messages, for its own view alone: made anew (keyed by it) each time the stream opens, so nothing kept from the last time is shown beside a newer document. */
 export function useStream(id: string, documents: Documents | undefined, send: Send, touched: State["touched"], problem: (e: unknown) => void) {
-  const doc = useSyncExternalStore(
-    (listen) => documents?.subscribe(listen) ?? (() => {}),
-    () => documents?.get(STREAM_PROTOCOL, [id]) as Stream | undefined,
-  );
-  const [older, setOlder] = useState<Stream>();
-  /** The last break: `after` is the newest message shown before it. */
-  const [broke, setBroke] = useState<{ after: number }>();
-  const was = useRef<Stream>(undefined);
-  const cut = useRef(false);
-  useLayoutEffect(() => {
-    if (!doc) return void (cut.current = true);
-    const before = was.current?.messages ?? [];
-    const newest = before.at(-1)?.n;
-    const from = doc.messages[0]?.n ?? 0;
-    const goesOn = !cut.current && newest !== undefined && newest >= from;
-    was.current = doc;
-    cut.current = false;
-    if (goesOn) return setOlder((o) => o && { ...o, messages: [...o.messages, ...before.filter((m) => m.n < from && m.n > (o.messages.at(-1)?.n ?? 0))] });
-    setOlder(undefined);
-    if (newest !== undefined) setBroke({ after: newest });
-  }, [doc]);
+  const [, draw] = useReducer((n: number) => n + 1, 0);
+  const [kept] = useState(() => new Kept({ history: (before) => send.history(id, before, STREAM_SIZE), message: (m) => send.message(m) }, draw));
+  const now = () => documents?.get(STREAM_PROTOCOL, [id]) as Stream | undefined;
+  const doc = useSyncExternalStore((listen) => documents?.subscribe(listen) ?? (() => {}), now);
+  useLayoutEffect(() => kept.follow(doc), [doc]);
 
   const latest = touched.at(-1)?.v ?? 0;
   const seen = useRef(latest);
   useEffect(() => {
-    for (const t of touched.filter((x) => x.v > seen.current))
-      void send.message(t.id).then(
-        (m) => setOlder((o) => o && { ...o, messages: o.messages.flatMap((x) => (x.id === t.id ? (m ? [m] : []) : [requoted(x, t.id, m)])) }),
-        () => setOlder(undefined),
-      );
+    // The changes are in the document by now, drawn yet or not.
+    kept.follow(now());
+    // More changed at once than the state names.
+    if (touched[0] && touched[0].v > seen.current + 1 && kept.older) kept.drop();
+    for (const t of touched) if (t.v > seen.current && t.stream === id) void kept.touch(t.id);
     seen.current = latest;
   }, [latest]);
 
-  /** Reads the messages before `before`, the oldest shown; answers whether any came. One that is no longer the oldest by then adds nothing. */
-  async function readOlder(before: string): Promise<boolean> {
-    try {
-      const got = await send.history(id, before, STREAM_SIZE);
-      setOlder((o) => ((o ?? was.current)?.messages[0]?.id === before ? { messages: [...got.messages, ...(o?.messages ?? [])], more: got.more } : o));
-      return got.messages.length > 0;
-    } catch (e) {
-      problem(e);
-      return false;
-    }
-  }
-  return { stream: doc ?? was.current, older, readOlder, broke };
+  /** Answers once what came is in the list. */
+  const readOlder = () =>
+    kept.readOlder().then(
+      (came) => (flushSync(draw), came),
+      (e: unknown) => (problem(e), false),
+    );
+  return { stream: doc ?? kept.doc, older: kept.older, readOlder, broke: kept.broke };
 }
 
 /** A message whose reply quotes message `id`, with that one as it is now. */
