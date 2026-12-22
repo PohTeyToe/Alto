@@ -85,14 +85,17 @@ async function chunkGone(error: unknown): Promise<boolean | undefined> {
   }
 }
 
+/** The built file a failed import names, for a report: its name alone, never the error's own words. WebKit names none. */
+const fileOf = (error: unknown) => /\/assets\/([\w.-]+\.(?:js|css))\b/.exec(error instanceof Error ? error.message : String(error))?.[1] ?? "a file the browser doesn't name";
+
 /** Files a lazy import that failed every try though its file is there, and any whose failure nobody caught. */
 export function watchStaleChunks(fileError: (message: string) => void): void {
   onChunkFailed(async (error) => {
-    if ((await chunkGone(error)) === false) fileError(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+    if ((await chunkGone(error)) === false) fileError(`A lazy import failed though its file is there: ${fileOf(error)}`);
   });
   window.addEventListener("unhandledrejection", (e) => {
     if (!isStaleChunk(e.reason)) return;
     e.preventDefault();
-    if (!said.has(e.reason)) fileError("A lazy import failed and its caller neither says so nor marks it background");
+    if (!said.has(e.reason)) fileError(`A lazy import failed and its caller neither says so nor marks it background: ${fileOf(e.reason)}`);
   });
 }

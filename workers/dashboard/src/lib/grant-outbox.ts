@@ -66,11 +66,47 @@ const changed = (did: string, cap: AccountCap, added = false, taken?: Taken) => 
   tell(did, cap);
   channel?.postMessage({ did, cap, added, taken });
 };
+
+/** What an answer from the account holds; one that couldn't be read throws. */
+const reached = <T>(answer: T | null | undefined): T => {
+  if (!answer) throw new Error("Couldn't reach your account.");
+  return answer;
+};
+/**
+ * The account's part for a capability: `take` puts a policy the account took into this tab's kept answer, `put` sends
+ * one and answers the one that stands, `held` reads the account's. Loads that capability's code alone, so one whose
+ * file is missing for a moment never holds up another.
+ */
+async function accountPart(cap: AccountCap): Promise<{
+  take(did: string, policy: Policy | null): void;
+  put(did: string, policy: Policy | null, as: string, at?: number): Promise<Policy | null>;
+  held(did: string): Promise<Policy | null | undefined>;
+}> {
+  if (cap === "ai") {
+    const m = await import("./ai-account");
+    return {
+      take: (did, policy) => m.takeAiPolicy(did, policy as AppPolicy | null),
+      put: (did, policy, as, at) => m.putAiPolicy(did, policy as AppPolicy | null, as, at),
+      held: async (did) => reached(await m.loadCloudAi(true)).apps[did]?.policy,
+    };
+  }
+  if (cap === "notifications") {
+    const m = await import("./push");
+    return {
+      take: (did, policy) => m.takePushPolicy(did, policy as PushPolicy | null),
+      put: (did, policy, as, at) => m.putPushPolicy(did, policy as PushPolicy | null, as, at),
+      held: async (did) => reached(await m.loadCloudPush(true)).apps[did],
+    };
+  }
+  const m = await import("./connections-account");
+  return {
+    take: (did, policy) => m.takePolicy(cap, did, policy as ConnectionPolicy | null),
+    put: (did, policy, as, at) => m.pushPolicy(cap, did, policy as ConnectionPolicy | null, as, at),
+    held: async (did) => reached(await m.loadCloudConnections(true)).providers[cap]?.apps[did],
+  };
+}
 const take = async (did: string, cap: AccountCap, taken: Taken) => {
-  if (!taken) return;
-  if (cap === "ai") (await import("./ai-account")).takeAiPolicy(did, taken.policy as AppPolicy | null);
-  else if (cap === "notifications") (await import("./push")).takePushPolicy(did, taken.policy as PushPolicy | null);
-  else (await import("./connections-account")).takePolicy(cap, did, taken.policy as ConnectionPolicy | null);
+  if (taken) (await accountPart(cap)).take(did, taken.policy);
 };
 channel?.addEventListener("message", async (e: MessageEvent<{ did: string; cap: AccountCap; added: boolean; taken?: Taken }>) => {
   await background(take(e.data.did, e.data.cap, e.data.taken));
@@ -114,13 +150,17 @@ const apply = (view: AccountView, op: Op) => {
   else if (op.cap === "ai" && view.ai[op.did]) view.ai[op.did] = { ...view.ai[op.did]!, limit: op.limit };
 };
 
+/** When the notifications' code last didn't load, and how long the grants then read without trying it (its tries take 7.5 s). */
+let pushMissedAt = -Infinity;
+const PUSH_AGAIN_MS = 30_000;
+
 /** The account's grants with its waiting ops on top; undefined signed out or while the account can't be read. */
 export async function accountView(force = false): Promise<AccountView | undefined> {
   const account = await loadAccount();
   if (account.status !== "signed-in") return undefined;
   const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
   // Its code not loading is its pushes not reading (below).
-  const pushes = import("./push").then((m) => m.loadCloudPush(force), () => undefined);
+  const pushes = Date.now() - pushMissedAt < PUSH_AGAIN_MS ? undefined : import("./push").then((m) => m.loadCloudPush(force), () => void (pushMissedAt = Date.now()));
   const [ai, conns, push] = await Promise.all([loadCloudAi(force), loadCloudConnections(force), pushes]);
   if (!ai || !conns) return undefined;
   // Notifications' grants only where the account's pushes read: AI and connections don't wait on them, and an app is
@@ -134,37 +174,11 @@ export async function accountView(force = false): Promise<AccountView | undefine
 
 /** Sends one op; resolves, with what the account took, once it has it (or it no longer applies). Throws its refusal. */
 async function send(op: Op): Promise<Taken> {
-  const [{ loadCloudAi, putAiPolicy }, { loadCloudConnections, pushPolicy }, { loadCloudPush, putPushPolicy }] = await Promise.all([
-    import("./ai-account"),
-    import("./connections-account"),
-    import("./push"),
-  ]);
-  const put = async (policy: Policy | null): Promise<Taken> => {
-    // The account answers the decision that stands: this one, or a later one made elsewhere, which this tab and the
-    // others take in its place.
-    const stands =
-      op.cap === "ai"
-        ? await putAiPolicy(op.did, policy as AppPolicy | null, op.account, op.at)
-        : op.cap === "notifications"
-          ? await putPushPolicy(op.did, policy as PushPolicy | null, op.account, op.at)
-          : await pushPolicy(op.cap, op.did, policy as ConnectionPolicy | null, op.account, op.at);
-    return { policy: stands };
-  };
-  const held = async (): Promise<Policy | null | undefined> => {
-    if (op.cap === "ai") {
-      const ai = await loadCloudAi(true);
-      if (!ai) throw new Error("Couldn't reach your account.");
-      return ai.apps[op.did]?.policy;
-    }
-    if (op.cap === "notifications") {
-      const push = await loadCloudPush(true);
-      if (!push) throw new Error("Couldn't reach your account.");
-      return push.apps[op.did];
-    }
-    const conns = await loadCloudConnections(true);
-    if (!conns) throw new Error("Couldn't reach your account.");
-    return conns.providers[op.cap]?.apps[op.did];
-  };
+  const part = await accountPart(op.cap);
+  // The account answers the decision that stands: this one, or a later one made elsewhere, which this tab and the
+  // others take in its place.
+  const put = async (policy: Policy | null): Promise<Taken> => ({ policy: await part.put(op.did, policy, op.account, op.at) });
+  const held = () => part.held(op.did);
   if (op.kind === "set") return put(op.policy);
   if (op.kind === "reset") return put(null);
   if (op.kind === "upload") return (await held()) ? undefined : put(op.policy);

@@ -27,7 +27,7 @@ import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
 import { useArmed } from "./useArmed";
 import { answerLeavePrompt, type LeavePrompt } from "../lib/dbcr";
 import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
-import { DEVICE_PUSH_TEXT, turnOnPush, useDevicePush } from "../lib/push";
+import type { DevicePush } from "../lib/push";
 import { errorLine, noticeLine } from "./looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
 import { listHosts, PROVIDER_NAMES, type AgentbaseHostView } from "../lib/agent-sessions";
@@ -255,13 +255,32 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
     });
   }, [ai]);
   // Notifications: this device's part (src/lib/push.ts). Allow turns it on too where it's off, in the click itself, so
-  // the browser asks next; why it couldn't shows in Settings.
+  // the browser asks next; why it couldn't shows in Settings. Its code is this question's alone (requestPermission has
+  // loaded it by now): no other question waits for it.
   const notifications = prompt.cap === "notifications";
-  const device = useDevicePush();
+  const [push, setPush] = useState<typeof import("../lib/push")>();
+  const [device, setDevice] = useState<DevicePush>();
+  useEffect(() => {
+    if (!notifications) return;
+    let live = true;
+    let off = () => {};
+    void import("../lib/push").then(
+      (m) => {
+        if (!live) return;
+        setPush(m);
+        off = m.watchDevicePush(setDevice);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+      off();
+    };
+  }, [notifications]);
   const answer = (grant: "granted" | "denied" | undefined) => {
     if (answered.current) return;
     answered.current = true;
-    if (notifications && grant === "granted" && device === "off") void turnOnPush().catch(() => {});
+    if (push && grant === "granted" && device === "off") void push.turnOnPush().catch(() => {});
     answerPrompt(prompt.id, grant, ai && grant === "granted" ? limit : undefined);
   };
   return (
@@ -282,8 +301,8 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
               : cap.detail}
       </p>
       {ai && !gateway && <LimitPicker value={DEFAULT_LIMIT} onChange={setLimit} />}
-      {notifications && device && device !== "on" && (
-        <p className={noticeLine}>{device === "off" ? "Allow also turns notifications on for this device; your browser asks next." : DEVICE_PUSH_TEXT[device]}</p>
+      {push && device && device !== "on" && (
+        <p className={noticeLine}>{device === "off" ? "Allow also turns notifications on for this device; your browser asks next." : push.DEVICE_PUSH_TEXT[device]}</p>
       )}
       <p className={noticeLine}>You can change this in Settings.</p>
       <div className={dialogActions}>

@@ -181,19 +181,22 @@ export async function removePushDevice(id: string): Promise<void> {
   if (!res.ok) throw await failure(res);
 }
 
+/** Tells `fn` this device's state, now and each time it changes, until the function it returns is called. */
+export function watchDevicePush(fn: (state: DevicePush) => void): () => void {
+  let live = true;
+  const read = () => void devicePush().then((s) => live && fn(s));
+  read();
+  const off = onDevicePushChanged(read);
+  return () => {
+    live = false;
+    off();
+  };
+}
+
 /** This device's state, read again when it changes; undefined while it's read. */
 export function useDevicePush(): DevicePush | undefined {
   const [state, setState] = useState<DevicePush>();
-  useEffect(() => {
-    let live = true;
-    const read = () => void devicePush().then((s) => live && setState(s));
-    read();
-    const off = onDevicePushChanged(read);
-    return () => {
-      live = false;
-      off();
-    };
-  }, []);
+  useEffect(() => watchDevicePush(setState), []);
   return state;
 }
 
