@@ -350,9 +350,11 @@ export function dropLiveWorkersCache(did: string) {
   }
 }
 
-/** The user's LiveWorkers of this app on every host, as the app's alto.liveWorkers.list() sees them; [] when none answers. */
-export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[]> {
-  const hosts = liveWorkerHosts();
+/**
+ * The user's LiveWorkers of this app on every host, as the app's alto.liveWorkers.list() sees them; [] when none answers.
+ * `hosts`: the ones to ask besides the cloud.
+ */
+export async function listLiveWorkers(app: BackendApp, hosts = liveWorkerHosts()): Promise<LiveWorkerEntry[]> {
   if (!declares(app) && hosts.length === 0) return [];
   const acct = declares(app) ? await loadAccount() : undefined;
   const userKey = acct?.status === "signed-in" ? acct.user.id : "";
@@ -363,7 +365,7 @@ export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[
   if (inflight) return (await inflight).slice();
   let run: Promise<LiveWorkerEntry[]> | undefined;
   run = (async () => {
-    const res = await routeLiveWorker(app, { method: "GET", path: "/actors", headers: new Headers() }, cloudSide(app)).catch(() => undefined);
+    const res = await routeLiveWorker(app, { method: "GET", path: "/actors", headers: new Headers() }, cloudSide(app), hosts).catch(() => undefined);
     if (!res?.ok) return [];
     const entries = ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
     // Only a list nothing changed under: a drop while it ran forgot it.

@@ -498,8 +498,9 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return { id };
   }
 
-  async list(app: HostedApp): Promise<LiveWorkerEntry[]> {
-    const res = await this.#send(app, "GET", "/actors");
+  /** `signal`: gives up on the host, as in `files`. */
+  async list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]> {
+    const res = await this.#send(app, "GET", "/actors", { signal });
     if (!res.ok) throw await errorOf(res);
     const out: LiveWorkerEntry[] = [];
     for (const e of ((await res.json()) as { actors: LiveWorkerEntry[] }).actors) {

@@ -433,8 +433,13 @@ type CloudTree = { files: HostFile[]; folders: CloudFolder[]; trash: CloudTrashe
 let cachedCloudTree: ({ user: string; at: number } & CloudTree) | undefined;
 let pendingCloudTree: { user: string; promise: Promise<CloudTree> } | undefined;
 
+/** Counts the drops below: a listing kept from before the last one is no longer how things are (files.ts reading). */
+let treeDrops = 0;
+export const cloudTreeDrops = () => treeDrops;
+
 /** Drops the short-lived `/api/cloud/actors` tree memo after a file, folder, handle, or sign-in change. */
 export function dropCloudTreeCache(): void {
+  treeDrops++;
   cachedCloudTree = undefined;
   pendingCloudTree = undefined;
 }
@@ -469,18 +474,22 @@ export async function cloudTree(user: string): Promise<CloudTree> {
  */
 export async function ownCloudTree(): Promise<{
   signedIn: boolean;
+  /** The sign-in or the tree couldn't be read: empty says nothing of what is there. */
+  unread: boolean;
   files: HostFile[];
   folders: CloudFolder[];
   named: Map<string, Pick<HostFile, "title" | "folder" | "path">>;
   hostFolders: (CloudFolder & { host: typeof CLOUD })[];
   trash: CloudTrashed[];
 }> {
-  const acct = await loadAccount().catch(() => ({ status: "unavailable" as const }));
+  const acct = await loadAccount().catch(() => ({ status: "unavailable" as const, unreachable: true }));
   const signedIn = acct.status === "signed-in";
   const none: CloudTree = { files: [], folders: [], trash: [] };
-  const { files, folders, trash } = signedIn ? await cloudTree(acct.user.id).catch(() => none) : none;
+  let unread = acct.status === "unavailable" && !!acct.unreachable;
+  const { files, folders, trash } = signedIn ? await cloudTree(acct.user.id).catch(() => ((unread = true), none)) : none;
   return {
     signedIn,
+    unread,
     files,
     folders,
     trash,

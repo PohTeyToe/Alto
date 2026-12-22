@@ -12,10 +12,10 @@ import { copyText } from "alto-ui/clipboard";
 import { composing } from "alto-ui/keys";
 import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, Line, Menu, ScrollFade, Segments, Sidebar, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
 import { Panels, usePanels } from "alto-ui/kit/panels";
-import { useCallback, useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { ownsFile, pathTo } from "alto-ui/files";
-import { entriesIn, findEntries, folderId, hostLabel, items, moveTargets, nearest, placeName, placeOf, samePlace, type Entry, type Place, type SortBy } from "./files";
+import { entriesIn, findEntries, folderId, hostLabel, hostsThat, items, keepingWhile, moveTargets, nearest, placeName, placeOf, samePlace, stateOf, type Entry, type Place, type SortBy } from "./files";
 import { About, BrowseContext, DRAG, dragged, EntryItems, Pane, SortItems, SORTS, touch, useBrowse, type Browse, type Dragged, type View } from "./pane";
 
 const VIEWS: { value: View; label: string; icon: typeof GridViewIcon }[] = [
@@ -98,7 +98,7 @@ function Places() {
           }
         >
           {b.index?.hosts.map((h) => (
-            <SidebarItem key={h.id} note={b.index!.files.filter((f) => f.host === h.id).length || undefined} selected={!b.query && b.place.at === "folder" && b.place.host === h.id} onClick={() => (b.go({ at: "folder", host: h.id, folder: "" }), closeSheet())}>
+            <SidebarItem key={h.id} note={(!stateOf(b.index!, h.id) && b.index!.files.filter((f) => f.host === h.id).length) || undefined} selected={!b.query && b.place.at === "folder" && b.place.host === h.id} onClick={() => (b.go({ at: "folder", host: h.id, folder: "" }), closeSheet())}>
               {h.label}
             </SidebarItem>
           ))}
@@ -200,6 +200,12 @@ function Bar({ trail, step, setView, searching, setSearching, box }: { trail: { 
 
 // --- The path, under the pane
 
+/** The hosts whose files aren't here, in words: the ones still being asked, else the ones that couldn't be. */
+function unread(index: FileIndex): string {
+  const names = (state: "loading" | "unreachable") => new Intl.ListFormat("en").format(hostsThat(index, state).map((h) => h.label));
+  return names("loading") ? `Loading files on ${names("loading")}…` : names("unreachable") ? `Couldn't list files on ${names("unreachable")}` : "";
+}
+
 function PathBar() {
   const b = useBrowse();
   const index = b.index;
@@ -237,6 +243,9 @@ function PathBar() {
           );
         })}
       </ScrollFade>
+      <span className="path-note" role="status">
+        {unread(index)}
+      </span>
       <span className="path-count">{b.query ? `${b.entries.length} found` : items(b.entries.length)}</span>
     </footer>
   );
@@ -340,8 +349,12 @@ let asked = 0;
 let said = 0;
 
 function App() {
-  const [index, setIndex] = useState<FileIndex>();
-  const [trash, setTrash] = useState<TrashedFile[]>([]);
+  const [listed, setListed] = useState<FileIndex>();
+  /** Undefined until it is read: it comes from the cloud, and the files already known don't wait for it. */
+  const [binned, setBinned] = useState<TrashedFile[]>();
+  const trash = binned ?? [];
+  // What is in Trash isn't in its folder any more, though the list may have been read before.
+  const index = useMemo(() => listed && { ...listed, files: listed.files.filter((f) => !binned?.some((t) => t.key === f.key)) }, [listed, binned]);
   const [failed, setFailed] = useState<string>();
   /** Where the person has been, for Back and Forward. */
   const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: [startPlace()], at: 0 });
@@ -364,21 +377,30 @@ function App() {
 
   /** Listings started: only the newest one's answer shows (an older one may answer after a change). */
   const reads = useRef(0);
-  const load = useCallback(async () => {
+  const list = useCallback(async () => {
     const n = ++reads.current;
     try {
-      const [listed, binned] = await Promise.all([alto.files.all(), alto.files.trash().catch(() => undefined)]);
+      const listed = await alto.files.all();
       if (n !== reads.current) return;
-      // What is in Trash isn't in its folder any more, though the list may have been read before.
-      const gone = new Set(binned?.map((t) => t.key));
-      setIndex({ ...listed, files: listed.files.filter((f) => !gone.has(f.key)) });
-      setTrash(binned ?? []);
+      setListed((was) => keepingWhile(listed, was));
       setFailed(undefined);
     } catch (e) {
       if (n !== reads.current) return;
       setFailed(e instanceof CloudError && e.code === "forbidden" ? "Alto lets only its own file apps list your files." : `Couldn't list your files. ${why(e)}`);
     }
   }, []);
+  const trashReads = useRef(0);
+  const load = useCallback(async () => {
+    const n = ++trashReads.current;
+    void alto.files.trash().catch(() => []).then((files) => void (n === trashReads.current && setBinned(files)));
+    await list();
+  }, [list]);
+  // A host was still being asked: again in a moment, until each has answered or been given up on.
+  useEffect(() => {
+    if (!listed || failed || !hostsThat(listed, "loading").length) return;
+    const again = setTimeout(list, 300);
+    return () => clearTimeout(again);
+  }, [listed, failed, list]);
   useEffect(() => {
     void load();
     // Back from another app: what changed there.
@@ -437,6 +459,7 @@ function App() {
   const b: Browse = {
     index,
     trash,
+    trashRead: !!binned,
     failed,
     place,
     query: query.trim(),
@@ -493,7 +516,11 @@ function App() {
     },
     remove(entry) {
       // A file: Alto asks first, in its own dialog, saying what Delete does to it. A no changes nothing.
-      if (entry.kind === "file") void run(() => alto.files.delete(entry.file.key, { from: entry.name }), `Couldn't delete ${entry.name}.`);
+      if (entry.kind === "file") void run(async () => {
+          await alto.files.delete(entry.file.key, { from: entry.name });
+          // Gone from here now, though its host may be a while listing the rest again.
+          setListed((was) => was && { ...was, files: was.files.filter((f) => f.key !== entry.file.key) });
+        }, `Couldn't delete ${entry.name}.`);
       else if (entry.kind === "folder") void run(() => alto.files.folders.delete(entry.folder.host, entry.folder.id), `Couldn't delete ${entry.name}.`);
       else
         asks({

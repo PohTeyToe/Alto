@@ -30,7 +30,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, useContext, useEffect, useRef, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { daysLeft, formatSize, ownsFile, pathTo } from "alto-ui/files";
-import { countIn, folderEntries, hostLabel, items, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
+import { countIn, folderEntries, hostLabel, hostsThat, items, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
 
 export type View = "icons" | "list" | "columns";
 export const SORTS: { value: SortBy; label: string }[] = [
@@ -47,6 +47,8 @@ export const touch = matchMedia("(hover: none)").matches;
 export interface Browse {
   index: FileIndex | undefined;
   trash: TrashedFile[];
+  /** False while Trash is still being read. */
+  trashRead: boolean;
   /** Why the files couldn't be listed. */
   failed: string | undefined;
   place: Place;
@@ -601,6 +603,19 @@ function PaneSkeleton({ view }: { view: View }) {
 function Nothing() {
   const b = useBrowse();
   const place = b.place;
+  const index = b.index!;
+  // The hosts this place shows files of: one still being asked or out of reach isn't empty.
+  const missing = (state: "loading" | "unreachable") => hostsThat(index, state).filter((h) => place.at !== "folder" || !!b.query || h.id === place.host);
+  if (place.at === "trash" && !b.query ? !b.trashRead : (place.at !== "recents" || b.query) && missing("loading").length) return <p>Loading…</p>;
+  if (place.at === "folder" && !b.query && missing("unreachable").length)
+    return (
+      <>
+        <p>Couldn't list the files on {placeName(index, { ...place, folder: "" })}. They show up here once it can be reached.</p>
+        <button type="button" className="outline-btn" onClick={b.load}>
+          Try again
+        </button>
+      </>
+    );
   if (b.query) return <p>No files match “{b.query.trim()}”. Search looks at names, not at what is in files.</p>;
   if (place.at === "recents") return <p>Files you open show up here.</p>;
   if (place.at === "shared") return <p>Files shared with you, and the ones you share, show up here.</p>;

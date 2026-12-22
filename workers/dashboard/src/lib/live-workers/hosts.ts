@@ -96,9 +96,9 @@ export interface LiveWorkerHost {
    * a new file always, the home file only while there is none.
    */
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
-  list(app: HostedApp): Promise<LiveWorkerEntry[]>;
+  list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]>;
   /** The user's LiveWorkers there of every app, each with its app (GET /files). */
-  files(): Promise<HostFile[]>;
+  files(signal?: AbortSignal): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
   /**
    * The build the app's own calls to this host name (backend.fetch(): x-alto-client-hash). `again`: the host said it
@@ -181,20 +181,19 @@ async function withLinks(entries: LiveWorkerEntry[], cloud: CloudSide): Promise<
 
 /**
  * Routes a LiveWorker request: a Response, or undefined when it goes to the
- * cloud as it is (a LiveWorker in the cloud, or any non-LiveWorker path).
+ * cloud as it is (a LiveWorker in the cloud, or any non-LiveWorker path). `others`: the hosts a list asks besides the cloud.
  */
-export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest, cloud: CloudSide): Promise<Response | undefined> {
+export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest, cloud: CloudSide, others = liveWorkerHosts()): Promise<Response | undefined> {
   const pathname = req.path.split("?")[0];
   if (pathname === "/actors" && req.method === "GET") {
     // An app that declares no LiveWorkers has none in the cloud (whose LiveWorkers run the bundle's code): its LiveWorkers are
     // on other hosts only, like an app whose LiveWorkers a host serves itself.
     const declared = await cloud.declared();
     const signedIn = declared && (await cloud.signedIn());
-    const others = liveWorkerHosts();
     // Signed out with no other host: the cloud's own answer (signed-out).
     if (declared && !signedIn && others.length === 0) return undefined;
     // A host that doesn't answer lists nothing; its LiveWorkers are back when it does.
-    const theirs = await Promise.all(others.map((h) => h.list(app).catch(() => [])));
+    const theirs = Promise.all(others.map((h) => h.list(app).catch(() => [])));
     let remote: LiveWorkerEntry[] = [];
     if (signedIn) {
       // The cloud is one host among the others here: when it fails, the others' files still list. Its error is the
@@ -206,7 +205,7 @@ export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest
       if (res?.ok) remote = ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
       else if (res && others.length === 0) return res;
     }
-    return json({ actors: await withLinks([...remote, ...theirs.flat()], cloud) });
+    return json({ actors: await withLinks([...remote, ...(await theirs).flat()], cloud) });
   }
 
   const create = /^\/actors\/([A-Z][A-Za-z0-9_]{0,63})$/.exec(pathname);

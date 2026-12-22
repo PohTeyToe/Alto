@@ -20,7 +20,7 @@ import { ackRemoved, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeR
 import { DEVICE, hostLabel, moveToHost, newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, ownFolderId, recentOwn } from "./app-files";
 import { createFile, pickFiles } from "./picker";
-import { allFiles, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
+import { allFiles, BROWSE_APP_DID, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
 import { askOwner } from "./owner-prompts";
 import { askDelete } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
@@ -356,7 +356,7 @@ async function cloudRequest(
     case "alto:files-open-in": {
       // The Files app only: every file's place, never its data (src/lib/files-app.ts).
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app lists every file.");
-      if (msg.type === "alto:files-all") return { ...(await allFiles(did)) };
+      if (msg.type === "alto:files-all") return { ...(await allFiles(did, did === BROWSE_APP_DID && (current.build ?? 0) >= BROWSE_ASKS_AGAIN)) };
       const id = typeof msg.key === "string" ? await liveFileToOpen(msg.key) : undefined;
       if (!id) throw new CloudError("no-file", "That file is gone.");
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id }));

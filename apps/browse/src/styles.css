@@ -391,6 +391,12 @@
 .path-crumb > button:is(:hover, :focus-visible) {
   background: var(--hover);
 }
+.path-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .path-count {
   flex: none;
   font-variant-numeric: tabular-nums;

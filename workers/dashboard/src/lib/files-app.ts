@@ -14,7 +14,7 @@ import { callByDid } from "./backend";
 import { CloudError, driveChange, dropCloudTreeCache } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { CLOUD, purgeAt } from "./live-workers/model";
-import { DEVICE, deleteFile, deleteKind, fileIndex, liveFileForLiveWorker, loadAllFiles, loadFileTree, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
+import { DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, liveFileForLiveWorker, loadFileTree, loadTrash, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
@@ -29,6 +29,12 @@ export const FILES_APP_DIDS = new Set([
 /** Browse (apps/browse): the same files, as a file manager with a sidebar shows them. */
 export const BROWSE_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:browse";
 
+/**
+ * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as
+ * all there is, so it still gets the whole list, once every host has answered or been given up on.
+ */
+export const BROWSE_ASKS_AGAIN = 10;
+
 /** Whether the app with this DID is the Files app, which Home's dock keeps and the store's list leaves out. */
 export function isFilesApp(did: string | undefined): boolean {
   return did !== undefined && FILES_APP_DIDS.has(did);
@@ -39,22 +45,25 @@ export function mayListFiles(did: string | undefined): boolean {
   return isFilesApp(did) || did === BROWSE_APP_DID;
 }
 
-/** alto.files.all(): every file on every host and the hosts' folders, read-only; not the file apps' own (the caller's, `self`, and the other's). */
-export async function allFiles(self: string): Promise<FileIndex> {
-  const [t, apps] = await Promise.all([loadFileTree(), listApps()]);
-  return fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps);
+/**
+ * alto.files.all(): every file on every host and the hosts' folders, read-only; not the file apps' own (the caller's,
+ * `self`, and the other's). `soFar`: what is known within a moment, each host still being asked or out of reach marked.
+ */
+export async function allFiles(self: string, soFar = false): Promise<FileIndex> {
+  const [t, apps] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps()]);
+  return fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
 }
 
 /** alto.files.openInApp(key): the live file to open, for a file alto.files.all() listed. */
 export async function liveFileToOpen(key: string): Promise<string | undefined> {
-  const f = (await loadAllFiles()).find((x) => x.key === key);
+  const f = await findFile(key);
   return f && openHomeFile(f);
 }
 
 /** alto.files.closeOpenWeb(key): closes a file alto.files.all() listed as open to the web. False when it's gone. */
 export async function closeOpenWebOf(key: string): Promise<boolean> {
   // By the file's app's DID, whether the app is on this device or not: the cloud closes it without a build.
-  const target = openWebTarget(await loadAllFiles(), key);
+  const target = openWebTarget((await loadFileTree([])).files, key);
   if (!target) return false;
   if (target !== "closed") await callByDid(target.did, target.liveWorker, "_openweb", { open: false });
   return true;
@@ -93,7 +102,7 @@ function owned(f: HomeFile, what: string): string {
 export async function filesChange(self: string, msg: Record<string, unknown>, ops: FilesOps, own = false): Promise<Record<string, unknown>> {
   const op = str(msg.op);
   if (op === "trash" || op === "restore" || op === "purge" || op === "empty") {
-    const { trash } = await loadFileTree();
+    const trash = op === "trash" ? await loadTrash() : (await loadFileTree([])).trash;
     if (op === "trash") {
       const list: TrashedFile[] = trash
         .filter((t) => t.app.bundleId !== self)
@@ -139,12 +148,12 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     // HomePin). Home keeps its name and where it is, nothing of what is in it. `added`: false when it was there already.
     if (typeof msg.id === "string") {
       const host = str(msg.host) ?? CLOUD;
-      const folder = (await loadFileTree()).folders.find((d) => d.host === host && d.id === msg.id);
+      const folder = (await loadFileTree([])).folders.find((d) => d.host === host && d.id === msg.id);
       if (!folder) throw new CloudError("no-folder", "That folder is gone.");
       return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name }) };
     }
-    const f = (await loadAllFiles()).find((x) => x.key === msg.key && x.app.bundleId !== self);
-    if (!f) throw gone();
+    const f = await findFile(msg.key);
+    if (!f || f.app.bundleId === self) throw gone();
     return { added: await addHomePin({ kind: "file", id: f.key, name: f.title, app: f.app.bundleId }) };
   }
   if (op === "new") {
@@ -156,7 +165,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
   }
   // The name the Files app showed is checked against the cloud's names now, not a listing from moments ago.
   if (typeof msg.from === "string") dropCloudTreeCache();
-  const all = await loadAllFiles();
+  const all = (await loadFileTree(hostsOf(msg.key))).files;
   const f = all.find((x) => x.key === msg.key && (x.app.bundleId === self) === own);
   if (!f) throw gone();
   // The Files app says what it showed: the name it asked about, and when the file was opened (a file on this device).

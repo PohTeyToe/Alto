@@ -20,6 +20,22 @@ export const samePlace = (a: Place, b: Place) => a.at === b.at && (a.at !== "fol
 /** A folder's id in the selection. */
 export const folderId = (host: string, id: string) => `folder:${host}:${id}`;
 const folderEntry = (folder: IndexedFolder): Entry => ({ id: folderId(folder.host, folder.id), kind: "folder", name: folder.name, folder });
+/**
+ * What the shell says of a host whose files aren't all in the index: it is still being asked ("loading"), or it couldn't
+ * be. Undefined for one that answered, and from a shell that says nothing of it (it waits for every host).
+ */
+export const stateOf = (index: FileIndex, host: string) => (index.hosts.find((h) => h.id === host) as { state?: "loading" | "unreachable" } | undefined)?.state;
+export const hostsThat = (index: FileIndex, state: "loading" | "unreachable") => index.hosts.filter((h) => stateOf(index, h.id) === state);
+
+/** `next`, with what was listed before (`was`) of the hosts still being asked again: their files stay until they answer. */
+export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileIndex {
+  const asked = new Set(hostsThat(next, "loading").map((h) => h.id));
+  if (!was || !asked.size) return next;
+  const files = was.files.filter((f) => asked.has(f.host));
+  const kept = new Set(files.map((f) => f.key));
+  return { ...next, files: [...next.files.filter((f) => !kept.has(f.key)), ...files], folders: [...next.folders.filter((d) => !asked.has(d.host)), ...was.folders.filter((d) => asked.has(d.host))] };
+}
+
 const fileEntry = (file: IndexedFile): Entry => ({ id: `file:${file.key}`, kind: "file", name: file.title, file });
 
 
@@ -58,11 +74,11 @@ export const placeOf = (index: FileIndex, f: IndexedFile): Place => ({ at: "fold
 export const whereIs = (index: FileIndex, host: string, folder: string) => [hostLabel(index, host), ...pathTo(index, host, folder).map((d) => d.name)].join(" › ");
 export const whereFile = (index: FileIndex, f: IndexedFile) => whereIs(index, f.host, folderOf(index, f));
 
-/** A place that went away (its host signed out, its folder deleted): the nearest one still there. */
+/** A place that went away (its host signed out, its folder deleted): the nearest one still there. A host still being asked may have it yet. */
 export function nearest(index: FileIndex, place: Place): Place {
   if (place.at !== "folder") return place;
   if (!index.hosts.some((h) => h.id === place.host)) return { at: "recents" };
-  return place.folder && !index.folders.some((d) => d.host === place.host && d.id === place.folder) ? { ...place, folder: "" } : place;
+  return place.folder && stateOf(index, place.host) !== "loading" && !index.folders.some((d) => d.host === place.host && d.id === place.folder) ? { ...place, folder: "" } : place;
 }
 
 
