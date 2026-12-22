@@ -250,7 +250,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       undone.current = [];
       setTick((n) => n + 1);
     }
-    for (const { id } of [...(op.add ?? []), ...(op.change ?? [])]) touched.current.add(id), moved.current.set(id, performance.now());
+    for (const { id } of [...(op.add ?? []), ...(op.change ?? [])]) {
+      touched.current.add(id);
+      moved.current.set(id, performance.now());
+    }
     sendOp(op).catch((e: unknown) => {
       // Refused: what the gesture left over the board goes, so nothing that isn't on it stays drawn.
       setDraft(undefined);
