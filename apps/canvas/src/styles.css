@@ -494,13 +494,6 @@
   outline: 1.5px solid var(--navy);
   outline-offset: 1px;
 }
-.cv-gen-status {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 18px;
-}
-
 /* Live peer presence: colored selection frame, name tag, smooth cursor, and bar dots. */
 .cv-peer-sel {
   position: absolute;
@@ -525,6 +518,10 @@
   pointer-events: none;
   transition: transform 60ms linear;
   will-change: transform;
+}
+/* The agent's own place comes with every frame (draw.ts). */
+.cv-peer-cursor[data-peer="agent"] {
+  transition: none;
 }
 .cv-peer-cursor > svg {
   flex: none;

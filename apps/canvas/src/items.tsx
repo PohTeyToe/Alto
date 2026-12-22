@@ -94,16 +94,16 @@ function Stroke({ item }: { item: PenItem }) {
   );
 }
 
-function Line({ item, a, b, flat }: { item: LineItem; a: Pt; b: Pt; flat: boolean }) {
+function Line({ item, a, b, flat, upTo }: { item: LineItem; a: Pt; b: Pt; flat: boolean; upTo: number }) {
   const { d, intoA, intoB } = linePath(a, b, item.route, flat);
   const ink = inkOf(item.color);
   const head = (kind: LineItem["start"], at: Pt, into: Pt) =>
     kind === "arrow" ? <path d={arrowPath(at, into, item.sw)} fill="none" stroke={ink} strokeWidth={item.sw} strokeLinecap="round" strokeLinejoin="round" /> : kind === "dot" ? <circle cx={at.x} cy={at.y} r={2.5 + item.sw} fill={ink} /> : null;
   return (
     <svg className="cv-svg" width={1} height={1}>
-      <path d={d} fill="none" stroke={ink} strokeWidth={item.sw} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashOf(item.dash, item.sw)} />
+      <path d={d} fill="none" stroke={ink} strokeWidth={item.sw} strokeLinecap="round" strokeLinejoin="round" {...(upTo < 1 ? { pathLength: 1, strokeDasharray: `${upTo} 2` } : { strokeDasharray: dashOf(item.dash, item.sw) })} />
       {head(item.start, a, intoA)}
-      {head(item.end, b, intoB)}
+      {upTo === 1 && head(item.end, b, intoB)}
       <path className="cv-hit" d={d} strokeWidth={Math.max(item.sw, 14)} />
     </svg>
   );
@@ -111,15 +111,16 @@ function Line({ item, a, b, flat }: { item: LineItem; a: Pt; b: Pt; flat: boolea
 
 /**
  * One item where it is. `ax` to `by` and `flat`: a line's ends as they are now, and the way it leaves them (geometry.ts
- * endsOf), so it follows what it is joined to. `faint`: the eraser is over it.
+ * endsOf), so it follows what it is joined to; `upTo`: how much of the line is drawn, 0 to 1 (draw.ts). `faint`: the eraser is over it.
  */
-export const ItemView = memo(function ItemView({ item, ax = 0, ay = 0, bx = 0, by = 0, flat = true, editing, faint, ready, pictures, onText, onFit }: {
+export const ItemView = memo(function ItemView({ item, ax = 0, ay = 0, bx = 0, by = 0, flat = true, upTo = 1, editing, faint, ready, pictures, onText, onFit }: {
   item: Item;
   ax?: number;
   ay?: number;
   bx?: number;
   by?: number;
   flat?: boolean;
+  upTo?: number;
   editing: boolean;
   faint: boolean;
   /** The page's fonts are loaded. */
@@ -138,7 +139,7 @@ export const ItemView = memo(function ItemView({ item, ax = 0, ay = 0, bx = 0, b
         </svg>
       )}
       {item.kind === "pen" && <Stroke item={item} />}
-      {item.kind === "line" && <Line item={item} a={{ x: ax, y: ay }} b={{ x: bx, y: by }} flat={flat} />}
+      {item.kind === "line" && <Line item={item} a={{ x: ax, y: ay }} b={{ x: bx, y: by }} flat={flat} upTo={upTo} />}
       {item.kind === "image" && <Picture id={item.image} pictures={pictures} />}
       {words}
     </div>

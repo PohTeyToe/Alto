@@ -5,9 +5,9 @@
 import { RotateClockwiseIcon } from "@hugeicons/core-free-icons";
 import { Icon } from "alto-ui/kit";
 import type { CSSProperties } from "react";
-import type { Item, Peer } from "../backend/src/board";
+import type { Color, Item, Peer } from "../backend/src/board";
 import type { View } from "./board";
-import { boundsOf, endsOf, union, type Box, type ById, type Guide } from "./geometry";
+import { boundsOf, endsOf, union, type Box, type ById, type Guide, type Pt } from "./geometry";
 import { paint } from "./pickers";
 
 const CORNERS = ["nw", "ne", "se", "sw"];
@@ -24,6 +24,7 @@ export function Overlay({
   joining,
   quiet,
   peers = [],
+  agent,
 }: {
   view: View;
   picked: readonly Item[];
@@ -35,6 +36,8 @@ export function Overlay({
   quiet: boolean;
   /** Other connected tabs/people (excluding this tab): their colored selection outlines and live cursors. */
   peers?: readonly Peer[];
+  /** Where the agent that draws a board is (draw.ts). */
+  agent?: Pt;
 }) {
   const at = (b: Box, rot = 0): CSSProperties => ({ left: b.x * view.k + view.x, top: b.y * view.k + view.y, width: b.w * view.k, height: b.h * view.k, rotate: rot ? `${rot}deg` : undefined });
   const [one] = picked;
@@ -81,20 +84,20 @@ export function Overlay({
               )}
             </span>
           )}
-      {peers.map((peer) => {
-        if (!peer.cursor) return null;
-        const sx = peer.cursor.x * view.k + view.x;
-        const sy = peer.cursor.y * view.k + view.y;
-        const color = paint(peer.color);
-        return (
-          <span key={`cur:${peer.id}`} className="cv-peer-cursor" data-peer={peer.id} style={{ transform: `translate(${sx}px, ${sy}px)`, "--peer": color } as CSSProperties}>
-            <svg width="16" height="18" viewBox="0 0 18 20" aria-hidden>
-              <path d="M2 1.5l13.5 7.2-6.1 1.6-3 5.9z" fill="var(--peer)" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
-            </svg>
-            <span className="cv-peer-tag">{peer.name}</span>
-          </span>
-        );
-      })}
+      {peers.map((peer) => peer.cursor && <Cursor key={`cur:${peer.id}`} id={peer.id} at={peer.cursor} view={view} color={peer.color} name={peer.name} />)}
+      {agent && <Cursor id="agent" at={agent} view={view} color="purple" name="Agent" />}
     </div>
+  );
+}
+
+/** Someone's cursor on the board, with their name. */
+function Cursor({ id, at, view, color, name }: { id: string; at: Pt; view: View; color: Color; name: string }) {
+  return (
+    <span className="cv-peer-cursor" data-peer={id} style={{ transform: `translate(${at.x * view.k + view.x}px, ${at.y * view.k + view.y}px)`, "--peer": paint(color) } as CSSProperties}>
+      <svg width="16" height="18" viewBox="0 0 18 20" aria-hidden>
+        <path d="M2 1.5l13.5 7.2-6.1 1.6-3 5.9z" fill="var(--peer)" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+      <span className="cv-peer-tag">{name}</span>
+    </span>
   );
 }

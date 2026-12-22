@@ -3,11 +3,12 @@
 // gesture becomes commands only when it is let go, as one step of undo (ops.ts). The bar, the tools, what is over the
 // selection and the settings are their own files, and get what they need from here.
 import { Add01Icon, AiSparklesIcon, CanvasIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
-import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, ShimmerText, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
+import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type Peer, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
-import { generateBoard } from "./generate";
+import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
+import { Broken, generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
 import { ItemView, type Pictures } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
@@ -64,10 +65,10 @@ type Gesture =
   | { kind: "erase"; ids: Set<string> };
 
 /** The items of the board, each where it is. Its own component, so that panning and zooming, which change none of them, draw none again. */
-const World = memo(function World({ items, byId, editing, faint, ready, pictures, onText, onFit }: { items: readonly Item[]; byId: ById; editing?: string; faint?: ReadonlySet<string>; ready: boolean; pictures: Pictures; onText: (id: string, text: string, need: number) => void; onFit: (item: Item, need: number) => void }) {
+const World = memo(function World({ items, byId, parts, editing, faint, ready, pictures, onText, onFit }: { items: readonly Item[]; byId: ById; parts: Drawing["parts"]; editing?: string; faint?: ReadonlySet<string>; ready: boolean; pictures: Pictures; onText: (id: string, text: string, need: number) => void; onFit: (item: Item, need: number) => void }) {
   return items.map((item) => {
     const ends = item.kind === "line" ? endsOf(item, byId) : undefined;
-    return <ItemView key={item.id} item={item} ax={ends?.a.x} ay={ends?.a.y} bx={ends?.b.x} by={ends?.b.y} flat={ends?.flat} editing={item.id === editing} faint={!!faint?.has(item.id)} ready={ready} pictures={pictures} onText={onText} onFit={onFit} />;
+    return <ItemView key={item.id} item={item} ax={ends?.a.x} ay={ends?.a.y} bx={ends?.b.x} by={ends?.b.y} flat={ends?.flat} upTo={parts.get(item.id)?.stroke} editing={item.id === editing} faint={!!faint?.has(item.id)} ready={ready} pictures={pictures} onText={onText} onFit={onFit} />;
   });
 });
 
@@ -109,7 +110,13 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const { items, settings } = state;
   const narrow = useNarrow();
   const root = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
+  const [view, setViewNow] = useState<View>({ x: 0, y: 0, k: 1 });
+  /** How many times the person moved the view: one that moves by itself (glide) stops for them. */
+  const moves = useRef(0);
+  const setView = useCallback((next: View | ((v: View) => View)) => {
+    moves.current++;
+    setViewNow(next);
+  }, []);
   const [tool, setTool] = useState<Tool>("select");
   const [shape, setShape] = useState<Shape>("round");
   /** What this person's tools draw with, where it isn't the board's own (its settings). */
@@ -136,6 +143,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [toasts, setToasts] = useState<Toast[]>([]);
   const flash = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
 
+  /** What the AI's agent is drawing, over the board's state (draw.ts). */
+  const [drawer] = useState(() => new Drawer(items));
+  const [drawing, setDrawing] = useState<Drawing>(NOTHING);
+
   // Other connected tabs/people: their live drags merge underneath our own local gesture preview so everything moves
   // smoothly in real time (and connected arrows follow live too).
   const shown = useMemo(() => {
@@ -155,8 +166,14 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
             return item;
           })
         : items;
-    return draft && !items.some((i) => i.id === draft.id) ? [...all, draft] : all;
-  }, [items, preview, peers, draft]);
+    const seen = all.some((item) => drawing.parts.has(item.id) || drawer.unseen(item.id))
+      ? all.flatMap((item) => {
+          const part = drawing.parts.get(item.id);
+          return part ? (drawn(item, part) ?? []) : drawer.unseen(item.id) ? [] : [item];
+        })
+      : all;
+    return draft && !items.some((i) => i.id === draft.id) ? [...seen, draft] : seen;
+  }, [items, preview, peers, draft, drawing, drawer]);
   const byId = useMemo(() => new Map(shown.map((item) => [item.id, item])), [shown]);
   const real = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const picked = useMemo(() => sel.flatMap((id) => byId.get(id) ?? []), [sel, byId]);
@@ -236,6 +253,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   function undo(back: boolean) {
     const step = (back ? steps : undone).current.pop();
     if (!step) return;
+    if (step === making.current?.step) stopMaking();
     (back ? undone : steps).current.push(step);
     setTick((n) => n + 1);
     const op = back ? step.undo : step.redo;
@@ -265,13 +283,34 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       const next = clamp(k, K_MIN, K_MAX);
       return { k: next, x: p.x - ((p.x - v.x) / v.k) * next, y: p.y - ((p.y - v.y) / v.k) * next };
     });
-  /** Shows all of `boxes`, clear of the bars, no closer than `closest`; with none, the board's middle. */
-  function fit(boxes: Box[], closest = 2) {
+  /** The view that shows all of `boxes`, clear of the bars, no closer than `closest`; with none, the board's middle. */
+  function viewOf(boxes: Box[], closest: number): View {
     const r = rect();
-    if (!boxes.length) return setView({ x: r.width / 2, y: r.height / 2, k: 1 });
+    if (!boxes.length) return { x: r.width / 2, y: r.height / 2, k: 1 };
     const box = union(boxes);
     const k = clamp(Math.min((r.width - 64) / Math.max(box.w, 1), (r.height - 152) / Math.max(box.h, 1)), K_MIN, closest);
-    setView({ k, x: r.width / 2 - (box.x + box.w / 2) * k, y: r.height / 2 - (box.y + box.h / 2) * k });
+    return { k, x: r.width / 2 - (box.x + box.w / 2) * k, y: r.height / 2 - (box.y + box.h / 2) * k };
+  }
+  const fit = (boxes: Box[], closest = 2) => setView(viewOf(boxes, closest));
+  /** Goes to `to` in one move, unless the person moves the view meanwhile. */
+  function glide(to: View) {
+    if (still()) return setViewNow(to);
+    const from = view;
+    const mine = moves.current;
+    const start = performance.now();
+    const r = rect();
+    const mid = (v: View) => ({ x: (r.width / 2 - v.x) / v.k, y: (r.height / 2 - v.y) / v.k });
+    const a = mid(from);
+    const b = mid(to);
+    const step = (now: number) => {
+      if (moves.current !== mine) return;
+      const t = clamp((now - start) / 500, 0, 1);
+      const e = 1 - (1 - t) ** 3;
+      const k = from.k * (to.k / from.k) ** e;
+      setViewNow({ k, x: r.width / 2 - (a.x + (b.x - a.x) * e) * k, y: r.height / 2 - (a.y + (b.y - a.y) * e) * k });
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
   const boxes = (of: readonly Item[]) => of.map((item) => boundsOf(item, byId));
   // A board opens on what is on it.
@@ -689,7 +728,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
    * never take turns.
    */
   const onFit = useEvent((item: Item, need: number) => {
-    if (!canEdit || gesture.current || preview || !real.has(item.id)) return;
+    // One that is being drawn is measured once it is whole.
+    if (!canEdit || gesture.current || preview || !real.has(item.id) || drawing.parts.has(item.id)) return;
     if (Math.abs(need - item.h) < 1) return;
     if (need > item.h || (item.kind === "text" && touched.current.has(item.id))) send.change([{ id: item.id, h: need }]).catch(() => {});
   });
@@ -774,37 +814,126 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const chooser = useRef<HTMLInputElement>(null);
   const [genOpen, setGenOpen] = useState(false);
   const [genPrompt, setGenPrompt] = useState("");
-  const [genBusy, setGenBusy] = useState(false);
   const [genError, setGenError] = useState<string>();
-  const genAbort = useRef<AbortController | null>(null);
+
+  // The AI's board: written by the model (generate.ts), put on the board an item at a time as the agent's cursor gets
+  // to it (draw.ts), all one step of undo.
+
+  type Making = { abort: AbortController; written: Item[]; step?: { undo: Op; redo: Op }; drained?: () => void };
+  const making = useRef<Making>(undefined);
+  const [isMaking, setIsMaking] = useState(false);
+  const frame = useRef(0);
+  /** Draws the next frame, and goes on for as long as there is something to draw. */
+  const tick = useEvent(() => {
+    cancelAnimationFrame(frame.current);
+    setDrawing(drawer.frame(performance.now(), real));
+    if (making.current && !drawer.making) making.current.drained?.();
+    if (drawer.busy) frame.current = requestAnimationFrame(tick);
+  });
+  useLayoutEffect(() => {
+    drawer.see(items);
+    if (drawer.busy) tick();
+  }, [items]);
+  useEffect(() => {
+    // A page nobody sees draws no frames: what waits goes on the board as it is.
+    const hidden = () => drawer.busy && tick();
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      cancelAnimationFrame(frame.current);
+      making.current?.abort.abort();
+    };
+  }, []);
+  /** Puts the next item the model wrote on the board. */
+  const putNext = useEvent((): Item | undefined => {
+    const now = making.current;
+    const item = now?.written.shift();
+    if (!now || !item) return undefined;
+    if (!now.step) {
+      now.step = { undo: { remove: [] }, redo: { add: [] } };
+      steps.current.push(now.step);
+      undone.current = [];
+      setTick((n) => n + 1);
+    }
+    now.step.undo.remove!.push(item.id);
+    now.step.redo.add!.push(item);
+    touched.current.add(item.id);
+    send.add([item]).catch((e: unknown) => {
+      if (making.current !== now) return;
+      stopMaking();
+      flash(errorText(e));
+    });
+    return item;
+  });
+  /** Stops the model and its cursor. What is drawn stays, whole, and one undo takes it back. */
+  function stopMaking() {
+    making.current?.abort.abort();
+    drawer.stop();
+    setDrawing(NOTHING);
+    madeOrNot();
+  }
+  /** The board is drawn, or never will be. */
+  function madeOrNot() {
+    making.current = undefined;
+    setIsMaking(false);
+    setToasts((all) => all.filter((t) => !t.busy));
+  }
+  /** Where a new board of a size goes: the middle of what the person sees, or beside everything when something is there. */
+  const roomFor = useEvent((size: { w: number; h: number }): Pt => {
+    const r = rect();
+    const c = toBoard(r.left + r.width / 2, r.top + r.height / 2);
+    const box = { x: Math.round(c.x - size.w / 2), y: Math.round(c.y - size.h / 2), ...size };
+    const there = items.map((item) => boundsOf(item, real));
+    if (!there.some((b) => touches(b, { x: box.x - 40, y: box.y - 40, w: box.w + 80, h: box.h + 80 }))) return box;
+    const all = union(there);
+    return { x: Math.round(all.x + all.w + 120), y: Math.round(all.y) };
+  });
+  // Clear of the toast over it, too.
+  const showArea = useEvent((area: Box) => glide(viewOf([{ ...area, y: area.y - 36, h: area.h + 36 }], 1.25)));
 
   const runGenerate = useEvent(async () => {
-    if (!canEdit || genBusy) return;
     const asked = genPrompt.trim();
-    if (!asked) return setGenError("Describe what you want on the board.");
-    const controller = new AbortController();
-    genAbort.current = controller;
-    setGenBusy(true);
-    setGenError(undefined);
+    if (!canEdit || making.current || !asked || full()) return;
+    const now: Making = { abort: new AbortController(), written: [] };
+    making.current = now;
+    setIsMaking(true);
+    setGenOpen(false);
+    setSel([]);
+    setToasts([{ id: Date.now(), text: "Drawing your board…", busy: true, action: { label: "Stop", run: stopMaking } }]);
+    const { signal } = now.abort;
+    const seen = moves.current;
+    const r = rect();
+    drawer.start(toBoard(r.left + r.width / 2, r.top + r.height / 2), () => now.written, putNext);
+    tick();
+    let problem: unknown;
     try {
-      const r = rect();
-      const center = toBoard(r.left + r.width / 2, r.top + r.height / 2);
-      const generated = await generateBoard(asked, { center, baseZ: top(), signal: controller.signal });
-      if (items.length + generated.length > MAX_ITEMS) throw new Error(`A board holds at most ${MAX_ITEMS} items.`);
-      run({ add: generated });
-      setSel([]);
-      fit(boxes(generated));
-      setGenPrompt("");
-      setGenOpen(false);
+      await generateBoard(asked, {
+        at: roomFor,
+        idOf: madeIds(),
+        z: top(),
+        signal,
+        onArea: (area) => moves.current === seen && showArea(area),
+        onItem: (item) => {
+          now.written.push(item);
+          if (still()) tick();
+        },
+      });
     } catch (e) {
-      if ((e as { name?: string })?.name === "AbortError") return;
-      setGenError(errorText(e));
-    } finally {
-      if (genAbort.current === controller) genAbort.current = null;
-      setGenBusy(false);
+      problem = e;
     }
+    if (making.current !== now) return;
+    // What the model wrote is drawn to its end, also when it broke off.
+    const drained = new Promise<void>((done) => (now.drained = done));
+    drawer.finish();
+    tick();
+    await drained;
+    if (making.current !== now) return;
+    madeOrNot();
+    if (!problem) return setGenPrompt("");
+    if (now.step) return flash(`${problem instanceof Broken ? problem.message : `The assistant stopped: ${errorText(problem)}`} What it drew is on the board; Undo takes it off.`);
+    setGenError(errorText(problem));
+    setGenOpen(true);
   });
-
   // The keyboard
 
   const onKeyDown = useEvent((e: KeyboardEvent) => {
@@ -866,7 +995,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     <>
       {canEdit && (
         <>
-          <Row icon={AiSparklesIcon} onSelect={() => (setGenError(undefined), setGenOpen(true))}>
+          <Row icon={AiSparklesIcon} disabled={isMaking} onSelect={() => (setGenError(undefined), setGenOpen(true))}>
             Generate board…
           </Row>
           <Line />
@@ -914,11 +1043,11 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         }}
       >
         <div className="cv-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
-          <World items={shown} byId={byId} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} />
+          <World items={shown} byId={byId} parts={drawing.parts} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} />
         </div>
-        <Overlay view={view} picked={editing ? [] : picked} byId={byId} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining ? byId.get(joining) : undefined} quiet={busy} peers={peers} />
+        <Overlay view={view} picked={editing ? [] : picked} byId={byId} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining ? byId.get(joining) : undefined} quiet={busy} peers={peers} agent={drawing.cursor} />
       </div>
-      {!items.length && !draft && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
+      {!items.length && !draft && !isMaking && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
 
       <header className="bar">
         <div className="bar-side">
@@ -989,7 +1118,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
             </div>
           )}
           <div className="pill">
-            {canEdit && <IconButton icon={AiSparklesIcon} label="Generate board" on={genOpen} onClick={() => (setGenError(undefined), setGenOpen(true))} />}
+            {canEdit && <IconButton icon={AiSparklesIcon} label="Generate board" on={genOpen} disabled={isMaking} onClick={() => (setGenError(undefined), setGenOpen(true))} />}
             <IconButton icon={Settings01Icon} label="Settings" on={panel} onClick={() => setPanel(!panel)} />
           </div>
           {narrow ? (
@@ -1044,27 +1173,17 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       )}
       <Dialog
         open={genOpen}
-        onOpenChange={(open) => {
-          if (!open) genAbort.current?.abort();
-          setGenOpen(open);
-        }}
+        onOpenChange={setGenOpen}
         title="Generate a board"
         about="Describe what you want on the board. Shapes, notes, and arrows will be added using your AI budget."
         width={440}
         foot={
           <>
-            <button
-              type="button"
-              className="muted-btn"
-              onClick={() => {
-                genAbort.current?.abort();
-                setGenOpen(false);
-              }}
-            >
+            <button type="button" className="muted-btn" onClick={() => setGenOpen(false)}>
               Cancel
             </button>
-            <button type="button" className="solid-btn" disabled={genBusy || !genPrompt.trim()} onClick={() => void runGenerate()}>
-              {genBusy ? "Generating…" : "Generate"}
+            <button type="button" className="solid-btn" disabled={!genPrompt.trim()} onClick={() => void runGenerate()}>
+              Generate
             </button>
           </>
         }
@@ -1075,7 +1194,6 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
               rows={3}
               placeholder="Architecture diagram for a web app, or a sprint retro board"
               value={genPrompt}
-              disabled={genBusy}
               autoFocus
               onChange={(e) => (setGenPrompt(e.target.value), genError && setGenError(undefined))}
               onKeyDown={(e) => {
@@ -1086,20 +1204,13 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
               }}
             />
           </div>
-          {!genBusy && (
-            <div className="cv-gen-chips" role="group" aria-label="Example prompts">
-              {DEMO_PROMPTS.map((ex) => (
-                <button key={ex.label} type="button" className="cv-gen-chip" onClick={() => (setGenPrompt(ex.prompt), setGenError(undefined))}>
-                  {ex.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {genBusy && (
-            <p className="cv-gen-status" role="status">
-              <ShimmerText>Generating board…</ShimmerText>
-            </p>
-          )}
+          <div className="cv-gen-chips" role="group" aria-label="Example prompts">
+            {DEMO_PROMPTS.map((ex) => (
+              <button key={ex.label} type="button" className="cv-gen-chip" onClick={() => (setGenPrompt(ex.prompt), setGenError(undefined))}>
+                {ex.label}
+              </button>
+            ))}
+          </div>
           {genError && <Notice tone="problem" title={genError} />}
         </div>
       </Dialog>
