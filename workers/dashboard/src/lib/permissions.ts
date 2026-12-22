@@ -20,10 +20,11 @@
 import { authorLine, type PublisherOf } from "./publisher";
 import { shownName } from "./shown-name";
 import { META, committed, done, req, store } from "./db";
-import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, setLimit } from "./ai-budget";
+import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "./ai-budget";
+import { decide, onDecided, setKeeper, takesAway, waiting } from "./decisions";
 import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "./grant-outbox";
 import { DEFAULT_LIMIT } from "./ai-spend";
-import { accountNow, loadAccount } from "./cloud";
+import { loadAccount } from "./cloud";
 import { signedIn } from "./account-resource";
 import { offerReload } from "./stale-chunks";
 import { utcDay, type SpendLimit } from "./ai-spend";
@@ -153,47 +154,22 @@ interface AllAnswers {
   scopes: GrantedScopes;
 }
 /**
- * A no, or an answer taken back ("none"), is written down in the click itself, before anything is awaited: it holds
- * from then on in every tab, and a page closed, slow or failing before it is kept (setGrant) can't lose it, as the next
- * one keeps it (keepRefusals). `account`: who was signed in. By `${did} ${cap}`. localStorage, the one store written at
- * once; where that fails, this page's memory.
- */
-type Refusal = { did: string; cap: Capability; answer: "denied" | "none"; at: number; account?: string };
-const REFUSALS = "alto:refusals";
-let refusalsHere: Record<string, Refusal> = {};
-const refusals = (): Record<string, Refusal> => {
-  try {
-    return { ...refusalsHere, ...(JSON.parse(localStorage.getItem(REFUSALS) ?? "{}") as Record<string, Refusal>) };
-  } catch {
-    return refusalsHere;
-  }
-};
-/** Writes one down, or (undefined) crosses it out. */
-function writeRefusal(k: string, refusal: Refusal | undefined) {
-  const { [k]: _, ...others } = refusals();
-  const all = refusal ? { ...others, [k]: refusal } : others;
-  try {
-    if (Object.keys(all).length) localStorage.setItem(REFUSALS, JSON.stringify(all));
-    else localStorage.removeItem(REFUSALS);
-    refusalsHere = {};
-  } catch {
-    refusalsHere = all;
-  }
-}
-
-/**
  * Every app's answers. Signed in, the account has the ones it holds (inAccount), with this device's waiting changes,
  * and this device the others. With the sign-in out of reach nobody knows whose the account's are: unread, but for what
- * waits here and this device's own.
+ * waits here and this device's own. A no not kept yet holds over all of it; a yes counts once it is kept.
  */
 async function readAll(force = false): Promise<AllAnswers> {
+  // One kept while the answers were read may be in neither: read again.
+  const before = waiting();
   const [mine, view] = await Promise.all([deviceGrants(), accountView(force)]);
+  const still = new Set(waiting().map((d) => d.id));
+  if (before.some((d) => !still.has(d.id))) return readAll();
   const outOfReach = !!view && !(await signedIn());
   const scopes: GrantedScopes = !view || outOfReach ? await deviceScopes() : {};
-  const refused = refusals();
+  const refused = new Map(waiting().filter(takesAway).map((d) => [`${d.did} ${d.cap}`, d]));
   const answer = (did: string, cap: Capability): Grant | Unread | undefined => {
-    const refusal = refused[`${did} ${cap}`];
-    if (refusal) return refusal.answer === "denied" ? "denied" : undefined;
+    const refusal = refused.get(`${did} ${cap}`);
+    if (refusal) return refusal.kind === "no" ? "denied" : undefined;
     const own = mine[did]?.[cap];
     if (!view || !inAccount(cap)) return own;
     const p = view[cap as AccountCap].of(did);
@@ -209,7 +185,7 @@ async function readAll(force = false): Promise<AllAnswers> {
     for (const cap of ["github", "atproto"] as const)
       for (const [did, p] of view[cap].known) if (p.allowed) (scopes[did] ??= {})[cap] = p.scopes;
   const known: Record<string, Kept> = {};
-  for (const did of new Set([...Object.keys(mine), ...Object.values(refused).map((r) => r.did), ...(view ? ACCOUNT_CAPS.flatMap((cap) => view[cap].known.map(([d]) => d)) : [])]))
+  for (const did of new Set([...Object.keys(mine), ...[...refused.values()].map((d) => d.did), ...(view ? ACCOUNT_CAPS.flatMap((cap) => view[cap].known.map(([d]) => d)) : [])]))
     for (const [cap, a] of Object.entries(of(did)) as [Capability, Grant | Unread][]) if (a !== "unread") (known[did] ??= {})[cap] = a;
   const unread = view ? ACCOUNT_CAPS.filter((cap) => !view[cap].read) : [];
   noteUnread(unread);
@@ -291,63 +267,59 @@ const coversScopes = (allowed: readonly string[], wanted: readonly string[]) => 
  * that goes with the grant (the prompt's; null is No limit); without one the account keeps the app's own. Signed in, it
  * holds here at once and reaches the account through the outbox (grant-outbox.ts), which Settings shows as waiting or refused.
  *
- * A no, or an answer taken back, holds once this returns, before anything is awaited (Refusal), and needs nothing read
- * first. With the sign-in out of reach it is kept on this device and waits for the account last signed in here; a yes is refused then, as whose it is
- * isn't known. Rejects when it couldn't be kept: say so where the person decided (a no still holds, and is tried again).
+ * The decision takes its time and its place here, in the click (decisions.ts). A no, or an answer taken back, holds
+ * from then on. Rejects when it couldn't be kept: say so where the person decided (a no still holds, and is tried again).
  */
-export async function setGrant(did: string, cap: Capability, grant: Grant | undefined, scopes?: string[], limit?: SpendLimit): Promise<void> {
-  const k = `${did} ${cap}`;
-  const tell = () => listeners.forEach((fn) => fn(did));
-  if (grant !== "granted") {
-    const known = accountNow();
-    const refusal: Refusal = { did, cap, answer: grant ? "denied" : "none", at: Date.now(), ...(known.status === "signed-in" && { account: known.user.id }) };
-    writeRefusal(k, refusal);
-    tell();
-    return keepRefusal(refusal);
-  }
-  const account = inAccount(cap) ? await whose() : undefined;
-  if (cap === "notifications" && !account) throw new Error("Sign in to Alto to get notifications.");
-  if (account && !account.reached) throw new Error(UNREACHABLE);
-  if (account?.id) {
-    const c = cap as AccountCap;
-    // A yes names the app: every push from it shows that name as its title (workers/cloud/push.ts).
-    if (c === "notifications") await enqueue(account.id, { kind: "set", did, cap: c, policy: { allowed: true, name: await appNameOf(did) } });
-    else if (c === "ai") await enqueue(account.id, { kind: "set", did, cap: c, policy: { allowed: true, ...(limit !== undefined && { limit }) } });
-    else await enqueue(account.id, { kind: "set", did, cap: c, policy: { allowed: true, scopes: [...(scopes ?? [])] } });
-  } else await setDeviceGrant(did, cap, grant, scopes, limit);
-  // A no from before, not kept yet, ends now.
-  writeRefusal(k, undefined);
-  // A decision, or "Ask next time": the app may ask again.
-  dismissed.delete(k);
-  if (cap === "ai") forgetAiNotNow(did);
-  tell();
+export function setGrant(did: string, cap: Capability, grant: Grant | undefined, scopes?: string[], limit?: SpendLimit): Promise<void> {
+  return decide(grant === "granted" ? { did, cap, kind: "yes", scopes, limit } : { did, cap, kind: grant ? "no" : "ask-again" });
 }
 
-/** Keeps a no (or an answer taken back) where its answer lives, then crosses it out: the outbox, this device, or with the sign-in out of reach both. */
-async function keepRefusal(r: Refusal): Promise<void> {
-  const { did, cap, at } = r;
-  const k = `${did} ${cap}`;
-  const now = inAccount(cap) ? await whose() : undefined;
-  const id = inAccount(cap) ? (r.account ?? now?.id) : undefined;
-  // Answered again meanwhile, here or in another tab: that one stands.
-  if (refusals()[k]?.at !== at) return;
+/** How long a yes or a limit clicked before the sign-in was read may wait for it: after that, whose it was isn't known. */
+const UNSIGNED_MS = 60_000;
+
+/**
+ * Keeps one decision where its answer lives, each after the ones before it (decisions.ts): the account of who made it
+ * (through the outbox), else this device. With the sign-in out of reach and nobody's name on it, a no goes to both (the
+ * account last signed in here), and a yes or a limit is refused, as whose it is isn't known.
+ */
+setKeeper(async (d) => {
+  const { did, cap, at } = d;
+  const now = inAccount(cap) && !d.account ? await whose() : undefined;
+  const away = takesAway(d);
+  if (!away && now) {
+    if (Date.now() - at > UNSIGNED_MS) return;
+    if (!now.reached) throw new Error(UNREACHABLE);
+  }
+  const id = inAccount(cap) ? (d.account ?? now?.id) : undefined;
   if (id) {
     const c = cap as AccountCap;
-    const policy = c === "github" || c === "atproto" ? { allowed: false, scopes: [] } : { allowed: false };
-    await enqueue(id, r.answer === "none" ? { kind: "reset", did, cap: c, at } : { kind: "set", did, cap: c, at, policy });
+    if (d.kind === "limit") await enqueue(id, { kind: "limit", did, cap: "ai", at, limit: d.limit });
+    else if (d.kind === "ask-again") await enqueue(id, { kind: "reset", did, cap: c, at });
+    else {
+      const allowed = d.kind === "yes";
+      const policy =
+        c === "ai"
+          ? { allowed, ...(d.kind === "yes" && d.limit !== undefined && { limit: d.limit }) }
+          : c === "notifications"
+            ? // A yes names the app: every push from it shows that name as its title (workers/cloud/push.ts).
+              { allowed, ...(allowed && { name: await appNameOf(did) }) }
+            : { allowed, scopes: (d.kind === "yes" && d.scopes) || [] };
+      await enqueue(id, { kind: "set", did, cap: c, at, policy });
+    }
   }
-  if (!id || (now && !now.reached)) await setDeviceGrant(did, cap, r.answer === "denied" ? "denied" : undefined);
-  if (refusals()[k]?.at === at) writeRefusal(k, undefined);
+  if (!id || (now && !now.reached)) {
+    if (cap === "notifications" && d.kind === "yes") throw new Error("Sign in to Alto to get notifications.");
+    if (d.kind === "limit") await keepDeviceLimit(did, d.limit);
+    else await setDeviceGrant(did, cap, d.kind === "yes" ? "granted" : d.kind === "no" ? "denied" : undefined, at, d.kind === "yes" ? d.scopes : undefined, d.kind === "yes" ? d.limit : undefined);
+  }
+  if (d.kind === "limit") return limitChanged(did);
   // A decision, or "Ask next time": the app may ask again.
-  dismissed.delete(k);
+  dismissed.delete(`${did} ${cap}`);
   if (cap === "ai") forgetAiNotNow(did);
-  for (const fn of listeners) fn(did);
-}
-
-/** At start: the refusals a page that closed or failed didn't keep. */
-export async function keepRefusals(): Promise<void> {
-  for (const r of Object.values(refusals())) await keepRefusal(r).catch((e: unknown) => reportError(e));
-}
+  // Told once it is crossed out, as what is read until then is the decision before it.
+  setTimeout(() => listeners.forEach((fn) => fn(did)));
+});
+onDecided((did) => listeners.forEach((fn) => fn(did)));
 
 /**
  * The AI and provider grants this device holds that were made signed out, by app and capability: each with the account
@@ -377,9 +349,10 @@ export async function moveSignedOutGrants(userId: string): Promise<void> {
     for (const [cap, owner] of Object.entries(caps) as [Capability, string | null][]) {
       const grant = owner === userId ? grants[did]?.[cap] : undefined;
       const allowed = grant === "granted";
+      // One without a time is from before they were kept: older than any other.
       const at = made?.[did]?.[cap];
-      if (grant && cap === "ai") await enqueue(userId, { kind: "upload", did, cap, ...(at ? { at } : {}), policy: { allowed, limit: limits[did] === undefined ? DEFAULT_LIMIT : limits[did]! } });
-      else if (grant && isProvider(cap)) await enqueue(userId, { kind: "upload", did, cap, ...(at ? { at } : {}), policy: { allowed, scopes: allowed ? scopes[did]?.[cap] ?? [] : [] } });
+      if (grant && cap === "ai") await enqueue(userId, { kind: "upload", did, cap, at: at ?? 1, policy: { allowed, limit: limits[did] === undefined ? DEFAULT_LIMIT : limits[did]! } });
+      else if (grant && isProvider(cap)) await enqueue(userId, { kind: "upload", did, cap, at: at ?? 1, policy: { allowed, scopes: allowed ? scopes[did]?.[cap] ?? [] : [] } });
       await clearDeviceGrant(did, cap);
     }
   }
@@ -391,12 +364,12 @@ export async function moveSignedOutGrants(userId: string): Promise<void> {
 
 /** Drops one of this device's AI or provider grants (with its scopes, and AI's limit): the account holds it now. */
 export async function clearDeviceGrant(did: string, cap: Capability): Promise<void> {
-  await setDeviceGrant(did, cap, undefined);
+  await setDeviceGrant(did, cap, undefined, Date.now());
   if (cap === "ai") await clearLimit(did);
 }
 
-async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undefined, scopes?: string[], limit?: SpendLimit): Promise<void> {
-  if (cap === "ai" && grant === "granted" && limit !== undefined) await setLimit(did, limit);
+async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undefined, at: number, scopes?: string[], limit?: SpendLimit): Promise<void> {
+  if (cap === "ai" && grant === "granted" && limit !== undefined) await keepDeviceLimit(did, limit);
   const signedOut = inAccount(cap) && !!grant && (await loadAccount()).status === "signed-out";
   const last = signedOut ? (((await req((await store("readonly", META)).get(LAST_ACCOUNT_KEY))) as string | undefined) ?? null) : null;
   const s = await store("readwrite", META);
@@ -418,7 +391,7 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
     const made = ((await req(s.get(SIGNED_OUT_AT_KEY))) as SignedOutAt | undefined) ?? {};
     const when = { ...made[did] };
     delete when[cap];
-    if (grant && signedOut) when[cap] = Date.now();
+    if (grant && signedOut) when[cap] = at;
     if (Object.keys(when).length) made[did] = when;
     else delete made[did];
     s.put(made, SIGNED_OUT_AT_KEY);
@@ -602,7 +575,7 @@ onBudgetChanged((did, what) => {
   if (what !== "limit") return;
   forgetAiNotNow(did);
   // The limit notice's own Raise limit: closing it after a save isn't a "Not now".
-  if (limitNotice?.did === did) limitChanged = true;
+  if (limitNotice?.did === did) noticeLimitChanged = true;
 });
 
 export interface SetupNotice {
@@ -658,7 +631,7 @@ export interface LimitNotice {
 
 let limitNotice: LimitNotice | undefined;
 /** The app's limit changed while its notice showed. */
-let limitChanged = false;
+let noticeLimitChanged = false;
 
 export function currentLimitNotice(): LimitNotice | undefined {
   return limitNotice;
@@ -666,13 +639,13 @@ export function currentLimitNotice(): LimitNotice | undefined {
 
 export function askToRaiseLimit(app: { bundleId: string; name: string; icon?: string; key: string }) {
   if (limitNotice || aiNotNow.get(`${app.bundleId} limit`) === utcDay()) return;
-  limitChanged = false;
+  noticeLimitChanged = false;
   limitNotice = { did: app.bundleId, appName: shownName(app.name), icon: app.icon, appKey: app.key };
   changed();
 }
 
 export function dismissLimitNotice() {
-  if (limitNotice && !limitChanged) aiNotNow.set(`${limitNotice.did} limit`, utcDay());
+  if (limitNotice && !noticeLimitChanged) aiNotNow.set(`${limitNotice.did} limit`, utcDay());
   limitNotice = undefined;
   changed();
 }

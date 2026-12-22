@@ -6,7 +6,8 @@
 // Prices and formats: src/lib/ai-spend.ts.
 import { META, committed, req, store } from "./db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "./ai-spend";
-import { accountView, enqueue, onOutboxChanged, whose, type Unread } from "./grant-outbox";
+import { decide } from "./decisions";
+import { accountView, onOutboxChanged, type Unread } from "./grant-outbox";
 
 export const LIMITS = "ai-limits";
 const SPEND = "ai-spend";
@@ -39,23 +40,18 @@ export async function limitOf(did: string): Promise<SpendLimit | Unread> {
 }
 
 /**
- * Sets the app's daily limit: signed in, through the outbox (src/lib/grant-outbox.ts), after the app's grant if that
- * still waits too; it holds here at once, and Settings shows it waiting or refused. Else on this device. Throws, for
- * the person who picked it to read, while the sign-in can't be read: whose limit it is isn't known.
+ * Sets the app's daily limit: a decision like a grant's (decisions.ts), kept in its turn; Settings shows it waiting or
+ * refused. Rejects, for the person who picked it to read, when it couldn't be kept.
  */
-export async function setLimit(did: string, limit: SpendLimit): Promise<void> {
-  const account = await whose();
-  if (account && (!account.reached || !account.id)) throw new Error(UNREACHABLE);
-  if (account?.id) {
-    await enqueue(account.id, { kind: "limit", did, cap: "ai", limit });
-    changed(did, "limit");
-    return;
-  }
+export const setLimit = (did: string, limit: SpendLimit): Promise<void> => decide({ did, cap: "ai", kind: "limit", limit });
+export const limitChanged = (did: string) => changed(did, "limit");
+
+/** Keeps the app's limit on this device: nobody is signed in. */
+export async function keepDeviceLimit(did: string, limit: SpendLimit): Promise<void> {
   const s = await store("readwrite", META);
   const all = ((await req(s.get(LIMITS))) as Record<string, SpendLimit> | undefined) ?? {};
   all[did] = limit;
   await committed(s.put(all, LIMITS));
-  changed(did, "limit");
 }
 /** Why a change to the account's answers can't be made now. */
 export const UNREACHABLE = "Can't reach your Alto account right now. Try again in a moment.";

@@ -30,7 +30,7 @@ export type Op = { id: string; account: string; did: string; cap: AccountCap; at
   | /** AI's new daily limit, onto whatever the account then holds. */ { kind: "limit"; limit: SpendLimit }
   | /** A grant made signed out on this device: taken only where the account has none for the app. */ { kind: "upload"; policy: Policy }
 );
-type NewOp = Op extends infer O ? (O extends Op ? Omit<O, "id" | "account" | "error" | "refused" | "at"> & { at?: number } : never) : never;
+type NewOp = Op extends infer O ? (O extends Op ? Omit<O, "id" | "account" | "error" | "refused" | "at"> & { at: number } : never) : never;
 
 const KEY = "grant-outbox";
 
@@ -141,19 +141,29 @@ channel?.addEventListener("message", async (e: MessageEvent<{ did: string; cap: 
 });
 
 /**
- * Adds an op for the signed-in account and starts sending. A whole decision (set, reset) replaces the app's waiting
+ * Adds an op for the signed-in account and starts sending: a person's come in the order they decided (decisions.ts). A whole decision (set, reset) replaces the app's waiting
  * ops for that capability; a limit replaces a waiting limit.
  */
 export async function enqueue(account: string, op: NewOp): Promise<void> {
-  const full: Op = { at: Date.now(), ...op, id: crypto.randomUUID(), account } as Op;
+  const full: Op = { ...op, id: crypto.randomUUID(), account } as Op;
   await update((ops) => {
     const replaced = (o: Op) => o.account === account && o.did === op.did && o.cap === op.cap && (op.kind !== "limit" || o.kind === "limit");
-    // An AI decision without a limit keeps the one that waited to be sent.
+    // An AI decision without a limit has the one its app would by then: what waited to be sent, in order, decides it.
     if (full.kind === "set" && full.cap === "ai" && (full.policy as AiDecision).limit === undefined) {
-      const waited = ops.filter(replaced).map((o) => (o.kind === "limit" ? o.limit : o.kind === "set" ? (o.policy as AiDecision).limit : undefined)).filter((l) => l !== undefined).at(-1);
-      if (waited !== undefined) full.policy = { ...full.policy, limit: waited };
+      let limit: SpendLimit | undefined;
+      let none = false;
+      for (const o of ops.filter(replaced)) {
+        if (o.kind === "reset") [limit, none] = [DEFAULT_LIMIT, true];
+        else if (o.kind === "limit") limit = none ? limit : o.limit;
+        else if (o.kind === "set") {
+          const own = (o.policy as AiDecision).limit;
+          // Null is a limit too: No limit.
+          [limit, none] = [own === undefined ? limit : own, false];
+        }
+      }
+      if (limit !== undefined) full.policy = { ...full.policy, limit };
     }
-    // One written down before a later answer that waits already (permissions.ts keepRefusals) comes too late.
+    // One made before a later answer that waits already (a signed-out grant's upload) comes too late.
     if (ops.some((o) => replaced(o) && (o.at ?? 0) > (full.at ?? 0))) return ops;
     return [...ops.filter((o) => !replaced(o)), full];
   });
@@ -226,12 +236,31 @@ export async function accountView(force = false): Promise<AccountView | undefine
   };
 }
 
+const ANSWERED = "grant-answered";
+/** When the account last answered (or failed) a change to `key`, whichever tab sent it; `now` notes one. Kept for an hour. */
+async function answeredAt(key: string, now?: number): Promise<number> {
+  const s = await store(now ? "readwrite" : "readonly", META);
+  const all = ((await req(s.get(ANSWERED))) as Record<string, number> | undefined) ?? {};
+  if (now) await committed(s.put({ ...Object.fromEntries(Object.entries(all).filter(([, at]) => now - at < 60 * 60_000)), [key]: now }, ANSWERED));
+  return all[key] ?? 0;
+}
+
 /** Sends one op; resolves, with what the account took, once it has it (or it no longer applies). Throws its refusal. */
 async function send(op: Op): Promise<Taken> {
   const part = await accountPart(op.cap);
   // The account answers the decision that stands: this one, or a later one made elsewhere, which this tab and the
   // others take in its place.
-  const put = async (policy: Policy | null): Promise<Taken> => ({ policy: await part.put(op.did, policy, op.account, op.at) });
+  // The cloud works out a decision's time from its age and when it arrives, so a slow request reads as decided later
+  // than it was, and could beat the one after it. This one is never sent as older than the answer to the one before.
+  const key = `${op.account} ${op.did} ${op.cap}`;
+  const put = async (policy: Policy | null): Promise<Taken> => {
+    const answered = await answeredAt(key);
+    try {
+      return { policy: await part.put(op.did, policy, op.account, Math.max(op.at ?? 1, answered + 1)) };
+    } finally {
+      await answeredAt(key, Date.now());
+    }
+  };
   const held = () => part.held(op.did);
   if (op.kind === "set") return put(op.policy);
   if (op.kind === "reset") return put(null);
@@ -275,6 +304,12 @@ let tries = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> | undefined;
 
+/** Sends again after a while, longer each time it fails: one timer, whoever asks. */
+function retryLater() {
+  clearTimeout(timer);
+  timer = setTimeout(() => void flush(), RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
+}
+
 /** Runs fn as the one tab sending (navigator.locks); where there are no locks, as this tab alone. */
 const alone = (fn: () => Promise<void>): Promise<void> => (navigator.locks ? navigator.locks.request("alto-grant-outbox", fn) : fn());
 
@@ -292,13 +327,12 @@ export function flush(): Promise<void> {
   }
   running = alone(async () => {
     const account = await loadAccount();
-    let failed = false;
     if (account.status !== "signed-in") {
       // Nobody's to send now; with the sign-in out of reach, tried again soon.
-      failed = account.status === "unavailable" && !!account.unreachable && (await read()).length > 0;
-      if (failed) timer = setTimeout(() => void flush(), RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
+      if (account.status === "unavailable" && account.unreachable && (await read()).length) retryLater();
       return;
     }
+    let failed = false;
     const held = new Set<string>();
     for (;;) {
       // Read again each time: another tab may have added, replaced or sent ops meanwhile.
@@ -328,9 +362,11 @@ export function flush(): Promise<void> {
       await update((ops) => ops.filter((o) => o.id !== op.id));
       changed(op.did, op.cap);
     }
-    clearTimeout(timer);
-    if (failed) timer = setTimeout(() => void flush(), RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
-    else tries = 0;
+    if (failed) retryLater();
+    else {
+      clearTimeout(timer);
+      tries = 0;
+    }
   }).finally(() => {
     running = undefined;
     if (again) {
