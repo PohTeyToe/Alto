@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { Avatar } from "./Avatar";
 import { CLOUD_NAME, useAccounts, type ShellAccount } from "../lib/accounts";
-import { endFileAgent, fileAgents, myHandle, setMyHandle, signOut, type FileAgent } from "../lib/cloud";
+import { allowedShells, endFileAgent, fileAgents, myHandle, removeShell, setMyHandle, signOut, type AllowedShell, type FileAgent } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { CLOUD } from "../lib/live-workers/model";
 import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost } from "../lib/live-workers/saved-hosts";
@@ -147,6 +147,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         </dl>
       )}
       {a.host === CLOUD && a.id && <CloudAgents />}
+      {a.host === CLOUD && a.id && <AllowedShells />}
       {a.host !== CLOUD && <AgentSignIns host={a.host} />}
     </li>
   );
@@ -228,6 +229,34 @@ function CloudAgents() {
             </div>
             <button type="button" className={ghostButton} aria-label={`Revoke ${g.device ?? g.name}`} onClick={() => void endFileAgent(g).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
               Revoke
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The other sites the person let open their apps with this account (/dbat/signin), and Remove, which takes that back. */
+function AllowedShells() {
+  const [shells, setShells] = useState<AllowedShell[]>([]);
+  const [error, setError] = useState<string>();
+  const load = () => allowedShells().then(setShells, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  useEffect(() => void load(), []);
+  if (!shells.length && !error) return null;
+  return (
+    <div className={accountAgents}>
+      <p className={accountLabel}>Sites that open your apps</p>
+      {error && <p className={accountsError}>{error}</p>}
+      <ul aria-label="Sites that open your apps">
+        {shells.map((s) => (
+          <li key={s.origin} className={accountAgent}>
+            <div>
+              <p className="account-agent-name font-book wrap-anywhere">{s.origin}</p>
+              <p className={settingsHint}>Allowed {new Date(s.at).toLocaleString()}</p>
+            </div>
+            <button type="button" className={ghostButton} aria-label={`Remove ${s.origin}`} onClick={() => void removeShell(s.origin).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
+              Remove
             </button>
           </li>
         ))}

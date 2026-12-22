@@ -566,6 +566,17 @@ export async function endFileAgent(a: Pick<FileAgent, "app" | "lw" | "id">): Pro
   await cloudJson("/oauth/agents", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: a.app, lw: a.lw, id: a.id }) });
 }
 
+/** Another site's shell the person let open their apps with their account here. */
+export interface AllowedShell {
+  origin: string;
+  at: number;
+}
+export const allowedShells = async (): Promise<AllowedShell[]> => (await cloudJson<{ shells: AllowedShell[] }>("/shells")).shells;
+/** Takes that back: the shell gets no more tokens for the person's apps, and has to ask again. */
+export async function removeShell(origin: string): Promise<void> {
+  await cloudJson("/shells", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ origin }) });
+}
+
 /** The provider's host a cloud file's sign-in goes to, as the cloud keeps it (its /dbcr start's `flow`), never as the app says. */
 export const signInPage = async (app: string, flow: string): Promise<string> => (await cloudJson<{ host: string }>(`/sign-in-page?${new URLSearchParams({ app, flow })}`)).host;
 

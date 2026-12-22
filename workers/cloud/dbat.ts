@@ -61,6 +61,12 @@ export class DbatStore extends DurableObject {
   approve(origin: string, now = Date.now()): void {
     this.#record.approve(origin, now);
   }
+  shells(): { origin: string; at: number }[] {
+    return this.#record.shells();
+  }
+  unapprove(origin: string): void {
+    this.#record.unapprove(origin);
+  }
   approved(origin: string): boolean {
     return this.#record.approved(origin);
   }

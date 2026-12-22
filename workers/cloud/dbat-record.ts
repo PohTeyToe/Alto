@@ -205,6 +205,17 @@ export class DbatRecord {
     this.sql.exec(`INSERT OR REPLACE INTO shells (origin, at) VALUES (?, ?)`, origin, now);
   }
 
+  /** The shells the person let use their account, newest first. */
+  shells(): { origin: string; at: number }[] {
+    return this.sql.exec(`SELECT origin, at FROM shells ORDER BY at DESC`).toArray().map((r) => ({ origin: String(r.origin), at: Number(r.at) }));
+  }
+
+  /** The person took that back: the shell's brokers mint nothing from now on, and it asks again (consent_required). */
+  unapprove(origin: string): void {
+    this.sql.exec(`DELETE FROM shells WHERE origin = ?`, origin);
+    this.sql.exec(`UPDATE families SET revoked = 1 WHERE shell = ?`, origin);
+  }
+
   approved(origin: string): boolean {
     return this.sql.exec(`SELECT 1 FROM shells WHERE origin = ?`, origin).toArray().length > 0;
   }

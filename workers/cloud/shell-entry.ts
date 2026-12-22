@@ -1306,6 +1306,14 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return agentsRoute(request, path.startsWith("/cli/") ? path.slice(4) : path, user, path.startsWith("/cli/"), { origin: shellOrigins(this.env)[0] ?? "", exports: this.ctx.exports });
     }
     if (path === "/ai" || path.startsWith("/ai/")) return aiRoute(request, path, user, this.env, this.ctx.exports, (p) => this.ctx.waitUntil(p));
+    // The other shells this person let open their apps with this account (/dbat/signin's Allow): GET lists them, DELETE { origin } takes one back.
+    if (path === "/shells" && request.method === "GET") return json({ shells: await this.#dbatStore(user).shells() });
+    if (path === "/shells" && request.method === "DELETE") {
+      const origin = ((await jsonBody(request)) as { origin?: unknown } | null)?.origin;
+      if (typeof origin !== "string") return fail("bad-request", "Send { origin }.", 400);
+      await this.#dbatStore(user).unapprove(origin);
+      return json({ removed: origin });
+    }
     if (path === "/roles") return rolesRoute(request, user, this.ctx.exports);
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/push" || path.startsWith("/push/")) return pushRoute(request, path, user, this.env, this.ctx.exports);
