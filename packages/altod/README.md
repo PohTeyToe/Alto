@@ -383,6 +383,11 @@ transaction. If either write fails, retrying the batch after fixing the storage 
 | An app's code (in a box) | Its own folder, `env.alto`, https to its listed hosts | Other files' folders, the host's records, your files, sockets, private addresses, Alto's own hosts |
 | Anyone who can reach the port | See the sign-in page | Approve a shell without the password. One password check runs at a time, and after 5 wrong tries each try waits longer, up to 15 minutes. Send more than 16 KB to a sign-in or app token route, or make altod fetch more than 4 client documents at once. |
 
+A file shown inside another app (a widget on Alto's Home, `alto.embedFile`) is read-only: Alto marks its calls
+(`x-alto-role-cap: viewer`), and altod runs them as a viewer, whose role the app's code sees. The mark only lowers a
+role. On the page's own calls it is `@alto-os/sdk` in that page that sends it, as with Alto's cloud, so it keeps the app
+around the file from changing it, not the file's own app.
+
 The token stays with the host: a file's `fetch()` never sees `authorization` or `dpop`, and an app's answer can't set
 `x-alto-*` headers. What an app writes (its log, its pages' error reports) reaches your terminal with control
 characters shown as escapes, so it can't write your clipboard or forge a log line.

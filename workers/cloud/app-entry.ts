@@ -9,7 +9,7 @@ import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./dbat";
 import { type Deployed } from "./deploy";
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, SHELL_CALL_HEADER } from "../dashboard/src/lib/cloud-headers";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_PARAM, SHELL_CALL_HEADER, roleCapOf } from "../dashboard/src/lib/cloud-headers";
 import { isDisplayVersion, parseBuild } from "../dashboard/src/lib/swbn/release";
 import { hostsText } from "../dashboard/src/lib/swbn/network";
 import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, proofOf, type InstanceTarget } from "./routing";
@@ -222,7 +222,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const build = clientBuild(request.headers.get("x-alto-client-build") ?? url.searchParams.get("alto_b") ?? "");
     const hash = request.headers.get("x-alto-client-hash") ?? url.searchParams.get("alto_h") ?? "";
     // A file another app shows (alto.embedFile) runs as a viewer at most: the cap only lowers, so any caller may send it.
-    const viewerOnly = (request.headers.get(ROLE_CAP_HEADER) ?? url.searchParams.get(ROLE_CAP_PARAM)) === "viewer";
+    const cap = roleCapOf(request);
     // The platform's, as the x-alto-client-* headers are (forwardedHeaders): app code never sees them in its URL.
     url.search = withoutParams(url.search, CLIENT_PARAMS);
     if (target.kind === "server") return this.#server(request, url, claims, hash, target.path, !direct && claims.via !== "cli");
@@ -275,7 +275,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       ...(claims.via === "cli" ? { via: "cli" as const } : {}),
       ...(!direct && claims.via !== "cli" && request.headers.get(SHELL_CALL_HEADER) === "1" ? { shell: true as const } : {}),
       ...(direct ? { direct: true as const } : {}),
-      ...(viewerOnly ? { cap: "viewer" as const } : {}),
+      ...(cap ? { cap } : {}),
     };
     // Nothing the frame sent about identity reaches the app.
     const headers = forwardedHeaders(request);
