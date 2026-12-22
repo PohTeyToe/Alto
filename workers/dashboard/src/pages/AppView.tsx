@@ -49,7 +49,7 @@ import {
 } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
-import { isUnsaved, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
+import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
 import { holds } from "../lib/let-go";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
@@ -191,6 +191,8 @@ function tabInfoOf(
 /** An open file's backend is asked which build it runs (matchBackend) this long after its app shows, and this often while the person sees it. */
 const MATCH_AFTER_MS = 3000;
 const MATCH_EVERY_MS = 10 * 60 * 1000;
+/** A closed update notice comes back after this long, while the update still waits. */
+const NOTICE_AGAIN_MS = 24 * 60 * 60 * 1000;
 
 /** How long something a page wrote may stay unsaved, with the app waiting to move on it, before the tab says so. */
 const UNSAVED_MS = 3 * 60 * 1000;
@@ -387,8 +389,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   /** The app's newer build, applied by this tab or another while this frame runs `app`: the frame moves to it at a quiet moment (build-moves.ts). */
   const [next, setNext] = useState<InstalledApp>();
-  /** What the frame waits for before it moves; "closed" once the person closed the notice. */
+  /** What the frame waits for before it moves; "closed" once the person closed the notice (at `closedAt`). */
   const [waits, setWaits] = useState<Waits | "closed">();
+  const closedAt = useRef(0);
   /** Tells the reads of the app's record which build the frame runs now. */
   const moved = useRef<(a: InstalledApp) => void>(undefined);
   /** When the open file's backend was last asked which build it runs. */
@@ -569,20 +572,33 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     setNext(undefined);
     setApp(a);
   };
+  /** The app's frame, and those of other apps' pages it shows over it (embeds.ts), which go with it. */
+  const frames = () => [...(slot.current?.querySelectorAll<HTMLIFrameElement>(":scope > iframe, .app-embeds > .loaded > iframe") ?? [])];
+  /** Update, pressed: the app gets a moment to save, and goes whatever it says. */
+  const update = (a: InstalledApp) => {
+    close();
+    void lastWord(frames()).then(() => moveTo(a));
+  };
+  const close = () => {
+    closedAt.current = Date.now();
+    setWaits("closed");
+  };
   // The newer build: at once in a frame that shows nothing yet (or an error), else once nothing in it waits.
   useEffect(() => {
     setWaits(undefined);
     if (!next) return;
     if (!loaded || error) return moveTo(next);
     return whenQuiet({
-      // The app's frame, and those of other apps' pages it shows over it (embeds.ts), which go with it.
-      frames: () => [...(slot.current?.querySelectorAll<HTMLIFrameElement>(":scope > iframe, .app-embeds > .loaded > iframe") ?? [])],
+      frames,
       working: () => isHeld(id),
       looked: () => isShowing.current && document.visibilityState === "visible",
       move: () => moveTo(next),
-      waits: (why) => setWaits((was) => (was === "closed" ? was : why)),
-      // Which app's text the page's agent can't tell is saved: the app and a fixed code, nothing of the text.
-      held: () => app && fileAppErrorReport(app, liveFile?.actor, { code: "update-held", message: "Text not known to be saved has kept an update waiting for 10 minutes." }),
+      // Closed, the notice is back a day later: an app may say "not now" for as long as it likes.
+      waits: (why) => setWaits((was) => (was === "closed" && Date.now() - closedAt.current < NOTICE_AGAIN_MS ? was : why)),
+      // Which app's text the page's agent can't tell is saved, or which app says "not now" (alto.onRestart): the app and
+      // a fixed code, nothing of the text.
+      held: (why) =>
+        app && fileAppErrorReport(app, liveFile?.actor, { code: "update-held", message: why === "app" ? "The app has said it isn't saved for 10 minutes, and an update waits." : "Text not known to be saved has kept an update waiting for 10 minutes." }),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, next, loaded, error]);
@@ -593,7 +609,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   useEffect(() => {
     if (!runsApp) return;
     const use = {
-      frames: () => [...(slot.current?.querySelectorAll<HTMLIFrameElement>(":scope > iframe, .app-embeds > .loaded > iframe") ?? [])],
+      frames,
       working: () => isHeld(id),
       looked: () => isShowing.current && document.visibilityState === "visible",
     };
@@ -864,7 +880,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       )}
       <div ref={slot} style={{ display: "contents" }} />
       {app && !next && sayUnsaved && sayUnsaved !== "closed" && <UnsavedNotice name={app.name} why={sayUnsaved} onClose={() => setSayUnsaved("closed")} />}
-      {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => moveTo(next)} onClose={() => setWaits("closed")} />}
+      {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => update(next)} onClose={close} />}
     </div>
   );
 }
@@ -883,7 +899,7 @@ function UnsavedNotice({ name, why, onClose }: { name: string; why: Unsaved; onC
   return (
     <div className={frameNotice} role="status" data-unsaved={why}>
       <span>
-        Something you wrote in {name} isn't saved yet. {why === "text" ? "Copy it before you close this tab." : "Keep this tab open."}
+        Something you {why === "app" ? "did" : "wrote"} in {name} isn't saved yet. {why === "text" ? "Copy it before you close this tab." : "Keep this tab open."}
       </span>
       <CloseNotice onClose={onClose} />
     </div>
@@ -898,7 +914,7 @@ function UpdateNotice({ name, waits, onUpdate, onClose }: { name: string; waits:
   return (
     <div className={frameNotice} role="status" data-update-waits={waits}>
       <span>
-        {name} has an update.{isUnsaved(waits) ? " What you wrote here may not be saved yet." : ""}
+        {name} has an update.{isUnsaved(waits) ? " What you did here may not be saved yet." : ""}
       </span>
       <button type="button" className={ghostButton} onClick={onUpdate}>
         Update

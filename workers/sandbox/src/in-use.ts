@@ -87,9 +87,11 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
    */
   const gone = new Map<string, { since: number; went: number }>();
   /** What commands their host didn't take held: an app may put it back in a field nobody wrote in since. */
-  let refused: string[] = [];
+  let refused: { body: string; at: number }[] = [];
+  /** What a host or this device took since the first of those: text of one that was tried again and saved. */
+  let taken: { whole: string; at: number }[] = [];
   /** Since when text a page shows is known not to be saved, if it is. */
-  const unsaved = (text: string) => (text.trim() ? (gone.get(text)?.since ?? (text.length >= CARRIED_MIN && !isNumber(text) && refused.some((body) => holds(body, text)) ? performance.now() : undefined)) : undefined);
+  const unsaved = (text: string) => (text.trim() ? (gone.get(text)?.since ?? (text.length >= CARRIED_MIN && !isNumber(text) && refused.some((r) => holds(r.body, text) && !taken.some((t) => t.at >= r.at && holds(t.whole, text))) ? performance.now() : undefined)) : undefined);
   /** The fields whose text would be lost now. */
   const drafts = () => {
     if (gone.size || refused.length)
@@ -184,6 +186,7 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
   };
   /** A body a host or this device's storage took, sent at `at`: the text it holds is saved. */
   const settle = (whole: string, at: number) => {
+    if (refused.length) taken = [...taken.slice(1 - MAX_REFUSED), { whole, at }];
     for (const { el, kept, now } of drafts()) {
       if (at < kept.since) continue;
       const input = el instanceof HTMLInputElement;
@@ -298,7 +301,7 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
             owed.delete(its.body);
             its.arrived?.();
           } else {
-            refused = [...refused.slice(1 - MAX_REFUSED), its.body];
+            refused = [...refused.slice(1 - MAX_REFUSED), { body: its.body, at: performance.now() }];
             // It only may have held what is still all in its fields, which hold the page themselves.
             const beside = owed.get(its.body)?.beside;
             const shown = beside && new Set(drafts().map((d) => d.now));
@@ -484,7 +487,6 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
     if (composing) return "typing";
     if (down || dragging) return "drag";
     if (document.hasFocus() && document.activeElement instanceof HTMLIFrameElement) return "typing";
-    if (drafts().length) return "text";
     for (const track of tracks) {
       if (track.readyState === "live") return "recording";
       tracks.delete(track);
@@ -493,9 +495,11 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
       if (now - call.at < CALL_MAX_MS) return "call";
       calls.delete(call);
     }
+    for (const m of document.querySelectorAll<HTMLMediaElement>("audio, video")) if (!m.paused && !m.ended && !m.muted && m.volume > 0) return "playing";
+    // Last, what the app itself may know better (alto.onRestart): none of the above hides behind it.
+    if (drafts().length) return "text";
     if (lost !== undefined && acted > lost - BEFORE_LOST_MS) return "unsent";
     for (const ws of sockets) if (ws.readyState === 1 && ws.bufferedAmount > 0) return "unsent";
-    for (const m of document.querySelectorAll<HTMLMediaElement>("audio, video")) if (!m.paused && !m.ended && !m.muted && m.volume > 0) return "playing";
     return undefined;
   };
   return () => {
