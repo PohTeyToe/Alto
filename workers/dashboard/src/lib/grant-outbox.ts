@@ -236,31 +236,13 @@ export async function accountView(force = false): Promise<AccountView | undefine
   };
 }
 
-const ANSWERED = "grant-answered";
-/** When the account last answered (or failed) a change to `key`, whichever tab sent it; `now` notes one. Kept for an hour. */
-async function answeredAt(key: string, now?: number): Promise<number> {
-  const s = await store(now ? "readwrite" : "readonly", META);
-  const all = ((await req(s.get(ANSWERED))) as Record<string, number> | undefined) ?? {};
-  if (now) await committed(s.put({ ...Object.fromEntries(Object.entries(all).filter(([, at]) => now - at < 60 * 60_000)), [key]: now }, ANSWERED));
-  return all[key] ?? 0;
-}
-
 /** Sends one op; resolves, with what the account took, once it has it (or it no longer applies). Throws its refusal. */
 async function send(op: Op): Promise<Taken> {
   const part = await accountPart(op.cap);
   // The account answers the decision that stands: this one, or a later one made elsewhere, which this tab and the
   // others take in its place.
-  // The cloud works out a decision's time from its age and when it arrives, so a slow request reads as decided later
-  // than it was, and could beat the one after it. This one is never sent as older than the answer to the one before.
-  const key = `${op.account} ${op.did} ${op.cap}`;
-  const put = async (policy: Policy | null): Promise<Taken> => {
-    const answered = await answeredAt(key);
-    try {
-      return { policy: await part.put(op.did, policy, op.account, Math.max(op.at ?? 1, answered + 1)) };
-    } finally {
-      await answeredAt(key, Date.now());
-    }
-  };
+  // Its time is the click's, whatever happened since: a retry never makes it newer than another device's answer.
+  const put = async (policy: Policy | null): Promise<Taken> => ({ policy: await part.put(op.did, policy, op.account, op.at) });
   const held = () => part.held(op.did);
   if (op.kind === "set") return put(op.policy);
   if (op.kind === "reset") return put(null);
