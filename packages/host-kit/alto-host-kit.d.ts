@@ -918,6 +918,7 @@ export interface OpenFile {
   lw: string;
   name: string;
   role: Role;
+  viewing?: true;
   by?: string;
   touched?: true;
   aud: string;
@@ -931,6 +932,7 @@ export interface FileToOpen {
   lw: string;
   name: string;
   role: Role;
+  viewing?: true;
   aud: string;
 }
 /** Where a session runs: its storage, alarm, log, its owner's connections and (Cloud only so far) Alto files. */

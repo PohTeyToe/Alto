@@ -55,6 +55,8 @@ export interface FileToOpen {
   lw: string;
   name: string;
   role: Role;
+  /** Opened to view only, by someone who may do more: only its reading tools are relayed (OpenFile.viewing). */
+  viewing?: true;
   aud: string;
 }
 
@@ -223,6 +225,11 @@ export interface OpenFile {
   lw: string;
   name: string;
   role: Role;
+  /**
+   * Opened as a viewer though the person may do more: the session relays only the tools that say readOnlyHint, whatever
+   * the app does with the role it is told. A file the person themself only views has no such cut: what a viewer may do there is the app's.
+   */
+  viewing?: true;
   /** The agent that opened it (files.open), by its name; none: the person did. */
   by?: string;
   /** The person set its switches (setSwitches), whatever they are now: it is theirs to close from then on. */
@@ -403,7 +410,7 @@ export class SessionCore {
    * (made from the file's name, nobody asked for it), the first of it, <alias>-2, … that is free here. `handle`: the
    * person's, whom session.file.opened names as who opened it.
    */
-  async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; aud: string }, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
+  async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string }, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return { error: "open-already", message: "This file is open in this session already.", status: 409 };
     const { suggested, ...file } = input;
     return this.#open(user, { ...file, alias: suggested ? this.#freeAlias(file.alias) : file.alias, at: Date.now(), tools: [], events: [] }, handle);
@@ -1480,10 +1487,10 @@ function noTools(f: OpenFile, e: unknown): string {
   return e instanceof UpstreamError ? e.message : f.kind ? "This server answered no MCP." : "This file's app serves no agent tools.";
 }
 
-/** The tools of an open file or connection that its switches leave on. */
+/** The tools of an open file or connection that its switches, and how it was opened, leave on. */
 function visible(f: OpenFile): UpTool[] {
   const off = new Set(f.off ?? []);
-  return f.tools.filter((t) => !off.has(t.name) && (!f.readOnly || t.annotations?.readOnlyHint === true));
+  return f.tools.filter((t) => !off.has(t.name) && (!(f.readOnly || f.viewing) || t.annotations?.readOnlyHint === true));
 }
 
 /** An error result's text. */
