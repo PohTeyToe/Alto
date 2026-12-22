@@ -13,7 +13,7 @@ import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
 import { builtListing } from "./hosted";
 import { callByDid } from "./backend";
-import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, loadAccount, peopleComing } from "./cloud";
+import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, peopleComing } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
@@ -77,9 +77,11 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
   };
   // Asked for beside the listing, and read once that is here.
   people();
-  const [t, apps, { hidden }, pins, account, saved, favorites] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount(), loadHosts(), getFavorites()]);
+  const [t, apps, { hidden }, pins, saved, favorites] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), getFavorites()]);
+  const account = accountNow();
   const you = account.status === "signed-in" ? account.user : undefined;
-  const first = accountsOf(account, saved)[0];
+  // Not another host's while the cloud's sign-in is unread.
+  const first = account.status === "loading" ? undefined : accountsOf(account, saved)[0];
   const named = people();
   const coming = !!named && peopleComing(named) && !t.states.has(CLOUD) && t.files.some((f) => f.host === CLOUD && f.shared);
   const states = coming ? new Map([...t.states, [CLOUD, "loading"] as const]) : t.states;
