@@ -61,6 +61,16 @@ backend.fetch = async (path: string | Request, init: RequestInit = {}) => {
   }
   return fetch(`/__alto${path}`, { ...init, headers });
 };
+backend.connect = async (path: string, protocols: string | string[] = []) => {
+  const list = typeof protocols === "string" ? [protocols] : protocols;
+  const u = new URL(`/__alto${path}`, location.href);
+  u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
+  if (shared) {
+    u.searchParams.set("stub_user", sharedWith);
+    u.searchParams.set("stub_role", shared);
+  }
+  return new WebSocket(u.href, list);
+};
 alto.liveFile = async () => file;
 alto.files.open = (async () => ({ ids: [file.actor ?? file.id] })) as typeof alto.files.open;
 alto.liveWorkers.open = async (id) => Object.assign(new LiveWorker(id), { roles: [shared ?? ("owner" as const)] });

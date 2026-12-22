@@ -49,6 +49,8 @@ import { parseEnv } from "node:util";
 import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { attach as attachStatewireNode } from "statewire/node";
+import { unclaimedResponse } from "statewire/host-internal";
 import { createServer, normalizePath } from "vite";
 import { backendReactShim } from "../apps/static-app.vite.ts";
 import { isPlatformHeader } from "../workers/dashboard/src/lib/cloud-headers.ts";
@@ -94,6 +96,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     }
     const body = req.method === "GET" || req.method === "HEAD" ? undefined : Buffer.concat(await Array.fromAsync(req));
     if (!webhook && /^\/_oauth(\?|$)/.test(req.url)) return oauthCall(req, res, body);
+    if (!webhook && req.url === "/_profiles" && req.method === "GET") return sendJson(res, 200, { profiles: [] });
     // A LiveWorker's call (liveWorker.call), as the runner makes it: the class's method, with the caller, for { result }.
     if (!webhook && req.url === "/_rpc" && req.method === "POST") {
       const { method, args } = JSON.parse(body.toString("utf8") || "{}");
@@ -326,7 +329,43 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     }
     return other;
   };
-  return { url, storage, kept: () => kept().storage, access: (event) => worker.__altoAccess(event), sessionEnded: (event) => worker.__altoSessionEnded(event), close: () => server.close() };
+  // WebSocket upgrades for Statewire (/sw/ws): completed by statewire/node on Vite's HTTP server; every other request
+  // and Vite's own HMR WebSocket falls through untouched.
+  const detachWs = attachStatewireNode(server.httpServer, async (request) => {
+    if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return unclaimedResponse();
+    const u = new URL(request.url);
+    const stubPrefix = "/__alto/actor/stub";
+    const keptPrefix = "/__alto/actor/kept";
+    const isStub = u.pathname.startsWith(stubPrefix);
+    const isKept = !isStub && u.pathname.startsWith(keptPrefix);
+    if (!isStub && !isKept) return unclaimedResponse();
+    const subPath = u.pathname.slice((isStub ? stubPrefix : keptPrefix).length) || "/";
+    const headers = new Headers(request.headers);
+    for (const k of [...headers.keys()]) if (isPlatformHeader(k)) headers.delete(k);
+    const stubRole = u.searchParams.get("stub_role");
+    const stubUser = u.searchParams.get("stub_user");
+    headers.set("x-alto-user", stubRole && stubUser ? stubUser : OWNER);
+    headers.set("x-alto-roles", stubRole || "owner");
+    const origin = request.headers.get("origin");
+    if (origin) headers.set("x-alto-origin", origin);
+    const clean = new URLSearchParams(u.searchParams);
+    clean.delete("stub_role");
+    clean.delete("stub_user");
+    const qs = clean.toString();
+    const target = isStub ? worker : kept().worker;
+    return target.fetch(new Request(`${url}${subPath}${qs ? `?${qs}` : ""}`, { method: request.method, headers }));
+  });
+  return {
+    url,
+    storage,
+    kept: () => kept().storage,
+    access: (event) => worker.__altoAccess(event),
+    sessionEnded: (event) => worker.__altoSessionEnded(event),
+    close: async () => {
+      detachWs();
+      await server.close();
+    },
+  };
 }
 
 /** A door's middleware: what it throws answers 500 with the stack. */

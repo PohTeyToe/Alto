@@ -22,11 +22,11 @@
 // the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
-import { useEffect } from "react";
+import { StatewireReject, useOnConnect, useStatewireCommands, useStatewireState } from "statewire/host";
+import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { addItems, changeItems, COLORS, DEFAULTS, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, pointsOf, removeItems, settingsOf, SHAPES, type Item, type Patch, type Settings, type State } from "./board";
+import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type Patch, type Peer, type PresencePatch, type Settings, type State } from "./board";
 
 export type { State };
 export type Commands = {
@@ -36,7 +36,12 @@ export type Commands = {
   settings(patch: Partial<Settings>): Settings;
   /** Keeps a picture's data, a data: URL, under the name the page gave it. */
   image(id: string, data: string): { id: string };
+  /** Ephemeral presence for this tab: cursor, selected item ids, and in-flight drag/resize/rotate preview. */
+  presence(patch: PresencePatch): { ok: true };
 };
+
+const PEER_COLORS: readonly Color[] = ["blue", "purple", "teal", "orange", "pink", "green"];
+const finite = (v: unknown, min = -FAR, max = FAR): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const PICTURE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
@@ -125,10 +130,25 @@ const HELP = `Every item has id, kind, x and y (its top left corner in board pix
 Words are text, size (pixels), font (sans, serif, mono), bold, italic, align (left, center, right) and color (auto, ${COLORS.join(", ")}).`;
 
 const CanvasHost = resource((file: CanvasFile) => {
-  const [state] = useStatewireState<State>(() => ({ items: file.board.items(), settings: file.board.settings() }));
+  const [state] = useStatewireState<State>(() => ({ items: file.board.items(), settings: file.board.settings(), peers: [] }));
+  const [connPeers] = useState(() => new Map<string, Set<string>>());
   const added = useMcpEvent({ description: "A new item, added on the page or by an agent. A stroke comes with the count of its points.", payload: ITEM });
   const { emit } = added;
   useEffect(() => file.events.attach({ added: emit }), [file, emit]);
+
+  // Drop a tab's ephemeral cursor, selection, and in-flight drag the moment its connection closes.
+  useOnConnect((connection) => {
+    return () => {
+      const owned = connPeers.get(connection.id);
+      if (!owned) return;
+      connPeers.delete(connection.id);
+      const peers = state.peers;
+      if (!peers) return;
+      for (let i = peers.length - 1; i >= 0; i--) {
+        if (owned.has(peers[i]!.id)) peers.splice(i, 1);
+      }
+    };
+  });
 
   /** A command's list, or its refusal. */
   const listOf = <T,>(list: unknown, what: string): T[] => {
@@ -175,7 +195,17 @@ const CanvasHost = resource((file: CanvasFile) => {
     remove(ids: string[]) {
       writing(this, "remove from it");
       // One already gone answers as removed: a retry after a lost answer isn't an error.
-      for (const id of removeItems(state, listOf<string>(ids, "the ids"))) file.board.remove(id);
+      const gone = new Set(removeItems(state, listOf<string>(ids, "the ids")));
+      for (const id of gone) file.board.remove(id);
+      if (gone.size && state.peers) {
+        for (const p of state.peers) {
+          if (p.selection.some((s) => gone.has(s))) p.selection = p.selection.filter((s) => !gone.has(s));
+          if (p.live) {
+            for (const id of gone) delete p.live[id];
+            if (!Object.keys(p.live).length) delete p.live;
+          }
+        }
+      }
       return { ids };
     },
     settings(patch: Partial<Settings>) {
@@ -202,6 +232,66 @@ const CanvasHost = resource((file: CanvasFile) => {
       }
       file.board.putImage(id, data);
       return { id };
+    },
+    presence(patch: PresencePatch) {
+      if (!patch || typeof patch !== "object" || typeof patch.id !== "string" || !ID.test(patch.id)) {
+        throw new StatewireReject("Presence needs a valid peer id.", { code: "bad-id" });
+      }
+      if (!state.peers) state.peers = [];
+      const connId = this.caller.connection?.id;
+      if (connId) {
+        let owned = connPeers.get(connId);
+        if (!owned) connPeers.set(connId, (owned = new Set()));
+        owned.add(patch.id);
+      }
+      let peer = state.peers.find((p) => p.id === patch.id);
+      const user = typeof this.caller.auth === "string" && this.caller.auth ? this.caller.auth : undefined;
+      const fallbackName = user && !user.startsWith("did:") && user.length <= 40 ? user : "Guest";
+      if (!peer) {
+        // Pick the least-used color among active peers so two tabs always get distinct colors.
+        const counts = new Map<Color, number>(PEER_COLORS.map((c) => [c, 0]));
+        for (const p of state.peers) counts.set(p.color, (counts.get(p.color) ?? 0) + 1);
+        const color = [...counts.entries()].sort((a, b) => a[1] - b[1])[0]![0];
+        const cleanName = typeof patch.name === "string" && patch.name.trim() ? patch.name.trim().slice(0, 40) : fallbackName;
+        const fresh: Peer = { id: patch.id, ...(user ? { user } : {}), name: cleanName, color, selection: [] };
+        state.peers.push(fresh);
+        peer = state.peers[state.peers.length - 1]!;
+      } else {
+        if (user && peer.user !== user) peer.user = user;
+        if (typeof patch.name === "string" && patch.name.trim()) {
+          const cleanName = patch.name.trim().slice(0, 40);
+          if (peer.name !== cleanName) peer.name = cleanName;
+        }
+      }
+      if (patch.cursor === null) {
+        if (peer.cursor !== undefined) delete peer.cursor;
+      } else if (patch.cursor && finite(patch.cursor.x) && finite(patch.cursor.y)) {
+        peer.cursor = { x: Math.round(patch.cursor.x * 10) / 10, y: Math.round(patch.cursor.y * 10) / 10 };
+      }
+      if (Array.isArray(patch.selection)) {
+        peer.selection = patch.selection.filter((s): s is string => typeof s === "string" && ID.test(s)).slice(0, 500);
+      }
+      if (patch.live === null) {
+        if (peer.live !== undefined) delete peer.live;
+      } else if (patch.live && typeof patch.live === "object" && canWrite(this)) {
+        const next: Record<string, LiveBox> = {};
+        let n = 0;
+        for (const [id, box] of Object.entries(patch.live)) {
+          if (n >= 200 || !ID.test(id) || !box || typeof box !== "object") continue;
+          if (!finite(box.x) || !finite(box.y)) continue;
+          next[id] = {
+            x: Math.round(box.x * 100) / 100,
+            y: Math.round(box.y * 100) / 100,
+            ...(finite(box.w, -FAR, FAR) ? { w: Math.round(box.w * 100) / 100 } : {}),
+            ...(finite(box.h, -FAR, FAR) ? { h: Math.round(box.h * 100) / 100 } : {}),
+            ...(finite(box.rot, -360, 360) ? { rot: Math.round(box.rot * 100) / 100 } : {}),
+          };
+          n++;
+        }
+        if (n > 0) peer.live = next;
+        else if (peer.live !== undefined) delete peer.live;
+      }
+      return { ok: true as const };
     },
   });
 

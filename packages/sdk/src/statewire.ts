@@ -23,29 +23,25 @@
 // through it, so one made while the host isn't built yet is kept too. A command passes its caller,
 // events.emit(name, payload, this.caller), and the MCP session whose request ran it doesn't hear it back.
 //
-// The page's half, cloudTransport: a Statewire transport to an Alto LiveWorker.
+// The page's half, cloudTransport: a Statewire WebSocket transport to an Alto LiveWorker.
 //
 //   const board = await alto.liveWorkers.open(id);
 //   const { state, commands } = useStatewire({ transport: cloudTransport(board) });
 //
-// The transport is StatewireHttp (SSE + POST frames) on the LiveWorker's /sw
-// path, sent through the LiveWorker (LiveWorker.fetch, on backend.fetch): the backend has no
-// URL, so nothing here goes through the page's fetch. The shell adds the app
-// token and this build's version to every request, /frames included, and
-// refreshes the token itself. Version negotiation between client and host
-// is Statewire's own (Statewire-Version and Statewire-Protocol headers), on
-// top of the cloud's upgrade rules.
+// The transport is StatewireWebsocket on the LiveWorker's /sw/ws path, opened
+// through backend.connect(): the backend has no URL, so nothing here goes
+// through raw WebSocket URLs. The SDK adds the app token and build version on
+// the upgrade handshake, and Statewire negotiates `statewire.v1`.
 //
-// It keeps a page's commands through a stream refused for a moment (Statewire's refusalGraceMs): a 403 or 410 within
+// It keeps a page's commands through a connection refused for a moment (Statewire's refusalGraceMs): a 403 or 410 within
 // REFUSAL_GRACE_MS of the first in a row, Statewire attaches again and sends the commands it still holds under their
 // own numbers, which the file's host remembers (fileClients), so none is lost and none runs twice. A 410 is the file's
 // host closing for a restart; a 403 is often a token that was being refreshed. Refused past that, the stream stops,
 // and the page reports why to Alto (stream-stopped: the reason and status only).
-import { type Statewire } from "statewire";
-import { credential, serveHost, type StatewireHost } from "statewire/host";
-import { StatewireHttp } from "statewire/http";
+import { StatewireWebsocket, type Statewire } from "statewire";
+import { credential, serveHost, upgradeOf, type StatewireHost } from "statewire/host";
 import type { StatewireMcp } from "statewire/mcp";
-import { alto, CloudError, type LiveWorker } from "./index.ts";
+import { alto, backend, type LiveWorker } from "./index.ts";
 
 /** What command handlers see as `this.caller.claims`; `this.caller.auth` is the user's id. */
 export interface AltoClaims {
@@ -115,9 +111,19 @@ function altoStatewireOptions(env: unknown): Pick<StatewireHost.ServeOptions, "a
   };
 }
 
+/** Cloudflare Workers server WebSocket (WebSocketPair[1]), typed without pulling in @cloudflare/workers-types. */
+interface CfServerSocket {
+  accept(): void;
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  addEventListener(type: "message", fn: (ev: { data: unknown }) => void): void;
+  addEventListener(type: "close", fn: (ev?: unknown) => void): void;
+}
+
 /**
- * The file's Statewire host as one fetch handler: its state for the page at /sw/stream and /sw/frames (Statewire over
- * HTTP, cloudTransport), and its MCP server (useMcpServer) at /mcp, which is onMcp's request; any other path is 404.
+ * The file's Statewire host as one fetch handler: its state for the page at /sw/ws (WebSocket, cloudTransport; plus
+ * /sw/stream and /sw/frames for older clients), and its MCP server (useMcpServer) at /mcp, which is onMcp's request;
+ * any other path is 404.
  * Who calls is the person the platform verified (altoStatewireOptions: `this.caller.auth` is their id, `this.caller.claims` AltoClaims), and a page's
  * attach comes only from env.alto.origins. A command a page sends again after a restart never runs twice (fileClients,
  * in `sql`, the LiveWorker's SQLite). Build it once per LiveWorker, on its first request (env.alto is ready then).
@@ -130,7 +136,44 @@ export function statewireFile(host: () => Parameters<typeof serveHost>[0], env: 
     const url = new URL(request.url);
     const sub = url.pathname === "/mcp" ? "/mcp" : url.pathname.startsWith("/sw/") ? url.pathname.slice("/sw".length) : undefined;
     if (sub === undefined) return Response.json({ error: "not-found", message: "Not found." }, { status: 404 });
-    return handler(new Request(new URL(`${sub}${url.search}`, url), request));
+    const res = await handler(new Request(new URL(`${sub}${url.search}`, url), request));
+    const up = upgradeOf(res);
+    if (!up) return res;
+    const Pair = (globalThis as unknown as { WebSocketPair?: new () => Record<0 | 1, CfServerSocket> }).WebSocketPair;
+    // In Node (e.g. app:stub using statewire/node attach), return the upgrade response for the Node adapter to complete.
+    if (!Pair) return res;
+    const pair = new Pair();
+    const client = pair[0];
+    const server = pair[1];
+    server.accept();
+    let onMessage: ((ev: { data: unknown }) => void) | null = null;
+    let onClose: ((ev?: unknown) => void) | null = null;
+    server.addEventListener("message", (ev) => onMessage?.({ data: ev.data }));
+    server.addEventListener("close", (ev) => onClose?.(ev));
+    up.attach({
+      send: (data) => server.send(data),
+      close: (code, reason) => {
+        try {
+          if (code === undefined) server.close();
+          else server.close(code, reason);
+        } catch {
+          // Already closing or closed.
+        }
+      },
+      get onmessage() {
+        return onMessage;
+      },
+      set onmessage(fn) {
+        onMessage = fn;
+      },
+      get onclose() {
+        return onClose;
+      },
+      set onclose(fn) {
+        onClose = fn;
+      },
+    });
+    return new Response(null, { status: 101, webSocket: client, headers: { "Sec-WebSocket-Protocol": up.protocol } } as ResponseInit);
   };
 }
 
@@ -262,42 +305,109 @@ export function fileEvents(sql: Sql): FileEvents {
   };
 }
 
-type HttpOptions = Parameters<typeof StatewireHttp>[0];
+type WsOptions = Parameters<typeof StatewireWebsocket>[0];
 
 type Commands = Statewire.Commands;
 
 /** How long a run of 403s and 410s is taken for a passing refusal. */
 const REFUSAL_GRACE_MS = 15_000;
 
+/** WebSocket constructor adapter that dials Statewire's `/sw/ws` path through Alto's authenticated `backend.connect()`. */
+function bridgeWebSocket(liveWorker: LiveWorker) {
+  return class AltoWebSocket {
+    readyState = 0;
+    protocol = "";
+    onopen: ((ev?: unknown) => void) | null = null;
+    onmessage: ((ev: { data: unknown }) => void) | null = null;
+    onclose: ((ev?: unknown) => void) | null = null;
+    onerror: ((ev?: unknown) => void) | null = null;
+    #real: WebSocket | null = null;
+    #closed = false;
+
+    constructor(url: string | URL, protocols?: string | string[]) {
+      const u = new URL(String(url), globalThis.location?.href ?? "https://alto.invalid");
+      const path = `${u.pathname}${u.search}`;
+      if (!path.startsWith(`${liveWorker.path}/`)) {
+        throw new TypeError("cloudTransport sends the LiveWorker's backend paths only.");
+      }
+      const list = protocols === undefined ? [] : typeof protocols === "string" ? [protocols] : protocols;
+      void backend.connect(path, list).then(
+        (ws) => {
+          if (this.#closed) {
+            try {
+              ws.close();
+            } catch {
+              // Already closed.
+            }
+            return;
+          }
+          this.#real = ws;
+          const open = () => {
+            if (this.#closed) return;
+            this.readyState = 1;
+            this.protocol = ws.protocol;
+            this.onopen?.();
+          };
+          ws.onmessage = (ev) => !this.#closed && this.onmessage?.({ data: ev.data });
+          ws.onerror = (ev) => !this.#closed && this.onerror?.(ev);
+          ws.onclose = (ev) => {
+            if (this.#closed) return;
+            this.#closed = true;
+            this.readyState = 3;
+            this.onclose?.(ev);
+          };
+          if (ws.readyState === 1) open();
+          else ws.onopen = open;
+        },
+        () => {
+          if (this.#closed) return;
+          this.#closed = true;
+          this.readyState = 3;
+          this.onerror?.();
+          this.onclose?.();
+        },
+      );
+    }
+
+    send(data: string) {
+      if (!this.#real || this.readyState !== 1) throw new Error("network");
+      this.#real.send(data);
+    }
+
+    close(code?: number, reason?: string) {
+      if (this.#closed) return;
+      this.#closed = true;
+      this.readyState = 3;
+      if (!this.#real) return;
+      try {
+        this.#real.onopen = null;
+        this.#real.onmessage = null;
+        this.#real.onclose = null;
+        this.#real.onerror = null;
+        if (code === undefined) this.#real.close();
+        else this.#real.close(code, reason);
+      } catch {
+        // Already closing or closed.
+      }
+    }
+  };
+}
+
 export function cloudTransport<TState = unknown, TCommands extends Commands = Commands>(
   liveWorker: LiveWorker,
-  options: Omit<HttpOptions, "url" | "fetch"> = {},
+  options: Omit<WsOptions, "url" | "webSocket"> = {},
 ) {
-  return StatewireHttp<TState, TCommands>({
+  return StatewireWebsocket<TState, TCommands>({
     refusalGraceMs: REFUSAL_GRACE_MS,
     ...options,
-    // A backend path, not a URL: only backend.fetch understands it.
+    // A backend path, not a URL: bridgeWebSocket resolves it to backend.connect(`${liveWorker.path}/sw/ws?...`).
     url: `${liveWorker.path}/sw`,
-    fetch: async (input: RequestInfo | URL, init: RequestInit = {}) => {
-      // Statewire passes `${url}/stream` and `${url}/frames`: backend paths under the LiveWorker's. LiveWorker.fetch
-      // gives sign-in, update and approval problems the SDK's own sheets, for this LiveWorker.
-      if (typeof input !== "string" || !input.startsWith(`${liveWorker.path}/`)) throw new TypeError("cloudTransport sends the LiveWorker's backend paths only.");
-      const sub = input.slice(liveWorker.path.length);
-      try {
-        return await liveWorker.fetch(sub, init);
-      } catch (e) {
-        // Statewire reads anything a fetch throws as "network". A stream the SDK refused before it went out (no host to
-        // ask, the host wants the person first, no token from it) is no network trouble: it comes back as that
-        // refusal's own words, and the stream keeps trying, so it attaches once the person acts.
-        if (!(e instanceof CloudError) || !sub.startsWith("/sw/stream")) throw e;
-        return Response.json({ fin: { reason: "reconnect", message: e.message, code: e.code } }, { status: 503 });
-      }
-    },
-    onChange: (connection: Parameters<NonNullable<HttpOptions["onChange"]>>[0]) => {
+    webSocket: bridgeWebSocket(liveWorker) as unknown as WsOptions["webSocket"],
+    onChange: (connection: Parameters<NonNullable<WsOptions["onChange"]>>[0]) => {
       options.onChange?.(connection);
       // Why it stopped, in fixed words only: the reason, and the HTTP status when that is what Statewire says.
       if (connection.status === "stopped")
         alto.reportError("stream-stopped", `${connection.reason}${/^HTTP \d{3}$/.test(connection.message ?? "") ? ` (${connection.message})` : ""}`);
     },
-  } as HttpOptions);
+  } as WsOptions);
 }

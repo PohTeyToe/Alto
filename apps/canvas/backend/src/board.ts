@@ -76,7 +76,28 @@ export type Settings = {
   lineEnd: Head;
 };
 
-export type State = { items: Item[]; settings: Settings };
+export type LiveBox = { x: number; y: number; w?: number; h?: number; rot?: number };
+export type Peer = {
+  /** Unique per open tab/connection so two tabs of the same user still see each other. */
+  id: string;
+  /** Alto user id from the LiveWorker's verified header, when signed in. */
+  user?: string;
+  name: string;
+  color: Color;
+  cursor?: { x: number; y: number };
+  selection: string[];
+  /** In-flight drag/resize/rotate transforms before pointer-up commits to SQLite. */
+  live?: Record<string, LiveBox>;
+};
+export type PresencePatch = {
+  id: string;
+  name?: string;
+  cursor?: { x: number; y: number } | null;
+  selection?: string[];
+  live?: Record<string, LiveBox> | null;
+};
+
+export type State = { items: Item[]; settings: Settings; peers?: Peer[] };
 
 /** The most a board keeps, so the page can hold it all: items, the numbers in all its pen strokes, and pictures. */
 export const MAX_ITEMS = 3000;

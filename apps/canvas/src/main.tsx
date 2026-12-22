@@ -14,11 +14,11 @@ import { useCanWrite } from "alto-ui/live";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type Item, type State } from "../backend/src/board";
+import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type Item, type PresencePatch, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
 import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
-import { batches } from "./ops";
+import { batches, newId } from "./ops";
 import { ShareByLink } from "./share";
 import { welcome, WELCOME_FILE } from "./welcome";
 
@@ -90,6 +90,35 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
   const canEdit = useCanWrite(worker);
   const [draft, setDraft] = useState(initialDraft);
+  const [peerId] = useState(() => newId());
+  const [profileNames, setProfileNames] = useState<Record<string, string>>({});
+  const peerUsers = (state?.peers ?? [])
+    .map((p) => p.user)
+    .filter((u): u is string => typeof u === "string" && u.length > 0 && !(u in profileNames))
+    .join(" ");
+  useEffect(() => {
+    if (!peerUsers) return;
+    let live = true;
+    void worker
+      .profiles()
+      .then((profiles) => {
+        if (!live) return;
+        const found: Record<string, string> = {};
+        for (const u of peerUsers.split(" ")) {
+          found[u] = profiles.find((p) => p.id === u)?.name ?? "";
+        }
+        setProfileNames((was) => ({ ...was, ...found }));
+      })
+      .catch(() => {
+        if (!live) return;
+        const empty: Record<string, string> = {};
+        for (const u of peerUsers.split(" ")) empty[u] = "";
+        setProfileNames((was) => ({ ...was, ...empty }));
+      });
+    return () => {
+      live = false;
+    };
+  }, [worker, peerUsers]);
   // A picture's data comes from the file once; one put up here is known already.
   const known = useRef(new Map<string, Promise<string | null>>());
   const pictures = useCallback(
@@ -105,6 +134,12 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
     known.current.set(id, Promise.resolve(data));
     return send.current.image(id, data);
   }, []);
+  const onPresence = useCallback(
+    (patch: Omit<PresencePatch, "id" | "name">) => {
+      void send.current.presence({ id: peerId, ...patch }).catch(() => {});
+    },
+    [peerId],
+  );
   const onSave = useCallback(async () => {
     const saved = await alto.files.save();
     if (!saved) return false;
@@ -125,8 +160,27 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
     // A file's own board always moves into it; the one made signed out, with no file, only into a board with nothing on it.
     void moveKept(moveIn.filter((key) => key !== LOCAL_KEY || !state.items.length), commands).catch((e: unknown) => console.error("[canvas] this browser's board didn't all move into the file; it stays here, and moves on the next open:", e));
   }, [state, commands, moveIn]);
+  const resolvedPeers = useMemo(
+    () => state?.peers?.map((p) => (p.user && profileNames[p.user] ? { ...p, name: profileNames[p.user]! } : p)),
+    [state?.peers, profileNames],
+  );
   if (!state) return connection.degraded ? <><Waiting connection={connection} worker={worker} what="board" /><Name /></> : <Opening />;
-  return <Board state={state} send={commands} canEdit={canEdit} connection={connection} pictures={pictures} keepPicture={keepPicture} draft={draft} onSave={worker.roles.includes("owner") ? onSave : undefined} onShare={onShare} />;
+  return (
+    <Board
+      state={state}
+      send={commands}
+      canEdit={canEdit}
+      connection={connection}
+      pictures={pictures}
+      keepPicture={keepPicture}
+      draft={draft}
+      selfPeerId={peerId}
+      peers={resolvedPeers}
+      onPresence={onPresence}
+      onSave={worker.roles.includes("owner") ? onSave : undefined}
+      onShare={onShare}
+    />
+  );
 }
 
 /** Where this browser keeps a board: the one made signed out, or a file's while it is on this device. Its pictures are beside it, each under its name. */
@@ -215,6 +269,7 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
           // Too large for this browser's storage: the picture stays while this page does.
         }
       },
+      presence: async () => ({ ok: true as const }),
     };
   });
   const picture = (id: string) => memory.current.get(id) ?? localStorage.getItem(pictureKey(storage, id));
@@ -334,6 +389,7 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
       settings: async (patch) => command("settings", patch),
       // Kept here until its item is added: the text holds the pictures its items show.
       image: async (id, data) => put({ ...now.current, images: { ...now.current.images, [id]: data } }),
+      presence: async () => ({ ok: true as const }),
     };
   });
   const pictures = useCallback(async (id: string) => now.current.images[id] ?? null, []);

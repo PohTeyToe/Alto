@@ -5,13 +5,14 @@
 import { Add01Icon, AiSparklesIcon, CanvasIcon, FloppyDiskIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, ShimmerText, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { MAX_ITEMS, MAX_POINTS, type Item, type Kind, type LineItem, type Patch, type PenItem, type Settings, type Shape, type State } from "../backend/src/board";
+import { MAX_ITEMS, MAX_POINTS, type Item, type Kind, type LineItem, type LiveBox, type Patch, type Peer, type PenItem, type PresencePatch, type Settings, type Shape, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
 import { ItemView, type Pictures } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
 import { Overlay } from "./overlay";
+import { paint } from "./pickers";
 import { pictureOf } from "./pictures";
 import { SettingsPanel } from "./settings";
 import { StyleBar } from "./style-bar";
@@ -77,7 +78,14 @@ function useEvent<A extends unknown[], T>(fn: (...args: A) => T): (...args: A) =
   return useCallback((...args: A) => latest.current(...args), []);
 }
 
-export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, draft: isDraft, onSave, onShare }: {
+const DEMO_PROMPTS = [
+  { label: "System architecture", prompt: "A clean system architecture diagram for a collaborative web app with browser clients, edge workers, WebSockets, and SQLite storage" },
+  { label: "Sprint retro", prompt: "A sprint retrospective board with sticky notes grouped into What went well, What to improve, and Next actions" },
+  { label: "User flow", prompt: "A product onboarding user flow diagram from landing page to first project created, with decision diamonds and arrows" },
+  { label: "Launch roadmap", prompt: "A 3-phase product launch roadmap with milestones, owners, and key risks on sticky notes" },
+] as const;
+
+export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, draft: isDraft, selfPeerId, peers, onPresence, onSave, onShare }: {
   state: State;
   send: Send;
   canEdit: boolean;
@@ -91,6 +99,12 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   here?: number;
   /** Whether the board is an unsaved draft (lives on the host, not yet placed on Drive). */
   draft?: boolean;
+  /** This tab's own peer id, filtered out when showing other peers' cursors, selections, and live drags. */
+  selfPeerId?: string;
+  /** Connected peers from the LiveWorker's Statewire state. */
+  peers?: readonly Peer[];
+  /** Broadcasts this tab's cursor, selection, or live in-flight drag preview over Statewire. */
+  onPresence?: (patch: Omit<PresencePatch, "id" | "name">) => void;
   /** Opens Alto's Save-to-Drive sheet for this board (Ctrl+S). Resolves true if saved. */
   onSave?: () => Promise<boolean>;
   /** Opens Alto's Share sheet for the board. */
@@ -126,14 +140,90 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const [toasts, setToasts] = useState<Toast[]>([]);
   const flash = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
 
-  // What is drawn: the state, with the gesture in hand over it.
+  // Other connected tabs/people: their live drags merge underneath our own local gesture preview so everything moves
+  // smoothly in real time (and connected arrows follow live too).
+  const otherPeers = useMemo(() => (peers ?? []).filter((p) => p.id !== selfPeerId), [peers, selfPeerId]);
   const shown = useMemo(() => {
-    const all = preview ? items.map((item) => (preview.has(item.id) ? ({ ...item, ...preview.get(item.id) } as Item) : item)) : items;
+    let remoteLive: Map<string, LiveBox> | undefined;
+    for (const p of otherPeers) {
+      if (!p.live) continue;
+      remoteLive ??= new Map();
+      for (const [id, box] of Object.entries(p.live)) remoteLive.set(id, box);
+    }
+    const all =
+      preview || remoteLive
+        ? items.map((item) => {
+            const mine = preview?.get(item.id);
+            if (mine) return { ...item, ...mine } as Item;
+            const theirs = remoteLive?.get(item.id);
+            if (theirs) return { ...item, ...theirs } as Item;
+            return item;
+          })
+        : items;
     return draft && !items.some((i) => i.id === draft.id) ? [...all, draft] : all;
-  }, [items, preview, draft]);
+  }, [items, preview, otherPeers, draft]);
   const byId = useMemo(() => new Map(shown.map((item) => [item.id, item])), [shown]);
   const real = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const picked = useMemo(() => sel.flatMap((id) => byId.get(id) ?? []), [sel, byId]);
+
+  // Ephemeral presence broadcasting: selection changes send immediately; cursor & live drag transforms throttle at ~30Hz.
+  const presencePending = useRef<Omit<PresencePatch, "id" | "name">>({});
+  const presenceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const presenceLast = useRef(0);
+  const hadLive = useRef(false);
+  const flushPresence = useEvent(() => {
+    if (!onPresence) return;
+    const next = presencePending.current;
+    presencePending.current = {};
+    if (presenceTimer.current) {
+      clearTimeout(presenceTimer.current);
+      presenceTimer.current = undefined;
+    }
+    if (!Object.keys(next).length) return;
+    presenceLast.current = performance.now();
+    onPresence(next);
+  });
+  const pushPresence = useEvent((patch: Omit<PresencePatch, "id" | "name">, immediate = false) => {
+    if (!onPresence) return;
+    Object.assign(presencePending.current, patch);
+    if (immediate || performance.now() - presenceLast.current >= 33) {
+      flushPresence();
+    } else if (!presenceTimer.current) {
+      presenceTimer.current = setTimeout(flushPresence, 33 - (performance.now() - presenceLast.current));
+    }
+  });
+  useEffect(() => () => clearTimeout(presenceTimer.current), []);
+  useEffect(() => {
+    pushPresence({ selection: sel }, true);
+  }, [sel, onPresence, pushPresence]);
+  useEffect(() => {
+    if (!onPresence) return;
+    if (!preview || !preview.size) {
+      if (hadLive.current) {
+        hadLive.current = false;
+        pushPresence({ live: null }, true);
+      }
+      return;
+    }
+    const live: Record<string, LiveBox> = {};
+    for (const [id, patch] of preview) {
+      const base = real.get(id);
+      const x = typeof patch.x === "number" ? patch.x : base?.x;
+      const y = typeof patch.y === "number" ? patch.y : base?.y;
+      if (typeof x !== "number" || typeof y !== "number") continue;
+      live[id] = {
+        x,
+        y,
+        ...(typeof patch.w === "number" ? { w: patch.w } : {}),
+        ...(typeof patch.h === "number" ? { h: patch.h } : {}),
+        ...(typeof patch.rot === "number" ? { rot: patch.rot } : {}),
+      };
+    }
+    if (Object.keys(live).length) {
+      hadLive.current = true;
+      pushPresence({ live });
+    }
+  }, [preview, real, onPresence, pushPresence]);
   // Once the board has what a gesture made, the gesture's own copy goes: until then it stays, so nothing jumps back.
   const gesture = useRef<Gesture>(undefined);
   useEffect(() => {
@@ -424,10 +514,11 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   }
 
   function onPointerMove(e: ReactPointerEvent) {
+    const p = toBoard(e.clientX, e.clientY);
+    if (onPresence && e.pointerType !== "touch") pushPresence({ cursor: { x: R(p.x), y: R(p.y) } });
     const g = gesture.current;
     if (!g || !pointers.current.has(e.pointerId)) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const p = toBoard(e.clientX, e.clientY);
     const free = e.metaKey || e.ctrlKey;
     if (g.kind === "pan") return setView({ ...g.view, x: g.view.x + e.clientX - g.from.x, y: g.view.y + e.clientY - g.from.y });
     if (g.kind === "pinch") {
@@ -862,6 +953,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onPointerLeave={() => onPresence && pushPresence({ cursor: null }, true)}
         onContextMenu={(e) => e.preventDefault()}
         onDragOver={(e) => canEdit && e.preventDefault()}
         onDrop={(e) => {
@@ -873,7 +965,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         <div className="cv-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
           <World items={shown} byId={byId} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} />
         </div>
-        <Overlay view={view} picked={editing ? [] : picked} byId={byId} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining ? byId.get(joining) : undefined} quiet={busy} />
+        <Overlay view={view} picked={editing ? [] : picked} byId={byId} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining ? byId.get(joining) : undefined} quiet={busy} peers={otherPeers} />
       </div>
       {!items.length && !draft && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
 
@@ -903,13 +995,27 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
               <span>View only</span>
             </p>
           )}
-          {/* Others on the board by its link, now: a count, since a link's people have no names. */}
-          {!!here && here > 1 && (
-            <p className="pill is-words" role="status">
+          {/* Others on the board right now: live peer dots over WebSocket, or a count on an anonymous link board. */}
+          {otherPeers.length > 0 ? (
+            <p className="pill is-words" role="status" aria-label={`${otherPeers.length + 1} here`}>
+              <span className="cv-peers-dots" aria-hidden>
+                {otherPeers.slice(0, 4).map((p) => (
+                  <span key={p.id} className="cv-peer-dot" style={{ background: paint(p.color) }} />
+                ))}
+              </span>
               <span>
-                <NumberPop value={here} /> here
+                <NumberPop value={otherPeers.length + 1} /> here
               </span>
             </p>
+          ) : (
+            !!here &&
+            here > 1 && (
+              <p className="pill is-words" role="status">
+                <span>
+                  <NumberPop value={here} /> here
+                </span>
+              </p>
+            )
           )}
           {!narrow && (
             <div className="pill">
@@ -1043,6 +1149,15 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
               }}
             />
           </div>
+          {!genBusy && (
+            <div className="cv-gen-chips" role="group" aria-label="Example prompts">
+              {DEMO_PROMPTS.map((ex) => (
+                <button key={ex.label} type="button" className="cv-gen-chip" onClick={() => (setGenPrompt(ex.prompt), setGenError(undefined))}>
+                  {ex.label}
+                </button>
+              ))}
+            </div>
+          )}
           {genBusy && (
             <p className="cv-gen-status" role="status">
               <ShimmerText>Generating board…</ShimmerText>

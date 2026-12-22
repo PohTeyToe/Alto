@@ -1,19 +1,41 @@
-// What is over the board for the gesture in hand and for what is picked: a navy frame with its handles, a line's two
-// ends, the band a mouse draws, the guides an item lines up with. It is drawn in the window's own pixels, over the
-// world, so a handle is as large on the screen whatever the zoom. A handle says what it is in `data-handle`, and the
-// board (board.tsx) takes the press.
+// What is over the board for the gesture in hand, for what is picked, and for other peers' live selections and cursors:
+// a navy frame with its handles, a line's two ends, the band a mouse draws, the guides an item lines up with, and
+// colored peer frames + pointer tags. Drawn in the window's own pixels, over the world, so handles and tags stay crisp
+// at every zoom.
 import { RotateClockwiseIcon } from "@hugeicons/core-free-icons";
 import { Icon } from "alto-ui/kit";
 import type { CSSProperties } from "react";
-import type { Item } from "../backend/src/board";
+import type { Item, Peer } from "../backend/src/board";
 import type { View } from "./board";
 import { boundsOf, endsOf, union, type Box, type ById, type Guide } from "./geometry";
+import { paint } from "./pickers";
 
 const CORNERS = ["nw", "ne", "se", "sw"];
 const SIDES = ["n", "e", "s", "w"];
 
 /** `quiet`: a gesture is in hand, and the handles are out of its way. `canEdit`: there are handles at all. */
-export function Overlay({ view, picked, byId, canEdit, band, guides, joining, quiet }: { view: View; picked: readonly Item[]; byId: ById; canEdit: boolean; band?: Box; guides: Guide[]; joining?: Item; quiet: boolean }) {
+export function Overlay({
+  view,
+  picked,
+  byId,
+  canEdit,
+  band,
+  guides,
+  joining,
+  quiet,
+  peers = [],
+}: {
+  view: View;
+  picked: readonly Item[];
+  byId: ById;
+  canEdit: boolean;
+  band?: Box;
+  guides: Guide[];
+  joining?: Item;
+  quiet: boolean;
+  /** Other connected tabs/people (excluding this tab): their colored selection outlines and live cursors. */
+  peers?: readonly Peer[];
+}) {
   const at = (b: Box, rot = 0): CSSProperties => ({ left: b.x * view.k + view.x, top: b.y * view.k + view.y, width: b.w * view.k, height: b.h * view.k, rotate: rot ? `${rot}deg` : undefined });
   const [one] = picked;
   const single = picked.length === 1 ? one : undefined;
@@ -22,6 +44,19 @@ export function Overlay({ view, picked, byId, canEdit, band, guides, joining, qu
   const ends = single?.kind === "line" ? endsOf(single, byId) : undefined;
   return (
     <div className="cv-over">
+      {peers.map((peer) => {
+        const items = peer.selection.flatMap((id) => byId.get(id) ?? []);
+        if (!items.length) return null;
+        const only = items.length === 1 ? items[0] : undefined;
+        const box = only ? (only.kind === "line" ? boundsOf(only, byId) : only) : union(items.map((i) => boundsOf(i, byId)));
+        const rot = only && only.kind !== "line" ? only.rot : 0;
+        const color = paint(peer.color);
+        return (
+          <span key={`sel:${peer.id}`} className="cv-peer-sel" data-peer={peer.id} style={{ ...at(box, rot), "--peer": color } as CSSProperties}>
+            <span className="cv-peer-tag">{peer.name}</span>
+          </span>
+        );
+      })}
       {guides.map((g, i) => (
         <span key={i} className="cv-guide" style={g.x !== undefined ? { left: g.x * view.k + view.x, top: g.from * view.k + view.y, width: 1, height: (g.to - g.from) * view.k } : { left: g.from * view.k + view.x, top: g.y! * view.k + view.y, width: (g.to - g.from) * view.k, height: 1 }} />
       ))}
@@ -46,6 +81,20 @@ export function Overlay({ view, picked, byId, canEdit, band, guides, joining, qu
               )}
             </span>
           )}
+      {peers.map((peer) => {
+        if (!peer.cursor) return null;
+        const sx = peer.cursor.x * view.k + view.x;
+        const sy = peer.cursor.y * view.k + view.y;
+        const color = paint(peer.color);
+        return (
+          <span key={`cur:${peer.id}`} className="cv-peer-cursor" data-peer={peer.id} style={{ transform: `translate(${sx}px, ${sy}px)`, "--peer": color } as CSSProperties}>
+            <svg width="16" height="18" viewBox="0 0 18 20" aria-hidden>
+              <path d="M2 1.5l13.5 7.2-6.1 1.6-3 5.9z" fill="var(--peer)" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
+            </svg>
+            <span className="cv-peer-tag">{peer.name}</span>
+          </span>
+        );
+      })}
     </div>
   );
 }

@@ -466,9 +466,106 @@
   display: grid;
   gap: 10px;
 }
+.cv-gen-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cv-gen-chip {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: background-color 80ms var(--ease), color 80ms var(--ease);
+}
+.cv-gen-chip:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.cv-gen-chip:focus-visible {
+  background: var(--hover);
+  color: var(--ink);
+  outline: 1.5px solid var(--navy);
+  outline-offset: 1px;
+}
 .cv-gen-status {
   margin: 0;
   color: var(--ink-2);
   font-size: 13px;
   line-height: 18px;
+}
+
+/* Live peer presence: colored selection frame, name tag, smooth cursor, and bar dots. */
+.cv-peer-sel {
+  position: absolute;
+  box-sizing: border-box;
+  outline: 2px solid var(--peer);
+  outline-offset: 2px;
+  border-radius: 5px;
+  pointer-events: none;
+  transform-origin: center;
+}
+.cv-peer-sel > .cv-peer-tag {
+  position: absolute;
+  left: -4px;
+  bottom: calc(100% + 6px);
+}
+.cv-peer-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: flex-start;
+  pointer-events: none;
+  transition: transform 60ms linear;
+  will-change: transform;
+}
+.cv-peer-cursor > svg {
+  flex: none;
+  margin-left: -2px;
+  margin-top: -1px;
+}
+.cv-peer-cursor > .cv-peer-tag {
+  margin-top: 12px;
+  margin-left: 2px;
+}
+.cv-peer-tag {
+  display: inline-block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--peer);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+.cv-peers-dots {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+}
+.cv-peer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+.cv-peer-dot + .cv-peer-dot {
+  margin-left: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-peer-cursor {
+    transition: none;
+  }
 }
