@@ -783,7 +783,7 @@ function Page({
 }
 
 /**
- * The file Alto opened the app on, or the person's home file; signed out of the cloud, a dump kept in this browser.
+ * The file Alto opened the app on, or one the person picks; signed out of the cloud, a dump kept in this browser.
  * This browser's storage is only a cache (Safari wipes it at every quit): Alto moves a file on this device to the
  * person's host as soon as one takes it, and what this browser kept moves into the file.
  */

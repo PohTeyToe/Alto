@@ -11,8 +11,8 @@
 //     anywhere. Its identity, workers/dashboard/public/apps/<name>/did.json, is did:web:alto-os.com:apps:<name>,
 //     which lists that key and its feed (alto-os.com/apps/<name>/feed.json). Mint signs its builds once that lands.
 //   - `--single`: an app that isn't about files (Mint): each person has its one home file, and opening the app goes
-//     straight there. The copy drops the baseline's alto.extension, which makes an app file-based, opening on a
-//     start page with New file.
+//     straight there. The copy has alto.home instead of the baseline's alto.extension, which makes an app file-based:
+//     it opens on a start page, and New opens a blank draft at once.
 //   - `pnpm app dev <name>` runs it and, once it has landed, `pnpm app publish <name> --first` releases it (scripts/app.mjs). Its backend is a
 //     workspace package already (pnpm-workspace.yaml: apps/*/backend).
 //
@@ -88,7 +88,10 @@ function newApp({ repo, name, title, single = false, description = "" }) {
   const manifestFile = join(app, "manifest.json");
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
   manifest.description = description;
-  if (single) delete manifest.alto.extension;
+  if (single) {
+    delete manifest.alto.extension;
+    manifest.alto.home = true;
+  }
   writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   // A dev port of its own: the highest free one below the baseline's.
   const config = join(app, "vite.config.ts");

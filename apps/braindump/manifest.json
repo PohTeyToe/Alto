@@ -11,7 +11,6 @@
     "movesIn": true,
     "extension": "braindump",
     "update": "https://alto-os.com/apps/braindump/feed.json",
-    "home": true,
     "actors": { "BrainDump": { "main": "backend.js" } },
     "mcp": true,
     "mcpListing": "mcp.json"

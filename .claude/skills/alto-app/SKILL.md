@@ -15,8 +15,9 @@ another look, theirs wins.
 
 Settle these from what was asked. Ask only if a wrong guess would mean starting over.
 
-- **What one file is.** A deck, a board, a trip. If the app is one thing per person rather than many files, it is
-  `--single`.
+- **What one file is.** A deck, a board, a trip. New opens a blank one at once, with no question: a draft
+  until the person saves it. If the app is one thing per person rather than many files, it is `--single` (a home file,
+  `alto.home`, and no New).
 - **What the person sees first**, and the one thing they do most. The page is built around that, not around a menu of
   features.
 - **What an agent does with the file.** These are the MCP tools, and the page uses the same commands.
@@ -89,7 +90,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
 - Opening, and a file that won't open: `Waiting`.
 - Offline, and a save that failed: `Toasts`. What the person typed is never lost.
 - A viewer: no controls that change the file, and the bar says "View only" (`useCanWrite`).
-- An empty file: one line on what goes here, beside the control that adds it.
+- An empty file, the first thing New shows: one line on what goes here, beside the control that adds it. Opening it
+  writes nothing (no seeded rows, no command sent), so Alto can hand a draft left blank out again.
 - Anything that is gone for good or for everyone: `Confirm` first.
 - Somebody else's change arriving while this person is typing: `useDraft`.
 - A change shows at once, before the server answers: `useStatewire`'s `optimistic` (`apps/docs/src/main.tsx`).
