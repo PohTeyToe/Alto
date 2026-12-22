@@ -10,9 +10,6 @@ import type { View } from "./board";
 import { boundsOf, endsOf, union, type Box, type ById, type Guide } from "./geometry";
 import { paint } from "./pickers";
 
-/** Someone else on the board, by name. */
-export type Other = Peer & { name: string };
-
 const CORNERS = ["nw", "ne", "se", "sw"];
 const SIDES = ["n", "e", "s", "w"];
 
@@ -37,7 +34,7 @@ export function Overlay({
   joining?: Item;
   quiet: boolean;
   /** Other connected tabs/people (excluding this tab): their colored selection outlines and live cursors. */
-  peers?: readonly Other[];
+  peers?: readonly Peer[];
 }) {
   const at = (b: Box, rot = 0): CSSProperties => ({ left: b.x * view.k + view.x, top: b.y * view.k + view.y, width: b.w * view.k, height: b.h * view.k, rotate: rot ? `${rot}deg` : undefined });
   const [one] = picked;

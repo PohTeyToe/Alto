@@ -5,13 +5,13 @@
 import { Add01Icon, AiSparklesIcon, CanvasIcon, FloppyDiskIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, ShimmerText, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
+import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type Peer, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
 import { ItemView, type Pictures } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
-import { Overlay, type Other } from "./overlay";
+import { Overlay } from "./overlay";
 import { paint } from "./pickers";
 import { pictureOf } from "./pictures";
 import { SettingsPanel } from "./settings";
@@ -85,7 +85,7 @@ const DEMO_PROMPTS = [
   { label: "Launch roadmap", prompt: "A 3-phase product launch roadmap with milestones, owners, and key risks on sticky notes" },
 ] as const;
 
-const NOBODY: readonly Other[] = [];
+const NOBODY: readonly Peer[] = [];
 
 export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, draft: isDraft, peers = NOBODY, onPresence, onSave, onShare }: {
   state: State;
@@ -102,7 +102,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   /** Whether the board is an unsaved draft (lives on the host, not yet placed on Drive). */
   draft?: boolean;
   /** The others on the board now. */
-  peers?: readonly Other[];
+  peers?: readonly Peer[];
   /** Tells them where this page's cursor is, what is picked and what is in hand, whole each time. */
   onPresence?: (now: Omit<Presence, "tab">) => void;
   /** Opens Alto's Save-to-Drive sheet for this board (Ctrl+S). Resolves true if saved. */

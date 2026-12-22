@@ -89,8 +89,8 @@ export type Presence = {
   /** Where the items in hand are, before the drag, resize or turn is done and saved. */
   live?: Record<string, LiveBox>;
 };
-/** Someone on the board now: one per connection, which the file names, with the person the platform verified. */
-export type Peer = Presence & { id: string; user: string; color: Color };
+/** Someone on the board now: one per connection, which the file names, with the person the platform verified. The page shows their account's name; `name` is for one that has none. */
+export type Peer = Presence & { id: string; user: string; name: string; color: Color };
 
 export type State = { items: Item[]; settings: Settings; peers?: Peer[] };
 

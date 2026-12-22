@@ -134,7 +134,20 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
     known.current.set(id, Promise.resolve(data));
     return send.current.image(id, data);
   }, []);
-  const onPresence = useCallback((now: Omit<Presence, "tab">) => setContext("default", { tab, ...now }), [setContext, tab]);
+  const onPresence = useCallback((now: Omit<Presence, "tab">) => {
+    try {
+      setContext("default", { tab, ...now });
+    } catch (e) {
+      alto.reportError("presence-refused", e);
+    }
+  }, [setContext, tab]);
+  // This page says who is on it as soon as it opens. A file that never shows it back shows it to no one: Alto hears.
+  const unseen = connection.status === "connected" && !state?.peers?.some((p) => p.tab === tab);
+  useEffect(() => {
+    if (!unseen) return;
+    const timer = setTimeout(() => alto.reportError("presence-unseen"), 10_000);
+    return () => clearTimeout(timer);
+  }, [unseen]);
   const onSave = useCallback(async () => {
     const saved = await alto.files.save();
     if (!saved) return false;
@@ -160,7 +173,7 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
     void moveKept(moveIn.filter((key) => key !== LOCAL_KEY || !state.items.length), commands).catch((e: unknown) => console.error("[canvas] this browser's board didn't all move into the file; it stays here, and moves on the next open:", e));
   }, [state, commands, moveIn]);
   // The others, by the names their accounts have; one whose account shows none is a guest.
-  const others = useMemo(() => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => ({ ...p, name: profileNames[p.user] || "Guest" })), [state?.peers, profileNames, tab]);
+  const others = useMemo(() => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => ({ ...p, name: profileNames[p.user] || p.name })), [state?.peers, profileNames, tab]);
   if (!state) return connection.degraded ? <><Waiting connection={connection} worker={worker} what="board" /><Name /></> : <Opening />;
   return (
     <Board

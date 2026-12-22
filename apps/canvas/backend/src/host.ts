@@ -183,10 +183,10 @@ const CanvasHost = resource((file: CanvasFile) => {
       }
     }, PRESENCE_MS);
   };
-  const contextChanged = (_protocol: string, said: Readonly<Record<string, unknown>>, attach: StatewireHost.Attach) => {
+  const contextChanged = (_protocol: string, said: Readonly<Record<string, unknown>>, attach: StatewireHost.Attach, id?: string) => {
     const { auth, claims } = attach.caller;
     const was = here.peers.get(attach);
-    here.peers.set(attach, { ...presenceOf(said, canWrite((claims as AltoClaims).roles)), id: was?.id ?? crypto.randomUUID(), user: auth!, color: was?.color ?? leastUsed([...here.peers.values()]) });
+    here.peers.set(attach, { ...presenceOf(said, canWrite((claims as AltoClaims).roles)), id: was?.id ?? id ?? crypto.randomUUID(), user: auth!, name: "Guest", color: was?.color ?? leastUsed([...here.peers.values()]) });
     tell();
   };
   const detached = (attach: StatewireHost.Attach) => {
@@ -265,6 +265,16 @@ const CanvasHost = resource((file: CanvasFile) => {
       }
       file.board.putImage(id, data);
       return { id };
+    },
+    /**
+     * Presence as a page of build 18 says it: a part at a time, null for what is gone. A page left open keeps its build
+     * while the cloud moves its file to this one, so its people go on seeing each other and everyone else. It knows
+     * itself by the id it sends: its peer has that id, unless another connection's has it already.
+     */
+    presence({ id, ...said }: { id: string; cursor?: unknown; selection?: unknown; live?: unknown }) {
+      const free = typeof id === "string" && ID.test(id) && ![...here.peers.values()].some((p) => p.id === id);
+      contextChanged("", { ...here.peers.get(this.attach), ...said }, this.attach, free ? id : undefined);
+      return { ok: true as const };
     },
   });
 
