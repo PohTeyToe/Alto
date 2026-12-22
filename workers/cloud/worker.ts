@@ -544,7 +544,7 @@ export class Drive extends DurableObject<Env> {
         case "move":
           return { file: t.move(op.app, op.id, op.folder, op.from) };
         case "save":
-          return { file: t.save(op.app, op.id, op.name, op.folder, Date.now()) };
+          return { file: t.save(op.app, op.id, op.name, op.folder) };
         case "mkdir":
           return { folder: t.mkdir(op.name, op.parent, Date.now()) };
         case "folder":

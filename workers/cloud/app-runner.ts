@@ -735,6 +735,16 @@ export class AppRunner extends DurableObject<Env> {
     return this.ctx.exports.Drive.getByName(meta.owner);
   }
 
+  /** Refuses to let anyone else at a draft (people, links, the open web) before its owner saves it; also while the Drive can't say. */
+  async #refuseDraft(meta: Meta, before: string): Promise<Response | undefined> {
+    try {
+      const [named]: (DriveFile | null)[] = await this.#drive(meta).names([{ app: meta.app, id: this.#id(meta) }]);
+      return named?.draft ? fail("draft", `Save this file to your Drive before ${before}.`, 409) : undefined;
+    } catch {
+      return fail("drive-unavailable", "Couldn't check whether this file is saved. Try again.", 503);
+    }
+  }
+
   /** The file's entry in its owner's Drive (its name and path); null when it has none or the Drive doesn't answer. */
   async #named(meta: Meta): Promise<(DriveFile & { path?: string[] }) | null> {
     const [named]: ((DriveFile & { path?: string[] }) | null)[] = await this.#drive(meta)
@@ -1899,9 +1909,8 @@ export class AppRunner extends DurableObject<Env> {
     // role. Taking a role away is the safe direction, so the owner's app may (its page or its server: liveWorkers.revoke),
     // never a CLI or an agent.
     if (!ownerMayChangeMembers(call)) return fail("shell-only", SHELL_SHARES, 403);
-    if (request.method === "POST" && (await this.#named(meta))?.draft) {
-      return fail("draft", "Save this file to your Drive before sharing it.", 409);
-    }
+    const unsaved = request.method === "POST" && (await this.#refuseDraft(meta, "sharing it"));
+    if (unsaved) return unsaved;
     // POST { user, role? } grants (an editor by default); DELETE { user } revokes.
     const g = this.#grants();
     let next: Grants;
@@ -1990,9 +1999,8 @@ export class AppRunner extends DurableObject<Env> {
       return json({ revoked: id });
     }
     if (request.method !== "POST") return fail("method", "GET, POST or DELETE.", 405);
-    if ((await this.#named(meta))?.draft) {
-      return fail("draft", "Save this file to your Drive before sharing it.", 409);
-    }
+    const unsaved = await this.#refuseDraft(meta, "sharing it");
+    if (unsaved) return unsaved;
     const role = body?.role ?? "editor";
     if (!isGrantRole(role)) return fail("bad-role", 'role is "editor" or "viewer".', 400);
     if (liveLinks(links, now).length >= LIMITS_ACL.liveLinks) return fail("quota", `A file has at most ${LIMITS_ACL.liveLinks} live links; revoke one first.`, 429);
@@ -2921,6 +2929,8 @@ export class AppRunner extends DurableObject<Env> {
     if (typeof body?.open !== "boolean") return fail("bad-request", "Send { open: true } or { open: false }.", 400);
     if (body.open) {
       if (!this.#running()?.openWeb) return fail("not-declared", "This app's build doesn't declare alto.openWeb.", 409);
+      const unsaved = await this.#refuseDraft(meta, "opening it to the web");
+      if (unsaved) return unsaved;
       if (!(await this.#openWebGrant())) this.#kv.put("open-web", { at: Date.now() });
     } else {
       this.#kv.delete("open-web");

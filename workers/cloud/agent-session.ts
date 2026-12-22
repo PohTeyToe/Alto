@@ -193,16 +193,16 @@ function upstream(exports: any, f: OpenFile, message: unknown, session: { id: st
   );
 }
 
-/** The person's own files an agent may open (their Drive's, not in Trash), newest first: each one's address and name. */
+/** The person's own files an agent may open (their Drive's, not in Trash, and no drafts, which have no address), newest first: each one's address and name. */
 async function available(exports: any, owner: string, max: number): Promise<{ file: string; name: string }[]> {
-  const [drive, handle]: [{ folders: { id: string; name: string; parent: string }[]; files: { name: string; folder: string; trashed?: number }[] }, string | null] = await Promise.all([
+  const [drive, handle]: [{ folders: { id: string; name: string; parent: string }[]; files: { name: string; folder: string; draft?: true; trashed?: number }[] }, string | null] = await Promise.all([
     exports.Drive.getByName(owner).list(),
     exports.Directory.getByName("all").handleOf(owner),
   ]);
   if (!handle) return [];
   const folderOf = new Map(drive.folders.map((f) => [f.id, f]));
   return drive.files
-    .filter((d) => d.trashed === undefined)
+    .filter((d) => d.trashed === undefined && !d.draft)
     // Drive lists them oldest first: the newest are kept.
     .reverse()
     .slice(0, max)

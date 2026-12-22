@@ -852,17 +852,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/drive" && request.method === "POST") {
       const op = driveOp(body);
       if (!op) return fail("bad-request", "Send { op: rename | move | save | mkdir | folder | rmdir, … }.", 400);
-      let appDid: Awaited<ReturnType<typeof storageDid>> | undefined;
-      if ("app" in op && typeof op.app === "string") {
-        appDid = await storageDid(this.ctx.exports, op.app);
-        op.app = appDid;
-      }
-      if (op.op === "save" && appDid) {
-        const ref = parseLiveWorkerId(op.id);
-        if (!ref || ref.host !== "cloud") return fail("bad-request", "Only cloud files can be saved to Drive here.", 400);
-        const role = await appStore(this.ctx.exports, appDid).roleOf(ref.name, ref.key, user);
-        if (role !== "owner") return fail("forbidden", "Only the file's owner can save it to Drive.", 403);
-      }
+      if ("app" in op && typeof op.app === "string") op.app = await storageDid(this.ctx.exports, op.app);
       const r: ReturnType<Drive["change"]> = await drive.change(op);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json(r);
     }

@@ -31,7 +31,7 @@ import { toggleTheme } from "./lib/theme";
 import { currentPick, isCloudDraft, onPicks, saveFile } from "./lib/picker";
 import { getApp } from "./lib/apps";
 import { getLiveFile } from "./lib/live-files";
-import { isBuiltinId, isStartId, isStoreId } from "./lib/tab-ids";
+import { isBuiltinId } from "./lib/tab-ids";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandon, abandonOpenings, cancelPreload, hover, openWhenReady, preload, unhover } from "./lib/opening";
@@ -186,14 +186,15 @@ export function Layout() {
       window.removeEventListener(OPEN_QUICK, asked);
     };
   }, []);
-  // ⌘S or Ctrl+S while focus is in the shell over an open app tab: opens the Save dialog for its cloud file.
+  // ⌘S or Ctrl+S while focus is in the shell over an open app tab: Save for its file (picker.ts saveFile), which asks only for a draft.
   useEffect(() => {
     const onSaveKey = (e: KeyboardEvent) => {
       if ((e.key !== "s" && e.key !== "S") || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
-      if (document.querySelector("dialog:modal")) return;
       const tab = activeAppId(window.location.pathname);
-      if (!tab || isStartId(tab) || isStoreId(tab) || isBuiltinId(tab)) return;
+      if (!tab || isBuiltinId(tab)) return;
+      // Over a dialog too (Save itself): never the browser's own "Save page".
       e.preventDefault();
+      if (document.querySelector("dialog:modal")) return;
       void (async () => {
         const lf = await getLiveFile(tab);
         if (!lf?.actor) return;

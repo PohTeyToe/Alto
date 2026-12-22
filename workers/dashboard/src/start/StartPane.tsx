@@ -10,12 +10,14 @@ import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/app
 import { loadOwnFiles, ownFolders, startLists, type Own } from "../lib/app-files";
 import { filesChange } from "../lib/files-app";
 import { useAccount } from "../lib/cloud";
-import { DEVICE, hostLabel, liveFileForLiveWorker, newDraftFile, openHomeFile } from "../lib/files";
+import { DEVICE, hostLabel, liveFileForLiveWorker, newOf, newPlace, openHomeFile } from "../lib/files";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
-import { canMakeOnHosts, classesOf, lastPlace, newHosts, pickFiles, saveFile } from "../lib/picker";
+import { classesOf, pickFiles, saveFile } from "../lib/picker";
+import { startsAsDraft } from "../lib/draft-apps";
+import { CLOUD } from "../lib/live-workers/model";
 import { eraseAppData, launch, markOpenStart, OPEN_SHARE } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { appManifest } from "../lib/hosted";
@@ -69,12 +71,6 @@ function OwnStart({ app }: { app: InstalledApp }) {
 const FILTER_FROM = 10;
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** Where New makes a file: the host the person last made or picked one of the app's files on, else the default; this device for an app without LiveWorkers or a host. */
-async function newPlace(app: InstalledApp): Promise<string> {
-  if (app.remote || !classesOf(app).length || !(await canMakeOnHosts())) return DEVICE;
-  return lastPlace(app.bundleId)?.host ?? newHosts()[0];
-}
 
 /**
  * A file-based app's start page: what the app opens on from Home or Apps
@@ -177,13 +173,12 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
   }, [active, own, busy]);
 
-  // First open of a file-based app with no files or drafts yet: skip the empty picker and drop straight into a fresh
-  // unsaved draft (server-backed on the default host when signed in).
+  // Opened with no files yet, an app whose files start as drafts (draft-apps.ts) goes straight to a new one. Only on the
+  // first list this page gets: deleting the last file here leaves the page as it is.
   useEffect(() => {
-    if (!active || onPick || !app || app.startPage || app.remote || !own || own.length > 0 || busy || autoOpened.current) return;
-    if (!classesOf(app).length) return;
+    if (!active || onPick || !app || app.startPage || !own || busy || autoOpened.current) return;
     autoOpened.current = true;
-    run(() => newDraftFile(app));
+    if (!own.length && startsAsDraft(app.bundleId) && (where === CLOUD || where === DEVICE)) run(() => newOf(app));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, onPick, app, own, busy]);
 
@@ -240,7 +235,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     if (o && name && name !== o.entry.name) act(change(o, "rename", { name }));
   };
 
-  const newOne = (a: InstalledApp) => run(() => newDraftFile(a));
+  const newOne = (a: InstalledApp) => run(() => newOf(a));
   const openOne = (a: InstalledApp) =>
     run(async () => {
       const picked = await pickFiles(a, { multiple: a.multiple === true });

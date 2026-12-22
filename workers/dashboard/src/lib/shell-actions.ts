@@ -11,6 +11,7 @@ const SHELL_ACTIONS = new Set([
   "alto:open-grain",
   "alto:files-open",
   "alto:files-new",
+  "alto:files-save",
   "alto:files-open-address",
   "alto:open-web",
   "alto:install",

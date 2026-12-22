@@ -144,10 +144,8 @@ export async function pickTree(): Promise<{ folders: CloudFolder[]; named: Map<s
   return { folders, named, signedIn };
 }
 
-/** Saves an existing cloud LiveWorker (e.g. an unsaved draft) into `folder` under `name` on its current host. */
+/** Saves a draft into `folder` under `name`, in the cloud, the one host that has drafts. */
 export async function saveOnHost(app: InstalledApp, liveWorker: string, { name, folder }: { name: string; folder: string }): Promise<{ name: string; folder: string }> {
-  const ref = parseLiveWorkerId(liveWorker);
-  if (!ref || ref.host !== CLOUD) throw new CloudError("unsupported", "Only files in the Alto cloud can be saved to Drive here.");
   const res = await driveChange({ op: "save", app: app.bundleId, id: liveWorker, name, folder });
   dropCloudTreeCache();
   const savedName = res.file?.name ?? name;
@@ -165,17 +163,24 @@ export async function isCloudDraft(liveWorker: string): Promise<boolean> {
 }
 
 /**
- * The Save dialog for an existing LiveWorker (Ctrl+S on a draft, or Save before sharing): host stays fixed to where
- * the LiveWorker already lives (no cross-host migration). Resolves to `{ name, folder }` once saved, or null if cancelled.
+ * Save (⌘S, Canvas's Save, Share on a draft): a draft's name and folder are asked, in the cloud, where it is; null when
+ * the person cancelled. Any other file is saved already: nothing is asked and nothing changes, its name and folder are
+ * the answer.
  */
 export async function saveFile(
   app: InstalledApp,
   liveWorker: string,
   { name, heading }: { name?: string; heading?: string } = {},
 ): Promise<{ name: string; folder: string } | null> {
-  const host = parseLiveWorkerId(liveWorker)?.host ?? CLOUD;
+  if (!(await isCloudDraft(liveWorker))) {
+    const { named, unread } = await ownCloudTree();
+    // Not known to be saved: say so, rather than that it is.
+    if (unread) throw new CloudError("unreachable", "Alto can't reach your files right now. Try again in a moment.");
+    const f = named.get(liveWorker);
+    return { name: f?.title ?? name ?? app.name, folder: f?.folder ?? "" };
+  }
   const last = lastPlace(app.bundleId);
-  const at = { host, folder: last?.host === host ? last.folder : "" };
+  const at = { host: CLOUD, folder: last?.host === CLOUD ? last.folder : "" };
   const saved = await ask(app, { mode: "save", at, save: { liveWorker, ...(name ? { name } : {}), ...(heading ? { heading } : {}) } });
   if (!saved) return null;
   return { name: saved.name ?? name ?? app.name, folder: saved.folder ?? "" };

@@ -17,7 +17,7 @@ import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
-import { DEVICE, hostLabel, moveToHost, newFromDialog, openHomeFile } from "./files";
+import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, ownFolderId, recentOwn } from "./app-files";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
 import { allFiles, BROWSE_APP_DID, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
@@ -240,10 +240,9 @@ async function cloudRequest(
   }
   switch (msg.type) {
     case "alto:new-grain": {
-      // alto.newLiveFile(): the shell's New dialog (host, folder, name) when the app has LiveWorkers and a host to
-      // make one on; else a file on this device, as Home's New makes it. Opens in its own tab.
+      // alto.newLiveFile(): New, as the app's start page has it (files.ts newOf). Opens in its own tab.
       const at = window.location.pathname;
-      const id = await newFromDialog(current);
+      const id = await newOf(current);
       if (!id) throw new CloudError("cancelled", "No file was made.");
       const made = (await getLiveFile(id))!;
       // Not over another tab the person went to while it was made: the app gets the file either way.
@@ -263,8 +262,7 @@ async function cloudRequest(
       return { actor };
     }
     case "alto:files-save": {
-      // alto.files.save(): places this frame's cloud file (an unsaved draft, or saving to a new folder/name on the
-      // same host) into Drive via the Save sheet.
+      // alto.files.save(): the Save dialog when this frame's file is a draft; any other is saved already (picker.ts saveFile).
       const actor = liveFile?.actor;
       if (!actor) throw new CloudError("no-file", "Sign in to save files to your Drive.");
       const latest = await getLiveFile(liveFile.id);

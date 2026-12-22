@@ -16,7 +16,8 @@ import { cloudTreeDrops, CloudError, dropCloudTreeCache, loadAccount, ownCloudTr
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installFrom, servedFrom } from "./hosted";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
-import { canMakeOnHosts, classesOf, createFile } from "./picker";
+import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts } from "./picker";
+import { startsAsDraft } from "./draft-apps";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
 // What the shell answers alto.files.all(): the SDK's published types (packages/sdk).
@@ -517,23 +518,6 @@ export async function newFile(app: InstalledApp): Promise<string> {
   }
 }
 
-/**
- * A new unsaved draft on the default host when the app has LiveWorkers (already a real LiveWorker on the server, not
- * placed in Drive yet until saved with Ctrl+S), else a file on this device. Returns the live file id.
- */
-export async function newDraftFile(app: InstalledApp): Promise<string> {
-  const cls = app.remote ? undefined : firstClass(app);
-  if (!cls) return (await newLiveFile(app)).id;
-  try {
-    const made = await newLiveWorker(backendApp(app), cls, { draft: true, title: "Untitled" });
-    dropCloudTreeCache();
-    return await liveFileForLiveWorker(app, made.id, "new", "Untitled", made.draft ? true : undefined);
-  } catch (e) {
-    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app)).id;
-    throw e;
-  }
-}
-
 /** A host that can't take a new file now: signed out, no cloud here, or it doesn't answer. */
 const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host"]);
 
@@ -567,13 +551,26 @@ export async function moveToHost(app: InstalledApp, id: string): Promise<string 
   return navigator.locks ? navigator.locks.request(`alto:move-file:${id}`, move) : move();
 }
 
+/** Where New makes a file: the host the person last made or picked one of the app's files on, else the default; this device for an app without LiveWorkers or a host. */
+export async function newPlace(app: InstalledApp): Promise<string> {
+  if (app.remote || !classesOf(app).length || !(await canMakeOnHosts())) return DEVICE;
+  return lastPlace(app.bundleId)?.host ?? newHosts()[0];
+}
+
 /**
- * New as the shell offers it (alto.newLiveFile(), an app's start page): the New dialog (host, folder, name) when the
- * app has LiveWorkers and a host to make one on, else a file on this device. The live file id, or null when the
- * person cancelled.
+ * New as the shell offers it (alto.newLiveFile(), an app's start page): a draft for an app whose files start as one
+ * (draft-apps.ts) when it goes to the cloud, the one host with drafts; else the New dialog (host, folder, name), or a
+ * file on this device when the app has no LiveWorkers or there is no host to make one on. The live file id, or null
+ * when the person cancelled.
  */
-export async function newFromDialog(app: InstalledApp): Promise<string | null> {
-  if (app.remote || !classesOf(app).length || !(await canMakeOnHosts())) return newFile(app);
+export async function newOf(app: InstalledApp): Promise<string | null> {
+  const place = await newPlace(app);
+  if (place === DEVICE) return newFile(app);
+  if (place === CLOUD && startsAsDraft(app.bundleId)) {
+    const made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled" });
+    dropCloudTreeCache();
+    return liveFileForLiveWorker(app, made.id, "new", "Untitled", made.draft);
+  }
   const id = await createFile(app);
   return id ? liveFileForLiveWorker(app, id, "new") : null;
 }
