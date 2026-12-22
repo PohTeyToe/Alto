@@ -22,6 +22,7 @@ import type { AppSummary } from "../lib/apps";
 import { chatModel, CLAUDE_MODELS, GPT_MODELS, type ChatModel } from "../lib/dev-models";
 import { someIdeas } from "../lib/dev-ideas";
 import type { DevAppSummary } from "../lib/dev-store";
+import { filesUnread } from "../lib/cloud";
 import { hostLabel, loadFileTree, type HomeFile } from "../lib/files";
 import type { StoreItem } from "../lib/use-open-app";
 import { toolWords, Why } from "./DevAsk";
@@ -360,6 +361,7 @@ function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement;
       <MenuItem icon="upload-01" onClick={onUpload}>Upload from this device</MenuItem>
       {!tree && <MenuWait label="Loading your files" />}
       {tree instanceof Error && <MenuItem disabled>Couldn&apos;t list your files</MenuItem>}
+      {tree && !(tree instanceof Error) && tree.states.size > 0 && <MenuItem disabled>{filesUnread([...tree.states.keys()]).message}</MenuItem>}
       {files.length > 0 && <MenuLabel>Your files</MenuLabel>}
       {files.map((f) => (
         <MenuItem key={f.key} media={<AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />} description={`${f.app.name} · ${hostLabel(f.host)}`} onClick={() => onFile(f)}>

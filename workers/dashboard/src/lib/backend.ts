@@ -336,8 +336,11 @@ export function warmBackend(app: BackendApp, actors: readonly string[] = []): vo
 }
 
 const LIVE_WORKERS_TTL_MS = 5_000;
+/** How long the cloud may take to say which files an app has: twice a host's own (host-client.ts), as a signed-in read is sent twice. */
+const CLOUD_LIST_MS = 20_000;
+/** Each host's own answer for an app, by host and app (the cloud's by person too): one that didn't answer isn't kept, and the others' are. */
 const cachedLiveWorkers = new Map<string, { at: number; entries: LiveWorkerEntry[] }>();
-const pendingLiveWorkers = new Map<string, Promise<LiveWorkerList>>();
+const pendingLiveWorkers = new Map<string, Promise<LiveWorkerEntry[] | undefined>>();
 
 /** After the person's own change to one of the app's files: its list is read again, and a list in flight isn't kept. */
 export function dropLiveWorkersCache(did: string) {
@@ -350,37 +353,57 @@ export function dropLiveWorkersCache(did: string) {
   }
 }
 
+/** One host's LiveWorkers of an app; undefined when it didn't answer, so what is there isn't known. */
+export interface HostList {
+  host: string;
+  entries: Promise<LiveWorkerEntry[] | undefined>;
+}
+
 /**
- * The user's LiveWorkers of this app on every host, as the app's alto.liveWorkers.list() sees them. `hosts`: the ones to
- * ask besides the cloud.
+ * The user's LiveWorkers of this app, each host's as it answers: the cloud's first. `hosts`: the ones to ask besides the
+ * cloud.
  */
+export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
+  const cloud = async () => {
+    if (!declares(app)) return [];
+    const acct = await loadAccount();
+    // Whether the person is signed in couldn't be read: what is there isn't known either.
+    if (acct.status !== "signed-in") return acct.status === "unavailable" && acct.unreachable ? undefined : [];
+    return kept(`${acct.user.id}\0${CLOUD}\0${app.did}`, async () => {
+      const listed = await listOnHosts(app, cloudSide(app), [], AbortSignal.timeout(CLOUD_LIST_MS)).catch(() => undefined);
+      return listed && "entries" in listed && !listed.missing.length ? listed.entries : undefined;
+    });
+  };
+  return [
+    { host: CLOUD, entries: cloud() },
+    ...hosts.map((h) => ({ host: h.id, entries: kept(`${h.id}\0${app.did}`, () => h.list(app).catch(() => undefined)) })),
+  ];
+}
+
+/** A host's answer for an app, from the last few seconds or one on its way, else asked now. */
+async function kept(key: string, ask: () => Promise<LiveWorkerEntry[] | undefined>): Promise<LiveWorkerEntry[] | undefined> {
+  const hit = cachedLiveWorkers.get(key);
+  if (hit && Date.now() - hit.at < LIVE_WORKERS_TTL_MS) return hit.entries.slice();
+  let run = pendingLiveWorkers.get(key);
+  if (!run) {
+    const mine: Promise<LiveWorkerEntry[] | undefined> = ask()
+      .then((entries) => {
+        // Only an answer nothing changed under: a drop while it ran forgot it.
+        if (entries && pendingLiveWorkers.get(key) === mine) cachedLiveWorkers.set(key, { at: Date.now(), entries });
+        return entries;
+      })
+      .finally(() => {
+        if (pendingLiveWorkers.get(key) === mine) pendingLiveWorkers.delete(key);
+      });
+    pendingLiveWorkers.set(key, (run = mine));
+  }
+  return (await run)?.slice();
+}
+
+/** The user's LiveWorkers of this app on every host, once each has answered or been given up on. `hosts`: the ones to ask besides the cloud. */
 export async function listLiveWorkers(app: BackendApp, hosts = liveWorkerHosts()): Promise<LiveWorkerList> {
-  if (!declares(app) && hosts.length === 0) return { entries: [], missing: [] };
-  const acct = declares(app) ? await loadAccount() : undefined;
-  const userKey = acct?.status === "signed-in" ? acct.user.id : "";
-  const cacheKey = `${userKey}\0${hosts.map((h) => h.id).join(",")}\0${app.did}`;
-  const copy = (l: LiveWorkerList) => ({ entries: l.entries.slice(), missing: l.missing.slice() });
-  const hit = cachedLiveWorkers.get(cacheKey);
-  if (hit && Date.now() - hit.at < LIVE_WORKERS_TTL_MS) return { entries: hit.entries.slice(), missing: [] };
-  const inflight = pendingLiveWorkers.get(cacheKey);
-  if (inflight) return copy(await inflight);
-  // Whether the person is signed in to the cloud couldn't be read: what is there isn't known either.
-  const signIn = acct?.status === "unavailable" && acct.unreachable ? [CLOUD] : [];
-  let run: Promise<LiveWorkerList> | undefined;
-  run = (async () => {
-    const listed = await listOnHosts(app, cloudSide(app), hosts).catch(() => undefined);
-    // Signed out, with no other host: nothing is anywhere. Any other refusal is the cloud's, the one host asked then.
-    if (!listed || !("entries" in listed)) return { entries: [], missing: acct?.status === "signed-in" ? [CLOUD] : signIn };
-    const { entries, missing } = listed;
-    const all = [...new Set([...missing, ...signIn])];
-    // Only a whole list, and one nothing changed under: a drop while it ran forgot it.
-    if (!all.length && pendingLiveWorkers.get(cacheKey) === run) cachedLiveWorkers.set(cacheKey, { at: Date.now(), entries });
-    return { entries, missing: all };
-  })().finally(() => {
-    if (pendingLiveWorkers.get(cacheKey) === run) pendingLiveWorkers.delete(cacheKey);
-  });
-  pendingLiveWorkers.set(cacheKey, run);
-  return copy(await run);
+  const all = await Promise.all(liveWorkersByHost(app, hosts).map(async (h) => ({ host: h.host, entries: await h.entries })));
+  return { entries: all.flatMap((h) => h.entries ?? []), missing: all.filter((h) => !h.entries).map((h) => h.host) };
 }
 
 /**
@@ -613,12 +636,17 @@ export async function fileTitle(app: BackendApp, id: string): Promise<string | u
   }
 }
 
-/** This app's LiveWorkers in the user's cloud Trash ([] signed out, or when the app has none there). */
-export async function listTrash(app: BackendApp): Promise<TrashEntry[]> {
-  if (!declares(app) || (await loadAccount()).status !== "signed-in") return [];
-  const res = await cloudSide(app).fetch("/trash", { method: "GET" }).catch(() => undefined);
-  if (!res?.ok) return [];
-  return ((await res.json()) as { actors: TrashEntry[] }).actors;
+/** This app's LiveWorkers in the user's cloud Trash ([] signed out, or when the app has none there); undefined when the cloud didn't answer. */
+export async function listTrash(app: BackendApp): Promise<TrashEntry[] | undefined> {
+  if (!declares(app)) return [];
+  const acct = await loadAccount();
+  if (acct.status !== "signed-in") return acct.status === "unavailable" && acct.unreachable ? undefined : [];
+  try {
+    const res = await cloudSide(app).fetch("/trash", { method: "GET", signal: AbortSignal.timeout(CLOUD_LIST_MS) });
+    return res.ok ? ((await res.json()) as { actors: TrashEntry[] }).actors : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface TrashEntry {

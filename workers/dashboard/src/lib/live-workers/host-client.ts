@@ -122,6 +122,12 @@ const REPORT_PROOF_FRESH_MS = 60_000;
  * (packages/altod/src/dpop.ts); the 2 minutes left are for a shell whose clock runs behind the host's.
  */
 const REPORT_PROOF_USE_MS = 180_000;
+/** How long a host may take to say which files it has: past it, it doesn't answer. */
+const LIST_ANSWER_MS = 10_000;
+/** The longest a list is waited for from a host that is slow but answers other calls meanwhile. */
+const LIST_LONGEST_MS = 30_000;
+/** How long a host that ran over isn't asked for its files again, unless it answers something or the person asks (askAgain). */
+const LIST_REST_MS = 30_000;
 /** Where a host says how to sign in to it (RFC 8414). */
 export const DISCOVERY_PATH = "/.well-known/oauth-authorization-server";
 export const APP_HEADER = "x-alto-app";
@@ -466,6 +472,9 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   /** POST /error-reports's DPoP proofs signed ahead (prepareErrorReports), the newest last, each used once; and how many are being signed. */
   #reportProofs: { proof: string; at: number }[] = [];
   #reportSigning = 0;
+  /** When it last answered anything, and when a list last ran over with nothing heard since it was asked. */
+  #heardAt = 0;
+  #silentAt = 0;
 
   constructor(config: HostConfig, deps: HostDeps = {}) {
     const origin = hostOrigin(config.url);
@@ -498,24 +507,52 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return { id };
   }
 
-  /** `signal`: gives up on the host, as in `files`. */
+  /**
+   * A list the host keeps, within LIST_ANSWER_MS (while it answers other calls, LIST_LONGEST_MS): a computer that is
+   * asleep never answers. One that ran over fails at once for LIST_REST_MS, so not every page waits for it anew.
+   */
+  async #listing<T>(app: HostedApp | undefined, path: string, signal?: AbortSignal): Promise<T> {
+    const late = () => new DOMException("The host didn't answer in time.", "TimeoutError");
+    const asked = Date.now();
+    if (asked - this.#silentAt < LIST_REST_MS) throw late();
+    const stop = new AbortController();
+    const end = () => stop.abort(signal?.reason);
+    signal?.addEventListener("abort", end);
+    if (signal?.aborted) end();
+    let timer: ReturnType<typeof setTimeout>;
+    const watch = () => {
+      const left = Math.min(Math.max(asked, this.#heardAt) + LIST_ANSWER_MS, asked + LIST_LONGEST_MS) - Date.now();
+      if (left > 0) return void (timer = setTimeout(watch, left));
+      if (this.#heardAt < asked) this.#silentAt = Date.now();
+      stop.abort(late());
+    };
+    watch();
+    try {
+      const res = await this.#send(app, "GET", path, { signal: stop.signal });
+      if (!res.ok) throw await errorOf(res);
+      return (await res.json()) as T;
+    } finally {
+      clearTimeout(timer!);
+      signal?.removeEventListener("abort", end);
+    }
+  }
+
+  askAgain(): void {
+    this.#silentAt = 0;
+  }
+
   async list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]> {
-    const res = await this.#send(app, "GET", "/actors", { signal });
-    if (!res.ok) throw await errorOf(res);
     const out: LiveWorkerEntry[] = [];
-    for (const e of ((await res.json()) as { actors: LiveWorkerEntry[] }).actors) {
+    for (const e of (await this.#listing<{ actors: LiveWorkerEntry[] }>(app, "/actors", signal)).actors) {
       const id = this.#whole(e.id);
       if (id) out.push({ ...e, id });
     }
     return out;
   }
 
-  /** `signal`: gives up on the host (its fetch aborts). */
   async files(signal?: AbortSignal): Promise<HostFile[]> {
-    const res = await this.#send(undefined, "GET", "/files", { signal });
-    if (!res.ok) throw await errorOf(res);
     const out: HostFile[] = [];
-    for (const e of ((await res.json()) as { files: HostFile[] }).files) {
+    for (const e of (await this.#listing<{ files: HostFile[] }>(undefined, "/files", signal)).files) {
       const id = this.#whole(e.id);
       const src = webUrl(e.app?.src, this.#origin);
       const bundle = webUrl(e.app?.bundle, this.#origin);
@@ -686,7 +723,10 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     const headers = this.#headers(app, await dpopProof(this.#key, method, url, this.#token), req?.headers);
     if (hash) headers.set("x-alto-client-hash", hash);
     const body = method === "GET" || method === "HEAD" ? undefined : req?.body;
-    return doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: req?.signal });
+    const res = await doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: req?.signal });
+    this.#heardAt = Date.now();
+    this.#silentAt = 0;
+    return res;
   }
 }
 

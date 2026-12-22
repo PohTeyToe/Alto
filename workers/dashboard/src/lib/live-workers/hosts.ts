@@ -98,9 +98,12 @@ export interface LiveWorkerHost {
    * a new file always, the home file only while there is none.
    */
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
+  /** The user's LiveWorkers of this app there. It and `files` fail when the host doesn't answer in time, or `signal` gives up on it. */
   list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]>;
   /** The user's LiveWorkers there of every app, each with its app (GET /files). */
   files(signal?: AbortSignal): Promise<HostFile[]>;
+  /** A host that just ran out of time isn't asked for its files again for a while: this ends that (Try again). */
+  askAgain(): void;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
   /**
    * The build the app's own calls to this host name (backend.fetch(): x-alto-client-hash). `again`: the host said it
@@ -180,6 +183,9 @@ const json = (body: unknown, status = 200) =>
 async function withLinks(entries: LiveWorkerEntry[], cloud: CloudSide): Promise<LiveWorkerEntry[]> {
   return Promise.all(entries.map(async (e) => ({ ...e, url: e.url ?? (await cloud.link(e.id)) })));
 }
+
+/** Try again: hosts that just ran out of time are asked again by the next listing, not left out for a while. */
+export const askHostsAgain = () => hosts.forEach((h) => h.askAgain());
 
 /** An app's LiveWorkers on the hosts asked, and the hosts that didn't answer ("cloud" among them): what is on those isn't known. */
 export interface LiveWorkerList {

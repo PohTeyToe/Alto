@@ -454,7 +454,8 @@ export async function cloudTree(user: string): Promise<CloudTree> {
   if (pendingCloudTree?.user === user) return copy(await pendingCloudTree.promise);
   let entry: { user: string; promise: Promise<CloudTree> } | undefined;
   const promise = (async () => {
-    const { files, folders, trash } = await cloudJson<{ files: HostFile[]; folders?: CloudFolder[]; trash?: CloudTrashed[] }>("/actors");
+    // It goes with the sign-in, which it may renew: given up on only as signedInFetch does.
+    const { files, folders, trash } = await cloudAnswer<{ files: HostFile[]; folders?: CloudFolder[]; trash?: CloudTrashed[] }>(await signedInFetch("/api/cloud/actors", { cache: "no-store" }));
     const abs = <T extends { app: AppRef }>(f: T): T => ({ ...f, app: { ...f.app, src: new URL(f.app.src, location.origin).href } });
     const out = { files: files.map(abs), folders: folders ?? [], trash: (trash ?? []).map(abs) };
     if (pendingCloudTree === entry) cachedCloudTree = { user, at: Date.now(), ...out };
@@ -499,11 +500,13 @@ export async function ownCloudTree(): Promise<{
 }
 
 /**
- * What to say when an answer needs what is on a host that didn't answer: the cloud, unless `missing` (LiveWorkerList) names
- * others alone.
+ * What to say when an answer needs what is on the hosts that didn't answer (`missing`, LiveWorkerList): it names them, for
+ * Alto's own pages only. An app gets other words (sandbox.ts told).
  */
-export const filesUnread = (missing: readonly string[] = [CLOUD]) =>
-  new CloudError("unreachable", missing.includes(CLOUD) ? "Alto can't reach your files right now. Try again in a moment." : `Alto can't reach ${missing.join(" or ")} right now. Try again when it's on.`);
+export const filesUnread = (missing: readonly string[] = [CLOUD]) => {
+  const names = missing.map((h) => (h === CLOUD ? "the Alto cloud" : h));
+  return new CloudError("unreachable", `Alto can't reach ${names.join(" or ")} right now. Try again ${missing.includes(CLOUD) ? "in a moment" : `when ${names.length > 1 ? "they're" : "it's"} on`}.`);
+};
 
 /** The file a path names (/<handle>/<folders>/<name>), for someone who may open it. Throws CloudError "not-found". */
 export function resolvePath(path: string): Promise<{ app: string; id: string; role: string; hash?: string }> {

@@ -7,13 +7,14 @@
 // host that may have it doesn't answer: "unreachable". Other
 // apps' files reach an app only through the shell's Open and New dialogs (src/lib/picker.ts).
 import type { AppSummary, InstalledApp } from "./apps";
-import { backendApp, listLiveWorkers } from "./backend";
+import { backendApp, liveWorkersByHost } from "./backend";
 import { filesUnread, ownCloudTree } from "./cloud";
 import type { AppFile } from "../../../../packages/sdk/src/index.ts";
 import { fileUrl, folderNames, homeFiles, hostLabel, type HomeFile, type HostFolder, type HostName } from "./files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
 import type { LiveWorkerEntry } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
+import { asTheyCome } from "./so-far";
 import { toBase64Url } from "./swbn/keys";
 
 
@@ -138,21 +139,45 @@ export async function ownFolders(): Promise<{ id: string; path: string }[]> {
 }
 
 /**
- * The app's files the person can reach now: its LiveWorkers on every host, its files on this device, their names and
- * folders. `missing`: the hosts that didn't answer, whose files aren't among them. The cloud is one while it can't say its
- * files' names and folders, nor which are drafts.
+ * An app's files the person can reach. `missing`: the hosts that didn't answer, and `loading`: the ones still being asked;
+ * their files aren't among them.
  */
-export async function loadOwnFiles(app: InstalledApp): Promise<{ own: Own[]; missing: string[] }> {
-  const [listed, liveFiles, hidden, tree] = await Promise.all([
-    listLiveWorkers(backendApp(app)),
-    liveFilesOf(app.id),
-    hiddenLiveWorkers(),
+export interface OwnFiles {
+  own: Own[];
+  missing: string[];
+  loading: string[];
+}
+
+/**
+ * The app's files the person can reach now: its LiveWorkers on every host, its files on this device, their names and
+ * folders. The cloud is missing while it can't say its files' names and folders, nor which are drafts. `got` hears the
+ * files there are when a host takes long, and again as each answers.
+ */
+export async function loadOwnFiles(app: InstalledApp, got?: (soFar: OwnFiles) => void): Promise<OwnFiles> {
+  const lists = liveWorkersByHost(backendApp(app));
+  const answered = new Map<string, LiveWorkerEntry[] | undefined>();
+  let tree: Awaited<ReturnType<typeof ownCloudTree>> | undefined;
+  const parts = [
+    ...lists.map((l) => l.entries.then((entries) => void answered.set(l.host, entries))),
     // Each cloud file's name, folder and address there, and the person's folders.
-    ownCloudTree(),
-  ]);
-  const own = await ownFiles(app.bundleId, appHomeFiles(app, liveFiles, listed.entries, hidden, tree.named), tree.hostFolders, location.origin);
-  const missing = [...new Set([...listed.missing, ...(tree.unread ? [CLOUD] : [])])];
-  return { own: own.filter((o) => !missing.includes(o.file.host)), missing };
+    ownCloudTree().then((t) => void (tree = t)),
+  ];
+  const now = async (): Promise<OwnFiles> => {
+    const loading = lists.map((l) => l.host).filter((h) => !answered.has(h) || (h === CLOUD && !tree));
+    const missing = lists.map((l) => l.host).filter((h) => !loading.includes(h) && (!answered.get(h) || (h === CLOUD && tree!.unread)));
+    const entries = [...answered.values()].flatMap((e) => e ?? []);
+    const [liveFiles, hidden] = await Promise.all([liveFilesOf(app.id), hiddenLiveWorkers()]);
+    const own = await ownFiles(app.bundleId, appHomeFiles(app, liveFiles, entries, hidden, tree?.named ?? new Map()), tree?.hostFolders ?? [], location.origin);
+    return { own: own.filter((o) => !missing.includes(o.file.host) && !loading.includes(o.file.host)), missing, loading };
+  };
+  // Only the newest is heard, and none after the whole.
+  let latest = 0;
+  await asTheyCome(parts, got && (() => {
+    const mine = ++latest;
+    void now().then((soFar) => mine === latest && got(soFar), () => {});
+  }));
+  latest++;
+  return now();
 }
 
 /**
@@ -160,8 +185,9 @@ export async function loadOwnFiles(app: InstalledApp): Promise<{ own: Own[]; mis
  * found while a host didn't answer may be on it: throws filesUnread, which names the host.
  */
 export async function findOwnFile(app: InstalledApp, is: (o: Own) => boolean): Promise<HomeFile | undefined> {
-  const { own, missing } = await loadOwnFiles(app);
-  const file = own.find(is)?.file;
-  if (!file && missing.length) throw filesUnread(missing);
-  return file;
+  // Found, it waits for no other host.
+  return new Promise((resolve, reject) => {
+    const look = ({ own }: OwnFiles) => own.find(is)?.file;
+    loadOwnFiles(app, (soFar) => look(soFar) && resolve(look(soFar))).then((all) => (look(all) || !all.missing.length ? resolve(look(all)) : reject(filesUnread(all.missing))), reject);
+  });
 }

@@ -7,15 +7,16 @@ import { Icon } from "../components/Icon";
 import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
 import { ago } from "alto-ui/ago";
 import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/apps";
-import { loadOwnFiles, ownFolders, startLists, type Own } from "../lib/app-files";
+import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../lib/app-files";
 import { filesChange } from "../lib/files-app";
 import { filesUnread, useAccount } from "../lib/cloud";
-import { DEVICE, hostLabel, liveFileForLiveWorker, newOf, newPlace, openHomeFile, openMakesFile } from "../lib/files";
+import { DEVICE, hostInSentence, hostLabel, liveFileForLiveWorker, newOf, newPlace, openHomeFile, openMakesFile } from "../lib/files";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import { classesOf, pickFiles, saveFile } from "../lib/picker";
+import { askHostsAgain } from "../lib/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import { eraseAppData, launch, markOpenStart, openShare } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
@@ -86,6 +87,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   const [own, setOwn] = useState<Own[] | undefined>(undefined);
   const [listError, setListError] = useState<string | null>(null);
+  /** The hosts still being asked, once the others' files show. */
+  const [waiting, setWaiting] = useState<string[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [where, setWhere] = useState<string | undefined>(undefined);
@@ -129,16 +132,22 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     let run = 0;
     const load = () => {
       const mine = ++run;
-      void Promise.all([loadOwnFiles(app), newPlace(app)]).then(
-        ([{ own: files, missing }, place]) => {
+      // The files on the hosts that answered open while another is asked, and when it doesn't answer; the page says so.
+      const show = ({ own: files, missing, loading }: OwnFiles) => {
+        if (mine !== run) return;
+        // What an earlier list had from a host still being asked stays meanwhile.
+        setOwn((now) => [...files, ...(now ?? []).filter((o) => loading.includes(o.file.host))]);
+        setWaiting(loading);
+        setListError(missing.length ? filesUnread(missing).message : null);
+      };
+      const place = newPlace(app).then((at) => (mine === run && setWhere(at), at));
+      void Promise.all([loadOwnFiles(app, show), place]).then(
+        ([all]) => {
           if (mine !== run) return;
-          setOwn(files);
+          show(all);
           // One that is gone (deleted, or renamed: its address changed) is no longer selected.
-          setPicked((now) => new Set(files.flatMap((o) => (now.has(o.entry.address) ? [o.entry.address] : []))));
+          setPicked((now) => new Set(all.own.flatMap((o) => (now.has(o.entry.address) ? [o.entry.address] : []))));
           void ownFolders().then((list) => mine === run && setFolders(list), () => {});
-          setWhere(place);
-          // The files on the hosts that answered still open; the page says what is missing.
-          setListError(missing.length ? filesUnread(missing).message : null);
         },
         (e) => mine === run && setListError(why(e)),
       );
@@ -176,12 +185,12 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   // Opened with no files yet, on any host, an app whose files start as drafts (drafts.ts) goes straight to a new one.
   // Only for the first list this page gets: deleting the last file here leaves the page as it is.
   useEffect(() => {
-    if (!active || onPick || !app || !own || busy || autoOpened.current) return;
+    if (!active || onPick || !app || !own || waiting.length || busy || autoOpened.current) return;
     autoOpened.current = true;
     // `listError`: a host didn't answer, and may have some.
     if (!own.length && !listError && openMakesFile(app) && (where === CLOUD || where === DEVICE)) run(() => newOf(app));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, onPick, app, own, busy]);
+  }, [active, onPick, app, own, waiting, busy]);
 
   /** This tab becomes the file, where it is: its tab, the side window, the URL. */
   const become = (file: string) => {
@@ -385,10 +394,15 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               <div className="start-error text-ui [&_p]:my-2 [&_p]:mx-0" role="alert">
                 <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`}>{own?.length ? "Some files aren't here: " : "Couldn't list the files: "}
                   {listError}</p>
-                <button type="button" className={ghostButton} onClick={() => setRelist((n) => n + 1)}>
+                <button type="button" className={ghostButton} onClick={() => (askHostsAgain(), setRelist((n) => n + 1))}>
                   Try again
                 </button>
               </div>
+            )}
+            {own && waiting.length > 0 && (
+              <p className="start-waiting mt-6 mx-0 mb-0 text-ui text-muted-foreground" role="status">
+                Loading files on {new Intl.ListFormat("en").format(waiting.map(hostInSentence))}…
+              </p>
             )}
             {!own ? (
               !listError && (

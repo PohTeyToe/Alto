@@ -9,7 +9,8 @@
 import { getApp, listApps, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./live-workers/hosts";
-import { backendApp, fileTitle, listLiveWorkers, newLiveWorker } from "./backend";
+import { asTheyCome } from "./so-far";
+import { backendApp, fileTitle, listLiveWorkers, liveWorkersByHost, newLiveWorker } from "./backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "./live-files";
 import { appManifest } from "./hosted";
 import { CloudError, driveChange, filesUnread, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder } from "./cloud";
@@ -98,11 +99,19 @@ function checkKind(app: InstalledApp, kind: string | undefined) {
   if (kind !== undefined && !classesOf(app).includes(kind)) throw new CloudError("bad-request", `${app.name} has no kind of file named ${kind}.`);
 }
 
-/** This app's LiveWorkers on every host (of `kind` when given), for the picker, and the hosts that didn't answer. */
-export const pickable = async (app: InstalledApp, kind?: string) => {
-  const all = await listLiveWorkers(backendApp(app));
-  return { ...all, entries: kind ? all.entries.filter((f) => f.name === kind) : all.entries };
-};
+/**
+ * This app's LiveWorkers (of `kind` when given) for the picker, by host: undefined for one that didn't answer, and one
+ * still being asked isn't in it. `got` hears those there are when a host takes long, and again as each answers.
+ */
+export async function pickable(app: InstalledApp, kind: string | undefined, got: (byHost: ReadonlyMap<string, LiveWorkerEntry[] | undefined>) => void): Promise<void> {
+  const answered = new Map<string, LiveWorkerEntry[] | undefined>();
+  const say = () => got(new Map(answered));
+  await asTheyCome(
+    liveWorkersByHost(backendApp(app)).map((l) => l.entries.then((all) => void answered.set(l.host, kind ? all?.filter((f) => f.name === kind) : all))),
+    say,
+  );
+  say();
+}
 
 /**
  * Each file's name for the picker, as it arrives: what the file says (its LiveWorker's title()), else its title on
@@ -121,7 +130,7 @@ export async function pickTitles(app: InstalledApp, ids: string[], got: (id: str
 /**
  * Whether a file New makes of `cls` on `host` is the app's home file there:
  * for an app with alto.home, a file of its home class (its first) on a host where it has no home file yet, among the
- * app's files on every host (`files`). So a home app's home file can be on the host the user picks in New, and Home
+ * app's files on that host (`files`). So a home app's home file can be on the host the user picks in New, and Home
  * and Apps find it there once the default host has none.
  */
 function marksHome(app: Pick<InstalledApp, "home">, classes: readonly string[], cls: string, host: string, files: readonly LiveWorkerEntry[]): boolean {
@@ -133,7 +142,7 @@ export async function newOnHost(app: InstalledApp, host: string, kind?: string, 
   const classes = classesOf(app);
   const cls = kind ?? classes[0];
   if (!cls) throw new CloudError("no-class", `${app.name} has no files on hosts.`);
-  const home = app.home ? marksHome(app, classes, cls, host, (await listLiveWorkers(backendApp(app))).entries) : false;
+  const home = app.home ? marksHome(app, classes, cls, host, (await listLiveWorkers(backendApp(app), liveWorkerHosts().filter((h) => h.id === host))).entries) : false;
   // New makes a file: never the home file there is, whatever an older list said (home "if-free").
   return (await newLiveWorker(backendApp(app), cls, { host, ...(home && { home: "if-free" as const }), ...(name ? { title: name } : {}), ...(folder ? { folder } : {}) })).id;
 }

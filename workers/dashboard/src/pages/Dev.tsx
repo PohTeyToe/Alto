@@ -109,7 +109,7 @@ export function Dev() {
   /** The apps here, with what each is a copy of (a store app's DID). */
   const [homeApps, setHomeApps] = useState<AppSummary[]>([]);
   /** App info, open on an app here, with its files. */
-  const [info, setInfo] = useState<{ id: string; files: HomeFile[] } | null>(null);
+  const [info, setInfo] = useState<{ id: string; files: HomeFile[]; missing: string[] } | null>(null);
   /** A question a store app's menu asks before it acts. */
   const store = useStoreAccess();
   /** The repository's apps the store doesn't list yet: for members, as the store is. */
@@ -259,8 +259,8 @@ export function Dev() {
   };
   const storeInfo = (c: CatalogApp) =>
     onCopy(c, "show", async (app) => {
-      const { files } = await loadFileTree();
-      setInfo({ id: app.id, files: files.filter((f) => f.app.id === app.id) });
+      const { files, states } = await loadFileTree();
+      setInfo({ id: app.id, files: files.filter((f) => f.app.id === app.id), missing: [...states.keys()] });
     });
   /**
    * A press on a repository app in the sidebar: the dev server runs it from its source with `alto dev` (and builds it
@@ -305,7 +305,7 @@ export function Dev() {
       return [await appBytes(whole), { did: a.bundleId, name: a.name, version: a.version, build: a.build }];
     });
   const homeInfo = (a: AppSummary) =>
-    void loadFileTree().then(({ files }) => setInfo({ id: a.id, files: files.filter((f) => f.app.id === a.id) }), fail);
+    void loadFileTree().then(({ files, states }) => setInfo({ id: a.id, files: files.filter((f) => f.app.id === a.id), missing: [...states.keys()] }), fail);
   const infoApp = info && homeApps.find((a) => a.id === info.id);
 
   const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "tabs" } | { kind: "app"; id: string } | { kind: "home"; id: string } | { kind: "store"; app: CatalogApp }) =>
@@ -520,6 +520,7 @@ export function Dev() {
               }}
               files={{
                 files: info.files,
+                missing: info.missing,
                 onOpen: (f) => {
                   setInfo(null);
                   void openHomeFile(f).then(go, fail);

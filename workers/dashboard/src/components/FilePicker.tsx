@@ -88,9 +88,13 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   const [mode, setMode] = useState(pick.mode);
   const [choices, setChoices] = useState<InstalledApp[] | null>(null);
   const [app, setApp] = useState<InstalledApp | undefined>(pick.app);
-  const [files, setFiles] = useState<LiveWorkerEntry[] | null>(null);
+  /** This app's files by host: undefined for one that didn't answer, none for one still being asked. */
+  const [byHost, setByHost] = useState<ReadonlyMap<string, LiveWorkerEntry[] | undefined>>(new Map());
+  const files = useMemo(() => [...byHost.values()].flatMap((list) => list ?? []), [byHost]);
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [tree, setTree] = useState<Tree | null>(null);
+  /** The cloud's folders and names couldn't be read. */
+  const [treeUnread, setTreeUnread] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   /** null: the list of hosts. */
   const [place, setPlace] = useState<Place | null>(() => startAt(pick, hosts));
@@ -107,7 +111,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     pickTree().then(
       (t) => live && setTree(t),
       // The other hosts can still be picked from.
-      (e) => live && (setTree({ folders: [], named: new Map(), signedIn: false }), setError(why(e))),
+      () => live && (setTree({ folders: [], named: new Map(), signedIn: false }), setTreeUnread(true)),
     );
     // The Files app's New: the user picks the app too.
     if (!pick.app) void newableApps().then((l) => live && (setChoices(l), setApp((a) => a ?? l[0])));
@@ -119,17 +123,16 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   useEffect(() => {
     if (!app) return;
     let live = true;
-    setFiles(null);
-    void pickable(app, kind).then(
-      ({ entries: list, missing }) => {
-        if (!live) return;
-        if (missing.length && mode === "open") setError(filesUnread(missing).message);
-        setFiles(list);
-        // Names as each file gives them, best effort; the list shows meanwhile.
-        void pickTitles(app, list.map((f) => f.id), (id, title) => live && setTitles((t) => ({ ...t, [id]: title }))).catch(() => {});
-      },
-      () => live && setFiles([]),
-    );
+    setByHost(new Map());
+    const asked = new Set<string>();
+    void pickable(app, kind, (now) => {
+      if (!live) return;
+      setByHost(now);
+      // Names as each file gives them, best effort; the list shows meanwhile.
+      const unnamed = [...now.values()].flatMap((list) => list?.map((f) => f.id) ?? []).filter((id) => !asked.has(id));
+      for (const id of unnamed) asked.add(id);
+      void pickTitles(app, unnamed, (id, title) => live && setTitles((t) => ({ ...t, [id]: title }))).catch(() => {});
+    });
     return () => {
       live = false;
     };
@@ -174,14 +177,19 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
           ...(keepsFolders(place.host) ? folders.filter((f) => f.parent === place.folder).sort((a, b) => byName(a.name, b.name)) : []).map(
             (folder): Row => ({ key: `folder:${folder.id}`, kind: "folder", folder }),
           ),
-          ...(files ?? [])
+          ...files
             .filter((f) => hostOf(f) === place.host && folderOf(f.id) === place.folder && (mode === "open" || !tree?.named.get(f.id)?.draft))
             .sort((a, b) => byName(titleOf(a.id), titleOf(b.id)))
             .map((file): Row => ({ key: `file:${file.id}`, kind: "file", file })),
         ];
   /** The rows the keyboard moves through: in New/Save, this app's files are there to see, not to pick. */
   const nav = rows.filter((r) => r.kind !== "file" || mode === "open");
-  const loading = tree === null || (mode === "open" && place !== null && files === null);
+  /** Whether what is on a host isn't known, as it doesn't answer: the cloud's folders and names too. */
+  const unread = (host: string) => (byHost.has(host) && !byHost.get(host)) || (host === CLOUD && treeUnread);
+  const asking = (host: string) => (host === CLOUD && tree === null) || (mode === "open" && !byHost.has(host));
+  const loading = place !== null && asking(place.host) && !unread(place.host);
+  /** The hosts to say it of under the list, which isn't all there is without them; an empty one says it itself (`empty`). */
+  const missing = hosts.filter((h) => unread(h) && (h === place?.host ? rows.length > 0 : mode === "open"));
   const fixedHost = mode === "save";
 
   const rowEls = () => [...(pane.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
@@ -233,7 +241,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   };
   const open = (ids: string[]) => {
     // Where a picked file is: here when one is, else the first one's place (the person may have browsed on after).
-    const picked = (files ?? []).filter((f) => ids.includes(f.id));
+    const picked = files.filter((f) => ids.includes(f.id));
     const here = picked.find((f) => place && hostOf(f) === place.host && folderOf(f.id) === place.folder);
     const first = picked[0] && hostOf(picked[0]);
     remember(here || !picked[0] || !first ? place : { host: first, folder: folderOf(picked[0].id) });
@@ -359,12 +367,12 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   const tabIndexOf = (r: Row) => (nav[Math.min(active, nav.length - 1)] === r ? 0 : -1);
   const renderRow = (r: Row): ReactNode => {
     if (r.kind === "host") {
-      const n = files?.filter((f) => hostOf(f) === r.host).length;
+      const n = byHost.get(r.host)?.length;
       return (
         <button type="button" className={pickerRow} data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={`Host ${hostLabel(r.host)}`} onClick={() => go({ host: r.host, folder: "" })}>
           {r.host === CLOUD ? <Icon name="cloud" /> : <Icon name="server-stack-01" />}
           <span className={pickerRowName}>{hostLabel(r.host)}</span>
-          {n !== undefined && <span className={pickerRowMeta}>{fileCount(n)}</span>}
+          {unread(r.host) ? <span className={pickerRowMeta}>Out of reach</span> : n !== undefined && <span className={pickerRowMeta}>{fileCount(n)}</span>}
           <Icon name="arrow-right-01" size={14} />
         </button>
       );
@@ -417,7 +425,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
 
   const appName = app?.name ?? "";
   const empty =
-    place === null ? "" : keepsFolders(place.host) ? `No folders or ${appName} files here.` : `No ${appName} files on ${hostInSentence(place.host)} yet.`;
+    place === null ? "" : unread(place.host) ? filesUnread([place.host]).message : !byHost.has(place.host) && app ? "" : keepsFolders(place.host) ? `No folders or ${appName} files here.` : `No ${appName} files on ${hostInSentence(place.host)} yet.`;
   const heading =
     mode === "save"
       ? (pick.save?.heading ?? `Save ${appName} file`)
@@ -578,6 +586,12 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
             )}
           </div>
         </div>
+      )}
+
+      {!error && missing.length > 0 && (
+        <p className="picker-missing -mt-1 mx-0 mb-0 text-ui text-muted-foreground" role="status">
+          {filesUnread(missing).message}
+        </p>
       )}
 
       {error && (

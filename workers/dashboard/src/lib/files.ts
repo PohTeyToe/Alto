@@ -15,6 +15,7 @@ import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, newLiveWorker, 
 import { cloudTreeDrops, CloudError, filesUnread, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder, type CloudTrashed } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installFrom, servedFrom } from "./hosted";
+import { SO_FAR_MS } from "./so-far";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts } from "./picker";
 import { noteDraft, startsAsDraft } from "./drafts";
@@ -177,9 +178,6 @@ export function folderNames(folders: readonly HostFolder[], id: string | undefin
   return names;
 }
 
-/** How long a host may take to say which files it has before a listing goes on without it. Its own answer may take longer once begun. */
-const HOST_ANSWER_MS = 10_000;
-
 /** One host's part of a listing, or the cloud's. `unread`: it couldn't be asked, so an empty list says nothing. */
 interface Listed {
   files: HostFile[];
@@ -206,24 +204,32 @@ const eachApp = <T>(apps: AppSummary[], none: T, list: (app: ReturnType<typeof b
   );
 
 async function listCloud(apps: AppSummary[]): Promise<CloudListed> {
-  const [tree, actors, trash] = await Promise.all([ownCloudTree(), eachApp(apps, { entries: [], missing: [] }, (b) => listLiveWorkers(b, [])), eachApp(apps, [], listTrash)]);
+  const [tree, actors, trash] = await Promise.all([ownCloudTree(), eachApp(apps, { entries: [], missing: [] }, (b) => listLiveWorkers(b, [])), eachApp(apps, [] as TrashEntry[] | undefined, listTrash)]);
   const installed = new Set(apps.map((a) => a.bundleId));
   const trashElsewhere = tree.trash.filter((t) => !installed.has(t.app.did));
-  const unread = tree.unread || actors.some(([, l]) => l.missing.length > 0);
-  inTrash = new Set([...trash.flatMap(([, t]) => t.map((e) => e.id)), ...trashElsewhere.map((t) => t.id)]);
-  return { files: tree.files, actors: actors.map(([id, l]) => [id, l.entries] as const), trash, trashElsewhere, folders: tree.hostFolders, unread, host: CLOUD };
+  const unread = tree.unread || actors.some(([, l]) => l.missing.length > 0) || trash.some(([, t]) => !t);
+  const binned = trash.map(([id, t]) => [id, t ?? []] as const);
+  // What was in Trash stays known while part of it can't be read.
+  inTrash = new Set([...(unread ? inTrash : []), ...binned.flatMap(([, t]) => t.map((e) => e.id)), ...trashElsewhere.map((t) => t.id)]);
+  return { files: tree.files, actors: actors.map(([id, l]) => [id, l.entries] as const), trash: binned, trashElsewhere, folders: tree.hostFolders, unread, host: CLOUD };
 }
 
-/** A host that doesn't answer lists nothing; one that predates GET /files still lists each app's. */
+/** A host that doesn't answer lists nothing, and one that doesn't for one app isn't all read; one that predates GET /files still lists each app's. */
 async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promise<Listed> {
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), HOST_ANSWER_MS);
-  const actors = eachApp(apps, [], (b) => host.list(b, stop.signal).catch(() => []));
+  let unread = false;
+  const actors = eachApp(apps, [] as LiveWorkerEntry[], (b) =>
+    host.list(b, stop.signal).catch((e: unknown) => {
+      // A refusal is an answer (its status); no answer isn't.
+      unread ||= typeof (e as { status?: unknown }).status !== "number";
+      return [];
+    }),
+  );
+  const read = async (files: HostFile[]): Promise<Listed> => ({ files, actors: await actors, unread, host: host.id });
   try {
-    const files = await host.files(stop.signal).finally(() => clearTimeout(timer));
-    return { files, actors: await actors, host: host.id };
+    return await read(await host.files(stop.signal));
   } catch (e) {
-    if ((e as { status?: unknown }).status === 404) return { files: [], actors: await actors, host: host.id };
+    if ((e as { status?: unknown }).status === 404) return read([]);
     // What is still being asked of it ends too.
     stop.abort();
     return { files: [], actors: await actors, unread: true, host: host.id };
@@ -244,7 +250,6 @@ function together(apps: AppSummary[], cloud: CloudListed | undefined, hosts: Lis
     named: new Map<string, HostName>(files.filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, draft: f.draft }])),
     // Other hosts keep no folders yet.
     folders: cloud?.folders ?? [],
-    missing: all.filter((x) => x.unread).map((x) => x.host),
   };
 }
 
@@ -252,19 +257,18 @@ function together(apps: AppSummary[], cloud: CloudListed | undefined, hosts: Lis
  * Every installed app's LiveWorkers and its cloud Trash, by app id (apps from a
  * URL have none), `trashElsewhere`: the cloud Trash's files of apps not on this device, `others`: every host's files
  * of apps not on this device, and `named` and `folders`: each file's name and folder on its host, and the hosts'
- * folders. `hosts`: the ones to ask besides the cloud.
+ * folders: `listed`. `missing`: the hosts that didn't answer, whose files, folders and Trash aren't in it. `hosts`: the ones to ask besides the cloud.
  */
-export async function listAllLiveWorkers(hosts = liveWorkerHosts()): Promise<ReturnType<typeof together>> {
+export async function listAllLiveWorkers(hosts = liveWorkerHosts()): Promise<{ listed: ReturnType<typeof together>; missing: FileHost[] }> {
   const apps = await listApps();
   const [cloud, ...others] = await Promise.all([listCloud(apps), ...hosts.map((h) => listHost(h, apps))]);
-  return together(apps, cloud, others);
+  return { listed: together(apps, cloud, others), missing: [cloud, ...others].filter((x) => x.unread).map((x) => x.host) };
 }
 
 /** A host whose files aren't all in a listing: still being asked, or it couldn't be. */
 export type ListingState = "loading" | "unreachable";
 
-/** How long filesSoFar waits for the hosts that haven't answered, and how long a round's answers are kept once all are in. */
-const SO_FAR_MS = 700;
+/** How long a round's answers are kept once all are in. */
 const KEPT_MS = 2_000;
 
 /** One host's part of a round, as it comes. */
@@ -641,7 +645,7 @@ export function fileIndex(
   };
 }
 
-interface FileTree {
+export interface FileTree {
   files: HomeFile[];
   folders: HostFolder[];
   trash: TrashFile[];
@@ -649,10 +653,10 @@ interface FileTree {
   states: ReadonlyMap<FileHost, ListingState>;
 }
 
-async function treeOf(all: ReturnType<typeof together>): Promise<FileTree> {
+async function treeOf(all: ReturnType<typeof together>, states: FileTree["states"]): Promise<FileTree> {
   const [apps, liveFiles, hidden] = await Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers()]);
   const trash = trashFiles(apps, all.trash, all.trashElsewhere);
-  return { files: homeFiles(apps, liveFiles, all.actors, new Set([...hidden, ...trash.map((t) => t.key)]), all.others, all.named), folders: all.folders, trash, states: new Map(all.missing.map((h) => [h, "unreachable"])) };
+  return { files: homeFiles(apps, liveFiles, all.actors, new Set([...hidden, ...trash.map((t) => t.key)]), all.others, all.named), folders: all.folders, trash, states };
 }
 
 /**
@@ -660,7 +664,8 @@ async function treeOf(all: ReturnType<typeof together>): Promise<FileTree> {
  * removed from Files; with the hosts' folders and Trash. `hosts`: the ones to ask besides the cloud.
  */
 export async function loadFileTree(hosts?: LiveWorkerHost[]): Promise<FileTree> {
-  return treeOf(await listAllLiveWorkers(hosts));
+  const { listed, missing } = await listAllLiveWorkers(hosts);
+  return treeOf(listed, new Map(missing.map((h) => [h, "unreachable"])));
 }
 
 /** loadFileTree as far as it is known within a moment: `states` has each host whose files aren't all in it. Ask again for those. */
@@ -671,8 +676,15 @@ export async function filesSoFar(): Promise<FileTree> {
   if (asked.ended === undefined) await Promise.race([Promise.allSettled(parts.map((p) => p.answer)), new Promise((done) => setTimeout(done, SO_FAR_MS))]);
   const states = new Map<FileHost, ListingState>();
   for (const { host, value, over } of parts) if (!value || value.unread) states.set(host, over ? "unreachable" : "loading");
-  const tree = await treeOf(together(apps, cloud.value, hosts.flatMap((h) => h.value ?? [])));
-  return { ...tree, states };
+  return treeOf(together(apps, cloud.value, hosts.flatMap((h) => h.value ?? [])), states);
+}
+
+/** The tree as its hosts answer: `got` hears it at once and again until each host has answered or been given up on, or until it says false. */
+export async function followFiles(got: (tree: FileTree) => boolean): Promise<void> {
+  for (;;) {
+    const tree = await filesSoFar();
+    if (!got(tree) || ![...tree.states.values()].includes("loading")) return;
+  }
 }
 
 /** The cloud's Trash, from the same read of the cloud filesSoFar makes. */

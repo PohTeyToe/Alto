@@ -190,6 +190,8 @@ export function Dashboard() {
   const [trashElsewhere, setTrashElsewhere] = useState<CloudTrashed[]>([]);
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
+  /** The hosts that didn't answer the last listing. */
+  const [missing, setMissing] = useState<string[]>([]);
   /** The files and folders on Home (lib/apps.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
   const [pins, setPins] = useState<HomePin[]>([]);
   const [folders, setFolders] = useState<HostFolder[]>([]);
@@ -325,8 +327,9 @@ export function Dashboard() {
     let run = 0;
     const refresh = () => {
       const mine = ++run;
-      void listAllLiveWorkers().then((m) => {
+      void listAllLiveWorkers().then(({ listed: m, missing }) => {
         if (mine !== run) return;
+        setMissing(missing);
         setLiveWorkers(m.actors);
         setTrash(m.trash);
         setTrashElsewhere(m.trashElsewhere);
@@ -1040,6 +1043,7 @@ export function Dashboard() {
             }
             files={{
               files: files.filter((f) => f.app.id === infoApp.id),
+              missing,
               onOpen: (f) => {
                 setSheet(null);
                 void openHomeFile(f).then(go, fail);

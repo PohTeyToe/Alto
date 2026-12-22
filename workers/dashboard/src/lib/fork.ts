@@ -76,8 +76,8 @@ interface OwnedFile {
 
 /** The files of `app` the person owns that can be forked, by id with their names. */
 export async function ownedFiles(app: InstalledApp): Promise<OwnedFile[]> {
-  // Only the cloud's can be forked, whatever another host doesn't answer.
-  const { entries: files, missing } = await listLiveWorkers(backendApp(app));
+  // Only the cloud's can be forked: no other host is asked.
+  const { entries: files, missing } = await listLiveWorkers(backendApp(app), []);
   if (missing.includes(CLOUD)) throw filesUnread();
   return files.filter((f) => f.role === "owner" && forkableFile(f.id)).map((f) => ({ id: f.id, title: f.title ?? f.name, ...(f.home ? { home: true as const } : {}) }));
 }

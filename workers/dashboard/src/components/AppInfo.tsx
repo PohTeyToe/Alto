@@ -19,6 +19,7 @@ import { bundleless, downloadApp, setPinned, sourceLabel, type AppSummary } from
 import { publisherLabel } from "../lib/publisher";
 import { pinnableKey, pinOf } from "../lib/app-source";
 import { parseDid } from "../lib/swbn/identity";
+import { filesUnread } from "../lib/cloud";
 import { fileLocation, type HomeFile } from "../lib/files";
 import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
@@ -87,6 +88,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** The app's files on this device and every host, newest first: what Home's file list was, per app. */
 interface AppFilesProps {
   files: HomeFile[];
+  /** The hosts that didn't answer: the files on them aren't among `files`. */
+  missing: string[];
   onOpen: (f: HomeFile) => void;
   onNew: () => void;
 }
@@ -227,7 +230,7 @@ type Undo = keyof typeof UNDOES;
  * The files there are, each to open; at a card's corner, what its owner can take back. Only for an app the person
  * keeps files in (`keeps`): of any other, just what there is something to take back on, if anything.
  */
-function Held({ app, files: all, onOpen, keeps }: { app: AppSummary; keeps: boolean } & AppFilesProps) {
+function Held({ app, files: all, missing, onOpen, keeps }: { app: AppSummary; keeps: boolean } & AppFilesProps) {
   /** What was taken back here, a file's key and which: gone from its card at once. */
   const [undone, setUndone] = useState<string[]>([]);
   const [problem, setProblem] = useState<string>();
@@ -256,8 +259,9 @@ function Held({ app, files: all, onOpen, keeps }: { app: AppSummary; keeps: bool
           {problem}
         </p>
       )}
+      {keeps && missing.length > 0 && <p className={aboutRow}>{files.length ? "Some files aren't here: " : ""}{filesUnread(missing).message}</p>}
       {files.length === 0 ? (
-        keeps && <p className={aboutRow}>No files yet. New file starts one.</p>
+        keeps && !missing.length && <p className={aboutRow}>No files yet. New file starts one.</p>
       ) : (
         <ul className={newAppCards} aria-label={`${app.name} files`}>
           {files.map((f) => {
