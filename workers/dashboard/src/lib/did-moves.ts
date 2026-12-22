@@ -65,7 +65,7 @@ export interface DidMove {
 const MOVES_URL = "/api/cloud/did-moves";
 
 /** The committed moves, by old DID. */
-async function committedMoves(): Promise<Map<string, DidMove>> {
+export async function committedMoves(): Promise<Map<string, DidMove>> {
   const res = await fetch(MOVES_URL, { credentials: "omit" });
   if (!res.ok) throw new Error(`The host answered ${res.status}.`);
   const { moves } = (await res.json()) as { moves?: DidMove[] };
@@ -95,20 +95,21 @@ export async function moveStatus(did: string): Promise<DidMove | undefined> {
  * back: holdsBack), whose DID is then the answer. So a link to, or a build of, any DID an app has had opens the copy
  * here, never a second one, which would also keep that copy from ever following its move. The public list is read only
  * when no app here has `did`. A copy being removed is no answer: its removal ends first, and the look starts over.
+ * `moves`: the list, from a caller that read it already.
  */
-export async function movedApp(did: string): Promise<{ did: string; app?: AppSummary }> {
-  const found = await lookFor(did);
+export async function movedApp(did: string, moves?: ReadonlyMap<string, DidMove>): Promise<{ did: string; app?: AppSummary }> {
+  const found = await lookFor(did, moves);
   const removing = found.app && removalOf(found.app.id);
   if (!removing) return found;
   await removing;
-  return lookFor(did);
+  return lookFor(did, moves);
 }
 
-async function lookFor(did: string): Promise<{ did: string; app?: AppSummary }> {
+async function lookFor(did: string, listed?: ReadonlyMap<string, DidMove>): Promise<{ did: string; app?: AppSummary }> {
   const apps = await listApps().catch(() => [] as AppSummary[]);
   const here = apps.find((a) => a.bundleId === did) ?? apps.find((a) => movedFromOf(a).includes(did));
   if (here) return { did: here.bundleId, app: here };
-  const moves = await committedMoves().catch(() => undefined);
+  const moves = listed ?? (await committedMoves().catch(() => undefined));
   const newest = (of: string) => {
     let at = of;
     for (let i = 0; i < 16 && moves?.has(at); i++) at = moves.get(at)!.to;
@@ -123,10 +124,9 @@ async function lookFor(did: string): Promise<{ did: string; app?: AppSummary }> 
  * Why this app doesn't follow a committed move now, or undefined when it does. `elsewhere`: the apps with files on
  * another host (appsOnSavedHosts), or undefined when one of those hosts didn't answer.
  */
-export function holdsBack(app: InstalledApp, running: readonly string[], elsewhere: ReadonlyMap<string, string> | undefined): string | undefined {
+export function holdsBack(app: InstalledApp, elsewhere: ReadonlyMap<string, string> | undefined): string | undefined {
   if (app.remote) return "an app from a URL has no DID";
   if (pinOf(app.source)) return "it's pinned to its key";
-  if (running.includes(app.id)) return "it's open";
   // Switched already (step 4), with what this device keeps by DID still to move: no host holds the new DID's files.
   if (app.moving?.to === app.bundleId) return undefined;
   if (!elsewhere) return "a host it may have files on didn't answer";
@@ -172,7 +172,7 @@ export async function followMoves(): Promise<boolean> {
     // To a did:key: an app made here, moving to its new key (device-moves.ts).
     if (move && !canMoveTo(move.to)) continue;
     const app = move && (await getApp(summary.id));
-    if (!move || !app || holdsBack(app, [], elsewhere)) continue;
+    if (!move || !app || holdsBack(app, elsewhere)) continue;
     // The new DID installed here already, as an app of its own: its copy has run, and isn't this one's to overwrite.
     if (summary.bundleId !== move.to && apps.some((a) => a.bundleId === move.to)) continue;
     // In use in some window: later, before anything is fetched, or an open of it waits on the lock.
@@ -197,6 +197,23 @@ export async function followMoves(): Promise<boolean> {
 const GOING_MS = 500;
 const GOING_TRIES = 12;
 const isBusy = (error: unknown) => (error as { code?: unknown } | null)?.code === "carry-busy";
+
+/**
+ * The carry of the app `id`'s data (`ask`, to the new copy's boot page at `url`), with every frame of the app let go of
+ * for it (let-go.ts). The caller holds the app's moveLock. Throws "carry-busy" when one is in use: later, then.
+ */
+export async function carryOver(id: string, url: string, ask: { type: "alto:carry" } & Record<string, unknown>): Promise<void> {
+  if (!(await letGo(id))) throw Object.assign(new Error("The app is in use: it moves once it isn't."), { code: "carry-busy" });
+  for (let tries = 1; ; tries++) {
+    try {
+      return void (await hiddenBootFrame(url, (post) => post(ask), ["alto:carried"], { timeoutMs: 180_000 }).done);
+    } catch (error) {
+      // A page let go of a moment ago still counts as open until the browser has ended it.
+      if (!isBusy(error) || tries >= GOING_TRIES) throw error;
+      await new Promise((resolve) => setTimeout(resolve, GOING_MS));
+    }
+  }
+}
 
 /** Follows the app `id` from `from` to `to` (steps 1-4 at the top). Records a failure on the app; true when it only was in use after all. */
 async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" | "to" | "proof" | "op">): Promise<boolean> {
@@ -231,28 +248,10 @@ async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" 
     const { url, key } = await bootTarget(next);
     const copy = bundle.slice(0);
     await hiddenBootFrame(url, (post) => post({ type: "alto:stage", bundle: copy, apply: true, trust: {}, ...(key ? { key } : {}) }, [copy]), ["alto:staged"], { timeoutMs: 90_000 }).done;
-    // 3. The data, from the old copy to the new one: copied, then checked there. No page of the old copy may be open:
-    // its frames go only now, with the new copy in place, so they are away for the carry alone.
-    if (!(await freeEverywhere(id))) throw Object.assign(new Error("The app is in use: it moves once it isn't."), { code: "carry-busy" });
-    letGo(id);
+    // 3. The data, from the old copy to the new one: copied, then checked there. The new copy is in place, so the app's
+    // frames are away for the carry alone.
     const fromKey = old.key;
-    const carry = () =>
-      hiddenBootFrame(
-        url,
-        (post) => post({ type: "alto:carry", to, from, ...(key ? { key } : {}), ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}), ...(op ? { op } : {}) }),
-        ["alto:carried"],
-        { timeoutMs: 180_000 },
-      ).done;
-    for (let tries = 1; ; tries++) {
-      try {
-        await carry();
-        break;
-      } catch (error) {
-        // A page let go of a moment ago still counts as open until the browser has ended it.
-        if (!isBusy(error) || tries >= GOING_TRIES) throw error;
-        await new Promise((resolve) => setTimeout(resolve, GOING_MS));
-      }
-    }
+    await carryOver(id, url, { type: "alto:carry", to, from, ...(key ? { key } : {}), ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}), ...(op ? { op } : {}) });
     // 4. The switch: the record, then what this device keeps by DID.
     await replaceBundle(id, bundle, app.source?.kind === "did" ? { kind: "did", value: to } : app.source, { staged: verified });
     await finish(id, from, to);

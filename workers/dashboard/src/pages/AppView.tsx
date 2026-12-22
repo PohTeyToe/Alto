@@ -588,7 +588,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     if (!runsApp) return;
     return holds({
       appId: runsApp,
-      running: () => !!frame.current,
+      running: () => !!frame.current?.isConnected,
       use: {
         frames: () => [...(slot.current?.querySelectorAll<HTMLIFrameElement>(":scope > iframe, .app-embeds > .loaded > iframe") ?? [])],
         working: () => isHeld(id),
@@ -596,6 +596,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       },
       pause: () => {
         restartAt.current = at.current;
+        // Now, not as React gets to it: what someone does in the meantime would go with it.
+        frame.current?.remove();
         setLoaded(false);
         setPaused(true);
       },

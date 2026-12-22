@@ -23,10 +23,10 @@ import { utcDay } from "./ai-spend";
 import { loadAccount } from "./cloud";
 import { APPS, KEYS, META, done, req, transaction } from "./db";
 import { listDevApps, moveReleaseKey } from "./dev-store";
-import { appsElsewhere, finish, moveLock } from "./did-moves";
+import { appsElsewhere, carryOver, finish, moveLock } from "./did-moves";
 import { fileShellCount, fileShellError } from "./error-filing";
+import { freeEverywhere } from "./let-go";
 import { liveFilesOf } from "./live-files";
-import { runningApps } from "./logs";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { removalOf } from "./remove-app";
 import { hiddenBootFrame } from "./sandbox-frame";
@@ -47,7 +47,7 @@ const RETRY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Why an app on an old key stays on it now: its key isn't here ("no-key"), something outside this device is kept under
- * its DID ("cloud"), nobody could say whether ("unknown"), or it's open, or has another build waiting ("busy").
+ * its DID ("cloud"), nobody could say whether ("unknown"), or it has another build waiting ("busy").
  */
 export type Hold = "no-key" | "cloud" | "unknown" | "busy";
 
@@ -64,7 +64,7 @@ export async function holdsBack(app: InstalledApp): Promise<Hold | undefined> {
   if (!(await hasKey(app.bundleId))) return "no-key";
   const kept = await keptElsewhere(app);
   if (kept) return kept;
-  return runningApps().includes(app.id) || app.pendingBundle || app.bundleUrl ? "busy" : undefined;
+  return app.pendingBundle || app.bundleUrl ? "busy" : undefined;
 }
 
 /** The holds of what is kept outside this device. */
@@ -129,6 +129,8 @@ export async function moveDeviceApps(): Promise<void> {
         continue;
       }
       holds.delete(id);
+      // In use in some window: at a later scan, before an open of it waits on the lock.
+      if (!(await freeEverywhere(id))) continue;
     }
     await navigator.locks
       .request(moveLock(id), { ifAvailable: true }, async (lock) => {
@@ -136,7 +138,7 @@ export async function moveDeviceApps(): Promise<void> {
         if (!app || removalOf(id)) return;
         // Switched, and stopped before what this device keeps by DID followed.
         if (app.moving?.to === app.bundleId) return settle(id, app.moving.from, app.bundleId);
-        if (switched || app.bundleId !== bundleId || app.pendingBundle || app.bundleUrl || runningApps().includes(id) || (await filesElsewhere(id))) return;
+        if (switched || app.bundleId !== bundleId || app.pendingBundle || app.bundleUrl || (await filesElsewhere(id))) return;
         await move(app);
       })
       .catch(() => fileShellError("key-move", "An app's move to its new key couldn't finish; the next scan goes on with it"));
@@ -188,8 +190,7 @@ async function move(stored: InstalledApp): Promise<void> {
     made = { url: `${next.origin}${ERASE_PATH}`, ...key, to };
     const copy = bundle.slice(0);
     const staged = await hiddenBootFrame(next.url, (post) => post({ type: "alto:stage", bundle: copy, apply: true, trust: {}, ...key }, [copy]), ["alto:staged"], { timeoutMs: 90_000 }).done;
-    const fromKey = old.key ? { fromKey: old.key } : {};
-    await hiddenBootFrame(next.url, (post) => post({ type: "alto:carry", to, from, op, ...key, ...fromKey }), ["alto:carried"], { timeoutMs: 180_000 }).done;
+    await carryOver(id, next.url, { type: "alto:carry", to, from, op, ...key, ...(old.key ? { fromKey: old.key } : {}) });
     // It opens as itself, from what its origin stores: the frame goes as it says so, before the app's page would load.
     const opened = await hiddenBootFrame(
       next.url,

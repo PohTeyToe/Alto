@@ -75,7 +75,10 @@ async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" 
   // window blurs) or hears a refusal, and work done only for an installed app (up to 32 MB, which it picks) would time
   // as one.
   const hash = await sha256Hex(bytes);
-  const installed = (await (await import("./did-moves")).movedApp(did)).app;
+  // The committed moves are read first, whether the app is here or not: read only for one that isn't, they would tell.
+  const { committedMoves, movedApp } = await import("./did-moves");
+  const moves = await committedMoves().catch(() => new Map());
+  const installed = (await movedApp(did, moves)).app;
   if (!installed) return { name, did };
   const kind = installed.bundleId !== did ? "moving" : installed.hash === hash ? "open" : compareReleases(manifest, installed) > 0 ? "update" : "current";
   return { name, did, installed: { name: installed.name, from: releaseLabel(installed), to: releaseLabel(manifest), kind } };
