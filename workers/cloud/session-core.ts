@@ -415,14 +415,15 @@ export class SessionCore {
     return this.#open(user, { kind: "connection", connection: c.id, url: c.url, alias, app: new URL(c.url).hostname, lw: "", name: c.label, role: "owner", aud: c.url, at: Date.now(), tools: [], events: [] });
   }
 
-  async #open(user: string, draft: OpenFile, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
+  /** `may`: why an agent's open may no longer go on ("" when it may), asked again right before the file is kept. */
+  async #open(user: string, draft: OpenFile, handle?: string, may?: () => string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     const m = this.#live();
     if (!m || m.owner !== user) return { error: "no-session", message: "No such session.", status: 404 };
     const files = this.#files();
     const refusal = aliasRefusal(draft.alias, new Set(files.map((f) => f.alias)));
     if (refusal) return { error: "bad-alias", message: refusal, status: 400 };
-    if (files.length >= MAX_FILES) return { error: "too-many", message: `A session has at most ${MAX_FILES} files and connections open.`, status: 409 };
-    const input = draft;
+    const tooMany = { error: "too-many", message: `A session has at most ${MAX_FILES} files and connections open.`, status: 409 };
+    if (files.length >= MAX_FILES) return tooMany;
     let tools: UpTool[];
     let events: UpEvent[];
     try {
@@ -435,8 +436,23 @@ export class SessionCore {
       if (!this.#file(draft.alias)) this.#kv.delete(`mcpsid:${draft.alias}`);
       return { error: "no-mcp", message: noTools(draft, e), status: 409 };
     }
-    // Opened meanwhile by another call: the first one stands.
-    if (this.#file(input.alias) || !this.#live()) return { error: "open-already", message: `"${input.alias}" is open in this session already.`, status: 409 };
+    // What held before the calls above is asked again: from here to the write nothing waits.
+    const now = this.#files();
+    const no = !this.#live()
+      ? { error: "no-session", message: "This session ended.", status: 404 }
+      : now.some((f) => f.alias === draft.alias)
+        ? { error: "open-already", message: `"${draft.alias}" is open in this session already.`, status: 409 }
+        : now.some((f) => (draft.kind ? f.connection === draft.connection : !f.kind && f.app === draft.app && f.lw === draft.lw))
+          ? { error: "open-already", message: `${draft.name} is open in this session already.`, status: 409 }
+          : now.length >= MAX_FILES
+            ? tooMany
+            : may?.()
+              ? { error: "forbidden", message: may(), status: 403 }
+              : undefined;
+    if (no) {
+      if (!this.#file(draft.alias)) this.#kv.delete(`mcpsid:${draft.alias}`);
+      return no;
+    }
     const file: OpenFile = { ...draft, tools, events: events.map((e) => ({ name: e.name, ...(e.description ? { description: e.description } : {}), ...(e.payloadSchema ? { payloadSchema: e.payloadSchema } : {}) })) };
     this.#kv.put(`file:${file.alias}`, file);
     // Who opened it: an agent by its name, or the person (by their handle, when the caller knows it).
@@ -1181,13 +1197,19 @@ export class SessionCore {
     if (name === "files.open" && this.#place.files) {
       if (typeof args.file !== "string" || !args.file) return textResult("Send { file }: its address, as files.list gives it.", true);
       const m = this.#live()!;
-      if (m.agentsOpen !== true) return textResult("The person turned off agents opening files in this session.", true);
+      const may = () =>
+        this.#live()?.agentsOpen !== true
+          ? "The person turned off agents opening files in this session."
+          : this.#agents().check(g.id, g.user, g.client, m.url)
+            ? ""
+            : "This agent was disconnected from the session.";
+      if (may()) return textResult(may(), true);
       // Viewer unless the agent asks for more; the place caps it at the person's own role.
       const role = args.role === "editor" || args.role === "owner" ? args.role : "viewer";
       const input = await this.#place.files.toOpen(args.file, role, m.owner, m.origin);
       if (!input) return textResult("Nothing there, or it isn't the person's to open.", true);
       if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return textResult("This file is open in this session already.", true);
-      const r = await this.#open(m.owner, { ...input, alias: this.#freeAlias(input.alias), by: g.name, at: Date.now(), tools: [], events: [] });
+      const r = await this.#open(m.owner, { ...input, alias: this.#freeAlias(input.alias), by: g.name, at: Date.now(), tools: [], events: [] }, undefined, may);
       if ("error" in r) return textResult(r.message, true);
       return textResult({ alias: r.file.alias, name: r.file.name, role: r.file.role, tools: visible(r.file).map((t) => `${r.file.alias}.${t.name}`) });
     }
