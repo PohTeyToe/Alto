@@ -43,7 +43,7 @@
 // Each step is logged ({src: "alto", event: "handoff", step, h}, h a hash of the hand-off's name, never the name), so
 // a hand-off that stops shows where.
 import { requestOrigin, sanitizeReturnPath } from "aui-auth";
-import { cookieOf } from "../cloud/oauth-signin";
+import { cookieOf } from "../cloud/cookies";
 import { EXPLORE, page } from "./members-only";
 
 export const HANDOFF = "/api/auth/handoff";

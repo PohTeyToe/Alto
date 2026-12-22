@@ -144,6 +144,7 @@ export {
 export { BROKER_COOKIE, REFRESH_COOKIE, dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps, type DbatSession } from "../../workers/dashboard/dbat";
 export { appPreflight, directAppOrigin, onSandbox, withAppCors } from "../../workers/dashboard/app-direct";
 export { shellOnlyCall } from "../../workers/dashboard/src/lib/shell-calls";
+export { cookieOf } from "../../workers/cloud/cookies";
 // Host-owned sign-in (workers/cloud/oauth-signin.ts; kit 23): the provider sends the code to https://<host>/dbcr/<DID>/callback,
 // and the host hands it to the file's runtime (env.alto.oauth, the runtime's __altoOAuth), as the cloud does.
 export {
@@ -152,7 +153,6 @@ export {
   backToShell,
   callbackPage,
   clientInput,
-  cookieOf,
   dbcrRoute,
   errorCode as oauthErrorCode,
   fileRef as oauthFileRef,

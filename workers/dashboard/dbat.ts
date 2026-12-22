@@ -18,6 +18,7 @@
 // Errors a requester sees: wrong_origin (its origin isn't what it says), interaction_required (a tap on the broker's
 // own button, then dbat:ready, then ask again), login_required (sign in at dbat_signin_endpoint), consent_required
 // (the same page asks), temporarily_unavailable.
+import { cookieOf } from "../cloud/cookies";
 import { fetchCimd } from "./src/lib/cimd";
 import { CLICK_ARMING_SCRIPT } from "./src/lib/click-arming";
 import { isChain, parseDid, provesOrigin } from "./src/lib/swbn/identity";
@@ -74,14 +75,6 @@ export const isDbatPath = (p: string) =>
 
 // ---- Cookies
 
-function cookieOf(request: Request, name: string): string | undefined {
-  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
-    const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i).replace(/^[ \t]+|[ \t]+$/g, "") === name) return part.slice(i + 1).trim();
-  }
-  return undefined;
-}
-
 const brokerCookie = (v: string, maxAge = BROKER_COOKIE_S) => `${BROKER_COOKIE}=${v}; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=${maxAge}`;
 const refreshCookie = (v: string, maxAge = REFRESH_COOKIE_S) => `${REFRESH_COOKIE}=${v}; Path=/; Secure; HttpOnly; SameSite=None; Partitioned; Max-Age=${maxAge}`;
 
@@ -97,7 +90,7 @@ export async function syncBrokerCookie(request: Request, session: DbatSession | 
   const site = request.headers.get("sec-fetch-site");
   const pageLoad = request.method === "GET" && request.headers.get("sec-fetch-dest") === "document" && request.headers.get("sec-fetch-mode") === "navigate";
   if (site !== null && site !== "same-origin" && site !== "none" && !pageLoad) return [];
-  const value = cookieOf(request, BROKER_COOKIE);
+  const value = cookieOf(request.headers.get("cookie"), BROKER_COOKIE);
   const held = parseBrokerCookie(value);
   if (!session) {
     if (!value) return [];
@@ -115,7 +108,7 @@ export async function syncBrokerCookie(request: Request, session: DbatSession | 
 
 /** Sign-out (aui-auth's /api/auth/logout answered): the broker cookie's sign-in ends, its refresh cookies with it. */
 export async function endBrokerCookie(request: Request, cloud: DbatCloud): Promise<string[]> {
-  const value = cookieOf(request, BROKER_COOKIE);
+  const value = cookieOf(request.headers.get("cookie"), BROKER_COOKIE);
   if (!value) return [];
   await cloud.dbatClose(value).catch(() => {});
   return [brokerCookie("", 0)];
@@ -191,7 +184,7 @@ async function mint(request: Request, deps: DbatDeps, via: "refresh" | "broker")
   const body = await request.json().catch(() => null);
   const who = await requesterOf(body, host, deps);
   if (typeof who === "string") return json({ error: who }, STATUS[who]);
-  const cookie = cookieOf(request, via === "refresh" ? REFRESH_COOKIE : BROKER_COOKIE);
+  const cookie = cookieOf(request.headers.get("cookie"), via === "refresh" ? REFRESH_COOKIE : BROKER_COOKIE);
   const parsed = via === "refresh" ? parseRefreshCookie(cookie) : parseBrokerCookie(cookie);
   const set: string[] = [];
   // In this host's own shell (the only page whose broker requests carry the SameSite=Lax sign-in), each token checks
@@ -428,7 +421,7 @@ async function signin(request: Request, deps: DbatDeps): Promise<Response> {
     // Allow, from the page below only: same-origin by fetch metadata, and its form token, which a cross-site page
     // neither sends (SameSite=Strict) nor reads.
     const site = request.headers.get("sec-fetch-site");
-    const token = cookieOf(request, CONSENT_COOKIE);
+    const token = cookieOf(request.headers.get("cookie"), CONSENT_COOKIE);
     if ((site !== null && site !== "same-origin") || !token || token !== form.get("go")) return refused(`This page expired. Start again from ${name}.`, 403);
     if (!(await deps.cloud.dbatApprove(session.accessToken, id.origin, deps.members).catch(() => false))) return refused(`${hn} couldn't save that. Try again.`, 503);
     cookies.push(`${CONSENT_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0`);

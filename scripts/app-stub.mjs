@@ -129,6 +129,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   // /callback do it, over memory: the clients the page gives (by config name), the flows. This stub is the host: the
   // redirect URI is on its own origin, and the person signed in is the file's owner.
   let oauth;
+  let cookieOf;
   // The host's sealing key for this app, for the stub's run: 32 random bytes, base64url.
   const STUB_SEAL_KEY = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
   const oauthClients = new Map();
@@ -185,7 +186,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
       if ("refused" in r) return sendResponse(res, oauth.callbackPage(r.refused));
       return sendResponse(res, new Response(null, { status: 302, headers: { location: r.url, "set-cookie": oauth.flowCookie(ref.nonce) } }));
     }
-    const cookie = oauth.cookieOf(req.headers.cookie ?? null, oauth.FLOW_COOKIE);
+    const cookie = cookieOf(req.headers.cookie ?? null, oauth.FLOW_COOKIE);
     const taken = oauth.takeFlow(flowStore, ref.nonce, cookie, OWNER);
     let outcome;
     if ("refused" in taken) outcome = taken.refused;
@@ -283,6 +284,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   const { durableStorage } = await server.ssrLoadModule(join(repo, "packages/host-kit/durable-sql.ts"));
   const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/blobs.ts"));
   oauth = await server.ssrLoadModule(join(repo, "workers/cloud/oauth-signin.ts"));
+  ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/cookies.ts")));
   modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
   const LiveWorker = (await server.ssrLoadModule("virtual:app-stub"))[className];
   const storage = durableStorage(new DatabaseSync(":memory:"));

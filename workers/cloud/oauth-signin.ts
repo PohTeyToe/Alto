@@ -233,14 +233,6 @@ export function takeFlow(kv: FlowStore, stateNonce: string, cookie: string | und
 export const flowCookie = (value: string | null) =>
   `${FLOW_COOKIE}=${value ?? ""}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${value ? OAUTH_FLOW_MS / 1000 : 0}`;
 
-export function cookieOf(header: string | null, name: string): string | undefined {
-  for (const part of (header ?? "").split(";")) {
-    const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
-  }
-  return undefined;
-}
-
 const WORDS: Record<string, string> = {
   done: "You're signed in. Go back to the app.",
   expired: "That sign-in ran out or was already used. Start it again in the app.",

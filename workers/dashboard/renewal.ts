@@ -17,6 +17,7 @@
 // same token: accounts answers the second with the first's answer inside its grace, and both are written down alike.
 
 import { REFRESH_MARGIN_MS, type TokenCookieNames } from "aui-auth";
+import { cookiePairs } from "../cloud/cookies";
 import { sha256, sha256Hex } from "./src/lib/swbn/digest";
 
 /** Where exchanges are written down: shared by every isolate (workers/cloud/renewals.ts). */
@@ -46,29 +47,11 @@ type Prepared = {
   stale: boolean;
 };
 
-/**
- * The Cookie header's pairs, names as the browser stored them. A browser trims only spaces and tabs from a name and
- * checks the __Host- prefix on what is left, so another site of the domain can set a cookie whose name starts or ends
- * with other whitespace (a vertical tab, a form feed, a 0xA0 byte): not __Host- to the browser, but a trim() (aui-auth's, too) makes it
- * one. Such a name is no cookie of ours: it is left out, never trimmed.
- */
-function cookies(header: string | null): [string, string][] {
-  const out: [string, string][] = [];
-  for (const part of (header ?? "").split(";")) {
-    const i = part.indexOf("=");
-    if (i <= 0) continue;
-    const name = part.slice(0, i).replace(/^[ \t]+|[ \t]+$/g, "");
-    if (!name || /\s/.test(name)) continue;
-    out.push([name, part.slice(i + 1).trim()]);
-  }
-  return out;
-}
-
-/** The request with only the cookies `cookies` reads (the same header when nothing is left out), for aui-auth to read. */
+/** The request with only the cookies `cookiePairs` reads (the same header when nothing is left out), for aui-auth to read. */
 function withPlainCookies(request: Request): Request {
   const header = request.headers.get("cookie");
   if (header === null) return request;
-  const kept = cookies(header);
+  const kept = cookiePairs(header);
   if (kept.length === header.split(";").filter((p) => p.indexOf("=") > 0).length) return request;
   return withCookieHeader(request, kept.map(([n, v]) => `${n}=${v}`).join("; "));
 }
@@ -77,7 +60,7 @@ function withPlainCookies(request: Request): Request {
 function tokenCookies(header: string | null, names: TokenNames) {
   let at: { name: string; value: string } | undefined;
   let rt: { name: string; value: string } | undefined;
-  for (const [name, value] of cookies(header)) {
+  for (const [name, value] of cookiePairs(header)) {
     if (name === names.accessToken && !at) at = { name, value };
     if (name === names.refreshToken && !rt) rt = { name, value };
   }
@@ -190,7 +173,7 @@ async function prepare(request: Request, store: RenewalStore, names: TokenNames,
   const record = await store.get(await renewalId(rt.value)).catch(() => null);
   const opened = record ? await open(rt.value, record) : undefined;
   if (!opened) return { ...plain, spends: rt.value };
-  const others = cookies(header).filter(([name]) => !isTokenName(name, names));
+  const others = cookiePairs(header).filter(([name]) => !isTokenName(name, names));
   const rest = others.map(([n, v]) => `${n}=${v}`);
   const secure = rt.name.startsWith("__Host-");
   if (await store.get(opened.nextId).catch(() => null)) {
@@ -265,7 +248,7 @@ export async function renewOnce<T>(
     const set = await running.catch(() => [] as string[]);
     const fresh = setTokenPairs(set, names);
     if (fresh.size > 0) {
-      const others = cookies(request.headers.get("cookie")).filter(([name]) => !isTokenName(name, names));
+      const others = cookiePairs(request.headers.get("cookie")).filter(([name]) => !isTokenName(name, names));
       const header = [...others.map(([n, v]) => `${n}=${v}`), ...[...fresh].map(([n, v]) => `${n}=${v}`)].join("; ");
       const result = await run(withCookieHeader(request, header));
       return { result, setCookies: [...set.filter((c) => isTokenCookie(c, names)), ...setCookiesOf(result)] };

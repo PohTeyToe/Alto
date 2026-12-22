@@ -17,7 +17,8 @@
 // or through AUI_ISSUER, and the local cloud. /api/cloud/app/* goes to the cloud's
 // AppEntry: app backend requests the shell relays from an app's handle, and
 // an app's own with its DBAT token, from its origin (app-direct.ts).
-import { DBCR_FLOW_HEADER, FLOW_COOKIE, cookieOf } from "../cloud/oauth-signin";
+import { cookieOf, cookiePairs } from "../cloud/cookies";
+import { DBCR_FLOW_HEADER, FLOW_COOKIE } from "../cloud/oauth-signin";
 import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "aui-auth";
 import aui from "./aui.json";
 import { csp } from "./csp";
@@ -1072,11 +1073,7 @@ export class StoreFiles extends WorkerEntrypoint<Env> {
 
 /** Whether the request carries the sign-in's access or refresh token cookie. */
 function hasTokenCookie(request: Request, n: TokenNames): boolean {
-  const header = request.headers.get("cookie") ?? "";
-  return header.split(";").some((p) => {
-    const name = p.slice(0, p.indexOf("=")).trim();
-    return name === n.accessToken || name === n.refreshToken;
-  });
+  return cookiePairs(request.headers.get("cookie")).some(([name]) => name === n.accessToken || name === n.refreshToken);
 }
 
 /** A sign-in as DBAT needs it: its access token and its session id at accounts. */
