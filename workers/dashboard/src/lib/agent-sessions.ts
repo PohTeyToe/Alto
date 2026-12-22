@@ -208,7 +208,7 @@ export function aliasFrom(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 32)
     .replace(/-+$/, "");
-  return s && !["session", "files", "wait_for_events", "file"].includes(s) ? s : "file";
+  return s && !["session", "files", "wait_for_events", "file"].includes(s) ? s : "doc";
 }
 
 /** How often the sessions are read again while something watches them, besides each host's word (onSessionsChanged). */

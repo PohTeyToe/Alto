@@ -52,7 +52,7 @@ export const RESERVED_ALIASES = new Set(["session", "files", "wait_for_events", 
 /** An alias as a person may give one: lower-case letters, digits, "-" and "_", no dots (the first dot splits a tool's name). */
 export const ALIAS = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
-/** An alias from a file's name: slugged, at most 32 characters; "file" when nothing usable is left. */
+/** An alias from a file's name: slugged, at most 32 characters; "doc" when nothing usable is left (no Latin letter or digit), or the session has that name itself. */
 export function aliasFrom(name: string): string {
   const s = name
     .toLowerCase()
@@ -62,7 +62,7 @@ export function aliasFrom(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 32)
     .replace(/-+$/, "");
-  return s && ALIAS.test(s) && !RESERVED_ALIASES.has(s) ? s : "file";
+  return s && ALIAS.test(s) && !RESERVED_ALIASES.has(s) ? s : "doc";
 }
 
 /** Why an alias can't be used ("" when it can), with `taken` the aliases open now. */

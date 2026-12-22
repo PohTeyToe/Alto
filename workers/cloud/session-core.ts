@@ -417,7 +417,7 @@ export class SessionCore {
     const c = listed.find((x) => x.id === input.connection);
     if (!c?.url) return { error: "not-found", message: "No such connection for your agent sessions. Add it first.", status: 404 };
     if (this.#files().some((f) => f.connection === c.id)) return { error: "open-already", message: "This connection is open in this session already.", status: 409 };
-    const alias = input.alias || aliasFrom(c.label);
+    const alias = input.alias || this.#freeAlias(aliasFrom(c.label));
     return this.#open(user, { kind: "connection", connection: c.id, url: c.url, alias, app: new URL(c.url).hostname, lw: "", name: c.label, role: "owner", aud: c.url, at: Date.now(), tools: [], events: [] });
   }
 
