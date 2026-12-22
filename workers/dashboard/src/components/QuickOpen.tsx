@@ -40,7 +40,7 @@ const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph
 
 /** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings (with a setting in it in view). */
 type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsPane; setting?: string };
-const tabOf = (tab: string | OpenAt | undefined): Where | undefined => tab && { tab };
+const tabOf = (tab: string | OpenAt | undefined): Where | undefined => (tab ? { tab } : undefined);
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
 type Hit = { key: string; group: string; name: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where | undefined> };
