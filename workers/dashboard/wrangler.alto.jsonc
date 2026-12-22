@@ -44,7 +44,12 @@
   // count per client IP: before the cloud's own per-hour count.
   // DOWNLOADS: what the site hands out under /agentbase/ (worker.ts agentbaseDownload): Agentbase.app's zips and manifest,
   // which harness-sdk's apps/agentbase-desktop/scripts/publish.mjs uploads.
-  "r2_buckets": [{ "binding": "DOWNLOADS", "bucket_name": "alto-downloads" }],
+  // BUILT_FILES: every deploy's hashed files, which a version serves when it lacks one (worker.ts keptFile). The deploy
+  // puts them there (scripts/built-files.mjs), and stops without its token.
+  "r2_buckets": [
+    { "binding": "DOWNLOADS", "bucket_name": "alto-downloads" },
+    { "binding": "BUILT_FILES", "bucket_name": "alto-built-files" }
+  ],
   "ratelimits": [
     { "name": "REGISTER_LIMIT", "namespace_id": "4170201", "simple": { "limit": 20, "period": 60 } },
     // The token and revocation endpoints, per address (worker.ts oauth).

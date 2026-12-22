@@ -113,15 +113,12 @@ if (mode === "promote") {
 
 /**
  * Puts this build's hashed files in the bucket alto-built-files (scripts/built-files.mjs), read before keepAssets adds
- * older ones. Needed once the Workers read it (BUILT_FILES in their configs); until then, done when there's a token.
+ * older ones: the Workers read it (BUILT_FILES in their configs), so without its token nothing is deployed.
  */
 async function keepInBucket() {
   const token = process.env.ALTO_BUILT_FILES_R2_TOKEN;
   const config = readJsonc(readFileSync(CONFIGS[0], "utf8"), CONFIGS[0]);
-  if (!token) {
-    if (config.r2_buckets?.some((b) => b.binding === "BUILT_FILES")) throw new Error("deploy-dashboard: no ALTO_BUILT_FILES_R2_TOKEN, so the machines still on the version before wouldn't have this build's files.");
-    return;
-  }
+  if (!token) throw new Error("deploy-dashboard: no ALTO_BUILT_FILES_R2_TOKEN, so the machines still on the version before wouldn't have this build's files.");
   const files = builtFiles(DIST);
   await keepBuiltFiles(await builtFilesBucket(token, process.env.CLOUDFLARE_ACCOUNT_ID ?? config.account_id), DIST, files);
 }
