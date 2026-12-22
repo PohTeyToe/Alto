@@ -1,6 +1,6 @@
 // AppStore: the Durable Object that keeps the cloud's apps (one per DID): bundle records and code, each app's files,
 // its feed poll, server secrets, uploads in parts, the App Store feed and the catalog cache. Moved out of worker.ts as it was.
-import { appRunner, appStore, keptDid, storageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, storageDid, setAside } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
@@ -933,6 +933,42 @@ export class AppStore extends DurableObject<Env> {
   /** How many files this store has, the ones in Trash too: what a move would leave behind in it (did-moves.ts). */
   fileCount(): number {
     return Number(this.ctx.storage.sql.exec(`SELECT count(*) AS n FROM rooms`).one().n);
+  }
+
+  /** The newest build this store lists for `did`, whole, for the store its app moved to (join). */
+  newestListed(did: string): { upload: Upload; record: Deployed; code: Uint8Array; server?: Uint8Array } | null {
+    const upload = this.published(did)[0];
+    const record = upload && this.get(upload.hash);
+    const code = record && this.#read(record.bundleHash, "code");
+    return record && code ? { upload, record, code, server: this.#read(record.bundleHash, "server") } : null;
+  }
+
+  /**
+   * `did` is this app's DID now: takes over the newest build published under it before the move (did-alias.ts
+   * storeOf), as it was listed, with its record and its backend's code; its bytes are public under `did` already. Once,
+   * and only while this store lists nothing of `did`'s. Not one older than what the app runs here: a device that moved to
+   * it would step back, so it waits for the next publish instead.
+   */
+  async join(did: string): Promise<void> {
+    const kv = this.ctx.storage.kv;
+    if (kv.get(`joined:${did}`)) return;
+    const none = () => !this.published(did).length;
+    const theirs = none() ? ((await setAside(this.ctx.exports, did).newestListed(did)) as ReturnType<AppStore["newestListed"]>) : null;
+    if (theirs && this.#full()) await this.#makeRoom(did);
+    // Read again: another join or a publish may have come meanwhile.
+    if (kv.get(`joined:${did}`)) return;
+    const here = this.latest();
+    if (theirs && none() && !this.#full() && !(here && releaseLess(releaseOf(theirs.record), releaseOf(here)))) {
+      const { upload, record, code, server } = theirs;
+      this.#write(record.bundleHash, "code", code);
+      if (server) this.#write(record.bundleHash, "server", server);
+      this.ctx.storage.sql.exec(`INSERT OR IGNORE INTO bundles (hash, record) VALUES (?, ?)`, record.bundleHash, JSON.stringify(record));
+      this.#raiseServerFloor(record);
+      kv.put("store-feed", [upload, ...this.published()].slice(0, STORE_FEED_KEPT));
+      this.#feedChanged(did);
+      log("store-joined", { app: did, build: upload.build, hash: upload.hash.slice(0, 16) });
+    }
+    kv.put(`joined:${did}`, true);
   }
 
   /** Puts a stored build at the head of the App Store's feed. */

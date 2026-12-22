@@ -1,7 +1,7 @@
 // ShellEntry: the Worker entrypoint the shell (the dashboard) calls: the cloud's API for the person signed in there.
 // Moved out of worker.ts as it was.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { appRunner, appStore, forAccount, forDevices, keptDid, movedTo, publicDid, storageDid } from "./did-alias";
+import { appRunner, appStore, forAccount, forDevices, keptDid, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify, membershipOf } from "./auth";
 import { labelForId, labelForUrl, parseDid } from "../dashboard/src/lib/swbn/identity";
@@ -665,7 +665,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /** `did`'s app's store, under the DID its data is kept by (did-alias.ts). */
   async #storeOf(did: string): Promise<any> {
-    return appStore(this.ctx.exports, await storageDid(this.ctx.exports, did));
+    return storeOf(this.ctx.exports, did);
   }
 
   /**
