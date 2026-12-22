@@ -25,6 +25,7 @@ import { updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 import { removalOf } from "./remove-app";
 import { mayListFiles, slotKeys } from "./public-apps";
+import { publisherLabel } from "./publisher";
 import { storeOpen } from "./catalog";
 import { STORE_ID } from "./tab-ids";
 
@@ -47,6 +48,8 @@ interface ListedApp {
   did: string;
   name: string;
   icon?: string;
+  /** Who it is by, as App info says it (publisher.ts). */
+  by: string;
   description?: string;
   version?: string;
   added: number;
@@ -91,6 +94,7 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
         key: APP + a.id,
         did: a.bundleId,
         name: a.name,
+        by: publisherLabel(a).text,
         ...(a.icon ? { icon: a.icon } : {}),
         ...(a.description ? { description: a.description } : {}),
         ...(a.version ? { version: a.version } : {}),

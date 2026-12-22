@@ -20,6 +20,8 @@ export interface ListedApp {
   did: string;
   name: string;
   icon?: string;
+  /** Who it is by, in Alto's words, such as "by example.com ✓". Not from an older shell. */
+  by?: string;
   description?: string;
   version?: string;
   added: number;
@@ -360,6 +362,21 @@ export interface Person {
 export function peopleIn(f: IndexedFile): { people: Person[]; count: number } | undefined {
   const { people, peopleCount } = f as { people?: Person[]; peopleCount?: number };
   return people?.length ? { people, count: peopleCount ?? people.length } : undefined;
+}
+
+/** Who a thing is by: an app's publisher, as Alto checked it, else whose it is. Undefined where that isn't known, and for a location, which nobody made. */
+export function authorOf(index: FileIndex, entry: Entry): string | undefined {
+  if (entry.kind === "location") return;
+  if (entry.kind === "app") return entry.app.by;
+  const file = entry.kind === "file" ? entry.file : undefined;
+  const owner = file && peopleIn(file)?.people.find((p) => p.role === "owner")?.name;
+  if (owner) return `by ${owner}`;
+  // The folders listed, and what is in Trash, are the person's own.
+  const role = file ? roleOf(file) : "owner";
+  if (role !== "owner") return role && "shared with you";
+  // On any other host they may go by another name.
+  const host = entry.kind === "folder" ? entry.folder.host : entry.file.host;
+  return `by ${((host === "cloud" || host === "device") && accountIn(index)?.name) || "you"}`;
 }
 
 /** How many things a folder holds. */

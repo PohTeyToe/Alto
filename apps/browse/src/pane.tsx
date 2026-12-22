@@ -48,7 +48,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appsOf, awaited, changedAt, countIn, entryOf, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharingOf, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, type Choices, type Entry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
+import { appsOf, authorOf, awaited, changedAt, countIn, entryOf, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharingOf, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, type Choices, type Entry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
 import { sheetPicture } from "./sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
@@ -216,6 +216,8 @@ function SharedMark({ entry, brief }: { entry: Entry; brief?: boolean }) {
 }
 
 const kindOf = (entry: Entry) => (entry.kind === "location" ? "Location" : entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
+/** The same for Details, where the app a file is of has a row of its own. */
+const typeOf = (entry: Entry) => (entry.kind === "file" && isDraft(entry.file) ? "Draft" : "file" in entry ? "File" : kindOf(entry));
 const openedOf = (entry: Entry) => (entry.kind === "app" ? `added ${ago(entry.app.added)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
 /** A file's size, or how much there is in a folder or of an app. */
 function sizeOf(index: FileIndex, entry: Entry): string {
@@ -836,7 +838,7 @@ function LiveFile({ url }: { url: string }) {
   return <div ref={slot} className="preview-live" hidden={covered} />;
 }
 
-/** The Info panel, about what is selected, else about the place: its picture and name, the file itself where its app shows it, both staying at the top, and what there is to say scrolling under them. */
+/** The Info panel, about what is selected, else about the place: its picture, its name and who it is by, the file itself where its app shows it, both staying at the top, and what there is to say scrolling under them. */
 export function Info() {
   const b = useBrowse();
   const { index } = b;
@@ -845,6 +847,7 @@ export function Info() {
   const url = entry?.kind === "file" ? liveUrl(entry.file) : undefined;
   // With nothing picked it is about the place: a folder looks as it does in its own.
   const shown = entry ?? (b.index && !b.query && b.place.at === "folder" ? entryOf(b.index, folderId(b.place.host, b.place.folder)) : undefined);
+  const by = index && shown && authorOf(index, shown);
   return (
     <div className="info">
       {index && (
@@ -852,7 +855,7 @@ export function Info() {
           {shown ? <Glyph entry={shown} size={56} /> : <Plate size={56} icon={b.query ? Search01Icon : placeIcon(b.place)} />}
           <div>
             <h3>{entry ? <Name entry={entry} /> : b.query ? "Search" : placeName(index, b.place)}</h3>
-            <p>{entry?.kind === "file" ? (isDraft(entry.file) ? "Draft" : "File") : entry?.kind === "trashed" ? "In Trash" : entry?.kind === "app" ? kindOf(entry) : entry ? [kindOf(entry), sizeOf(index, entry)].filter(Boolean).join(" · ") : b.query ? `${b.total} found` : items(b.total)}</p>
+            <p>{by ? sentence(by) : shown ? (shown.kind === "location" ? sizeOf(index, shown) : typeOf(shown)) : b.query ? `${b.total} found` : items(b.total)}</p>
           </div>
         </header>
       )}
@@ -1035,6 +1038,7 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
       <MainButton entry={entry} className="outline-btn" />
     </Fact>
   );
+  const type = <Fact name="Type">{typeOf(entry)}</Fact>;
   const app = (of: { did: string; name: string; icon?: string }, note?: string) => {
     const here = appsOf(index)?.find((a) => a.did === of.did);
     return (
@@ -1050,6 +1054,7 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
     return (
       <Facts label="Details">
         {main}
+        {type}
         {app(f.app)}
         {location(f.host)}
         <Fact name="Deleted">
@@ -1065,6 +1070,7 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
     return (
       <Facts label="Details">
         {main}
+        {type}
         {you && (
           <Fact name="Account">
             <Goes icon={<Avatar name={you.name} image={you.image} size={16} />}>{you.name}</Goes>
@@ -1081,6 +1087,8 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
       <>
         <Facts label="Details">
           {main}
+          {type}
+          <Fact name="Items">{countIn(index, d)}</Fact>
           {location(d.host)}
           <Fact name="Folder">
             <FolderPick entry={entry} host={d.host} folder={d.parent} />
@@ -1104,6 +1112,7 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
       <>
         <Facts label="Details">
           {main}
+          {type}
           {version && <Fact name="Version">{version}</Fact>}
           <Fact name="Files">{filesOf(index, entry.app)}</Fact>
           <Fact name="Added">
@@ -1126,6 +1135,7 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
     <>
       <Facts label="Details">
         {main}
+        {type}
         {app(f.app, f.install && "Not on this device yet. Opening the file gets it.")}
         {location(f.host)}
         {canMove(index, f) && (

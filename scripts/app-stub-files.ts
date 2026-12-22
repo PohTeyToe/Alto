@@ -26,7 +26,7 @@ const changed = (updated: number) => ({ updated });
 /** On Home (in no SDK type yet). */
 const onHome = { onHome: true };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
-const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), description, version, added: now - days * DAY, ...(name === "Slides" ? {} : onHome) });
+const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", description, version, added: now - days * DAY, ...(name === "Slides" ? {} : onHome) });
 
 const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; tools: true; you?: { name: string }; account: { name: string } | null } = {
   store: true,
