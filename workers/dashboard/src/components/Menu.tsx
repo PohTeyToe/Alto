@@ -259,7 +259,8 @@ export function MenuSub({ label, icon, media, description, children }: { label: 
         aria-expanded={open}
         tabIndex={-1}
         onClick={() => setOpen(!open)}
-        onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
+        // A move, not an enter: a menu that opens under a still pointer (View, from the account's menu) opens no submenu.
+        onPointerMove={(e) => e.pointerType === "mouse" && setOpen(true)}
         onKeyDown={(e) => {
           if (e.key !== "ArrowRight") return;
           e.preventDefault();

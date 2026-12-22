@@ -46,9 +46,8 @@ export function TipsBar() {
   if (!view.tips) return null;
   return (
     // Home's tips while they are on: the lit bulb in a bar of its own beside the account's, which comes in as its
-    // badge does. On it: how many tips are left, in the badge's blue with the bar's surface for its edge (as
-    // .float-bar[data-badge]'s dot has it). A new number drops in from over the old, as the kit's NumberPop has a
-    // number that shrinks (packages/ui/src/kit/motion.css number-down).
+    // badge does. On it: how many tips are left, in the badge's blue with the bar's surface for its edge. A new number
+    // drops in from over the old, as the kit's NumberPop has a number that shrinks (packages/ui/src/kit/motion.css number-down).
     <div className={`${floatBar} tips-bar relative [animation:tips-count-in_150ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!`}>
       <IconButton label={`Tips: ${left} left`} tip="Tips" icon="idea-01" aria-pressed onClick={() => setHomeView({ tips: false })} />
       {left > 0 && (

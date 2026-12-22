@@ -235,14 +235,12 @@ export function Layout() {
            with 8px around them; in an app on a desktop, the active tab is 42px and runs down into the app window's
            frame. --header-h is the header's height, with the status bar's inset. */}
         <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto">
-          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create (Home only), the agents pinned to the top bar (PinnedAgents), Search, Home's View menu, Agents and the person, whose menu has Home's Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), Home and the open apps under one button (PhoneTabs), and View and Agents in the person's menu. */}
+          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create (Home only), the agents pinned to the top bar (PinnedAgents), Search and the person, whose menu has Agents and Home's View and Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), and Home and the open apps under one button (PhoneTabs). */}
           {!sidebar.phone && <HistoryButtons />}
           {sidebar.phone ? (
             <PhoneTabs />
           ) : (
             <>
-              {/* A dot on a bar's button: the View menu's, while Home is shown another way than it starts
-                 (HeaderMenus.tsx). */}
               <div className={floatBar}>
                 <HomeTab />
               </div>
@@ -461,7 +459,7 @@ function AppTabs() {
     {/* Open apps: the bar after Home's, as wide as its tabs up to the room there is. Then it scrolls sideways, and its
        round ends cut the tabs that scroll off. */}
     <ul
-      className="float-bar h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] data-badge:relative data-badge:after:content-[''] data-badge:after:absolute data-badge:after:top-px data-badge:after:right-px data-badge:after:w-2 data-badge:after:h-2 data-badge:after:rounded-[50%] data-badge:after:bg-badge data-badge:after:[box-shadow:0_0_0_2px_var(--bar-surface)] data-badge:after:pointer-events-none app-tabs flex-initial min-w-0 m-0 list-none overflow-x-auto [overscroll-behavior-x:contain] [scroll-padding:0_1px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&[hidden]]:hidden desk:[.shell.in-app_&]:self-end desk:[.shell.in-app_&]:h-10.5 desk:[.shell.in-app_&]:-mb-0.5 desk:[.shell.in-app_&]:py-0 desk:[.shell.in-app_&]:px-3.5 desk:[.shell.in-app_&]:-mx-3.5 desk:[.shell.in-app_&]:items-start desk:[.shell.in-app_&]:gap-1 desk:[.shell.in-app_&]:border-none desk:[.shell.in-app_&]:rounded-none desk:[.shell.in-app_&]:bg-transparent desk:[.shell.in-app_&]:[-webkit-backdrop-filter:none] desk:[.shell.in-app_&]:[backdrop-filter:none] desk:[.shell.in-app_&]:shadow-none desk:[.shell.in-app_&]:[scroll-padding:0_14px]"
+      className="float-bar h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] app-tabs flex-initial min-w-0 m-0 list-none overflow-x-auto [overscroll-behavior-x:contain] [scroll-padding:0_1px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&[hidden]]:hidden desk:[.shell.in-app_&]:self-end desk:[.shell.in-app_&]:h-10.5 desk:[.shell.in-app_&]:-mb-0.5 desk:[.shell.in-app_&]:py-0 desk:[.shell.in-app_&]:px-3.5 desk:[.shell.in-app_&]:-mx-3.5 desk:[.shell.in-app_&]:items-start desk:[.shell.in-app_&]:gap-1 desk:[.shell.in-app_&]:border-none desk:[.shell.in-app_&]:rounded-none desk:[.shell.in-app_&]:bg-transparent desk:[.shell.in-app_&]:[-webkit-backdrop-filter:none] desk:[.shell.in-app_&]:[backdrop-filter:none] desk:[.shell.in-app_&]:shadow-none desk:[.shell.in-app_&]:[scroll-padding:0_14px]"
       ref={reorder.gridRef}
       role="tablist"
       aria-label="Open apps"

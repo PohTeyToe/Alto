@@ -89,8 +89,7 @@ const DOCK_MAX = 7;
  * What the dock starts with, in this order: the App Store, and two of the store's apps, Browse and Alto examples.
  * Browse is for everyone, signed in or not (lib/public-apps.ts BROWSE_ENTRY); the other two are the store's members'.
  * After them, past a line, is Ask Alto (DOCK_END). Agents, Developer and Settings have no icon on Home, in
- * any view: Agents is in the header by the account, Developer is Create's and Quick Open's, Settings is in the
- * account's menu.
+ * any view: Agents and Settings are in the account's menu, Developer is Create's and Quick Open's.
  */
 const DOCKED = [STORE_ID, "browse", "examples"];
 /**
@@ -442,7 +441,7 @@ export function Dashboard() {
     const one = others.length === 1 ? icons.get(others[0]!) : undefined;
     const detail = others.includes(STORE_ID)
       ? `${touched() ? "Touch and hold" : "Right-click"} Home to open the App Store`
-      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${store ? "The App Store has it" : "The Library has it, in Home's View menu"}`;
+      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${store ? "The App Store has it" : "The Library has it, under View in your menu"}`;
     setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => setOff(others, false) } });
   }
   /** Ask Alto off the dock, or back in it: Home's own menu has the way back. */
@@ -597,7 +596,7 @@ export function Dashboard() {
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);
   icons.set("chat", { key: "chat", name: "Ask Alto", appKey: "chat", face: true, open: toggleChat });
   const chatHidden = !!saved.hidden?.includes("chat");
-  // In the person's own order, or by name (the header's View menu): then a drag still moves an icon into the dock or
+  // In the person's own order, or by name (the View menu): then a drag still moves an icon into the dock or
   // out of it, and one moved among the grid's others goes back to where its name puts it, their own order kept.
   // Not on Home: the icons it leaves to the library, and the ones the person took off it (the bar's Hide from Home),
   // which the library puts back. The dock's end is no part of the layout.
@@ -805,7 +804,7 @@ export function Dashboard() {
       >
         {!apps || waiting ? null : showAs === "list" ? (
           // The same apps as rows in a card, each with what it does.
-          // Home's apps as a list (the header's View menu), as aiellie.apps' Apps has it (apps/apps/src/app.css
+          // Home's apps as a list (the View menu), as aiellie.apps' Apps has it (apps/apps/src/app.css
           // .column, .apps-list): in a column down the middle, as rows in one card. A row is the app's icon, its name
           // over what it is in one muted line, and at its end the button that opens its menu (HomeSheets.tsx AppList),
           // there under the pointer or the keyboard, and always where there is no pointer to hover with.

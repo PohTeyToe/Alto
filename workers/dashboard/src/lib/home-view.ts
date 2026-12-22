@@ -1,5 +1,5 @@
-// How Home shows its apps, picked in the header (components/HeaderMenus.tsx): in its View menu, as aiellie.apps' Apps
-// has it (apps/apps/src/apps.tsx View), as icons on the desktop or as a list, their order, and their icons' size; and
+// How Home shows its apps, picked in the View menu, which the account's menu opens (components/HeaderMenus.tsx), as
+// aiellie.apps' Apps has it (apps/apps/src/apps.tsx View): as icons on the desktop or as a list, their order, and their icons' size; and
 // by its first rows, one set as icons in Home's place: the library (all of the person's, the dock's too, and what they
 // took off Home), or the App Store's, for its members. And whether Home's tips are on (Help's Tips, from the account's menu: components/Help.tsx; components/Tips.tsx).
 // Kept per browser, as the theme is (theme.ts).
@@ -44,7 +44,7 @@ const useKeptView = () =>
 
 /**
  * Home's view as it is in effect: what this browser kept, less the store's set for anyone who can't see the store
- * (useStoreAccess), such as a member who signed out with it on. Home, its View menu and that menu's dot all read this.
+ * (useStoreAccess), such as a member who signed out with it on. Home and its View menu both read this.
  */
 export function useHomeView(): HomeView {
   const kept = useKeptView();

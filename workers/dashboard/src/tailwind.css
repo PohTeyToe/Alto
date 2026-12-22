@@ -775,7 +775,7 @@ textarea:focus-visible {
     opacity: 0.45;
   }
 }
-/* Their size, picked in the header's View menu (lib/home-view.ts), on a desktop: a phone's are a phone's. */
+/* Their size, picked in the View menu (lib/home-view.ts), on a desktop: a phone's are a phone's. */
 @keyframes field-shake {
   20% {
     transform: translateX(-8px);
