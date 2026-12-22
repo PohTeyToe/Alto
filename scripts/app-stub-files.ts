@@ -26,10 +26,11 @@ const onHome = { onHome: true };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), description, version, added: now - days * DAY, ...(name === "Slides" ? {} : onHome) });
 
-const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; you: { name: string } } = {
+const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; you: { name: string } } = {
   store: true,
   newApp: true,
   newLocation: true,
+  offHome: true,
   you: { name: "Simon Reed" },
   apps: [
     listed("Board", "A board of cards in columns, live for everyone on it.", 40, "0.0.31"),
@@ -62,6 +63,13 @@ let made = 0;
 /** Browse's New › Location: in Alto it goes to that server's sign-in; here the server is just there, with nothing on it. */
 const { openInApp } = alto.files;
 alto.files.openInApp = async (key) => {
+  if (key.startsWith("off-home:")) {
+    // Remove from Home, of a file by its key or a folder by its host and id.
+    const [, kind, ...of] = key.split(":");
+    const thing = kind === "file" ? fileOf(of.join(":")) : folderOf(of[0]!, of[1]!);
+    delete (thing as { onHome?: true }).onHome;
+    return;
+  }
   if (!key.startsWith("location:")) return openInApp(key);
   await new Promise((r) => setTimeout(r, 400));
   const id = key.slice("location:".length);

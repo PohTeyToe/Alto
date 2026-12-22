@@ -33,10 +33,12 @@ export const hasStore = (index: FileIndex) => (index as { store?: true }).store 
 export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newApp === true;
 /** Who the person is, as Alto has them signed in (`you`, in no SDK type yet). */
 export const youIn = (index: FileIndex) => (index as { you?: { name: string; image?: string } }).you;
+/** Whether the shell takes a file or a folder off Home for Browse (its `offHome`, in no SDK type yet). */
+export const takesOffHome = (index: FileIndex) => (index as { offHome?: true }).offHome === true;
 /** Whether a location can be added from here (the shell's `newLocation`, in no SDK type yet). */
 export const addsLocations = (index: FileIndex) => (index as { newLocation?: true }).newLocation === true;
 /** Whether the shell says a thing is on Home (its `onHome`, in no SDK type yet). */
-const onHome = (thing: object) => (thing as { onHome?: true }).onHome === true;
+export const onHome = (thing: object) => (thing as { onHome?: true }).onHome === true;
 
 /** One thing in the pane. Its id is its place in the selection. */
 export type Entry =
@@ -306,8 +308,8 @@ export function nearest(index: FileIndex, place: Place): Place {
 
 
 /** Where something on a host may move to (alto-ui/files moveTargets): its top by the host's name, a folder by its path. */
-export const moveTargets = (index: FileIndex, host: string, except?: string): { value: string; label: string }[] =>
-  targetsOn(index, host, except).map((t) => ({ value: t.id, label: t.path.length ? t.path.join(" › ") : hostLabel(index, host) }));
+export const moveTargets = (index: FileIndex, host: string, except?: string): { value: string; label: string; folder?: IndexedFolder }[] =>
+  targetsOn(index, host, except).map((t) => ({ value: t.id, label: t.path.length ? t.path.join(" › ") : hostLabel(index, host), folder: index.folders.find((d) => d.host === host && d.id === t.id) }));
 
 const BY_LINK = "shared by link";
 /** Whether a link opens the file for whoever has it: one shared by link alone, or the person's own with a share link that works now (the shell's `link`, in no SDK type yet). */

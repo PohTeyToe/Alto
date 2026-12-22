@@ -49,7 +49,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
-import { awaited, countIn, entryOf, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, NO_FILTER, peopleIn, placeName, placeOf, ROLES, samePlace, sharing, sortsOf, whereFile, whereIs, type Choices, type Entry, type Filter, type Order, type Place, type SortBy } from "./files";
+import { awaited, countIn, entryOf, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, ROLES, samePlace, sharing, sortsOf, whereFile, whereIs, type Choices, type Entry, type Filter, type Order, type Place, type SortBy } from "./files";
 import { sheetPicture } from "./sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
@@ -127,6 +127,8 @@ export interface Browse {
   putBack: (file: TrashedFile) => void;
   /** Puts a file or a folder on Alto's Home, as an icon among the apps' that opens it. */
   addToHome: (entry: Entry) => void;
+  /** Takes it off: it stays where it is. */
+  offHome: (entry: Entry) => void;
   emptyTrash: () => void;
   /** Opens Alto's App Store, from Applications, for a person who has it. */
   openStore: (() => void) | undefined;
@@ -159,7 +161,7 @@ function Plate({ size, icon, letter }: { size: number; icon?: AnyIcon; letter?: 
   );
 }
 
-const Picture = ({ src, size }: { src: string; size: number }) => <img className="glyph" src={src} alt="" width={size} height={size} draggable={false} />;
+export const Picture = ({ src, size }: { src: string; size: number }) => <img className="glyph" src={src} alt="" width={size} height={size} draggable={false} />;
 
 /** An app's icon: its first letter when it has none. */
 const AppPicture = ({ app, size }: { app: { name: string; icon?: string }; size: number }) => (app.icon ? <Picture src={app.icon} size={size} /> : <Plate size={size} letter={[...app.name][0]?.toUpperCase()} />);
@@ -350,6 +352,16 @@ function InfoItem({ select }: { select: string }) {
   );
 }
 
+function HomeItem({ entry, thing }: { entry: Entry; thing: object }) {
+  const b = useBrowse();
+  const off = onHome(thing) && takesOffHome(b.index!);
+  return (
+    <Item icon={Home01Icon} onSelect={() => (off ? b.offHome(entry) : b.addToHome(entry))}>
+      {off ? "Remove from Home" : "Add to Home"}
+    </Item>
+  );
+}
+
 function EntryItems({ entry }: { entry: Entry }) {
   const b = useBrowse();
   const index = b.index!;
@@ -374,7 +386,7 @@ function EntryItems({ entry }: { entry: Entry }) {
       <>
         <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
         <InfoItem select={entry.id} />
-        <Item icon={Home01Icon} onSelect={() => b.addToHome(entry)}>Add to Home</Item>
+        <HomeItem entry={entry} thing={entry.folder} />
         <Line />
         <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>{keepsLooks(index, entry.folder.host) ? "Edit…" : "Rename…"}</Item>
         <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>
@@ -400,7 +412,7 @@ function EntryItems({ entry }: { entry: Entry }) {
       <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open in {f.app.name}</Item>
       {elsewhere && <Item icon={placeIcon(at)} onSelect={() => b.go(at, entry.id)}>Show in {at.at === "folder" && at.folder ? `“${placeName(index, at)}”` : placeName(index, at)}</Item>}
       <InfoItem select={entry.id} />
-      <Item icon={Home01Icon} onSelect={() => b.addToHome(entry)}>Add to Home</Item>
+      <HomeItem entry={entry} thing={f} />
       <Line />
       {b.canRename(entry) && <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>Rename…</Item>}
       {canMove(index, f) && <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>}

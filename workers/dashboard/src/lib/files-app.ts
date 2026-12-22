@@ -7,7 +7,7 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { addHomePin, getApp, getHomeLayout, getHomePins, listApps, pinKey, type AppSummary } from "./apps";
+import { addHomePin, getApp, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, type AppSummary } from "./apps";
 import { forkPlan } from "./file-fork";
 import { forkFile } from "./fork";
 import { callByDid } from "./backend";
@@ -58,7 +58,7 @@ interface ListedApp {
  * on Home, in the grid or the dock, and whether the person has the App Store. `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked.
  */
-export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; store?: true; you?: { name: string; image?: string } }> {
+export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; store?: true; you?: { name: string; image?: string } }> {
   const [t, apps, { hidden }, pins, account] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount()]);
   const you = account.status === "signed-in" ? account.user : undefined;
   const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
@@ -73,6 +73,7 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
     ...index,
     newApp: true,
     newLocation: true,
+    offHome: true,
     ...((await storeOpen()) ? { store: true } : {}),
     // The root of Browse's tree.
     ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),
@@ -91,6 +92,14 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
         ...(appOn(a) ? onHome : {}),
       })),
   };
+}
+
+/** What Browse's Remove from Home opens, before the icon's key without its PIN. `offHome` in alto.files.all() says this shell has it. */
+export const OFF_HOME = "off-home:";
+/** Takes a file or a folder off Home. A file's icon may name it by its live file here. */
+export async function offHome(id: string): Promise<void> {
+  const live = id.startsWith("file:") ? (await findFile(id.slice("file:".length)).catch(() => undefined))?.liveFile?.id : undefined;
+  await removeHomePins([PIN + id, ...(live ? [pinKey({ kind: "file", id: live })] : [])]);
 }
 
 /** Browse's New › Location: off to the sign-in of the host at this address, and back to where the person was once it's added. */

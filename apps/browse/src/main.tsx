@@ -13,14 +13,14 @@ import { copyText } from "alto-ui/clipboard";
 import { composing, radioKeys } from "alto-ui/keys";
 import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, Line, Menu, ScrollFade, Sidebar, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
 import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import type { FolderLook } from "alto-ui/folder";
+import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { addsLocations, appsOf, awaited, choicesIn, entriesIn, facetsOf, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, type Entry, type Order, type Place, type SortBy } from "./files";
 import { LookFields, LookPicture } from "./look";
 import { PlaceTree } from "./tree";
-import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Info, MenuItems, NewItems, Pane, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
+import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Info, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -80,7 +80,7 @@ function addressOf(place: Place): string {
 type Ask = { n: number } & (
   /** `look`: it is a folder's, whose color and icon are asked for too. `address`: it is a server's, with what to say of it. */
   | { kind: "name"; title: string; value: string; address?: string; look?: FolderLook; action: string; done: (name: string, look?: FolderLook) => Promise<string | undefined> }
-  | { kind: "move"; title: string; value: string; draft?: boolean; targets: { value: string; label: string }[]; done: (folder: string) => void }
+  | { kind: "move"; title: string; value: string; draft?: boolean; targets: { value: string; label: string; media: ReactNode }[]; done: (folder: string) => void }
   | { kind: "confirm"; title: string; text: string; action: string; done: () => unknown }
 );
 type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
@@ -514,9 +514,9 @@ function App() {
   const narrow = useNarrow();
   const box = useRef<HTMLInputElement>(null);
 
-  const say = (text: string, problem = false) => {
+  const say = (text: string, problem = false, action?: Toast["action"]) => {
     const id = ++said;
-    setToasts((all) => [...all.filter((t) => t.text !== text), { id, text, problem }]);
+    setToasts((all) => [...all.filter((t) => t.text !== text), { id, text, problem, action }]);
     setTimeout(() => setToasts((all) => all.filter((t) => t.id !== id)), problem ? 8000 : 4000);
   };
 
@@ -688,7 +688,10 @@ function App() {
         value: entry.kind === "file" ? (placeOf(index, entry.file) as Extract<Place, { at: "folder" }>).folder : entry.folder.parent,
         // Where it is now is a choice for a draft: moving it there saves it.
         draft: entry.kind === "file" && isDraft(entry.file),
-        targets: moveTargets(index, at, entry.kind === "folder" ? entry.folder.id : undefined),
+        targets: moveTargets(index, at, entry.kind === "folder" ? entry.folder.id : undefined).map(({ folder, ...t }) => ({
+          ...t,
+          media: folder ? <Picture src={folderPicture({ color: folder.color })} size={16} /> : <Icon name={placeIcon({ at: "folder", host: at, folder: "" })} size={16} />,
+        })),
         done: (to) => void run(() => (entry.kind === "file" ? alto.files.move(entry.file.key, to, { from: entry.name }) : alto.files.folders.move(at, entry.folder.id, to)), `Couldn't move ${entry.name}.`),
       });
     },
@@ -737,6 +740,13 @@ function App() {
       (entry.kind === "file" ? alto.files.addToHome(entry.file.key) : alto.files.folders.addToHome(entry.folder.host, entry.folder.id)).then(
         (added) => (say(added ? `${entry.name} is on Home.` : `${entry.name} is on Home already.`), load()),
         (e: unknown) => say(`Couldn't add ${entry.name} to Home. ${why(e)}`, true),
+      );
+    },
+    offHome(entry) {
+      if (entry.kind !== "file" && entry.kind !== "folder") return;
+      alto.files.openInApp(`off-home:${entry.kind === "file" ? `file:${entry.file.key}` : `folder:${entry.folder.host}:${entry.folder.id}`}`).then(
+        () => (say(`${entry.name} removed from Home`, false, { label: "Undo", run: () => b.addToHome(entry) }), load()),
+        (e: unknown) => say(`Couldn't remove ${entry.name} from Home. ${why(e)}`, true),
       );
     },
     emptyTrash() {
