@@ -5,6 +5,7 @@
 // catalog (most icons are the apps' own, copied in by scripts/app-icons.ts).
 import catalog from "./public/apps/catalog.json";
 import { normalize } from "./store";
+import { isTeamOnly } from "./team-apps";
 import { bundleUrl } from "./src/lib/bundle-url";
 import { NEW_HOST, newApp, newDid, newFeedPath } from "./app-moves";
 
@@ -96,12 +97,16 @@ export function uploadsFeed(uploads: Upload[], did: string) {
   return { versions: uploads.map((u) => ({ version: u.version, build: u.build, src: bundleUrl(did, u.hash), hash: u.hash })) };
 }
 
+/** The catalog as this person gets it: the apps offered to the team alone (team-apps.ts) are in the team's only. */
+export const catalogFor = (team: boolean) => ({ apps: team ? catalog.apps : catalog.apps.filter((a) => !isTeamOnly(a.id)) });
+
 /** Only the member-gated catalog may advertise these URLs. External feeds still resolve on Open. */
-export async function storeCatalog(read: (dids: string[]) => Promise<Record<string, Upload>>) {
-  const dids = catalog.apps.filter((a) => !/^[a-z]+:/i.test(a.feed)).map((a) => a.id);
+export async function storeCatalog(team: boolean, read: (dids: string[]) => Promise<Record<string, Upload>>) {
+  const { apps } = catalogFor(team);
+  const dids = apps.filter((a) => !/^[a-z]+:/i.test(a.feed)).map((a) => a.id);
   const heads = await read(dids);
   return {
-    apps: catalog.apps.map((app) => {
+    apps: apps.map((app) => {
       const head = heads[app.id];
       return head && dids.includes(app.id) ? { ...app, latest: { ...head, src: bundleUrl(app.id, head.hash) } } : app;
     }),

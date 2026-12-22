@@ -2,6 +2,7 @@
 // LiveWorker (AppRunner). Moved out of worker.ts as it was.
 import { appRunner, appStore, keptDid, storageDid } from "./did-alias";
 import { randomId } from "./b64";
+import { NOT_OFFERED, isOffered } from "./offers";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { labelForId, parseDid } from "../dashboard/src/lib/swbn/identity";
@@ -255,6 +256,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         const home = await appStore(this.ctx.exports, app).homeOf(claims.sub);
         if (home) return json({ id: liveWorkerId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true });
       }
+      if (!(await isOffered(this.ctx.exports, claims.sub, claims.aud))) return fail("not-offered", NOT_OFFERED, 403);
       instance = { kind: "actor", className: target.className, name: randomId(16), call: "_create", path: "/" };
       // Its Drive entry first, named after its app or what New was told (?name=), in ?folder= (the top when absent or
       // gone), or marked as an unsaved draft (?draft): a Drive that fails then fails the create before any file exists,

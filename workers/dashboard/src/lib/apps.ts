@@ -14,6 +14,8 @@ import { tabMemo } from "./tab-memo";
 import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
+import { copyOf } from "../../app-moves";
+import { isTeamOnly } from "../../team-apps";
 import { DRAW_ENTRY, STARTER, standInKeys } from "./public-apps";
 import { removalLock, removalOf } from "./remove-app";
 
@@ -583,7 +585,15 @@ export async function installOrUpdate(
  * (servedFrom).
  */
 export async function installFromUrl(url: string): Promise<AppSummary> {
-  return installFrom(new URL(url, location.href).href);
+  return installFrom(new URL(url, location.href).href, { allowed: offered });
+}
+
+/** Throws for an app offered to the team alone (team-apps.ts) that isn't here, unless the cloud says it is this person's to add (workers/cloud/offers.ts). */
+async function offered(did: string): Promise<void> {
+  if (!isTeamOnly(did) || copyOf(await listApps(), did)) return;
+  const res = await fetch(`/api/cloud/offers?app=${encodeURIComponent(did)}`, { cache: "no-store" });
+  if (res.ok) return;
+  throw new Error(res.status === 401 || res.status === 403 ? "This app isn't open to new people yet." : `Alto couldn't check whether this app is open to you (${res.status}). Try again.`);
 }
 
 /** Installs a dropped or picked .wbn file. */

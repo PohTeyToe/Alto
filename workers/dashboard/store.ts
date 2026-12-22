@@ -58,6 +58,9 @@ export function isStoreMember(session: Session, extraMembers = ""): boolean {
   return isMember({ staff: session.staff, email: session.user.email, emailVerified: session.principal.claims.email_verified === true }, extraMembers);
 }
 
+/** Someone on the team: a member without the list of extra members, who are guests of the App Store. */
+export const isTeam = (session: Session): boolean => isStoreMember(session);
+
 /** The same rule from a verified token's claims (the cloud checks a CLI's sign-in with it: workers/cloud/auth.ts). */
 export function isMember(who: { staff: boolean; email: string | null | undefined; emailVerified: boolean }, extraMembers = ""): boolean {
   if (who.staff) return true;

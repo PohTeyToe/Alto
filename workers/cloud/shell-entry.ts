@@ -49,6 +49,7 @@ import { SESSION_APP } from "./agent-sessions";
 import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidErrorCode, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import type { AppStore } from "./app-store";
 import { STORE_CATALOG } from "./names";
+import { NOT_OFFERED, isOffered } from "./offers";
 import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
 
 class BodyTooBig extends Error {}
@@ -1168,6 +1169,12 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     if (path === "/error-reports" && request.method === "POST") return this.#errorReports(request);
     if (path === "/perf-reports" && request.method === "POST") return this.#perfReports(request);
+    // Whether the person may add an app by link (offers.ts).
+    if (path === "/offers" && request.method === "GET") {
+      const app = new URL(request.url).searchParams.get("app") ?? "";
+      if (!parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
+      return (await isOffered(this.ctx.exports, user, app)) ? json({ offered: true }) : fail("not-offered", NOT_OFFERED, 403);
+    }
     if (path === "/me/handle" && request.method === "PUT") {
       const body = (await jsonBody(request)) as { handle?: unknown } | null;
       const r: { handle?: string; error?: { code: string; message: string; status: number } } = await this.ctx.exports.Directory.getByName("all").set(user, body?.handle);

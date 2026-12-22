@@ -23,12 +23,12 @@ import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "
 import aui from "./aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { isStoreMember, isStorePath, normalize, STORE_PAGE } from "./store";
+import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, refusal } from "./members-only";
 import { isLegal, pageAt } from "./explore/pages";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
-import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
+import { appFileAt, catalogFor, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
@@ -350,13 +350,15 @@ async function storeFile(request: Request, env: Env, ctx: Ctx): Promise<Response
       { error: "not-a-member", message: "The App Store is for verified @assistant-ui.com emails and a few listed others." },
       { status: 403 },
     );
-  } else if (request.method === "GET" && new URL(request.url).pathname === "/apps/catalog.json" && env.CLOUD) {
-    // The index is an optimization. An unavailable or slow cloud still leaves the ordinary catalog and feeds.
+  } else if (request.method === "GET" && normalize(new URL(request.url).pathname) === "/apps/catalog.json") {
+    // The index is an optimization. An unavailable or slow cloud still leaves the ordinary catalog and feeds. Never the
+    // file itself, which lists the team's apps too (catalogFor).
     const cloud = env.CLOUD;
-    const latest = storeCatalog((dids) => cloud.storeHeads(dids)).catch(() => undefined);
+    const team = isTeam(session);
+    const latest = !cloud ? Promise.resolve(undefined) : storeCatalog(team, (dids) => cloud.storeHeads(dids)).catch(() => undefined);
     ctx.waitUntil(latest);
     const snapshot = await Promise.race([latest, new Promise<undefined>((resolve) => setTimeout(resolve, 500))]);
-    res = snapshot ? Response.json(snapshot, { headers: { "Cache-Control": "private, no-store" } }) : await env.ASSETS.fetch(request);
+    res = Response.json(snapshot ?? catalogFor(team), { headers: { "Cache-Control": "private, no-store" } });
   } else {
     res = await appFile(request, env);
   }

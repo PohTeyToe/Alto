@@ -1,11 +1,12 @@
 // The App Store's apps for the explore page, as the module "virtual:store-apps": each app's name, description, what it
 // needs, publisher and the Alto APIs its manifest lists, read from the catalog (public/apps/catalog.json) when the page is built, then the apps that are coming soon (SOON). The catalog itself is for members
 // (workers/dashboard/store.ts), so the page can't fetch it, and only what the page shows is copied: no DID, feed or
-// bundle. Each app's icon is the store's own (apps/<app>/public/icon.svg, or the store's copy in public/apps/ for an app
+// bundle. The apps offered to the team alone (TEAM_ONLY_DIRS) are left out. Each app's icon is the store's own (apps/<app>/public/icon.svg, or the store's copy in public/apps/ for an app
 // not in this repository), inlined as a data: URL, so the page keeps no copy of its own and loads none from /apps/.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
+import { TEAM_ONLY_DIRS } from "../team-apps.ts";
 
 const dashboard = join(import.meta.dirname, "..");
 const catalog = join(dashboard, "public/apps/catalog.json");
@@ -50,7 +51,7 @@ export function storeApps(): Plugin {
       if (id !== "\0" + ID) return;
       this.addWatchFile(catalog);
       const { apps } = JSON.parse(readFileSync(catalog, "utf8")) as { apps: { name: string; category: string; description: string; needs?: string; publisher: string; feed: string; icon?: string }[] };
-      const listed = apps.map(({ name, category, description, needs, publisher, feed, icon }) => ({ name, category, description, needs, publisher, apis: apis(feed), icon }));
+      const listed = apps.filter(({ feed }) => !TEAM_ONLY_DIRS.has(feed.split("/")[0]!)).map(({ name, category, description, needs, publisher, feed, icon }) => ({ name, category, description, needs, publisher, apis: apis(feed), icon }));
       const all = [...listed, ...Object.entries(SOON).map(soon)].map(({ icon, ...app }) => {
         const file = icon && iconFile(icon);
         if (!file || !existsSync(file)) return app;
