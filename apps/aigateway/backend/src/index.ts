@@ -106,6 +106,12 @@ export class Gateway extends DurableObject {
     return sql;
   })();
 
+  /**
+   * The models a key was refused (./keys.ts modelFault), as "<key id> <model>", each until when it sits out their calls.
+   * Only in memory: forgetting one costs a refused try, which bills nothing.
+   */
+  #lacks = new Map<string, number>();
+
   #caller(): Caller | undefined {
     return (this.env as { alto?: AltoHost }).alto?.caller();
   }
@@ -133,7 +139,7 @@ export class Gateway extends DurableObject {
       .sort((a, b) => ORDER.indexOf(a.provider) - ORDER.indexOf(b.provider));
   }
 
-  /** Adds a key, which calls move to when the ones before it rest. Saving one it has again takes it out of its rest. */
+  /** Adds a key, which calls move to when the ones before it rest. Saving one it has again takes it out of its rest, for every model. */
   setKey(provider: unknown, key: unknown): SavedKey[] {
     this.#owner();
     if (!isProvider(provider)) throw new Error("Pick Anthropic, OpenAI or Google.");
@@ -149,6 +155,7 @@ export class Gateway extends DurableObject {
       `…${k.slice(-4)}`,
       Date.now(),
     );
+    this.#lacks.clear();
     return this.keys();
   }
 
@@ -224,36 +231,49 @@ export class Gateway extends DurableObject {
       .sort(byUse);
   }
 
-  /** The key a call tries next (./keys.ts nextKey), and the id of the provider's current one as it is chosen. */
-  #nextKey(provider: Provider, ids: ReadonlySet<number>, tried: readonly string[]) {
-    const keys = this.#keysOf(provider);
+  /**
+   * The key a call of `model` tries next (./keys.ts nextKey), and the provider's current one if calls move from it once
+   * that answers: only when it rests. One that just lacks the model still serves the others.
+   */
+  #nextKey(provider: Provider, model: string, ids: ReadonlySet<number>, tried: readonly string[]) {
+    const now = Date.now();
+    const keys = this.#keysOf(provider).map((k) => ({ ...k, lacksUntil: this.#lacks.get(`${k.id} ${model}`) ?? 0 }));
     // One removed and saved again during the call has a new id.
-    const next = nextKey(keys.filter((k) => !tried.includes(k.key)), ids, Date.now());
-    return next && { ...next, current: keys[0]!.id };
+    const next = nextKey(keys.filter((k) => !tried.includes(k.key)), ids, now);
+    return next && { ...next, from: keys[0]!.restUntil > now ? keys[0]!.id : undefined };
   }
 
   /** Calls stay on key `id` from now on: it answered. Not when a call alongside moved them since this one chose it. */
-  #stayOn(provider: Provider, id: number, current: number) {
-    if (id === current || this.#keysOf(provider)[0]?.id !== current) return;
+  #stayOn(provider: Provider, id: number, from: number | undefined) {
+    if (id === from || this.#keysOf(provider)[0]?.id !== from) return;
     this.#sql.exec(`UPDATE provider_keys SET used = (SELECT MAX(used) + 1 FROM provider_keys) WHERE id = ?`, id);
   }
 
   /**
-   * Whether `e` blames the key, so another may answer. Rests it, unless it only lacks the call's model or a call
-   * alongside already rests it for longer.
+   * Whether `e` blames the key, so another may answer. Rests it, unless a call alongside already rests it for longer. One
+   * that only lacks the call's model sits out that model's calls for as long instead.
    */
-  #blame(id: number, e: unknown): boolean {
+  #blame(id: number, model: string, e: unknown): boolean {
     const why = faultOf(e);
     if (!why) return false;
-    if (modelFault(...failure(e))) return true;
     const until = restUntil(why, plain(e).retryAfter, Date.now());
+    if (modelFault(...failure(e))) {
+      // Apps name the models, so it never grows past this.
+      if (this.#lacks.size >= 1000) this.#lacks.clear();
+      this.#lacks.set(`${id} ${model}`, until);
+      return true;
+    }
     this.#sql.exec(`UPDATE provider_keys SET rest = ?, rest_until = ? WHERE id = ? AND rest_until < ?`, why, until, id, until);
     return true;
   }
 
-  /** Whether one of the provider's keys rests because it was limited. */
-  #limited(provider: Provider): boolean {
-    return this.#sql.exec(`SELECT 1 FROM provider_keys WHERE provider = ? AND rest = 'limited' AND rest_until > ?`, provider, Date.now()).toArray().length > 0;
+  /** Whether one of the provider's keys rests because it was limited, and may have `model`. */
+  #limited(provider: Provider, model: string): boolean {
+    const now = Date.now();
+    return this.#sql
+      .exec(`SELECT id FROM provider_keys WHERE provider = ? AND rest = 'limited' AND rest_until > ?`, provider, now)
+      .toArray()
+      .some((r) => (this.#lacks.get(`${r.id} ${model}`) ?? 0) <= now);
   }
 
   #model(provider: Provider, model: string, apiKey: string, fetch: typeof globalThis.fetch) {
@@ -318,8 +338,8 @@ export class Gateway extends DurableObject {
       // Each try ends where the answer starts (doGenerate's whole answer, a stream's first part of it), so a key that
       // fails hands the call to the next before anything reaches the app.
       const answer = await withKeys({
-        next: (ids) => this.#nextKey(picked.provider, ids, tried),
-        call: async ({ id, key, restUntil: rested, current }) => {
+        next: (ids) => this.#nextKey(picked.provider, picked.model, ids, tried),
+        call: async ({ id, key, restUntil: rested, from }) => {
           tried.push(key);
           sent = 0;
           taken = false;
@@ -331,10 +351,11 @@ export class Gateway extends DurableObject {
           const answer = streaming ? await start() : { kind: "generated" as const, generated: await model.doGenerate(opts) };
           // It works again: its rest ends, unless a call alongside has rested it anew.
           if (rested) this.#sql.exec(`UPDATE provider_keys SET rest = NULL, rest_until = 0 WHERE id = ? AND rest_until = ?`, id, rested);
-          this.#stayOn(picked.provider, id, current);
+          this.#lacks.delete(`${id} ${picked.model}`);
+          this.#stayOn(picked.provider, id, from);
           return answer;
         },
-        blame: ({ id }, e) => this.#blame(id, e) && sent <= 1,
+        blame: ({ id }, e) => this.#blame(id, picked.model, e) && sent <= 1,
         signal: request.signal,
       });
       if (answer.kind === "generated") {
@@ -345,7 +366,7 @@ export class Gateway extends DurableObject {
         return new Response(answered, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
       }
       const { id, reader, read } = answer;
-      const blame = (e: unknown) => this.#blame(id, e);
+      const blame = (e: unknown) => this.#blame(id, picked.model, e);
       const enc = new TextEncoder();
       const body = new ReadableStream<Uint8Array>({
         async pull(controller) {
@@ -387,7 +408,7 @@ export class Gateway extends DurableObject {
       if ((request.signal.aborted && sent) || sent > 1 || (taken && !fault)) count();
       const { message, status } = plain(e, tried);
       // A limited key may answer soon, whatever the others said.
-      if (fault === "refused" && this.#limited(picked.provider)) return gatewayError(429, "rate_limit_exceeded", `${name} limited or refused the keys saved in AI Gateway. Try again later.`);
+      if (fault === "refused" && this.#limited(picked.provider, picked.model)) return gatewayError(429, "rate_limit_exceeded", `${name} limited or refused the keys saved in AI Gateway. Try again later.`);
       if (modelFault(...failure(e))) return gatewayError(400, "invalid_request_error", message);
       if (fault === "refused")
         return gatewayError(403, "invalid_request_error", tried.length > 1 ? `${name} refused every key saved in AI Gateway.` : `${name} refused the key saved in AI Gateway.`, "bad-key");
