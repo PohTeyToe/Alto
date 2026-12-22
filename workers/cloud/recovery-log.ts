@@ -28,17 +28,21 @@ import { didFetcher, log, type Env } from "./worker";
 export const RECOVERY_LOG_ORIGIN = "alto-os.com/recovery-log";
 
 /**
- * The log's verifier key, which this host pins (GET /api/cloud/recovery-log/key says it). While it is empty the host
- * neither writes to the log nor counts from it.
+ * The log's verifier key, which this host pins (GET /api/cloud/recovery-log/key says it).
  */
-export const RECOVERY_LOG_VKEY = "";
+export const RECOVERY_LOG_VKEY = "alto-os.com/recovery-log+2163efd8+ARU5is92SPjQjlwuqi2NLVyj9kpvySMeeLQ0rsqk4Sv/";
 
 /**
  * Times the log sets on an app's first entry instead of the moment it writes it, by app folder. Each is a decision to
  * shorten or skip the 72 hours for a move both DIDs already say, and shows for good as an entry whose `time` is before its
  * `published`. An app with any entry already gets no set time: one whose move was cancelled waits the whole 72 hours.
  */
-const SET_TIMES: Readonly<Record<string, string>> = {};
+const SET_TIMES: Readonly<Record<string, string>> = {
+  canvas: "2026-12-18T00:00:00Z",
+  browse: "2026-12-18T00:00:00Z",
+  baseline: "2026-12-18T00:00:00Z",
+  stickies: "2026-12-18T00:00:00Z",
+};
 
 const FROM = /^did:web:appos\.assistant-ui\.workers\.dev:apps:([a-z0-9][a-z0-9-]{0,62})$/;
 const TO = /^did:web:alto-os\.com:apps:([a-z0-9][a-z0-9-]{0,62})$/;

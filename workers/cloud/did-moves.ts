@@ -41,7 +41,7 @@
 // One object for the host: moves are few, and the committed list is one read.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
-import { countedFrom, firstPartyMove, RECOVERY_LOG_VKEY, type KnownHead, type LoggedEntry } from "./recovery-log";
+import { countedFrom, firstPartyMove, type KnownHead, type LoggedEntry } from "./recovery-log";
 import { didFetcher, log, type Env } from "./worker";
 
 /** How long both documents must keep pointing at each other before the move commits. */
@@ -210,7 +210,7 @@ export class DidMoves extends DurableObject<Env> {
 
   /** The ends the Alto Recovery Log hasn't been told of. */
   #untold(): Row[] {
-    return RECOVERY_LOG_VKEY ? this.ctx.storage.sql.exec(`SELECT * FROM ended ORDER BY id`).toArray() : [];
+    return this.ctx.storage.sql.exec(`SELECT * FROM ended ORDER BY id`).toArray();
   }
 
   /** Tells the Alto Recovery Log every end it doesn't know, in order; the alarm tries again when it can't. */
@@ -231,7 +231,7 @@ export class DidMoves extends DurableObject<Env> {
    * earlier end of `from`'s, or when it can't be asked or its answer doesn't check out.
    */
   async #loggedAt(from: string, to: string, seen: number): Promise<number | undefined> {
-    if (!RECOVERY_LOG_VKEY || !firstPartyMove(from, to)) return undefined;
+    if (!firstPartyMove(from, to)) return undefined;
     await this.#tell();
     if (this.#untold().some((e) => e.from_did === from)) return undefined;
     try {
