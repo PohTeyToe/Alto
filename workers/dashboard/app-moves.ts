@@ -3,7 +3,7 @@
 // public/apps/<app>/did.json, the old DID's:
 //   - on alto-os.com, the new DID's (newDocument): the key Mint holds (#mint; the keys kept as files, #alto and
 //     #release, aren't listed there), the same build floor, its feed at feed.json beside it, and the old DID named as
-//     the one it moved from. An app has none there until Mint made its new key (app-new-keys.json) or it has a proof;
+//     the one it moved from. An app has none there until Mint made its new key (app-new-keys.json);
 //   - on the old host, the old DID's as it is, with AltoMovedTo and the old key's proof once app-moves.json has one for
 //     it (ALTO_APPS_MOVED is "1" in wrangler.jsonc). Landing a proof starts the host's 72 hours for that app
 //     (workers/cloud/did-moves.ts), and is Simon's to approve; taking it out while the move is pending cancels it:
@@ -28,29 +28,18 @@ export const newDid = (app: string) => `did:web:${NEW_HOST}:apps:${app}`;
 /** The new DID's update feed. */
 export const newFeedPath = (app: string) => `/apps/${app}/feed.json`;
 
-/** Every DID a first-party app has had, its newest first; any other app's DID alone. */
-export function firstPartyDids(did: string): string[] {
-  const app = newApp(did) ?? oldApp(did);
-  return app ? [newDid(app), oldDid(app)] : [did];
-}
-
-/**
- * The copy of the app `did` among `apps`: the one that runs as it, else the one on its other first-party DID. Alto's own
- * lists change to the new DIDs at once, and a copy follows its move later (src/lib/did-moves.ts), or not while a host
- * holds it back: it is the same app all along, never one to add again.
- */
-export function copyOf<T extends { bundleId?: string }>(apps: Iterable<T>, did: string): T | undefined {
-  const here = [...apps];
-  return here.find((a) => a.bundleId === did) ?? here.find((a) => a.bundleId !== undefined && firstPartyDids(did).includes(a.bundleId));
-}
-
 /** The proof each app's old key signed (scripts/app-moves.mjs prove), by app folder: with ALTO_APPS_MOVED set, landing one starts that app's move. */
 export const MOVE_PROOFS: Readonly<Record<string, string>> = proofs;
 
 /**
- * The P-384 key Mint made for an app's new DID (scripts/app-moves.mjs keys), by app folder. The 20 apps that moved first
- * have none here: their new documents list the old document's #mint key.
+ * The apps that moved first, for good since Dec 21, 2026. Their new documents list the old document's #mint key, and are
+ * served by this list alone, whatever app-moves.json holds: their builds verify against them. Never take one out.
  */
+export const MOVED_FIRST: ReadonlySet<string> = new Set([
+  "aigateway", "bakeoff", "blueprints", "braindump", "calendar", "code", "codestorage", "docs", "files", "frame", "harvest", "lightbox", "mail", "markdown", "mint", "shiplog", "slides", "switchboard", "tracehub", "tracelake",
+]);
+
+/** The P-384 key Mint made for the new DID of any other app (scripts/app-moves.mjs keys), by app folder. Never take one out once its app has a build there. */
 export const NEW_KEYS: Readonly<Record<string, string>> = newKeys;
 
 /** The old documents' keys kept as files (on the Mac mini, then offline): never listed on alto-os.com. */
@@ -66,14 +55,14 @@ const services = (d: Doc): Service[] => (Array.isArray(d.service) ? (d.service a
  * for it, but only Mint's (#mint) where it lists one: the old keys kept as files (#alto, #release) don't. With a key of
  * its own (NEW_KEYS) it lists that one alone. Its updates entry (with the same floor) points at its own feed, it has no
  * move entries of the old one's, and it names the old DID: in alsoKnownAs, or AltoMovedFrom for the apps that moved first.
- * Undefined for a document that isn't a first-party app's, and for an app with neither a new key nor a proof.
+ * Undefined for a document that isn't a first-party app's, and for an app that has yet to get its new key.
  */
 export function newDocument(old: unknown): Doc | undefined {
   const d = old as Doc | null;
   const app = d && typeof d === "object" && typeof d.id === "string" ? oldApp(d.id) : undefined;
   if (!app) return undefined;
   const key = NEW_KEYS[app];
-  if (!key && !MOVE_PROOFS[app]) return undefined;
+  if (!key && !MOVED_FIRST.has(app)) return undefined;
   const [from, to] = [oldDid(app), newDid(app)];
   const doc = JSON.parse(JSON.stringify(d).replaceAll(`"${from}"`, `"${to}"`).replaceAll(`"${from}#`, `"${to}#`)) as Doc;
   const methods = Array.isArray(doc.verificationMethod) ? (doc.verificationMethod as { id?: unknown }[]) : [];

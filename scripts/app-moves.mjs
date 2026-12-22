@@ -16,11 +16,12 @@
 //                                        cancels it
 //   node scripts/app-moves.mjs dry-run   what landing the proofs here changes, read live: per app, the entry its old
 //                                        document gains, and whether the move would hold (proof, new document, a build on
-//                                        its feed). Exits 1 when an app with a proof here isn't ready
+//                                        its feed). Exits 1 when an app with a proof here isn't ready, or one the host
+//                                        committed would lose its new document
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, oldApp, oldDid, oldDocument, OLD_HOST } from "../workers/dashboard/app-moves.ts";
+import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, MOVED_FIRST, oldApp, oldDid, oldDocument, OLD_HOST } from "../workers/dashboard/app-moves.ts";
 import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, parseDid, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
@@ -47,7 +48,7 @@ const [command] = process.argv.slice(2);
 if (command === "keys") {
   const keys = JSON.parse(readFileSync(keysFile, "utf8"));
   for (const { app } of apps) {
-    if (keys[app] || movedToEntry(app)) continue;
+    if (keys[app] || MOVED_FIRST.has(app)) continue;
     // Mint says why it refused (not signed in: mint login) on stderr. A DID with no document yet needs no proof.
     const out = execFileSync(process.execPath, [join(repo, "apps/mint/cli/mint.ts"), "key", "create", newDid(app), "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
     const key = JSON.parse(out).key;
@@ -81,19 +82,30 @@ if (command === "keys") {
 } else if (command === "dry-run") {
   const live = /"ALTO_APPS_MOVED":\s*"1"/.test(readFileSync(wrangler, "utf8"));
   console.log(`ALTO_APPS_MOVED is ${live ? "set: a proof landed here starts its app's move" : "unset: no old document says it moved"}.\n`);
+  // Moved for good: their new DIDs are live, so their documents must stay, and their proofs with them (each install that
+  // comes back later checks its move by it).
+  const res = await fetch(`https://${NEW_HOST}/api/cloud/did-moves`);
+  if (!res.ok) throw new Error(`app-moves: the host's committed moves answered ${res.status}.`);
+  const committed = new Set((await res.json()).moves.flatMap((m) => (oldApp(m.from) && m.to === newDid(oldApp(m.from)) ? [oldApp(m.from)] : [])));
+  const lost = [...committed].filter((app) => {
+    const file = join(dir, app, "did.json");
+    return !movedToEntry(app) || !existsSync(file) || !newDocument(JSON.parse(readFileSync(file, "utf8")));
+  });
   const notReady = [];
+  const broken = [];
   let ready = 0;
   for (const a of apps) {
     const { ok, text } = await readiness(a);
     if (ok) ready++;
+    else if (committed.has(a.app)) broken.push(a.app);
     else if (movedToEntry(a.app)) notReady.push(a.app);
     console.log(text);
   }
   console.log(`${ready} of ${apps.length} ready. Not moved here: a DID document with no app here, did:key apps, other hosts' did:web, Mint's did:web:${OLD_HOST}:mint:… apps.`);
-  if (notReady.length) {
-    console.error(`app-moves: not ready: ${notReady.join(", ")}. Make them ready, or take their proofs out of ${proofsFile}, before landing.`);
-    process.exitCode = 1;
-  }
+  if (lost.length) console.error(`app-moves: moved for good, and this checkout drops their new document or proof: ${lost.join(", ")}. Put it back.`);
+  if (broken.length) console.error(`app-moves: moved for good, and something above is wrong: ${broken.join(", ")}. Run it again, then fix that; their proofs and documents stay.`);
+  if (notReady.length) console.error(`app-moves: not moved yet, and not ready: ${notReady.join(", ")}. Make them ready before landing, or take their proofs out of ${proofsFile} (while a move is pending, that cancels it).`);
+  if (lost.length || broken.length || notReady.length) process.exitCode = 1;
 } else {
   console.error("usage: node scripts/app-moves.mjs keys | prove | dry-run");
   process.exit(1);
