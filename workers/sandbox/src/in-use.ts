@@ -80,12 +80,15 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
     if (!now.trim() || now === saved) return false;
     return !left || left !== saved || (!(isNumber(now) && isNumber(left)) && (now.includes(left) || left.includes(now)));
   };
-  /** Text not known to be saved whose field went, and when: an app that shows it again in a new field (a draft per channel) hasn't saved it since. */
-  const gone = new Map<string, number>();
+  /**
+   * Text not known to be saved whose field went, when that field was last empty (`since`) and when it went (`went`): an
+   * app that shows it again in a new field (a draft per channel) hasn't saved it since.
+   */
+  const gone = new Map<string, { since: number; went: number }>();
   /** What commands their host didn't take held: an app may put it back in a field nobody wrote in since. */
   let refused: string[] = [];
   /** Since when text a page shows is known not to be saved, if it is. */
-  const unsaved = (text: string) => (text.trim() ? (gone.get(text) ?? (text.length >= CARRIED_MIN && !isNumber(text) && refused.some((body) => holds(body, text)) ? performance.now() : undefined)) : undefined);
+  const unsaved = (text: string) => (text.trim() ? (gone.get(text)?.since ?? (text.length >= CARRIED_MIN && !isNumber(text) && refused.some((body) => holds(body, text)) ? performance.now() : undefined)) : undefined);
   /** The fields whose text would be lost now. */
   const drafts = () => {
     if (gone.size || refused.length)
@@ -104,7 +107,7 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
       const editable = el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || el.isContentEditable;
       if (!el.isConnected || !editable) {
         fields.delete(el);
-        if (waits(now, kept)) gone.set(now, kept.since);
+        if (waits(now, kept)) gone.set(now, { since: kept.since, went: performance.now() });
       }
       else if (waits(now, kept)) out.push({ el, kept, now });
     }
@@ -187,7 +190,7 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
       if (has(now)) kept.saved = now;
       else if (kept.left && has(kept.left)) kept.saved = kept.left;
     }
-    for (const [text, since] of gone) if (at >= since && holds(whole, text)) gone.delete(text);
+    for (const [text, { since }] of gone) if (at >= since && holds(whole, text)) gone.delete(text);
   };
   /** A call's body, on its way: what to call once it got there; undefined when it can hold none of the person's text. */
   const carries = (body: unknown): (() => void) | undefined => {
@@ -206,10 +209,15 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
    */
   const owed = new Map<string, number>();
   const theirs = (body: string) => [...gone.keys(), ...[...fields.keys()].map(textOf)].some((text) => text.trim() && holds(body, text));
+  /**
+   * Whether a command may hold text of theirs that isn't recognised in it: an app may send it trimmed, cut in parts or
+   * with other line ends. While any text isn't known to be saved, every command with words in it may.
+   */
+  const mayBeTheirs = (body: string) => owed.size < MAX_COMMANDS && (gone.size > 0 || drafts().length > 0) && /:\s*"[^"]|[[,]\s*"[^"]+"\s*[\],]/.test(body);
   /** Whether the page keeps text of theirs that no host has, in the last CALL_MAX_MS: in a command, or gone with its field. */
   const owes = (now: number) => {
     for (const [body, at] of owed) if (now - at >= CALL_MAX_MS) owed.delete(body);
-    return owed.size > 0 || [...gone.values()].some((since) => now - since < CALL_MAX_MS);
+    return owed.size > 0 || [...gone.values()].some(({ went }) => now - went < CALL_MAX_MS);
   };
   let hearing = false;
   /** The host spoke again meanwhile: the page has SHOWN_MS from then. */
@@ -263,8 +271,10 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
         for (const c of its) {
           const body = JSON.stringify(c.params) ?? "";
           const arrived = carries(body);
-          if (arrived) waiting.set(numberOf(c), { arrived, body });
-          if (owed.has(body) || (arrived && theirs(body))) owed.set(body, performance.now());
+          // Sent again, it is still owed, though no field is left to hold its text: its answer counts all the same.
+          const due = owed.has(body) || (!!arrived && (theirs(body) || mayBeTheirs(body)));
+          if (arrived || due) waiting.set(numberOf(c), { arrived, body });
+          if (due) owed.set(body, performance.now());
         }
         // The oldest of those nobody answers go (a cursor's, many a second).
         for (const oldest of waiting.keys()) {
