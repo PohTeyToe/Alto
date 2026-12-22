@@ -2,6 +2,7 @@
 // in hand (tools.tsx) and for what new items start as (settings.tsx). Colors are the board's inks, by name.
 import { CircleIcon, DiamondIcon, HexagonIcon, PentagonIcon, RectangleHorizontalIcon, SquareIcon, StarIcon, TriangleIcon } from "@hugeicons/core-free-icons";
 import { ChoiceField, Icon, NumberField, Pop, Tip, type AnyIcon } from "alto-ui/kit";
+import { radioKeys } from "alto-ui/keys";
 import type { ReactNode } from "react";
 import { COLORS, FONTS, HEADS, ROUTES, type Fill, type Font, type Head, type Route, type Shape } from "../backend/src/board";
 import { fillOf } from "./items";
@@ -31,13 +32,14 @@ export const Named = ({ name, children }: { name: string; children: ReactNode })
   </div>
 );
 
-/** Colors to choose one of, as dots: the one in use has a navy ring. `value` undefined: none of them, or several. */
-export function Swatches<T extends string>({ label, value, options, onChange }: { label: string; value: T | undefined; options: readonly T[]; onChange: (value: T) => void }) {
+/** Colors to choose one of, as dots: the one in use has a navy ring. `value` undefined: none of them, or several. `onDone`: after a press on one, which an arrow key's choice isn't. */
+export function Swatches<T extends string>({ label, value, options, onChange, onDone }: { label: string; value: T | undefined; options: readonly T[]; onChange: (value: T) => void; onDone?: () => void }) {
+  const stop = value && options.includes(value) ? value : options[0];
   return (
-    <div className="cv-swatches" role="radiogroup" aria-label={label}>
+    <div className="cv-swatches" role="radiogroup" aria-label={label} onKeyDown={(e) => radioKeys(e, (i) => onChange(options[i]!))}>
       {options.map((o) => (
         <Tip key={o} label={colorName(o)}>
-          <button type="button" role="radio" aria-checked={o === value} aria-label={colorName(o)} data-none={o === "none" || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(o)}>
+          <button type="button" role="radio" tabIndex={o === stop ? 0 : -1} aria-checked={o === value} aria-label={colorName(o)} data-none={o === "none" || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => (onChange(o), onDone?.())}>
             <span style={{ background: paint(o) }} />
           </button>
         </Tip>
@@ -63,7 +65,7 @@ export function ColorField<T extends string>({ label, value, options, onChange }
     >
       {(close) => (
         <div className="cv-pop">
-          <Swatches label={label} value={value} options={options} onChange={(v) => (onChange(v), close())} />
+          <Swatches label={label} value={value} options={options} onChange={onChange} onDone={close} />
         </div>
       )}
     </Pop>

@@ -6,6 +6,7 @@ import { useStatewire } from "statewire";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
+import { radioKeys } from "alto-ui/keys";
 import { useCanWrite } from "alto-ui/live";
 import { COLOR_NAMES, COLORS, EDGE, MAX_POINTS, SIZE_NAMES, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 import { moveBoard } from "./move";
@@ -125,19 +126,19 @@ const shown = (color: string) => (color === INK ? "var(--ink)" : color);
 function Pen({ color, size, onColor, onSize }: { color: string; size: number; onColor: (color: string) => void; onSize: (size: number) => void }) {
   return (
     <>
-      <div className="pill" role="radiogroup" aria-label="Color">
+      <div className="pill" role="radiogroup" aria-label="Color" onKeyDown={(e) => radioKeys(e, (i) => onColor(COLORS[i]!))}>
         {COLORS.map((c, i) => (
           <Tip key={c} label={COLOR_NAMES[i]!}>
-            <button type="button" role="radio" aria-checked={c === color} aria-label={COLOR_NAMES[i]} className="ib pen-color" onClick={() => onColor(c)}>
+            <button type="button" role="radio" tabIndex={c === color ? 0 : -1} aria-checked={c === color} aria-label={COLOR_NAMES[i]} className="ib pen-color" onClick={() => onColor(c)}>
               <span style={{ background: shown(c) }} />
             </button>
           </Tip>
         ))}
       </div>
-      <div className="pill" role="radiogroup" aria-label="Size">
+      <div className="pill" role="radiogroup" aria-label="Size" onKeyDown={(e) => radioKeys(e, (i) => onSize(SIZES[i]!))}>
         {SIZES.map((s, i) => (
           <Tip key={s} label={SIZE_NAMES[i]!}>
-            <button type="button" role="radio" aria-checked={s === size} aria-label={SIZE_NAMES[i]} className={s === size ? "ib pen-size is-on" : "ib pen-size"} onClick={() => onSize(s)}>
+            <button type="button" role="radio" tabIndex={s === size ? 0 : -1} aria-checked={s === size} aria-label={SIZE_NAMES[i]} className={s === size ? "ib pen-size is-on" : "ib pen-size"} onClick={() => onSize(s)}>
               <span style={{ width: 4 + s * 400, height: 4 + s * 400 }} />
             </button>
           </Tip>

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog, dialogActions } from "./Dialog";
-import { composing } from "alto-ui/keys";
+import { composing, radioKeys } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import type { InstalledApp } from "../lib/apps";
@@ -437,9 +437,9 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
               <span className={`${pickerLabel} for-apps leading-[32px]`} id="picker-app-label">
                 App
               </span>
-              <div className="picker-apps flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="picker-app-label">
+              <div className="picker-apps flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="picker-app-label" onKeyDown={(e) => radioKeys(e, (i) => setApp(choices![i]))}>
                 {(choices ?? []).map((a) => (
-                  <button key={a.id} type="button" role="radio" aria-checked={a.id === app?.id} className="picker-app h-8 inline-flex items-center gap-1.5 py-0 pr-3.5 pl-2 border border-border rounded-full bg-background text-foreground [&.picker-app]:[button&]:text-ui font-normal [button&]:[--icon:18px] hover:bg-hover aria-checked:border-transparent [button&[aria-checked='true']]:bg-selected aria-checked:font-book" onClick={() => setApp(a)}>
+                  <button key={a.id} type="button" role="radio" tabIndex={a.id === app?.id ? 0 : -1} aria-checked={a.id === app?.id} className="picker-app h-8 inline-flex items-center gap-1.5 py-0 pr-3.5 pl-2 border border-border rounded-full bg-background text-foreground [&.picker-app]:[button&]:text-ui font-normal [button&]:[--icon:18px] hover:bg-hover aria-checked:border-transparent [button&[aria-checked='true']]:bg-selected aria-checked:font-book" onClick={() => setApp(a)}>
                     <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
                     {a.name}
                   </button>

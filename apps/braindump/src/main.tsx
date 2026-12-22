@@ -6,6 +6,7 @@ import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Button, cn, confirm } from "alto-ui";
+import { radioKeys } from "alto-ui/keys";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Copy, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -709,12 +710,13 @@ function Dump({ state, commands, canEdit = true }: Source & { canEdit?: boolean 
                   )}
                 </div>
                 <div className="ml-auto flex items-center gap-1 max-sm:gap-0">
-                  <div role="radiogroup" aria-label="Format as" className="shapes">
+                  <div role="radiogroup" aria-label="Format as" className="shapes" onKeyDown={(e) => radioKeys(e, (i) => setKind(SHAPES[i]!.kind))}>
                     {SHAPES.map((s) => (
                       <button
                         key={s.kind}
                         type="button"
                         role="radio"
+                        tabIndex={kind === s.kind ? 0 : -1}
                         aria-checked={kind === s.kind}
                         onClick={() => setKind(s.kind)}
                       >

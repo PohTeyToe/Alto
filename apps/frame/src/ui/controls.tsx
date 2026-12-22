@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
-import { composing } from "alto-ui/keys";
+import { composing, radioKeys } from "alto-ui/keys";
 import { Select } from "alto-ui";
 
 export function IconButton({
@@ -246,13 +246,15 @@ export function SelectField<T extends string | number>({ label, value, options, 
 
 /** A row of mutually exclusive icon buttons. */
 export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T | "mixed"; options: { value: T; label: string; icon: IconName }[]; onChange: (value: T) => void }) {
+  const stop = Math.max(0, options.findIndex((o) => o.value === value));
   return (
-    <div role="radiogroup" aria-label={label} className="flex h-7 rounded-md bg-field p-0.5">
-      {options.map((o) => (
+    <div role="radiogroup" aria-label={label} onKeyDown={(e) => radioKeys(e, (i) => onChange(options[i]!.value))} className="flex h-7 rounded-md bg-field p-0.5">
+      {options.map((o, i) => (
         <button
           key={o.value}
           type="button"
           role="radio"
+          tabIndex={i === stop ? 0 : -1}
           aria-checked={value === o.value}
           aria-label={o.label}
           title={o.label}
