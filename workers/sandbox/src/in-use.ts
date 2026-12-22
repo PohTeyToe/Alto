@@ -11,10 +11,13 @@
  *   recording  a microphone, camera or screen track is live
  *   playing    sound or video with sound is playing
  *
+ * `owes`: the page keeps text of theirs that no host took yet, though no field may show it any more: the page alone has
+ * it, and sends it again. For CALL_MAX_MS after it was last sent; one its host refused for good too, as long.
+ *
  * Where it can't tell, it says something waits: the person has the notice's Update. Kept free of imports and of
  * anything outside it: it is stringified into the page (inject.ts), before the app's own scripts.
  */
-export function watchUse(): () => { idle: number; waiting?: string } {
+export function watchUse(): () => { idle: number; waiting?: string; owes: boolean } {
   /** A call not seen to end counts as running this long at most. */
   const CALL_MAX_MS = 10 * 60_000;
   /** What the person did this soon before the host went out of reach may not have got there either. */
@@ -197,6 +200,17 @@ export function watchUse(): () => { idle: number; waiting?: string } {
     const at = performance.now();
     return () => settle(sent, at);
   };
+  /**
+   * The commands that hold text the person wrote and that no host took yet, and when each was last sent: no field may
+   * show it any more, and the page alone keeps it and sends it again.
+   */
+  const owed = new Map<string, number>();
+  const theirs = (body: string) => [...gone.keys(), ...[...fields.keys()].map(textOf)].some((text) => text.trim() && holds(body, text));
+  /** Whether the page keeps text of theirs that no host has, in the last CALL_MAX_MS: in a command, or gone with its field. */
+  const owes = (now: number) => {
+    for (const [body, at] of owed) if (now - at >= CALL_MAX_MS) owed.delete(body);
+    return owed.size > 0 || [...gone.values()].some((since) => now - since < CALL_MAX_MS);
+  };
   let hearing = false;
   /** The host spoke again meanwhile: the page has SHOWN_MS from then. */
   let again = false;
@@ -250,6 +264,7 @@ export function watchUse(): () => { idle: number; waiting?: string } {
           const body = JSON.stringify(c.params) ?? "";
           const arrived = carries(body);
           if (arrived) waiting.set(numberOf(c), { arrived, body });
+          if (owed.has(body) || (arrived && theirs(body))) owed.set(body, performance.now());
         }
         // The oldest of those nobody answers go (a cursor's, many a second).
         for (const oldest of waiting.keys()) {
@@ -263,8 +278,10 @@ export function watchUse(): () => { idle: number; waiting?: string } {
           const its = waiting.get(numberOf(c));
           if (!its || c.type === undefined || c.type === "applied") continue;
           waiting.delete(numberOf(c));
-          if (c.type === "result") its.arrived?.();
-          else refused = [...refused.slice(1 - MAX_REFUSED), its.body];
+          if (c.type === "result") {
+            owed.delete(its.body);
+            its.arrived?.();
+          } else refused = [...refused.slice(1 - MAX_REFUSED), its.body];
         }
       },
     };
@@ -461,6 +478,6 @@ export function watchUse(): () => { idle: number; waiting?: string } {
   };
   return () => {
     const now = performance.now();
-    return { idle: now - touched, waiting: waiting(now) };
+    return { idle: now - touched, waiting: waiting(now), owes: owes(now) };
   };
 }

@@ -191,6 +191,9 @@ function tabInfoOf(
 const MATCH_AFTER_MS = 3000;
 const MATCH_EVERY_MS = 10 * 60 * 1000;
 
+/** How long something a page wrote may stay unsaved, with the app waiting to move on it, before the tab says so. */
+const UNSAVED_MS = 3 * 60 * 1000;
+
 /** How long a closed or sleeping tab's frame lives on, hidden, before it is removed (AppHost). */
 const LINGER_MS = 1200;
 
@@ -395,6 +398,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const [generation, setGeneration] = useState(0);
+  /** The app is to move to another DID, and the frame keeps something its host hasn't taken since then (let-go.ts): said once that has lasted UNSAVED_MS. */
+  const unsaved = useRef<number>(undefined);
+  const [sayUnsaved, setSayUnsaved] = useState<boolean | "closed">(false);
   /** Its frame is away while the app moves to another DID (let-go.ts). */
   const [paused, setPaused] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -593,6 +599,11 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         frames: () => [...(slot.current?.querySelectorAll<HTMLIFrameElement>(":scope > iframe, .app-embeds > .loaded > iframe") ?? [])],
         working: () => isHeld(id),
         looked: () => isShowing.current && document.visibilityState === "visible",
+      },
+      held: (why) => {
+        unsaved.current = why === "unsent" || why === "text" ? (unsaved.current ?? Date.now()) : undefined;
+        const long = unsaved.current !== undefined && Date.now() - unsaved.current >= UNSAVED_MS;
+        setSayUnsaved((was) => (long ? was || true : false));
       },
       pause: () => {
         restartAt.current = at.current;
@@ -842,31 +853,45 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         />
       )}
       <div ref={slot} style={{ display: "contents" }} />
+      {app && !next && sayUnsaved === true && <UnsavedNotice name={app.name} onClose={() => setSayUnsaved("closed")} />}
       {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => moveTo(next)} onClose={() => setWaits("closed")} />}
+    </div>
+  );
+}
+
+/** Where a notice about the app's frame stands: under where apps have their bars, at the top and the foot. */
+const frameNotice = "app-update absolute z-2 inset-x-0 top-14 w-max max-w-[calc(100%_-_24px)] mx-auto flex items-center gap-1 py-1 pr-1 pl-3.5 border border-border rounded-full bg-background text-foreground text-ui [box-shadow:0_4px_16px_rgb(0_0_0_/_0.1)] [&>span]:min-w-0 [&_button]:flex-none";
+
+const CloseNotice = ({ onClose }: { onClose: () => void }) => (
+  <button type="button" className={ghostButton} aria-label="Close" onClick={onClose}>
+    <Icon name="cancel-01" size={14} />
+  </button>
+);
+
+/** Something written here hasn't been saved for UNSAVED_MS, and the app's move waits for it (let-go.ts). */
+function UnsavedNotice({ name, onClose }: { name: string; onClose: () => void }) {
+  return (
+    <div className={frameNotice} role="status" data-unsaved>
+      <span>Something you wrote in {name} isn't saved yet. Copy it before you close this tab.</span>
+      <CloseNotice onClose={onClose} />
     </div>
   );
 }
 
 /**
  * The app has a newer build here and its frame is in use: it moves by itself once it isn't (build-moves.ts), or now, on
- * Update. Under where apps have their bars, at the top and the foot.
+ * Update.
  */
 function UpdateNotice({ name, waits, onUpdate, onClose }: { name: string; waits: Waits; onUpdate: () => void; onClose: () => void }) {
   return (
-    <div
-      className="app-update absolute z-2 inset-x-0 top-14 w-max max-w-[calc(100%_-_24px)] mx-auto flex items-center gap-1 py-1 pr-1 pl-3.5 border border-border rounded-full bg-background text-foreground text-ui [box-shadow:0_4px_16px_rgb(0_0_0_/_0.1)] [&>span]:min-w-0 [&_button]:flex-none"
-      role="status"
-      data-update-waits={waits}
-    >
+    <div className={frameNotice} role="status" data-update-waits={waits}>
       <span>
         {name} has an update.{waits === "text" || waits === "unsent" ? " What you wrote here may not be saved yet." : ""}
       </span>
       <button type="button" className={ghostButton} onClick={onUpdate}>
         Update
       </button>
-      <button type="button" className={ghostButton} aria-label="Close" onClick={onClose}>
-        <Icon name="cancel-01" size={14} />
-      </button>
+      <CloseNotice onClose={onClose} />
     </div>
   );
 }

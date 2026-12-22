@@ -12,7 +12,7 @@
 //
 // Either counts the tabs that run the app (logs.ts framesLock) and wants a word from each: silence is a frame in use.
 // Each frame that went comes back on its own page, as the app then is, once the move's lock is let go, done or not.
-import { blockedBy } from "./build-moves";
+import { blockedBy, type Waits } from "./build-moves";
 import { framesLock, framesOf } from "./logs";
 
 /** A frame of an app here, as it goes and comes back. */
@@ -22,6 +22,8 @@ export interface Held {
   running(): boolean;
   /** What build-moves.ts asks of it, or none for one that only shows a file (a widget). */
   use?: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean };
+  /** Hears, each time it is asked, what holds it here; undefined when nothing does. */
+  held?(why: Waits | undefined): void;
   /** Takes the frame away at once, in this turn. */
   pause(): void;
   resume(): void;
@@ -53,7 +55,9 @@ async function here(appId: string, go: boolean): Promise<boolean> {
   const gone: Held[] = [];
   const free = await Promise.all(
     mine.map(async (h) => {
-      if (await blockedNow(h)) return false;
+      const why = await blockedNow(h);
+      h.held?.(why);
+      if (why) return false;
       if (go && h.running()) {
         h.pause();
         gone.push(h);
