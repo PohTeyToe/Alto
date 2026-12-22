@@ -43,6 +43,7 @@ import {
   type Promotion,
 } from "./mint-core";
 import { readMintDid } from "./mint-did";
+import { townDid, townFeed } from "./town-did";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, verifyDeployRange } from "./deploy";
 import { hex } from "../dashboard/src/lib/swbn/digest";
@@ -96,6 +97,16 @@ export interface Links {
 
 const storeName = (slug: string) => `s:${slug}`;
 
+/** An app as alto.town shows it to anyone: production's own words, the author's, as text to escape. */
+export interface ShownApp {
+  slug: string;
+  did: string;
+  name: string;
+  description?: string;
+  version: string;
+  updated: number;
+}
+
 interface AppRow {
   slug: string;
   name: string;
@@ -103,6 +114,8 @@ interface AppRow {
   created: number;
   next_build: number;
   unlisted: number | null;
+  /** The name it was first published under on alto.town, in its DID for good; null for an app of a store from before. */
+  town: string | null;
 }
 
 /**
@@ -398,6 +411,7 @@ export class MintStore extends DurableObject<MintEnv> {
     sql.exec(`CREATE TABLE IF NOT EXISTS apps (slug TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, created INTEGER NOT NULL, next_build INTEGER NOT NULL)`);
     // When the app was unlisted; null while it is listed. Apps from before are listed.
     if (!sql.exec(`SELECT 1 FROM pragma_table_info('apps') WHERE name = 'unlisted'`).toArray().length) sql.exec(`ALTER TABLE apps ADD COLUMN unlisted INTEGER`);
+    if (!sql.exec(`SELECT 1 FROM pragma_table_info('apps') WHERE name = 'town'`).toArray().length) sql.exec(`ALTER TABLE apps ADD COLUMN town TEXT`);
     sql.exec(`CREATE TABLE IF NOT EXISTS keys (app TEXT PRIMARY KEY, private_pkcs8 BLOB NOT NULL, public_raw BLOB NOT NULL, created INTEGER NOT NULL)`);
     // P-384 rotation columns for apps originally created with an Ed25519 key (dual-listed in did.json so older builds keep verifying).
     const keyCols = new Set(sql.exec(`SELECT name FROM pragma_table_info('keys')`).toArray().map((r) => r.name));
@@ -534,7 +548,6 @@ export class MintStore extends DurableObject<MintEnv> {
   async publicFile(app: string | null, file: string): Promise<unknown | null> {
     const s = this.ctx.storage.kv.get<{ slug: string }>("store");
     if (!s) return null;
-    const origin = mintOrigin(this.env);
     if (file === "catalog.json") {
       const apps = this.#apps().filter((a) => a.production && !a.unlisted);
       return {
@@ -551,8 +564,30 @@ export class MintStore extends DurableObject<MintEnv> {
       };
     }
     const row = app ? this.#appRow(app) : undefined;
-    if (!row) return null;
-    const urls = mintUrls(origin, s.slug, row.slug);
+    return row ? this.#file(row, file) : null;
+  }
+
+  /** The apps this person's store offers on alto.town, or `app` alone when it is one of them. */
+  shown(app: string | null): ShownApp[] {
+    const rows = app ? [this.#appRow(app)].filter((r) => r !== undefined) : this.#appRows();
+    return rows.flatMap((row) => {
+      const current = row.town && !row.unlisted ? this.#promotions(row.slug)[0] : undefined;
+      const d = current && this.#deployment(current.deployment);
+      if (!d) return [];
+      const own = this.#listing(d.id);
+      return [{ slug: row.slug, did: this.#urls(row).did, name: own?.name ?? row.name, ...(own?.description ? { description: own.description } : {}), version: d.version, updated: current!.at }];
+    });
+  }
+
+  /** `app`'s file on <name>.alto.town (town.ts townFile), null for none: only under the name in its DID. */
+  townFile(name: string, app: string, file: "did.json" | "updates.json", own: boolean): unknown | null {
+    const row = this.#appRow(app);
+    if (!row || row.town !== name || (!own && !this.#promotions(app).length)) return null;
+    return this.#file(row, file);
+  }
+
+  #file(row: AppRow, file: string): unknown | null {
+    const urls = this.#urls(row);
     if (file === "did.json") {
       const key = this.ctx.storage.sql.exec(`SELECT public_raw, p384_raw FROM keys WHERE app = ?`, row.slug).toArray()[0];
       if (!key) return null;
@@ -1115,8 +1150,13 @@ export class MintStore extends DurableObject<MintEnv> {
     return { bundle, open: openLink(origin, bundle) };
   }
 
+  /** Where an app lives: on alto.town under the name it was published with, or in its store from before. */
+  #urls(row: Pick<AppRow, "slug" | "town">): { did: string; feed: string } {
+    return row.town ? { did: townDid(row.town, row.slug), feed: townFeed(row.town, row.slug) } : mintUrls(mintOrigin(this.env), this.#store().slug, row.slug);
+  }
+
   #appRow(slug: string): AppRow | undefined {
-    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted FROM apps WHERE slug = ?`, slug).toArray()[0] as never;
+    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town FROM apps WHERE slug = ?`, slug).toArray()[0] as never;
   }
 
   #app(slug: string) {
@@ -1144,11 +1184,12 @@ export class MintStore extends DurableObject<MintEnv> {
     };
   }
 
+  #appRows(): AppRow[] {
+    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town FROM apps ORDER BY slug`).toArray() as never;
+  }
+
   #apps(): MintApp[] {
-    return this.ctx.storage.sql
-      .exec(`SELECT slug, name, description, created, next_build, unlisted FROM apps ORDER BY slug`)
-      .toArray()
-      .map((r) => this.#listed(r as never));
+    return this.#appRows().map((r) => this.#listed(r));
   }
 
   #deployment(id: string): Deployment | undefined {
