@@ -7,29 +7,25 @@ import type { Send } from "./main";
 
 export type Documents = { get: (protocol: string, key?: readonly string[]) => unknown; subscribe: (listener: () => void) => () => void };
 
-export function useStream(id: string | undefined, documents: Documents | undefined, send: Send, touched: State["touched"], problem: (e: unknown) => void) {
+/** Stream `id`'s messages, for its own view alone: made anew (keyed by it) each time the stream opens, so nothing kept from the last time is shown beside a newer document. */
+export function useStream(id: string, documents: Documents | undefined, send: Send, touched: State["touched"], problem: (e: unknown) => void) {
   const stream = useSyncExternalStore(
     (listen) => documents?.subscribe(listen) ?? (() => {}),
-    () => (id === undefined ? undefined : (documents?.get(STREAM_PROTOCOL, [id]) as Stream | undefined)),
+    () => documents?.get(STREAM_PROTOCOL, [id]) as Stream | undefined,
   );
-  const [kept, setKept] = useState<{ of?: string; older?: Stream }>({});
-  const older = kept.of === id ? kept.older : undefined;
-  /** Changes the older messages of this stream, if it is the one open still. */
-  const change = (of: string | undefined, to: (older: Stream | undefined) => Stream | undefined) => setKept((now) => ({ of, older: to(now.of === of ? now.older : undefined) }));
-  const now = useRef(id);
-  now.current = id;
+  const [older, setOlder] = useState<Stream>();
 
-  const was = useRef<{ of?: string; stream?: Stream }>({});
+  const was = useRef<Stream>(undefined);
   useLayoutEffect(() => {
-    const before = was.current.of === id ? was.current.stream?.messages : undefined;
-    was.current = { of: id, stream };
+    const before = was.current?.messages;
+    was.current = stream;
     const from = stream?.messages[0]?.n;
     if (!older || !before?.length || from === undefined) return;
     // Cut off for more than the document holds, there may be messages between: history reads them again.
-    if (before.at(-1)!.n < from) return change(id, () => undefined);
+    if (before.at(-1)!.n < from) return setOlder(undefined);
     const out = before.filter((m) => m.n < from);
-    if (out.length) change(id, (o) => o && { ...o, messages: [...o.messages.filter((m) => m.n < out[0]!.n), ...out] });
-  }, [stream, id]);
+    if (out.length) setOlder((o) => o && { ...o, messages: [...o.messages.filter((m) => m.n < out[0]!.n), ...out] });
+  }, [stream]);
 
   // Counted again from 1 by a host that started again, `v` may be lower than the last one seen: then every one is new.
   const latest = touched.at(-1)?.v ?? 0;
@@ -37,10 +33,9 @@ export function useStream(id: string | undefined, documents: Documents | undefin
   useEffect(() => {
     const since = latest < seen.current ? 0 : seen.current;
     seen.current = latest;
-    if (id === undefined) return;
     for (const t of touched.filter((x) => x.v > since))
       void send.message(t.id).then(
-        (m) => now.current === id && change(id, (o) => o && { ...o, messages: o.messages.flatMap((x) => (x.id === t.id ? (m ? [m] : []) : [requoted(x, t.id, m)])) }),
+        (m) => setOlder((o) => o && { ...o, messages: o.messages.flatMap((x) => (x.id === t.id ? (m ? [m] : []) : [requoted(x, t.id, m)])) }),
         () => {},
       );
   }, [latest]);
@@ -48,9 +43,8 @@ export function useStream(id: string | undefined, documents: Documents | undefin
   /** Reads the messages before the one with id `before`; answers whether any came. */
   async function readOlder(before: string): Promise<boolean> {
     try {
-      const got = await send.history(id!, before, STREAM_SIZE);
-      if (now.current !== id) return false;
-      change(id, (o) => {
+      const got = await send.history(id, before, STREAM_SIZE);
+      setOlder((o) => {
         const all = new Map([...got.messages, ...(o?.messages ?? [])].map((m) => [m.id, m]));
         return { messages: [...all.values()].sort((a, b) => a.n - b.n), more: got.more };
       });

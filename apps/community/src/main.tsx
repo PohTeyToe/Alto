@@ -21,7 +21,7 @@ import type { Commands } from "../backend/src/host";
 import { useFileDrop, useUploads } from "./files";
 import { FormDialog } from "./form";
 import { ForumView, PostDialog, replies, TagList, ThreadDialog } from "./forum";
-import { useStream, type Documents } from "./history";
+import type { Documents } from "./history";
 import { putBack, quoted, StreamView, when, type Pending } from "./stream";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
@@ -180,14 +180,6 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   useEffect(() => {
     if (channel && live) void send.view(channel.id, thread?.id).catch(problem);
   }, [channel?.id, thread?.id, live]);
-  const main = useStream(channel?.id, documents, send, state.touched, problem);
-  const side = useStream(thread?.id, documents, send, state.touched, problem);
-  // A sent message the file has now leaves the waiting ones.
-  useEffect(() => {
-    if (!pending.length) return;
-    const have = new Set([main.stream, side.stream].flatMap((s) => s?.messages ?? []).map((m) => m.id));
-    if (pending.some((p) => have.has(p.id))) setPending((all) => all.filter((p) => !have.has(p.id)));
-  }, [main.stream, side.stream]);
 
   function post(p: Pending) {
     setPending((all) => [...all.filter((x) => x.id !== p.id), { ...p, failed: false }]);
@@ -230,6 +222,9 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   );
   /** What both views take, the channel's and the thread's. */
   const both = (id: string) => ({
+    documents,
+    send,
+    touched: state.touched,
     read: marks[id] ?? 0,
     me,
     members: state.members,
@@ -248,6 +243,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
       post({ id: crypto.randomUUID(), channel: channel!.id, ...(id === channel!.id ? {} : { thread: id }), text, ...(replyTo ? { replyTo } : {}), ...(files.length ? { files } : {}), at: Date.now() });
       uploads.sent(files.map((f) => f.id));
     },
+    onArrived: (ids: string[]) => setPending((all) => all.filter((p) => !ids.includes(p.id))),
     onRetry: post,
     onEdit: (m: Message, text: string) => run(send.edit(m.id, text)),
     onDelete: (m: Message) => setDeleting({ message: m }),
@@ -325,9 +321,6 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             {...both(thread.id)}
             place={{ id: thread.id, label: thread.title, hint: channel.forum ? "Reply to this post" : "Message this thread", slow: { channel: channel.id, seconds: isAdmin ? 0 : channel.slow } }}
             start={<ThreadStart thread={thread} tags={channel.tags} />}
-            stream={side.stream}
-            older={side.older}
-            onOlder={side.readOlder}
             canPost={canPost && !locked}
             cannotPost={cannotPost ?? (canEdit && locked ? (channel.forum ? "This post is locked." : "This thread is locked.") : undefined)}
             pinned={NONE}
@@ -360,9 +353,6 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             {...both(channel.id)}
             place={{ id: channel.id, label: `#${channel.name}`, hint: `Message #${channel.name}`, slow: { channel: channel.id, seconds: isAdmin ? 0 : channel.slow } }}
             start={<ChannelStart channel={channel} />}
-            stream={main.stream}
-            older={main.older}
-            onOlder={main.readOlder}
             canPost={canPost}
             cannotPost={cannotPost}
             goTo={goTo}

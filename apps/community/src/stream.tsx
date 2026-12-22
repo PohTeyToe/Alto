@@ -1,7 +1,7 @@
 // One stream as the page shows it, a channel in the middle or a thread beside it: its messages in a column that scrolls
 // under the bar, oldest at the top, and the composer at its foot. The newest messages are the stream's document (the
-// host's Stream, which view follows); older ones come from history as the person scrolls up, and stay here while the page
-// is open. What the person sends shows at once and is marked "Not sent. Retry" if it fails; its words are never lost.
+// host's Stream, which view follows); older ones come from history as the person scrolls up, and stay while the stream is
+// open (history.ts). What the person sends shows at once and is marked "Not sent. Retry" if it fails; its words are never lost.
 import { ArrowTurnBackwardIcon, ArrowUp02Icon, Attachment01Icon, BubbleChatIcon, Cancel01Icon, Copy01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { Avatar, IconButton, Item, LearnMore, Menu, TextReveal } from "alto-ui/kit";
@@ -9,9 +9,11 @@ import { ago } from "alto-ui/ago";
 import { copyText } from "alto-ui/clipboard";
 import { Markdown } from "alto-ui/markdown";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { LIMITS, type Member, type Message, type Stream, type Thread } from "../backend/src/community";
+import { LIMITS, type Member, type Message, type State, type Thread } from "../backend/src/community";
 import { MessageFiles, UploadTray, type Upload } from "./files";
 import { replies } from "./forum";
+import { useStream, type Documents } from "./history";
+import type { Send } from "./main";
 import { ReactButton, Reactions, useReactions } from "./reactions";
 
 /** Whether the welcome's words came in already on this page: they do once. */
@@ -48,13 +50,14 @@ function openLinks(e: MouseEvent) {
 /** What a system line says happened. */
 const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed" };
 
-export function StreamView({ place, start, stream, older, read, me, members, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onThread, onSeen, onOlder, onInvite }: {
+export function StreamView({ place, start, documents, send, touched, read, me, members, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
   place: Place;
   /** What the top of its history says. */
   start?: ReactNode;
-  stream?: Stream;
-  /** Older messages history read, oldest first, and whether it has more. */
-  older?: Stream;
+  /** Where its messages come from (history.ts). */
+  documents?: Documents;
+  send: Send;
+  touched: State["touched"];
   /** The person's read marker as the stream opened (the view is the stream's own, made anew for each). */
   read: number;
   me?: string;
@@ -94,10 +97,11 @@ export function StreamView({ place, start, stream, older, read, me, members, can
   /** Opens the thread from this message, or starts it. */
   onThread?: (m: Message) => void;
   onSeen: (m: Message) => void;
-  /** Reads the messages before the one with id `before`; answers whether any came. */
-  onOlder: (before: string) => Promise<boolean>;
+  /** The file has these waiting messages now. */
+  onArrived: (ids: string[]) => void;
   onInvite: () => void;
 }) {
+  const { stream, older, readOlder } = useStream(place.id, documents, send, touched, problem);
   const [replying, setReplying] = useState<Message>();
   const [editing, setEditing] = useState<string>();
   const [flash, setFlash] = useState<string>();
@@ -117,6 +121,9 @@ export function StreamView({ place, start, stream, older, read, me, members, can
   const shown = new Set(messages.map((m) => m.id));
   const waiting = pending.filter((p) => !shown.has(p.id));
   const newest = messages.at(-1);
+  useEffect(() => {
+    if (waiting.length < pending.length) onArrived(pending.filter((p) => shown.has(p.id)).map((p) => p.id));
+  }, [stream]);
 
   // The newest message in view as it comes, while the person is at the foot; the channel opens at its foot.
   useLayoutEffect(() => {
@@ -143,7 +150,7 @@ export function StreamView({ place, start, stream, older, read, me, members, can
       const box = scroller.current!;
       const fromBottom = box.scrollHeight - box.scrollTop;
       loading.current = true;
-      void onOlder(messages[0].id).finally(() => {
+      void readOlder(messages[0].id).finally(() => {
         loading.current = false;
         requestAnimationFrame(() => (box.scrollTop = box.scrollHeight - fromBottom));
       });
@@ -158,7 +165,7 @@ export function StreamView({ place, start, stream, older, read, me, members, can
     const find = () => scroller.current?.querySelector<HTMLElement>(`[data-id="${id}"]`);
     while (!find()) {
       const oldest = scroller.current?.querySelector<HTMLElement>("[data-id]")?.dataset.id;
-      if (!oldest || !(await onOlder(oldest))) break;
+      if (!oldest || !(await readOlder(oldest))) break;
       await new Promise((r) => requestAnimationFrame(r));
     }
     const el = find();
