@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { isBuiltinId } from "./tab-ids";
 import { markOpenStart } from "./sandbox";
-import { isAwake } from "./tabs";
+import { appUrl } from "./app-url";
+import { isAwake, setStartPath, takeStartPath } from "./tabs";
 
 // Opening an app (AUI-876). Its pane mounts behind what shows (AppHost), where its frame loads and paints out of
 // sight, and the open goes on (its tab, its route) once the app has painted: the click takes a moment instead of
@@ -92,6 +93,23 @@ export function openWhenReady(id: string, go: () => void) {
   o.go = go;
   if (o.ready) return show(id);
   o.timer = setTimeout(() => show(id), SLOW_MS);
+}
+
+/** What an open goes to: a file, by its id, on whatever page it shows, or on its app's page `path`. */
+export type OpenAt = { id: string; path?: string };
+
+/**
+ * Opens a file (openWhenReady) at a page of its app, when `path` names one: a frame that starts for it starts there, and
+ * one that already runs is sent there by the address (AppView's alto:navigate).
+ */
+export function openAt({ id, path }: OpenAt, navigate: (to: string) => void) {
+  if (path === undefined) return openWhenReady(id, () => navigate(`/apps/${id}`));
+  if (waits(id) && !openings.has(id)) setStartPath(id, path);
+  openWhenReady(id, () => {
+    // Left unread (a frame kept from before runs on): the address names the page, and no later launch takes it.
+    takeStartPath(id);
+    navigate(appUrl(id, path));
+  });
 }
 
 /** The pane of `id` has its app showing (painted) or an error to say: a waiting open goes on. */

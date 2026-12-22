@@ -14,7 +14,7 @@ import { useAccount } from "../lib/cloud";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, loadFileTree, openApp, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { BROWSE_TRASH, openBrowse } from "../lib/open-browse";
-import { openWhenReady } from "../lib/opening";
+import { openAt, type OpenAt } from "../lib/opening";
 import { BROWSE_ENTRY } from "../lib/public-apps";
 import { copyOf } from "../../app-moves";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
@@ -38,7 +38,7 @@ const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph
 ];
 
 /** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings (with a setting in it in view). */
-type Where = { tab: string } | { path: string } | { settings: SettingsPane; setting?: string };
+type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsPane; setting?: string };
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
 type Hit = { key: string; group: string; name: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where> };
@@ -111,7 +111,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     PLACES.filter((p) => typed || !p.within).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     // Trash is the Alto cloud's, and Browse shows it: to a person who removed Browse too, who is told it is added.
     signedIn
-      ? [{ key: "place:trash", group: "Files", name: "Trash", meta: `Files you deleted, kept 30 days.${apps instanceof Error || copyOf(apps, BROWSE_ENTRY.id) ? "" : " It's in Browse, which this adds."}`, does: "Open in Browse", icon: "delete-02", open: async () => ({ path: await openBrowse(BROWSE_TRASH) }) }]
+      ? [{ key: "place:trash", group: "Files", name: "Trash", meta: `Files you deleted, kept 30 days.${apps instanceof Error || copyOf(apps, BROWSE_ENTRY.id) ? "" : " It's in Browse, which this adds."}`, does: "Open in Browse", icon: "delete-02", open: async () => ({ tab: await openBrowse(BROWSE_TRASH) }) }]
       : [],
     files,
   ];
@@ -131,7 +131,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
         dialog.current?.close();
         if ("settings" in to) openSettings(to.settings, to.setting);
         else if ("path" in to) navigate(to.path);
-        else openWhenReady(to.tab, () => navigate(`/apps/${to.tab}`));
+        else openAt(typeof to.tab === "string" ? { id: to.tab } : to.tab, navigate);
       },
       (e: unknown) => {
         setOpening(undefined);

@@ -54,7 +54,7 @@ import { findOrCreateLiveFile, hiddenLiveWorkers, listLiveFiles, onLiveFilesChan
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
-import { hover, press, unhover, unpress } from "../lib/opening";
+import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
 import { toggleChat } from "../components/Sidebar";
 import { Tips, type TipShows } from "../components/Tips";
@@ -397,15 +397,16 @@ export function Dashboard() {
     const open = goFromHere();
     let last: string | undefined;
     /** A folder's place in Browse, which only showing it goes to: it is shown over the others. */
-    let folder: string | undefined;
+    let folder: OpenAt | undefined;
     for (const id of ids) {
       const entry = notHere.get(id);
       if (entry) openTab((last = await openStoreApp(entry)));
       else if (appOf(id)) openTab((last = await openApp(appOf(id)!.id)));
       else if (pinOf(id)) {
         const to = await pinTab(pinOf(id)!);
-        if (to.startsWith("/")) folder = to;
-        else openTab((last = to));
+        openTab(to.id);
+        if (to.path) folder = to;
+        else last = to.id;
       }
     }
     if (folder ?? last) open((folder ?? last)!);
@@ -517,14 +518,14 @@ export function Dashboard() {
   const pinOf = (key: string) => (key.startsWith(PIN) ? pins.find((p) => p.key === key) : undefined);
   const isPinned = (pin: HomePin) => (f: HomeFile) => f.key === pin.id || f.liveFile?.id === pin.id;
   /**
-   * What a file or a folder on Home opens: a file's tab, or for a folder an address in the shell (openBrowse). A file's is its own, in its app; Welcome isn't made until its first open,
+   * What a file or a folder on Home opens: a file's tab, or for a folder Browse at a path (openBrowse). A file's is its own, in its app; Welcome isn't made until its first open,
    * which adds Canvas as Canvas's own first open does, and Canvas draws the board (apps/canvas/src/welcome.ts). A
    * folder's is Browse's, in the folder its address names (apps/browse/src/main.tsx placeAt).
    */
-  async function pinTab(pin: HomePin): Promise<string> {
+  async function pinTab(pin: HomePin): Promise<OpenAt> {
     if (pin.kind === "folder") return openBrowse(`/?host=${encodeURIComponent(pin.host ?? "")}&folder=${encodeURIComponent(pin.id)}`);
     const f = await pinnedFile(pin);
-    return f ? openHomeFile(f) : (await welcomeFile(pin)).id;
+    return { id: f ? await openHomeFile(f) : (await welcomeFile(pin)).id };
   }
   /** One of the store's apps everyone gets (lib/public-apps.ts): its copy here, or added as its first open adds it. */
   const appFor = async (entry: { id: string }) => copyOf(homeApps, entry.id) ?? (await storeApp(catalogEntry(entry)!));
