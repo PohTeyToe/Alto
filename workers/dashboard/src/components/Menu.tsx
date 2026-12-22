@@ -3,6 +3,8 @@
 // that opened the menu (a tab that drags, preloads or opens its own menu) never hears them.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
+import { useLocation } from "react-router";
+import { tabAt } from "../lib/file-addresses";
 import { Icon, type IconName } from "./Icon";
 
 const menuTitle = "menu-title overflow-hidden text-ellipsis whitespace-nowrap";
@@ -48,8 +50,9 @@ const keepContextIn = (e: SyntheticEvent) => {
 };
 
 /**
- * A menu, kept on screen. Arrow keys, Home and End move between its items; Escape, Tab, a press elsewhere, a scroll
- * or a press in an app's frame closes it. A press on its anchor is the anchor's to handle, so the button can toggle it.
+ * A menu, kept on screen. Arrow keys, Home and End move between its items; Escape, Tab, a press elsewhere, a scroll,
+ * a press in an app's frame, or another page (Back by a key or a swipe) closes it. A press on its anchor is the
+ * anchor's to handle, so the button can toggle it.
  */
 export function Menu({ label, width, children, anchor, x = 0, y = 0, align = "start", className = "", onClose }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -74,6 +77,14 @@ export function Menu({ label, width, children, anchor, x = 0, y = 0, align = "st
     const picker = enabled[0]?.getAttribute("role") !== "menuitem";
     ((picker && enabled.find((row) => row.getAttribute("aria-checked") === "true")) || enabled[0] || el).focus();
   }, [anchor, x, y, align]);
+
+  // An open file is one page, whatever its address: its own, once the cloud names it, or its app's next step.
+  const { pathname } = useLocation();
+  const page = tabAt(pathname)?.id ?? pathname;
+  const openedOn = useRef(page);
+  useEffect(() => {
+    if (page !== openedOn.current) close.current();
+  }, [page]);
 
   useEffect(() => {
     // A submenu (MenuSub) is beside the menu, not in it, and is part of it all the same.
