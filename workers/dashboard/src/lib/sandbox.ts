@@ -32,7 +32,8 @@ import { agentsCall, appDids, watchAgents, type AgentsWatch } from "./agent-star
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { framesOf, logFromMessage, markRunning, pushLog } from "./logs";
-import { appForLaunch, holdBuild, updateNow } from "./updates";
+import { appForLaunch, noteOpen, updateNow } from "./updates";
+import { whenQuiet } from "./build-moves";
 import { PRODUCT_NAME } from "../name";
 import { appVisible } from "./pwa";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";
@@ -711,6 +712,55 @@ function takeOpenStart() {
 }
 
 /**
+ * A frame shown outside a tab's pane (a page another app shows, a widget on Home), kept on its app's build as a pane is
+ * (AppView): `start` runs it on `target`, and again on a newer build once one is applied and nothing in it waits.
+ * Answers what takes it away.
+ */
+async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold: () => () => void) => Promise<{ frame: HTMLIFrameElement; stop: () => void }>, hold?: () => () => void): Promise<() => void> {
+  let work = 0;
+  const counted = () => {
+    const release = hold?.();
+    let held = true;
+    work++;
+    return () => {
+      if (held) work--;
+      held = false;
+      release?.();
+    };
+  };
+  let ended = false;
+  let at = await start(target, counted);
+  let waiting: (() => void) | undefined;
+  const read = async () => {
+    const next = await getApp(target.id);
+    if (ended || !next || next.hash === target.hash || next.bundleId !== target.bundleId) return;
+    waiting?.();
+    waiting = whenQuiet({
+      frames: () => [at.frame],
+      working: () => work > 0,
+      looked: () => document.visibilityState === "visible",
+      move: () => {
+        target = next;
+        // The frame first, so what its page writes as it goes still reaches its ports.
+        at.frame.remove();
+        at.stop();
+        void start(next, counted).then((now) => {
+          at = now;
+          if (ended) at.stop();
+        });
+      },
+    });
+  };
+  const off = onAppsChanged(() => void read());
+  return () => {
+    ended = true;
+    off();
+    waiting?.();
+    at.stop();
+  };
+}
+
+/**
  * How Alto shows another app's page in `app`'s frame (embeds.ts): an app installed here, launched in a frame of its
  * own with its grants, on the app's file the person opened last here (none: the page runs without one; never a new
  * one). A file (alto.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
@@ -719,7 +769,7 @@ function takeOpenStart() {
  * A page that didn't show goes to `app`'s log.
  */
 function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<InstalledApp> {
-  const frameIn = async (box: HTMLDivElement, target: InstalledApp, embed: EmbedOf, on: { loaded(on: boolean): void; fail(why: string): void }, opts: { startPath?: string; liveFile?: LiveFile }) => {
+  const frameIn = (box: HTMLDivElement, app: InstalledApp, embed: EmbedOf, on: { loaded(on: boolean): void; fail(why: string): void }, opts: { startPath?: string; liveFile?: LiveFile }) => keepOnBuild(app, async (target, hold) => {
     const grants = await grantsOf(target.bundleId);
     const frame = document.createElement("iframe");
     frame.referrerPolicy = "no-referrer";
@@ -727,8 +777,8 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
     // Without the clipboard: a shown page can't ask for it, and nothing restarts it.
     frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
     box.append(frame);
-    return launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { ...opts, embed, hold });
-  };
+    return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { ...opts, embed, hold }) };
+  }, hold);
   return {
     async find(did) {
       // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
@@ -772,24 +822,32 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
   let off: (() => void) | undefined;
   let gone = false;
   const start = async () => {
-    const target = await appForLaunch(appId);
-    if (!target) return on.fail("Its app is gone.");
-    const grants = await grantsOf(target.bundleId);
-    if (gone || off) return;
-    const frame = document.createElement("iframe");
-    frame.referrerPolicy = "no-referrer";
-    frame.title = liveFile.title ?? target.name;
-    // Nothing in it takes focus or a press: Home's own widget under it opens the file.
-    frame.tabIndex = -1;
-    frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
-    box.append(frame);
+    const app = await appForLaunch(appId);
+    if (!app) return on.fail("Its app is gone.");
     const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
-    // The app may have moved to another DID while the frame was away (pauseShown): its file is that DID's now.
-    const stop = launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false });
+    const stop = await keepOnBuild(app, async (target) => {
+      const grants = await grantsOf(target.bundleId);
+      const frame = document.createElement("iframe");
+      frame.referrerPolicy = "no-referrer";
+      frame.title = liveFile.title ?? target.name;
+      // Nothing in it takes focus or a press: Home's own widget under it opens the file.
+      frame.tabIndex = -1;
+      frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
+      box.append(frame);
+      // The app may have moved to another DID while the frame was away (pauseShown): its file is that DID's now.
+      const ends = launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false });
+      return {
+        frame,
+        stop: () => {
+          ends();
+          frame.remove();
+        },
+      };
+    });
+    if (gone || off) return stop();
     off = () => {
       off = undefined;
       stop();
-      frame.remove();
     };
   };
   const mine: Shown = {
@@ -1184,7 +1242,8 @@ export function launch(
           ...(check.bundleHash ? { bundleHash: check.bundleHash } : {}),
         },
         ...(trust ? { trust } : {}),
-      });
+        // Another tab may have updated the app since this frame began to load.
+      }, { when: (saved) => saved.hash === loadedApp.hash || saved.hash === check.hash });
     })();
   };
 
@@ -1197,7 +1256,7 @@ export function launch(
     for (const close of dataPorts.splice(0)) close();
     const problem = `${app.name} opened a different build from the one installed. Open it again to reinstall it.`;
     pushLog(app.id, { level: "error", text: problem, time: Date.now() });
-    if (persist) void updateApp(app.id, { problem, sandbox: undefined });
+    if (persist) void updateApp(app.id, { problem, sandbox: undefined }, { when: (saved) => saved.hash === app.hash });
     onError(problem, "mismatch");
     reveal();
   };
@@ -1238,7 +1297,7 @@ export function launch(
     pushLog(app.id, { level: "error", text: problem, time: Date.now() });
     // App info shows what's kept: for an app that can no longer open, the words the person gets, not the check's.
     const shownProblem = noLongerOpens(code) ? `${app.name} can no longer open.` : code === "below-floor" ? `This version of ${app.name} is too old to open.` : problem;
-    if (persist) void updateApp(app.id, { problem: shownProblem, sandbox: undefined });
+    if (persist) void updateApp(app.id, { problem: shownProblem, sandbox: undefined }, { when: (saved) => saved.hash === app.hash });
     onError(problem, code);
     reveal();
   };
@@ -1271,7 +1330,11 @@ export function launch(
       const releaseHold = msg.type === "alto:hello" && msg.preflight === true ? undefined : hold?.();
       const answer = () => cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch);
       void (isShellAction(msg) ? showing(answer) : answer())
-        .then(reply, (e: unknown) =>
+        .then((body) => {
+          reply(body);
+          // The app asked for its newest build (alto.checkForUpdate) and it is in: this frame goes to it at once.
+          if (msg.type === "alto:check-update" && body.status === "updated") onRestart?.();
+        }, (e: unknown) =>
           reply({
             ...(e instanceof CloudError ? e.details : {}),
             error: (e as { code?: string })?.code ?? "error",
@@ -1804,7 +1867,7 @@ export function launch(
     (error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)),
   );
 
-  if (persist) holdBuild(app.id, abort.signal);
+  if (persist) noteOpen(app.id, abort.signal);
   const unmark = markRunning(app.id);
   const mine = appFrames.get(app.id) ?? new Set<HTMLIFrameElement>();
   appFrames.set(app.id, mine.add(iframe));

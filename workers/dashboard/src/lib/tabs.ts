@@ -160,7 +160,7 @@ export function isAwake(id: string): boolean {
   return isBuiltinId(id) || awake.has(id);
 }
 
-const isProtected = (id: string) => visiblePinned.has(id) || openingPinned.has(id) || (awakeHolds.get(id)?.size ?? 0) > 0;
+const isProtected = (id: string) => visiblePinned.has(id) || openingPinned.has(id) || isHeld(id);
 
 function touchUsed(idsToTouch: Iterable<string>, now = Date.now()) {
   let changed = false;
@@ -277,6 +277,9 @@ export function holdAwake(id: string): () => void {
     }
   };
 }
+
+/** Whether background work of `id`'s frame is in flight (holdAwake). */
+export const isHeld = (id: string): boolean => (awakeHolds.get(id)?.size ?? 0) > 0;
 
 /**
  * The holds of a tab closed while its frame still lingers (AppView's LINGER_MS): reopened in time, that same frame is

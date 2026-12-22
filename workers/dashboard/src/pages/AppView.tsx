@@ -32,6 +32,7 @@ import {
   frameKept,
   holdAwake,
   isAwake,
+  isHeld,
   openTab,
   returnStartPath,
   setTabBadge,
@@ -46,7 +47,8 @@ import {
 } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
-import { appForHostFile, appForOpen, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
+import { whenQuiet, type Waits } from "../lib/build-moves";
+import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
@@ -62,6 +64,7 @@ import { StorePane } from "../store/StorePane";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../components/ForkButton";
 import { ghostButton } from "../components/Button";
+import { Icon } from "../components/Icon";
 import { background } from "../lib/stale-chunks";
 import { appLoading, appMessage, activeLook, appFrame, appPane } from "../components/looks";
 
@@ -181,6 +184,10 @@ function tabInfoOf(
       .join("\n"),
   };
 }
+
+/** An open file's backend is asked which build it runs (matchBackend) this long after its app shows, and this often while the person sees it. */
+const MATCH_AFTER_MS = 3000;
+const MATCH_EVERY_MS = 10 * 60 * 1000;
 
 /** How long a closed or sleeping tab's frame lives on, hidden, before it is removed (AppHost). */
 const LINGER_MS = 1200;
@@ -372,6 +379,14 @@ function Pane({ id, active, side, behind }: PaneProps) {
 
 function AppPane({ id, active, side, behind }: PaneProps) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
+  /** The app's newer build, applied by this tab or another while this frame runs `app`: the frame moves to it at a quiet moment (build-moves.ts). */
+  const [next, setNext] = useState<InstalledApp>();
+  /** What the frame waits for before it moves; "closed" once the person closed the notice. */
+  const [waits, setWaits] = useState<Waits | "closed">();
+  /** Tells the reads of the app's record which build the frame runs now. */
+  const moved = useRef<(a: InstalledApp) => void>(undefined);
+  /** When the open file's backend was last asked which build it runs. */
+  const matchedAt = useRef(0);
   /** The installed app as the open found it: its name and icon while a queued update activates. */
   const [installed, setInstalled] = useState<InstalledApp | undefined>(undefined);
   const [liveFile, setLiveFile] = useState<LiveFile | undefined>(undefined);
@@ -458,9 +473,20 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   useEffect(() => {
     let cancelled = false;
     let appId: string | undefined;
-    const keep = (a: InstalledApp | undefined) =>
-      setApp((current) => (current && a && current.hash === a.hash && current.runsOn === a.runsOn ? current : (a ?? null)));
-    // Automatic updates are staged in the background. Only an activation or explicit install changes the hash.
+    let current: InstalledApp | undefined;
+    const keep = (a: InstalledApp | undefined) => {
+      const same = current && a && current.hash === a.hash && current.runsOn === a.runsOn;
+      // Another build of the app this frame runs waits for a quiet moment. A push from this machine doesn't: its maker
+      // waits to see it. Nor does an app that moved to another origin, whose old one is going.
+      if (current && a && !same && current.runsOn === a.runsOn && current.bundleId === a.bundleId && !isDevBuild(a)) return setNext(a);
+      setNext(undefined);
+      if (same) return;
+      current = a;
+      setApp(a ?? null);
+    };
+    moved.current = (a) => (current = a);
+    // Automatic updates are staged in the background. Only an activation or explicit install changes the hash, in every
+    // tab at once: each hears of it (onAppsChanged), and one that slept reads it as it comes back.
     let opened = false;
     let changed = false;
     const reread = () => void (appId && getApp(appId).then((a) => !cancelled && keep(a)));
@@ -507,7 +533,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         if (!appId) return shell();
         getApp(appId).then((a) => (a ? reportOpenRefusal(a, (e as { code?: unknown }).code, e.message, id) : shell()), shell);
       });
-    // A push or promote can replace the bundle while the app is open: reload.
+    const woke = () => document.visibilityState === "visible" && opened && reread();
+    document.addEventListener("visibilitychange", woke);
+    // An update, push or promote can replace the bundle while the app is open.
     const offApps = onAppsChanged(() => {
       if (opened) reread();
       else changed = true;
@@ -516,10 +544,51 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     const offLiveFiles = onLiveFilesChanged(() => void getLiveFile(id).then((g) => !cancelled && g && setLiveFile(g)));
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", woke);
       offApps();
       offLiveFiles();
     };
   }, [id]);
+
+  /** Runs the app's build `a` in a new frame, on the page the app is on. */
+  const moveTo = (a: InstalledApp) => {
+    moved.current?.(a);
+    restartAt.current = at.current;
+    setNext(undefined);
+    setApp(a);
+  };
+  // The newer build: at once in a frame that shows nothing yet (or an error), else once nothing in it waits.
+  useEffect(() => {
+    setWaits(undefined);
+    if (!next) return;
+    if (!loaded || error) return moveTo(next);
+    return whenQuiet({
+      // The app's frame, and those of other apps' pages it shows over it (embeds.ts), which go with it.
+      frames: () => [...(slot.current?.querySelectorAll<HTMLIFrameElement>(":scope > iframe, .app-embeds > .loaded > iframe") ?? [])],
+      working: () => isHeld(id),
+      looked: () => isShowing.current && document.visibilityState === "visible",
+      move: () => moveTo(next),
+      waits: (why) => setWaits((was) => (was === "closed" ? was : why)),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, next, loaded, error]);
+
+  // The file's backend may move to a newer build while the page is open: the page follows (matchBackend).
+  const backend = liveFile?.kind === "cloud" ? liveFile.actor : undefined;
+  useEffect(() => {
+    if (!app || !backend || !showing || !loaded || error) return;
+    const ask = () => {
+      if (document.visibilityState !== "visible" || Date.now() - matchedAt.current < MATCH_EVERY_MS) return;
+      matchedAt.current = Date.now();
+      void matchBackend(app, backend).catch(() => {});
+    };
+    const first = setTimeout(ask, MATCH_AFTER_MS);
+    const timer = setInterval(ask, MATCH_EVERY_MS / 10);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [app, backend, showing, loaded, error]);
 
   useEffect(() => {
     if (!app || !slot.current || !grantsRead) return;
@@ -585,10 +654,12 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         },
         onBadge: (count) => setTabBadge(id, count),
         // The new frame's allow is read as it loads: the grants first, as they are now.
+        // The build too, as it is now: its origin no longer opens the one before.
         onRestart: () =>
-          void grantsOf(app.bundleId).then((now) => {
-            restartAt.current = at.current;
+          void Promise.all([grantsOf(app.bundleId), getApp(app.id)]).then(([now, newest]) => {
             setHeld({ did: app.bundleId, grants: now });
+            if (newest && newest.hash !== app.hash) return moveTo(newest);
+            restartAt.current = at.current;
             setGeneration((g) => g + 1);
           }),
       },
@@ -717,6 +788,31 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         />
       )}
       <div ref={slot} style={{ display: "contents" }} />
+      {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => moveTo(next)} onClose={() => setWaits("closed")} />}
+    </div>
+  );
+}
+
+/**
+ * The app has a newer build here and its frame is in use: it moves by itself once it isn't (build-moves.ts), or now, on
+ * Update. Under where apps have their bars, at the top and the foot.
+ */
+function UpdateNotice({ name, waits, onUpdate, onClose }: { name: string; waits: Waits; onUpdate: () => void; onClose: () => void }) {
+  return (
+    <div
+      className="app-update absolute z-2 inset-x-0 top-14 w-max max-w-[calc(100%_-_24px)] mx-auto flex items-center gap-1 py-1 pr-1 pl-3.5 border border-border rounded-full bg-background text-foreground text-ui [box-shadow:0_4px_16px_rgb(0_0_0_/_0.1)] [&>span]:min-w-0 [&_button]:flex-none"
+      role="status"
+      data-update-waits={waits}
+    >
+      <span>
+        {name} has an update.{waits === "text" || waits === "unsent" ? " What you wrote here may not be saved yet." : ""}
+      </span>
+      <button type="button" className={ghostButton} onClick={onUpdate}>
+        Update
+      </button>
+      <button type="button" className={ghostButton} aria-label="Close" onClick={onClose}>
+        <Icon name="cancel-01" size={14} />
+      </button>
     </div>
   );
 }

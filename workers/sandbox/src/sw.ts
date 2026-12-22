@@ -12,6 +12,7 @@ import {
   parseBundle,
   raiseFloor,
   readOriginMeta,
+  readRangeBefore,
   readBundleBytes,
   takeStreamEnded,
   toResponse,
@@ -412,6 +413,22 @@ async function rangeApp(
   return ranged?.bundle;
 }
 
+let before: { hash: string; bundle: RangeBundle } | undefined;
+/**
+ * The build this origin served before its current one, for a page still on it: the shell moves that page once nothing
+ * in it waits (workers/dashboard/src/lib/build-moves.ts), and till then it loads the scripts it hasn't yet from its own
+ * build. Its head is checked as rangeApp checks the current one's.
+ */
+async function beforeApp(database: IDBDatabase): Promise<RangeBundle | undefined> {
+  const meta = await readRangeBefore(database);
+  if (!meta || !LABEL) return undefined;
+  if (before?.hash === meta.hash) return before.bundle;
+  if (!(await labelFor(meta.identity.id, await servedMeta(database, false)))) return undefined;
+  const bundle = new RangeBundle(sourceFor(checkedBundleUrl(meta.url), meta.hash), await verifyStoredHead(meta.block, meta.identity));
+  before = { hash: meta.hash, bundle };
+  return bundle;
+}
+
 /** Serves a file of a range-loaded bundle. HTML documents are checked whole, then get the log/location agent. */
 async function serveRange(
   bundle: RangeBundle,
@@ -422,7 +439,17 @@ async function serveRange(
 ): Promise<Response> {
   const navigate = request.mode === "navigate";
   const entry: FileEntry | undefined = bundle.find(url.pathname, navigate);
-  if (!entry) return text(404, "Not found in bundle");
+  if (!entry) {
+    // What an element or an import loads, never a page's own fetch, which may only ask whether a file is there.
+    const old = !navigate && request.destination ? await getDb().then(beforeApp).catch(() => undefined) : undefined;
+    const kept = old?.find(url.pathname, false);
+    if (!old || !kept) return text(404, "Not found in bundle");
+    try {
+      return old.respond(kept, request.headers.get("range"), await old.file(kept, waitUntil));
+    } catch {
+      return text(404, "Not found in bundle");
+    }
+  }
   try {
     // A file says its status and headers once read: it is read whole first, a big one too (once: range.ts #big), so
     // a file that can't be read now fails here, with a status and a reason, not as a broken stream.

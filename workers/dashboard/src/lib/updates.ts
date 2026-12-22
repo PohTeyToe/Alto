@@ -16,10 +16,12 @@
 //   auto (default)  verify it and queue it for the next launch;
 //   ask             show "Update available" in App info and a badge;
 //   off             never check (a manual check still offers it).
-// Automatic checks never replace a running frontend or backend. Hosted
-// updates record only the verified pending release metadata; other updates keep
-// the whole bundle. Recheck at activation, once no other pane or tab is running
-// the app. Explicit installs and "Update to join" still switch builds immediately.
+// Automatic checks never replace a running frontend. Hosted updates record only
+// the verified pending release metadata; other updates keep the whole bundle.
+// Recheck at activation: when the person opens the app (appForOpen), or its open
+// file's backend runs a newer build than the page (matchBackend). Every other pane
+// and tab running the app then moves to it by itself, each at a quiet moment
+// (build-moves.ts), as they do for explicit installs and "Update to join".
 //
 // A build whose alto.network lists a host the installed one doesn't is never installed on its own, whichever way it
 // came (a feed, a host's file, the cloud's build): it is held (UpdateState.held) and Alto asks as the app next opens,
@@ -42,6 +44,7 @@ import {
 } from "./apps";
 import { runningApps } from "./logs";
 import { CloudError, latestCloudBundleOrThrow, signedInFetch } from "./cloud";
+import { backendApp, runningBuild } from "./backend";
 import { bundleUrl } from "./bundle-url";
 import { appHash, appManifest, isHosted, readHosted, saveHosted, servedFrom } from "./hosted";
 import { addedHosts, hostsText } from "./swbn/network";
@@ -347,7 +350,7 @@ async function queueUpdate(app: InstalledApp, pending: NonNullable<UpdateState["
   return { status: "ready", version: pending.version, build: pending.build };
 }
 
-/** Verify now. Only an explicit install or a launch without a running copy may swap the active build. */
+/** Verify now. Only an explicit install, an open or matchBackend may swap the active build. */
 async function apply(app: InstalledApp, entry: UpdateEntry, defer = false): Promise<CheckResult> {
   if (servedFrom(entry.src)) {
     // An app whose bundle is stored here keeps updating where a range read of the build failed: it is downloaded
@@ -716,31 +719,67 @@ export async function installUpdate(id: string): Promise<CheckResult> {
 const askIfHeld = (id: string) => async (result: CheckResult): Promise<CheckResult> =>
   result.status === "held" ? ((await askHeld(id)) ?? result) : result;
 
-const sessionLock = (id: string) => "alto:running:" + id;
+/** Held, shared, by every frame that runs the app, in any tab. */
+const openLock = (id: string) => "alto:open:" + id;
+/**
+ * Held whole by the one tab that applies the app's queued update. A tab of an Alto from before Dec 22, 2026 holds it,
+ * shared, for as long as it runs the app: it would drop what its page holds as the build changes, so the update waits
+ * for it to close or reload.
+ */
+const applyLock = (id: string) => "alto:running:" + id;
 
-/** Other tabs share the sandbox and its backend. Keep their base build stable too. */
-export function holdBuild(id: string, signal: AbortSignal) {
+/** Says to every tab that a frame here runs the app, until `signal`. */
+export function noteOpen(id: string, signal: AbortSignal) {
   if (!navigator.locks) return;
-  void navigator.locks.request(sessionLock(id), { mode: "shared", signal }, () => {
+  void navigator.locks.request(openLock(id), { mode: "shared", signal }, () => {
     if (!signal.aborted) return new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
   }).catch(() => {});
 }
 
-/** Offline, use the installed copy. */
-export async function appForLaunch(id: string, preloaded?: InstalledApp): Promise<InstalledApp | undefined> {
-  const app = preloaded ?? (await getApp(id));
-  if (!app?.updates?.pending || !navigator.onLine || runningApps().includes(id)) return app;
-  const activate = async () => {
+/** Whether a frame in any tab runs the app. */
+async function isOpen(id: string): Promise<boolean> {
+  if (runningApps().includes(id)) return true;
+  return !!(await navigator.locks?.query())?.held?.some((l) => l.name === openLock(id));
+}
+
+/** Applies the app's queued update, unless a tab that can't move by itself runs it or another tab is applying it (applyLock). */
+async function applyQueued(id: string): Promise<void> {
+  const go = async () => {
     // A feed check can be slow. Leave this update queued if a check is already using it.
-    if (running.has(id)) return app;
-    await applyPending(id, "launch");
-    return getApp(id);
+    if (!running.has(id)) await applyPending(id, "launch");
   };
-  if (!navigator.locks) return activate();
-  const name = sessionLock(id);
-  return navigator.locks.request(name, { ifAvailable: true }, (lock) =>
-    lock ? activate() : navigator.locks.request(name, { mode: "shared" }, () => getApp(id)),
-  );
+  if (!navigator.locks) return go();
+  await navigator.locks.request(applyLock(id), { ifAvailable: true }, (lock) => (lock ? go() : undefined));
+}
+
+/**
+ * The app as it launches now, its queued update applied first. `asked`: the person opens the app, so the update applies
+ * though other frames run it: they move to it by themselves (build-moves.ts). Else (a widget on Home, a page another app
+ * shows) only while none does. Offline, the installed copy.
+ */
+export async function appForLaunch(id: string, preloaded?: InstalledApp, { asked = false } = {}): Promise<InstalledApp | undefined> {
+  const app = preloaded ?? (await getApp(id));
+  if (!app?.updates?.pending || !navigator.onLine || (!asked && (await isOpen(id)))) return app;
+  await applyQueued(id);
+  return getApp(id);
+}
+
+/**
+ * The backend of the open file `actor` may run a newer build than its page: the cloud moves files to a release soon
+ * after it is out. The page gets it too: the newest build in the app's feed, when that is the backend's or above, is
+ * applied as if the person had opened the app again. Only for an app that updates by itself, with every check of an
+ * update; a feed that doesn't list the backend's build yet changes nothing.
+ */
+export async function matchBackend(app: InstalledApp, actor: string): Promise<void> {
+  if (parseLiveWorkerId(actor)?.host !== CLOUD || !navigator.onLine || !takesUpdates(app) || updateMode(app) !== "auto") return;
+  const runs = await runningBuild(backendApp(app), actor);
+  if (!runs || compareReleases(runs, releaseOf(app)) <= 0) return;
+  const reaches = async () => {
+    const pending = (await getApp(app.id))?.updates?.pending;
+    return !!pending && compareReleases(pending, runs) >= 0;
+  };
+  if (!(await reaches())) await checkForUpdate(app.id);
+  if (await reaches()) await applyQueued(app.id);
 }
 
 /** The URL is only a hint. Check the signed release and pinned hash again before moving to it. */
@@ -916,7 +955,7 @@ export async function appForOpen(id: string, preloaded?: InstalledApp): Promise<
   // A build held for its new hosts: asked before the app launches, once per open. Allow launches that build.
   const held = heldFor(preloaded ?? (await getApp(id)));
   const asked = held && !held.allowed ? await askHeld(id, { opening: true }) : undefined;
-  const app = await appForLaunch(id, asked?.status === "updated" ? undefined : preloaded);
+  const app = await appForLaunch(id, asked?.status === "updated" ? undefined : preloaded, { asked: true });
   if (!app) return app;
   const age = Date.now() - (app.updates?.lastCheck ?? 0);
   if (navigator.onLine && (age < 0 || age >= OPEN_FRESH_MS)) {
@@ -1007,7 +1046,7 @@ export function updateStatus(app: AppSummary): string | undefined {
   const held = heldFor(app);
   if (held && !held.allowed) return `Update waiting for your OK: ${releaseLabel(held)} wants to reach ${hostsText(held.hosts)}. Alto asks when you open ${app.name}.`;
   if (!takesUpdates(app)) return undefined;
-  if (u?.pending) return `Update ready: ${releaseLabel(u.pending)}. Reopen ${app.name} after closing its other tabs to update.`;
+  if (u?.pending) return `Update ready: ${releaseLabel(u.pending)}. Reopen ${app.name} to update; its other tabs follow.`;
   if (u?.available) return `Update available: ${releaseLabel(u.available)}.`;
   return u?.lastError;
 }

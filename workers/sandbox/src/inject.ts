@@ -2,6 +2,7 @@ import { COMPANION_PATH, FRAME_TOKEN_KEY, RESERVED_PREFIX } from "./config.ts";
 import { checkAppPath, type appPath } from "./app-path.ts";
 import { watchSlowSpots } from "./slow-spots.ts";
 import { watchPageReports } from "./page-reports.ts";
+import { watchUse } from "./in-use.ts";
 
 // A small script the service worker puts at the top of every HTML document
 // it serves. It forwards the app's console output and errors to the Alto
@@ -9,7 +10,7 @@ import { watchPageReports } from "./page-reports.ts";
 // the shell to file (alto:error-report), reports the current path,
 // so a dev reload can come back to the same page, moves the page to a
 // route the shell names (alto:navigate), and says when the page first paints content
-// (alto:painted). Light or dark isn't its: the frame's CSS
+// (alto:painted), and what the page still holds when the shell has a newer build for it (alto:use, in-use.ts). Light or dark isn't its: the frame's CSS
 // color-scheme is the page's prefers-color-scheme (workers/dashboard/src/lib/color-scheme.ts).
 // A second one hands the app's companion origin its bundle
 // (companionResponder).
@@ -32,7 +33,7 @@ import { watchPageReports } from "./page-reports.ts";
  * as this one. That parent is this app's own running page, never a shell, so the agent does nothing there: no logs,
  * no path, no keys, nothing from above. Only the app's top page talks to Alto.
  */
-function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots, pageReports: typeof watchPageReports) {
+function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots, pageReports: typeof watchPageReports, use: typeof watchUse) {
   if (window.parent === window) return;
   try {
     // Throws for a parent on any other origin. Checked before the frame's name, which the parent chooses.
@@ -374,6 +375,14 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     if (new URL(was).hash !== location.hash) window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: was, newURL: location.href }));
   });
 
+  // The shell has a newer build for this frame: what the page still holds (in-use.ts).
+  const inUse = use();
+  window.addEventListener("message", (e) => {
+    if (e.source !== window.parent || e.origin !== target) return;
+    const d = e.data as { type?: unknown; id?: unknown } | null;
+    if (d && d.type === "alto:use" && typeof d.id === "string") post({ type: "alto:use:reply", id: d.id, ...inUse() });
+  });
+
   // A pinch over this frame that the browser gave the shell instead (workers/dashboard/src/lib/frame-pinch.ts):
   // the app gets it as the ctrl+wheel it would have had, at the same point.
   window.addEventListener("message", (e) => {
@@ -456,7 +465,7 @@ export const companionRelayScript = (app: string) => `(${companionRelay.toString
  * the companionResponder, as one script's source.
  */
 export function agentSource(parent: string | null, companion?: string): string {
-  const agent = `(${altoAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()}, ${watchPageReports.toString()});`;
+  const agent = `(${altoAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()}, ${watchPageReports.toString()}, ${watchUse.toString()});`;
   // After the agent, which throws on a page it stops: that page answers nobody.
   const responder = companion ? `(${companionResponder.toString()})(${JSON.stringify(companion)}, ${JSON.stringify(COMPANION_PATH)});` : "";
   return agent + responder;

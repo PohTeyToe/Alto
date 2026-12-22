@@ -432,6 +432,14 @@ async function actorCall(app: BackendApp, id: string, call: string, method: stri
   return (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
 }
 
+/** The build the backend of `app`'s file `id` runs, as its host says; undefined when it doesn't. */
+export async function runningBuild(app: BackendApp, id: string): Promise<{ version: string; build?: number } | undefined> {
+  const res = await actorCall(app, id, "_info", "GET");
+  if (!res.ok) return undefined;
+  const { running } = (await res.json()) as { running?: { version?: unknown; build?: unknown } };
+  return typeof running?.version === "string" ? { version: running.version, ...(typeof running.build === "number" && { build: running.build }) } : undefined;
+}
+
 /** One JSON-RPC list call on a file's MCP server (alto.mcp, its /mcp): its result, from a JSON or an SSE answer. */
 async function mcpList<T>(app: BackendApp, id: string, method: "tools/list" | "events/list", signal: AbortSignal): Promise<T> {
   const res = await actorCall(app, id, "mcp", "POST", { jsonrpc: "2.0", id: 1, method, params: {} }, signal, "application/json, text/event-stream");

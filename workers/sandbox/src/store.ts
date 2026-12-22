@@ -34,6 +34,8 @@ const REMOTE_KEY = "remote";
 const URL_BUNDLE_KEY = "url-bundle";
 /** A signed bundle read by ranges from its URL (alto:load-range, swbn/range.ts). Never alongside another kind. */
 const RANGE_KEY = "range";
+/** The signed bundle this origin served before that one (RangeMeta): a page still on it loads the files it hasn't yet (sw.ts beforeApp). */
+const BEFORE_KEY = "range-before";
 
 export interface RangeMeta {
   /** The bundle's URL. Any host: every byte read from it is checked against the signed head. */
@@ -83,9 +85,16 @@ export async function writeRange(
   metaStore.delete(URL_BUNDLE_KEY);
   metaStore.delete(REMOTE_KEY);
   if (ran) metaStore.put(ran, HIGHEST_KEY);
+  const last = (await req(metaStore.get(RANGE_KEY))) as RangeMeta | undefined;
+  if (last?.url && last.bundleHash !== meta.bundleHash && last.identity.id === meta.identity.id) metaStore.put(last, BEFORE_KEY);
   metaStore.put(meta, RANGE_KEY);
   putBinding(metaStore, binding);
   return commit(db, tx);
+}
+
+/** The signed bundle served before the current one (BEFORE_KEY). */
+export async function readRangeBefore(db: IDBDatabase): Promise<RangeMeta | undefined> {
+  return (await req(db.transaction(META).objectStore(META).get(BEFORE_KEY))) as RangeMeta | undefined;
 }
 
 interface UrlBundleMeta {
@@ -241,7 +250,8 @@ export async function openStore(): Promise<IDBDatabase> {
  *
  * It is this origin's own storage, which the app's code can write as it can IndexedDB, and every reader of META treats
  * it as the app's to write already (boot.ts checks a stored head against the parent's Trust; sw.ts against the build the
- * parent names): the copy changes no check. An unsigned bundle's record stays out, as its files are only in IndexedDB.
+ * parent names): the copy changes no check. An unsigned bundle's record stays out, as its files are only in IndexedDB, and so does the build before (BEFORE_KEY),
+ * which only pages open now need.
  * Erasing the origin takes it with the rest (erase.ts).
  */
 const META_COPY = "appos-meta"; // stored under its name from before the Alto rename, so it stays
@@ -276,7 +286,7 @@ async function copyMeta(db: IDBDatabase): Promise<void> {
   if (typeof caches === "undefined") return;
   const store = db.transaction(META).objectStore(META);
   const [keys, values] = await Promise.all([req(store.getAllKeys()), req(store.getAll())]);
-  const entries = keys.flatMap((k, i): [string, unknown][] => (typeof k === "string" && k !== URL_BUNDLE_KEY ? [[k, values[i]]] : []));
+  const entries = keys.flatMap((k, i): [string, unknown][] => (typeof k === "string" && k !== URL_BUNDLE_KEY && k !== BEFORE_KEY ? [[k, values[i]]] : []));
   await (await caches.open(META_COPY)).put(metaCopyUrl(), new Response(encodeMeta(entries), { headers: { "content-type": "application/json" } }));
 }
 
@@ -469,6 +479,7 @@ export async function clearBundle(db: IDBDatabase, checked?: RangeMeta): Promise
   tx.objectStore(META).delete(REMOTE_KEY);
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
   tx.objectStore(META).delete(RANGE_KEY);
+  tx.objectStore(META).delete(BEFORE_KEY);
   tx.objectStore(BUNDLES).clear();
   await commit(db, tx);
   return true;
