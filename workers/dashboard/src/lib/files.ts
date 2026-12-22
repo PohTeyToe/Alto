@@ -382,6 +382,21 @@ export async function deleteFile(f: HomeFile, erase: Eraser): Promise<void> {
   await deleteLiveWorkerLiveFiles(f.liveWorker, erase);
 }
 
+/** Whether the person can leave a file: someone else's in the Alto cloud, which they were given a role in. */
+export const canLeave = (f: HomeFile): boolean => f.host === CLOUD && !!f.liveWorker && !f.workspace && !!f.role && f.role !== "owner";
+
+/**
+ * Leaves someone else's file, as the Share sheet's Leave does: the person's role goes on its host, and the file goes from
+ * this device. Its app needn't be here.
+ */
+export async function leaveFile(f: HomeFile, erase: Eraser): Promise<void> {
+  const account = await loadAccount();
+  if (account.status !== "signed-in") throw new CloudError("signed-out", `Sign in to ${hostLabel(f.host)} to leave.`);
+  await callByDid(f.app.bundleId, f.liveWorker!, "_members", { user: account.user.id }, "DELETE");
+  dropCloudTreeCache();
+  await deleteLiveWorkerLiveFiles(f.liveWorker!, erase);
+}
+
 /** A file in the cloud's Trash. */
 export interface TrashFile {
   key: string;

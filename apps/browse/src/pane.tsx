@@ -11,6 +11,7 @@ import {
   DashboardSquareAddIcon,
   Delete02Icon,
   Edit02Icon,
+  FavouriteIcon,
   FileAddIcon,
   Files01Icon,
   FilterIcon,
@@ -28,6 +29,7 @@ import {
   LibraryIcon,
   Link01Icon,
   ListViewIcon,
+  Logout03Icon,
   Search01Icon,
   ServerStack01Icon,
   SmartPhone01Icon,
@@ -42,13 +44,13 @@ import type { IconSvgElement } from "@hugeicons/react";
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
-import { Avatar, AvatarGroup, cx, Fold, Icon, Item, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, useNarrow, type AnyIcon } from "alto-ui/kit";
+import { Avatar, AvatarGroup, cx, Fold, Icon, Item, LikeButton, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon } from "alto-ui/kit";
 import { drivePicture, folderPicture } from "alto-ui/folder";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appsOf, authorOf, awaited, changedAt, countIn, entryOf, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharingOf, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, type Choices, type Entry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
+import { appsOf, authorOf, awaited, changedAt, countIn, dropWord, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharingOf, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
 import { sheetPicture } from "./sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
@@ -130,6 +132,15 @@ export interface Browse {
   addToHome: (entry: Entry) => void;
   /** Takes it off: it stays where it is. */
   offHome: (entry: Entry) => void;
+  /** Makes it one of the sidebar's Favorites, or takes it out of them. */
+  favorite: (entry: Entry, on: boolean) => void;
+  /** The files open to use in the right panel, each a tab beside Info. */
+  tabs: FileEntry[];
+  /** The right panel's tabs by their ids, the one shown first, then by when each last was. Info is "". */
+  shown: string[];
+  showTab: (id: string) => void;
+  openHere: (entry: FileEntry) => void;
+  closeTab: (id: string) => void;
   emptyTrash: () => void;
   /** Opens Alto's Settings, over Browse. */
   openSettings: () => void;
@@ -349,6 +360,7 @@ function InfoItem({ select }: { select: string }) {
       icon={InformationCircleIcon}
       onSelect={() => {
         b.select(select);
+        b.showTab("");
         if (!panels.isOpen("right")) panels.toggle("right");
       }}
     >
@@ -367,6 +379,35 @@ function HomeItem({ entry, thing }: { entry: Entry; thing: object }) {
   );
 }
 
+/** Whether it can be a favorite: a file, a folder or an app, with a shell that keeps them. */
+const canFavorite = (index: FileIndex, entry: Entry) => !!favoritesIn(index) && (entry.kind === "file" || entry.kind === "folder" || entry.kind === "app");
+
+function FavoriteItem({ entry }: { entry: Entry }) {
+  const b = useBrowse();
+  if (!canFavorite(b.index!, entry)) return null;
+  const on = favoritesIn(b.index!)!.includes(entry.id);
+  return (
+    <Item icon={FavouriteIcon} onSelect={() => b.favorite(entry, !on)}>
+      {on ? "Remove from Favorites" : "Add to Favorites"}
+    </Item>
+  );
+}
+
+/** Takes it away, in the word for it. Alto asks first, or Browse for what is in Trash; an empty folder just goes. */
+function DropItem({ entry }: { entry: Entry }) {
+  const b = useBrowse();
+  const word = dropWord(entry);
+  return (
+    word && (
+      <>
+        <Line />
+        <Item icon={dropIcon(word)} danger shortcut="mod+delete" onSelect={() => b.remove(entry)}>{entry.kind === "folder" ? word : `${word}…`}</Item>
+      </>
+    )
+  );
+}
+const dropIcon = (word: string) => (word === "Leave" ? Logout03Icon : Delete02Icon);
+
 function EntryItems({ entry }: { entry: Entry }) {
   const b = useBrowse();
   const index = b.index!;
@@ -375,8 +416,7 @@ function EntryItems({ entry }: { entry: Entry }) {
       <>
         <Item icon={Undo02Icon} onSelect={() => b.putBack(entry.file)}>Put back</Item>
         <InfoItem select={entry.id} />
-        <Line />
-        <Item icon={Delete02Icon} danger shortcut="mod+delete" onSelect={() => b.remove(entry)}>Delete forever…</Item>
+        <DropItem entry={entry} />
       </>
     );
   if (entry.kind === "location")
@@ -392,11 +432,11 @@ function EntryItems({ entry }: { entry: Entry }) {
         <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
         <InfoItem select={entry.id} />
         <HomeItem entry={entry} thing={entry.folder} />
+        <FavoriteItem entry={entry} />
         <Line />
         <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>{keepsLooks(index, entry.folder.host) ? "Edit…" : "Rename…"}</Item>
         <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>
-        <Line />
-        <Item icon={Delete02Icon} danger shortcut="mod+delete" onSelect={() => b.remove(entry)}>Delete</Item>
+        <DropItem entry={entry} />
       </>
     );
   if (entry.kind === "app")
@@ -405,6 +445,8 @@ function EntryItems({ entry }: { entry: Entry }) {
         <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
         {!inApps(b) && <Item icon={DashboardSquare01Icon} onSelect={() => b.go({ at: "apps" }, entry.id)}>Show in Applications</Item>}
         <InfoItem select={entry.id} />
+        <FavoriteItem entry={entry} />
+        <DropItem entry={entry} />
       </>
     );
   const f = entry.file;
@@ -418,6 +460,7 @@ function EntryItems({ entry }: { entry: Entry }) {
       {elsewhere && <Item icon={placeIcon(at)} onSelect={() => b.go(at, entry.id)}>Show in {at.at === "folder" && at.folder ? `“${placeName(index, at)}”` : placeName(index, at)}</Item>}
       <InfoItem select={entry.id} />
       <HomeItem entry={entry} thing={f} />
+      <FavoriteItem entry={entry} />
       <Line />
       {b.canRename(entry) && <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>Rename…</Item>}
       {canMove(index, f) && <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>}
@@ -430,9 +473,7 @@ function EntryItems({ entry }: { entry: Entry }) {
       {inCloud && <Item icon={UserAdd01Icon} onSelect={() => b.share(f)}>Share…</Item>}
       {f.url && <Item icon={Link01Icon} onSelect={() => b.copyLink(f)}>Copy link</Item>}
       {f.openWeb && <Item icon={SquareLock02Icon} onSelect={() => b.closeWeb(f)}>Close to the web</Item>}
-      <Line />
-      {/* Alto asks first, saying what Delete does to this file: Trash, for good, or only off this view. */}
-      <Item icon={Delete02Icon} danger shortcut="mod+delete" onSelect={() => b.remove(entry)}>Delete…</Item>
+      <DropItem entry={entry} />
     </>
   );
 }
@@ -808,37 +849,59 @@ const Facts = ({ label, children }: { label: string; children: ReactNode }) => (
   </section>
 );
 
-/** Whether a menu or a dialog that `slot` isn't in is open. */
+/** Whether a dialog that `slot` isn't in is open, or a menu over the box it is in. */
 function useCovered(slot: RefObject<HTMLElement | null>) {
   const [covered, setCovered] = useState(false);
   useEffect(() => {
-    const look = () => setCovered([...document.querySelectorAll(".menu:popover-open, .dialog:popover-open, dialog[open]")].some((over) => !over.contains(slot.current)));
+    const over = (el: Element) => {
+      if (el.contains(slot.current)) return false;
+      if (!el.matches(".menu")) return true;
+      const [a, b] = [el, slot.current!.parentElement!].map((x) => x.getBoundingClientRect()) as [DOMRect, DOMRect];
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    };
+    const look = () => slot.current && setCovered([...document.querySelectorAll(".menu:popover-open, .dialog:popover-open, dialog[open]")].some(over));
+    // A menu has its place a moment after it opens.
+    const toggled = () => (look(), requestAnimationFrame(look));
     // One taken out of the page while it is open says nothing as it goes.
     const gone = new MutationObserver(look);
     gone.observe(document.body, { childList: true, subtree: true, attributeFilter: ["open"] });
-    document.addEventListener("toggle", look, true);
+    document.addEventListener("toggle", toggled, true);
     look();
-    return () => (gone.disconnect(), document.removeEventListener("toggle", look, true));
+    return () => (gone.disconnect(), document.removeEventListener("toggle", toggled, true));
   }, [slot]);
   return covered;
 }
 
 /**
- * The file itself, live and read-only, in its own app. Alto lays that app's page over this one, so it steps aside for a
- * menu or a dialog, and it starts once the panel is still and the person has stopped on the file.
+ * The file itself, live, in its own app: at its address only to see, at its key after "use:" to use (opensHere). Alto lays
+ * that app's page over this one, so it steps aside for a menu or a dialog, or while `away`, and it starts once the panel
+ * is still and the person has stopped on the file. Aside it keeps its size, so its page doesn't move.
  */
-function LiveFile({ url }: { url: string }) {
+export function LiveFile({ address, away = false }: { address: string; away?: boolean }) {
   const slot = useRef<HTMLDivElement>(null);
-  const covered = useCovered(slot);
+  const aside = useCovered(slot) || away;
   useEffect(() => {
     let shown: { remove(): void } | undefined;
-    const start = setTimeout(() => (shown = alto.embedFile(slot.current!, url)), 350);
+    const start = setTimeout(() => (shown = alto.embedFile(slot.current!, address)), 350);
     return () => (clearTimeout(start), shown?.remove());
-  }, [url]);
-  return <div ref={slot} className="preview-live" hidden={covered} />;
+  }, [address]);
+  // Alto follows the slot as it scrolls or sizes, and this is neither.
+  useLayoutEffect(() => void slot.current!.dispatchEvent(new Event("scroll")), [aside]);
+  return <div ref={slot} className="preview-live" data-aside={aside || undefined} />;
 }
 
-/** The Info panel, about what is selected, else about the place: its picture, its name and who it is by, the file itself where its app shows it, both staying at the top, and what there is to say scrolling under them. */
+/** Whether it is one of the sidebar's Favorites, and a press away from being one. */
+function Heart({ entry }: { entry: Entry }) {
+  const b = useBrowse();
+  const on = favoritesIn(b.index!)!.includes(entry.id);
+  return (
+    <Tip label={on ? "Remove from Favorites" : "Add to Favorites"} side="top">
+      <LikeButton liked={on} label="Favorite" onChange={(next) => b.favorite(entry, next)} />
+    </Tip>
+  );
+}
+
+/** The Info tab, about what is selected, else about the place: its picture, its name and who it is by, the file itself where its app shows it, both staying at the top, what there is to say scrolling under them, and what takes it away at the foot. */
 export function Info() {
   const b = useBrowse();
   const { index } = b;
@@ -848,6 +911,7 @@ export function Info() {
   // With nothing picked it is about the place: a folder looks as it does in its own.
   const shown = entry ?? (b.index && !b.query && b.place.at === "folder" ? entryOf(b.index, folderId(b.place.host, b.place.folder)) : undefined);
   const by = index && shown && authorOf(index, shown);
+  const drop = entry && dropWord(entry);
   return (
     <div className="info">
       {index && (
@@ -857,18 +921,27 @@ export function Info() {
             <h3>{entry ? <Name entry={entry} /> : b.query ? "Search" : placeName(index, b.place)}</h3>
             <p>{by ? sentence(by) : shown ? (shown.kind === "location" ? sizeOf(index, shown) : typeOf(shown)) : b.query ? `${b.total} found` : items(b.total)}</p>
           </div>
+          {shown && canFavorite(index, shown) && <Heart key={shown.id} entry={shown} />}
         </header>
       )}
       {entry?.kind === "app" && entry.app.description && <p className="info-words">{entry.app.description}</p>}
       {url && (
         <div className="preview">
           <Glyph entry={entry!} size={72} />
-          {open && <LiveFile key={url} url={url} />}
+          {open && <LiveFile key={url} address={url} />}
         </div>
       )}
       <ScrollFade className="info-about">
         <About entry={entry} place={shown} />
       </ScrollFade>
+      {drop && (
+        <footer className="info-foot">
+          <button type="button" className="solid-btn is-danger" onClick={() => b.remove(entry)}>
+            <Icon name={dropIcon(drop)} />
+            {drop}
+          </button>
+        </footer>
+      )}
     </div>
   );
 }

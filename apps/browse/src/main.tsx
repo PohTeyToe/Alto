@@ -1,7 +1,8 @@
 // Browse: the person's files on every host, as a file manager shows them. Places in a sidebar (Library, Recents, Applications,
 // Home, Files, Shared, each host and Trash), the place's folders and files as icons, a list, columns or a gallery, in groups of days or kinds when in that
-// order, what there is to say about the selected one beside them, and the path to it under them. A double press opens a
-// file in its own app. Its owner renames, moves, shares and deletes it; Delete goes to its host's Trash where it has one.
+// order, what there is to say about the selected one beside them, with files open there to use, and the path to it under
+// them. A double press opens a file in its own app. Its owner renames, moves, shares and deletes it; Delete goes to its
+// host's Trash where it has one. Anyone else leaves it.
 // Search finds a file on any host, or an app, by name.
 // It reads only what alto.files.*() gives, which the shell gives Alto's own file apps alone, and never a file's data.
 // Nothing is kept here but how the person likes to look at it. Drawn with the kit (alto-ui/kit,
@@ -17,10 +18,11 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, entriesIn, facetsOf, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, type Entry, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, dropWord, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
 import { LookFields, LookPicture } from "./look";
+import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
-import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Info, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
+import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Glyph, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -76,6 +78,17 @@ function addressOf(place: Place): string {
   }
 }
 
+/** The files open in the right panel, and its tabs by when each was last shown (pane.tsx Browse). */
+interface Beside {
+  tabs: FileEntry[];
+  shown: string[];
+}
+/** Without the tabs that are `gone`: the one shown before is shown then. */
+const without = ({ tabs, shown }: Beside, gone: (tab: FileEntry) => boolean): Beside => {
+  const ids = tabs.filter(gone).map((t) => t.id);
+  return { tabs: tabs.filter((t) => !gone(t)), shown: shown.filter((id) => !ids.includes(id)) };
+};
+
 /** A question over the page: a name to type, a folder to pick, or a yes before something is gone. */
 type Ask = { n: number } & (
   /** `look`: it is a folder's, whose color and icon are asked for too. `address`: it is a server's, with what to say of it. */
@@ -109,6 +122,24 @@ function You() {
     >
       {index && <SidebarAccount still name={account?.name ?? "Guest"} image={account?.image} />}
     </SkeletonReveal>
+  );
+}
+
+/** What the person made a favorite, over their locations: none, and there is no such section. */
+function Favorites({ index }: { index: FileIndex }) {
+  const b = useBrowse();
+  const { closeSheet } = usePanels();
+  // One that went away, or is on a host that hasn't answered, isn't shown.
+  const kept = favoritesIn(index)?.flatMap((id) => entryOf(index, id) ?? []);
+  if (!kept?.length) return null;
+  return (
+    <SidebarSection label="Favorites">
+      {kept.map((entry) => (
+        <SidebarItem key={entry.id} media={<Glyph entry={entry} size={20} />} onClick={() => (b.go(...wayTo(index, entry)), closeSheet())}>
+          {entry.name}
+        </SidebarItem>
+      ))}
+    </SidebarSection>
   );
 }
 
@@ -150,6 +181,7 @@ function Places() {
       }
       foot={(b.index ? accountIn(b.index) !== undefined : !b.failed) && <You />}
     >
+      {index && <Favorites index={index} />}
       <SidebarSection
         label="Locations"
         end={
@@ -527,6 +559,7 @@ function App() {
   /** Where the person has been, for Back and Forward. */
   const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: [placeAt()], at: 0 });
   const [selected, setSelected] = useState("");
+  const [beside, setBeside] = useState<Beside>({ tabs: [], shown: [""] });
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [view, setView] = useKept<View>("view", ["icons", "list", "columns", "gallery"], "icons");
@@ -731,18 +764,30 @@ function App() {
       void run(move, `Couldn't move ${entry.name}.`);
     },
     remove(entry) {
-      // An app is removed on Home, which says what goes with it, and a location in Alto's Settings.
-      if (entry.kind === "app" || entry.kind === "location") return;
-      // A file: Alto asks first, in its own dialog, saying what Delete does to it. A no changes nothing.
-      if (entry.kind === "file") {
+      const word = dropWord(entry);
+      // A location is removed in Alto's Settings.
+      if (!word) return;
+      const failing = `Couldn't ${word.toLowerCase()} ${entry.name}.`;
+      // An app, and a file: Alto asks first, in its own dialog, saying what goes and what stays. A no changes nothing.
+      if (entry.kind === "app") {
+        const { key, did } = entry.app;
         const gone = async () => {
-          await alto.files.delete(entry.file.key, { from: entry.name });
-          // Gone from here now, though its host may be a while listing the rest again.
-          setListed((was) => was && { ...was, files: was.files.filter((f) => f.key !== entry.file.key) });
+          await alto.files.openInApp(`remove:${key}`);
+          setBeside((was) => without(was, (t) => t.file.app.did === did));
+          setListed((was) => was && ({ ...was, apps: appsOf(was)?.filter((a) => a.key !== key) } as FileIndex));
         };
-        void run(gone, `Couldn't delete ${entry.name}.`);
-      } else if (entry.kind === "folder") void run(() => alto.files.folders.delete(entry.folder.host, entry.folder.id), `Couldn't delete ${entry.name}.`);
-      else
+        void run(gone, failing);
+      } else if (entry.kind === "file") {
+        const { key } = entry.file;
+        const gone = async () => {
+          await (word === "Leave" ? alto.files.openInApp(`leave:${key}`) : alto.files.delete(key, { from: entry.name }));
+          setBeside((was) => without(was, (t) => t.file.key === key));
+          // Gone from here now, though its host may be a while listing the rest again.
+          setListed((was) => was && { ...was, files: was.files.filter((f) => f.key !== key) });
+        };
+        void run(gone, failing);
+      } else if (entry.kind === "folder") void run(() => alto.files.folders.delete(entry.folder.host, entry.folder.id), failing);
+      else if (entry.kind === "trashed")
         asks({
           kind: "confirm",
           title: `Delete ${entry.name} forever?`,
@@ -784,6 +829,20 @@ function App() {
         (e: unknown) => say(`Couldn't remove ${entry.name} from Home. ${why(e)}`, true),
       );
     },
+    favorite(entry, on) {
+      const keep = (yes: boolean) => setListed((was) => was && withFavorite(was, entry.id, yes));
+      keep(on);
+      alto.files.openInApp(`${on ? "favorite" : "unfavorite"}:${entry.id}`).catch((e: unknown) => {
+        keep(!on);
+        say(`Couldn't ${on ? "add" : "remove"} ${entry.name}. ${why(e)}`, true);
+      });
+    },
+    // A file keeps its tab when its key changes, as one on this device does when Alto moves it to the cloud.
+    tabs: beside.tabs,
+    shown: beside.shown,
+    showTab: (id) => setBeside((was) => ({ ...was, shown: [id, ...was.shown.filter((x) => x !== id)] })),
+    openHere: (entry) => setBeside(({ tabs, shown }) => ({ tabs: tabs.some((t) => t.id === entry.id) ? tabs : [...tabs, entry], shown: [entry.id, ...shown.filter((x) => x !== entry.id)] })),
+    closeTab: (id) => setBeside((was) => without(was, (t) => t.id === id)),
     emptyTrash() {
       // Only what the person was shown goes.
       const shown = trash;
@@ -903,11 +962,11 @@ function App() {
   return (
     <BrowseContext value={b}>
       <Panels
-        headers={{ left: "Browse", main: <Bar trail={trail} step={step} searching={searching} setSearching={setSearching} box={box} />, right: "Info" }}
-        sizes={{ left: ["208px", "160px", "320px"], right: ["320px", "232px", "560px"] }}
+        headers={{ left: "Browse", main: <Bar trail={trail} step={step} searching={searching} setSearching={setSearching} box={box} />, right: <SideTabs /> }}
+        sizes={{ left: ["208px", "160px", "320px"], right: ["320px", "232px", "70%"] }}
         toggles={{ left: false, right: false }}
         left={<Places />}
-        right={<Info />}
+        right={<Side />}
       >
         <Pane />
         <PathBar />

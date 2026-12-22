@@ -7,7 +7,7 @@ import { pathTo } from "alto-ui/files";
 import { Avatar, Icon, Skeleton } from "alto-ui/kit";
 import { usePanels } from "alto-ui/kit/panels";
 import { useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
-import { accountIn, appsOf, awaited, entriesIn, folderId, folderInOrder, inOrder, placeName, placeOf, type Entry, type Place } from "./files";
+import { accountIn, appsOf, awaited, entriesIn, entryOf, folderId, folderInOrder, inOrder, placeName, wayTo, type Entry, type Place } from "./files";
 import { Glyph, placeIcon, useBrowse } from "./pane";
 
 const YOU = "you";
@@ -100,14 +100,9 @@ export function PlaceTree({ index }: { index: FileIndex }) {
   /** A press: the root folds, a place opens, and a file or an app is shown where it is. */
   function press(id: string) {
     if (id === YOU) return setOpened(opened.includes(YOU) ? opened.filter((x) => x !== YOU) : [...opened, YOU]);
-    const file = index.files.find((f) => `file:${f.key}` === id);
-    const folder = index.folders.find((d) => folderId(d.host, d.id) === id);
-    const host = index.hosts.find((h) => folderId(h.id, "") === id);
-    if (file) b.go(placeOf(index, file), id);
-    else if (folder) b.go({ at: "folder", host: folder.host, folder: folder.id });
-    else if (host) b.go({ at: "folder", host: host.id, folder: "" });
+    const entry = entryOf(index, id);
+    if (entry) b.go(...wayTo(index, entry));
     else if (id === "apps" || id === "trash") b.go({ at: id });
-    else b.go({ at: "apps" }, id);
     closeSheet();
   }
 

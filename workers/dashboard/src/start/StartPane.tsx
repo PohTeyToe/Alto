@@ -227,7 +227,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
         open: () => {},
         askFork: async () => false,
         // The page asked already, of every file selected, and says so (deleteGuards).
-        askDelete: async () => true,
+        askGone: async () => true,
       },
       true,
     );

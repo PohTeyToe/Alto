@@ -36,7 +36,8 @@
 // for it, another stub's, as Alto's cloud would find the file for the person; any other address is refused, as one
 // they can't open. The file's app is that stub's (its manifest at <its url>/__alto/manifest): one without
 // alto.embeddableFiles is refused, and one with it runs read-only, its page given ?role=viewer as the shell caps its
-// role. A shown page's hello says it is shown.
+// role. A shown page's hello says it is shown. Browse's address of a file to use, "use:" and its key, is one too: that
+// stub's page as it is.
 //
 // It listens on the app's dev port, or the next free one, and prints the page's URL. The LiveWorker's env is the app's
 // apps/<app>/.env, if it has one (git ignores it): the secrets `alto secrets` gives it in the cloud, Calendar's
@@ -407,6 +408,7 @@ function stubShell(src, by, files) {
   const json = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
   return `<!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
 <title>${by.name.replace(/[<&]/g, "")} in the stub's shell</title>
 <style>html, body { margin: 0; height: 100%; } iframe { border: 0; display: block; width: 100%; height: 100%; }</style>
 <iframe class="app" src="${src.replace(/"/g, "&quot;")}"></iframe>
@@ -427,6 +429,17 @@ const embeds = serveEmbeds(frame, by, post, {
   report: (text) => console.warn("[stub shell]", text),
   async openFile(box, address, embed, { loaded, refuse }) {
     const url = files[address];
+    const frame = (src) => {
+      const f = document.createElement("iframe");
+      f.src = src;
+      box.append(f);
+      f.addEventListener("load", () => loaded(true), { once: true });
+      return f;
+    };
+    if (address.startsWith("use:") && url) {
+      const f = frame(url);
+      return () => f.remove();
+    }
     let origin = location.origin;
     try {
       origin = new URL(address).origin;
@@ -447,10 +460,7 @@ const embeds = serveEmbeds(frame, by, post, {
     // The role it runs as is the shell's, whatever the person's: the stub's page reads it from ?role.
     const src = new URL(url);
     src.searchParams.set("role", file.role);
-    const f = document.createElement("iframe");
-    f.src = src.href;
-    box.append(f);
-    f.addEventListener("load", () => loaded(true), { once: true });
+    const f = frame(src.href);
     const page = { f, embed };
     shown.add(page);
     const off = embed.selection.subscribe(() => f.contentWindow?.postMessage({ type: "alto:selection", selection: embed.selection.get() }, "*"));

@@ -851,6 +851,23 @@ async function changePins(change: (pins: HomePin[]) => HomePin[]): Promise<void>
 /** Takes files and folders off Home, by their icons' keys. What they stand for stays where it is. */
 export const removeHomePins = (keys: string[]) => changePins((pins) => pins.filter((p) => !keys.includes(p.key)));
 
+const FAVORITES_KEY = "browse-favorites";
+const favoritesOf = (kept: unknown): string[] => (Array.isArray(kept) ? (kept as string[]) : []);
+
+/** Browse's Favorites, in the order they were added, each by the id Browse gives it: "file:" and a file's key, "folder:", its host and its id, or an app's. Kept here, on this device, as Home is. */
+export async function getFavorites(): Promise<string[]> {
+  return favoritesOf(await req((await transaction(META, "readonly")).objectStore(META).get(FAVORITES_KEY)));
+}
+
+/** Takes `ids` out of Favorites, and puts `add` at their end. */
+export async function changeFavorites(ids: string[], add?: string): Promise<void> {
+  const tx = await transaction(META, "readwrite");
+  const meta = tx.objectStore(META);
+  const others = favoritesOf(await req(meta.get(FAVORITES_KEY))).filter((id) => !ids.includes(id));
+  meta.put(add ? [...others, add] : others, FAVORITES_KEY);
+  await done(tx);
+}
+
 /** How Home shows one: as an icon (no `view`), or as a widget of a size. */
 export const setHomePinView = (key: string, view: HomePin["view"]) =>
   changePins((pins) => pins.map((p) => (p.key === key ? { ...p, view } : p)));

@@ -26,6 +26,8 @@ export interface ListedApp {
   version?: string;
   added: number;
   onHome?: true;
+  /** It can be removed from here. Not from an older shell. */
+  drop?: "remove";
 }
 /** The apps here. Undefined from an older shell, which says neither them nor what is on Home. */
 export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).apps;
@@ -39,6 +41,12 @@ export const youIn = (index: FileIndex) => (index as { you?: { name: string; ima
 export const accountIn = (index: FileIndex) => (index as { account?: { name: string; image?: string } | null }).account ?? ("account" in index ? null : youIn(index));
 /** Whether the shell takes a file or a folder off Home for Browse (its `offHome`, in no SDK type yet). */
 export const takesOffHome = (index: FileIndex) => (index as { offHome?: true }).offHome === true;
+/** What the person made a favorite, by the ids of entries, in order (the shell's `favorites`, in no SDK type yet). Undefined from an older shell, which keeps none. */
+export const favoritesIn = (index: FileIndex) => (index as { favorites?: string[] }).favorites;
+/** `index` with it a favorite, or not one: what is shown until the shell lists again. */
+export const withFavorite = (index: FileIndex, id: string, on: boolean): FileIndex => ({ ...index, favorites: [...(favoritesIn(index) ?? []).filter((x) => x !== id), ...(on ? [id] : [])] }) as FileIndex;
+/** Whether the shell opens a file in this page to use (its `opensHere`, in no SDK type yet), and not only to see (liveUrl). */
+export const opensHere = (index: FileIndex) => (index as { opensHere?: true }).opensHere === true;
 /** Whether the shell says what tools an app's files give agents (its `tools`, in no SDK type yet). */
 export const saysTools = (index: FileIndex) => (index as { tools?: true }).tools === true;
 /** A tool an app's files give agents, as the shell answers it, in no SDK type yet. */
@@ -76,6 +84,8 @@ export type Entry =
   | { id: string; kind: "app"; name: string; app: ListedApp }
   | { id: string; kind: "file"; name: string; file: IndexedFile }
   | { id: string; kind: "trashed"; name: string; file: TrashedFile };
+
+export type FileEntry = Extract<Entry, { kind: "file" }>;
 
 export const samePlace = (a: Place, b: Place) => a.at === b.at && (a.at !== "folder" || (b.at === "folder" && a.host === b.host && a.folder === b.folder));
 
@@ -318,6 +328,20 @@ export function placeName(index: FileIndex | undefined, place: Place): string {
   if (place.at !== "folder") return NAMES[place.at];
   if (!index) return "";
   return place.folder ? (index.folders.find((d) => d.host === place.host && d.id === place.folder)?.name ?? "") : hostLabel(index, place.host);
+}
+
+/** Where a press on a thing in the sidebar goes: into a folder, else to where the thing is, with it selected. */
+export const wayTo = (index: FileIndex, entry: Entry): [Place, string?] =>
+  "folder" in entry ? [{ at: "folder", host: entry.folder.host, folder: entry.folder.id }] : [entry.kind === "file" ? placeOf(index, entry.file) : { at: entry.kind === "app" ? "apps" : "trash" }, entry.id];
+
+/** What takes a thing away, in the word Alto's own question has for it. Undefined for what isn't taken away here: a location, or an app with an older shell. */
+export function dropWord(entry: Entry): "Delete" | "Delete forever" | "Leave" | "Remove" | undefined {
+  if (entry.kind === "trashed") return "Delete forever";
+  if (entry.kind === "folder") return "Delete";
+  if (entry.kind === "location") return undefined;
+  // Someone else's file is left. One whose app isn't here goes from this device's lists alone (the shell's `drop`, in no SDK type yet).
+  const drop = (entry.kind === "app" ? entry.app : (entry.file as { drop?: "leave" | "remove" })).drop;
+  return drop === "leave" ? "Leave" : drop === "remove" ? "Remove" : entry.kind === "file" ? "Delete" : undefined;
 }
 
 /** The folder a file is shown in. */

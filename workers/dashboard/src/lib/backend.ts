@@ -575,19 +575,20 @@ export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCal
 }
 
 /**
- * The shell's call to a cloud file by its app's DID alone: Delete now on a file in Trash (_purge), or closing a file to
- * the web (_openweb { open: false }). Neither runs app code (the cloud's runner answers both before it picks a build,
- * workers/cloud/app-runner.ts), so they need no build, no bundle and no app on this device: a file whose app was
- * removed here can still be deleted or closed. Throws the cloud's refusal, as a CloudError.
+ * The shell's call to a cloud file by its app's DID alone: Delete now on a file in Trash (_purge), closing a file to
+ * the web (_openweb { open: false }), or leaving someone else's (DELETE _members { user: the person }). None runs app
+ * code (the cloud's runner answers them before it picks a build, workers/cloud/app-runner.ts), so they need no build, no
+ * bundle and no app on this device: a file whose app isn't here can still be deleted, closed or left. Throws the
+ * cloud's refusal, as a CloudError.
  */
-export async function callByDid(did: string, id: string, call: "_purge" | "_openweb", body: unknown = {}): Promise<void> {
+export async function callByDid(did: string, id: string, call: "_purge" | "_openweb" | "_members", body: unknown = {}, method: "POST" | "DELETE" = "POST"): Promise<void> {
   dropWarmedInfo(id);
   const url = backendUrl(`/actor/${id}/${call}`);
   if (!url) throw new CloudError("bad-path", "Not a file in the cloud.");
   const go = async (fresh = false) => {
-    const { bearer, proof } = await signed(did, "POST", url, fresh);
+    const { bearer, proof } = await signed(did, method, url, fresh);
     return fetch(url, {
-      method: "POST",
+      method,
       headers: { authorization: `Bearer ${bearer}`, dpop: proof, [SHELL_CALL_HEADER]: "1", "content-type": "application/json" },
       body: JSON.stringify(body),
       credentials: "omit",

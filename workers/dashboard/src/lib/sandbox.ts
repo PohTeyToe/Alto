@@ -24,11 +24,11 @@ import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { addLocation, allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, TOOLS, toolsOf } from "./files-app";
+import { addLocation, allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, FAVORITE, favorite, filesChange, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { say } from "./say";
 import { askOwner } from "./owner-prompts";
-import { askDelete } from "./delete-question";
+import { askGone } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
 import { requestInstall } from "./app-install";
 import { openApp } from "./files";
@@ -191,6 +191,9 @@ function told(e: unknown): { error: string; message: string } {
   if (e instanceof TypeError) return { error, message: "Alto couldn't do that. Try again in a moment." };
   return { error, message: e instanceof Error ? e.message : String(e) };
 }
+
+/** The app that asks, as Alto's question before something goes names it. */
+const askerOf = (app: InstalledApp) => ({ did: app.bundleId, appName: app.name, icon: app.icon, appKey: app.key, publisher: authorLine(app) });
 
 /** What the @alto-os/sdk SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
 async function cloudRequest(
@@ -406,7 +409,7 @@ async function cloudRequest(
         share: openShare,
         open: (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
         askFork: (fork, fileName) => askOwner({ did: fork.bundleId, appName: fork.name, icon: fork.icon, appKey: fork.key, publisher: authorLine(fork), fileName, fork: true }),
-        askDelete: (file) => askDelete(file, { did: current.bundleId, appName: current.name, icon: current.icon, appKey: current.key, publisher: authorLine(current) }),
+        askGone: (question) => askGone(question, askerOf(current)),
       }, !files);
     }
     case "alto:files-all":
@@ -421,6 +424,19 @@ async function cloudRequest(
       }
       if (typeof msg.key === "string" && msg.key.startsWith(OFF_HOME)) {
         await offHome(msg.key.slice(OFF_HOME.length));
+        return {};
+      }
+      if (typeof msg.key === "string" && (msg.key.startsWith(FAVORITE) || msg.key.startsWith(UNFAVORITE))) {
+        const on = msg.key.startsWith(FAVORITE);
+        await favorite(msg.key.slice((on ? FAVORITE : UNFAVORITE).length), on);
+        return {};
+      }
+      if (typeof msg.key === "string" && msg.key.startsWith(LEAVE)) {
+        await leave(msg.key.slice(LEAVE.length), (question) => askGone(question, askerOf(current)), eraseAppData);
+        return {};
+      }
+      if (typeof msg.key === "string" && msg.key.startsWith(REMOVE)) {
+        await removeListed(msg.key.slice(REMOVE.length), (question) => askGone(question, askerOf(current)));
         return {};
       }
       if (typeof msg.key === "string" && msg.key.startsWith(TOOLS)) return { ...(await toolsOf(msg.key.slice(TOOLS.length))) };
@@ -822,25 +838,55 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
   };
 }
 
+/** What Browse puts before a file's key, in place of an address, for the file to use and not only see. `opensHere` in alto.files.all() says this shell has it. */
+const USE = "use:";
+
 /**
  * How Alto shows another app's page in `app`'s frame (embeds.ts): an app installed here, launched in a frame of its
  * own with its grants, on the app's file the person opened last here (none: the page runs without one; never a new
  * one). A file (alto.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
  * that opens it, as opening the address gets that app (ShareOpen's appForLink); it runs on this device's live file for
  * it, else on one made for this frame alone, kept nowhere: shown in another app, it isn't opened, so it isn't in Recent.
+ * Browse alone opens one to use (USE): the file as its own tab runs it, with the person's role. Browse is Alto's own, by
+ * its DID, as Home is, so it asks the file's app nothing and can't be the app whose trick a click is (embeds.ts).
  * A page that didn't show goes to `app`'s log.
  */
 function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<InstalledApp> {
-  const frameIn = (box: HTMLDivElement, app: InstalledApp, embed: EmbedOf, on: { loaded(on: boolean): void; fail(why: string): void }, opts: { startPath?: string; liveFile?: LiveFile }) => keepOnBuild(app, async (target, hold) => {
+  // With no `embed` it is a file to use, which a permission it is given starts again (onRestart).
+  const frameIn = (box: HTMLDivElement, app: InstalledApp, embed: EmbedOf | undefined, on: { loaded(on: boolean): void; fail(why: string): void; restart?(): void }, opts: { startPath?: string; liveFile?: LiveFile }) => keepOnBuild(app, async (target, hold) => {
     const grants = await grantsOf(target.bundleId);
     const frame = document.createElement("iframe");
     frame.referrerPolicy = "no-referrer";
     frame.title = target.name;
-    // Without the clipboard: a shown page can't ask for it, and nothing restarts it.
-    frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
+    // Without the clipboard for a shown page: it can't ask for it, and nothing restarts it.
+    frame.allow = frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
     box.append(frame);
-    return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { ...opts, ...(opts.liveFile && { liveFile: { ...opts.liveFile, did: target.bundleId } }), embed, hold }) };
+    return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), ...(on.restart && { onRestart: on.restart }) }, { ...opts, ...(opts.liveFile && { liveFile: { ...opts.liveFile, did: target.bundleId } }), embed, hold }) };
   }, { hold, onPause: () => on.loaded(false) });
+  /** The file Browse lists by this key, opened in `box` as pressing it on Home opens it in a tab. */
+  const openToUse = async (box: HTMLDivElement, key: string, on: { loaded(on: boolean): void; fail(why: string): void }): Promise<() => void> => {
+    const id = await liveFileToOpen(key);
+    let ended = false;
+    let stop = () => {};
+    const run = async () => {
+      const liveFile = id === undefined ? undefined : await getLiveFile(id);
+      const target = liveFile && (await appForLaunch(liveFile.app));
+      if (!target) throw new CloudError("no-file", "That file is gone.");
+      const restart = () => {
+        stop();
+        on.loaded(false);
+        run().catch((e: unknown) => on.fail(told(e).message));
+      };
+      const end = await frameIn(box, target, undefined, { ...on, restart }, { liveFile });
+      if (ended) end();
+      else stop = end;
+    };
+    await run();
+    return () => {
+      ended = true;
+      stop();
+    };
+  };
   return {
     async find(did) {
       // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
@@ -851,6 +897,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
       return frameIn(box, target, embed, on, { startPath: path, liveFile: (await liveFilesOf(target.id))[0] });
     },
     async openFile(box, address, embed, on) {
+      if (isBrowseApp(app.bundleId) && address.startsWith(USE)) return openToUse(box, address.slice(USE.length), on);
       const file = await fileToEmbed(address, {
         origin: location.origin,
         resolve: resolvePath,

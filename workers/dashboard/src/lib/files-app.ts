@@ -7,7 +7,7 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { addHomePin, getApp, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, type AppSummary } from "./apps";
+import { addHomePin, changeFavorites, getApp, getFavorites, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, type AppSummary } from "./apps";
 import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile } from "./fork";
@@ -18,12 +18,13 @@ import { liveWorkerHosts } from "./live-workers/hosts";
 import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
-import { DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openApp, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
+import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
+import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openApp, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
-import { updateLiveFile, type Eraser } from "./live-files";
+import { removeAppConfirm, updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
-import { removalOf } from "./remove-app";
+import { removalOf, removeApps } from "./remove-app";
 import { mayListFiles, slotKeys } from "./public-apps";
 import { publisherLabel } from "./publisher";
 import { storeOpen } from "./catalog";
@@ -55,16 +56,18 @@ interface ListedApp {
   added: number;
   /** It is on Home. A file or a folder that is says so too. */
   onHome?: true;
+  /** What takes it away: `REMOVE`. A file says so too where that isn't Delete: "leave" is `LEAVE`, "remove" its delete from this device alone. */
+  drop: "remove";
 }
 
 /**
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but the file apps, which of it all is
- * on Home, in the grid or the dock, and whether the person has the App Store. `soFar`: what is known within a moment,
+ * on Home, in the grid or the dock, what of it is a favorite, and whether the person has the App Store. `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked.
  */
-export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
-  const [t, apps, { hidden }, pins, account, saved] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount(), loadHosts()]);
+export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; favorites: string[]; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
+  const [t, apps, { hidden }, pins, account, saved, favorites] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount(), loadHosts(), getFavorites()]);
   const you = account.status === "signed-in" ? account.user : undefined;
   const first = accountsOf(account, saved)[0];
   const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
@@ -72,6 +75,10 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
   const pinned = new Set(pins.map((p) => p.key).filter((key) => !off.has(key)));
   // A pin names a file by its key, or by its live file here.
   const filesOn = new Set(t.files.filter((f) => [f.key, f.liveFile?.id].some((id) => id && pinned.has(pinKey({ kind: "file", id })))).map((f) => f.key));
+  // What takes a file away, where that isn't Delete.
+  const drops = new Map(t.files.map((f) => [f.key, canLeave(f) ? ("leave" as const) : deleteKind(f) === "remove" ? ("remove" as const) : undefined]));
+  // A favorite that was on this device when it was made one is named by its live file here, as a pin may be.
+  const keys = new Map<string, string>(t.files.flatMap((f) => (f.liveFile ? [[`file:${f.liveFile.id}`, `file:${f.key}`]] : [])));
   const slots = slotKeys(apps);
   const appOn = (a: AppSummary) => ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
   const onHome = { onHome: true as const };
@@ -81,12 +88,14 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
     newLocation: true,
     offHome: true,
     tools: true,
+    opensHere: true,
+    favorites: [...new Set(favorites.map((id) => keys.get(id) ?? id))],
     ...((await storeOpen()) ? { store: true } : {}),
     // The root of Browse's tree.
     ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),
     // Who the foot of Browse's sidebar names, as the header's menu does: null for a guest, signed in nowhere. Left out while the cloud can't say.
     ...(first ? { account: { name: first.label, ...(first.image ? { image: first.image } : {}) } } : account.status === "signed-out" ? { account: null } : {}),
-    files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}) })),
+    files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}), ...(drops.get(f.key) ? { drop: drops.get(f.key) } : {}) })),
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
     apps: apps
       .filter((a) => !mayListFiles(a.bundleId) && !removalOf(a.id))
@@ -100,16 +109,49 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
         ...(a.version ? { version: a.version } : {}),
         added: a.addedAt,
         ...(appOn(a) ? onHome : {}),
+        drop: "remove" as const,
       })),
   };
 }
 
 /** What Browse's Remove from Home opens, before the icon's key without its PIN. `offHome` in alto.files.all() says this shell has it. */
 export const OFF_HOME = "off-home:";
-/** Takes a file or a folder off Home. A file's icon may name it by its live file here. */
-export async function offHome(id: string): Promise<void> {
+/** A thing of Browse's by its id, and a file by its live file here too: what was kept of it may name it so. */
+async function namesOf(id: string): Promise<string[]> {
   const live = id.startsWith("file:") ? (await findFile(id.slice("file:".length)).catch(() => undefined))?.liveFile?.id : undefined;
-  await removeHomePins([PIN + id, ...(live ? [pinKey({ kind: "file", id: live })] : [])]);
+  return [id, ...(live ? [`file:${live}`] : [])];
+}
+/** Takes a file or a folder off Home. */
+export const offHome = async (id: string): Promise<void> => removeHomePins((await namesOf(id)).map((name) => PIN + name));
+
+/** What Browse's Favorite opens, on and off, before the thing's id there. `favorites` in alto.files.all() says this shell has it. */
+export const FAVORITE = "favorite:";
+export const UNFAVORITE = "unfavorite:";
+export const favorite = async (id: string, on: boolean): Promise<void> => changeFavorites(await namesOf(id), on ? id : undefined);
+
+/** What Browse's Leave opens, before the file's key. `drop: "leave"` on a file in alto.files.all() says it can be left. */
+export const LEAVE = "leave:";
+/** Alto's own question before something goes, naming the app that asks (delete-question.ts). */
+type Ask = (question: Pick<DeletePrompt, "title" | "text" | "action">) => Promise<boolean>;
+/** Leaves someone else's file, once the person says yes here: it is off their lists everywhere, and stays with its owner. */
+export async function leave(key: string, ask: Ask, erase: Eraser): Promise<void> {
+  dropCloudTreeCache();
+  const f = await findFile(key);
+  if (!f) throw gone();
+  if (!canLeave(f)) throw new CloudError("forbidden", `You can't leave ${f.title}.`);
+  if (!(await ask(leaveAsk(f.title)))) throw new CloudError("cancelled", "You didn't leave.");
+  await leaveFile(f, erase);
+}
+
+/** What Browse's Remove app opens, before the app's key. */
+export const REMOVE = "remove:";
+/** Removes an app from this device as Home does, once the person says yes here to the same question. */
+export async function removeListed(key: string, ask: Ask): Promise<void> {
+  const app = key.startsWith(APP) ? await getApp(key.slice(APP.length)) : undefined;
+  if (!app) throw new CloudError("no-app", "That app is gone.");
+  const { local, ...question } = await removeAppConfirm(app);
+  if (!(await ask(question))) throw new CloudError("cancelled", "Nothing was removed.");
+  void removeApps([{ id: app.id, local, install: app.install }]);
 }
 
 /** What Browse's Info panel opens for an app's tools, before the app's key. `tools` in alto.files.all() says this shell has it. */
@@ -188,8 +230,8 @@ interface FilesOps {
   open(liveFile: string): void;
   /** Alto's own question to the file's owner before a copy of it goes into `fork`, a fork of its app. */
   askFork(fork: AppSummary, fileName: string): Promise<boolean>;
-  /** Alto's own question before the app's delete of `file`, naming the app that asks (delete-question.ts). */
-  askDelete(file: HomeFile): Promise<boolean>;
+  /** Alto's own question before the app's delete of a file. */
+  askGone: Ask;
 }
 
 /** A cloud file the user owns, which their Drive names and places; or the reason it isn't. */
@@ -316,7 +358,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       // `expect`: what the caller's own question said Delete does (the start page's; Files builds before Dec 18, 2026).
       // When that's no longer so, nothing happens. With none, the shell asks here, saying what it does to this file.
       if (msg.expect !== undefined && msg.expect !== kind) throw new CloudError("changed", `${f.title} changed: deleting it now ${DOES[kind]}. Nothing was done.`, { kind });
-      if (msg.expect === undefined && !(await ops.askDelete(f))) throw new CloudError("cancelled", "Nothing was deleted.");
+      if (msg.expect === undefined && !(await ops.askGone(deleteAsk([f])))) throw new CloudError("cancelled", "Nothing was deleted.");
       await deleteFile(f, ops.erase);
       return { kind };
     }
