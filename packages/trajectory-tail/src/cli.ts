@@ -19,6 +19,7 @@
 // Runs from source on Node 24+ (type stripping): `node packages/trajectory-tail/src/cli.ts watch`.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { defaultStores, findSession, kinds, sessionOfLog, type Found } from "./agents.ts";
@@ -66,7 +67,8 @@ async function serveCommand(args: string[]) {
     values.warm.map((w) => {
       const at = w.indexOf("=");
       if (at < 1) throw new Error(`--warm ${w}: <name>=<project folder | session JSON>`);
-      return [w.slice(0, at), resolve(w.slice(at + 1))];
+      const source = w.slice(at + 1).replace(/^~(?=\/|$)/, homedir);
+      return [w.slice(0, at), resolve(source)];
     }),
   );
   buildViewer();
