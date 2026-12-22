@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { installFromUrl } from "../lib/apps";
 import { openApp } from "../lib/files";
-import { openWhenReady } from "../lib/opening";
+import { openAt } from "../lib/opening";
 import { askToInstallFrom } from "../lib/install-question";
 
 /**
@@ -25,7 +25,7 @@ export function InstallLink() {
       installFromUrl(installUrl)
       .then((app) => openApp(app.id))
       .then(
-        (id) => openWhenReady(id, () => navigate(`/apps/${id}`)),
+        (id) => openAt({ id }, navigate),
         (e: Error) => alert(`Could not install ${installUrl}: ${e.message}`),
       );
     });

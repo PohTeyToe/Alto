@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { isBuiltinId } from "./tab-ids";
 import { markOpenStart } from "./sandbox";
 import { appUrl } from "./app-url";
-import { isAwake, setStartPath, takeStartPath } from "./tabs";
+import { isAwake } from "./tabs";
 
 // Opening an app (AUI-876). Its pane mounts behind what shows (AppHost), where its frame loads and paints out of
 // sight, and the open goes on (its tab, its route) once the app has painted: the click takes a moment instead of
@@ -18,6 +18,8 @@ const SLOW_MS = 1000;
 const DROP_MS = 2000;
 
 interface Opening {
+  /** The page of its app it opens at, for the frame it starts: gone with the opening, so a dropped one leaves nothing. */
+  path?: string;
   /** What the open does once the app is ready: navigates to its tab. Unset for a press no click has followed yet. */
   go?: () => void;
   /** The pane said the app painted, or can't open. */
@@ -71,12 +73,17 @@ export function cancelPreload(id: string) {
   drop(id);
 }
 
+/** What an open goes to: a file, by its id, on whatever page it shows, or on its app's page `path`. */
+export type OpenAt = { id: string; path?: string };
+
 /**
- * Opens file `id`: `go` (the navigation to its tab) runs once its app is ready, or SLOW_MS from now. A file that
- * doesn't wait (its frame is already awake, a built-in) goes at once. One open at a time: an earlier one
- * still waiting is dropped.
+ * Opens a file: `navigate` to its tab runs once its app is ready, or SLOW_MS from now. A file that doesn't wait (its
+ * frame is already awake, a built-in) goes at once. One open at a time: an earlier one still waiting is dropped.
+ * With `path`, at that page of its app: a frame that starts for the open starts there (openingPath), and the address
+ * names it for any other, which AppView sends there.
  */
-export function openWhenReady(id: string, go: () => void) {
+export function openAt({ id, path }: OpenAt, navigate: (to: string) => void) {
+  const go = () => navigate(path === undefined ? `/apps/${id}` : appUrl(id, path));
   for (const [other, o] of openings) if (other !== id && o.go) abandon(other);
   if (!waits(id)) {
     markOpenStart();
@@ -91,26 +98,13 @@ export function openWhenReady(id: string, go: () => void) {
   }
   clearTimeout(o.timer);
   o.go = go;
+  o.path = path;
   if (o.ready) return show(id);
   o.timer = setTimeout(() => show(id), SLOW_MS);
 }
 
-/** What an open goes to: a file, by its id, on whatever page it shows, or on its app's page `path`. */
-export type OpenAt = { id: string; path?: string };
-
-/**
- * Opens a file (openWhenReady) at a page of its app, when `path` names one: a frame that starts for it starts there, and
- * one that already runs is sent there by the address (AppView's alto:navigate).
- */
-export function openAt({ id, path }: OpenAt, navigate: (to: string) => void) {
-  if (path === undefined) return openWhenReady(id, () => navigate(`/apps/${id}`));
-  if (waits(id) && !openings.has(id)) setStartPath(id, path);
-  openWhenReady(id, () => {
-    // Left unread (a frame kept from before runs on): the address names the page, and no later launch takes it.
-    takeStartPath(id);
-    navigate(appUrl(id, path));
-  });
-}
+/** The page an open of `id` that is under way asked for: where the frame it starts goes first. */
+export const openingPath = (id: string): string | undefined => openings.get(id)?.path;
 
 /** The pane of `id` has its app showing (painted) or an error to say: a waiting open goes on. */
 export function ready(id: string) {

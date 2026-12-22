@@ -469,22 +469,29 @@ export function useTabBadge(...ids: string[]): number {
   return useSyncExternalStore(subscribeBadges, sum, sum);
 }
 
-/** Where a tab's next launch lands instead of the app's start page (share links). */
+/** Where a tab's next launch lands: a share link's, whose key no address may show (relaunchTab). Any other page is in the address (opening.ts openAt). */
 const startPaths = new Map<string, string>();
-export function setStartPath(id: string, path: string) {
-  startPaths.set(id, path);
+const relaunchListeners = new Set<(id: string) => void>();
+/**
+ * A link opens file `id`: its next launch lands on `path`, and a frame it has that doesn't show the app (stuck, or
+ * refused before the link let the person in) launches again now. One that runs stays, with what it hasn't saved.
+ */
+export function relaunchTab(id: string, path?: string) {
+  if (path !== undefined) startPaths.set(id, path);
+  for (const fn of relaunchListeners) fn(id);
+}
+export function onRelaunch(fn: (id: string) => void): () => void {
+  relaunchListeners.add(fn);
+  return () => void relaunchListeners.delete(fn);
 }
 export function takeStartPath(id: string): string | undefined {
   const p = startPaths.get(id);
   startPaths.delete(id);
   return p;
 }
-/**
- * A launch that ended before its app ran gives its start path back to the next one, unless a newer one is set:
- * a share link closes the file's open tab and opens it again, and the closing frame can launch first.
- */
+/** A launch that ended before its app ran gives its start path back to the tab's next one, unless a newer one is set or the tab is closed. */
 export function returnStartPath(id: string, path: string) {
-  if (!startPaths.has(id)) startPaths.set(id, path);
+  if (state.ids.includes(id) && !startPaths.has(id)) startPaths.set(id, path);
 }
 
 const infos = new Map<string, TabInfo>();

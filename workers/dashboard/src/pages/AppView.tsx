@@ -33,6 +33,7 @@ import {
   holdAwake,
   isAwake,
   isHeld,
+  onRelaunch,
   openTab,
   returnStartPath,
   setTabBadge,
@@ -52,7 +53,7 @@ import { holds } from "../lib/let-go";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
-import { opened, ready, useOpenings } from "../lib/opening";
+import { opened, openingPath, ready, useOpenings } from "../lib/opening";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
@@ -636,12 +637,14 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     setTiming(null);
     setIdentity(null);
     setAccess(null);
-    // A share link's landing, else the page the URL names (a reload, a copied link), else the page this tab was last on
+    // A share link's landing, else the page the open it is for asked for (it may still be behind what shows), else the
+    // page the URL names (a reload, a copied link), else the page this tab was last on
     // before hibernating or reloading. After alto.restart(), the page the app was on.
     const linked = restartAt.current === undefined ? takeStartPath(id) : undefined;
     const startPath =
       restartAt.current ??
       linked ??
+      openingPath(id) ??
       (routed ? pageAt(id, { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash, state: (window.history.state as { usr?: unknown } | null)?.usr })?.path : undefined) ??
       getTabPath(id);
     restartAt.current = undefined;
@@ -673,10 +676,17 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         onIdentity: setIdentity,
         onAccess: setAccess,
         onLocation: (path, step) => {
+          const first = at.current === undefined;
           at.current = cleanAppPath(path);
           atState.current = step.state;
           setTabPath(id, at.current);
-          showInUrl(id, at.current, navigateNow.current, step);
+          // The address named another page while the app launched: it goes there, and the address stays.
+          const asked =
+            first && at.current !== undefined && ownsHistory.current
+              ? moveFor(id, { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash, state: (window.history.state as { usr?: unknown } | null)?.usr }, { path: at.current, state: atState.current })
+              : undefined;
+          if (asked) iframe.contentWindow?.postMessage({ type: "alto:navigate", path: asked.path, state: asked.state }, origin);
+          else showInUrl(id, at.current, navigateNow.current, step);
           // A page that just loaded hasn't heard yet whether the shell owns its history.
           if (step.owned !== undefined && step.owned !== ownsHistory.current)
             iframe.contentWindow?.postMessage({ type: "alto:own-history", own: ownsHistory.current }, origin);
@@ -706,6 +716,19 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     // A generation bump starts a launch. A changed grant waits for the next launch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, generation, grantsRead, paused]);
+
+  // A link opened this file (tabs.ts relaunchTab).
+  const runs = useRef(false);
+  runs.current = loaded && !error && !access;
+  useEffect(
+    () =>
+      onRelaunch((tab) => {
+        if (tab !== id) return;
+        if (runs.current) takeStartPath(id);
+        else setGeneration((g) => g + 1);
+      }),
+    [id],
+  );
 
   useEffect(() => {
     frame.current?.classList.toggle("loaded", loaded && !error);

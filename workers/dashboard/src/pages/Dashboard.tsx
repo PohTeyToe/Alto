@@ -407,9 +407,8 @@ export function Dashboard() {
       else if (appOf(id)) openTab((last = await openApp(appOf(id)!.id)));
       else if (pinOf(id)) {
         const to = await pinTab(pinOf(id)!);
-        openTab(to.id);
         if (to.path) folder = to;
-        else last = to.id;
+        else openTab((last = to.id));
       }
     }
     if (folder ?? last) open((folder ?? last)!);

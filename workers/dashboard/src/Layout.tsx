@@ -8,7 +8,7 @@ import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts } from "./components/PwaPrompts";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
-import { closeTab, getTabInfo, getTabs, isAwake, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
+import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { Menu, MenuItem, MenuSeparator } from "./components/Menu";
@@ -35,7 +35,7 @@ import { Said } from "./components/Said";
 import { isBuiltinId } from "./lib/tab-ids";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
-import { abandon, abandonOpenings, cancelPreload, hover, openWhenReady, preload, unhover } from "./lib/opening";
+import { abandon, abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
 import { floatBar, headerMenu, homeTab, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
@@ -116,7 +116,7 @@ export function Layout() {
       const id = (e as CustomEvent<string>).detail;
       const from = activeAppId(window.location.pathname);
       if (openFromApp(id, { wide: isWide(), from })) return void openTab(id);
-      openWhenReady(id, () => navigate(`/apps/${id}`));
+      openAt({ id }, navigate);
     };
     window.addEventListener(OPEN_LIVE_FILE, open);
     // The shell's own ways in (its menu, the "Set up AI" prompt), or an app's alto.openSettings().
@@ -368,7 +368,7 @@ function PhoneTabs() {
   }
   const name = active ? (info?.name ?? "…") : "Home";
   // As a tab's press does: one that is asleep paints behind what shows first, so switching never flashes a blank pane.
-  const go = (id: string) => (isAwake(id) ? navigate(`/apps/${id}`) : openWhenReady(id, () => navigate(`/apps/${id}`)));
+  const go = (id: string) => openAt({ id }, navigate);
   const close = (id: string) => {
     abandon(id);
     closeTab(id);
@@ -579,7 +579,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
           // Waking a sleeping tab paints its frame behind what shows first so switching never flashes a blank pane.
           if (!active && !awake && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
             e.preventDefault();
-            openWhenReady(id, () => navigate(`/apps/${id}`));
+            openAt({ id }, navigate);
           }
         }}
         onAuxClick={(e) => e.button === 1 && close(e)}

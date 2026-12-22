@@ -5,7 +5,7 @@ import { liveFileInfo } from "../lib/cloud";
 import { findOrCreateLiveFile, updateLiveFile } from "../lib/live-files";
 import { launchLinks } from "../lib/sandbox";
 import { parseDid } from "../lib/swbn/identity";
-import { closeTab, getTabs } from "../lib/tabs";
+import { relaunchTab } from "../lib/tabs";
 import { FILE_ID_RE, FILE_KEY_RE, GC_DAYS } from "../livefile/protocol";
 import { appForLink } from "./ShareOpen";
 import { pageWait, shareOpen } from "../components/looks";
@@ -45,7 +45,7 @@ export function FileOpen() {
       if (liveFile.live?.key !== key) await updateLiveFile(liveFile.id, { live: { id, key } });
       if (dead) return;
       launchLinks.set(liveFile.id, where);
-      if (getTabs().includes(liveFile.id)) closeTab(liveFile.id);
+      relaunchTab(liveFile.id);
       navigate(`/apps/${liveFile.id}`, { replace: true });
     })().catch((e: unknown) => !dead && setError(e instanceof Error ? e.message : String(e)));
     return () => {

@@ -3,7 +3,7 @@ import { createContext, lazy, useContext, useState } from "react";
 import { LazyPart } from "./ErrorBoundary";
 import { useNavigate } from "react-router";
 import type { AppSummary } from "../lib/apps";
-import { openWhenReady } from "../lib/opening";
+import { openAt } from "../lib/opening";
 import { useOpenApp } from "../lib/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { useAccount } from "../lib/cloud";
@@ -82,7 +82,7 @@ export function useNewApp() {
               onSubmit={async (url) => {
                 const { openRemoteApp } = await import("../lib/remote-apps");
                 const { id } = await openRemoteApp(url);
-                openWhenReady(id, () => navigate(`/apps/${id}`));
+                openAt({ id }, navigate);
               }}
             />
           )}

@@ -17,7 +17,7 @@ import { fromDidFeeds } from "../lib/app-source";
 import { movedApp } from "../lib/did-moves";
 import { compareReleases } from "../lib/swbn/release";
 import { checkUpdateUrl, fetchPublished } from "../lib/swbn/updates";
-import { closeTab, getTabs, setStartPath } from "../lib/tabs";
+import { relaunchTab } from "../lib/tabs";
 import { installCloudBuild } from "../lib/updates";
 import { appHash, installFrom } from "../lib/hosted";
 import { bundleUrl } from "../lib/bundle-url";
@@ -25,7 +25,7 @@ import { backendApp, noteShellJoin, shareCall } from "../lib/backend";
 import { signIn } from "../lib/sign-in";
 import { Button } from "../components/Button";
 import { useArmed } from "../components/useArmed";
-import { cleanAppPath } from "../lib/app-url";
+import { appUrl, cleanAppPath } from "../lib/app-url";
 import { BUNDLE_HASH } from "../lib/swbn/integrity";
 import { pageWait, shareOpen } from "../components/looks";
 
@@ -179,18 +179,13 @@ export function ShareOpen() {
         ? await findOrCreateLiveFile(app, (files) => files.find((g) => g.kind === "cloud" && g.actor === id), { kind: "cloud", actor: id, from: "link" })
         : await findOrCreateLiveFile(app, (files) => files[0], { from: "link" });
       if (dead) return;
-      if (key && id) setStartPath(liveFile.id, liveWorkerStartPath(id, key));
       launchLinks.set(liveFile.id, link);
       if (fromAddress?.address && !key) {
-        // A file's address: its open tab (a reload, a copied link on this device) stays and goes to the page; else the
-        // new tab starts on it.
+        // A file's address: its tab, open already (a reload, a copied link on this device) or new, goes to the page.
         const page = fromAddress.page;
-        if (getTabs().includes(liveFile.id)) return void navigate(`/apps/${liveFile.id}${page && page !== "/" ? page : ""}`, { replace: true });
-        if (page) setStartPath(liveFile.id, page);
-        return void navigate(`/apps/${liveFile.id}`, { replace: true });
+        return void navigate(page && page !== "/" ? appUrl(liveFile.id, page) : `/apps/${liveFile.id}`, { replace: true });
       }
-      // An open tab relaunches, so it lands on the LiveWorker.
-      if (getTabs().includes(liveFile.id)) closeTab(liveFile.id);
+      relaunchTab(liveFile.id, key && id ? liveWorkerStartPath(id, key) : undefined);
       navigate(`/apps/${liveFile.id}`, { replace: true });
     })().catch((e: unknown) => !dead && setError(e instanceof Error ? e.message : String(e)));
     return () => {
