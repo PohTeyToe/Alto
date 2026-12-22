@@ -8,7 +8,7 @@
 // app, its installs over it wait (removalOf), and a removal cut short, by a reload or by its tab closing, goes on in the
 // next tab there is. It goes on only on the install it was asked for, unused since: any other comes back, saying so.
 import { useSyncExternalStore } from "react";
-import { appWithBundleId, getApp, sameInstall } from "./apps";
+import { appWithBundleId, getApp, sameInstall, updateApp } from "./apps";
 import { fileRemoveFailed, fileShellTiming } from "./error-filing";
 import { liveFilesOf, removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "./sandbox";
@@ -108,7 +108,7 @@ async function follow(ids: string[]): Promise<void> {
     // In doubt, nothing is erased: the person says again. An Alto page from before installs had an identity may have
     // installed it over this one, which its files opened or made since tell.
     const used = (await liveFilesOf(id)).some((f) => Math.max(f.createdAt, f.openedAt ?? 0) > (request.at ?? 0));
-    if (used || request.at === undefined) throw new Error(`Removing ${app.name} was cut short, and it may have been used again since, so it was kept. Some of its data may be gone. Remove it again to finish.`);
+    if (used || request.at === undefined) throw Object.assign(new Error(`Removing ${app.name} was cut short, and it may have been used again since, so it was kept. Some of its data may be gone. Remove it again to finish.`), { unfinished: true });
     await removeAppTimed({ id, local: request.local, install: request.install }, true);
   });
 }
@@ -131,9 +131,13 @@ async function each(ids: string[], remove: (id: string) => Promise<void | false>
         } finally {
           forget(id);
         }
-      }).catch((e: unknown) => {
+      }).catch(async (e: unknown) => {
+        const { code, unfinished } = (e as { code?: unknown; unfinished?: unknown } | null) ?? {};
         // Installed again since: the request is of an install that is gone, so it is dropped.
-        if ((e as { code?: unknown } | null)?.code !== "replaced") failure ??= e;
+        if (code === "replaced") return;
+        failure ??= e;
+        // It is back on Home, maybe not whole: App info goes on saying so after Home's word is gone, until it opens again.
+        if (unfinished) await updateApp(id, { problem: (e as Error).message }, { notify: true }).catch(() => {});
       });
       pending.delete(id);
       ends.get(id)?.end();
