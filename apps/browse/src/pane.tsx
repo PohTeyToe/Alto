@@ -24,13 +24,13 @@ import {
 import type { FileIndex, IndexedFile, TrashedFile } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
-import { Avatar, AvatarGroup, Icon, Item, Line, ScrollFade, Skeleton, SkeletonReveal, Sub } from "alto-ui/kit";
+import { Avatar, AvatarGroup, cx, Icon, Item, Line, ScrollFade, Skeleton, SkeletonReveal, Sub } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/code";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, useContext, useEffect, useRef, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
-import { countIn, folderEntries, hostLabel, items, missingFrom, peopleIn, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
+import { countIn, folderEntries, hasLink, hostLabel, items, missingFrom, peopleIn, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
 
 export type View = "icons" | "list" | "columns";
 export const SORTS: { value: SortBy; label: string }[] = [
@@ -133,15 +133,20 @@ function Name({ entry }: { entry: Entry }) {
   );
 }
 
-/** Who a shared file is shared with; that it is shared, where its host doesn't say who. */
+/** Who a shared file is shared with, and a link when one opens it; only that it is shared, where its host says neither. */
 function SharedMark({ entry }: { entry: Entry }) {
   if (entry.kind !== "file" || !entry.file.shared) return null;
   const shared = peopleIn(entry.file);
-  if (shared) return <AvatarGroup label={`Shared, ${shared.count} ${shared.count === 1 ? "person" : "people"}`} people={shared.people} count={shared.count} max={4} size={20} />;
+  const link = hasLink(entry.file);
   return (
-    <span className="shared-mark" role="img" aria-label="Shared">
-      <Icon name={UserMultipleIcon} size={14} />
-    </span>
+    <>
+      {shared && <AvatarGroup label={`Shared, ${shared.count} ${shared.count === 1 ? "person" : "people"}`} people={shared.people} count={shared.count} max={4} size={20} />}
+      {(link || !shared) && (
+        <span className={cx("shared-mark", link && "is-link")} role="img" aria-label={link ? "Shared by link" : "Shared"}>
+          <Icon name={link ? Link01Icon : UserMultipleIcon} size={14} />
+        </span>
+      )}
+    </>
   );
 }
 
@@ -651,7 +656,7 @@ function Nothing() {
     <>
       <p>{place.folder ? "This folder is empty." : `No files on ${placeName(b.index, place)} yet.`}</p>
       {b.newFile && (
-        <button type="button" className="solid-btn" onClick={b.newFile}>
+        <button type="button" className="outline-btn" onClick={b.newFile}>
           New file
         </button>
       )}
