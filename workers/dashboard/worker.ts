@@ -51,6 +51,7 @@ import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
 import { handoffRoute } from "./handoff";
 import { discordAuthRoute, discordGateOn, discordRefusal, type DiscordCloud } from "./discord-gate";
 import { DISCORD_GATE } from "../cloud/discord";
+import { HASHED_FILE } from "./built-files";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -93,6 +94,8 @@ interface Env {
   GUEST_REPORT_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** The web shims apps run on, comma separated, `{key}` for the label: whose origins DBAT's broker serves (dbat.ts). */
   ALTO_SANDBOXES?: string;
+  /** The bucket alto-built-files: every deploy's hashed files (keptFile). */
+  BUILT_FILES?: Pick<NonNullable<Env["DOWNLOADS"]>, "get">;
   /** The bucket alto-downloads: Agentbase.app's download under agentbase/ (agentbaseDownload). */
   DOWNLOADS?: {
     get(key: string): Promise<{ body: ReadableStream; size: number; httpEtag: string; httpMetadata?: { contentType?: string }; json<T>(): Promise<T> } | null>;
@@ -1158,6 +1161,17 @@ export default {
   fetch: (request: Request, env: Env, ctx: Ctx): Promise<Response> => leaving(request, () => answer(request, env, ctx)),
 };
 
+/** A built file this version doesn't have, from the bucket alto-built-files (scripts/built-files.mjs), if it's there. */
+async function keptFile(request: Request, env: Env, pathname: string): Promise<Response | undefined> {
+  if (!env.BUILT_FILES || !HASHED_FILE.test(pathname) || (request.method !== "GET" && request.method !== "HEAD")) return undefined;
+  const file = await env.BUILT_FILES.get(pathname.slice(1)).catch((e: unknown) => void console.error("built file", e instanceof Error ? e.message : String(e)));
+  if (!file) return undefined;
+  if (request.method === "HEAD") void file.body.cancel();
+  return new Response(request.method === "HEAD" ? null : (file.body as BodyInit), {
+    headers: { "Content-Type": file.httpMetadata?.contentType ?? "application/octet-stream", ETag: file.httpEtag, ...(env.VERSION && { "Alto-Version": env.VERSION.id }) },
+  });
+}
+
 /** A built file named by its contents' hash: the shell's, or the landing page's. */
 const isHashed = (pathname: string) => pathname.startsWith("/assets/") || pathname.startsWith("/explore/assets/");
 
@@ -1308,8 +1322,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // A chunk this deploy doesn't have, which the assets' page fallback answers with the page's HTML: a 404, never
     // kept, so no browser stores the page as the chunk. It says which version answered: the deploy's check
     // (scripts/verify-live.mjs) tells a file missing from its version from a machine still running another.
+    // First from the bucket every deploy's files are in: a version newer or older than this one has it.
     if (isHashed(pathname) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
-      res = new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(env.VERSION && { "Alto-Version": env.VERSION.id }) } });
+      res = (res.ok && (await keptFile(request, env, pathname))) || new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(env.VERSION && { "Alto-Version": env.VERSION.id }) } });
     }
     if (pathname.startsWith("/static/")) res = await ranged(request, res);
   }

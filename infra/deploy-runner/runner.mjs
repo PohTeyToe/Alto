@@ -25,6 +25,7 @@
 //   webhook_secret         the GitHub webhook's secret (checked here, and handed to the relay on each connect, which
 //                          keeps it in its storage and checks it too)
 //   cloudflare_api_token   deploys Alto's Workers (appos, alto, appos-cloud and alto-sandbox)
+//   built_files_r2_token   writes the site's built files to the bucket alto-built-files (scripts/built-files.mjs)
 //   alto_cli_release_key   signs the CLI's release (only the sign step has it)
 //   github_app_id, github_app_key  the assistant-ui-harvest GitHub App, which posts each deploy's check
 //
@@ -457,7 +458,7 @@ async function deploy(reasons) {
     }
 
     // 2-5. The commit's own scripts/deploy.mjs: build as builder, in its tree, with no secret; then sign (the release
-    // key alone) and deploy (the Cloudflare token alone) as deployer, from deployer's checkout, with the build's output
+    // key alone) and deploy (the two Cloudflare tokens alone) as deployer, from deployer's checkout, with the build's output
     // (ARTIFACTS and the CLI's release) copied in by root. The build's code can change its own tree, node_modules and
     // pnpm store, never deployer's: what runs with a secret is the commit's files and the lockfile's packages.
     const base = { ALTO_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
@@ -502,9 +503,10 @@ async function deploy(reasons) {
     if (releaseKey) await step("sign", "deployer", { ALTO_CLI_RELEASE_KEY: releaseKey });
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
+    const builtFiles = secret("built_files_r2_token");
     // deploy.mjs asks this runner for main's head (GET /main) before deploying and again right before the promote.
     const main = `http://127.0.0.1:${PORT}/main`;
-    const deployed = await step("deploy", "deployer", { CLOUDFLARE_API_TOKEN: token, ALTO_DEPLOY_MAIN_URL: main });
+    const deployed = await step("deploy", "deployer", { CLOUDFLARE_API_TOKEN: token, ALTO_DEPLOY_MAIN_URL: main, ...(builtFiles && { ALTO_BUILT_FILES_R2_TOKEN: builtFiles }) });
     if (deployed.olderUnder) {
       log(`${sha.slice(0, 8)}'s cloud or sandbox may be live under a newer dashboard (${(deployed.live ?? deployed.main)?.slice(0, 8)}): deploying main again`);
       record.superseded = deployed.live ?? deployed.main;

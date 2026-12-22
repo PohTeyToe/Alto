@@ -29,6 +29,7 @@ put ALTO_DEPLOY_RUNNER_DEPLOY_KEY deploy_key
 put ALTO_DEPLOY_RUNNER_WEBHOOK_SECRET webhook_secret
 put ALTO_CLI_RELEASE_KEY alto_cli_release_key
 put ALTO_DEPLOY_CLOUDFLARE_TOKEN cloudflare_api_token
+put ALTO_BUILT_FILES_R2_TOKEN built_files_r2_token
 # The GitHub App that posts each deploy's check run (assistant-ui-harvest; it needs Checks: write on Alto).
 put HARVEST_APP_ID github_app_id
 put HARVEST_APP_PRIVATE_KEY github_app_key

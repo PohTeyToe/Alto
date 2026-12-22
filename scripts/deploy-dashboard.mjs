@@ -26,6 +26,7 @@ import { join, resolve } from "node:path";
 import { promote, uploadedVersion } from "./promote.mjs";
 import { readJsonc } from "./jsonc.mjs";
 import { newestBuild } from "./app-store.mjs";
+import { builtFiles, builtFilesBucket, keepBuiltFiles } from "./built-files.mjs";
 import { buildFloorFromDidDocument } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { newDocument } from "../workers/dashboard/app-moves.ts";
 
@@ -40,6 +41,7 @@ const CLI_FILES = ["alto-cli.tgz", "alto-cli.json", "appos-cli.tgz", "appos-cli.
 const LIVE = "https://alto-os.com";
 /** The two Workers, the same build: appos (workers.dev) and alto (alto-os.com). */
 const CONFIGS = ["workers/dashboard/wrangler.jsonc", "workers/dashboard/wrangler.alto.jsonc"];
+const DIST = "workers/dashboard/dist";
 /** Where `wrangler versions upload` writes each Worker's version id, by its Worker name. */
 const versionFile = (config) => join(resolve(dirArg), `${readJsonc(readFileSync(config, "utf8"), config).name}.version.json`);
 const sha = process.env.ALTO_DEPLOY_SHA;
@@ -95,14 +97,33 @@ if (mode === "promote") {
       .map((f) => [`/static/${f.split("\\").join("/")}`, statSync(join(staticDir, f)).size]),
   );
   const define = ["--define", `STATIC_SIZES:${JSON.stringify(sizes)}`];
-  if (mode === "deploy") await wranglerEach(["deploy", ...define, ...message, ...tag]);
-  else {
+  // Before anything of this build is live: the versions that don't have its files serve them from there.
+  const kept = keepInBucket();
+  if (mode === "deploy") {
+    await kept;
+    await wranglerEach(["deploy", ...define, ...message, ...tag]);
+  } else {
     mkdirSync(resolve(dirArg), { recursive: true });
     keepAssets(join(resolve(dirArg), "..", "kept-assets"));
     // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
     for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
-    await wranglerEach(["versions", "upload", ...define, ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }));
+    await Promise.all([kept, wranglerEach(["versions", "upload", ...define, ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }))]);
   }
+}
+
+/**
+ * Puts this build's hashed files in the bucket alto-built-files (scripts/built-files.mjs), read before keepAssets adds
+ * older ones. Needed once the Workers read it (BUILT_FILES in their configs); until then, done when there's a token.
+ */
+async function keepInBucket() {
+  const token = process.env.ALTO_BUILT_FILES_R2_TOKEN;
+  const config = readJsonc(readFileSync(CONFIGS[0], "utf8"), CONFIGS[0]);
+  if (!token) {
+    if (config.r2_buckets?.some((b) => b.binding === "BUILT_FILES")) throw new Error("deploy-dashboard: no ALTO_BUILT_FILES_R2_TOKEN, so the machines still on the version before wouldn't have this build's files.");
+    return;
+  }
+  const files = builtFiles(DIST);
+  await keepBuiltFiles(await builtFilesBucket(token, process.env.CLOUDFLARE_ACCOUNT_ID ?? config.account_id), DIST, files);
 }
 
 /**

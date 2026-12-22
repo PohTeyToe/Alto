@@ -6,7 +6,8 @@
 //                                          modules in workerd (check-runtime.mjs). No secret.
 //   node scripts/deploy.mjs sign <dir>     signs the CLI's release: ALTO_CLI_RELEASE_KEY. Runs only site.mjs --sign,
 //                                          no installed package.
-//   node scripts/deploy.mjs deploy <dir>   CLOUDFLARE_API_TOKEN: uploads new versions of cloud, sandbox (each only
+//   node scripts/deploy.mjs deploy <dir>   CLOUDFLARE_API_TOKEN and ALTO_BUILT_FILES_R2_TOKEN (the site's built files
+//                                          to R2, scripts/built-files.mjs): uploads new versions of cloud, sandbox (each only
 //                                          when it changed: deploy-worker.mjs) and the dashboard, none live yet; then
 //                                          puts cloud and sandbox live, then the dashboard, since it calls them;
 //                                          then checks alto-os.com serves this commit and loads (verify-live.mjs)

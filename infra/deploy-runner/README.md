@@ -39,11 +39,12 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
 | `deploy_key`            | `ALTO_DEPLOY_RUNNER_DEPLOY_KEY`      | read-only SSH deploy key of assistant-ui/alto     |
 | `webhook_secret`        | `ALTO_DEPLOY_RUNNER_WEBHOOK_SECRET`  | the push webhook's secret                          |
 | `cloudflare_api_token`  | `ALTO_DEPLOY_CLOUDFLARE_TOKEN`       | deploys Alto's Workers                            |
+| `built_files_r2_token`  | `ALTO_BUILT_FILES_R2_TOKEN`          | writes the bucket alto-built-files, and only it    |
 | `alto_cli_release_key`  | `ALTO_CLI_RELEASE_KEY`               | signs the CLI's release                            |
 | `github_app_id`         | `HARVEST_APP_ID`                     | the assistant-ui-harvest GitHub App's id           |
 | `github_app_key`        | `HARVEST_APP_PRIVATE_KEY`            | its private key: posts each deploy's check run     |
 
-Elsewhere: put the six files in a volume mounted at `/run/secrets` (mode 0600, owner root) and run the image. The
+Elsewhere: put the seven files in a volume mounted at `/run/secrets` (mode 0600, owner root) and run the image. The
 pre-push path needs the pushing clone's `.git` mounted at `/host/alto.git`; without it, every push takes the webhook.
 
 ## Running it
