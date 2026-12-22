@@ -433,7 +433,7 @@ type CloudTree = { files: HostFile[]; folders: CloudFolder[]; trash: CloudTrashe
 let cachedCloudTree: ({ user: string; at: number } & CloudTree) | undefined;
 let pendingCloudTree: { user: string; promise: Promise<CloudTree> } | undefined;
 
-/** Counts the drops below: a listing kept from before the last one is no longer how things are (files.ts reading). */
+/** Counts the drops below: a listing kept from before the last one is no longer how things are (files.ts currentRound). */
 let treeDrops = 0;
 export const cloudTreeDrops = () => treeDrops;
 

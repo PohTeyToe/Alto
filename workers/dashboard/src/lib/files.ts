@@ -252,32 +252,42 @@ export async function listAllLiveWorkers(hosts = liveWorkerHosts()): Promise<Ret
 /** A host whose files aren't all in a listing: still being asked, or it couldn't be. */
 export type ListingState = "loading" | "unreachable";
 
-/** How long filesSoFar waits for the hosts that haven't answered, and how long an answer is kept for its next calls. */
+/** How long filesSoFar waits for the hosts that haven't answered, and how long a round's answers are kept once all are in. */
 const SO_FAR_MS = 700;
-const KEPT_MS = 5_000;
-interface Reading<T> {
-  of: unknown;
-  at: string;
-  answer: Promise<T>;
-  value?: T;
-  done?: number;
-}
-const readings = new Map<FileHost, Reading<Listed>>();
+const KEPT_MS = 2_000;
 
-/** The listing of `host` going on now or just ended, so asking again joins it; a new one once a file or the apps changed. */
-function reading<T extends Listed>(host: FileHost, of: unknown, apps: AppSummary[], list: () => Promise<T>): Reading<T> {
-  const at = [cloudTreeDrops(), ...apps.map((a) => a.id)].join(" ");
-  const had = readings.get(host) as Reading<T> | undefined;
-  if (had && had.of === of && had.at === at && (had.done === undefined || Date.now() - had.done < KEPT_MS)) return had;
-  const r: Reading<T> = { of, at, answer: list() };
-  r.answer.then(
-    (value) => Object.assign(r, { value, done: Date.now() }),
-    () => readings.get(host) === r && readings.delete(host),
-  );
-  readings.set(host, r);
-  return r;
+/** One host's part of a round, as it comes. */
+interface Part<T> {
+  host: FileHost;
+  answer: Promise<T>;
+  /** Unset with `over`: it failed. */
+  value?: T;
+  over?: boolean;
 }
-const cloudReading = (apps: AppSummary[]) => reading(CLOUD, CLOUD, apps, () => listCloud(apps));
+/** One asking of every host, which filesSoFar's calls join until each has answered. */
+interface Round {
+  at: unknown[];
+  cloud: Part<CloudListed>;
+  hosts: Part<Listed>[];
+  ended?: number;
+}
+let round: Round | undefined;
+
+/** The round going on now or just ended; a new one once a file, the apps or the hosts changed since it began. */
+function currentRound(apps: AppSummary[]): Round {
+  const hosts = liveWorkerHosts();
+  const at = [cloudTreeDrops(), ...hosts, ...apps.map((a) => a.id)];
+  const had = round;
+  if (had && had.at.length === at.length && had.at.every((x, i) => x === at[i]) && (had.ended === undefined || Date.now() - had.ended < KEPT_MS)) return had;
+  const part = <T extends Listed>(host: FileHost, answer: Promise<T>): Part<T> => {
+    const p: Part<T> = { host, answer };
+    answer.then((value) => (p.value = value)).catch(() => {}).finally(() => (p.over = true));
+    return p;
+  };
+  const r: Round = { at, cloud: part(CLOUD, listCloud(apps)), hosts: hosts.map((h) => part(h.id, listHost(h, apps))) };
+  void Promise.allSettled([r.cloud.answer, ...r.hosts.map((h) => h.answer)]).then(() => (r.ended = Date.now()));
+  return (round = r);
+}
 
 /** The cloud Trash as last listed here: opening an app never goes to a file in it. */
 let inTrash = new Set<string>();
@@ -616,20 +626,19 @@ export async function loadFileTree(hosts?: LiveWorkerHost[]): Promise<FileTree> 
 /** loadFileTree as far as it is known within a moment: `states` has each host whose files aren't all in it. Ask again for those. */
 export async function filesSoFar(): Promise<FileTree> {
   const apps = await listApps();
-  const cloud = cloudReading(apps);
-  const hosts = liveWorkerHosts().map((h) => [h.id, reading(h.id, h, apps, () => listHost(h, apps))] as const);
-  const all = [[CLOUD, cloud] as const, ...hosts];
-  await Promise.race([Promise.allSettled(all.map(([, r]) => r.answer)), new Promise((done) => setTimeout(done, SO_FAR_MS))]);
+  const { cloud, hosts, ...asked } = currentRound(apps);
+  const parts = [cloud, ...hosts];
+  if (asked.ended === undefined) await Promise.race([Promise.allSettled(parts.map((p) => p.answer)), new Promise((done) => setTimeout(done, SO_FAR_MS))]);
   const states = new Map<FileHost, ListingState>();
-  for (const [id, r] of all) if (!r.value) states.set(id, "loading"); else if (r.value.unread) states.set(id, "unreachable");
-  const tree = await treeOf(together(apps, cloud.value, hosts.flatMap(([, r]) => r.value ?? [])));
+  for (const { host, value, over } of parts) if (!value || value.unread) states.set(host, over ? "unreachable" : "loading");
+  const tree = await treeOf(together(apps, cloud.value, hosts.flatMap((h) => h.value ?? [])));
   return { ...tree, states };
 }
 
 /** The cloud's Trash, from the same read of the cloud filesSoFar makes. */
 export async function loadTrash(): Promise<TrashFile[]> {
   const apps = await listApps();
-  const { trash, trashElsewhere } = await cloudReading(apps).answer;
+  const { trash, trashElsewhere } = await currentRound(apps).cloud.answer;
   return trashFiles(apps, new Map(trash), trashElsewhere);
 }
 

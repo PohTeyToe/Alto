@@ -15,7 +15,7 @@ import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { ownsFile, pathTo } from "alto-ui/files";
-import { entriesIn, findEntries, folderId, hostLabel, hostsThat, items, keepingWhile, moveTargets, nearest, placeName, placeOf, samePlace, stateOf, type Entry, type Place, type SortBy } from "./files";
+import { entriesIn, findEntries, folderId, hostLabel, hostsThat, items, keepingWhile, missingFrom, moveTargets, nearest, placeName, placeOf, samePlace, stateOf, type Entry, type Place, type SortBy } from "./files";
 import { About, BrowseContext, DRAG, dragged, EntryItems, Pane, SortItems, SORTS, touch, useBrowse, type Browse, type Dragged, type View } from "./pane";
 
 const VIEWS: { value: View; label: string; icon: typeof GridViewIcon }[] = [
@@ -246,7 +246,7 @@ function PathBar() {
       <span className="path-note" role="status">
         {unread(index)}
       </span>
-      <span className="path-count">{b.query ? `${b.entries.length} found` : items(b.entries.length)}</span>
+      {!missingFrom(index, place, b.query, "loading").length && !missingFrom(index, place, b.query, "unreachable").length && <span className="path-count">{b.query ? `${b.entries.length} found` : items(b.entries.length)}</span>}
     </footer>
   );
 }

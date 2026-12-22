@@ -30,7 +30,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, useContext, useEffect, useRef, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { daysLeft, formatSize, ownsFile, pathTo } from "alto-ui/files";
-import { countIn, folderEntries, hostLabel, hostsThat, items, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
+import { countIn, folderEntries, hostLabel, items, missingFrom, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
 
 export type View = "icons" | "list" | "columns";
 export const SORTS: { value: SortBy; label: string }[] = [
@@ -604,10 +604,9 @@ function Nothing() {
   const b = useBrowse();
   const place = b.place;
   const index = b.index!;
-  // The hosts this place shows files of: one still being asked or out of reach isn't empty.
-  const missing = (state: "loading" | "unreachable") => hostsThat(index, state).filter((h) => place.at !== "folder" || !!b.query || h.id === place.host);
-  if (place.at === "trash" && !b.query ? !b.trashRead : (place.at !== "recents" || b.query) && missing("loading").length) return <p>Loading…</p>;
-  if (place.at === "folder" && !b.query && missing("unreachable").length)
+  // A host still being asked, or out of reach, isn't empty.
+  if ((place.at === "trash" && !b.query && !b.trashRead) || missingFrom(index, place, b.query, "loading").length) return <p>Loading…</p>;
+  if (place.at === "folder" && !b.query && missingFrom(index, place, "", "unreachable").length)
     return (
       <>
         <p>Couldn't list the files on {placeName(index, { ...place, folder: "" })}. They show up here once it can be reached.</p>
