@@ -42,6 +42,8 @@ export interface InstalledApp {
   source?: AppSource;
   size: number;
   addedAt: number;
+  /** When the person last installed it over the copy already here (none: never), which keeps `id` and `addedAt`: a removal asked for before then isn't of this install (remove-app.ts). */
+  installed?: number;
   /** The signed bundle (.wbn). */
   bundle: ArrayBuffer;
   /** SHA-256 of the bundle, hex. */
@@ -458,7 +460,9 @@ export async function replaceBundle(
   staged?: VerifiedBundle,
   over?: string,
 ): Promise<AppSummary> {
-  const existing = await appStillHere(id);
+  // An update or a move (staged) doesn't wait for a removal, as saveHosted's doesn't: it only rewrites the record, which
+  // the removal then deletes all the same, and a move holds the lock the removal's erase waits on (did-moves.ts).
+  const existing = staged ? await getApp(id) : await appStillHere(id);
   if (!existing) throw new Error(`No installed app with id ${id}`);
   const input = new Uint8Array(bytes);
   if (!isSigned(input) && !existing.signedHere) {
@@ -501,6 +505,7 @@ export async function replaceBundle(
     icon: ready.meta.icon,
     source: source ? (ready.signedHere ? source : keepPin(base.source, didSource(source, ready.bundleId, ready.manifest.update))) : base.source,
     size: ready.bundle.byteLength,
+    ...(source && !staged ? { installed: Date.now() } : {}),
     bundle: ready.bundle,
     hash,
     sandbox: undefined,

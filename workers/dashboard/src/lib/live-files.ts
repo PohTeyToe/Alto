@@ -241,12 +241,13 @@ const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").
  * Removes an app (Apps → Remove): its files on this device, their data and its code. LiveWorkers stay on their hosts.
  * `confirmed`: the files on this device the confirm counted (removeAppConfirm's `local`); when there are others now
  * (a file made in another window), nothing is removed, so the person is asked again. Fewer is no reason to stop: a
- * removal that was cut short and goes on finds the ones it deleted gone.
+ * removal that was cut short and goes on finds the ones it deleted gone. `resumed`: this goes on with one that was cut
+ * short, which may have erased some of the data already.
  */
-export async function removeAppWithFiles(appId: string, erase: Eraser, confirmed?: string[]): Promise<void> {
+export async function removeAppWithFiles(appId: string, erase: Eraser, confirmed?: string[], resumed = false): Promise<void> {
   const app = (await listApps()).find((a) => a.id === appId);
   if (confirmed && localIds(await liveFilesOf(appId)).some((id) => !confirmed.includes(id))) {
-    throw Object.assign(new Error(`${app?.name ?? "The app"}'s files on this device changed since you were asked. Nothing was removed; remove it again to see what goes.`), { code: "files-changed" });
+    throw Object.assign(new Error(`${app?.name ?? "The app"}'s files on this device changed since you were asked. ${resumed ? "Some of its data may already be gone" : "Nothing was removed"}; remove it again to see what goes.`), { code: "files-changed" });
   }
   // Its data first, once: if that fails, nothing is gone. Then its files' rows, and the note of removed files that
   // only the app itself would have read.
@@ -256,7 +257,7 @@ export async function removeAppWithFiles(appId: string, erase: Eraser, confirmed
       const { code, begun } = (e as { code?: unknown; begun?: unknown } | null) ?? {};
       const why = e instanceof Error ? e.message : String(e);
       // Once the erase began, some of the data may be gone: never "it wasn't removed" as if it were whole.
-      throw Object.assign(new Error(begun ? `Couldn't finish removing ${app.name}. Some of its data on this device may already be gone. Remove it again to finish. ${why}` : `Couldn't delete ${app.name}'s data on this device, so it wasn't removed: ${why}`, { cause: e }), { code: typeof code === "string" ? code : "erase" });
+      throw Object.assign(new Error(begun || resumed ? `Couldn't finish removing ${app.name}. Some of its data on this device may already be gone. Remove it again to finish. ${why}` : `Couldn't delete ${app.name}'s data on this device, so it wasn't removed: ${why}`, { cause: e }), { code: typeof code === "string" ? code : "erase" });
     });
   }
   const ids = (await liveFilesOf(appId)).map((g) => g.id);

@@ -49,6 +49,8 @@ export interface Browse {
   trash: TrashedFile[];
   /** False while Trash is still being read. */
   trashRead: boolean;
+  /** Trash couldn't be read. */
+  trashFailed: boolean;
   /** Why the files couldn't be listed. */
   failed: string | undefined;
   place: Place;
@@ -606,10 +608,14 @@ function Nothing() {
   const index = b.index!;
   // A host still being asked, or out of reach, isn't empty.
   if ((place.at === "trash" && !b.query && !b.trashRead) || missingFrom(index, place, b.query, "loading").length) return <p>Loading…</p>;
-  if (place.at === "folder" && !b.query && missingFrom(index, place, "", "unreachable").length)
+  const unreachable = missingFrom(index, place, b.query, "unreachable").map((h) => h.label);
+  if (place.at === "trash" && !b.query && b.trashFailed && !unreachable.length) unreachable.push(hostLabel(index, "cloud"));
+  if (unreachable.length)
     return (
       <>
-        <p>Couldn't list the files on {placeName(index, { ...place, folder: "" })}. They show up here once it can be reached.</p>
+        <p>
+          {b.query && `Nothing found so far for “${b.query}”. `}Couldn't list the files on {new Intl.ListFormat("en").format(unreachable)}.
+        </p>
         <button type="button" className="outline-btn" onClick={b.load}>
           Try again
         </button>

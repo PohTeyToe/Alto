@@ -63,6 +63,7 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   const info = await readRemoteManifest(base);
   const record = (kept: Partial<InstalledApp> & Pick<InstalledApp, "id" | "addedAt" | "bundle" | "size">): InstalledApp => ({
     ...kept,
+    ...(kept === prev ? { installed: Date.now() } : {}),
     key: label,
     runsOn,
     bundleId: base,

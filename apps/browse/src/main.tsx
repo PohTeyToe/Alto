@@ -345,16 +345,17 @@ function Asking({ ask, onClose }: { ask: Ask | undefined; onClose: () => void })
 
 // --- The page
 
+const NO_TRASH: TrashedFile[] = [];
 let asked = 0;
 let said = 0;
 
 function App() {
   const [listed, setListed] = useState<FileIndex>();
   /** Undefined until it is read: it comes from the cloud, and the files already known don't wait for it. */
-  const [binned, setBinned] = useState<TrashedFile[]>();
-  const trash = binned ?? [];
+  const [binned, setBinned] = useState<TrashedFile[] | "failed">();
+  const trash = Array.isArray(binned) ? binned : NO_TRASH;
   // What is in Trash isn't in its folder any more, though the list may have been read before.
-  const index = useMemo(() => listed && { ...listed, files: listed.files.filter((f) => !binned?.some((t) => t.key === f.key)) }, [listed, binned]);
+  const index = useMemo(() => listed && { ...listed, files: listed.files.filter((f) => !trash.some((t) => t.key === f.key)) }, [listed, trash]);
   const [failed, setFailed] = useState<string>();
   /** Where the person has been, for Back and Forward. */
   const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: [startPlace()], at: 0 });
@@ -392,7 +393,7 @@ function App() {
   const trashReads = useRef(0);
   const load = useCallback(async () => {
     const n = ++trashReads.current;
-    void alto.files.trash().catch(() => []).then((files) => void (n === trashReads.current && setBinned(files)));
+    void alto.files.trash().catch(() => "failed" as const).then((files) => void (n === trashReads.current && setBinned(files)));
     await list();
   }, [list]);
   // A host was still being asked: again in a moment, until each has answered or been given up on.
@@ -460,6 +461,7 @@ function App() {
     index,
     trash,
     trashRead: !!binned,
+    trashFailed: binned === "failed",
     failed,
     place,
     query: query.trim(),
