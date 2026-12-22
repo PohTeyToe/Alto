@@ -36,6 +36,7 @@ declare module "cloudflare:workers" {
     };
     acceptWebSocket(ws: WebSocket, tags?: string[]): void;
     getWebSockets(tag?: string): WebSocket[];
+    getTags(ws: WebSocket): string[];
     setWebSocketAutoResponse(pair?: WebSocketRequestResponsePair): void;
     getWebSocketAutoResponseTimestamp(ws: WebSocket): Date | null;
     waitUntil(p: Promise<unknown>): void;
@@ -71,8 +72,8 @@ interface Response {
   readonly webSocket?: unknown;
 }
 
-// Durable Object WebSockets (hibernation API).
-declare const WebSocketPair: { new (): { 0: WebSocket; 1: WebSocket } };
+// Durable Object WebSockets (direct acceptance and hibernation).
+declare const WebSocketPair: { new (): { 0: WebSocket; 1: WebSocket & { accept(): void } } };
 declare class WebSocketRequestResponsePair {
   constructor(request: string, response: string);
 }
