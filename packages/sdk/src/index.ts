@@ -653,7 +653,8 @@ function reportHeight() {
 
 /**
  * For a page another app shows (alto.embed): `fn` hears what is selected in that app, now and each time it changes
- * (null for nothing), with the app. Never called in a page no app shows. Returns the unsubscribe.
+ * (null for nothing), with the app. Never called in a page no app shows, so a first call also says that one does (Alto's
+ * Home, with a file as a widget; a file shown with alto.embedFile). Returns the unsubscribe.
  */
 function onSelection(fn: (selection: EmbeddedSelection | null) => void): () => void {
   selectionListeners.add(fn);

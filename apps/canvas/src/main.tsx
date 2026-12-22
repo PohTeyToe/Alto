@@ -23,8 +23,13 @@ import { ShareByLink } from "./share";
 import { welcome, WELCOME_FILE } from "./welcome";
 
 // Shown inside another page (Alto's Home shows a file as a widget; another app shows one with alto.embedFile): the
-// board alone, with none of its bars or tools (styles.css :root[data-shown]). Nothing there changes it.
-alto.onSelection(() => document.documentElement.setAttribute("data-shown", ""));
+// board alone, with none of its bars or tools (styles.css :root[data-shown]). Nothing there changes it, and whoever looks
+// at that page isn't one more person on the board. Alto says so with its hello, before it says which file this is.
+let shownInside = false;
+alto.onSelection(() => {
+  shownInside = true;
+  document.documentElement.setAttribute("data-shown", "");
+});
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 /** A board in this browser has no connection to lose. */
@@ -140,18 +145,8 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
       alto.reportError("presence-refused", e);
     }
   }, [setContext, tab]);
-  // Someone is at this page once it has their pointer or their keys: a board shown as a widget on Home never does, and
-  // isn't one more person here.
-  const [attended, setAttended] = useState(() => document.hasFocus());
-  useEffect(() => {
-    if (attended) return;
-    const come = () => setAttended(true);
-    const signs = ["focus", "pointermove", "pointerdown", "keydown"];
-    for (const sign of signs) addEventListener(sign, come, { once: true });
-    return () => signs.forEach((sign) => removeEventListener(sign, come));
-  }, [attended]);
-  // It says so at once, then. A file that never shows it back shows it to no one: Alto hears.
-  const unseen = attended && connection.status === "connected" && !state?.peers?.some((p) => p.tab === tab);
+  // This page says who is on it as soon as it opens. A file that never shows it back shows it to no one: Alto hears.
+  const unseen = !shownInside && connection.status === "connected" && !state?.peers?.some((p) => p.tab === tab);
   useEffect(() => {
     if (!unseen) return;
     const timer = setTimeout(() => alto.reportError("presence-unseen"), 10_000);
@@ -176,7 +171,7 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
       pictures={pictures}
       keepPicture={keepPicture}
       peers={others}
-      onPresence={attended ? onPresence : undefined}
+      onPresence={shownInside ? undefined : onPresence}
       onShare={() => alto.share(worker.id)}
     />
   );
