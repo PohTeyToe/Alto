@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import { lazy, useEffect, useState, type ReactNode } from "react";
+import { LazyPart } from "./ErrorBoundary";
 import { Split, useIsMobile } from "./Panels";
 
 const AltoChat = lazy(() => import("./AltoChat"));
@@ -85,9 +86,9 @@ export function WithSidebar({ sidebar, children }: { sidebar: ReturnType<typeof 
         />
       )}
       {ever && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <AltoChat slot={slot} open={open} onClose={close} closeIcon={panel ? "sidebar-right" : "cancel-01"} onDock={popup && !phone ? dock : undefined} />
-        </Suspense>
+        </LazyPart>
       )}
     </>
   );

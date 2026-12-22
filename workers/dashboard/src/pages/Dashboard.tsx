@@ -1,4 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LazyPart } from "../components/ErrorBoundary";
 import { useNewApp } from "../components/NewApp";
 import { Invited } from "../components/Invited";
 import { useNavigate, useSearchParams } from "react-router";
@@ -991,7 +992,7 @@ export function Dashboard() {
         </Menu>
       )}
       {infoApp && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <AppInfo
             app={infoApp}
             onClose={() => setSheet(null)}
@@ -1019,7 +1020,7 @@ export function Dashboard() {
               },
             }}
           />
-        </Suspense>
+        </LazyPart>
       )}
       {sheet?.kind === "trash" && (
         <Trash files={trashed} onClose={() => setSheet(null)} onChanged={() => setRelist((n) => n + 1)} onError={fail} />

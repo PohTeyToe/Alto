@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
+import { LazyPart } from "./ErrorBoundary";
 import { useNavigate } from "react-router";
 import { installFromFile, openFile } from "../lib/apps";
 import { consumeLaunchQueue } from "../lib/pwa";
@@ -22,9 +23,9 @@ export function useAppFilePicker() {
   return {
     pick: () => setOpen(true),
     input: open && (
-      <Suspense>
+      <LazyPart>
         <AppFileDialog onClose={() => setOpen(false)} onFile={(file) => installFiles([file])} />
-      </Suspense>
+      </LazyPart>
     ),
   };
 }

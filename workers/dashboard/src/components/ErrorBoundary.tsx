@@ -1,5 +1,6 @@
-import { Component, type ReactNode } from "react";
+import { Component, Suspense, useEffect, type ReactNode } from "react";
 import { isStaleChunk } from "../lib/chunk-retry";
+import { CHUNK_FAILED, offerReload } from "../lib/stale-chunks";
 
 /**
  * Keeps one part of the shell's failure to itself: a render that throws shows `fallback` instead of taking the whole
@@ -25,7 +26,7 @@ export class ErrorBoundary extends Component<
   }
 
   componentDidCatch(error: unknown) {
-    // A lazy part whose chunk failed to load: lib/stale-chunks.ts has it, and reloads or offers a reload.
+    // A lazy part whose chunk failed to load: lib/stale-chunks.ts files it if it should be; the fallback says so.
     if (isStaleChunk(error)) return;
     reportError(error);
   }
@@ -38,4 +39,27 @@ export class ErrorBoundary extends Component<
 }
 
 /** An error as plain text, whatever was thrown. */
-export const errorText = (error: unknown) => (error instanceof Error ? error.message : typeof error === "string" ? error : "Unknown error");
+export const errorText = (error: unknown) => (isStaleChunk(error) ? CHUNK_FAILED : error instanceof Error ? error.message : typeof error === "string" ? error : "Unknown error");
+
+function OfferReload() {
+  useEffect(offerReload, []);
+  return null;
+}
+
+/**
+ * A part of the shell whose code comes when it is first shown: nothing until then. When that code doesn't load, the
+ * rest of the shell runs on, and the person, who asked for the part, is offered a reload; not for one in the
+ * `background`, which nobody asked for. Any other failure is the boundary's above.
+ */
+export function LazyPart({ background, children }: { background?: boolean; children: ReactNode }) {
+  return (
+    <ErrorBoundary
+      fallback={(error) => {
+        if (!isStaleChunk(error)) throw error;
+        return background ? null : <OfferReload />;
+      }}
+    >
+      <Suspense fallback={null}>{children}</Suspense>
+    </ErrorBoundary>
+  );
+}

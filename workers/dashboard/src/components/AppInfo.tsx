@@ -4,7 +4,8 @@
 // a card lit by its own icon; its files, for an app the person keeps files in; its sandbox, the app itself to try
 // where it can run in one, and its code; and what is known of it, a fact a line. Then, where the app has them: what it
 // may use, where its builds come from, and what it offers agents.
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { lazy, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { LazyPart } from "./ErrorBoundary";
 import { AppIcon } from "./AppIcon";
 import { IconButton, ghostButton } from "./Button";
 import { Icon } from "./Icon";
@@ -353,9 +354,9 @@ function Sandbox({ app }: { app: InstalledApp }) {
               <div className={`${aboutSandbox} about-code [&&.about-code]:[&_.reveal-content]:flex`}>
                 <div className="dev relative flex-1 min-w-0 min-h-0 flex text-ui leading-ui [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:h-auto [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:p-0 [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[border:none] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[background:none] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-inherit [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-family:inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-[length:inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-weight:inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-style:inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:leading-[inherit] [&_:where(.dev-side-row,_.dev-side-fold,_.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-left [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:absolute [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:top-1/2 [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:right-[3px] [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:[transform:translateY(-50%)] [&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:opacity-0 [&_:is(.dev-side-item,_.dev-card,_.dev-file):is(:hover,_:focus-within)>.icon-button]:opacity-100 [&&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&_:is(.dev-side-item,_.dev-card,_.dev-file)>.icon-button]:opacity-100 [&_.panel-header-title>.icon-tile]:[--icon:20px] [&_.panel-header-title>.icon-tile]:my-0 [&_.panel-header-title>.icon-tile]:mx-1 [&_.panel-header-title>.icon-tile]:rounded-sm [.about-code>&]:h-full [&>*]:flex-1 [&>*]:min-w-0">
                   <SkeletonReveal loading={read !== build} skeleton={<PageSkeleton />}>
-                    <Suspense fallback={null}>
+                    <LazyPart>
                       <AppCode app={app} onRead={() => setRead(build)} />
-                    </Suspense>
+                    </LazyPart>
                   </SkeletonReveal>
                 </div>
               </div>

@@ -1,46 +1,20 @@
-// A lazy chunk that failed every try (chunk-retry.ts). A page loaded before a deploy can ask for one by a hash the new
-// deploy no longer has; the deploy keeps old chunks for a day (scripts/deploy-dashboard.mjs), so this is rare. The shell
-// asks for it once more: gone (404) means another Alto is live, and the page reloads onto it, the URL holding the
-// person's place; or, while an app is open (its unsaved work is the app's, not the shell's), a notice offers the reload.
-// An error that names no chunk (WebKit's) asks the page instead: another build there means the same. A chunk that
-// answers now is filed, and one the network didn't bring isn't; both show a notice, so nothing that was clicked fails
-// without a word. A reload done in the last 10 minutes refuses another, so it can't loop.
+// A lazy import that failed every try (chunk-retry.ts). Most are the shell's own background work, which nobody waits for:
+// they fail without a word, and only one whose file is there is filed. Whoever loads something a person waits for says
+// so: LazyPart (components/ErrorBoundary.tsx) for a part of the page, waited() for what a click loads, and the person is
+// offered a reload. The page never reloads by itself here: someone may be typing or drawing in it. (A page that never
+// drew loads itself again: entry-retry.ts.)
 import { isStaleChunk, onChunkFailed } from "./chunk-retry";
 
-const KEY = "alto:stale-chunk-reload";
-const WINDOW_MS = 10 * 60_000;
+/** What a person reads when a part of Alto they asked for didn't load. */
+export const CHUNK_FAILED = "Part of Alto didn't load. Reload to try again.";
 
-let report: (message: string) => void = () => {};
 let noticed = false;
 
-/** Reloads unless the page reloaded for this in the last 10 minutes; true if it does. */
-function reloadOnce(): boolean {
-  try {
-    const last = Number(sessionStorage.getItem(KEY));
-    if (last && Date.now() - last < WINDOW_MS) return false;
-    sessionStorage.setItem(KEY, String(Date.now()));
-  } catch {
-    return false;
-  }
-  location.reload();
-  return true;
-}
-
 /**
- * Reloads, or with an app open (its unsaved work is the app's) or a reload just done, shows the notice instead; true
- * if it reloads.
- */
-export function reloadOrNotice(): boolean {
-  if (!document.querySelector("iframe.app-frame") && reloadOnce()) return true;
-  showNotice();
-  return false;
-}
-
-/**
- * `words` with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when
+ * CHUNK_FAILED with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when the
  * stylesheet didn't load (shell-styles.ts). It looks like the shell's other notices.
  */
-function showNotice(words = "Alto updated. Reload to get the new version.") {
+export function offerReload() {
   if (noticed) return;
   noticed = true;
   const box = document.createElement("div");
@@ -51,13 +25,19 @@ function showNotice(words = "Alto updated. Reload to get the new version.") {
     "font:13px -apple-system, system-ui, sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.12)";
   box.setAttribute("role", "status");
   const text = document.createElement("span");
-  text.textContent = words;
+  text.textContent = CHUNK_FAILED;
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Reload";
   button.onclick = () => location.reload();
   box.append(text, button);
   document.body.append(box);
+}
+
+/** An import a person waits for (their click began it), where nothing else tells them it failed. */
+export function waited<T>(load: Promise<T>): Promise<T> {
+  load.catch((error: unknown) => isStaleChunk(error) && offerReload());
+  return load;
 }
 
 /** The build this page runs (the deployed commit in index.html, vite.config.ts), or "dev". */
@@ -88,18 +68,12 @@ async function chunkGone(error: unknown): Promise<boolean | undefined> {
   }
 }
 
-async function chunkFailed(error: unknown) {
-  const gone = await chunkGone(error);
-  if (gone) return void reloadOrNotice();
-  if (gone === false) report(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
-  showNotice("Part of Alto didn't load. Reload to try again.");
-}
-
-/** Hears of each lazy import that failed every try; `fileError` files a chunk that is there but failed anyway. */
+/** Files a lazy import that failed every try though its file is there; one that's gone or offline isn't. */
 export function watchStaleChunks(fileError: (message: string) => void): void {
-  report = fileError;
-  onChunkFailed((error) => void chunkFailed(error));
-  // Its rejection, when nothing caught it: said already.
+  onChunkFailed(async (error) => {
+    if ((await chunkGone(error)) === false) fileError(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+  });
+  // Its rejection, when nothing caught it: filed above.
   window.addEventListener("unhandledrejection", (e) => {
     if (isStaleChunk(e.reason)) e.preventDefault();
   });

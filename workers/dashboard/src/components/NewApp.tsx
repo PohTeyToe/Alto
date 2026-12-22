@@ -1,5 +1,6 @@
 // The ways to get a new app: the header's Create (its New app dialog, StartDialog.tsx) and Home's Add menu.
-import { Suspense, lazy, useState } from "react";
+import { lazy, useState } from "react";
+import { LazyPart } from "./ErrorBoundary";
 import { useNavigate } from "react-router";
 import { openWhenReady } from "../lib/opening";
 import { AGENTS_DOCS } from "../name";
@@ -44,7 +45,7 @@ export function useNewApp() {
       <>
         {file.input}
         {fork.dialog}
-        <Suspense>
+        <LazyPart>
           {sheet === "start" && (
             <StartDialog
               onClose={close}
@@ -80,7 +81,7 @@ export function useNewApp() {
               }}
             />
           )}
-        </Suspense>
+        </LazyPart>
       </>
     ),
   };

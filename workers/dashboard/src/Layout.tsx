@@ -3,7 +3,7 @@ import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AppIcon } from "./components/AppIcon";
 import { Icon } from "./components/Icon";
-import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
+import { ErrorBoundary, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts } from "./components/PwaPrompts";
@@ -263,39 +263,39 @@ export function Layout() {
       <DbatBroker />
       <AllowSheet />
       {prompting && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <PermissionPrompts />
-        </Suspense>
+        </LazyPart>
       )}
       {voiceShown && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <VoiceNotice />
-        </Suspense>
+        </LazyPart>
       )}
       {picking && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <FilePicker />
-        </Suspense>
+        </LazyPart>
       )}
       {bridgeReady && (
-        <Suspense fallback={null}>
+        <LazyPart background>
           <AgentBridge />
-        </Suspense>
+        </LazyPart>
       )}
       {settings && !allowWanted && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <SettingsDialog pane={settings} setting={setting} onPane={setSettings} onClose={closeSettings} />
-        </Suspense>
+        </LazyPart>
       )}
       {share && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <ShareSheet key={share.liveWorker} appId={share.appId} liveWorker={share.liveWorker} title={share.title} onClose={() => setShare(null)} />
-        </Suspense>
+        </LazyPart>
       )}
       {finding && (
-        <Suspense fallback={null}>
+        <LazyPart>
           <QuickOpen onClose={() => setFinding(false)} />
-        </Suspense>
+        </LazyPart>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
-import { Suspense, createElement, lazy, useEffect, useRef, useState, type ReactNode } from "react";
+import { createElement, lazy, useEffect, useRef, useState, type ReactNode } from "react";
+import { LazyPart } from "../components/ErrorBoundary";
 import { Link, useNavigate, useParams } from "react-router";
 import { AssistantRuntimeProvider, ThreadListItemPrimitive, ThreadListPrimitive, useAuiState } from "@assistant-ui/react";
 import { ago } from "alto-ui/ago";
@@ -508,7 +509,7 @@ export function Dev() {
           </Menu>
         )}
         {infoApp && (
-          <Suspense fallback={null}>
+          <LazyPart>
             <AppInfo
               app={infoApp}
               onClose={() => setInfo(null)}
@@ -529,21 +530,21 @@ export function Dev() {
                 },
               }}
             />
-          </Suspense>
+          </LazyPart>
         )}
         {creating && (
-          <Suspense>
+          <LazyPart>
             <CreateAppDialog onClose={() => setCreating(false)} onSubmit={async (name, made) => navigate(`/dev/${(await createDevApp(name, "html", made)).id}`)} />
-          </Suspense>
+          </LazyPart>
         )}
         {zipping && (
-          <Suspense>
+          <LazyPart>
             <AppFileDialog
               kind="zip"
               onClose={() => setZipping(false)}
               onFile={(file) => void zipToDraft(file).then((draft) => navigate(`/dev/${draft.id}`), (e: Error) => setStatus(`Could not add ${file.name}: ${e.message}`))}
             />
-          </Suspense>
+          </LazyPart>
         )}
         {trash && <Trash onClose={() => setTrash(false)} onError={fail} />}
         {deleting && (

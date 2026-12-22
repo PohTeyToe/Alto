@@ -1,7 +1,7 @@
 // A lazy import whose file isn't there is made again, with growing pauses, for 7.5 s: for some seconds after a deploy
-// (or a rollback) some of Cloudflare's machines still run the version without it. One that fails to the end is handed
-// to stale-chunks.ts, which reloads or says so, whatever the caller then does with the error. The build puts this
-// around every lazy import (scripts/chunk-retry.ts), so it imports nothing.
+// (or a rollback) some of Cloudflare's machines still run the version without it. One that fails to the end goes to
+// stale-chunks.ts, which may file it, and rejects as any import does. The build puts this around every lazy import
+// (scripts/chunk-retry.ts), so it imports nothing.
 
 const PAUSES = [500, 1000, 2000, 4000];
 

@@ -1,3 +1,4 @@
+import { waited } from "../lib/stale-chunks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
@@ -347,7 +348,7 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
   const downloadZip = async () => {
     await flush.current();
     const now = readOnly ? app : ((await getDevApp(id)) ?? app);
-    const { zipSync, strToU8 } = await import("fflate");
+    const { zipSync, strToU8 } = await waited(import("fflate"));
     const entries = [...Object.entries(now.files).map(([path, text]) => [path, strToU8(text)] as const), ...Object.entries(now.assets ?? {})];
     const zip = zipSync(Object.fromEntries(entries.map(([path, bytes]) => [shown(path), bytes])));
     const url = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
