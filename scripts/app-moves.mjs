@@ -16,8 +16,9 @@
 //                                        cancels it
 //   node scripts/app-moves.mjs dry-run   what landing the proofs here changes, read live: per app, the entry its old
 //                                        document gains, and whether the move would hold (proof, new document, a build on
-//                                        its feed). Exits 1 when an app with a proof here isn't ready, or one the host
-//                                        committed would lose its new document
+//                                        its feed). Exits 1 when an app with a proof here isn't ready, one the host
+//                                        committed would lose its proof, or a live alto-os.com document would go or
+//                                        list fewer keys
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -87,10 +88,8 @@ if (command === "keys") {
   const res = await fetch(`https://${NEW_HOST}/api/cloud/did-moves`);
   if (!res.ok) throw new Error(`app-moves: the host's committed moves answered ${res.status}.`);
   const committed = new Set((await res.json()).moves.flatMap((m) => (oldApp(m.from) && m.to === newDid(oldApp(m.from)) ? [oldApp(m.from)] : [])));
-  const lost = [...committed].filter((app) => {
-    const file = join(dir, app, "did.json");
-    return !movedToEntry(app) || !existsSync(file) || !newDocument(JSON.parse(readFileSync(file, "utf8")));
-  });
+  const lost = [...committed].filter((app) => !movedToEntry(app));
+  const gone = await documentsLost();
   const notReady = [];
   const broken = [];
   let ready = 0;
@@ -102,13 +101,39 @@ if (command === "keys") {
     console.log(text);
   }
   console.log(`${ready} of ${apps.length} ready. Not moved here: a DID document with no app here, did:key apps, other hosts' did:web, Mint's did:web:${OLD_HOST}:mint:… apps.`);
-  if (lost.length) console.error(`app-moves: moved for good, and this checkout drops their new document or proof: ${lost.join(", ")}. Put it back.`);
+  if (lost.length) console.error(`app-moves: moved for good, and this checkout drops their proof: ${lost.join(", ")}. Put it back.`);
+  if (gone.length) console.error(`app-moves: builds signed as these verify against their live alto-os.com documents, which this checkout would break:\n  ${gone.join("\n  ")}`);
   if (broken.length) console.error(`app-moves: moved for good, and something above is wrong: ${broken.join(", ")}. Run it again, then fix that; their proofs and documents stay.`);
   if (notReady.length) console.error(`app-moves: not moved yet, and not ready: ${notReady.join(", ")}. Make them ready before landing, or take their proofs out of ${proofsFile} (while a move is pending, that cancels it).`);
-  if (lost.length || broken.length || notReady.length) process.exitCode = 1;
+  if (lost.length || gone.length || broken.length || notReady.length) process.exitCode = 1;
 } else {
   console.error("usage: node scripts/app-moves.mjs keys | prove | dry-run");
   process.exit(1);
+}
+
+/**
+ * What this checkout would take from the alto-os.com documents live now, whoever's app and moved or not: a document that
+ * would go, or a key one lists that it would no longer. The folders are origin/main's too, so a deleted one counts.
+ */
+async function documentsLost() {
+  const main = execFileSync("git", ["ls-tree", "-d", "--name-only", "origin/main:workers/dashboard/public/apps"], { cwd: repo, encoding: "utf8" }).split("\n").filter(Boolean);
+  const found = await Promise.all(
+    [...new Set([...main, ...readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [e.name] : []))])].map(async (app) => {
+      const did = newDid(app);
+      const res = await fetch(`https://${NEW_HOST}/apps/${app}/did.json`, { redirect: "error" }).catch(() => undefined);
+      if (res?.status === 404) return [];
+      const live = res?.ok ? await res.json().catch(() => undefined) : undefined;
+      if (live?.id !== did) return [`${app}: couldn't read its live document (${res?.status ?? "unreachable"}): run it again`];
+      const file = join(dir, app, "did.json");
+      const doc = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
+      // As the dashboard serves it (worker.ts appDidDocument).
+      const next = doc?.id === did ? doc : newDocument(doc);
+      if (!next) return [`${app}: its document would go`];
+      const missing = keysFromDidDocument(live, did).filter((k) => !keysFromDidDocument(next, did).includes(k));
+      return missing.length ? [`${app}: its document would no longer list ${missing.join(", ")}`] : [];
+    }),
+  );
+  return found.flat();
 }
 
 /** The proof signed by the key Mint holds for `from` (mint key sign-move): `to`'s live document must name `from` back. */
