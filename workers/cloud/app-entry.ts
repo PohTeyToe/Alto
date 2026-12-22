@@ -159,11 +159,11 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // An app's own DBAT token (workers/cloud/dbat.ts), from the app's origin: its call never passed through the shell.
     // Else the app token the shell adds to what an app sends through it, from the shell's origin (or a CLI's).
     const direct = peekTokenType(token) === DBAT_TOKEN_TYPE;
-    let claims: { sub: string; aud: string; lbl: string; name?: string; img?: string; via?: "cli"; cnf?: { jkt: string } };
+    let claims: { sub: string; aud: string; exp?: number; lbl: string; name?: string; img?: string; via?: "cli"; cnf?: { jkt: string } };
     if (direct) {
       try {
         const c = await verifyDbatToken(token, [await dbatVerifyingKey(this.ctx.exports)], shellOrigins(this.env));
-        claims = { sub: c.sub, aud: c.aud, lbl: await labelForId(c.aud) };
+        claims = { sub: c.sub, aud: c.aud, exp: c.exp, lbl: await labelForId(c.aud) };
         // Only from the origin the broker handed it to: the browser's Origin, which a page can't set.
         if (request.headers.get("origin") !== c.origin) return fail("wrong-origin", "This token was handed to another origin.", 403);
       } catch (e) {
@@ -276,7 +276,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       ...(claims.name || claims.img ? { profile: { name: claims.name, image: claims.img } } : {}),
       ...(claims.via === "cli" ? { via: "cli" as const } : {}),
       ...(!direct && claims.via !== "cli" && request.headers.get(SHELL_CALL_HEADER) === "1" ? { shell: true as const } : {}),
-      ...(direct ? { direct: true as const } : {}),
+      ...(direct ? { direct: { exp: claims.exp! } } : {}),
       ...(cap ? { cap } : {}),
     };
     // Nothing the frame sent about identity reaches the app.

@@ -77,25 +77,20 @@ export type Settings = {
 };
 
 export type LiveBox = { x: number; y: number; w?: number; h?: number; rot?: number };
-export type Peer = {
-  /** Unique per open tab/connection so two tabs of the same user still see each other. */
-  id: string;
-  /** Alto user id from the LiveWorker's verified header, when signed in. */
-  user?: string;
-  name: string;
-  color: Color;
+/** The most items of one person's selection, and of their drag, the others are shown. */
+export const MAX_PRESENT = 200;
+/** What a page says of the person on it, whole each time: Statewire's context, which the file keeps nowhere. */
+export type Presence = {
+  /** The page's own name for itself, by which it leaves itself out of what it draws. Nothing else goes by it. */
+  tab: string;
   cursor?: { x: number; y: number };
+  /** The items they have picked. */
   selection: string[];
-  /** In-flight drag/resize/rotate transforms before pointer-up commits to SQLite. */
+  /** Where the items in hand are, before the drag, resize or turn is done and saved. */
   live?: Record<string, LiveBox>;
 };
-export type PresencePatch = {
-  id: string;
-  name?: string;
-  cursor?: { x: number; y: number } | null;
-  selection?: string[];
-  live?: Record<string, LiveBox> | null;
-};
+/** Someone on the board now: one per connection, which the file names, with the person the platform verified. */
+export type Peer = Presence & { id: string; user: string; color: Color };
 
 export type State = { items: Item[]; settings: Settings; peers?: Peer[] };
 

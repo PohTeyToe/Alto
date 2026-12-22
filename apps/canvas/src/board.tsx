@@ -5,13 +5,13 @@
 import { Add01Icon, AiSparklesIcon, CanvasIcon, FloppyDiskIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, ShimmerText, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { MAX_ITEMS, MAX_POINTS, type Item, type Kind, type LineItem, type LiveBox, type Patch, type Peer, type PenItem, type PresencePatch, type Settings, type Shape, type State } from "../backend/src/board";
+import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
 import { ItemView, type Pictures } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
-import { Overlay } from "./overlay";
+import { Overlay, type Other } from "./overlay";
 import { paint } from "./pickers";
 import { pictureOf } from "./pictures";
 import { SettingsPanel } from "./settings";
@@ -85,7 +85,9 @@ const DEMO_PROMPTS = [
   { label: "Launch roadmap", prompt: "A 3-phase product launch roadmap with milestones, owners, and key risks on sticky notes" },
 ] as const;
 
-export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, draft: isDraft, selfPeerId, peers, onPresence, onSave, onShare }: {
+const NOBODY: readonly Other[] = [];
+
+export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, draft: isDraft, peers = NOBODY, onPresence, onSave, onShare }: {
   state: State;
   send: Send;
   canEdit: boolean;
@@ -99,12 +101,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   here?: number;
   /** Whether the board is an unsaved draft (lives on the host, not yet placed on Drive). */
   draft?: boolean;
-  /** This tab's own peer id, filtered out when showing other peers' cursors, selections, and live drags. */
-  selfPeerId?: string;
-  /** Connected peers from the LiveWorker's Statewire state. */
-  peers?: readonly Peer[];
-  /** Broadcasts this tab's cursor, selection, or live in-flight drag preview over Statewire. */
-  onPresence?: (patch: Omit<PresencePatch, "id" | "name">) => void;
+  /** The others on the board now. */
+  peers?: readonly Other[];
+  /** Tells them where this page's cursor is, what is picked and what is in hand, whole each time. */
+  onPresence?: (now: Omit<Presence, "tab">) => void;
   /** Opens Alto's Save-to-Drive sheet for this board (Ctrl+S). Resolves true if saved. */
   onSave?: () => Promise<boolean>;
   /** Opens Alto's Share sheet for the board. */
@@ -142,10 +142,9 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
 
   // Other connected tabs/people: their live drags merge underneath our own local gesture preview so everything moves
   // smoothly in real time (and connected arrows follow live too).
-  const otherPeers = useMemo(() => (peers ?? []).filter((p) => p.id !== selfPeerId), [peers, selfPeerId]);
   const shown = useMemo(() => {
     let remoteLive: Map<string, LiveBox> | undefined;
-    for (const p of otherPeers) {
+    for (const p of peers) {
       if (!p.live) continue;
       remoteLive ??= new Map();
       for (const [id, box] of Object.entries(p.live)) remoteLive.set(id, box);
@@ -161,69 +160,46 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           })
         : items;
     return draft && !items.some((i) => i.id === draft.id) ? [...all, draft] : all;
-  }, [items, preview, otherPeers, draft]);
+  }, [items, preview, peers, draft]);
   const byId = useMemo(() => new Map(shown.map((item) => [item.id, item])), [shown]);
   const real = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const picked = useMemo(() => sel.flatMap((id) => byId.get(id) ?? []), [sel, byId]);
 
-  // Ephemeral presence broadcasting: selection changes send immediately; cursor & live drag transforms throttle at ~30Hz.
-  const presencePending = useRef<Omit<PresencePatch, "id" | "name">>({});
-  const presenceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // What the others see of this page: a new selection goes at once, the cursor and what is in hand about 30 times a
+  // second, and less often the more people hear it or the more items move.
+  const presence = useRef<Omit<Presence, "tab">>({ selection: [] });
+  const presenceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const presenceLast = useRef(0);
-  const hadLive = useRef(false);
   const flushPresence = useEvent(() => {
-    if (!onPresence) return;
-    const next = presencePending.current;
-    presencePending.current = {};
-    if (presenceTimer.current) {
-      clearTimeout(presenceTimer.current);
-      presenceTimer.current = undefined;
-    }
-    if (!Object.keys(next).length) return;
+    clearTimeout(presenceTimer.current);
+    presenceTimer.current = undefined;
     presenceLast.current = performance.now();
-    onPresence(next);
+    onPresence?.(presence.current);
   });
-  const pushPresence = useEvent((patch: Omit<PresencePatch, "id" | "name">, immediate = false) => {
+  const pushPresence = useEvent((patch: { cursor?: Pt; selection?: string[]; live?: Record<string, LiveBox> }, immediate = false) => {
     if (!onPresence) return;
-    Object.assign(presencePending.current, patch);
-    if (immediate || performance.now() - presenceLast.current >= 33) {
-      flushPresence();
-    } else if (!presenceTimer.current) {
-      presenceTimer.current = setTimeout(flushPresence, 33 - (performance.now() - presenceLast.current));
-    }
+    const { cursor, selection, live } = { ...presence.current, ...patch };
+    presence.current = { selection: selection!, ...(cursor && { cursor }), ...(live && { live }) };
+    const every = Math.max(33, 4 * peers.length, 2 * Object.keys(live ?? {}).length);
+    const wait = presenceLast.current + every - performance.now();
+    if (immediate || wait <= 0) flushPresence();
+    else presenceTimer.current ??= setTimeout(flushPresence, wait);
   });
   useEffect(() => () => clearTimeout(presenceTimer.current), []);
+  useEffect(() => pushPresence({ selection: sel.slice(0, MAX_PRESENT) }, true), [sel, pushPresence]);
   useEffect(() => {
-    pushPresence({ selection: sel }, true);
-  }, [sel, onPresence, pushPresence]);
-  useEffect(() => {
-    if (!onPresence) return;
-    if (!preview || !preview.size) {
-      if (hadLive.current) {
-        hadLive.current = false;
-        pushPresence({ live: null }, true);
-      }
+    if (!preview?.size) {
+      if (presence.current.live) pushPresence({ live: undefined }, true);
       return;
     }
     const live: Record<string, LiveBox> = {};
-    for (const [id, patch] of preview) {
-      const base = real.get(id);
-      const x = typeof patch.x === "number" ? patch.x : base?.x;
-      const y = typeof patch.y === "number" ? patch.y : base?.y;
-      if (typeof x !== "number" || typeof y !== "number") continue;
-      live[id] = {
-        x,
-        y,
-        ...(typeof patch.w === "number" ? { w: patch.w } : {}),
-        ...(typeof patch.h === "number" ? { h: patch.h } : {}),
-        ...(typeof patch.rot === "number" ? { rot: patch.rot } : {}),
-      };
+    for (const [id, patch] of [...preview].slice(0, MAX_PRESENT)) {
+      const { x, y, w, h, rot } = { ...real.get(id), ...patch } as Partial<LiveBox>;
+      if (x === undefined || y === undefined) continue;
+      live[id] = { x, y, ...(patch.w !== undefined && { w }), ...(patch.h !== undefined && { h }), ...(patch.rot !== undefined && { rot }) };
     }
-    if (Object.keys(live).length) {
-      hadLive.current = true;
-      pushPresence({ live });
-    }
-  }, [preview, real, onPresence, pushPresence]);
+    pushPresence({ live });
+  }, [preview, real, pushPresence]);
   // Once the board has what a gesture made, the gesture's own copy goes: until then it stays, so nothing jumps back.
   const gesture = useRef<Gesture>(undefined);
   useEffect(() => {
@@ -515,7 +491,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
 
   function onPointerMove(e: ReactPointerEvent) {
     const p = toBoard(e.clientX, e.clientY);
-    if (onPresence && e.pointerType !== "touch") pushPresence({ cursor: { x: R(p.x), y: R(p.y) } });
+    if (e.pointerType !== "touch") pushPresence({ cursor: { x: R(p.x), y: R(p.y) } });
     const g = gesture.current;
     if (!g || !pointers.current.has(e.pointerId)) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -953,7 +929,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onPointerLeave={() => onPresence && pushPresence({ cursor: null }, true)}
+        onPointerLeave={() => pushPresence({ cursor: undefined }, true)}
         onContextMenu={(e) => e.preventDefault()}
         onDragOver={(e) => canEdit && e.preventDefault()}
         onDrop={(e) => {
@@ -965,7 +941,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         <div className="cv-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
           <World items={shown} byId={byId} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} />
         </div>
-        <Overlay view={view} picked={editing ? [] : picked} byId={byId} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining ? byId.get(joining) : undefined} quiet={busy} peers={otherPeers} />
+        <Overlay view={view} picked={editing ? [] : picked} byId={byId} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining ? byId.get(joining) : undefined} quiet={busy} peers={peers} />
       </div>
       {!items.length && !draft && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
 
@@ -995,16 +971,16 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
               <span>View only</span>
             </p>
           )}
-          {/* Others on the board right now: live peer dots over WebSocket, or a count on an anonymous link board. */}
-          {otherPeers.length > 0 ? (
-            <p className="pill is-words" role="status" aria-label={`${otherPeers.length + 1} here`}>
+          {/* Others on the board right now: a dot each, or a count on an anonymous link board. */}
+          {peers.length > 0 ? (
+            <p className="pill is-words" role="status" aria-label={`${peers.length + 1} here`}>
               <span className="cv-peers-dots" aria-hidden>
-                {otherPeers.slice(0, 4).map((p) => (
+                {peers.slice(0, 4).map((p) => (
                   <span key={p.id} className="cv-peer-dot" style={{ background: paint(p.color) }} />
                 ))}
               </span>
               <span>
-                <NumberPop value={otherPeers.length + 1} /> here
+                <NumberPop value={peers.length + 1} /> here
               </span>
             </p>
           ) : (

@@ -71,7 +71,7 @@ export const noMethod = (answer: unknown): string | undefined => {
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./alto-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, WS_LISTEN, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./alto-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -1058,6 +1058,8 @@ function realOf(ctx) {
 // A socket's person, as the platform tagged it at accept: who opened it, their roles, how (via) and which agent.
 // The platform's tags keep "appos." from before the Alto rename: hibernated sockets hold them.
 const CALLER_TAG = "appos.caller:";
+/** How often the supervisor hears that WebSocket messages keep changing the file (#wrote). */
+const TELL_CHANGED_MS = 30_000;
 
 /**
  * The class the runtime makes a backend's object of. That object is the platform's: app code never holds it, so the
@@ -1224,9 +1226,44 @@ function wrap(Base, name) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       return typeof grant === "string" && matches(GRANT_RE, grant) ? this.#close("grant", grant, "access revoked") : 0;
     }
+    /**
+     * After a WebSocket's message: rows written since the last look are a change to the file, which no request tells the
+     * supervisor of. It hears so (platform.changed) at once, then at most every TELL_CHANGED_MS while they go on.
+     */
+    #wrote() {
+      const state = this.#state;
+      const n = this.__altoWrites();
+      if (n === state.writes) return;
+      state.writes = n;
+      if (state.telling) return;
+      const tell = () => {
+        state.telling = false;
+        state.told = Date.now();
+        const p = state.platform;
+        if (p && typeof p.changed === "function") p.changed(state.writes).catch(() => {});
+      };
+      const wait = (state.told ?? 0) + TELL_CHANGED_MS - Date.now();
+      if (wait <= 0) return tell();
+      state.telling = true;
+      setTimeout(tell, wait);
+    }
+    /** Hears the messages of the sockets the app accepted itself while it answered the request store is of. */
+    #hear(store) {
+      this.#state.writes = this.__altoWrites();
+      const accepted = acceptedSockets();
+      for (let i = 0; i < accepted.length; i++) {
+        const inAccept = own(accepted[i], 1);
+        if (inAccept(current) === store) apply(WS_LISTEN, own(accepted[i], 0), ["message", () => this.#wrote()]);
+      }
+    }
     // A hibernated WebSocket's events run as the person who opened it, never as nobody's default (the owner).
-    webSocketMessage(ws, message) {
-      return this.#socket("webSocketMessage", ws, [ws, message]);
+    async webSocketMessage(ws, message) {
+      this.#state.writes ??= this.__altoWrites();
+      try {
+        return await this.#socket("webSocketMessage", ws, [ws, message]);
+      } finally {
+        this.#wrote();
+      }
     }
     webSocketClose(ws, code, reason, wasClean) {
       return this.#socket("webSocketClose", ws, [ws, code, reason, wasClean]);
@@ -1311,7 +1348,13 @@ function wrap(Base, name) {
       }
       // No x-alto-user (the supervisor strips every x-alto-* a client sent): a request from the open web, to a file
       // its owner opened. Nobody the platform vouches for: the app checks it.
-      return run(stamp ?? { user: undefined, roles: [], web: true }, () => apply(handler, app, [request]));
+      const store = stamp ?? { user: undefined, roles: [], web: true };
+      const answer = run(store, () => apply(handler, app, [request]));
+      if (header(request, "upgrade") === null) return answer;
+      return this.#after(answer, () => {
+        this.#hear(store);
+        return answer;
+      });
     }
     async __altoRpc(method, args, caller) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
@@ -1402,6 +1445,7 @@ export const JSON_STRINGIFY = JSON.stringify;
 export const STARTS_WITH = String.prototype.startsWith;
 export const SLICE = String.prototype.slice;
 export const WS_CLOSE = WebSocket.prototype.close;
+export const WS_LISTEN = WebSocket.prototype.addEventListener;
 export const ALS_GET = AsyncLocalStorage.prototype.getStore;
 export const ALS_RUN = AsyncLocalStorage.prototype.run;
 export const HEADERS_GET = Headers.prototype.get;

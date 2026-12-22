@@ -868,6 +868,9 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   removeNotification(message: unknown) {
     return this.#runner().platformRemoveNotification(message);
   }
+  changed(writes: number) {
+    return this.#runner().platformChanged(writes);
+  }
   members() {
     return this.#runner().platformMembers();
   }
@@ -945,8 +948,8 @@ export interface Call {
    * which the shell strips of x-alto-* headers: only these change who a file is shared with or join a link.
    */
   shell?: true;
-  /** The app's own call from its origin, with its DBAT token (AppEntry): it never passed through a shell. */
-  direct?: true;
+  /** The app's own call from its origin, with its DBAT token (AppEntry): it never passed through a shell. `exp`: when that token runs out (epoch seconds). */
+  direct?: { exp: number };
   /** A request from the open web: no user, no token (AppEntry #atAddress). */
   open?: true;
   /**

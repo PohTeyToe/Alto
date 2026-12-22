@@ -607,6 +607,11 @@ export class AppRunner extends DurableObject<Env> {
     const page = call.direct ? request.headers.get("origin") : null;
     if (page) headers.set("x-alto-origin", page);
     else headers.delete("x-alto-origin");
+    // A socket lives past the token it was opened with, which a request's call never does: when that runs out, for
+    // Statewire's attach to end then and the page to come back with a new one (@alto-os/sdk/statewire).
+    const upgrade = headers.get("upgrade")?.toLowerCase() === "websocket";
+    if (upgrade && call.direct?.exp) headers.set("x-alto-expires", String(call.direct.exp * 1000));
+    else headers.delete("x-alto-expires");
     // The file whose call this is (Call.from): env.alto.caller().from.
     if (call.from) headers.set("x-alto-from", call.from.file);
     else headers.delete("x-alto-from");
@@ -1599,8 +1604,8 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * After a call that may have written (an RPC, a request other than GET or HEAD): whether the facet wrote rows since the
    * last such call. If so, AppStore hears when the file changed, at most once a minute (alto.files.list() shows it).
-   * After the answer, best effort. A write no such call made (a schedule, a socket message) shows from the next one's
-   * time.
+   * After the answer, best effort. What a socket's messages wrote, the facet tells itself (platformChanged). A write
+   * neither made (a schedule) shows from the next one's time.
    */
   #noteChange() {
     // Only the facet running now, never one this would start or restart (#facet): the answer may still be streaming.
@@ -1615,6 +1620,15 @@ export class AppRunner extends DurableObject<Env> {
       this.#changedAt = Date.now();
       this.#tellUpdated();
     })().catch(() => {});
+  }
+
+  /** The facet's own word that its WebSockets' messages wrote rows, `writes` in all since it started (runtime.ts #wrote): no request of theirs passes here. */
+  async platformChanged(writes: unknown): Promise<void> {
+    if (typeof writes !== "number" || !this.#deliverable()) return;
+    this.#changes = writes;
+    this.#changedAt = Date.now();
+    this.#tellUpdated();
+    await this.#measure();
   }
 
   /** Before a call that may write, the first since this runner started: how many rows the facet wrote, so the call's own writes count. */

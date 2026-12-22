@@ -14,7 +14,7 @@ import { useCanWrite } from "alto-ui/live";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type Item, type PresencePatch, type State } from "../backend/src/board";
+import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type Item, type Presence, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
 import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
@@ -87,14 +87,14 @@ function Name() {
 /** The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it. */
 function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorker; moveIn: string[]; initialDraft?: boolean }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
+  const { state, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
   const canEdit = useCanWrite(worker);
   const [draft, setDraft] = useState(initialDraft);
-  const [peerId] = useState(() => newId());
+  const [tab] = useState(() => newId());
   const [profileNames, setProfileNames] = useState<Record<string, string>>({});
   const peerUsers = (state?.peers ?? [])
     .map((p) => p.user)
-    .filter((u): u is string => typeof u === "string" && u.length > 0 && !(u in profileNames))
+    .filter((u) => !(u in profileNames))
     .join(" ");
   useEffect(() => {
     if (!peerUsers) return;
@@ -134,12 +134,7 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
     known.current.set(id, Promise.resolve(data));
     return send.current.image(id, data);
   }, []);
-  const onPresence = useCallback(
-    (patch: Omit<PresencePatch, "id" | "name">) => {
-      void send.current.presence({ id: peerId, ...patch }).catch(() => {});
-    },
-    [peerId],
-  );
+  const onPresence = useCallback((now: Omit<Presence, "tab">) => setContext("default", { tab, ...now }), [setContext, tab]);
   const onSave = useCallback(async () => {
     const saved = await alto.files.save();
     if (!saved) return false;
@@ -164,10 +159,8 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
     // A file's own board always moves into it; the one made signed out, with no file, only into a board with nothing on it.
     void moveKept(moveIn.filter((key) => key !== LOCAL_KEY || !state.items.length), commands).catch((e: unknown) => console.error("[canvas] this browser's board didn't all move into the file; it stays here, and moves on the next open:", e));
   }, [state, commands, moveIn]);
-  const resolvedPeers = useMemo(
-    () => state?.peers?.map((p) => (p.user && profileNames[p.user] ? { ...p, name: profileNames[p.user]! } : p)),
-    [state?.peers, profileNames],
-  );
+  // The others, by the names their accounts have; one whose account shows none is a guest.
+  const others = useMemo(() => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => ({ ...p, name: profileNames[p.user] || "Guest" })), [state?.peers, profileNames, tab]);
   if (!state) return connection.degraded ? <><Waiting connection={connection} worker={worker} what="board" /><Name /></> : <Opening />;
   return (
     <Board
@@ -178,8 +171,7 @@ function LiveBoard({ worker, moveIn, initialDraft = false }: { worker: LiveWorke
       pictures={pictures}
       keepPicture={keepPicture}
       draft={draft}
-      selfPeerId={peerId}
-      peers={resolvedPeers}
+      peers={others}
       onPresence={onPresence}
       onSave={worker.roles.includes("owner") ? onSave : undefined}
       onShare={onShare}
@@ -273,7 +265,6 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
           // Too large for this browser's storage: the picture stays while this page does.
         }
       },
-      presence: async () => ({ ok: true as const }),
     };
   });
   const picture = (id: string) => memory.current.get(id) ?? localStorage.getItem(pictureKey(storage, id));
@@ -393,7 +384,6 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
       settings: async (patch) => command("settings", patch),
       // Kept here until its item is added: the text holds the pictures its items show.
       image: async (id, data) => put({ ...now.current, images: { ...now.current.images, [id]: data } }),
-      presence: async () => ({ ok: true as const }),
     };
   });
   const pictures = useCallback(async (id: string) => now.current.images[id] ?? null, []);

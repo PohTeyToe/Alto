@@ -21,12 +21,12 @@
 // this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside
 // the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { StatewireReject, useOnConnect, useStatewireCommands, useStatewireState } from "statewire/host";
+import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
+import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type Patch, type Peer, type PresencePatch, type Settings, type State } from "./board";
+import { addItems, changeItems, COLORS, DEFAULTS, FAR, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type Patch, type Peer, type Presence, type Settings, type State } from "./board";
 
 export type { State };
 export type Commands = {
@@ -36,12 +36,37 @@ export type Commands = {
   settings(patch: Partial<Settings>): Settings;
   /** Keeps a picture's data, a data: URL, under the name the page gave it. */
   image(id: string, data: string): { id: string };
-  /** Ephemeral presence for this tab: cursor, selected item ids, and in-flight drag/resize/rotate preview. */
-  presence(patch: PresencePatch): { ok: true };
 };
 
 const PEER_COLORS: readonly Color[] = ["blue", "purple", "teal", "orange", "pink", "green"];
-const finite = (v: unknown, min = -FAR, max = FAR): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+/** The color the fewest on the board have. */
+const leastUsed = (peers: readonly Peer[]): Color => PEER_COLORS.map((color) => ({ color, n: peers.filter((p) => p.color === color).length })).reduce((a, b) => (b.n < a.n ? b : a)).color;
+/** How often the others hear of cursors, selections and drags, all at once: about 30 times a second. */
+const PRESENCE_MS = 33;
+
+/** `v` to a hundredth, or undefined when it is no number within `max` of 0. */
+const near = (v: unknown, max = FAR): number | undefined => (typeof v === "number" && Math.abs(v) <= max ? Math.round(v * 100) / 100 : undefined);
+
+/** What a page's context says of the person on it, checked; `writes`: they may move items, so their drag shows. */
+function presenceOf(said: Readonly<Record<string, unknown>>, writes: boolean): Presence {
+  const cursor = said.cursor as { x?: unknown; y?: unknown } | undefined;
+  const x = near(cursor?.x);
+  const y = near(cursor?.y);
+  const live: Record<string, LiveBox> = {};
+  if (writes) {
+    for (const [id, raw] of Object.entries((said.live ?? {}) as object).slice(0, MAX_PRESENT)) {
+      const box = raw as Record<string, unknown> | null;
+      const at = { x: near(box?.x), y: near(box?.y), w: near(box?.w), h: near(box?.h), rot: near(box?.rot, 360) };
+      if (ID.test(id) && at.x !== undefined && at.y !== undefined) live[id] = Object.fromEntries(Object.entries(at).filter(([, v]) => v !== undefined)) as LiveBox;
+    }
+  }
+  return {
+    tab: typeof said.tab === "string" && ID.test(said.tab) ? said.tab : "",
+    ...(x !== undefined && y !== undefined ? { cursor: { x, y } } : {}),
+    selection: Array.isArray(said.selection) ? said.selection.slice(0, MAX_PRESENT).filter((id): id is string => typeof id === "string" && ID.test(id)) : [],
+    ...(Object.keys(live).length ? { live } : {}),
+  };
+}
 
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const PICTURE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
@@ -131,24 +156,42 @@ Words are text, size (pixels), font (sans, serif, mono), bold, italic, align (le
 
 const CanvasHost = resource((file: CanvasFile) => {
   const [state] = useStatewireState<State>(() => ({ items: file.board.items(), settings: file.board.settings(), peers: [] }));
-  const [connPeers] = useState(() => new Map<string, Set<string>>());
+  const [here] = useState(() => ({ peers: new Map<StatewireHost.Attach, Peer>(), timer: undefined as ReturnType<typeof setTimeout> | undefined }));
   const added = useMcpEvent({ description: "A new item, added on the page or by an agent. A stroke comes with the count of its points.", payload: ITEM });
   const { emit } = added;
   useEffect(() => file.events.attach({ added: emit }), [file, emit]);
 
-  // Drop a tab's ephemeral cursor, selection, and in-flight drag the moment its connection closes.
-  useOnConnect((connection) => {
-    return () => {
-      const owned = connPeers.get(connection.id);
-      if (!owned) return;
-      connPeers.delete(connection.id);
-      const peers = state.peers;
-      if (!peers) return;
-      for (let i = peers.length - 1; i >= 0; i--) {
-        if (owned.has(peers[i]!.id)) peers.splice(i, 1);
+  // Who is on the board now, from what each page says of itself (Presence). It is Statewire's context, not a command: a
+  // command is recorded in the file's SQLite so that it never runs twice, and this comes many times a second, only the
+  // newest counts, and none of it is kept. A page says it again whenever it attaches.
+  const tell = () => {
+    here.timer ??= setTimeout(() => {
+      here.timer = undefined;
+      const shown = (state.peers ??= []);
+      const now = new Map([...here.peers.values()].map((p) => [p.id, p]));
+      for (let i = shown.length - 1; i >= 0; i--) if (!now.has(shown[i]!.id)) shown.splice(i, 1);
+      for (const peer of now.values()) {
+        const seen = shown.find((p) => p.id === peer.id);
+        if (!seen) shown.push(peer);
+        else {
+          if (seen.selection.join() !== peer.selection.join()) seen.selection = peer.selection;
+          for (const part of ["cursor", "live"] as const) {
+            if (peer[part] === undefined) delete seen[part];
+            else if (JSON.stringify(seen[part]) !== JSON.stringify(peer[part])) Object.assign(seen, { [part]: peer[part] });
+          }
+        }
       }
-    };
-  });
+    }, PRESENCE_MS);
+  };
+  const contextChanged = (_protocol: string, said: Readonly<Record<string, unknown>>, attach: StatewireHost.Attach) => {
+    const { auth, claims } = attach.caller;
+    const was = here.peers.get(attach);
+    here.peers.set(attach, { ...presenceOf(said, canWrite((claims as AltoClaims).roles)), id: was?.id ?? crypto.randomUUID(), user: auth!, color: was?.color ?? leastUsed([...here.peers.values()]) });
+    tell();
+  };
+  const detached = (attach: StatewireHost.Attach) => {
+    if (here.peers.delete(attach)) tell();
+  };
 
   /** A command's list, or its refusal. */
   const listOf = <T,>(list: unknown, what: string): T[] => {
@@ -195,17 +238,7 @@ const CanvasHost = resource((file: CanvasFile) => {
     remove(ids: string[]) {
       writing(this, "remove from it");
       // One already gone answers as removed: a retry after a lost answer isn't an error.
-      const gone = new Set(removeItems(state, listOf<string>(ids, "the ids")));
-      for (const id of gone) file.board.remove(id);
-      if (gone.size && state.peers) {
-        for (const p of state.peers) {
-          if (p.selection.some((s) => gone.has(s))) p.selection = p.selection.filter((s) => !gone.has(s));
-          if (p.live) {
-            for (const id of gone) delete p.live[id];
-            if (!Object.keys(p.live).length) delete p.live;
-          }
-        }
-      }
+      for (const id of removeItems(state, listOf<string>(ids, "the ids"))) file.board.remove(id);
       return { ids };
     },
     settings(patch: Partial<Settings>) {
@@ -232,66 +265,6 @@ const CanvasHost = resource((file: CanvasFile) => {
       }
       file.board.putImage(id, data);
       return { id };
-    },
-    presence(patch: PresencePatch) {
-      if (!patch || typeof patch !== "object" || typeof patch.id !== "string" || !ID.test(patch.id)) {
-        throw new StatewireReject("Presence needs a valid peer id.", { code: "bad-id" });
-      }
-      if (!state.peers) state.peers = [];
-      const connId = this.caller.connection?.id;
-      if (connId) {
-        let owned = connPeers.get(connId);
-        if (!owned) connPeers.set(connId, (owned = new Set()));
-        owned.add(patch.id);
-      }
-      let peer = state.peers.find((p) => p.id === patch.id);
-      const user = typeof this.caller.auth === "string" && this.caller.auth ? this.caller.auth : undefined;
-      const fallbackName = user && !user.startsWith("did:") && user.length <= 40 ? user : "Guest";
-      if (!peer) {
-        // Pick the least-used color among active peers so two tabs always get distinct colors.
-        const counts = new Map<Color, number>(PEER_COLORS.map((c) => [c, 0]));
-        for (const p of state.peers) counts.set(p.color, (counts.get(p.color) ?? 0) + 1);
-        const color = [...counts.entries()].sort((a, b) => a[1] - b[1])[0]![0];
-        const cleanName = typeof patch.name === "string" && patch.name.trim() ? patch.name.trim().slice(0, 40) : fallbackName;
-        const fresh: Peer = { id: patch.id, ...(user ? { user } : {}), name: cleanName, color, selection: [] };
-        state.peers.push(fresh);
-        peer = state.peers[state.peers.length - 1]!;
-      } else {
-        if (user && peer.user !== user) peer.user = user;
-        if (typeof patch.name === "string" && patch.name.trim()) {
-          const cleanName = patch.name.trim().slice(0, 40);
-          if (peer.name !== cleanName) peer.name = cleanName;
-        }
-      }
-      if (patch.cursor === null) {
-        if (peer.cursor !== undefined) delete peer.cursor;
-      } else if (patch.cursor && finite(patch.cursor.x) && finite(patch.cursor.y)) {
-        peer.cursor = { x: Math.round(patch.cursor.x * 10) / 10, y: Math.round(patch.cursor.y * 10) / 10 };
-      }
-      if (Array.isArray(patch.selection)) {
-        peer.selection = patch.selection.filter((s): s is string => typeof s === "string" && ID.test(s)).slice(0, 500);
-      }
-      if (patch.live === null) {
-        if (peer.live !== undefined) delete peer.live;
-      } else if (patch.live && typeof patch.live === "object" && canWrite(this)) {
-        const next: Record<string, LiveBox> = {};
-        let n = 0;
-        for (const [id, box] of Object.entries(patch.live)) {
-          if (n >= 200 || !ID.test(id) || !box || typeof box !== "object") continue;
-          if (!finite(box.x) || !finite(box.y)) continue;
-          next[id] = {
-            x: Math.round(box.x * 100) / 100,
-            y: Math.round(box.y * 100) / 100,
-            ...(finite(box.w, -FAR, FAR) ? { w: Math.round(box.w * 100) / 100 } : {}),
-            ...(finite(box.h, -FAR, FAR) ? { h: Math.round(box.h * 100) / 100 } : {}),
-            ...(finite(box.rot, -360, 360) ? { rot: Math.round(box.rot * 100) / 100 } : {}),
-          };
-          n++;
-        }
-        if (n > 0) peer.live = next;
-        else if (peer.live !== undefined) delete peer.live;
-      }
-      return { ok: true as const };
     },
   });
 
@@ -342,7 +315,7 @@ const CanvasHost = resource((file: CanvasFile) => {
     events: { added },
     eventStore: file.events.store,
   });
-  return { state, commands, mcp };
+  return { state, commands, mcp, contextChanged, detached };
 });
 
 /**

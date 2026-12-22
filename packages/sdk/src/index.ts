@@ -979,11 +979,7 @@ const PLATFORM_HEADERS = ["x-alto-role", "x-alto-ai-refused", "x-alto-ai-since"]
 async function ownCall(path: string, init: { method: string; headers: Headers; body?: ArrayBuffer; signal?: AbortSignal | null }): Promise<Response> {
   const h = await getHello();
   if (await shellIsHome(h, path)) return portCall(path, init.method, init.headers, init.body, init.signal);
-  const res = await directFetch(await directBackend(h, path), path, init).catch((e: unknown) => {
-    // Signed out of the host: the same sheet as the shell's, with its Sign in.
-    if (e instanceof CloudError && e.code === "login_required" && !h.site && callTarget(h, path, parentOrigin())?.host === hostOrigin(parentOrigin())) explain(new CloudError("signed-out", e.message, 401), liveWorkerPathOf(path));
-    throw e;
-  });
+  const res = await directBackend(h, path).then((b) => directFetch(b, path, init)).catch((e: unknown) => signInFirst(h, path, e));
   const err = res.ok ? undefined : await errorOf(res.clone());
   if (!h.site) {
     void bridge()
@@ -1003,6 +999,12 @@ async function ownCall(path: string, init: { method: string; headers: Headers; b
   const headers = new Headers(res.headers);
   for (const k of PLATFORM_HEADERS) headers.delete(k);
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+/** An own call that got no token, thrown on; signed out of the shell's own host, with the shell's sheet and its Sign in. */
+function signInFirst(h: Hello, path: string, e: unknown): never {
+  if (e instanceof CloudError && e.code === "login_required" && !h.site && callTarget(h, path, parentOrigin())?.host === hostOrigin(parentOrigin())) explain(new CloudError("signed-out", e.message, 401), liveWorkerPathOf(path));
+  throw e;
 }
 
 export const backend = {
@@ -1042,7 +1044,7 @@ export const backend = {
     const p = backendPath(path);
     const h = await getHello();
     if (await shellIsHome(h, p)) throw new CloudError("unsupported", "This app's host carries no live connections.");
-    return directSocket(await directBackend(h, p), p, typeof protocols === "string" ? [protocols] : protocols);
+    return directBackend(h, p).then((b) => directSocket(b, p, typeof protocols === "string" ? [protocols] : protocols)).catch((e: unknown) => signInFirst(h, p, e));
   },
 
   /** This app's own token from its file's host (backend.token): `{ token, expires_in }`. */
