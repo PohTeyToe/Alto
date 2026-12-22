@@ -610,37 +610,38 @@ async function offered(did: string): Promise<void> {
 }
 
 /**
- * Brings in a dropped or picked .wbn file: a new app, or a newer build of one here. A file that brings nothing new (the
- * build that is here, or an older one) leaves the app as it is.
+ * Brings in a .wbn file, however it came (dropped, picked, opened with installed Alto): a new app, or a newer build of
+ * one here (`added`). A file that brings nothing new (the build that is here, or an older one) leaves the app as it is.
+ * An app with a problem takes the file again, which may mend it: replaceBundle still asks its copy.
  */
-export async function installFromFile(file: File): Promise<AppSummary> {
-  if (!/\.wbn$/i.test(file.name)) {
-    throw new Error("Only app bundles (.wbn) can be installed.");
-  }
+export async function installFromFile(file: File): Promise<{ app: AppSummary; added: boolean }> {
+  if (!/\.wbn$/i.test(file.name)) throw new Error("Only app bundles (.wbn) can be opened.");
   const bytes = await file.arrayBuffer();
-  return (await alreadyHere(bytes)) ?? installBundle(bytes, { kind: "file", value: file.name });
+  const source: AppSource = { kind: "file", value: file.name };
+  const here = await alreadyHere(bytes);
+  if (here && !here.problem) return { app: summarize(here), added: false };
+  return { app: here ? await replaceBundle(here.id, bytes, source, { installing: true }) : await installBundle(bytes, source), added: true };
 }
 
 /**
- * The app here that has this build of it, or a newer one. An older build is checked as an install checks it, so a broken
+ * The app here that this file is of, when it has this build or a newer one, or a problem. An older build is checked as an install checks it, so a broken
  * file still says why. An unsigned file names no app: only the very file this device signed before is that app, never
  * another one, whatever its name says.
  */
-async function alreadyHere(bytes: ArrayBuffer): Promise<AppSummary | undefined> {
+async function alreadyHere(bytes: ArrayBuffer): Promise<InstalledApp | undefined> {
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
     const signed = parseSignedBundle(input);
     const here = await appToInstallOver(signed.did);
-    if (!here) return undefined;
-    // One with a problem goes in again, which may mend it.
-    if (!here.problem && (here.hash === (await sha256Hex(bytes)) || (here.bundleHash && here.bundleHash === (await bundleHash(bytes))))) return summarize(here);
+    if (!here || here.problem) return here;
+    if (here.hash === (await sha256Hex(bytes)) || (here.bundleHash && here.bundleHash === (await bundleHash(bytes)))) return here;
     if (compareReleases(readManifest(signed.bundle), here) >= 0) return undefined;
     await verifySigned(input);
-    return summarize(here);
+    return here;
   }
   // One that names a DID is refused, or is its own app's (prepare).
   if (!isWebBundle(input) || manifestDid(input)) return undefined;
-  const signedHere = (await readApps()).filter((a) => a.signedHere && a.source?.kind === "file" && !a.problem);
+  const signedHere = (await readApps()).filter((a) => a.signedHere && a.source?.kind === "file" && isSigned(new Uint8Array(a.bundle)));
   if (!signedHere.length) return undefined;
   const { buildRewriter } = await import("./pack");
   const rewrite = buildRewriter(input);
@@ -649,19 +650,18 @@ async function alreadyHere(bytes: ArrayBuffer): Promise<AppSummary | undefined> 
     const packed = namedBundle(rewrite && app.build !== undefined ? rewrite(app.build) : input, app.signedHere!);
     if (!equal(packed, toAppBundle(new Uint8Array(app.bundle)))) continue;
     const here = await appStillHere(app.id);
-    if (here) return summarize(here);
+    if (here) return here;
   }
   return undefined;
 }
 
 /**
  * Opens an app file (a .wbn opened with Alto): no install step.
- * Its code is cached, and the app's most recent live file opens, or a new one
+ * Its code is brought in as a drop's is, and the app's most recent live file opens, or a new one
  * in Recent. Returns the live file's id.
  */
 export async function openFile(file: File): Promise<string> {
-  if (!/\.wbn$/i.test(file.name)) throw new Error("Only app bundles (.wbn) can be opened.");
-  const app = await installBundle(await file.arrayBuffer(), { kind: "file", value: file.name });
+  const { app } = await installFromFile(file);
   const liveFile = (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "file" }));
   return liveFile.id;
 }

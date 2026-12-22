@@ -89,26 +89,31 @@ export function DropToInstall() {
     // A drop or "App file…": one app opens, as a click on its icon on Home does. Several are put on Home, which shows them.
     const install = async (files: File[]) => {
       const at = window.location.pathname;
-      const names: string[] = [];
+      const added: string[] = [];
+      const here: string[] = [];
       const problems: string[] = [];
       for (const file of files) {
         try {
-          const app = await installFromFile(file);
+          const { app, added: isNew } = await installFromFile(file);
           if (files.length === 1) {
             const id = await openApp(app.id);
             // Not over a person who went elsewhere meanwhile.
             if (id && window.location.pathname === at) openAt({ id }, navigate);
             return;
           }
-          names.push(app.name);
+          (isNew ? added : here).push(app.name);
         } catch (error) {
           const why = error instanceof Error ? error.message : String(error);
           problems.push(files.length === 1 ? why : `${file.name}: ${why}`);
         }
       }
-      if (names.length && window.location.pathname === at) navigate("/");
+      if (added.length + here.length && window.location.pathname === at) navigate("/");
       // One message, as a second would take the first one's place.
-      const said = [names.length ? `Added ${names.join(", ")}` : "", ...problems].filter(Boolean).join(". ");
+      const said = [
+        added.length ? `Added ${added.join(", ")}` : "",
+        here.length ? `${here.join(", ")} ${here.length > 1 ? "are" : "is"} already here` : "",
+        ...problems,
+      ].filter(Boolean).join(". ");
       if (said) say(said, problems.length > 0);
     };
     // A file opened with installed Alto just runs: its live file goes to Recent.
