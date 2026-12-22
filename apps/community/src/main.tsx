@@ -16,12 +16,14 @@ import { useCanWrite } from "alto-ui/live";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire, type Statewire } from "statewire";
-import { channelName, LIMITS, SLOW, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread } from "../backend/src/community";
+import { channelName, LIMITS, SLOW, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread, type Unread } from "../backend/src/community";
 import type { Commands } from "../backend/src/host";
 import { useFileDrop, useUploads } from "./files";
 import { FormDialog } from "./form";
 import { ForumView, PostDialog, replies, TagList, ThreadDialog } from "./forum";
 import type { Documents } from "./history";
+import type { Mentionable } from "./mentions";
+import { EVERYONE } from "../backend/src/mentions";
 import { putBack, quoted, StreamView, when, type Pending } from "./stream";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
@@ -40,6 +42,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
     if (self && last?.id === id) {
       draft.reads[self] ??= {};
       draft.reads[self]![stream] = Math.max(draft.reads[self]![stream] ?? 0, last.n);
+      if (draft.mentions[self]) draft.mentions[self] = draft.mentions[self].filter((m) => m.stream !== stream || m.n > last.n);
     }
   }
   if (command.method === "channelNew") {
@@ -137,7 +140,8 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   const [editing, setEditing] = useState<Editing>();
   const [deleting, setDeleting] = useState<Deleting>();
   /** The thread open in the right panel; a new object as it is opened again. */
-  const [opened, setOpened] = useState<{ id: string }>();
+  const [opened, setOpened] = useState<{ id: string; goTo?: { id: string } }>();
+  /** A message to show in the open channel, as its view opens or in it. */
   const [goTo, setGoTo] = useState<{ id: string }>();
   const [pending, setPending] = useState<Pending[]>([]);
   /** Counts the messages put back in a composer, which then reads its draft again. */
@@ -161,8 +165,11 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
       (e: unknown) => (problem(e), false),
     );
 
-  // The community's name is the file's.
-  useEffect(() => void alto.setTitle(state.community.name).catch(() => {}), [state.community.name]);
+  const mentions = (me ? state.mentions[me] : Object.values(state.mentions)[0]) ?? [];
+  // The community's name is the file's, with how many mentions wait. Not for its owner: what they set names the file itself.
+  const count = member?.role && rank !== "owner" ? mentions.length : 0;
+  const title = count ? `(${count}) ${state.community.name}` : state.community.name;
+  useEffect(() => void alto.setTitle(title).catch(() => {}), [title]);
   // Only the owner takes someone off the file (alto.liveWorkers.revoke), so their page does it for each person removed.
   const leaving = Object.entries(state.removed ?? {}).flatMap(([id, r]) => (r.onFile ? [id] : []));
   useEffect(() => {
@@ -174,7 +181,6 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
     try {
       localStorage.setItem(LAST_KEY, channel.id);
     } catch {}
-    setGoTo(undefined);
   }, [channel?.id]);
   // The open channel's and thread's messages: their documents, which this attach follows from view on (again after each reconnect).
   useEffect(() => {
@@ -200,8 +206,11 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   const uploads = useUploads(worker, (id) => send.discard(id), problem);
   const invite = () => void alto.share(worker.id).catch(problem);
 
-  /** A thread the person follows (they have a marker in it) that has something new. */
-  const unreadThread = (t: Thread) => !!t.last && t.id !== thread?.id && marks[t.id] !== undefined && t.last.author !== me && t.last.n > marks[t.id]!;
+  /** A thread that has something new for the person: they follow it (they have a marker in it), or it mentions them. */
+  const unreadThread = (t: Thread) => t.id !== thread?.id && (mentions.some((m) => m.stream === t.id) || (!!t.last && marks[t.id] !== undefined && t.last.author !== me && t.last.n > marks[t.id]!));
+  /** The channel a stream is or is in. */
+  const channelOf = (stream: string) => state.threads.find((t) => t.id === stream)?.channel ?? stream;
+  const mentionsIn = (c: Channel) => mentions.filter((m) => channelOf(m.stream) === c.id).length;
   const unread = (c: Channel) => c.id !== channel?.id && ((!!c.last && c.last.author !== me && c.last.n > (marks[c.id] ?? 0)) || state.threads.some((t) => t.channel === c.id && unreadThread(t)));
   const alone = state.members.filter((m) => m.role).length <= 1;
   const nameOf = (id: string) => state.members.find((m) => m.id === id)?.name ?? "Someone";
@@ -210,6 +219,41 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
   const locked = !!thread?.locked && !isAdmin;
   const threads = state.threads.filter((t) => t.channel === channel?.id);
   const openThread = (id: string) => setOpened({ id });
+  const openChannel = (id: string, message?: string) => {
+    setPicked(id);
+    setGoTo(message === undefined ? undefined : { id: message });
+  };
+  // A mention that comes while the page is open says so, unless what it is in is in view; it goes once it is read, or after a while.
+  const [news, setNews] = useState<Unread[]>([]);
+  const known = useRef(new Set(mentions.map((m) => m.id))).current;
+  useEffect(() => {
+    const fresh = mentions.filter((m) => !known.has(m.id));
+    for (const m of fresh) known.add(m.id);
+    const elsewhere = fresh.filter((m) => m.stream !== channel?.id && m.stream !== thread?.id);
+    if (elsewhere.length) setNews((all) => [...all, ...elsewhere].slice(-3));
+  }, [mentions]);
+  useEffect(() => {
+    if (!news.length) return;
+    const soon = setTimeout(() => setNews((all) => all.slice(1)), 8000);
+    return () => clearTimeout(soon);
+  }, [news]);
+  const mentionToasts = news.filter((n) => mentions.some((m) => m.id === n.id)).map((n): Toast => {
+    const inThread = state.threads.find((t) => t.id === n.stream);
+    const c = state.channels.find((x) => x.id === channelOf(n.stream));
+    return {
+      id: n.n,
+      text: `${nameOf(n.author)} mentioned you in ${inThread ? inThread.title : `#${c?.name}`}`,
+      action: {
+        label: "Show",
+        run: () => {
+          if (!c) return;
+          openChannel(c.id, inThread ? undefined : n.id);
+          setOpened(inThread && { id: inThread.id, goTo: { id: n.id } });
+        },
+      },
+    };
+  });
+  const mentionable: Mentionable[] = [...state.members.filter((m) => m.role && m.id !== me).map((m) => ({ id: m.id, name: m.name ?? m.id, image: m.image })), ...(isAdmin ? [{ id: EVERYONE, name: "everyone" }] : [])];
   const deletePost = (t: Thread) => channel?.forum && (isAdmin || !t.count);
   // Files let go over the open thread go there, anywhere else to the channel.
   const dropping = useFileDrop(
@@ -233,6 +277,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
     worker,
     problem,
     returned,
+    mentionable,
     uploads: uploads.uploads.filter((u) => u.stream === id),
     dropping: dropping === id,
     onAttach: (files: File[]) => uploads.add(id, files),
@@ -300,10 +345,11 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             inCategory={inCategory}
             open={channel?.id}
             unread={unread}
+            mentions={mentionsIn}
             isAdmin={isAdmin}
             me={member}
             rank={rank}
-            onOpen={setPicked}
+            onOpen={(id) => openChannel(id)}
             onNew={(category) => setEditing({ what: "channel", category })}
             onNewCategory={() => setEditing({ what: "category" })}
             onEdit={(c) => setEditing({ what: "channel", channel: c, category: c.category })}
@@ -324,6 +370,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
             canPost={canPost && !locked}
             cannotPost={cannotPost ?? (canEdit && locked ? (channel.forum ? "This post is locked." : "This thread is locked.") : undefined)}
             pinned={NONE}
+            goTo={opened?.goTo}
             firstRun={false}
             pending={pending.filter((p) => p.thread === thread.id)}
           />
@@ -379,12 +426,13 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
           </div>
         )}
       </Panels>
-      {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={() => setEditing(undefined)} onDone={(id) => setPicked(id)} send={send} problem={problem} />}
+      {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={() => setEditing(undefined)} onDone={(id) => openChannel(id)} send={send} problem={problem} />}
       {editing?.what === "category" && <CategoryDialog category={editing.category} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
       {editing?.what === "community" && <CommunityDialog name={state.community.name} about={state.community.about} removed={state.removed ?? {}} onBack={(id) => void run(send.unkick(id))} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
       {editing?.what === "post" && (
         <PostDialog
           channel={state.channels.find((c) => c.id === editing.channel.id) ?? editing.channel}
+          mentionable={mentionable}
           onClose={() => setEditing(undefined)}
           onPost={async (id, title, tags, text) => {
             const ok = await run(send.postNew(id, editing.channel.id, title, tags, text));
@@ -417,7 +465,7 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
       <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title={asking?.title ?? ""} action={asking?.action ?? "Delete"} onAction={() => asking && run(asking.run())}>
         {asking?.about ?? ""}
       </Confirm>
-      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <Toasts connection={connection} canEdit={canEdit} toasts={[...toasts, ...mentionToasts]} onClose={(id) => (setToasts((all) => all.filter((t) => t.id !== id)), setNews((all) => all.filter((m) => m.n !== id)))} />
     </>
   );
 }
@@ -648,11 +696,13 @@ function PinnedList({ read, nameOf, onPick }: { read: () => Promise<Message[]>; 
  * The sidebar: the channels above every category, then a folding section for each category, in order. Unread ones are
  * in ink; the open one is gray. An admin's rows have a menu, and drag to another place.
  */
-function ChannelList({ categories, inCategory, open, unread, isAdmin, me, rank, onOpen, onNew, onNewCategory, onEdit, onDelete, onRenameCategory, onDeleteCategory, onMove, onMoveCategory, onInvite }: {
+function ChannelList({ categories, inCategory, open, unread, mentions, isAdmin, me, rank, onOpen, onNew, onNewCategory, onEdit, onDelete, onRenameCategory, onDeleteCategory, onMove, onMoveCategory, onInvite }: {
   categories: Category[];
   inCategory: (id: string | null) => Channel[];
   open?: string;
   unread: (c: Channel) => boolean;
+  /** How many messages in it mention the person that they haven't read. */
+  mentions: (c: Channel) => number;
   isAdmin: boolean;
   me?: Member;
   rank: Rank;
@@ -695,6 +745,7 @@ function ChannelList({ categories, inCategory, open, unread, isAdmin, me, rank, 
     >
       <SidebarItem
         selected={c.id === open}
+        note={mentions(c) ? <span className="mention-count" role="img" aria-label={mentions(c) === 1 ? "1 mention" : `${mentions(c)} mentions`}>{mentions(c)}</span> : undefined}
         onClick={() => (onOpen(c.id), closeSheet())}
         end={
           isAdmin && (

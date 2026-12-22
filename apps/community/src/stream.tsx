@@ -14,6 +14,8 @@ import { MessageFiles, UploadTray, type Upload } from "./files";
 import { replies } from "./forum";
 import { useStream, type Documents } from "./history";
 import type { Send } from "./main";
+import { markMentions, useMentionPicker, type Mentionable } from "./mentions";
+import { EVERYONE } from "../backend/src/mentions";
 import { ReactButton, Reactions, useReactions } from "./reactions";
 
 /** Whether the welcome's words came in already on this page: they do once. */
@@ -50,7 +52,7 @@ function openLinks(e: MouseEvent) {
 /** What a system line says happened. */
 const HAPPENED: Record<string, string> = { joined: "joined", left: "left", removed: "was removed" };
 
-export function StreamView({ place, start, documents, send, touched, read, me, members, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
+export function StreamView({ place, start, documents, send, touched, read, me, members, canWrite, canPost, cannotPost, isAdmin, pinned, goTo, firstRun, pending, threads, unreadThread, worker, problem, returned, mentionable, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend, onRetry, onEdit, onDelete, onReact, onPin, onThread, onSeen, onArrived, onInvite }: {
   place: Place;
   /** What the top of its history says. */
   start?: ReactNode;
@@ -81,6 +83,8 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   problem: (e: unknown) => void;
   /** Changes when a message is put back in the composer (putBack). */
   returned: number;
+  /** Who the person can mention. */
+  mentionable: Mentionable[];
   /** The files the next message here takes. */
   uploads: Upload[];
   /** Files are being dragged over the page, and would go on the next message here. */
@@ -281,7 +285,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
         </div>
       </div>
       {canPost ? (
-        <Composer key={place.id} place={place} returned={returned} replying={replying} replyName={replying ? nameOf(replying.author) : ""} onCancelReply={() => setReplying(undefined)} uploads={uploads} dropping={dropping} onAttach={onAttach} onRetryUpload={onRetryUpload} onRemoveUpload={onRemoveUpload} onSend={(text) => {
+        <Composer key={place.id} place={place} returned={returned} mentionable={mentionable} replying={replying} replyName={replying ? nameOf(replying.author) : ""} onCancelReply={() => setReplying(undefined)} uploads={uploads} dropping={dropping} onAttach={onAttach} onRetryUpload={onRetryUpload} onRemoveUpload={onRemoveUpload} onSend={(text) => {
           atBottom.current = true;
           onSend(text, replying?.id);
           setReplying(undefined);
@@ -329,9 +333,10 @@ function MessageRow({ m, run, name, image, me, canWrite, canReply, isAdmin, name
   const { shown, toggle } = useReactions(m.reactions, me, onReact);
   // Kept from the row's first render: the page lets the welcome come in only once.
   const [revealing] = useState(reveal);
-  const body = m.deleted ? <p className="message-gone">Message deleted</p> : <Markdown text={m.text} />;
+  const body = m.deleted ? <p className="message-gone">Message deleted</p> : <Markdown text={m.text} rehype={m.mentions && [markMentions(m.mentions)]} />;
+  const mentionsMe = !mine && m.mentions?.some((x) => x.id === me || x.id === EVERYONE);
   return (
-    <li data-n={m.n} data-id={m.id} className={`message${run ? " is-run" : ""}${flash ? " is-flash" : ""}`} tabIndex={-1}>
+    <li data-n={m.n} data-id={m.id} className={`message${run ? " is-run" : ""}${mentionsMe ? " is-mention" : ""}${flash ? " is-flash" : ""}`} tabIndex={-1}>
       {m.reply && (
         <button type="button" className="quote" onClick={() => onJump(m.reply!.id)}>
           <QuoteBend />
@@ -462,9 +467,10 @@ export function putBack(p: Pending) {
   sentAt.delete(p.channel);
 }
 
-function Composer({ place, returned, replying, replyName, onCancelReply, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend }: {
+function Composer({ place, returned, mentionable, replying, replyName, onCancelReply, uploads, dropping, onAttach, onRetryUpload, onRemoveUpload, onSend }: {
   place: Place;
   returned: number;
+  mentionable: Mentionable[];
   replying?: Message;
   replyName: string;
   onCancelReply: () => void;
@@ -482,6 +488,7 @@ function Composer({ place, returned, replying, replyName, onCancelReply, uploads
   const hint = wait ? `Slow mode: you can write again in ${wait} s` : slow ? `${place.hint} (slow mode: one every ${slow < 60 ? `${slow} s` : `${slow / 60} min`})` : place.hint;
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const mention = useMentionPicker(box, text, setText, mentionable);
   // A message waits for its files: one still uploading, or that didn't, is sent or taken off first.
   const uploading = uploads.some((u) => u.sent < u.size);
   // Words put back before a draft may be too many: they stay here to be cut.
@@ -500,6 +507,7 @@ function Composer({ place, returned, replying, replyName, onCancelReply, uploads
     setText("");
   }
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mention.onKey(e)) return;
     if (e.key === "Escape" && replying) (e.preventDefault(), onCancelReply());
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), send());
   };
@@ -512,6 +520,7 @@ function Composer({ place, returned, replying, replyName, onCancelReply, uploads
   };
   return (
     <form className="composer" aria-label="Write" onSubmit={(e) => (e.preventDefault(), send())}>
+      {mention.list}
       {replying && (
         <div className="composer-reply">
           <span>
@@ -528,7 +537,7 @@ function Composer({ place, returned, replying, replyName, onCancelReply, uploads
           // The same file may be picked again.
           e.target.value = "";
         }} />
-        <textarea ref={box} aria-label="Message" rows={1} placeholder={dropping ? "Drop to attach" : hint} maxLength={LIMITS.chars} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onPaste={onPaste} />
+        <textarea ref={box} aria-label="Message" rows={1} placeholder={dropping ? "Drop to attach" : hint} maxLength={LIMITS.chars} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onPaste={onPaste} {...mention.props} />
         <IconButton type="submit" icon={ArrowUp02Icon} label={uploading ? "Send, once the files are uploaded" : long ? `Over ${LIMITS.chars.toLocaleString("en")} characters` : wait ? `Send in ${wait} s` : "Send"} className="send" disabled={!ready} />
       </div>
     </form>

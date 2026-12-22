@@ -61,12 +61,20 @@ export type Member = { id: string; name?: string; image?: string; role: Role | n
  */
 export type Removed = { name?: string; at: number; onFile: boolean };
 
+/** A mention in a message: who (a member's id, or mentions.ts EVERYONE), and their name as it was written. */
+export type Mention = { id: string; as: string };
+
+/** A message that mentions the person and that they haven't read yet. `stream`: the channel or thread it is in. */
+export type Unread = { id: string; stream: string; n: number; author: string };
+
 /** A message pinned in its channel. */
 export type Pin = { channel: string; message: string; by: string; at: number };
 
 /**
  * The page's state. `reads`: read markers by user, then by stream (a channel's or a thread's id): the `n` of the newest
- * message they have read. Someone with a marker in a thread follows it: they wrote in it or opened it. Each page receives only its own person's (the host's read filter). `here`: who has the community open now.
+ * message they have read. Someone with a marker in a thread follows it: they wrote in it or opened it. `mentions`: by
+ * user, the newest LIMITS.unread messages that mention them and that they haven't read, the oldest first. Of both, each
+ * page receives only its own person's (the host's read filter). `here`: who has the community open now.
  * `removed`: who was removed, by id, for the owner's pages alone (null for anyone else's). `touched`: the last messages
  * changed that are older than their stream's document holds, `v` counting up: a page that shows one reads it again.
  */
@@ -78,6 +86,7 @@ export type State = {
   members: Member[];
   pins: Pin[];
   reads: Record<string, Record<string, number>>;
+  mentions: Record<string, Unread[]>;
   here: string[];
   removed: Record<string, Removed> | null;
   touched: { id: string; v: number }[];
@@ -117,6 +126,7 @@ export type Message = {
   reply?: Quote;
   reactions?: Reaction[];
   files?: Attachment[];
+  mentions?: Mention[];
   deleted?: true;
 };
 
@@ -132,7 +142,7 @@ export const STREAM_PROTOCOL = "default";
 /** How many of a stream's newest messages its document holds, and the most history answers at once. */
 export const STREAM_SIZE = 100;
 
-export const LIMITS = { channels: 100, categories: 20, chars: 4000, name: 32, categoryName: 40, communityName: 60, about: 300, topic: 300, reactions: 20, pins: 50, files: 4, fileBytes: 1024 * 1024, fileName: 120, threads: 2000, title: 100, tags: 20, tag: 24 } as const;
+export const LIMITS = { channels: 100, categories: 20, chars: 4000, name: 32, categoryName: 40, communityName: 60, about: 300, topic: 300, reactions: 20, pins: 50, files: 4, fileBytes: 1024 * 1024, fileName: 120, threads: 2000, title: 100, tags: 20, tag: 24, unread: 100 } as const;
 
 /** Slow mode's waits, in seconds; 0 is off. */
 export const SLOW = [0, 5, 30, 60, 300] as const;

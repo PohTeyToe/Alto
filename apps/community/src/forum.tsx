@@ -6,6 +6,7 @@ import { ago } from "alto-ui/ago";
 import { useEffect, useRef, useState } from "react";
 import { LIMITS, type Channel, type Thread } from "../backend/src/community";
 import { FormDialog } from "./form";
+import { useMentionPicker, type Mentionable } from "./mentions";
 
 type Sort = "active" | "new";
 
@@ -116,11 +117,13 @@ function TagPicker({ tags, picked, onPick, label }: { tags: string[]; picked: st
 }
 
 /** Makes a post in a forum. One that fails keeps what was written, and trying again never makes two. */
-export function PostDialog({ channel, onPost, onClose }: { channel: Channel; onPost: (id: string, title: string, tags: string[], text: string) => Promise<boolean>; onClose: () => void }) {
+export function PostDialog({ channel, mentionable, onPost, onClose }: { channel: Channel; mentionable: Mentionable[]; onPost: (id: string, title: string, tags: string[], text: string) => Promise<boolean>; onClose: () => void }) {
   const id = useRef(crypto.randomUUID()).current;
   const [title, setTitle] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [text, setText] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const mention = useMentionPicker(box, text, setText, mentionable);
   return (
     <FormDialog title={`New post in #${channel.name}`} action="Post" width={520} ready={!!title.trim() && !!text.trim()} onClose={onClose} onSubmit={() => onPost(id, title, tags.filter((t) => channel.tags.includes(t)), text)}>
       <label className="panel-named">
@@ -138,9 +141,10 @@ export function PostDialog({ channel, onPost, onClose }: { channel: Channel; onP
       <label className="panel-named">
         <span>Message</span>
         <span className="field">
-          <textarea rows={6} maxLength={LIMITS.chars} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea ref={box} rows={6} maxLength={LIMITS.chars} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={mention.onKey} {...mention.props} />
         </span>
       </label>
+      {mention.list}
     </FormDialog>
   );
 }
