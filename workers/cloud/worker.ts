@@ -950,6 +950,8 @@ export interface Call {
   shell?: true;
   /** The app's own call from its origin, with its DBAT token (AppEntry): it never passed through a shell. `exp`: when that token runs out (epoch seconds). */
   direct?: { exp: number };
+  /** The browser whose shell made or carried the call (DEVICE_HEADER). */
+  device?: string;
   /** A request from the open web: no user, no token (AppEntry #atAddress). */
   open?: true;
   /**

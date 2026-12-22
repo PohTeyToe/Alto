@@ -19,7 +19,8 @@ import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { createLiveWorker, listOnHosts, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
+import { deviceId } from "./account-resource";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
 import { rememberHome } from "./live-files";
 import { innerBundle } from "./swbn/integrity";
 import { shellOnlyCall } from "./shell-calls";
@@ -107,6 +108,7 @@ async function clientHeaders(app: BackendApp, h: Headers) {
   h.set("x-alto-client-version", encodeURIComponent(app.version ?? "0"));
   if (app.build !== undefined) h.set("x-alto-client-build", String(app.build));
   h.set("x-alto-client-hash", await hashOf(app));
+  h.set(DEVICE_HEADER, deviceId());
 }
 
 /** Sends one handle request to the cloud with the app's token and build. */
@@ -674,6 +676,19 @@ export async function newLiveWorker(
   if (!res.ok || !body) throw refusal(res, body);
   dropLiveWorkersCache(app.did);
   return body;
+}
+
+/** How long New waits to hear whether a draft is still blank before it makes another. */
+const BLANK_MS = 2_500;
+
+/** Whether the cloud is sure nobody ever changed draft `id`, and that only this browser opened it (app-runner.ts #blank); undefined when it didn't say. */
+export async function isBlank(app: BackendApp, id: string): Promise<boolean | undefined> {
+  try {
+    const res = await actorCall(app, id, "_blank", "GET", undefined, AbortSignal.timeout(BLANK_MS));
+    return res.ok ? ((await res.json()) as { blank?: unknown }).blank === true : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Whether one of the app server's model calls since `since` (the cloud's ms) was refused, and why. */

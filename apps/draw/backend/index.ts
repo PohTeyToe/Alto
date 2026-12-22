@@ -40,8 +40,9 @@ class Strokes {
     sql(`CREATE TABLE IF NOT EXISTS draw_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
   }
 
-  /** Copies an old board's strokes from its snapshot, once; the snapshot itself is left as it was. */
+  /** Copies an old board's strokes from its snapshot, once; the snapshot itself is left as it was. A board without one keeps no note of it: a blank board has nothing in it. */
   migrate(snapshot: unknown) {
+    if (snapshot === undefined) return;
     if (this.#sql(`SELECT 1 FROM draw_meta WHERE key = 'migrated'`).length) return;
     const old = (snapshot as Partial<BoardState> | undefined)?.strokes;
     if (Array.isArray(old))

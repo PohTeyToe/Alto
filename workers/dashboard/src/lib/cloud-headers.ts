@@ -13,6 +13,8 @@ export const AI_SINCE_HEADER = "x-alto-ai-since";
  * headers the shell drops: the cloud changes who a file is shared with, or joins a link, only on these (Call.shell).
  */
 export const SHELL_CALL_HEADER = "x-alto-shell";
+/** On every call the shell makes to a LiveWorker in the cloud: which browser it is (src/lib/account-resource.ts deviceId). */
+export const DEVICE_HEADER = "x-alto-device";
 
 /**
  * On an app frame's call to a LiveWorker, from the frame of a file another app shows (alto.embedFile), set by the shell

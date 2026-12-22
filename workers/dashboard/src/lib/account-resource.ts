@@ -14,8 +14,11 @@ export const resourceLoaded = (prefix: string): boolean => made.has(prefix);
 
 const DEVICE = "alto:device";
 let device: string | undefined;
-/** This browser, to the account alone: it orders one device's decisions by their clicks (workers/cloud/decided.ts). */
-function deviceId(): string {
+/**
+ * This browser, to the account and the cloud alone: it orders one device's decisions by their clicks
+ * (workers/cloud/decided.ts), and tells a draft only it ever opened (app-runner.ts #blank).
+ */
+export function deviceId(): string {
   try {
     device = localStorage.getItem(DEVICE) ?? device;
     if (!device) localStorage.setItem(DEVICE, (device = crypto.randomUUID()));

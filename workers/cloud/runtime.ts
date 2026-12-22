@@ -1048,6 +1048,7 @@ function realOf(ctx) {
     size: method(sql, "databaseSize"),
     exec: execM,
     one: method(apply(read(execM, sql, "exec"), sql, ["SELECT 1"]), "one"),
+    kv: method(storage, "kv"),
     getWebSockets: method(ctx, "getWebSockets"),
     getTags: method(ctx, "getTags"),
     accept: method(ctx, "acceptWebSocket"),
@@ -1417,6 +1418,29 @@ function wrap(Base, name) {
       const sql = this.#sql();
       const cursor = call("exec", sql, "exec", ["SELECT total_changes() AS n"]);
       return own(call("one", cursor, "one", []), "n");
+    }
+    // Whether nothing was ever put in this file, and no WebSocket is open on it. Every table is empty, and so is the KV
+    // store, but for what @alto-os/sdk/statewire writes as a page attaches: its client's row, whose lanes stay {} until
+    // the page's first command, and the events' epoch. A row that was added and deleted again shows in those lanes, in
+    // an event, or in sqlite_sequence. An app that keeps rows of its own from its start is never blank.
+    __altoBlank() {
+      if (this.#unattached()) return UNATTACHED_ANSWER;
+      const sockets = call("getWebSockets", this.#ctx, "getWebSockets", []);
+      for (let i = 0; i < sockets.length; i++) if (apply(WS_STATE, sockets[i], []) === 1) return false;
+      const accepted = acceptedSockets();
+      for (let i = 0; i < accepted.length; i++) if (apply(WS_STATE, own(accepted[i], 0), []) === 1) return false;
+      const kv = read(REAL.kv, read(REAL.storage, this.#ctx, "storage"), "kv");
+      if (!kv) return false;
+      for (const _ of kv.list({ limit: 1 })) return false;
+      const sql = this.#sql();
+      const one = (query, ...args) => call("one", call("exec", sql, "exec", [query, ...args]), "one", []);
+      const tables = "FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 4) <> '_cf_'";
+      const n = own(one("SELECT count(*) AS n " + tables), "n");
+      for (let i = 0; i < n; i++) {
+        const rows = own(one("SELECT printf('SELECT count(*) AS n FROM \"%w\"', name) || CASE name WHEN 'statewire_clients' THEN ' WHERE lanes <> ''{}''' WHEN 'mcp_events_kept' THEN ' WHERE key <> ''epoch''' ELSE '' END AS q " + tables + " ORDER BY name LIMIT 1 OFFSET ?", i), "q");
+        if (own(one(rows), "n") !== 0) return false;
+      }
+      return true;
     }
   };
   // The platform's methods stay its own: app code that imports alto.js gets this class, not a way to change it.

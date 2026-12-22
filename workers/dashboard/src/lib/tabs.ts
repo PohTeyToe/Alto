@@ -51,6 +51,29 @@ function load(): TabsState {
 
 let state: TabsState = load();
 const listeners = new Set<() => void>();
+const closeListeners = new Set<(ids: string[]) => void>();
+/** Calls `fn` with the tabs this window closes, whichever way. */
+export const onTabsClosed = (fn: (ids: string[]) => void) => void closeListeners.add(fn);
+
+/** Each of this window's tabs holds a shared lock while it is open, so another window can tell (openAnywhere). */
+const held = new Map<string, () => void>();
+const lockOf = (id: string) => `alto:tab:${id}`;
+function hold() {
+  if (!navigator.locks) return;
+  for (const [id, release] of held) if (!state.ids.includes(id) && held.delete(id)) release();
+  for (const id of state.ids) {
+    if (held.has(id)) continue;
+    const open = new Promise<void>((release) => held.set(id, release));
+    void navigator.locks.request(lockOf(id), { mode: "shared" }, () => open).catch(() => {});
+  }
+}
+hold();
+
+/** Whether `id` is a tab of any window of this browser, one closed with it and not yet back included. True when it can't be told. */
+export async function openAnywhere(id: string): Promise<boolean> {
+  if (!navigator.locks || state.ids.includes(id) || load().ids.includes(id)) return true;
+  return navigator.locks.request(lockOf(id), { ifAvailable: true }, (free) => !free);
+}
 
 function save(next: TabsState, notifyTabs = true) {
   const prev = state;
@@ -60,6 +83,9 @@ function save(next: TabsState, notifyTabs = true) {
   } catch {
     // Not persisted; tabs still work for this page.
   }
+  hold();
+  const closed = prev.ids.filter((id) => !next.ids.includes(id));
+  if (closed.length) for (const l of closeListeners) l(closed);
   if (notifyTabs) for (const l of listeners) l();
 }
 

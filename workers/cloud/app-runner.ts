@@ -240,6 +240,14 @@ interface Meta {
 type FileName = { app: string; className: string; name: string };
 const sameFile = (a: FileName, b: FileName) => a.app === b.app && a.className === b.className && a.name === b.name;
 
+/** The browser that made the file (Call.device), while no other opened it, and when it was made or last found blank (#blank). */
+type Maker = { device: string; at: number };
+/** How long a file keeps the rows that tell of a change since undone: statewire's clients (packages/sdk/src/statewire.ts CLIENT_IDLE_MS). */
+const BLANK_KNOWN_MS = 7 * 86400_000;
+
+/** The person has every file of the app they may own (AppStore.claimLiveWorker); those in Trash don't count. */
+const full = () => `You have ${LIMITS.liveWorkersPerUser} files of this app, the most you can own. Blank drafts count too. Move some to Trash, then try again.`;
+
 /** The most blob parts one _fork call copies (each a read and a write of up to 1 MB): the call after goes on. */
 const FORK_PARTS = 100;
 /** A fork left unfinished this long is deleted. */
@@ -427,10 +435,11 @@ export class AppRunner extends DurableObject<Env> {
       const record: Deployed | null = call.client.hash ? await store.get(call.client.hash) : null;
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: call.client.hash ?? "" });
       const ok = await store.claimLiveWorker(target.className, target.name, user);
-      if (!ok) return fail("quota", `You can own at most ${LIMITS.liveWorkersPerUser} live files in this app.`, 429);
+      if (!ok) return fail("quota", full(), 429);
       meta = { app: call.app, className: target.className, name: target.name, owner: user };
       this.#kv.put("meta", meta);
       this.#kv.put("running", record);
+      if (call.device) this.#kv.put("maker", { device: call.device, at: Date.now() } satisfies Maker);
       log("instance-started", { app: call.app, version: record.version });
     }
     if (meta.app !== call.app || meta.className !== target.className) return fail("bad-call", "LiveWorker mismatch.", 400);
@@ -471,6 +480,11 @@ export class AppRunner extends DurableObject<Env> {
       roles = [capRole(call.cap, roles[0]!)];
       isOwner = false;
     }
+
+    // Only its owner's browser that made it has opened it, while "maker" is here (#blank). The app's own calls name no
+    // browser: the shell's do, and it asks for the file (_info) as it opens it.
+    const maker = this.#kv.get<Maker>("maker");
+    if (maker && (!isOwner || (call.device !== maker.device && !call.direct))) this.#kv.delete("maker");
 
     if (target.call === "_create") {
       return json({ id: this.#id(meta), name: meta.className, role: "owner" }, 201);
@@ -538,6 +552,9 @@ export class AppRunner extends DurableObject<Env> {
         return this.#upgradeCall(request, meta, isOwner);
       case "_fork":
         return this.#forkCall(request, meta, call, isOwner);
+      case "_blank":
+        if (request.method !== "GET") return fail("method", "GET.", 405);
+        return json({ blank: await this.#blank(meta).catch(() => false) });
     }
 
     // Any request (a CLI's too) that finds the LiveWorker behind its feed moves it first.
@@ -748,6 +765,27 @@ export class AppRunner extends DurableObject<Env> {
     } catch {
       return fail("drive-unavailable", "Couldn't check whether this file is saved. Try again.", 503);
     }
+  }
+
+  /**
+   * Whether this is a draft nobody ever changed, so that New may hand it out again (GET _blank): unsaved and unnamed,
+   * opened by no other browser than the one that made it, open nowhere now, no agent or connection on it, and nothing
+   * in it. What is in it is read from the file itself, never from a note of its changes, which a restart could lose.
+   * Only within BLANK_KNOWN_MS of being made, or last found blank: later, what tells of a change undone may be gone.
+   */
+  async #blank(meta: Meta): Promise<boolean> {
+    const alone = () => {
+      const maker = this.#kv.get<Maker>("maker");
+      return !this.#open.size && maker !== undefined && Date.now() - maker.at < BLANK_KNOWN_MS ? maker : undefined;
+    };
+    if (!alone() || this.#agents().list().length || Object.keys(this.#boundConnections()).length) return false;
+    const named = await this.#named(meta);
+    if (!named?.draft || named.named || named.trashed !== undefined) return false;
+    if ((await this.#blobs()).list({ limit: 1 }).length) return false;
+    if ((await this.#withFacet((facet) => facet.__altoBlank())) !== true) return false;
+    const maker = alone();
+    if (maker) this.#kv.put("maker", { ...maker, at: Date.now() } satisfies Maker);
+    return maker !== undefined;
   }
 
   /** The file's entry in its owner's Drive (its name and path); null when it has none or the Drive doesn't answer. */
@@ -1331,7 +1369,7 @@ export class AppRunner extends DurableObject<Env> {
     const store = this.#store(meta.app);
     if (!(await store.claimLiveWorker(meta.className, meta.name, meta.owner))) {
       await this.platformPurge();
-      return { error: "quota", message: `You can own at most ${LIMITS.liveWorkersPerUser} live files in this app.`, status: 429 };
+      return { error: "quota", message: full(), status: 429 };
     }
     const id = this.#id(meta);
     let named: DriveFile;

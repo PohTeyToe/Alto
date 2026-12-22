@@ -40,6 +40,8 @@ export interface LiveFile {
   home?: true;
   createdAt: number;
   openedAt?: number;
+  /** A draft whose tab was closed here then (ms), which New may hand out again once (drafts.ts takeBlank). */
+  spare?: number;
   /** SHA-512 of the build it last ran (the inner .wbn, like share links). */
   hash?: string;
 }
@@ -156,10 +158,13 @@ export async function findLiveWorkerLiveFile(appId: string, liveWorker: string):
   return (await listLiveFiles()).find((g) => g.app === appId && g.kind === "cloud" && g.actor === liveWorker);
 }
 
-export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "title" | "openedAt" | "hash" | "live">>) {
-  const g = await getLiveFile(id);
+export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "title" | "openedAt" | "hash" | "live" | "spare">>) {
+  // One transaction: a change made between a read and a write of its own (takeSpare) would be undone.
+  const files = await store("readwrite", LIVE_FILES);
+  const g = (await req(files.get(id))) as LiveFile | undefined;
   if (!g) return;
-  await putLiveFile({ ...g, ...patch });
+  await committed(files.put({ ...g, ...patch }));
+  invalidateLiveFilesCache();
   // Home sorts by when a file was opened.
   notifyLiveFilesChanged();
 }
@@ -175,6 +180,17 @@ export async function rememberHome(did: string, host: string, home: string | und
   }
   await done(files.transaction);
   invalidateLiveFilesCache();
+}
+
+/** Takes the draft `id` closed at `spare`: true for one asker alone, in any window (one transaction finds it and takes it). */
+export async function takeSpare(id: string, spare: number): Promise<boolean> {
+  const files = await store("readwrite", LIVE_FILES);
+  const g = (await req(files.get(id))) as LiveFile | undefined;
+  if (g?.spare !== spare) return false;
+  const { spare: _, ...taken } = g;
+  await committed(files.put({ ...taken, openedAt: Date.now() }));
+  notifyLiveFilesChanged();
+  return true;
 }
 
 /**
