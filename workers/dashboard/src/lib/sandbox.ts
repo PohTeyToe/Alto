@@ -1,4 +1,4 @@
-import { getApp, listApps, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { getApp, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, uploadedBuild, warmBackend } from "./backend";
@@ -21,7 +21,7 @@ import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { allFiles, BROWSE_APP_DID, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
+import { allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, isBrowseApp, liveFileToOpen, mayListFiles } from "./files-app";
 import { askOwner } from "./owner-prompts";
 import { askDelete } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
@@ -31,7 +31,7 @@ import { requestStorage } from "./storage";
 import { agentsCall, appDids, watchAgents, type AgentsWatch } from "./agent-start";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
-import { logFromMessage, markRunning, pushLog } from "./logs";
+import { framesOf, logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, holdBuild, updateNow } from "./updates";
 import { PRODUCT_NAME } from "../name";
 import { appVisible } from "./pwa";
@@ -386,7 +386,7 @@ async function cloudRequest(
     case "alto:files-open-in": {
       // The Files app only: every file's place, never its data (src/lib/files-app.ts).
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app lists every file.");
-      if (msg.type === "alto:files-all") return { ...(await allFiles(did, did === BROWSE_APP_DID && (current.build ?? 0) >= BROWSE_ASKS_AGAIN)) };
+      if (msg.type === "alto:files-all") return { ...(await allFiles(did, isBrowseApp(did) && (current.build ?? 0) >= BROWSE_ASKS_AGAIN)) };
       const id = typeof msg.key === "string" ? await liveFileToOpen(msg.key) : undefined;
       if (!id) throw new CloudError("no-file", "That file is gone.");
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id }));
@@ -730,7 +730,8 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
   };
   return {
     async find(did) {
-      const listed = (await listApps()).find((a) => a.bundleId === did);
+      // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
+      const listed = (await (await import("./did-moves")).movedApp(did)).app;
       return (listed && (await appForLaunch(listed.id))) ?? null;
     },
     async mount(box, target, path, embed, on) {
@@ -767,24 +768,68 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
  * alone, kept nowhere, so showing a file doesn't open it. Answers what takes the frame away.
  */
 export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void }): Promise<() => void> {
-  const target = await appForLaunch(appId);
-  if (!target) {
-    on.fail("Its app is gone.");
-    return () => {};
-  }
-  const grants = await grantsOf(target.bundleId);
-  const frame = document.createElement("iframe");
-  frame.referrerPolicy = "no-referrer";
-  frame.title = liveFile.title ?? target.name;
-  // Nothing in it takes focus or a press: Home's own widget under it opens the file.
-  frame.tabIndex = -1;
-  frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
-  box.append(frame);
-  const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
-  const stop = launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { liveFile, embed, persist: false });
+  let off: (() => void) | undefined;
+  let gone = false;
+  const start = async () => {
+    const target = await appForLaunch(appId);
+    if (!target) return on.fail("Its app is gone.");
+    const grants = await grantsOf(target.bundleId);
+    if (gone || off) return;
+    const frame = document.createElement("iframe");
+    frame.referrerPolicy = "no-referrer";
+    frame.title = liveFile.title ?? target.name;
+    // Nothing in it takes focus or a press: Home's own widget under it opens the file.
+    frame.tabIndex = -1;
+    frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
+    box.append(frame);
+    const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
+    // The app may have moved to another DID while the frame was away (pauseShown): its file is that DID's now.
+    const stop = launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false });
+    off = () => {
+      off = undefined;
+      stop();
+      frame.remove();
+    };
+  };
+  const mine: Shown = {
+    appId,
+    running: () => !!off,
+    pause: () => {
+      off?.();
+      on.loaded(false);
+    },
+    start,
+  };
+  shown.add(mine);
+  await start();
   return () => {
-    stop();
-    frame.remove();
+    gone = true;
+    shown.delete(mine);
+    off?.();
+  };
+}
+
+/** The files Home shows as widgets now (showFileIn). */
+interface Shown {
+  appId: string;
+  running(): boolean;
+  pause(): void;
+  start(): Promise<void>;
+}
+const shown = new Set<Shown>();
+
+/** Whether the app's only frames in this tab are Home's widgets, which can go for a moment and come back (pauseShown). */
+export const onlyShown = (appId: string): boolean => {
+  const n = [...shown].filter((s) => s.appId === appId && s.running()).length;
+  return n > 0 && n === framesOf(appId);
+};
+
+/** Takes the app's widgets' frames away, while it moves to another DID (did-moves.ts). Answers what starts them again, as the app is then. */
+export function pauseShown(appId: string): () => void {
+  const paused = [...shown].filter((s) => s.appId === appId && s.running());
+  for (const s of paused) s.pause();
+  return () => {
+    for (const s of paused) if (shown.has(s)) void s.start();
   };
 }
 

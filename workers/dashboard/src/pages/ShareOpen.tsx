@@ -91,8 +91,10 @@ export async function appForLink(linked: string, linkedHint: string | undefined,
   const did = (await movedApp(linked)).did;
   const hint = did === linked ? linkedHint : undefined;
   let app: Pick<AppSummary, "id" | "bundleId" | "name"> | undefined = (await listApps()).find((a) => a.bundleId === did);
-  // The newest build the cloud holds beats an older hint (links outlive builds).
-  const latest = await latestCloudBundle(did);
+  // The newest build the cloud holds beats an older hint (links outlive builds). One signed as the DID this copy is still
+  // to move to isn't its to run: the move brings it (did-moves.ts).
+  const newest = await latestCloudBundle(did);
+  const latest = newest?.did && newest.did !== did ? undefined : newest;
   if (app) {
     // One origin, one active version: another build only if it is newer.
     const installed = (await getApp(app.id))!;

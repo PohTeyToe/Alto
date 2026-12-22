@@ -326,15 +326,15 @@ export async function cloudBundleInfo(did: string, hash: string): Promise<{ vers
  * The newest build of an app the cloud holds (anyone who ran it uploaded it), if any. None for a store-only app asked
  * about by someone who isn't a member: the answer has no hash (workers/dashboard/worker.ts storeOnlyLatest).
  */
-export async function latestCloudBundle(did: string): Promise<{ version: string; build?: number; hash: string } | undefined> {
+export async function latestCloudBundle(did: string): Promise<{ version: string; build?: number; hash: string; did?: string } | undefined> {
   return latestCloudBundleOrThrow(did).catch(() => undefined);
 }
 
 /** latestCloudBundle, but a cloud that couldn't answer throws: undefined only when it holds no build of `did` (404). */
-export async function latestCloudBundleOrThrow(did: string): Promise<{ version: string; build?: number; hash: string } | undefined> {
+export async function latestCloudBundleOrThrow(did: string): Promise<{ version: string; build?: number; hash: string; did?: string } | undefined> {
   const res = await fetch(`/api/cloud/bundles/${encodeURIComponent(did)}/latest`, { credentials: "same-origin", cache: "no-store" });
   if (res.status === 404) return undefined;
-  const latest = await cloudAnswer<{ version: string; build?: number; hash?: string }>(res);
+  const latest = await cloudAnswer<{ version: string; build?: number; hash?: string; did?: string }>(res);
   return latest.hash ? { ...latest, hash: latest.hash } : undefined;
 }
 

@@ -7,6 +7,7 @@ import { openStoreApp, type CatalogApp } from "./catalog";
 import { openApp } from "./files";
 import { isFilesApp } from "./files-app";
 import { openWhenReady } from "./opening";
+import { copyOf } from "../../app-moves";
 import { markOpenStart } from "./sandbox";
 
 /** A list row's line about an app: its description's first sentence, which says what the app is. The rest is on its start page. One line fits about 42 characters. */
@@ -60,7 +61,7 @@ export function useOpenApp(fail: (e: unknown) => void) {
     const listed = catalog.filter((c) => files || !isFilesApp(c.id));
     const needle = query.trim().toLowerCase();
     const items = listed.filter((c) => c.name.toLowerCase().includes(needle)).map((c): StoreItem => {
-      const copy = here.find((a) => a.bundleId === c.id);
+      const copy = copyOf(here, c.id);
       return {
         app: c,
         added: Boolean(copy),

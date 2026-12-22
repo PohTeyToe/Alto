@@ -13,7 +13,8 @@
 // App Store only while the catalog loads (useStoreAccess).
 
 import { useEffect, useState } from "react";
-import type { AppSummary } from "./apps";
+import { copyOf } from "../../app-moves";
+import { listApps, type AppSummary } from "./apps";
 import { useAccount } from "./cloud";
 import { openApp } from "./files";
 import { appBytes, appFileText, installFrom, installHosted, servedFrom } from "./hosted";
@@ -172,6 +173,9 @@ export async function storeTools(c: CatalogApp): Promise<McpTool[] | null> {
 export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   // A first install can recover its origin salt while the feed and bundle load. newPlacement awaits the same read.
   void getSalt().catch(() => {});
+  // On its other first-party DID here: that copy (app-moves.ts copyOf).
+  const here = copyOf(await listApps(), c.id);
+  if (here && here.bundleId !== c.id) return here;
   const hint = c.latest;
   if (hint && Date.now() >= hint.checked && Date.now() - hint.checked < 60_000) {
     const { src, hash } = hint.entry;

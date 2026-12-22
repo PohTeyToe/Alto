@@ -15,6 +15,7 @@ import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
 import { DRAW_ENTRY } from "./public-apps";
+import { firstPartyDids } from "../../app-moves";
 import { removalLock, removalOf } from "./remove-app";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
@@ -674,6 +675,8 @@ const HIDDEN_KEY = "home-hidden";
 const removedStarters = (kept: unknown): string[] => (kept === true ? [DRAW_ENTRY.id] : Array.isArray(kept) ? (kept as string[]) : []);
 /** What the key of the icon of an app a signed-out Home starts with (lib/public-apps.ts STARTERS) begins with, before the app's DID. */
 export const STARTER = "starter:";
+/** That key for the app `did`: by the oldest DID it had, so where it was put, and that it was taken off, outlast its move. */
+export const starterKey = (did: string) => STARTER + firstPartyDids(did).at(-1);
 /**
  * The icons off Home, by their keys. Until Dec 19, 2026 a starter that was removed was kept apart (NO_STARTER_KEY), and
  * gone for good: it is off Home as any other now, and the next change here keeps it with them.

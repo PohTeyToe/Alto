@@ -17,6 +17,8 @@ export interface ForkApp {
   /** The did:key this device signed it with, when it did. */
   signedHere?: string;
   heritage?: Heritage[];
+  /** The DIDs it ran as before (apps.ts movedFromOf): a fork made then names one of those. */
+  movedFrom?: string[] | string;
 }
 
 /** What this needs of a listed file. */
@@ -28,7 +30,7 @@ export interface ForkFile {
   role?: string;
   workspace?: unknown;
   install?: unknown;
-  app: Pick<ForkApp, "id" | "bundleId">;
+  app: Pick<ForkApp, "id" | "bundleId" | "movedFrom">;
 }
 
 /** Whether a copy of the file can be made at all: a file on the Alto cloud that the user owns, of an app on this device. */
@@ -43,8 +45,9 @@ function forkedHere(a: Pick<ForkApp, "bundleId" | "source" | "signedHere" | "her
 }
 
 /** The forks of an app that the person made on this device. Heritage alone never makes an app one of them. */
-export function forksOf<T extends Pick<ForkApp, "bundleId" | "source" | "signedHere" | "heritage">>(app: Pick<ForkApp, "bundleId">, apps: Iterable<T>): T[] {
-  return [...apps].filter((a) => a.bundleId !== app.bundleId && forkedHere(a) === app.bundleId);
+export function forksOf<T extends Pick<ForkApp, "bundleId" | "source" | "signedHere" | "heritage">>(app: Pick<ForkApp, "bundleId" | "movedFrom">, apps: Iterable<T>): T[] {
+  const dids = [app.bundleId, ...[app.movedFrom ?? []].flat()];
+  return [...apps].filter((a) => a.bundleId !== app.bundleId && dids.includes(forkedHere(a) ?? ""));
 }
 
 /** What a fork call does, or why it is refused: the file's LiveWorker, and the fork it goes into (absent: a duplicate). */

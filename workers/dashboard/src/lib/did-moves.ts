@@ -90,17 +90,24 @@ export async function moveStatus(did: string): Promise<DidMove | undefined> {
 
 /**
  * The app `did` names now: the app here that runs as it or ran as it before (movedFrom), else the newest DID of its
- * committed moves, with the app here that runs as that. So a link to, or a build of, an app's old DID opens the app as
- * it moved, never a second copy on the old DID. The public list is read only when no app here has `did`.
+ * committed moves, with the app here that runs as that, or still as a DID that moved there (one not followed yet, or held
+ * back: holdsBack), whose DID is then the answer. So a link to, or a build of, any DID an app has had opens the copy
+ * here, never a second one, which would also keep that copy from ever following its move. The public list is read only
+ * when no app here has `did`.
  */
 export async function movedApp(did: string): Promise<{ did: string; app?: AppSummary }> {
   const apps = await listApps().catch(() => [] as AppSummary[]);
   const here = apps.find((a) => a.bundleId === did) ?? apps.find((a) => movedFromOf(a).includes(did));
   if (here) return { did: here.bundleId, app: here };
   const moves = await committedMoves().catch(() => undefined);
-  let at = did;
-  for (let i = 0; i < 16 && moves?.has(at); i++) at = moves.get(at)!.to;
-  return { did: at, app: at === did ? undefined : apps.find((a) => a.bundleId === at) };
+  const newest = (of: string) => {
+    let at = of;
+    for (let i = 0; i < 16 && moves?.has(at); i++) at = moves.get(at)!.to;
+    return at;
+  };
+  const at = newest(did);
+  const app = apps.find((a) => a.bundleId === at) ?? apps.find((a) => newest(a.bundleId) === at);
+  return app ? { did: app.bundleId, app } : { did: at };
 }
 
 /**
@@ -139,10 +146,16 @@ export async function afterMove<T extends { id: string }>(app: T, read: (id: str
 /** How often a tab reads the committed moves. */
 export const MOVES_EVERY_MS = 6 * 60 * 60 * 1000;
 
-/** Follows every committed move of an app installed here (the comment at the top). Never throws. */
-export async function followMoves(): Promise<void> {
+/**
+ * Follows every committed move of an app installed here (the comment at the top). Never throws. True when one waits only
+ * for its app to be closed: the caller asks again soon. An app whose only frames here are Home's widgets isn't waited
+ * for, since Home always shows them: they go while it moves, and come back as it then is.
+ */
+export async function followMoves(): Promise<boolean> {
   const moves = await committedMoves().catch(() => undefined);
-  if (!moves) return;
+  if (!moves) return false;
+  const { onlyShown, pauseShown } = await import("./sandbox");
+  let waits = false;
   const running = runningApps();
   const apps = await listApps().catch(() => [] as AppSummary[]);
   const elsewhere = apps.some((a) => a.moving ?? moves.has(a.bundleId)) ? await appsElsewhere() : undefined;
@@ -151,16 +164,29 @@ export async function followMoves(): Promise<void> {
     // To a did:key: an app made here, moving to its new key (device-moves.ts).
     if (move && !canMoveTo(move.to)) continue;
     const app = move && (await getApp(summary.id));
-    if (!move || !app || holdsBack(app, running, elsewhere)) continue;
+    if (!move || !app || holdsBack(app, onlyShown(app.id) ? [] : running, elsewhere)) {
+      if (move && app && running.includes(app.id) && !holdsBack(app, [], elsewhere)) waits = true;
+      continue;
+    }
     // The new DID installed here already, as an app of its own: its copy has run, and isn't this one's to overwrite.
     if (summary.bundleId !== move.to && apps.some((a) => a.bundleId === move.to)) continue;
     // One tab at a time per app; another tab's follow finishes it. Opens of the app in any tab wait on the lock.
     await navigator.locks
       .request(moveLock(app.id), { ifAvailable: true }, async (lock) => {
-        if (lock) await follow(app.id, move);
+        if (!lock) return;
+        // Opened since the look above: later.
+        if (runningApps().includes(app.id) && !onlyShown(app.id)) return void (waits = true);
+        const resume = pauseShown(app.id);
+        try {
+          await follow(app.id, move);
+        } finally {
+          // Their opens wait on this lock (afterMove), so they start once it is let go.
+          resume();
+        }
       })
       .catch(() => {});
   }
+  return waits;
 }
 
 /** Follows the app `id` from `from` to `to` (steps 1-4 at the top). Records a failure on the app and returns. */

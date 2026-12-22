@@ -19,6 +19,7 @@ import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.
 import { createAnyFile, isCloudDraft } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
+import { firstPartyDids } from "../../app-moves";
 
 /** The Files app's DIDs (old and moved): the app Home's dock keeps. */
 export const FILES_APP_DIDS = new Set([
@@ -40,9 +41,12 @@ export function isFilesApp(did: string | undefined): boolean {
   return did !== undefined && FILES_APP_DIDS.has(did);
 }
 
+/** Whether the app with this DID is Browse, on either of its DIDs (app-moves.ts). */
+export const isBrowseApp = (did: string | undefined): boolean => did !== undefined && firstPartyDids(BROWSE_APP_DID).includes(did);
+
 /** Whether the app with this DID may list every file (alto.files.all) and open one in its app: Files and Browse. */
 export function mayListFiles(did: string | undefined): boolean {
-  return isFilesApp(did) || did === BROWSE_APP_DID;
+  return isFilesApp(did) || isBrowseApp(did);
 }
 
 /**

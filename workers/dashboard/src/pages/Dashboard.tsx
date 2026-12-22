@@ -24,12 +24,13 @@ import { IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
 import { closeTab, getTabInfo, getTabs, openTab, setStartPath, useTabInfoVersion, useTabs } from "../lib/tabs";
-import { PIN, STARTER, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
+import { PIN, STARTER, starterKey, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, STARTERS } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
-import { BROWSE_APP_DID, isFilesApp } from "../lib/files-app";
+import { BROWSE_APP_DID, isBrowseApp, isFilesApp } from "../lib/files-app";
+import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, useAccount, type CloudTrashed } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
@@ -471,10 +472,11 @@ export function Dashboard() {
   };
   // Signed out (or where there is no sign-in), Home starts with the apps everyone gets: each until the person has it.
   // One they removed is off Home (`off`, below).
-  const first = apps && (account === "signed-out" || account === "unavailable") ? starters().filter((e) => !shown.some((a) => a.bundleId === e.id)) : [];
+  const first = apps && (account === "signed-out" || account === "unavailable") ? starters().filter((e) => !copyOf(shown, e.id)) : [];
   for (const e of first) {
-    notHere.set(STARTER + e.id, e);
-    icons.set(STARTER + e.id, { key: STARTER + e.id, name: e.name, icon: e.icon, appKey: e.id, description: e.description, open: () => openFromStore(e) });
+    const key = starterKey(e.id);
+    notHere.set(key, e);
+    icons.set(key, { key, name: e.name, icon: e.icon, appKey: e.id, description: e.description, open: () => openFromStore(e) });
   }
   // Files and folders on Home (Browse's Add to Home; lib/apps.ts HomePin), each an icon as an app's: a file's is its
   // app's under the file's name, a folder's is a folder. Shown as a widget (its menu's View as), one says more: where a
@@ -498,7 +500,7 @@ export function Dashboard() {
     return f ? openHomeFile(f) : (await welcomeFile(pin)).id;
   }
   /** One of the store's apps everyone gets (lib/public-apps.ts): its copy here, or added as its first open adds it. */
-  const appFor = async (entry: { id: string }) => homeApps.find((a) => a.bundleId === entry.id) ?? (await storeApp(catalogEntry(entry)!));
+  const appFor = async (entry: { id: string }) => copyOf(homeApps, entry.id) ?? (await storeApp(catalogEntry(entry)!));
   /** The file a pin stands for, among the person's files as Home has them, or as their hosts list them now. None: it is gone, or it is Welcome before its first open. */
   const pinnedFile = async (pin: HomePin) => files.find(isPinned(pin)) ?? (await loadAllFiles()).find(isPinned(pin));
   /** Welcome's file, made when it isn't yet: only Welcome is on Home before its file is. Any other pin whose file is gone says so. */
@@ -542,7 +544,7 @@ export function Dashboard() {
     }
     const f = files.find(isPinned(pin));
     // Its app: the file's, or before the file is made (Welcome) the one here or the store's entry, for its icon and name.
-    const app = f?.app ?? homeApps.find((a) => a.bundleId === pin.app) ?? starters().find((e) => e.id === pin.app);
+    const app = f?.app ?? (pin.app ? (copyOf(homeApps, pin.app) ?? starters().find((e) => firstPartyDids(e.id).includes(pin.app!))) : undefined);
     const what = app ? `${app.name} file` : "File";
     icons.set(pin.key, {
       key: pin.key,
@@ -574,10 +576,10 @@ export function Dashboard() {
   // store's own until the first click adds it.
   const docked = DOCKED.map((key) => {
     const did = DOCKED_APPS[key];
-    const here = did && shown.find((a) => a.bundleId === did);
+    const here = did && copyOf(shown, did);
     if (here) return here.id;
     // The store's entry, for its members; Browse's is everyone's (lib/public-apps.ts), signed in or not.
-    const entry = (did && store ? catalog?.find((c) => c.id === did) : undefined) ?? (did === BROWSE_ENTRY.id ? catalogEntry(BROWSE_ENTRY) : undefined);
+    const entry = (did && store ? catalog?.find((c) => firstPartyDids(did).includes(c.id)) : undefined) ?? (isBrowseApp(did) ? catalogEntry(BROWSE_ENTRY) : undefined);
     if (entry) {
       notHere.set(key, entry);
       icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, open: () => openFromStore(entry) });

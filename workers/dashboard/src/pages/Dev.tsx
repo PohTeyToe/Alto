@@ -22,6 +22,7 @@ import { appBytes } from "../lib/hosted";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { openQuickOpen } from "../lib/sandbox";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
+import { copyOf } from "../../app-moves";
 import type { DevApp } from "../lib/dev-store";
 import { isStarter } from "../lib/starter";
 import { PageSkeleton, SkeletonReveal } from "../components/SkeletonReveal";
@@ -238,7 +239,7 @@ export function Dev() {
    * it would. `then` gets the copy.
    */
   function onCopy(c: CatalogApp, doing: string, then: (app: AppSummary) => Promise<unknown> | void) {
-    const copy = homeApps.find((a) => a.bundleId === c.id);
+    const copy = copyOf(homeApps, c.id);
     if (!copy) setStatus(`Adding ${c.name}…`);
     void (copy ? Promise.resolve(copy) : storeApp(c))
       .then(async (app) => {
@@ -499,7 +500,7 @@ export function Dev() {
         )}
         {menu?.kind === "store" && (
           <Menu label={menu.app.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
-            {!homeApps.some((a) => a.bundleId === menu.app.id) && (
+            {!copyOf(homeApps, menu.app.id) && (
               <MenuItem icon="grid-view" onClick={() => onCopy(menu.app, "add", () => setStatus(`Added ${menu.app.name} to your apps`))}>Add to Apps</MenuItem>
             )}
             <MenuItem icon="add-01" onClick={() => storeNew(menu.app)}>New</MenuItem>

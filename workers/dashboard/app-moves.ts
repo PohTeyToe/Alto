@@ -28,6 +28,22 @@ export const newDid = (app: string) => `did:web:${NEW_HOST}:apps:${app}`;
 /** The new DID's update feed. */
 export const newFeedPath = (app: string) => `/apps/${app}/feed.json`;
 
+/** Every DID a first-party app has had, its newest first; any other app's DID alone. */
+export function firstPartyDids(did: string): string[] {
+  const app = newApp(did) ?? oldApp(did);
+  return app ? [newDid(app), oldDid(app)] : [did];
+}
+
+/**
+ * The copy of the app `did` among `apps`: the one that runs as it, else the one on its other first-party DID. Alto's own
+ * lists change to the new DIDs at once, and a copy follows its move later (src/lib/did-moves.ts), or not while a host
+ * holds it back: it is the same app all along, never one to add again.
+ */
+export function copyOf<T extends { bundleId?: string }>(apps: Iterable<T>, did: string): T | undefined {
+  const here = [...apps];
+  return here.find((a) => a.bundleId === did) ?? here.find((a) => a.bundleId !== undefined && firstPartyDids(did).includes(a.bundleId));
+}
+
 /** The proof each app's old key signed (scripts/app-moves.mjs prove), by app folder: with ALTO_APPS_MOVED set, landing one starts that app's move. */
 export const MOVE_PROOFS: Readonly<Record<string, string>> = proofs;
 

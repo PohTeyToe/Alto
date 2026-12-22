@@ -60,6 +60,9 @@ export function runningApps(): string[] {
   return [...running.keys()];
 }
 
+/** How many live frames an app has in this tab. */
+export const framesOf = (appId: string): number => running.get(appId) ?? 0;
+
 const LEVELS = new Set(["log", "info", "warn", "error", "debug"]);
 
 /** Validates an `alto:log` message from the sandbox. */

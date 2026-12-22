@@ -881,7 +881,8 @@ export function startUpdateChecks(): () => void {
     // Apps that moved to another DID (src/lib/did-moves.ts): followed before their feeds are read.
     if (Date.now() - movesAt >= (await import("./did-moves")).MOVES_EVERY_MS) {
       movesAt = Date.now();
-      await (await import("./did-moves")).followMoves();
+      // One waiting for its app to be closed is asked about at the next scan.
+      if (await (await import("./did-moves")).followMoves()) movesAt = 0;
     }
     // Apps made here on an old key (src/lib/device-moves.ts): each scan, as one that's open waits until it's closed.
     await (await import("./device-moves")).moveDeviceApps();
