@@ -75,7 +75,14 @@ async function writeOwner(owner: Owner | undefined) {
 
 /** Only production builds register the service worker that shows a push (src/lib/pwa.ts). */
 const supported = () => import.meta.env.PROD && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const subscription = async () => (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()) ?? null;
+/**
+ * This device's subscription. The browser is asked only where there can be one: notifications are allowed, or one was
+ * turned on here (its owner). Most people have neither, and a start asks nothing for them.
+ */
+async function subscription(): Promise<PushSubscription | null> {
+  if (Notification.permission !== "granted" && !(await readOwner())) return null;
+  return (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()) ?? null;
+}
 
 const listeners = new Set<() => void>();
 function onDevicePushChanged(fn: () => void): () => void {
