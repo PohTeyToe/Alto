@@ -478,7 +478,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       const same = current && a && current.hash === a.hash && current.runsOn === a.runsOn;
       // Another build of the app this frame runs waits for a quiet moment. A push from this machine doesn't: its maker
       // waits to see it. Nor does an app that moved to another origin, whose old one is going.
-      if (current && a && !same && current.runsOn === a.runsOn && current.bundleId === a.bundleId && !isDevBuild(a)) return setNext(a);
+      if (current && a && !same && current.runsOn === a.runsOn && current.bundleId === a.bundleId && !isDevBuild(a))
+        // The same build read again keeps its wait, and its notice closed.
+        return setNext((was) => (was?.hash === a.hash ? was : a));
       setNext(undefined);
       if (same) return;
       current = a;

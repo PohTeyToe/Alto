@@ -19,7 +19,7 @@ export function watchUse(): () => { idle: number; waiting?: string } {
   const CALL_MAX_MS = 10 * 60_000;
   /** What the person did this soon before the host went out of reach may not have got there either. */
   const BEFORE_LOST_MS = 10_000;
-  /** Shorter text than this is never taken for carried: a call may hold the same letters by chance. */
+  /** Shorter text than this counts as carried only as a whole JSON value: a body may be the same few letters by chance. */
   const CARRIED_MIN = 4;
   /** No longer call body than this is searched for the text. */
   const CARRIED_MAX = 4 * 1024 * 1024;
@@ -47,8 +47,9 @@ export function watchUse(): () => { idle: number; waiting?: string } {
   on(["compositionstart"], () => (composing = true));
   on(["compositionend"], () => (act(), (composing = false)));
 
-  // Text the person typed, by field: what it held before, and what a call carried of it.
-  const fields = new Map<HTMLElement, { was: string; carried?: string }>();
+  // Text the person typed, by field: what it held before, what it held as they last typed (never what the page put there
+  // since, a collaborator's edit say), and what a call carried of that.
+  const fields = new Map<HTMLElement, { was: string; typed: string; carried?: string }>();
   const fieldOf = (e: Event): HTMLElement | undefined => {
     const el = e.composedPath()[0];
     if (el instanceof HTMLTextAreaElement) return el;
@@ -59,18 +60,29 @@ export function watchUse(): () => { idle: number; waiting?: string } {
     return host;
   };
   const textOf = (el: HTMLElement) => (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? el.value : (el.textContent ?? ""));
+  const typed = (el: HTMLElement) => {
+    const kept = fields.get(el);
+    if (kept) kept.typed = textOf(el);
+  };
   on(["beforeinput"], (e) => {
     const el = fieldOf(e);
-    if (el && !fields.has(el)) fields.set(el, { was: textOf(el) });
+    if (!el) return;
+    if (!fields.has(el)) fields.set(el, { was: textOf(el), typed: textOf(el) });
+    // An editor that takes the key and writes the text itself: no input event says so.
+    setTimeout(() => e.defaultPrevented && typed(el));
+  });
+  on(["input"], (e) => {
+    const el = fieldOf(e);
+    if (el) typed(el);
   });
   /** The fields whose text would be lost now; those that are gone, or as they were, are forgotten. */
   const drafts = () => {
-    const out: { el: HTMLElement; text: string }[] = [];
+    const out: { kept: { typed: string; carried?: string }; now: string }[] = [];
     for (const [el, kept] of fields) {
-      const text = textOf(el);
+      const now = textOf(el);
       const editable = el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || el.isContentEditable;
       if (!el.isConnected || !editable) fields.delete(el);
-      else if (text.trim() && text !== kept.was && text !== kept.carried) out.push({ el, text });
+      else if (now.trim() && now !== kept.was && kept.typed !== kept.was && kept.typed !== kept.carried) out.push({ kept, now });
     }
     return out;
   };
@@ -82,17 +94,21 @@ export function watchUse(): () => { idle: number; waiting?: string } {
     else if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) sent = body.byteLength <= CARRIED_MAX ? new TextDecoder().decode(body as BufferSource) : undefined;
     if (!sent || sent.length > CARRIED_MAX) return undefined;
     const whole = sent;
-    const found = drafts().filter(({ text }) => {
-      if (text.length < CARRIED_MIN || text.length > whole.length) return false;
+    const holds = (text: string) => {
+      if (text.length > whole.length) return false;
+      if (whole === text) return text.length >= CARRIED_MIN;
       const json = JSON.stringify(text);
-      return whole === text || whole.includes(json) || whole.includes(JSON.stringify(json).slice(1, -1));
-    });
+      return [json, JSON.stringify(json).slice(1, -1)].some((value) => {
+        // A value, not a key of the same letters.
+        for (let at = whole.indexOf(value); at >= 0; at = whole.indexOf(value, at + 1)) if (!/^\s*:/.test(whole.slice(at + value.length, at + value.length + 8))) return true;
+        return false;
+      });
+    };
+    // As typed, or as the page has it now: an app may tidy the text before it sends it.
+    const found = drafts().flatMap(({ kept, now }) => (holds(kept.typed) || holds(now) ? [{ kept, typed: kept.typed }] : []));
     if (!found.length) return undefined;
     return () => {
-      for (const { el, text } of found) {
-        const kept = fields.get(el);
-        if (kept) kept.carried = text;
-      }
+      for (const { kept, typed } of found) kept.carried = typed;
     };
   };
 
@@ -175,7 +191,7 @@ export function watchUse(): () => { idle: number; waiting?: string } {
       const request = store.apply(this, args);
       if (fields.size) {
         const [value] = args as [unknown];
-        const kept = (value && typeof value === "object" ? Object.values(value) : [value]).flatMap((v) => (typeof v === "string" ? [carries(v)] : []));
+        const kept = (value && typeof value === "object" ? Object.values(value) : [value]).flatMap((v) => (typeof v === "string" ? [carries(JSON.stringify(v))] : []));
         if (kept.some(Boolean)) this.transaction.addEventListener("complete", () => kept.forEach((done) => done?.()));
       }
       return request;
