@@ -124,6 +124,17 @@ async function openPages(): Promise<number> {
   });
 }
 
+/**
+ * Whether no app ever ran here though the sandbox has a store: one that couldn't open (its document was gone or its
+ * publisher down) leaves an empty one. Only with nothing of an app's here either, so nothing is ever left behind unsaid.
+ */
+async function neverHeld(db: IDBDatabase): Promise<boolean> {
+  const { bound, range, remote, urlBundle } = await readOriginMeta(db);
+  if (bound || range || remote || urlBundle) return false;
+  const { databases, local, files } = await packOrigin();
+  return !databases.length && !local.length && !files.length;
+}
+
 async function answer(asker: string, raw: unknown): Promise<void> {
   const reply = (message: unknown) => window.parent.postMessage(message, asker);
   const ask = (raw ?? {}) as CarryAsk;
@@ -132,7 +143,7 @@ async function answer(asker: string, raw: unknown): Promise<void> {
   try {
     db = await sandboxStore();
     // No app ever ran here: nothing to carry.
-    if (!db) return reply({ type: ask.type === "alto:carry-done" ? "alto:carry-noted" : "alto:carry-out" });
+    if (!db || (await neverHeld(db))) return reply({ type: ask.type === "alto:carry-done" ? "alto:carry-noted" : "alto:carry-out" });
     const why = await refusal(db, asker, ask);
     if (why) return reply({ type: "alto:carry-refused", why });
     // A page of the app open now could write what the carry leaves behind: asked before the data goes, and again once
