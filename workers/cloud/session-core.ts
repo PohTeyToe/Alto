@@ -4,7 +4,8 @@
 //   - its agents' OAuth grants (agents.ts AgentGrants), as a file keeps them: the token endpoint and revocation reach
 //     them by the session's id (in Cloud, oauth-routes.ts runnerOf);
 //   - the files and connections open in it, each with its alias, role and the tools and events its MCP server listed;
-//   - its lane (SQLite): one sequence of events, 1000 kept, so one cursor orders every open file's events.
+//   - its lane (SQLite): one sequence of events, so one cursor orders every open file's events. The files' events and
+//     the calls are kept to 1000 rows and 16 MB, the session's own (the person's messages) to 200 of theirs beside them.
 // and serves its MCP server (serve), for a caller whose token the place checked: its tools are files.list, files.open
 // and files.close (an agent opens the person's files, never a connection; a place without files offers files.list
 // alone, and its sessions never have "Agents can open files" on) and each open file's <alias>.<tool>, with
@@ -90,8 +91,18 @@ export interface SessionPlace {
   };
 }
 
-/** Events the lane keeps, as statewire keeps per event. */
+/** The files' events and the relayed calls the lane keeps, as statewire keeps per event, and their size in all. */
 const KEPT = 1000;
+const KEPT_CHARS = 16 * 1024 * 1024;
+/** The session's own events it keeps (the person's messages, files opened and closed): no file's events push them out. */
+const KEPT_OWN = 200;
+/** The lane's rows an open file's app can make many of. */
+const FROM_FILES = `name IN ('file.event', 'session.called')`;
+/** The largest event of a file that is relayed: a bigger one is left out (an event says what changed, a tool gives it). */
+const MAX_EVENT = 256 * 1024;
+/** Tools and events of one file or connection that are relayed, as it lists them. */
+const MAX_TOOLS = 300;
+const MAX_EVENTS = 50;
 const HEARTBEAT_MS = { min: 5_000, default: 30_000, max: 60_000 };
 /** An agent counts as connected with an open stream, or a call in this long. */
 const CONNECTED_MS = 60_000;
@@ -436,7 +447,7 @@ export class SessionCore {
       tools = await this.#listTools(draft);
       events = (((await this.#rpc(draft, "events/list", {}).catch(() => ({ events: [] }))) as { events?: UpEvent[] }).events ?? []).filter(
         (e) => typeof e?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(e.name),
-      );
+      ).slice(0, MAX_EVENTS);
     } catch (e) {
       // A connection's MCP session made while listing goes with the open that failed.
       if (!this.#file(draft.alias)) this.#kv.delete(`mcpsid:${draft.alias}`);
@@ -496,7 +507,7 @@ export class SessionCore {
   async #listTools(f: OpenFile): Promise<UpTool[]> {
     const listed = await this.#rpc(f, "tools/list", {});
     // A file's own wait_for_events isn't relayed: the session pushes every open file's events itself (file.event).
-    return ((listed as { tools?: UpTool[] }).tools ?? []).filter((t) => typeof t?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(t.name) && t.name !== "wait_for_events");
+    return ((listed as { tools?: UpTool[] }).tools ?? []).filter((t) => typeof t?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(t.name) && t.name !== "wait_for_events").slice(0, MAX_TOOLS);
   }
 
   /**
@@ -773,8 +784,46 @@ export class SessionCore {
 
   // --- The lane
 
+  /** What the lane holds: the rows from files (FROM_FILES) and their size, and the session's own. Counted once a wake, then kept up. */
+  #kept: { files: number; chars: number; own: number } | undefined;
+  #count() {
+    const r = this.#sql.exec(`SELECT COUNT(*) AS n, COALESCE(SUM(${FROM_FILES}), 0) AS files, COALESCE(SUM(CASE WHEN ${FROM_FILES} THEN length(data) + COALESCE(length(meta), 0) END), 0) AS chars FROM lane`).one() as { n: number; files: number; chars: number };
+    return { files: Number(r.files), chars: Number(r.chars), own: Number(r.n) - Number(r.files) };
+  }
+  /** The newest seq the lane dropped (0: none). A lane from before this was kept dropped everything before its first row. */
+  #lost(): number {
+    return this.#kv.get<number>("lane-lost") ?? Math.max(0, (((this.#sql.exec(`SELECT MIN(seq) AS s FROM lane`).one() as { s: number | null }).s ?? 1) as number) - 1);
+  }
+  /** Drops the oldest rows past what is kept, and notes the newest that went, so a cursor before it is told it missed some (#start). */
+  #prune() {
+    const kept = this.#kept!;
+    const drop = (where: string, n: number) => {
+      // Before anything goes: a lane from before "lane-lost" reads it off its first row.
+      const lost = this.#lost();
+      const gone = this.#sql.exec(`DELETE FROM lane WHERE seq IN (SELECT seq FROM lane WHERE ${where} ORDER BY seq LIMIT ${n}) RETURNING seq, length(data) + COALESCE(length(meta), 0) AS chars`).toArray() as { seq: number; chars: number }[];
+      this.#kv.put("lane-lost", Math.max(lost, ...gone.map((r) => r.seq)));
+      return gone;
+    };
+    if (kept.own > KEPT_OWN) kept.own -= drop(`NOT ${FROM_FILES}`, kept.own - KEPT_OWN).length;
+    while (kept.files > 1 && (kept.files > KEPT || kept.chars > KEPT_CHARS)) {
+      const gone = drop(FROM_FILES, Math.max(1, kept.files - KEPT));
+      if (!gone.length) return;
+      kept.files -= gone.length;
+      for (const r of gone) kept.chars -= r.chars;
+    }
+  }
+
+  /** An occurrence of an open file's event: into the lane, unless it is over MAX_EVENT. */
+  #fileEvent(f: OpenFile, event: string, data: unknown, meta: Record<string, unknown>) {
+    const row = { file: f.alias, event, data: data ?? {} };
+    if (JSON.stringify(row).length + JSON.stringify(meta).length > MAX_EVENT) return this.#place.log("session-event-too-big", {});
+    this.#publish("file.event", row, { alias: f.alias, event, meta: { ...meta, "alto/source": { file: f.alias, event, aud: f.aud } } });
+  }
+
   #publish(name: string, data: unknown, extra: { alias?: string; event?: string; meta?: unknown } = {}) {
     const at = new Date().toISOString();
+    const fromFile = name === "file.event" || name === "session.called";
+    const kept = (this.#kept ??= this.#count());
     const row = this.#sql
       .exec(
         `INSERT INTO lane (name, alias, event, data, meta, at) VALUES (?, ?, ?, ?, ?, ?) RETURNING seq`,
@@ -786,15 +835,14 @@ export class SessionCore {
         at,
       )
       .one() as { seq: number };
-    this.#sql.exec(`DELETE FROM lane WHERE seq <= ?`, row.seq - KEPT);
     const full: LaneRow = { seq: row.seq, name, alias: extra.alias ?? null, event: extra.event ?? null, data: JSON.stringify(data), meta: extra.meta === undefined ? null : JSON.stringify(extra.meta), at };
+    if (fromFile) (kept.files++, (kept.chars += full.data.length + (full.meta?.length ?? 0)));
+    else kept.own++;
+    this.#prune();
     for (const l of [...this.#listeners]) if (l.matches(full)) l.deliver(full);
   }
   #head(): number {
     return ((this.#sql.exec(`SELECT MAX(seq) AS s FROM lane`).one() as { s: number | null }).s ?? 0) as number;
-  }
-  #floor(): number {
-    return ((this.#sql.exec(`SELECT MIN(seq) AS s FROM lane`).one() as { s: number | null }).s ?? 0) as number;
   }
   #after(seq: number): LaneRow[] {
     return this.#sql.exec(`SELECT seq, name, alias, event, data, meta, at FROM lane WHERE seq > ? ORDER BY seq`, seq).toArray() as unknown as LaneRow[];
@@ -805,7 +853,7 @@ export class SessionCore {
     if (cursor === undefined || cursor === null) return { from: head, truncated: false };
     const seq = seqOf(cursor, this.#meta()!.id);
     if (seq === null || seq > head) return { from: head, truncated: true };
-    return { from: seq, truncated: seq < this.#floor() - 1 };
+    return { from: seq, truncated: seq < this.#lost() };
   }
   /** The event names a subscription may name now. */
   #eventNames(): Map<string, { description: string; payloadSchema?: unknown }> {
@@ -832,12 +880,8 @@ export class SessionCore {
   async #rpc(f: OpenFile, method: string, params: unknown, by?: { grant: string; client: string; name: string }): Promise<unknown> {
     if (f.kind === "connection") return this.#connRpc(f, method, params);
     const res = await this.#upstream(f, { jsonrpc: "2.0", id: 1, method, params }, AbortSignal.timeout(60_000), by);
-    const length = Number(res.headers.get("content-length") ?? 0);
-    if (length > MAX_ANSWER) {
-      await res.body?.cancel();
-      throw new UpstreamError("The file's answer is too large.");
-    }
-    const text = await res.text();
+    const text = await textUpTo(res, MAX_ANSWER);
+    if (text === undefined) throw new UpstreamError("The file's answer is too large.");
     const answer = rpcAnswerOf(text, res.headers.get("content-type"), 1);
     if (!answer) {
       let refusal: { error?: string; message?: string } = {};
@@ -920,7 +964,7 @@ export class SessionCore {
           for (const e of r.events ?? []) {
             const own = e._meta && typeof e._meta === "object" ? { ...e._meta } : {};
             delete own[SUBSCRIPTION_ID];
-            this.#publish("file.event", { file: f.alias, event, data: e.data ?? {} }, { alias: f.alias, event, meta: { ...own, "alto/source": { file: f.alias, event, aud: f.aud } } });
+            this.#fileEvent(f, event, e.data, own);
           }
         if (typeof r.cursor !== "string" || r.cursor === cursor) break;
         this.#kv.put(`cursor:${key}`, r.cursor);
@@ -992,6 +1036,8 @@ export class SessionCore {
         const { value, done } = await reader.read();
         if (done || !stillOpen()) break;
         buf += value;
+        // A line that never ends is no event: the stream closes, and opens again on the next keep.
+        if (buf.length > MAX_ANSWER) break;
         let nl: number;
         while ((nl = buf.indexOf("\n")) !== -1) {
           const line = buf.slice(0, nl).replace(/\r$/, "");
@@ -1011,8 +1057,7 @@ export class SessionCore {
           } else if (msg.method === "notifications/events/event" && stillOpen()) {
             const own = (p._meta && typeof p._meta === "object" ? { ...(p._meta as Record<string, unknown>) } : {}) as Record<string, unknown>;
             delete own[SUBSCRIPTION_ID];
-            const meta = { ...own, "alto/source": { file: f.alias, event, aud: f.aud } };
-            this.#publish("file.event", { file: f.alias, event, data: p.data ?? {} }, { alias: f.alias, event, meta });
+            this.#fileEvent(f, event, p.data, own);
             if (typeof p.cursor === "string") this.#kv.put(`cursor:${key}`, p.cursor);
           }
         }
@@ -1412,6 +1457,23 @@ const rowOf = (r: Record<string, unknown>): CallRow => ({
   ms: r.ms as number,
   detail: r.detail as string,
 });
+
+/** An answer's text, at most `max` bytes of it as they arrive (its length may not be declared); undefined past that. */
+async function textUpTo(res: Response, max: number): Promise<string | undefined> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let text = "";
+  for (let n = 0; ; ) {
+    const { value, done } = await reader.read();
+    if (done) return text + dec.decode();
+    if ((n += value.length) > max) {
+      await reader.cancel().catch(() => {});
+      return undefined;
+    }
+    text += dec.decode(value, { stream: true });
+  }
+}
 
 /** Why a file's or connection's tools couldn't be listed. */
 function noTools(f: OpenFile, e: unknown): string {
