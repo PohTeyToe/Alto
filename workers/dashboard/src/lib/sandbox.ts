@@ -103,6 +103,7 @@ export async function openShare(appId: string, liveWorker: string, title?: strin
 }
 
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
+const NEEDS_OPEN_GESTURE = "A web page opens only from the person's click or key press in the app, within a few seconds of it.";
 const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's click or key press in the app.";
 /** How long after the person's click in the app its sign-in may still take the tab (sandbox's tappedAt). */
 const TAP_MS = 2 * 60_000;
@@ -865,13 +866,16 @@ export function launch(
   /**
    * Runs `act`, which puts something of the shell's before the person (a dialog, a sheet, a tab, its words) for this
    * app: once they see the frame, and within the app's limit (shell-actions.ts). Every message that does so goes through
-   * here, or needs a press in the frame (clickedIn) and counts itself.
+   * here, or, where it needs the person's press in the frame, through refusal below: nothing else asks mayAct.
    */
   const showing = async <T>(act: () => T | Promise<T>): Promise<T> => {
     await seen;
     if (!mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
     return act();
   };
+  /** Why what the app asks for isn't opened now: no press of the person's in its frame (`needs` says so), or over its limit. Synchronous, so the press still counts for the browser. */
+  const refusal = (pressed: boolean, needs: string): { error: string; message: string } | undefined =>
+    !pressed ? { error: "needs-user-gesture", message: needs } : !mayAct(app.id) ? { error: "rate-limited", message: RATE_LIMITED } : undefined;
   // requestPermission, but a question waits till the person sees the frame (seen); an answer they gave doesn't.
   const ask = async (a: InstalledApp, cap: Capability) => {
     if (!(await grantsOf(a.bundleId))[cap] && !(await seen.then(() => true, () => false))) return false;
@@ -1490,9 +1494,10 @@ export function launch(
           } else if (op === "add") {
             if (!declared!.custom) throw new ConnectionError("not-declared", "This app doesn't declare alto.connections.custom in its manifest.");
             // A dialog, and before it the cloud's probe of the address the app chose: counted as a shell action.
-            await seen;
+            await showing(() => {}).catch((e: unknown) => {
+              throw e instanceof CloudError ? new ConnectionError("rate-limited", e.message) : e;
+            });
             if (!mayAdd(app.id)) throw new ConnectionError("rate-limited", ADD_PAUSED);
-            if (!mayAct(app.id)) throw new ConnectionError("rate-limited", RATE_LIMITED);
             if (typeof msg.url !== "string") throw new ConnectionError("bad-request", "add({ url }): the server's https address.");
             // For a file's LiveWorker to use it: the file this frame runs, or the one of this app's files the page names.
             const liveWorker = typeof msg.liveWorker === "string" ? msg.liveWorker : liveFile?.actor;
@@ -1658,13 +1663,10 @@ export function launch(
           post({ type: "alto:sign-in-redirect:reply", id, error: "not-declared", message: notDeclared("sign-in") });
           break;
         }
-        if (!clickedIn(iframe) && Date.now() - tappedAt > TAP_MS) {
-          post({ type: "alto:sign-in-redirect:reply", id, error: "needs-user-gesture", message: NEEDS_REDIRECT_GESTURE });
-          break;
-        }
+        const refused = refusal(clickedIn(iframe) || Date.now() - tappedAt <= TAP_MS, NEEDS_REDIRECT_GESTURE);
         tappedAt = 0;
-        if (!mayAct(app.id)) {
-          post({ type: "alto:sign-in-redirect:reply", id, error: "rate-limited", message: RATE_LIMITED });
+        if (refused) {
+          post({ type: "alto:sign-in-redirect:reply", id, ...refused });
           break;
         }
         // The file's host's start of a sign-in for this app, which goes on to the provider without the shell seeing where.
@@ -1702,13 +1704,10 @@ export function launch(
       case "alto:open-settings": {
         const msg = event.data as { id?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";
-        if (!clickedIn(iframe)) {
-          pushLog(app.id, { level: "warn", text: `alto.openSettings() was refused: ${NEEDS_GESTURE}`, time: Date.now() });
-          post({ type: "alto:open-settings:reply", id, error: "needs-user-gesture", message: NEEDS_GESTURE });
-          break;
-        }
-        if (!mayAct(app.id)) {
-          post({ type: "alto:open-settings:reply", id, error: "rate-limited", message: RATE_LIMITED });
+        const refused = refusal(clickedIn(iframe), NEEDS_GESTURE);
+        if (refused) {
+          pushLog(app.id, { level: "warn", text: `alto.openSettings() was refused: ${refused.message}`, time: Date.now() });
+          post({ type: "alto:open-settings:reply", id, ...refused });
           break;
         }
         openSettings();
@@ -1739,8 +1738,7 @@ export function launch(
     },
     onDocumentLoad: () => embeds?.reset(),
     onAppLoad,
-    mayAct: () => mayAct(app.id),
-    rateLimited: RATE_LIMITED,
+    refuseOpen: () => refusal(clickedIn(iframe), NEEDS_OPEN_GESTURE),
     onMessage: (type, data, event, post) => void onMessage(type, data, event, post),
   };
   const frame = early?.frame ?? createSandboxFrame(iframe, handlers);

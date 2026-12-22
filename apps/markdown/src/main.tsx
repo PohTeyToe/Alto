@@ -43,8 +43,6 @@ let rev = 0;
 let saved = "";
 /** Someone else changed the lines the typing here changed too: nothing saves over theirs until Save (⌘S). */
 let held = false;
-/** The last save didn't go through, and the page says so until one does. */
-let unsaved = false;
 /** The text box, while editing. */
 let editor: HTMLTextAreaElement | null = null;
 let picker: HTMLInputElement | null = null;
@@ -153,12 +151,12 @@ function setEditing(on: boolean) {
 
 const HELD = "Someone else edited this part too. ⌘S keeps your version.";
 
-/** Saves what is waiting to be saved; `now`: saves the text whether or not a save waits. */
-async function flush(now = false) {
-  if (!saveTimer && !now) return;
+/** Saves what is waiting to be saved; `now`: saves the text whether or not a save waits. True once the text is saved. */
+async function flush(now = false): Promise<boolean> {
+  if (!saveTimer && !now) return true;
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  if (held) return say(HELD, 0);
+  if (held) return say(HELD, 0), false;
   let stored = true;
   /** Why the file refused the text (a viewer's write, too long): trying again won't help. */
   let refused: string | undefined;
@@ -179,20 +177,20 @@ async function flush(now = false) {
   } else await saveDoc(id, text).catch(() => (stored = false));
   live?.save(text);
   nameFile();
-  unsaved = !stored;
-  if (stored) return say("Saved");
+  if (stored) return say("Saved"), true;
   // Not tried again: the next edit tries once more, and someone else's text goes under it meanwhile (hear).
-  if (refused) return say(`Couldn't save. ${refused}`, 0);
+  if (refused) return say(`Couldn't save. ${refused}`, 0), false;
   // Still to be saved: it says so until a save goes through, and Save (or the next try) writes it again.
   saveTimer ??= setTimeout(() => void flush(), RETRY_MS);
   say(worker ? "Couldn't save. Trying again…" : "Couldn't save on this device. Trying again…", 0);
+  return false;
 }
 
 /**
  * The file's text on its host, someone else's newer than `saved`: the typing not saved yet laid over it (rebase), and
- * saved, or held when it changed the same lines theirs did.
+ * saved, or held when it changed the same lines theirs did. True once the text here is the file's.
  */
-function hear(doc: { text: string; rev: number }) {
+async function hear(doc: { text: string; rev: number }): Promise<boolean> {
   const merged = rebase(saved, text, doc.text);
   rev = doc.rev;
   saved = doc.text;
@@ -203,8 +201,8 @@ function hear(doc: { text: string; rev: number }) {
     if (editing && editor) showInEditor(editor, true);
     redraw();
   }
-  if (held) return say(HELD, 0);
-  if (text !== saved) void flush(true);
+  if (held) return say(HELD, 0), false;
+  return text === saved || flush(true);
 }
 
 /** Someone else changed the live file: show their text, unless we're mid-edit (ours wins then). */
@@ -312,13 +310,14 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (writable) setEditing(!editing);
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-    // The key is Alto's too, which saves a draft to a folder and says Saved: not over a save of this page's that is held
-    // or didn't go through.
-    if (held || unsaved) e.preventDefault();
+    // The key is Alto's, which saves a draft to a folder and says Saved. With text here still to be saved it waits for
+    // that save, and goes on to Alto only once it went through; one that didn't says so itself.
+    if (!held && !saveTimer && (!worker || text === saved)) return;
+    e.preventDefault();
     // Held: the person chose their version over the lines someone else changed.
-    const over = held;
     held = false;
-    void flush(over);
+    const { key, metaKey, ctrlKey } = e;
+    void flush(true).then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey, ctrlKey, bubbles: true, cancelable: true })));
   }
 });
 

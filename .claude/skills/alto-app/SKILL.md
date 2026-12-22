@@ -57,8 +57,9 @@ on a page drawn with the kit. Read the four files below before you change them, 
   behind the others'.
 - A command names things by id, changes as little as it can, and gives the same result when it is sent twice: the page makes a new thing's id, so adding
   it again adds nothing (baseline's `add` is simpler than that).
-- ⌘S is Alto's: it asks a draft's name and folder, and says Saved. An app that writes its own text out on the key doesn't
-  prevent it, unless that save is held or failed. A change to what the shell does with a key greps `apps/` for it.
+- ⌘S is Alto's: it asks a draft's name and folder, and says Saved. An app with text of its own still to write holds the
+  key (`preventDefault`), writes, and sends the same key on once that worked (Markdown does). A change to what the shell
+  does with a key greps `apps/` for it.
 - Check every input in the command, with limits, and refuse in words a person can act on:
   `throw new StatewireReject("A list holds at most 500 items.", { code: "full" })`. Check `canWrite(this)` in every command
   that changes something.

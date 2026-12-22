@@ -26,7 +26,7 @@ The host keeps a freshly loaded frame hidden until it paints and releases any st
 | `alto:navigate` | `parent → frame` | `{ type, path: string, state?: unknown }` | Navigates the running app to a same-origin path (`/a?b#c`; rejects external URLs and reserved paths). Updates `history` and dispatches `popstate` (and `hashchange` if the hash changed). |
 | `alto:pinch-in` | `parent → frame` | `{ type, x: number, y: number, deltaY: number, deltaMode?: number }` | Forwards a trackpad pinch gesture captured by the parent over the iframe as a synthetic `ctrlKey` `WheelEvent` at `(x, y)` inside the app. |
 | `alto:open-external` | `app → parent` | `{ type, id: string, url: unknown }` | Requests opening an external `https:` URL off the parent's origin in a new top-level window. Handled synchronously in `sandbox-frame.ts` to preserve user activation. |
-| `alto:open-external:reply` | `parent → app` | `{ type, id: string, error?: "rate-limited" \| "bad-request", message?: string }` | Confirms the link opened or reports refusal. |
+| `alto:open-external:reply` | `parent → app` | `{ type, id: string, error?: "needs-user-gesture" \| "rate-limited" \| "bad-request", message?: string }` | Confirms the link opened or reports refusal. |
 
 ### Console & telemetry
 
@@ -47,7 +47,7 @@ Apps call host capabilities and Alto shell services using three patterns:
 Gating rules enforced by the parent:
 
 - **Manifest APIs (`alto.apis`):** Requests mapped in `API_OF` (files, install, sign-in, AI, microphone) fail immediately with `error: "not-declared"` if the app's signed manifest omits that API.
-- **User activation:** `alto:open-settings`, `alto:share-sheet`, and `alto:sign-in-redirect` require recent user activation inside the iframe (`error: "needs-user-gesture"`).
+- **User activation:** `alto:open-external`, `alto:open-settings`, `alto:share-sheet`, and `alto:sign-in-redirect` require recent user activation inside the iframe (`error: "needs-user-gesture"`).
 - **Read-only embeds:** Frames embedded with `role: "viewer"` (`alto.embedFile`) reject mutating requests with `error: "read-only"`.
 - **Site embeds (`@alto-os/host`):** An embedding website answers `alto:hello`, `alto:ai`, `alto:permission`, `alto:open-settings`, `alto:voice`, `alto:log`, and `alto:error-report` (and forwards `alto:ai` / `alto:permission` upward when itself nested inside an app). Any other `alto:*` message carrying a `MessagePort` or `id` receives `error: "unavailable"` immediately so the app never waits out its timeout.
 

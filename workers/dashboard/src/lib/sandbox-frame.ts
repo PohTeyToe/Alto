@@ -111,9 +111,8 @@ export interface SandboxFrameOptions {
   onDocumentLoad?: () => void;
   /** Fired when the app's own document finishes loading (direct open or after alto:loaded). */
   onAppLoad?: () => void;
-  /** Counts an app-triggered shell action (alto:open-external): false refuses it as "rate-limited", with `rateLimited`. */
-  mayAct?: () => boolean;
-  rateLimited?: string;
+  /** Why the app may not open a page now (alto:open-external), asked as its message comes; undefined when it may. */
+  refuseOpen?: () => { error: string; message: string } | undefined;
   /** Opens the link an app asks for (alto:open-external): true when it opened. Default openExternal (external-link.ts). */
   openExternal?: (url: unknown) => boolean;
   /** All app-level messages from this frame's origin (after boot messages and alto:open-external). */
@@ -289,7 +288,8 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     if (type === "alto:open-external") {
       // Synchronous, so the tap that sent it still counts as a gesture (external-link.ts).
       const id = typeof data.id === "string" ? data.id : "";
-      if (options.mayAct?.() === false) post({ type: "alto:open-external:reply", id, error: "rate-limited", message: options.rateLimited ?? "Too many requests at once." });
+      const refused = options.refuseOpen?.();
+      if (refused) post({ type: "alto:open-external:reply", id, ...refused });
       else if ((options.openExternal ?? openExternal)(data.url)) post({ type: "alto:open-external:reply", id });
       else post({ type: "alto:open-external:reply", id, error: "bad-request", message: "Only https links off this page's own origin can be opened." });
       return;
