@@ -9,7 +9,7 @@
 // app's first live file (`primary`) owns what the origin held before live files.
 import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
-import { listsFiles } from "./public-apps";
+import { mayListFiles } from "./public-apps";
 import { tabMemo } from "./tab-memo";
 
 export interface LiveFile {
@@ -233,11 +233,11 @@ export async function removeAppsConfirm(apps: { id: string; name: string; bundle
     // A file shared by link (`live`) is a row here, but its data stays in the Alto cloud for whoever has the link.
     each.some((files) => files.some((f) => f.kind === "local" && f.live)) ? "Files shared by link stay open to anyone with the link." : "",
     // Files and Browse show every file there is, so it is said that none goes with them.
-    ...apps.filter((a) => listsFiles(a.bundleId)).map((a) => `The files ${a.name} lists stay where they are.`),
+    ...apps.filter((a) => mayListFiles(a.bundleId)).map((a) => `The files ${a.name} lists stay where they are.`),
   ];
   const title = apps.length === 1 ? `Remove ${apps[0]!.name}?` : `Remove ${apps.length} apps?`;
   // Alone, one has nothing here but its view of them.
-  const lister = apps.length === 1 && listsFiles(apps[0]!.bundleId);
+  const lister = apps.length === 1 && mayListFiles(apps[0]!.bundleId);
   return { title, text: lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" "), action: "Remove", local };
 }
 

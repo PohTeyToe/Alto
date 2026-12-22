@@ -75,11 +75,17 @@ export const STARTER = "starter:";
 /** That key for the app `did`: by the oldest DID it had, so where it was put, and that it was taken off, outlast its move. */
 export const starterKey = (did: string) => STARTER + firstPartyDids(did).at(-1);
 
-/** The keys of the icons that stand for the app `did` while it isn't here: none for most. Removing the app takes them off Home too (apps.ts removeApp), and adding it from the App Store puts them back. */
+/** The keys of the icons that stand for the app `did` while it isn't here: none for most. Removing the app takes them off Home too (apps.ts removeApp), and adding it, however it is added, puts them back (addApp). */
 export function standInKeys(did: string): string[] {
   const dids = firstPartyDids(did);
   return [...Object.keys(SLOTS).filter((key) => dids.includes(SLOTS[key]!)), ...STARTERS.filter((e) => dids.includes(e.id)).map((e) => starterKey(e.id))];
 }
 
-/** Whether the app `did` only lists the person's files (Files and Browse): removing it touches none, which its removal says. */
-export const listsFiles = (did: string | undefined): boolean => did !== undefined && standInKeys(did).some((key) => key === "files" || key === "browse");
+/** Whether the app with this DID, or another it has had, is the one of SLOTS `key` names. */
+const isSlot = (key: string, did: string | undefined): boolean => did !== undefined && firstPartyDids(SLOTS[key]!).includes(did);
+export const isBrowseApp = (did: string | undefined): boolean => isSlot("browse", did);
+/**
+ * Whether the app with this DID may list every file (alto.files.all) and open one in its app: Files and Browse. It holds
+ * none of them, so removing it touches none, which its removal says.
+ */
+export const mayListFiles = (did: string | undefined): boolean => isBrowseApp(did) || isSlot("files", did);

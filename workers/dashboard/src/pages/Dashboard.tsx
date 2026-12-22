@@ -27,7 +27,7 @@ import { closeTab, getTabInfo, getTabs, openTab, setStartPath, useTabInfoVersion
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { BROWSE_ENTRY, CANVAS_ENTRY, SLOTS, STARTERS, listsFiles, standInKeys, starterKey } from "../lib/public-apps";
+import { BROWSE_ENTRY, CANVAS_ENTRY, SLOTS, STARTERS, mayListFiles, standInKeys, starterKey } from "../lib/public-apps";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, useAccount, type CloudTrashed } from "../lib/cloud";
@@ -40,7 +40,6 @@ import {
   fileLocation,
   homeFiles,
   hostLabel,
-  installRef,
   listAllLiveWorkers,
   loadAllFiles,
   newFile,
@@ -443,7 +442,7 @@ export function Dashboard() {
     const one = others.length === 1 ? icons.get(others[0]!) : undefined;
     const detail = others.includes(STORE_ID)
       ? `${touched() ? "Touch and hold" : "Right-click"} Home to open the App Store`
-      : `${others.some((id) => listsFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${store ? "The App Store has it" : "The Library has it, in Home's View menu"}`;
+      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${store ? "The App Store has it" : "The Library has it, in Home's View menu"}`;
     setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => setOff(others, false) } });
   }
   /** Ask Alto off the dock, or back in it: Home's own menu has the way back. */
@@ -541,17 +540,18 @@ export function Dashboard() {
    * What a file runs as when Home shows it itself, as a widget (components/FileWidgets.tsx): its app here, and this
    * device's live file for it. One never opened here runs on a live file of the frame's own, kept nowhere, so showing
    * a file doesn't open it (it isn't in Recents), as a file another app shows doesn't (lib/sandbox.ts embedShell).
+   * And it adds no app: a file whose app isn't here can't be shown until it is opened. Only Welcome, on a Home that
+   * starts with it, brings Canvas, and not once the person has removed that.
    */
   async function pinShown(pin: HomePin): Promise<{ appId: string; liveFile: LiveFile }> {
     const f = await pinnedFile(pin);
     if (!f) {
-      // Showing Welcome adds Canvas, but never one the person removed: only opening Welcome does that.
       if (!copyOf(homeApps, CANVAS_ENTRY.id) && (leaving(CANVAS_ENTRY.id) || saved.hidden?.includes(starterKey(CANVAS_ENTRY.id)))) throw new Error("Canvas was removed.");
       const liveFile = await welcomeFile(pin);
       return { appId: liveFile.app, liveFile };
     }
-    const app = f.install ? await installRef(f.install) : f.app;
-    return { appId: app.id, liveFile: f.liveFile ?? { id: crypto.randomUUID(), app: app.id, did: app.bundleId, kind: "cloud", actor: f.liveWorker!, from: "file", createdAt: Date.now() } };
+    if (f.install) throw new Error(`${pin.name}'s app isn't here.`);
+    return { appId: f.app.id, liveFile: f.liveFile ?? { id: crypto.randomUUID(), app: f.app.id, did: f.app.bundleId, kind: "cloud", actor: f.liveWorker!, from: "file", createdAt: Date.now() } };
   }
   const openPin = (pin: HomePin) => void pinTab(pin).then(goFromHere(), fail);
   for (const pin of pins) {

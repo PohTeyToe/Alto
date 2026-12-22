@@ -19,35 +19,13 @@ import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.
 import { createAnyFile, isCloudDraft } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
-import { firstPartyDids } from "../../app-moves";
-
-/** The Files app's DIDs (old and moved). */
-export const FILES_APP_DIDS = new Set([
-  "did:web:appos.assistant-ui.workers.dev:apps:files",
-  "did:web:alto-os.com:apps:files",
-]);
-
-/** Browse (apps/browse): the same files, as a file manager with a sidebar shows them. */
-export const BROWSE_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:browse";
+import { mayListFiles } from "./public-apps";
 
 /**
  * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as
  * all there is, so it still gets the whole list, once every host has answered or been given up on.
  */
 export const BROWSE_ASKS_AGAIN = 10;
-
-/** Whether the app with this DID is the Files app, an app as any other but for what it may list. */
-export function isFilesApp(did: string | undefined): boolean {
-  return did !== undefined && FILES_APP_DIDS.has(did);
-}
-
-/** Whether the app with this DID is Browse, on either of its DIDs (app-moves.ts). */
-export const isBrowseApp = (did: string | undefined): boolean => did !== undefined && firstPartyDids(BROWSE_APP_DID).includes(did);
-
-/** Whether the app with this DID may list every file (alto.files.all) and open one in its app: Files and Browse. */
-export function mayListFiles(did: string | undefined): boolean {
-  return isFilesApp(did) || isBrowseApp(did);
-}
 
 /**
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not

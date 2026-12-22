@@ -5,8 +5,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { openStoreApp, type CatalogApp } from "./catalog";
 import { openApp } from "./files";
-import { setHomeHidden } from "./apps";
-import { standInKeys } from "./public-apps";
 import { openWhenReady } from "./opening";
 import { copyOf } from "../../app-moves";
 import { markOpenStart } from "./sandbox";
@@ -34,19 +32,14 @@ export function useOpenApp(fail: (e: unknown) => void) {
   };
   /** An app opened without a file: a file-based app's open tab or start page; any other's home file, else its last-used file, or a new one. */
   const launch = (appId: string) => openApp(appId).then(goFromHere(), fail);
-  /**
-   * A store app that isn't here yet: added, then opened, timed from the click; not over a person who left meanwhile.
-   * `home`: added by the person in the store, so back on Home if they had removed it there.
-   */
-  function openFromStore(c: CatalogApp, home = false) {
+  /** A store app that isn't here yet: added, then opened, timed from the click; not over a person who left meanwhile. */
+  function openFromStore(c: CatalogApp) {
     if (opening.includes(c.id)) return;
     const started = performance.now();
     const at = window.location.pathname;
     setOpening((ids) => [...ids, c.id]);
     void openStoreApp(c)
-      .then(async (id) => {
-        const keys = home ? standInKeys(c.id) : [];
-        if (keys.length) await setHomeHidden(keys, false);
+      .then((id) => {
         if (window.location.pathname !== at) return;
         markOpenStart(started);
         navigate(`/apps/${id}`);
@@ -67,7 +60,7 @@ export function useOpenApp(fail: (e: unknown) => void) {
         app: c,
         added: Boolean(copy),
         description: snippet(c.needs ? `${c.description} Needs ${c.needs}.` : c.description),
-        open: () => (copy ? void launch(copy.id) : openFromStore(c, true)),
+        open: () => (copy ? void launch(copy.id) : openFromStore(c)),
       };
     });
     return { items, empty: catalog.length ? "No apps match." : "No apps in the store yet." };

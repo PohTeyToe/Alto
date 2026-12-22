@@ -27,7 +27,7 @@ import { gb } from "../../../cloud/blobs";
 import { launch, sandboxOrigin } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { classesOf } from "../lib/picker";
-import { mayListFiles } from "../lib/files-app";
+import { mayListFiles } from "../lib/public-apps";
 import { appFileText, appManifest } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
 import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";

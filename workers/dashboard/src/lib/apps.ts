@@ -421,12 +421,19 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
 /**
  * Adds a new app's record, unless one with its DID got here since the caller looked (another tab, a second open of
  * the same app): checked and written in one transaction, so a DID is one app here. Returns that app, else undefined.
+ * Every install of an app that isn't here comes through it, so here the app is back on Home if removing it (removeApp)
+ * took its icon off.
  */
 export async function addApp(app: InstalledApp): Promise<InstalledApp | undefined> {
-  const s = await store("readwrite");
-  const same = (await readApps(s)).find((a) => a.bundleId === app.bundleId);
+  const tx = await transaction([APPS, META], "readwrite");
+  const written = done(tx);
+  const same = (await readApps(tx.objectStore(APPS))).find((a) => a.bundleId === app.bundleId);
+  if (!same) {
+    tx.objectStore(APPS).put(app);
+    await putHidden(tx.objectStore(META), standInKeys(app.bundleId), false);
+  }
+  await written;
   if (same) return same;
-  await committed(s.put(app));
   notifyAppsChanged();
   return undefined;
 }
