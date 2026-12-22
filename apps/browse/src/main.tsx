@@ -51,11 +51,12 @@ function useKept<T extends string>(key: string, all: readonly T[], first: T) {
 }
 
 /**
- * Where Browse starts: Recents, or the folder its address names (/?host=<host>&folder=<id>), which is how a folder on
- * Alto's Home opens here. One that is gone by then is its host's top, or Recents (files.ts nearest).
+ * Where Browse starts: Recents, Trash (/?trash), which is how Alto opens it, or the folder its address names
+ * (/?host=<host>&folder=<id>), which is how a folder on Alto's Home opens here. One that is gone by then is its host's top, or Recents (files.ts nearest).
  */
 function startPlace(): Place {
   const at = new URLSearchParams(location.search);
+  if (at.has("trash")) return { at: "trash" };
   const host = at.get("host");
   return host ? { at: "folder", host, folder: at.get("folder") ?? "" } : { at: "recents" };
 }
