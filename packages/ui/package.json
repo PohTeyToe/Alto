@@ -30,6 +30,7 @@
     "./kit/scroll-fade": "./src/kit/scroll-fade.tsx",
     "./kit/scroll-fade.css": "./src/kit/scroll-fade.css",
     "./kept": "./src/kept.ts",
+    "./shared-kept": "./src/shared-kept.ts",
     "./line-hunks": "./src/line-hunks.ts",
     "./live": "./src/live.tsx",
     "./markdown": "./src/markdown.tsx",

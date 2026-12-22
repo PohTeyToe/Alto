@@ -10,6 +10,7 @@ import { CanvasIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
+import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -210,15 +211,17 @@ const LOCAL_KEY = "canvas";
 const localKey = (file?: string) => (file ? `${LOCAL_KEY}:${file}` : LOCAL_KEY);
 const pictureKey = (board: string, id: string) => `${board}/image/${id}`;
 
-function kept(key: string): State | undefined {
+/** The board in a kept text, with the items that are as they were in `was` the same ones; undefined when it holds none. */
+function boardIn(text: string, was?: State): State | undefined {
   try {
-    const state = JSON.parse(localStorage.getItem(key) ?? "") as State;
-    if (Array.isArray(state.items)) return { items: state.items.flatMap((raw) => (typeof itemOf(raw) === "string" ? [] : [itemOf(raw) as Item])), settings: { ...DEFAULTS, ...(settingsOf(state.settings) as object) } };
+    const state = JSON.parse(text) as State;
+    if (Array.isArray(state.items)) return { items: sameItems(state.items.flatMap((raw) => (typeof itemOf(raw) === "string" ? [] : [itemOf(raw) as Item])), was?.items), settings: { ...DEFAULTS, ...(settingsOf(state.settings) as object) } };
   } catch {
     // Nothing kept there.
   }
   return undefined;
 }
+const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
 
 /**
  * Moves the boards this browser kept into the file: their pictures, then their items, each under its own id and where
@@ -243,21 +246,22 @@ async function moveKept(keys: string[], send: Send) {
 const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures or drawing off it, or sign in to share it from your account.";
 
 /**
- * A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Its Share makes
+ * A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Every window that
+ * has it open shares it (alto-ui/shared-kept). Its Share makes
  * it a link anyone can open with no account (ShareByLink): the board goes to the cloud as that link's text, this page
  * goes on as one of the link's (`onLinked`, LinkBoard), and what this browser kept of it goes, since the link has it.
  */
 function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () => State; onLinked: (live: LiveText) => void }) {
-  const [state, setState] = useState<State>(() => {
-    const was = kept(storage);
-    if (was || !first) return was ?? { items: [], settings: DEFAULTS };
+  // Where this browser's storage is full, the board goes on in this page.
+  const [state, change] = useKept<State>(storage, boardIn, () => {
+    if (!first) return { items: [], settings: DEFAULTS };
     // Nothing kept for it yet, and it starts as something (Welcome): kept at once, so it moves into the person's file
     // as it is when they sign in, though they never touched it.
     const drawn = first();
     try {
       localStorage.setItem(storage, JSON.stringify(drawn));
     } catch {
-      // This browser's storage is full: the board goes on in this page.
+      // As above.
     }
     return drawn;
   });
@@ -265,16 +269,11 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
   const [sharing, setSharing] = useState(false);
   const [send] = useState<Send>(() => {
     const run = (command: Statewire.Command<Commands>) =>
-      setState((s) => {
+      change((s) => {
         // A change is made in copies of the items it names, so the rest are the same ones and aren't drawn again.
         const named = new Set(command.method === "change" ? command.params[0].map((p) => p.id) : []);
         const next = { items: s.items.map((item) => (named.has(item.id) ? { ...item } : item)), settings: { ...s.settings } };
         fold(next, command);
-        try {
-          localStorage.setItem(storage, JSON.stringify(next));
-        } catch {
-          // This browser's storage is full: the board goes on in this page.
-        }
         return next;
       });
     const command = (method: string, ...params: unknown[]) => run({ method, params } as unknown as Statewire.Command<Commands>);

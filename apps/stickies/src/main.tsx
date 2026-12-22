@@ -9,6 +9,7 @@ import { Add01Icon, ColorsIcon, Delete02Icon, DragDropHorizontalIcon, StickyNote
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useDraft, useNarrow, type Toast } from "alto-ui/kit";
+import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -67,15 +68,17 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
 const LOCAL_KEY = "stickies";
 const localKey = (file?: string) => (file ? `${LOCAL_KEY}:${file}` : LOCAL_KEY);
 
-function kept(key: string): State | undefined {
+/** The stickies in a kept text, with those that are as they were in `was` the same ones; undefined when it holds none. */
+function boardIn(text: string, was?: State): State | undefined {
   try {
-    const state = JSON.parse(localStorage.getItem(key) ?? "") as State;
-    if (Array.isArray(state.notes)) return state;
+    const state = JSON.parse(text) as State;
+    if (Array.isArray(state.notes)) return { notes: sameItems(state.notes, was?.notes) };
   } catch {
     // Nothing kept there.
   }
   return undefined;
 }
+const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
 
 /**
  * Moves the stickies this browser kept into the file, oldest first, each under its own id and where it was: one the
@@ -88,16 +91,13 @@ async function moveKept(keys: string[], send: Send) {
   }
 }
 
-/** A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. */
+/** A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Every window that has it open shares it (alto-ui/shared-kept). */
 function LocalBoard({ storage }: { storage: string }) {
-  const [state, setState] = useState<State>(() => kept(storage) ?? { notes: [] });
+  const [state, put] = useKept<State>(storage, boardIn, () => ({ notes: [] }));
   const [send] = useState<Send>(() => {
-    const change = (next: (notes: Note[]) => Note[]) =>
-      setState((s) => {
-        const made = { notes: next(s.notes) };
-        localStorage.setItem(storage, JSON.stringify(made));
-        return made;
-      });
+    const change = (next: (notes: Note[]) => Note[]) => {
+      if (!put((s) => ({ notes: next(s.notes) }))) throw new Error("This browser has no room left for it: it stays only while this page is open. Sign in to keep it.");
+    };
     const edit = (id: string, to: Partial<Note>) => change((notes) => notes.map((n) => (n.id === id ? { ...n, ...to } : n)));
     return {
       add: async (id, color, x, y, text = "") => change((notes) => (notes.some((n) => n.id === id) ? notes : [...notes, { id, color, text, ...place(x, y), at: Date.now() }])),
