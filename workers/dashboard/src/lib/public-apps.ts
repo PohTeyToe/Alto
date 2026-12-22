@@ -5,13 +5,13 @@ import { firstPartyDids } from "../../app-moves.ts";
 
 /** Stickies: its folder is public, as every app's this dashboard is the DID host of. */
 export const STICKIES_ENTRY = {
-  id: "did:web:appos.assistant-ui.workers.dev:apps:stickies",
+  id: "did:web:alto-os.com:apps:stickies",
   name: "Stickies",
   category: "create",
   description: "Sticky notes on one board. Jot one down, give it a color, and it is live for everyone on the board and for their agents.",
   icon: "stickies/icon.svg",
-  publisher: "appos.assistant-ui.workers.dev",
-  feed: "stickies/updates.json",
+  publisher: "alto-os.com",
+  feed: "stickies/feed.json",
   bundle: "stickies/stickies.wbn",
 };
 
