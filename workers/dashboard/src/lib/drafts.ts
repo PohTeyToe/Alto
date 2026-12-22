@@ -18,19 +18,26 @@ export const startsAsDraft = (app: InstalledApp): boolean => !!app.extension && 
 /** How soon a draft is asked about again while the cloud can't be read. */
 const AGAIN_MS = 5_000;
 
+/** The drafts this page knows of, by LiveWorker: one just made (files.ts newOf), or read since, has its Save from its tab's first paint. */
+const known = new Set<string>();
+export const noteDraft = (lw: string) => void known.add(lw);
+
 /** Whether a tab's file is a draft, which only its owner has: read again as files change here and as Alto gets the focus back (it may have been saved elsewhere). */
 export function useIsDraft(file: TabFile | null): boolean {
   const lw = file?.lw;
-  const [draft, setDraft] = useState(false);
+  const [draft, setDraft] = useState(!!lw && known.has(lw));
   useEffect(() => {
-    setDraft(false);
+    setDraft(!!lw && known.has(lw));
     if (!lw) return;
     let gone = false;
     let again: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
       clearTimeout(again);
       isCloudDraft(lw).then(
-        (is) => !gone && setDraft(is),
+        (is) => {
+          known[is ? "add" : "delete"](lw);
+          if (!gone) setDraft(is);
+        },
         // Not known: what was known stands, until it is.
         () => !gone && (again = setTimeout(read, AGAIN_MS)),
       );

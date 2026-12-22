@@ -17,7 +17,7 @@ import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWork
 import { appManifest, installFrom, servedFrom } from "./hosted";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts } from "./picker";
-import { startsAsDraft } from "./drafts";
+import { noteDraft, startsAsDraft } from "./drafts";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
 // What the shell answers alto.files.all(): the SDK's published types (packages/sdk).
@@ -575,6 +575,7 @@ export async function newOf(app: InstalledApp): Promise<string | null> {
   if (place === CLOUD && startsAsDraft(app)) {
     const made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled" });
     dropCloudTreeCache();
+    noteDraft(made.id);
     return liveFileForLiveWorker(app, made.id, "new", "Untitled");
   }
   const id = await createFile(app);
