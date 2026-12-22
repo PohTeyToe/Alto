@@ -283,12 +283,12 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       const next = clamp(k, K_MIN, K_MAX);
       return { k: next, x: p.x - ((p.x - v.x) / v.k) * next, y: p.y - ((p.y - v.y) / v.k) * next };
     });
-  /** The view that shows all of `boxes`, clear of the bars, no closer than `closest`; with none, the board's middle. */
-  function viewOf(boxes: Box[], closest: number): View {
+  /** The view that shows all of `boxes`, clear of the bars (`room`: the pixels left free across and down), no closer than `closest`; with none, the board's middle. */
+  function viewOf(boxes: Box[], closest: number, room = { x: 64, y: 152 }): View {
     const r = rect();
     if (!boxes.length) return { x: r.width / 2, y: r.height / 2, k: 1 };
     const box = union(boxes);
-    const k = clamp(Math.min((r.width - 64) / Math.max(box.w, 1), (r.height - 152) / Math.max(box.h, 1)), K_MIN, closest);
+    const k = clamp(Math.min((r.width - room.x) / Math.max(box.w, 1), (r.height - room.y) / Math.max(box.h, 1)), K_MIN, closest);
     return { k, x: r.width / 2 - (box.x + box.w / 2) * k, y: r.height / 2 - (box.y + box.h / 2) * k };
   }
   const fit = (boxes: Box[], closest = 2) => setView(viewOf(boxes, closest));
@@ -859,8 +859,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     now.step.redo.add!.push(item);
     touched.current.add(item.id);
     send.add([item]).catch((e: unknown) => {
-      if (making.current !== now) return;
-      stopMaking();
+      if (making.current === now) stopMaking();
       flash(errorText(e));
     });
     return item;
@@ -876,8 +875,9 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   function madeOrNot() {
     making.current = undefined;
     setIsMaking(false);
-    setToasts((all) => all.filter((t) => !t.busy));
   }
+  // While it goes on it is a toast with the only way to stop it, so nothing else takes its place (styles.css has it without Dismiss).
+  const shownToasts = useMemo<Toast[]>(() => (isMaking ? [{ id: 0, text: "Drawing your board…", busy: true, action: { label: "Stop", run: () => stopMaking() } }, ...toasts] : toasts), [isMaking, toasts]);
   /** Where a new board of a size goes: the middle of what the person sees, or beside everything when something is there. */
   const roomFor = useEvent((size: { w: number; h: number }): Pt => {
     const r = rect();
@@ -888,8 +888,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     const all = union(there);
     return { x: Math.round(all.x + all.w + 120), y: Math.round(all.y) };
   });
-  // Clear of the toast over it, too.
-  const showArea = useEvent((area: Box) => glide(viewOf([{ ...area, y: area.y - 36, h: area.h + 36 }], 1.25)));
+  // Clear of the toast over it and, but on a phone, of the agent's name beside its cursor.
+  const showArea = useEvent((area: Box) => glide(viewOf([area], 1.25, { x: Math.min(200, rect().width * 0.16), y: 200 })));
 
   const runGenerate = useEvent(async () => {
     const asked = genPrompt.trim();
@@ -899,7 +899,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     setIsMaking(true);
     setGenOpen(false);
     setSel([]);
-    setToasts([{ id: Date.now(), text: "Drawing your board…", busy: true, action: { label: "Stop", run: stopMaking } }]);
+    setToasts([]);
     const { signal } = now.abort;
     const seen = moves.current;
     const r = rect();
@@ -1226,7 +1226,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       >
         Everything on it goes, for everyone on the board. Undo brings it back while this page stays open.
       </Confirm>
-      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <Toasts connection={connection} canEdit={canEdit} toasts={shownToasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
 }

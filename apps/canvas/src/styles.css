@@ -494,6 +494,11 @@
   outline: 1.5px solid var(--navy);
   outline-offset: 1px;
 }
+/* "Drawing your board…" stays for as long as it goes on: its Stop is the one way out (board.tsx). */
+.toast:has(> .spin):has(> .toast-act) > .toast-close {
+  display: none;
+}
+
 /* Live peer presence: colored selection frame, name tag, smooth cursor, and bar dots. */
 .cv-peer-sel {
   position: absolute;
