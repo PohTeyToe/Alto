@@ -12,11 +12,16 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
   After the promote, `scripts/verify-live.mjs` loads alto-os.com signed out (by fetch, and in the image's Chromium);
   when it fails, the deploy puts the versions live before it back (`deploy.mjs` says which) and fails, its `deploy
   failed` line saying `rolled back`.
-- Two users, so build code can't reach a secret: `builder` (uid 1001) installs and builds, with no secret, in a tree,
+- Users, so build code can't reach a secret: `builder` (uid 1001) installs and builds, with no secret, in a tree,
   pnpm store and home of its own; `node` signs and deploys from its own checkout of the same commit, with its own
   install, and only the build's output (the dashboard's and sandbox's `dist`, the packed CLI) copied in by root, plain
   files only (`copyArtifacts` in `runner.mjs`). Neither can read or write the other's, and every process of builder's is ended before the copy, so
   nothing the build starts outlives it: the build can't change what runs with a secret, nor read it.
+- A new CLI release is packed twice: by the build, and by `checker` (uid 1002) from a checkout, pnpm store and
+  node_modules made for it and deleted after, with no install script run. Only when both are the same bytes does the
+  release key sign (`checkRelease` in `runner.mjs`); a deploy that leaves the CLI as it is skips this. It adds the time of a
+  clean install to a deploy that changes the CLI. What it can't tell: a package that is bad in the lockfile itself
+  (`minimumReleaseAge` in `pnpm-workspace.yaml` is against that).
 - The pre-push path, for a push from this Mac: Alto's pre-push hook (`scripts/pre-push.sh`, shared by every
   worktree of the clone) POSTs the commit to `/prepush` as the push starts. Nothing of it is fetched until GitHub's main is
   that commit (its push event, or an ls-remote every 300 ms): then the runner fetches it from the Mac's clone (mounted

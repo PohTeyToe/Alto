@@ -17,7 +17,8 @@
 // push is, without the push event's ~1.5 s or a fetch from GitHub. A push GitHub refused, or main moving to another
 // commit, drops it within 20 s, none of it having run. A commit that isn't in that clone waits for its push event.
 //
-// Install and build run as builder (uid 1001), sign and deploy as node (uid 1000), each in a checkout of its own; every
+// Install and build run as builder (uid 1001), sign and deploy as node (uid 1000), each in a checkout of its own; a new CLI
+// release is signed only when checker (uid 1002), from a clean checkout and install, packs the same bytes; every
 // process of builder's is ended before the build's output is copied. This process runs as root only to read the
 // secrets, which stay root's alone in /run/secrets, to copy the build's output across, and to hand each step only the
 // one it needs:
@@ -48,19 +49,24 @@ const BRANCH = process.env.BRANCH ?? "main";
 const RELAY = process.env.RELAY_URL; // wss://…/runner
 const PORT = Number(process.env.PORT ?? 8787);
 const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID ?? "5c52327048f352f85fb041947c406ab4";
-// Two users, so the build's code can't change what runs with a secret: builder (no secret) installs and builds in a
-// tree of its own; deployer (node) signs and deploys from a checkout of its own, with the build's output copied in.
+// Three users, so the build's code can't change what runs with a secret: builder (no secret) installs and builds in a
+// tree of its own; deployer (node) signs and deploys from a checkout of its own, with the build's output copied in; checker (no secret) packs a
+// new CLI release again, in a checkout and install made for it (checkRelease).
 const USERS = {
   builder: { uid: 1001, home: "/home/builder", cache: "/data/build-cache", tmp: "/data/build-tmp" },
   deployer: { uid: 1000, home: "/home/node", cache: "/data/deploy-cache", tmp: "/data/deploy-tmp" },
+  checker: { uid: 1002, home: "/data/check/home", cache: "/data/check/cache", tmp: "/data/check/tmp" },
 };
 const POLL_MS = 60_000;
 
 const MIRROR = join(DATA, "mirror.git"); // root's: the only place that holds the deploy key's fetches
-// Each user's warm checkout, node_modules, pnpm store and scripts/deploy.mjs folder. Neither can write the other's.
+// Each user's checkout, node_modules, pnpm store and scripts/deploy.mjs folder. None can write another's. Checker's are
+// made anew each time it runs; the others' stay warm.
+const CHECK = join(DATA, "check");
 const TREES = {
   builder: { tree: join(DATA, "build"), store: join(DATA, "build-store"), work: join(DATA, "build-work") },
   deployer: { tree: join(DATA, "deploy"), store: join(DATA, "deploy-store"), work: join(DATA, "deploy-work") },
+  checker: { tree: join(CHECK, "tree"), store: join(CHECK, "store"), work: join(CHECK, "work") },
 };
 // What the build makes that the deploy takes: copied, never run (deploy.mjs's own scripts are the deployer's checkout's).
 const ARTIFACTS = ["workers/dashboard/dist", "workers/sandbox/dist"];
@@ -215,17 +221,19 @@ async function rootGit(args, out) {
   return r.text;
 }
 
+/** A user's folders, its alone: no other can read its tree's .git, its store or its home either. */
+function makeFolders(as) {
+  const { uid, home, cache, tmp } = USERS[as];
+  for (const d of [...Object.values(TREES[as]), home, cache, tmp]) {
+    mkdirSync(d, { recursive: true });
+    chownSync(d, uid, uid);
+    chmodSync(d, 0o700);
+  }
+}
+
 function setup() {
   for (const d of [DATA, LOGS, join(LOGS, "runs"), join(DATA, "ssh")]) mkdirSync(d, { recursive: true });
-  for (const [as, { tree, store, work }] of Object.entries(TREES)) {
-    const { uid, home, cache, tmp } = USERS[as];
-    for (const d of [tree, store, work, home, cache, tmp]) {
-      mkdirSync(d, { recursive: true });
-      chownSync(d, uid, uid);
-      // Each user's alone: the other can't read its tree's .git, its store or its home either.
-      chmodSync(d, 0o700);
-    }
-  }
+  for (const as of ["builder", "deployer"]) makeFolders(as);
   const key = secret("deploy_key");
   if (!key) throw new Error(`no deploy_key in ${SECRETS}`);
   writeFileSync(SSH_KEY, `${key}\n`, { mode: 0o600 });
@@ -317,11 +325,11 @@ function confirmation(sha) {
 }
 
 /**
- * Ends every process of builder's (any of its real, effective, saved or filesystem uids), so nothing the install or
+ * Ends every process of `as`, builder or checker (any of its real, effective, saved or filesystem uids), so nothing the install or
  * build started outlives it: such a process could swap a file for a link while it's copied. Fails when some remain.
  */
-async function stopBuilder() {
-  const uid = String(USERS.builder.uid);
+async function stopUser(as) {
+  const uid = String(USERS[as].uid);
   const left = () =>
     readdirSync("/proc").filter((pid) => {
       if (!/^\d+$/.test(pid)) return false;
@@ -344,7 +352,7 @@ async function stopBuilder() {
     }
     await new Promise((r) => setTimeout(r, 20));
   }
-  throw new Error(`builder's processes won't stop: ${left().slice(0, 5).join(", ")}`);
+  throw new Error(`${as}'s processes won't stop: ${left().slice(0, 5).join(", ")}`);
 }
 
 /**
@@ -368,6 +376,52 @@ async function copyArtifacts(out) {
     if (copied.trim()) throw new Error(`the copy has something that isn't a file or folder: ${copied.trim().split("\n")[0]}`);
   }
   chownSync(dirname(join(d.work, "run", "cli")), USERS.deployer.uid, USERS.deployer.uid);
+}
+
+/** `path`'s bytes, when it is a plain file (never through a link, never a FIFO that would hold root's open). */
+function plainFile(path) {
+  const fd = openSync(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  try {
+    if (!fstatSync(fd).isFile()) throw new Error(`${path} isn't a file`);
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * Before the release key signs: the CLI's releases that are new (site.mjs --unsigned, run as deployer: node's own code
+ * and the release's public key alone) are packed a second time, as checker, in a checkout, pnpm store and node_modules
+ * made for it from the commit and the lockfile, no install script run. Each must be byte for byte what the build
+ * packed: builder's tree and store stay from deploy to deploy, so what once ran there could change a later release.
+ * Answers how many were checked; throws when one differs, and nothing is signed.
+ */
+async function checkRelease({ checkout, step, out }) {
+  const cli = join(TREES.deployer.work, "run", "cli");
+  const said = await must("cli unsigned", "node", ["packages/cli/scripts/site.mjs", "--unsigned", cli], { as: "deployer", cwd: TREES.deployer.tree, out });
+  const names = /^unsigned:(.*)$/m.exec(said)?.[1].trim().split(" ").filter(Boolean);
+  if (!names) throw new Error("site.mjs didn't say which releases need a signature");
+  if (!names.length) return 0;
+  await stopUser("checker");
+  rmSync(CHECK, { recursive: true, force: true });
+  mkdirSync(CHECK, { recursive: true });
+  makeFolders("checker");
+  try {
+    const { tree, store, work } = TREES.checker;
+    await checkout("checker");
+    await must("pnpm install (checker)", "pnpm", ["install", "--frozen-lockfile", "--ignore-scripts", "--store-dir", store], { as: "checker", cwd: tree, out, limit: 600_000 });
+    await step("pack", "checker", {});
+    await stopUser("checker");
+    for (const name of names) {
+      for (const file of [`${name}.tgz`, `${name}.json`]) {
+        if (!plainFile(join(cli, file)).equals(plainFile(join(work, "run", "cli", file)))) throw new Error(`${file} isn't what a clean install packs from this commit: not signed`);
+      }
+    }
+  } finally {
+    await stopUser("checker").catch(() => {});
+    rmSync(CHECK, { recursive: true, force: true });
+  }
+  return names.length;
 }
 
 async function deploy(reasons) {
@@ -457,7 +511,8 @@ async function deploy(reasons) {
       record.confirmedAt = new Date(c.at).toISOString();
     }
 
-    // 2-5. The commit's own scripts/deploy.mjs: build as builder, in its tree, with no secret; then sign (the release
+    // 2-6. The commit's own scripts/deploy.mjs: build as builder, in its tree, with no secret; a new CLI release packed
+    // again as checker (checkRelease); then sign (the release
     // key alone) and deploy (the two Cloudflare tokens alone) as deployer, from deployer's checkout, with the build's output
     // (ARTIFACTS and the CLI's release) copied in by root. The build's code can change its own tree, node_modules and
     // pnpm store, never deployer's: what runs with a secret is the commit's files and the lockfile's packages.
@@ -496,10 +551,14 @@ async function deploy(reasons) {
       await step("build", "builder", {});
     }), deployer);
     current.phase = "copy";
-    await stopBuilder();
+    await stopUser("builder");
     await copyArtifacts(out);
     lap("copy");
     const releaseKey = secret("alto_cli_release_key");
+    if (releaseKey) {
+      current.phase = "check";
+      if (await checkRelease({ checkout, step, out })) lap("check");
+    }
     if (releaseKey) await step("sign", "deployer", { ALTO_CLI_RELEASE_KEY: releaseKey });
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
@@ -539,7 +598,7 @@ async function deploy(reasons) {
     saveState(state);
     log(`deploy failed: ${sha.slice(0, 8)} at ${current?.phase}: ${record.error} (logs/${out})`);
   } finally {
-    await stopBuilder().catch((e) => log(`after ${sha?.slice(0, 8)}: ${e.message}`));
+    for (const as of ["builder", "checker"]) await stopUser(as).catch((e) => log(`after ${sha?.slice(0, 8)}: ${e.message}`));
     confirmed?.stop();
     // A pre-push GitHub didn't confirm, dropped or failed (its fetch, say): what came with it is asked again.
     if (prepush && !record.confirmedAt) requeue(reasons);

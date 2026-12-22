@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Alto's deploy, in three steps, as the deploy runner (infra/deploy-runner) runs them from the commit it deploys, so a
+// Alto's deploy, in steps, as the deploy runner (infra/deploy-runner) runs them from the commit it deploys, so a
 // step changed here ships with its commit.
 //   node scripts/deploy.mjs build <dir>    packs the CLI into <dir>/cli and builds the dashboard and sandbox, side by
 //                                          side, and loads the app backends' runtime
 //                                          modules in workerd (check-runtime.mjs). No secret.
+//   node scripts/deploy.mjs pack <dir>     packs the CLI alone, as build does: the runner packs a new release a second
+//                                          time, from a clean install, and signs it only when both are the same bytes.
 //   node scripts/deploy.mjs sign <dir>     signs the CLI's release: ALTO_CLI_RELEASE_KEY. Runs only site.mjs --sign,
 //                                          no installed package.
 //   node scripts/deploy.mjs deploy <dir>   CLOUDFLARE_API_TOKEN and ALTO_BUILT_FILES_R2_TOKEN (the site's built files
@@ -37,8 +39,8 @@ import { readJsonc } from "./jsonc.mjs";
 import { promote, uploadedVersion } from "./promote.mjs";
 
 const [step, dirArg] = process.argv.slice(2);
-if (!["build", "sign", "deploy"].includes(step) || !dirArg) {
-  console.error("Usage: node scripts/deploy.mjs build|sign|deploy <dir>");
+if (!["build", "pack", "sign", "deploy"].includes(step) || !dirArg) {
+  console.error("Usage: node scripts/deploy.mjs build|pack|sign|deploy <dir>");
   process.exit(2);
 }
 const dir = resolve(dirArg);
@@ -172,11 +174,17 @@ const finish = (summary, code = 0) => {
   process.exit(code);
 };
 
+const pack = ["cli pack", "node", ["packages/cli/scripts/site.mjs", cli]];
+if (step === "pack") {
+  const r = await parts([pack]);
+  finish({ parts: {}, errors: r.errors }, r.ok ? 0 : 1);
+}
+
 if (step === "build") {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const r = await parts([
-    ["cli pack", "node", ["packages/cli/scripts/site.mjs", cli]],
+    pack,
     ["dashboard build", "pnpm", ["dashboard:build"]],
     ["sandbox build", "pnpm", ["sandbox:build"]],
     // The app backends' modules, which live in strings no build reads, load in workerd (check-runtime.mjs).

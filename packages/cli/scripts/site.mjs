@@ -8,7 +8,9 @@
 // build), then the signature, in a step of its own that runs no installed package (only this file and src/release.ts,
 // on node's own crypto).
 //   node scripts/site.mjs <out dir>          packs
-//   node scripts/site.mjs --sign <out dir>   signs what is there: ALTO_CLI_RELEASE_KEY (the key's PEM)
+//   node scripts/site.mjs --unsigned <out dir>   names the releases there that need a signature: all but one a pinned
+//                                            key signed already (the live release, kept)
+//   node scripts/site.mjs --sign <out dir>   signs those: ALTO_CLI_RELEASE_KEY (the key's PEM)
 // The release build is ALTO_CLI_BUILD (the commit's time, as scripts/deploy.mjs sets it: one per
 // release, counting up along main). With no build or no
 // key the release is unsigned, and an installed CLI won't update itself to it.
@@ -154,41 +156,54 @@ const buildOf = (env) => {
   return Number.isInteger(n) && n > 0 ? n : undefined;
 };
 
+const NAMES = ["alto-cli", "appos-cli"];
+const read = (out, name) => {
+  const release = JSON.parse(readFileSync(join(out, `${name}.json`), "utf8"));
+  const bytes = readFileSync(join(out, `${name}.tgz`));
+  const said = { name: release.name, version: release.version, ...(release.stamp !== undefined && { stamp: release.stamp }), build: release.build };
+  return { release, bytes, said };
+};
+/** The releases in `out` that no pinned key signed: a live release kept as it is (pack) is signed already. */
+const unsigned = (out) =>
+  NAMES.filter((name) => {
+    const { release, bytes, said } = read(out, name);
+    return sha256Of(bytes) !== release.sha256 || !verifyRelease(bytes, said, release.signature);
+  });
+
 /** Signs the release `name` (alto-cli or appos-cli) in `out` with the key's PEM, checking the signature before it is written. */
 function sign(out, pem, name) {
-  const file = join(out, `${name}.json`);
-  const release = JSON.parse(readFileSync(file, "utf8"));
-  const bytes = readFileSync(join(out, `${name}.tgz`));
+  const { release, bytes, said } = read(out, name);
   if (sha256Of(bytes) !== release.sha256) throw new Error(`${name}.tgz isn't the package ${name}.json names.`);
   if (release.build === undefined) throw new Error("No release build (ALTO_CLI_BUILD) to sign.");
   const key = createPrivateKey(pem);
-  const said = { name: release.name, version: release.version, ...(release.stamp !== undefined && { stamp: release.stamp }), build: release.build };
   const signature = signRelease(bytes, said, key);
   if (!verifyRelease(bytes, said, signature, [releaseKeyOf(key)])) throw new Error("The signature doesn't verify.");
-  writeFileSync(file, `${JSON.stringify({ ...release, signature }, null, 2)}\n`);
+  writeFileSync(join(out, `${name}.json`), `${JSON.stringify({ ...release, signature }, null, 2)}\n`);
   return releaseKeyOf(key);
 }
 
 const args = process.argv.slice(2);
-const signOnly = args[0] === "--sign";
-const out = resolve(signOnly ? args[1] ?? "" : args[0] ?? "");
-if (!(signOnly ? args[1] : args[0])) {
-  console.error("Usage: node scripts/site.mjs [--sign] <out dir>");
+const mode = args[0]?.startsWith("--") ? args.shift() : undefined;
+const out = resolve(args[0] ?? "");
+if (!args[0] || ![undefined, "--sign", "--unsigned"].includes(mode)) {
+  console.error("Usage: node scripts/site.mjs [--unsigned | --sign] <out dir>");
   process.exit(2);
 }
 const pem = process.env.ALTO_CLI_RELEASE_KEY?.trim();
-if (signOnly) {
+if (mode === "--unsigned") {
+  console.log(`unsigned: ${unsigned(out).join(" ")}`);
+} else if (mode === "--sign") {
   if (!pem) {
     console.log("ALTO_CLI_RELEASE_KEY isn't set: the release stays unsigned.");
     process.exit(0);
   }
   let key;
-  for (const name of ["alto-cli", "appos-cli"]) {
+  for (const name of unsigned(out)) {
     key = sign(out, pem, name);
     console.log(`Signed ${out}/${name}.json with the release key ${key} (fingerprint ${fingerprint(key)}).`);
   }
   // A key the CLIs don't pin signs a release none of them takes: said on the run, which still deploys.
-  if (!RELEASE_KEYS.includes(key)) console.log(`::warning::The release key ${key} isn't pinned in packages/cli/src/release.ts: installed CLIs won't update to this release.`);
+  if (key && !RELEASE_KEYS.includes(key)) console.log(`::warning::The release key ${key} isn't pinned in packages/cli/src/release.ts: installed CLIs won't update to this release.`);
 } else {
   mkdirSync(out, { recursive: true });
   for (const [file, { bytes, release, same }] of Object.entries(await pack())) {

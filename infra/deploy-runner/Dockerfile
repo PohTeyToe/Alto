@@ -3,7 +3,7 @@
 # The clone, node_modules and pnpm's store live in the /data volume, so a deploy installs only when the lockfile moved.
 FROM node:26-bookworm-slim
 
-# The repo's pnpm (its workflows' PNPM_VERSION), as its standalone binary. Chromium: scripts/verify-live.mjs loads
+# The repo's pnpm (its workflows' PNPM_VERSION), as its standalone binary, by the hash .github/actions/setup pins. Chromium: scripts/verify-live.mjs loads
 # alto-os.com in it after each promote (without it, that check only fetches).
 ARG PNPM_VERSION=12.28.0
 RUN apt-get update \
@@ -11,7 +11,13 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* \
   && arch=$(dpkg --print-architecture | sed 's/amd64/x64/') \
   && mkdir -p /opt/pnpm \
-  && curl -fsSL "https://registry.npmjs.org/@pnpm/exe.linux-$arch/-/exe.linux-$arch-$PNPM_VERSION.tgz" | tar xz -C /opt/pnpm --strip-components 1 \
+  && case "$PNPM_VERSION-$arch" in \
+    12.28.0-x64) want="hzT0UVCGIcvN+1/kCLLmBXV0OU8xAtW7wCGEZYr+KHiotWBUIvxtLLxeuZ+lQ1RBdBxkeFn1DYSxRIR3B/PrJg==" ;; \
+    12.28.0-arm64) want="YFAAb/yB0g2xKskSnBZzL2Vp9FO8vH/VjPCEU+X0tGdcSIeSYC6E69/gtMUO6P0iC3tP1g5zgKw+IKR9VAO1bg==" ;; \
+    *) echo "no pinned hash for pnpm $PNPM_VERSION on $arch" >&2; exit 1 ;; esac \
+  && curl -fsSL "https://registry.npmjs.org/@pnpm/exe.linux-$arch/-/exe.linux-$arch-$PNPM_VERSION.tgz" -o /tmp/pnpm.tgz \
+  && [ "$(node -p 'require("crypto").createHash("sha512").update(require("fs").readFileSync("/tmp/pnpm.tgz")).digest("base64")')" = "$want" ] \
+  && tar xzf /tmp/pnpm.tgz -C /opt/pnpm --strip-components 1 && rm /tmp/pnpm.tgz \
   && ln -s /opt/pnpm/pnpm /usr/local/bin/pnpm \
   && pnpm --version
 

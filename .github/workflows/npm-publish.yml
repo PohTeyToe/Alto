@@ -171,7 +171,7 @@ jobs:
           version=$(tar -xOzf "$RUNNER_TEMP"/pack/*.tgz package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version')
           # At most 5 minutes, well inside the job's timeout-minutes, so a version that never shows ends on this error, not
           # as a cancelled run.
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then echo "$name@$version is on npm."; exit 0; fi
             sleep 15
           done
