@@ -1072,6 +1072,8 @@ async function secrets(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405 });
   const headers = pickHeaders(request, ["content-type", "content-length"]);
+  // The cloud counts uploads per network: they come with no sign-in.
+  headers.set(CLIENT_IP_HEADER, request.headers.get("cf-connecting-ip") ?? "unknown");
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
 

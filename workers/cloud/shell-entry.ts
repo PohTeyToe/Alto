@@ -53,6 +53,8 @@ import { STORE_CATALOG } from "./names";
 import { NOT_OFFERED, isOffered } from "./offers";
 import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, overBuilds, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
 import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
+import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
+import { ipBucket } from "../dashboard/src/livefile/protocol";
 
 class BodyTooBig extends Error {}
 
@@ -1113,6 +1115,14 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (sec && request.method === "POST") {
       const did = didIn(sec[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
+      // An app's secrets have a size of their own (secrets.ts), but anyone can make apps: so many uploads per network,
+      // as live files, in a count apart from theirs. No address: a dashboard a deploy behind, for some minutes.
+      const ip = request.headers.get(CLIENT_IP_HEADER);
+      const quota: { ok: boolean; retryAfter?: number } = ip === null ? { ok: true } : await this.ctx.exports.FileQuota.getByName(`secrets:${ipBucket(ip)}`).take();
+      if (!quota.ok) {
+        log("secrets-rate-limited", {});
+        return json({ error: "rate-limited", message: "Too many secrets uploads from this network. Try again later." }, 429, { "Retry-After": String(quota.retryAfter ?? 3600) });
+      }
       const raw = await readRequestCapped(request, MAX_UPLOAD_BYTES);
       if (!raw) return fail("too-big", SECRETS_TOO_BIG, 413);
       let body: unknown;

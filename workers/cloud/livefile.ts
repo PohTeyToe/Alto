@@ -239,7 +239,7 @@ export class LiveFile extends DurableObject {
   }
 }
 
-/** One per client IP bucket: when it made files, for the creation limits. */
+/** One per client IP bucket: when it made files, for the creation limits. One more counts its uploads of apps' secrets (shell-entry.ts). */
 export class FileQuota extends DurableObject {
   async take(): Promise<{ ok: boolean; retryAfter?: number }> {
     const r = allowCreate(this.ctx.storage.kv.get<number[]>("times") ?? [], Date.now());
