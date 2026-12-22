@@ -198,8 +198,8 @@
   flex-direction: column;
   min-height: 0;
 }
-/* Files from everywhere say where each is, which takes more room than what it is. */
-.rows[data-gathered] {
+/* Where a file is, and what an app does, take more room than a kind. */
+.rows[data-wide] {
   --cols: minmax(0, 1fr) minmax(0, 0.8fr) 84px 128px;
 }
 .rows-head,
@@ -297,7 +297,7 @@
 /* With no room for columns, what they said is a line under the name. */
 @container (max-width: 680px) {
   .rows,
-  .rows[data-gathered] {
+  .rows[data-wide] {
     --cols: minmax(0, 1fr);
   }
   .rows-head,

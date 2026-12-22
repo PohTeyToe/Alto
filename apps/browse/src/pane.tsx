@@ -7,9 +7,11 @@ import {
   Clock01Icon,
   CloudIcon,
   Copy01Icon,
+  DashboardSquare01Icon,
   Delete02Icon,
   Edit02Icon,
   FileAddIcon,
+  Files01Icon,
   Folder01Icon,
   FolderAddIcon,
   FolderExportIcon,
@@ -23,6 +25,7 @@ import {
   SmartPhone01Icon,
   SortByDown02Icon,
   SquareLock02Icon,
+  Store01Icon,
   Undo02Icon,
   UserAdd01Icon,
   UserMultipleIcon,
@@ -36,7 +39,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
-import { awaited, countIn, entryOf, folderEntries, groupsOf, hasLink, hostLabel, items, liveUrl, missingFrom, peopleIn, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
+import { awaited, countIn, entryOf, filesOf, folderEntries, groupsOf, hasLink, hostLabel, items, liveUrl, missingFrom, peopleIn, placeName, placeOf, samePlace, sharing, whereFile, whereIs, type Entry, type Place, type SortBy } from "./files";
 
 export type View = "icons" | "list" | "columns" | "gallery";
 /** In the order of the list's columns, by the same words. */
@@ -50,9 +53,10 @@ export const SORTS: { value: SortBy; label: string }[] = [
 /** A tap opens on a touch screen, where there is no double press. */
 export const touch = matchMedia("(hover: none)").matches;
 
-/** What a place is: a list of files, or a host (the device in the person's hands, the cloud, a computer of someone's) and its folders. */
+const LISTS = { recents: Clock01Icon, apps: DashboardSquare01Icon, home: Home01Icon, files: Files01Icon, shared: UserMultipleIcon, trash: Delete02Icon };
+/** What a place is: a list of its own, or a host (the device in the person's hands, the cloud, a computer of someone's) and its folders. */
 export function placeIcon(place: Place): AnyIcon {
-  if (place.at !== "folder") return place.at === "recents" ? Clock01Icon : place.at === "shared" ? UserMultipleIcon : Delete02Icon;
+  if (place.at !== "folder") return LISTS[place.at];
   if (place.folder) return Folder01Icon;
   return place.host === "device" ? (touch ? SmartPhone01Icon : LaptopIcon) : place.host === "cloud" ? CloudIcon : ServerStack01Icon;
 }
@@ -68,7 +72,7 @@ export interface Browse {
   /** Why the files couldn't be listed. */
   failed: string | undefined;
   place: Place;
-  /** What is typed in Search. While there is any, `entries` are the files it finds, on every host. */
+  /** What is typed in Search. While there is any, `entries` are the apps and files it finds, on every host. */
   query: string;
   entries: Entry[];
   /** Searches for what was typed. */
@@ -108,6 +112,8 @@ export interface Browse {
   /** Puts a file or a folder on Alto's Home, as an icon among the apps' that opens it. */
   addToHome: (entry: Entry) => void;
   emptyTrash: () => void;
+  /** Opens Alto's App Store, from Applications, for a person who has it. */
+  openStore: (() => void) | undefined;
   /** New folder and New file, where this place takes them. */
   newFolder: (() => void) | undefined;
   newFile: (() => void) | undefined;
@@ -133,10 +139,10 @@ function Plate({ size, icon, letter }: { size: number; icon?: AnyIcon; letter?: 
   );
 }
 
-/** A folder, or a file as its app's icon: the app's first letter when it has none. */
+/** A folder, or an app's icon, for the app or a file of its: the app's first letter when it has none. */
 export function Glyph({ entry, size }: { entry: Entry; size: number }) {
   if (entry.kind === "folder") return <Plate size={size} icon={Folder01Icon} />;
-  const { name, icon } = entry.file.app;
+  const { name, icon } = entry.kind === "app" ? entry.app : entry.file.app;
   if (icon) return <img className="glyph" src={icon} alt="" width={size} height={size} draggable={false} />;
   return <Plate size={size} letter={[...name][0]?.toUpperCase()} />;
 }
@@ -172,29 +178,38 @@ function SharedMark({ entry, brief }: { entry: Entry; brief?: boolean }) {
   );
 }
 
-const kindOf = (entry: Entry) => (entry.kind === "folder" ? "Folder" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
+const kindOf = (entry: Entry) => (entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
 const openedOf = (entry: Entry) => (entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
-const sizeOf = (index: FileIndex, entry: Entry) => (entry.kind === "folder" ? items(countIn(index, entry.folder)) : entry.kind === "file" && entry.file.size !== undefined ? formatSize(entry.file.size) : "");
+/** A file's size, or how much there is in a folder or of an app. */
+function sizeOf(index: FileIndex, entry: Entry): string {
+  if (entry.kind === "folder") return items(countIn(index, entry.folder));
+  if (entry.kind === "file") return entry.file.size === undefined ? "" : formatSize(entry.file.size);
+  const files = entry.kind === "app" ? filesOf(index, entry.app) : 0;
+  return files ? `${files} ${files === 1 ? "file" : "files"}` : "";
+}
 const leftOf = (file: TrashedFile) => {
   const days = daysLeft(file.purgeAt);
   return `${days} ${days === 1 ? "day" : "days"}`;
 };
 
 const sentence = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
-/** What a thing is, or where a file is in a place that gathers them. */
-const whatOf = (b: Browse, entry: Entry) => (b.gathered && entry.kind === "file" ? whereFile(b.index!, entry.file) : kindOf(entry));
+/** Whether this is Applications, where every thing is one, so each says what it does instead. */
+const inApps = (b: Browse) => b.place.at === "apps" && !b.query;
+/** What a thing is, or where it is in a place that gathers them. */
+const whatOf = (b: Browse, entry: Entry) =>
+  entry.kind === "app" ? (inApps(b) && entry.app.description) || (b.gathered ? "Applications" : kindOf(entry)) : b.gathered && entry.kind === "file" ? whereFile(b.index!, entry.file) : kindOf(entry);
 
 /** What a list says of a thing, a column each. */
 const cellsOf = (b: Browse, entry: Entry): string[] =>
-  entry.kind === "trashed" ? [kindOf(entry), sentence(ago(entry.file.deleted)), leftOf(entry.file)] : [whatOf(b, entry), sizeOf(b.index!, entry), sentence(openedOf(entry))];
+  entry.kind === "trashed" ? [kindOf(entry), sentence(ago(entry.file.deleted)), leftOf(entry.file)] : [whatOf(b, entry), sizeOf(b.index!, entry), sentence(entry.kind === "app" && inApps(b) ? ago(entry.app.added) : openedOf(entry))];
 
 /** The same in one line, where there are no columns: in a list with little room, and in the gallery. */
 const lineOf = (b: Browse, entry: Entry): string =>
-  (entry.kind === "trashed" ? [kindOf(entry), `deleted ${ago(entry.file.deleted)}`, `${leftOf(entry.file)} left`] : [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)]).filter(Boolean).join(" · ");
+  (entry.kind === "app" && inApps(b) ? [whatOf(b, entry)] : entry.kind === "trashed" ? [kindOf(entry), `deleted ${ago(entry.file.deleted)}`, `${leftOf(entry.file)} left`] : [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)]).filter(Boolean).join(" · ");
 
-/** The one thing a tile has room for: how much a folder holds, a file's kind, or the folder it is in. */
+/** The one thing a tile has room for: how much a folder holds or an app has, a thing's kind, or the folder a file is in. */
 const tileNote = (b: Browse, entry: Entry): string =>
-  entry.kind === "folder" ? sizeOf(b.index!, entry) : b.gathered && entry.kind === "file" ? placeName(b.index, placeOf(b.index!, entry.file)) : kindOf(entry);
+  entry.kind === "folder" || (entry.kind === "app" && inApps(b)) ? sizeOf(b.index!, entry) : b.gathered && entry.kind === "file" ? placeName(b.index, placeOf(b.index!, entry.file)) : kindOf(entry);
 
 // --- What can be done with a thing: the same rows in the menu of a right press and in the bar's More.
 
@@ -249,6 +264,14 @@ function EntryItems({ entry }: { entry: Entry }) {
         <Item icon={Delete02Icon} danger shortcut="mod+delete" onSelect={() => b.remove(entry)}>Delete</Item>
       </>
     );
+  if (entry.kind === "app")
+    return (
+      <>
+        <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
+        {!inApps(b) && <Item icon={DashboardSquare01Icon} onSelect={() => b.go({ at: "apps" }, entry.id)}>Show in Applications</Item>}
+        <InfoItem select={entry.id} />
+      </>
+    );
   const f = entry.file;
   const owner = ownsFile(index, f);
   const inCloud = f.host === "cloud" && !f.install && !f.workspace;
@@ -285,7 +308,8 @@ function PlaceItems() {
     <>
       {b.newFolder && <Item icon={FolderAddIcon} onSelect={b.newFolder}>New folder</Item>}
       {b.newFile && <Item icon={FileAddIcon} onSelect={b.newFile}>New file…</Item>}
-      {(b.newFolder || b.newFile) && <Line />}
+      {b.openStore && <Item icon={Store01Icon} onSelect={b.openStore}>Open App Store</Item>}
+      {(b.newFolder || b.newFile || b.openStore) && <Line />}
       {b.canSort && (
         <Sub icon={SortByDown02Icon} label="Sort by" width={180}>
           <SortItems />
@@ -322,8 +346,8 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
   const on = b.selected === entry.id;
   const pick = () => {
     if (on) return;
-    if (column === undefined || b.place.at !== "folder" || column === b.place.folder) b.select(entry.id);
-    else b.go({ at: "folder", host: b.place.host, folder: column }, entry.id);
+    if (column === undefined || entry.kind === "app" || (b.place.at === "folder" && column === b.place.folder)) b.select(entry.id);
+    else b.go({ at: "folder", host: entry.kind === "folder" ? entry.folder.host : entry.file.host, folder: column }, entry.id);
   };
   return {
     role: "option",
@@ -418,7 +442,7 @@ function Tiles() {
   const lead = leadOf(b.entries, b.selected);
   return (
     <ScrollFade className="pane-scroll">
-      <div className="tiles" role="listbox" aria-label={b.query ? "Files found" : placeName(b.index, b.place)}>
+      <div className="tiles" role="listbox" aria-label={b.query ? "Found" : placeName(b.index, b.place)}>
         <Grouped entries={b.entries}>{(entry) => <Tile key={entry.id} entry={entry} lead={entry.id === lead} />}</Grouped>
       </div>
     </ScrollFade>
@@ -456,9 +480,11 @@ function Rows() {
   const heads: { label: string; value?: SortBy }[] =
     b.place.at === "trash" && !b.query
       ? [{ label: "Name" }, { label: "Kind" }, { label: "Deleted", value: "date" }, { label: "Gone for good in" }]
-      : SORTS.map((s) => (b.gathered && s.value === "kind" ? { label: "Where" } : s));
+      : inApps(b)
+        ? [{ label: "Name", value: "name" }, { label: "About" }, { label: "Files" }, { label: "Added" }]
+        : SORTS.map((s) => (b.gathered && s.value === "kind" ? { label: "Where" } : s));
   return (
-    <div className="rows" data-gathered={b.gathered || undefined}>
+    <div className="rows" data-wide={b.gathered || inApps(b) || undefined}>
       <div className="rows-head">
         {heads.map(({ label, value }) => {
           const on = value === b.order;
@@ -480,7 +506,7 @@ function Rows() {
         })}
       </div>
       <ScrollFade className="pane-scroll">
-        <div className="rows-body" role="listbox" aria-label={b.query ? "Files found" : placeName(b.index, b.place)}>
+        <div className="rows-body" role="listbox" aria-label={b.query ? "Found" : placeName(b.index, b.place)}>
           <Grouped entries={b.entries}>{(entry) => <Row key={entry.id} entry={entry} lead={entry.id === lead} />}</Grouped>
         </div>
       </ScrollFade>
@@ -503,8 +529,7 @@ function ColumnRow({ entry, lead, column, open }: { entry: Entry; lead: boolean;
 
 /**
  * Columns: the host's top, then each folder on the way down to this one, then what the selected thing holds: a folder's
- * things. A place with no folders to go down (Recents, Shared, Trash, what Search
- * found) is one column of its things.
+ * things. A list of its own (Home, Recents, what Search found) is one column, and a folder selected in it the next.
  */
 function Columns() {
   const b = useBrowse();
@@ -512,8 +537,9 @@ function Columns() {
   const place = b.place.at === "folder" && !b.query ? b.place : undefined;
   const levels = place ? ["", ...pathTo(index, place.host, place.folder).map((d) => d.id)] : [];
   const picked = b.picked;
-  const next = place && picked?.kind === "folder" && picked.folder.host === place.host && picked.folder.parent === place.folder ? picked.folder.id : undefined;
-  const all = next === undefined ? levels : [...levels, next];
+  const next = picked?.kind === "folder" ? picked.folder : undefined;
+  const all = next ? [...levels, next.id] : levels;
+  const host = place?.host ?? next?.host ?? "";
   const here = place ? folderEntries(index, place.host, place.folder, b.order) : b.entries;
   const lead = leadOf(here, b.selected);
   // Its right end is where the person is: it comes into view as they go deeper.
@@ -534,15 +560,15 @@ function Columns() {
     <div className="columns" ref={node}>
       <ScrollFade x>
         {!place && (
-          <div className="column" role="listbox" aria-label={b.query ? "Files found" : placeName(index, b.place)}>
-            <Grouped entries={here}>{(entry) => <ColumnRow key={entry.id} entry={entry} lead={entry.id === lead} />}</Grouped>
+          <div className="column" role="listbox" aria-label={b.query ? "Found" : placeName(index, b.place)}>
+            <Grouped entries={here}>{(entry) => <ColumnRow key={entry.id} entry={entry} lead={entry.id === lead} open={entry.id === picked?.id && !!next} />}</Grouped>
           </div>
         )}
-        {place && all.map((folder, i) => {
-          const list = folder === place.folder ? here : folderEntries(index, place.host, folder, b.order);
+        {all.map((folder, i) => {
+          const list = folder === place?.folder ? here : folderEntries(index, host, folder, b.order);
           const id = `column:${folder}`;
           return (
-            <div key={i} className="column" role="listbox" aria-label={folder ? (index.folders.find((d) => d.host === place.host && d.id === folder)?.name ?? "") : hostLabel(index, place.host)} data-over={b.over === id || undefined} {...b.dropOn(id, place.host, folder)}>
+            <div key={i} className="column" role="listbox" aria-label={folder ? (index.folders.find((d) => d.host === host && d.id === folder)?.name ?? "") : hostLabel(index, host)} data-over={b.over === id || undefined} {...b.dropOn(id, host, folder)}>
               <Grouped entries={list}>{(entry) => <ColumnRow key={entry.id} entry={entry} lead={entry.id === lead} column={folder} open={entry.kind === "folder" && entry.folder.id === all[i + 1]} />}</Grouped>
               {!list.length && <p className="column-none">Empty</p>}
             </div>
@@ -599,7 +625,7 @@ function Gallery() {
       </div>
       <div className="gallery-strip" ref={strip}>
         <ScrollFade x>
-          <div className="thumbs" role="listbox" aria-orientation="horizontal" aria-label={b.query ? "Files found" : placeName(b.index, b.place)}>
+          <div className="thumbs" role="listbox" aria-orientation="horizontal" aria-label={b.query ? "Found" : placeName(b.index, b.place)}>
             {b.entries.map((entry) => (
               <Thumb key={entry.id} entry={entry} lead={entry.id === lead} shown={entry.id === lead} />
             ))}
@@ -624,7 +650,7 @@ const ROLES = { owner: "Owner", editor: "Can edit", viewer: "Can view" };
 function useCovered(slot: RefObject<HTMLElement | null>) {
   const [covered, setCovered] = useState(false);
   useEffect(() => {
-    const look = () => setCovered([...document.querySelectorAll(".menu:popover-open, dialog[open]")].some((over) => !over.contains(slot.current)));
+    const look = () => setCovered([...document.querySelectorAll(".menu:popover-open, .dialog:popover-open, dialog[open]")].some((over) => !over.contains(slot.current)));
     // One taken out of the page while it is open says nothing as it goes.
     const gone = new MutationObserver(look);
     gone.observe(document.body, { childList: true, subtree: true, attributeFilter: ["open"] });
@@ -731,6 +757,16 @@ function Facts({ entry }: { entry: Entry | undefined }) {
         <Fact name="Where">{whereIs(index, entry.folder.host, entry.folder.parent)}</Fact>
       </dl>
     );
+  if (entry.kind === "app") {
+    const { description, version, added } = entry.app;
+    return (
+      <dl>
+        {description && <Fact name="About">{description}</Fact>}
+        {version && <Fact name="Version">{version}</Fact>}
+        <Fact name="Added">{sentence(ago(added))}</Fact>
+      </dl>
+    );
+  }
   const f = entry.file;
   const shared = sharing(f);
   return (
@@ -851,13 +887,25 @@ function Nothing() {
         </button>
       </>
     );
-  if (b.query) return <p>No files match “{b.query.trim()}”. Search looks at names, not at what is in files.</p>;
+  if (b.query) return <p>Nothing matches “{b.query.trim()}”. Search looks at names, not at what is in files.</p>;
+  if (place.at === "apps")
+    return (
+      <>
+        <p>Apps you add to Alto show up here.</p>
+        {b.openStore && (
+          <button type="button" className="outline-btn" onClick={b.openStore}>
+            Open App Store
+          </button>
+        )}
+      </>
+    );
+  if (place.at === "home") return <p>Nothing is on Home. Add to Home, in a file's or a folder's menu, puts it here.</p>;
   if (place.at === "recents") return <p>Files you open show up here.</p>;
   if (place.at === "shared") return <p>Files shared with you, and the ones you share, show up here.</p>;
   if (place.at === "trash") return <p>Trash is empty.</p>;
   return (
     <>
-      <p>{place.folder ? "This folder is empty." : `No files on ${placeName(b.index, place)} yet.`}</p>
+      <p>{place.at === "files" ? "No files yet." : place.folder ? "This folder is empty." : `No files on ${placeName(b.index, place)} yet.`}</p>
       {b.newFile && (
         <button type="button" className="outline-btn" onClick={b.newFile}>
           New file
