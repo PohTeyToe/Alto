@@ -51,7 +51,8 @@ import { SESSION_APP } from "./agent-sessions";
 import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidErrorCode, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import { STORE_CATALOG } from "./names";
 import { NOT_OFFERED, isOffered } from "./offers";
-import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
+import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, overBuilds, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
+import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
 
 class BodyTooBig extends Error {}
 
@@ -775,6 +776,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-alto-did": s.did, "x-alto-bundle-hash": s.hash, "x-alto-upload-proof": s.proof },
         });
       }
+      const over = await overBuilds(this.ctx.exports, user, bytes.length);
+      if (over) return over;
       return json(await mintDeploy(this.ctx.exports, user, { app: q.get("app") ?? "", bytes, note: q.get("note") ?? undefined, store: q.get("store") ?? undefined }));
     } catch (e) {
       if (e instanceof MintError) return fail(e.code, e.message, e.status);
@@ -1028,6 +1031,12 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           return fail("no-upload", `That upload isn't open: ${e instanceof Error ? e.message : String(e)}`, 404);
         }
       }
+      // A start says its whole size (beginParts holds it to that); its end only names the parts.
+      if (by && !q.has("hash")) {
+        const size = Number(q.get("size"));
+        const over = Number.isSafeInteger(size) && size > 0 ? await overBuilds(this.ctx.exports, by, size) : undefined;
+        if (over) return over;
+      }
       const to = new URL("https://store/parts");
       for (const name of ["size", "hash", "upload", "at", "sig"]) if (q.has(name)) to.searchParams.set(name, q.get(name)!);
       to.searchParams.set("did", did);
@@ -1050,9 +1059,13 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       }
       // GET and HEAD of a bundle by hash: the dashboard worker redirects them to BUNDLES itself (toBundle).
       if (request.method === "POST" && !m[2]) {
-        if (!(await this.#user(request))) return fail("signed-out", "Sign in to upload app backends.", 401);
+        const by = await this.#user(request);
+        if (!by) return fail("signed-out", "Sign in to upload app backends.", 401);
         const moved = await this.#movedOut(did);
         if (moved) return moved;
+        // A body that doesn't say its size counts as the most one may be.
+        const over = await overBuilds(this.ctx.exports, by, Math.min(Number(request.headers.get("content-length")) || BUNDLE_MAX_BYTES, BUNDLE_MAX_BYTES));
+        if (over) return over;
         return store.fetch(
           new Request(`https://store/put?did=${encodeURIComponent(did)}`, {
             method: "POST",

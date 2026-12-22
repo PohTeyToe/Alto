@@ -186,6 +186,10 @@ export const LIMITS = {
   schedulesTold: 50,
   /** Invites one person sends per hour, across their files: a flood can't push real ones out of an Inbox. */
   invitesPerHour: 30,
+  /** New files one person makes per day (UTC), in every app: the per-app cap alone is none for someone who makes apps. */
+  newFilesPerDay: 500,
+  /** Bytes of builds one person sends the cloud per day (UTC), in every app. */
+  buildBytesPerDay: 4 * 1024 ** 3,
   /** Invites one person may have waiting in another's Invited at once: one sender can't fill it. */
   invitesPendingFromOne: 5,
   membersPerLiveWorker: 100,
@@ -207,6 +211,17 @@ export const LIMITS = {
   // each app's daily spend limit (workers/cloud/ai-account.ts), at most
   // MAX_OUTPUT_TOKENS a call, DEFAULT_OUTPUT_TOKENS unless it asks (workers/cloud/ai.ts).
 } as const;
+
+/** Inbox.spend for `user`; true when it can't be counted (an Inbox a deploy behind has no such method for some minutes). */
+export const spendToday = (exports: any, user: string, what: "newFilesPerDay" | "buildBytesPerDay", n: number): Promise<boolean> =>
+  Promise.resolve(exports.Inbox.getByName(user).spend(what, n)).catch(() => true);
+
+/** The refusal when `user` sent more bytes of builds today than LIMITS.buildBytesPerDay with these `bytes`; undefined when they fit, and then they are counted. */
+export async function overBuilds(exports: any, user: string, bytes: number): Promise<Response | undefined> {
+  if (await spendToday(exports, user, "buildBytesPerDay", bytes)) return undefined;
+  log("over-day-limit", { what: "buildBytesPerDay" });
+  return fail("quota", `At most ${LIMITS.buildBytesPerDay / 1024 ** 3} GB of builds a day. Try again tomorrow.`, 507);
+}
 
 /** What every request without the platform's sign-in gets, unless it reaches a file its owner opened to the web. */
 export const signedOut = () => fail("signed-out", "Sign in to Alto to use this app's cloud.", 401);
@@ -457,6 +472,15 @@ export class Inbox extends DurableObject<Env> {
     const n = sent?.hour === hour ? sent.n + 1 : 1;
     if (n > LIMITS.invitesPerHour) return false;
     this.ctx.storage.kv.put("invites-sent", { hour, n });
+    return true;
+  }
+  /** Counts `n` more of `what` for this person today (UTC): false, and nothing counted, when that is over LIMITS[what]. */
+  spend(what: "newFilesPerDay" | "buildBytesPerDay", n: number): boolean {
+    const day = Math.floor(Date.now() / 86_400_000);
+    const spent = this.ctx.storage.kv.get<{ day: number; n: number }>(`spent:${what}`);
+    const total = (spent?.day === day ? spent.n : 0) + n;
+    if (total > LIMITS[what]) return false;
+    this.ctx.storage.kv.put(`spent:${what}`, { day, n: total });
     return true;
   }
   /** The invites still open, newest first. */
