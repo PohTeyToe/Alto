@@ -46,7 +46,7 @@ import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
-import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, isAgentCall, jsonBody, listedKey, log, readFeed, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
+import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, inviteNoticeKey, isAgentCall, jsonBody, listedKey, log, readFeed, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
 
 /** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
 function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
@@ -1945,7 +1945,7 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 429);
     this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
-    if (!had) await inbox.add({ app: meta.app, title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${title ?? "a file"}`, body: "Accept or decline it in Alto Home.", at: now } satisfies Notice);
+    if (!had) await inbox.add({ app: meta.app, key: inviteNoticeKey(meta.app, id), title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${title ? `“${noticeText(title)}”` : "a file"}`, body: "Accept or decline it in Alto Home.", path: "/", at: now } satisfies Notice);
     return undefined;
   }
 

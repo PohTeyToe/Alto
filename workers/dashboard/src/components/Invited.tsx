@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { useArmed } from "./useArmed";
 import { answerInvite, invites, type Invite } from "../lib/cloud";
 import { dropLiveWorkersCache } from "../lib/backend";
@@ -11,11 +12,17 @@ const AS = { editor: "an editor", viewer: "a viewer" } as const;
 /**
  * Home's Invited: files someone with no link to this person yet shared with them (workers/cloud/worker.ts
  * #sendInvite), each with who invited them and as what. Nothing of the file opens until they accept; Decline ends it
- * for both sides. None to show (or no cloud here): nothing at all.
+ * for both sides. None to show (or no cloud here): nothing at all. An accepted file opens (`onAccepted`), as a joined one
+ * does; of several accepted before one has opened, the last.
  */
-export function Invited({ account, onAccepted }: { account: string; onAccepted: () => void }) {
+export function Invited({ account, onAccepted }: { account: string; onAccepted: (i: Invite, last: () => boolean) => Promise<void> }) {
   const [list, setList] = useState<Invite[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<Record<string, "answering" | "opening">>({});
+  const accepted = useRef(0);
+  /** The invites answered here: a read begun before an answer landed doesn't bring its row back. */
+  const answeredHere = useRef(new Set<string>());
+  // Another for each open of Home, the one from an invite's notice while Home shows too.
+  const { key: visit } = useLocation();
   // Accept gives access: armed only once the person can have seen it, as a permission's yes is.
   const armed = useArmed();
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
@@ -25,37 +32,51 @@ export function Invited({ account, onAccepted }: { account: string; onAccepted: 
     // Signed out there are none to ask for (the cloud answers 401).
     if (account !== "signed-in") return setList([]);
     let live = true;
-    void invites().then(
-      (l) => live && setList(l),
-      () => live && setList([]),
-    );
+    const read = () =>
+      void invites().then(
+        (l) => live && setList(l.filter((i) => !answeredHere.current.has(`${keyOf(i)} ${i.at}`))),
+        // What was listed stays: answering one says what is wrong.
+        () => {},
+      );
+    read();
+    // Back on this window, from the notice that says one came, say.
+    window.addEventListener("focus", read);
     return () => {
       live = false;
+      window.removeEventListener("focus", read);
     };
-  }, [account]);
+  }, [account, visit]);
 
-  if (list.length === 0) return null;
+  // With the last one gone, why it didn't open still shows.
+  if (list.length === 0 && !error) return null;
 
   const answer = async (i: Invite, accept: boolean) => {
     const key = keyOf(i);
-    setBusy(key);
+    const mine = accept ? ++accepted.current : 0;
+    setBusy((b) => ({ ...b, [key]: "answering" }));
     setError(null);
+    let answered = false;
     try {
       await answerInvite(i, accept);
-      setList((l) => l.filter((x) => keyOf(x) !== key));
+      answered = true;
+      answeredHere.current.add(`${key} ${i.at}`);
       if (accept) {
         // The app's file list is read again, not its 5 s memo, so Home's relist shows the file.
         dropLiveWorkersCache(i.app);
-        onAccepted();
+        setBusy((b) => ({ ...b, [key]: "opening" }));
+        await onAccepted(i, () => mine === accepted.current).catch((e: unknown) => {
+          throw new Error(`You're on ${i.title ?? "the file"} now, but it didn't open: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+        });
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      // Withdrawn or expired meanwhile: it goes from the list, with why.
-      if ((e as { code?: string }).code === "no-invite") setList((l) => l.filter((x) => keyOf(x) !== key));
       setError({ key, message });
+      // Withdrawn or expired meanwhile, or accepted and not opened: it goes from the list, with why. Any other stays, to answer again.
+      if (!answered && (e as { code?: string }).code !== "no-invite") return;
     } finally {
-      setBusy(null);
+      setBusy(({ [key]: _, ...b }) => b);
     }
+    setList((l) => l.filter((x) => keyOf(x) !== key));
   };
 
   return (
@@ -78,10 +99,10 @@ export function Invited({ account, onAccepted }: { account: string; onAccepted: 
                 </span>
               </span>
               <span className="home-invited-actions flex gap-1.5 pr-2">
-                <button type="button" disabled={!armed || busy === key} onClick={() => armed && void answer(i, true)} aria-label={`Accept ${title}`}>
-                  Accept
+                <button type="button" disabled={!armed || !!busy[key]} onClick={() => armed && void answer(i, true)} aria-label={`Accept ${title}`}>
+                  {busy[key] === "opening" ? "Opening…" : "Accept"}
                 </button>
-                <button type="button" className={ghostButton} disabled={busy === key} onClick={() => void answer(i, false)} aria-label={`Decline ${title}`}>
+                <button type="button" className={ghostButton} disabled={!!busy[key]} onClick={() => void answer(i, false)} aria-label={`Decline ${title}`}>
                   Decline
                 </button>
               </span>

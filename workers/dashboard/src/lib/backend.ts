@@ -14,7 +14,7 @@
 //
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
 import type { InstalledApp } from "./apps";
-import { CloudError, dropCloudTreeCache, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
+import { CloudError, dropCloudTreeCache, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, noAnswer, type LazyBundle } from "./cloud";
 import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
@@ -142,9 +142,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
   } catch (e) {
     if (signal.aborted) throw e;
     if (e instanceof CloudError) return jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message);
-    // fetch's own failure, whose words differ by browser ("Failed to fetch", "Load failed"): said as what it is.
-    const away = navigator.onLine ? "Alto can't reach the cloud right now. Try again in a moment." : "You're offline. Try again once you're connected.";
-    return jsonError(503, "cloud-unavailable", e instanceof TypeError ? away : String(e));
+    return jsonError(503, "cloud-unavailable", e instanceof TypeError ? noAnswer() : String(e));
   }
 }
 

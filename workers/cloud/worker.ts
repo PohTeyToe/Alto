@@ -365,15 +365,18 @@ export interface Notice {
   key?: string;
   /**
    * Where a tap opens it, in the shell: a file's address (/<handle>/<folders>/<name>) for a storage notice, the file
-   * as /a/<app>/<id> for an app's notify().
+   * as /a/<app>/<id> for an app's notify(), Home (/) for an invite, which waits there.
    */
   path?: string;
   /** Alto's line in place of what the app sent, till the person allows it notifications (Inbox list). */
   held?: true;
 }
 
-/** Whether a notice is Alto's own (a file filling up), not an app's words. */
-const ownNotice = (n: Notice) => n.key?.startsWith("storage ") === true;
+/** The Inbox key of an invite's notice, which goes with the invite. */
+export const inviteNoticeKey = (app: string, id: string) => `invite ${app} ${id}`;
+
+/** Whether a notice is Alto's own (a file filling up, an invite), not an app's words. An app's key starts otherwise (push.ts appNoticeKey). */
+const ownNotice = (n: Notice) => /^(?:storage|invite) /.test(n.key ?? "");
 
 /**
  * A share waiting on its person (#membersCall): the file, who shared it, as what, and until when. It gives no access
@@ -410,6 +413,7 @@ export class Inbox extends DurableObject<Env> {
     const all = this.ctx.storage.kv.get<Invite[]>("invites") ?? [];
     const rest = all.filter((x) => !(x.app === app && x.id === id));
     if (rest.length !== all.length) this.ctx.storage.kv.put("invites", rest);
+    this.remove(inviteNoticeKey(app, id));
   }
   /** Counts one invite this person sends: false once they sent LIMITS.invitesPerHour in this hour. */
   sendInvite(): boolean {

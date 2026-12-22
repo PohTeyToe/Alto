@@ -126,6 +126,10 @@ export async function appForLink(linked: string, linkedHint: string | undefined,
   return app;
 }
 
+/** This device's file for LiveWorker `id` that a link or an invite named, of its app: the one it has, or one made now. In one step: two at once make one. */
+export const fileForLink = (app: Pick<AppSummary, "id" | "bundleId" | "name">, id: string) =>
+  findOrCreateLiveFile(app, (files) => files.find((g) => g.kind === "cloud" && g.actor === id), { kind: "cloud", actor: id, from: "link" });
+
 export function ShareOpen() {
   // The router has decoded the segment already; a second decode would throw on a stray '%'.
   const { did = "", id = "" } = useParams();
@@ -176,7 +180,7 @@ export function ShareOpen() {
       }
       // Found or made in one step: this effect runs twice in development, and two at once made two files of one link.
       const liveFile = id
-        ? await findOrCreateLiveFile(app, (files) => files.find((g) => g.kind === "cloud" && g.actor === id), { kind: "cloud", actor: id, from: "link" })
+        ? await fileForLink(app, id)
         : await findOrCreateLiveFile(app, (files) => files[0], { from: "link" });
       if (dead) return;
       launchLinks.set(liveFile.id, link);

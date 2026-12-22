@@ -223,6 +223,9 @@ export class CloudError extends Error {
   }
 }
 
+/** What to say when a request to the cloud got no answer at all: fetch's own words differ by browser ("Failed to fetch", "Load failed"). */
+export const noAnswer = () => (navigator.onLine ? "Alto can't reach the cloud right now. Try again in a moment." : "You're offline. Try again once you're connected.");
+
 async function cloudJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   return cloudAnswer<T>(await fetch(`/api/cloud${path}`, { credentials: "same-origin", cache: "no-store", ...init }));
 }
@@ -617,7 +620,9 @@ export async function invites(): Promise<Invite[]> {
 
 /** Accepts (the file is theirs as the role it names) or declines (gone for both sides) one invite. */
 export async function answerInvite(i: Pick<Invite, "app" | "id">, accept: boolean): Promise<void> {
-  await cloudJson("/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: i.app, id: i.id, accept }) });
+  await cloudJson("/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: i.app, id: i.id, accept }) }).catch((e: unknown) => {
+    throw e instanceof TypeError ? new CloudError("unreachable", noAnswer()) : e;
+  });
   // Accepted, the file is theirs now: the next /actors, Home's relist right after, must include it.
   dropCloudTreeCache();
 }

@@ -22,7 +22,7 @@ import { choosesAll, useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
-import { getTabInfo, openTab, useTabInfoVersion, useTabs } from "../lib/tabs";
+import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
@@ -31,7 +31,7 @@ import { openBrowse } from "../lib/open-browse";
 import { useFiles } from "../lib/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
-import { CloudError, useAccount, type CloudTrashed } from "../lib/cloud";
+import { CloudError, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
@@ -359,6 +359,18 @@ export function Dashboard() {
     takeRemoveFailure();
   }, [removeFailure]);
   const { go, goFromHere, launch, openFromStore, storeList } = useOpenApp(fail);
+
+  /** A file whose invite was just accepted: opened as a joined one is (pages/ShareOpen.tsx), its app got first where it isn't here. Only while the person is still on Home, and it is the `last` they accepted. */
+  async function openAccepted(i: Invite, last: () => boolean) {
+    const open = goFromHere();
+    setRelist((n) => n + 1);
+    const { appForLink, fileForLink } = await import("./ShareOpen");
+    const file = await fileForLink(await appForLink(i.app, undefined, `${window.location.origin}/a/${encodeURIComponent(i.app)}/${encodeURIComponent(i.id)}`), i.id);
+    if (!last()) return;
+    // A tab it has already, refused before the invite was accepted, launches again.
+    relaunchTab(file.id);
+    open(file.id);
+  }
 
   async function makeNew(appId: string) {
     // Made either way; opened only when the person is still where they asked.
@@ -802,7 +814,7 @@ export function Dashboard() {
       onPointerMove={held.onPointerMove}
     >
       <Toasts toasts={error ? [error] : []} top="calc(var(--header-h) + 8px)" onClose={() => setError(null)} />
-      <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
+      <Invited account={account} onAccepted={openAccepted} />
       {/* Home's own shape once it is known, loading again (a pull): its icons and widgets where they are; until then, any. */}
       <SkeletonReveal
         loading={waiting}

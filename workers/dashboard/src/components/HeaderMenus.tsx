@@ -270,7 +270,7 @@ function ViewMenu({ anchor, onClose }: { anchor: HTMLElement | null; onClose: ()
 /**
  * The cloud's notifications to the person: what apps sent them (alto.notify()), and Alto's own, each under the name
  * of the app it is from ("From Tasks": the words are the app's). An app never allowed notifications has one line, Alto's
- * (`held`), with the question; one Alto can't ask about here has none. One with a path (a file filling up, an app's notice) opens it when tapped. An app that lists
+ * (`held`), with the question; one Alto can't ask about here has none. One with a path (a file filling up, an app's notice, an invite: Home, where it waits) opens it when tapped. An app that lists
  * "notifications" in alto.apis and was never asked is asked from its newest notice here (src/lib/push.ts). None (or
  * still loading): no section at all.
  */
@@ -299,11 +299,13 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
       <div className="header-menu-notes py-0 px-2">
         <ul className="account-notes mt-0 mx-0 mb-1.5 p-0 list-none grid gap-1.5 [&_li]:grid [&_span]:text-muted-foreground [&_span]:text-caption">
           {notes.map((n) => {
+            // Alto's own words (workers/cloud/worker.ts ownNotice), not the app's.
+            const own = /^(?:storage|invite) /.test(n.key ?? "");
             const text = (
               <>
-                {(n.appName || !n.key?.startsWith("storage ")) && (
+                {(n.appName || !own) && (
                   <span>
-                    {n.held || n.key?.startsWith("storage ") ? "" : "From "}
+                    {n.held || own ? "" : "From "}
                     {n.appName ? shownName(n.appName, n.app) : "an app that isn’t on this device"}
                   </span>
                 )}
