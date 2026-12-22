@@ -24,6 +24,7 @@ import { saveTab } from "./drafts";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
 import { allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
+import { say } from "./say";
 import { askOwner } from "./owner-prompts";
 import { askDelete } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
@@ -344,7 +345,11 @@ async function cloudRequest(
     case "alto:install": {
       // alto.install(bundle): Alto's own prompt, then the app installs and opens in a tab (src/lib/app-install.ts).
       const installed = await requestInstall(current, msg.bundle);
-      window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: await openApp(installed.id) }));
+      // It is installed, whether it opens now or not.
+      await openApp(installed.id).then(
+        (id) => id && window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
+        (e: unknown) => say(e instanceof Error ? e.message : String(e), true),
+      );
       return { app: { name: installed.name, did: installed.bundleId } };
     }
     case "alto:agents-start":

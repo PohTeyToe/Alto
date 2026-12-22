@@ -461,24 +461,25 @@ function fileAppTab(appId: string, liveFiles: readonly LiveFile[], tabs: readonl
  * What opening an app (from Home, Apps, the App Store or an install link) does: the tab id to go
  * to. A file-based app (alto.extension) goes to its open tab, else its start page (src/start), where the person picks
  * or makes a file. Any other app opens its home file (alto.home), else its last-used file or workspace, else a new one.
+ * Undefined when the person said not now to a question about it (goWithout): nothing opens, and nothing went wrong.
  */
-export function openApp(appId: string): Promise<string> {
+export function openApp(appId: string): Promise<string | undefined> {
   // One at a time per app: a second press while its hosts are asked neither asks the person twice nor makes two files.
   let run = openings.get(appId);
   if (!run) {
     // The person asks anew: a host that just ran out of time may be on by now.
     askHostsAgain();
     run = (async () => {
-      const id = (await whereAppOpens(appId, true))!;
-      const app = await getApp(appId);
-      if (app && !app.extension) void sayOther(app, id).catch(() => {});
+      const id = await whereAppOpens(appId, true);
+      const app = id === undefined ? undefined : await getApp(appId);
+      if (id && app && !app.extension) void sayOther(app, id).catch(() => {});
       return id;
     })().finally(() => openings.delete(appId));
     openings.set(appId, run);
   }
   return run;
 }
-const openings = new Map<string, Promise<string>>();
+const openings = new Map<string, Promise<string | undefined>>();
 
 /**
  * Where openApp goes when that is a file there already, without making one (undefined otherwise): what a press on the
@@ -494,15 +495,15 @@ export function findOpen(appId: string): Promise<string | undefined> {
  */
 export const openMakesFile = (app: InstalledApp): boolean => !app.extension || (!app.startPage && startsAsDraft(app));
 
-/** How long an opening app waits for a host besides the default one before the person hears of it (goWithout), who can wait on or not. */
+/** How long an opening app waits for a host before it goes by what this device knows (homeAt), or the person hears of it (goWithout) and can wait on or not. */
 const OPEN_WAIT_MS = 2_000;
 
-/** The app's files by host; not `patient`: a host besides the default one that takes over OPEN_WAIT_MS counts as one that didn't answer. */
+/** The app's files by host; not `patient`: one that takes over OPEN_WAIT_MS counts as one that didn't answer. */
 function listsOf(app: InstalledApp, patient: boolean): HostList[] {
   const lists = liveWorkersByHost(backendApp(app));
   if (patient) return lists;
   const late = new Promise<undefined>((done) => setTimeout(done, OPEN_WAIT_MS));
-  return lists.map((l) => (l.host === defaultLiveWorkerHost() ? l : { ...l, entries: Promise.race([l.entries, late]) }));
+  return lists.map((l) => ({ ...l, entries: Promise.race([l.entries, late]) }));
 }
 
 const hostOf = (liveWorker: string) => parseLiveWorkerId(liveWorker)?.host ?? CLOUD;
@@ -542,32 +543,42 @@ async function mayHold(app: InstalledApp, missing: string[]): Promise<string[]> 
 /**
  * An app with no file on the hosts that answered, while `missing` didn't: the host it goes on with, once the person says
  * so where one of them may have its file, or "again" when it was found meanwhile. `other`: a home file there is, while the
- * default host may have the one that counts. `look`: waits for them (home-question.ts). Throws when nothing can be done
- * without them, and "cancelled" on a no.
+ * default host may have the one that counts. `look`: waits for them (home-question.ts), and answers those that still don't
+ * say. Undefined on a no; throws when nothing can be done without them.
  */
-async function goWithout(app: InstalledApp, missing: string[], look: () => Promise<string[]>, other?: string): Promise<string> {
+async function goWithout(app: InstalledApp, missing: string[], look: () => Promise<string[]>, other?: string): Promise<string | undefined> {
   const usual = defaultLiveWorkerHost();
   if (!missing.length) return usual;
-  const at = other ? hostOf(other) : [usual, CLOUD].find((h) => !missing.includes(h));
-  if (!at) throw filesUnread(missing);
-  const may = await mayHold(app, missing);
-  // Nothing to ask, but where a new file would go to another host than the person's own choice.
-  if (!may.length && (other || at === usual)) return at;
+  const canGoOn = (without: string[]) => [usual, CLOUD].find((h) => !without.includes(h));
+  const at = other ? hostOf(other) : canGoOn(missing);
+  if (!at) {
+    // Nowhere to make a file yet: they may only be slow.
+    const still = await look();
+    if (still.length && !canGoOn(still)) throw filesUnread(still);
+    return "again";
+  }
+  // The hosts to ask about: those that may have its file; all of them where a new one would go to another host than the person's own choice.
+  const toAsk = async (hosts: string[]) => {
+    const may = await mayHold(app, hosts);
+    return may.length || other || at === usual ? may : hosts;
+  };
+  const asked = await toAsk(missing);
+  if (!asked.length) return at;
   const here = !other && at === CLOUD && (await loadAccount()).status !== "signed-in";
   const place = hostInSentence(here ? DEVICE : at);
   const go = await askWithout({
     app,
-    missing: may.length ? may : missing,
+    missing: asked,
     without: other ? `Open the one on ${place}` : `New file on ${place}`,
     ...(other && { there: place }),
     look: async () => {
       askHostsAgain();
       const still = await look();
-      return still.length ? ((await mayHold(app, still)).length ? mayHold(app, still) : still) : [];
+      // The default host is back: what to do is decided anew.
+      return missing.includes(usual) && !still.includes(usual) ? [] : toAsk(still);
     },
   });
-  if (!go) throw new CloudError("cancelled", `${app.name} wasn't opened.`);
-  return go === "again" ? go : at;
+  return go === "without" ? at : go;
 }
 
 /** The app goes on with the file `id` while `missing` didn't answer: remembered, so that they are asked once back (sayOther). */
@@ -621,7 +632,7 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
   }
   if (app.home) {
     if (make) return homeOf(app);
-    const at = app.remote ? undefined : await homeAt(app);
+    const at = app.remote ? undefined : await homeAt(app, false);
     if (at && "liveFile" in at) return at.liveFile;
     return at?.liveWorker && (await findLiveWorkerLiveFile(app.id, at.liveWorker))?.id;
   }
@@ -640,14 +651,15 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
       return now.own.length ? [] : now.missing;
     });
     if (at === "again") continue;
+    if (at === undefined) return undefined;
     const id = await newFile(app, at);
     await wentWithout(id, missing);
     return id;
   }
 }
 
-/** A home app's one file (homeAt), made where no host has it yet. */
-async function homeOf(app: InstalledApp): Promise<string> {
+/** A home app's one file (homeAt), made where no host has it yet; undefined on a no (goWithout). */
+async function homeOf(app: InstalledApp): Promise<string | undefined> {
   for (;;) {
     const at: Awaited<ReturnType<typeof homeAt>> = app.remote ? { missing: [] } : await homeAt(app, false);
     if ("liveFile" in at) return at.liveFile;
@@ -660,6 +672,7 @@ async function homeOf(app: InstalledApp): Promise<string> {
         return "liveFile" in now || now.liveWorker ? [] : now.missing;
       }, at.other);
       if (host === "again") continue;
+      if (host === undefined) return undefined;
       without = at.missing;
       liveWorker = at.other;
       const cls = firstClass(app);

@@ -15,6 +15,7 @@ import {
 import { openSettings } from "../lib/sandbox";
 import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
+import { hostInSentence } from "../lib/files";
 import { answerHomePrompt, type HomePrompt } from "../lib/home-question";
 import { answerInstallPrompt, type InstallPrompt } from "../lib/app-install";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../lib/install-question";
@@ -363,6 +364,7 @@ function WithoutHostDialog({ prompt }: { prompt: Extract<HomePrompt, { missing: 
   const [missing, setMissing] = useState(prompt.missing);
   const [looking, setLooking] = useState(true);
   const one = missing.length === 1;
+  const names = missing.map(hostInSentence);
   const again = async () => {
     setLooking(true);
     const still = await prompt.look().catch(() => missing);
@@ -372,9 +374,9 @@ function WithoutHostDialog({ prompt }: { prompt: Extract<HomePrompt, { missing: 
   };
   useEffect(() => void again(), []);
   return (
-    <Dialog onClose={() => answerHomePrompt(prompt.id, undefined)} heading={looking ? `Looking for your ${prompt.app.name} file` : `${hostList(missing, "conjunction")} ${one ? "is" : "are"} out of reach`} icon={<AppIcon name={prompt.app.name} icon={prompt.app.icon} appKey={prompt.app.key} />}>
+    <Dialog onClose={() => answerHomePrompt(prompt.id, undefined)} heading={looking ? `Looking for your ${prompt.app.name} file` : `${hostList(names, "conjunction").replace(/^the /, "The ")} ${one ? "is" : "are"} out of reach`} icon={<AppIcon name={prompt.app.name} icon={prompt.app.icon} appKey={prompt.app.key} />}>
       <p className={noticeLine}>
-        {looking ? `It may be on ${hostList(missing, "disjunction")}. No answer yet.` : `Your ${prompt.app.name} file may be on ${one ? "it" : "one of them"}.`} {prompt.there ? `There is also one on ${prompt.there}. ` : ""}Go on without {one ? missing[0] : "them"}, and Alto tells you if {one ? "it has" : "they have"} one when {one ? "it's" : "they're"} back. You keep both.
+        {looking ? `It may be on ${hostList(names, "disjunction")}. No answer yet.` : `Your ${prompt.app.name} file may be on ${one ? "it" : "one of them"}.`} {prompt.there ? `There is also one on ${prompt.there}. ` : ""}Go on without {one ? names[0] : "them"}, and Alto tells you if {one ? "it has" : "they have"} one when {one ? "it's" : "they're"} back. You keep both.
       </p>
       <div className={dialogActions}>
         <button type="button" className="ghost" onClick={() => answerHomePrompt(prompt.id, undefined)}>

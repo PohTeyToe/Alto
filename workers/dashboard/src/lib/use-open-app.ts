@@ -5,7 +5,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { openStoreApp, type CatalogApp } from "./catalog";
 import { openApp } from "./files";
-import { wasCancelled } from "./cloud";
 import { openAt, type OpenAt } from "./opening";
 import { copyOf } from "../../app-moves";
 import { markOpenStart } from "./sandbox";
@@ -21,17 +20,15 @@ export interface StoreItem {
   open: () => void;
 }
 
-export function useOpenApp(failed: (e: unknown) => void) {
-  // A no to Alto's own question is no failure.
-  const fail = (e: unknown) => void (wasCancelled(e) || failed(e));
+export function useOpenApp(fail: (e: unknown) => void) {
   const navigate = useNavigate();
   /** The store apps being added now. */
   const [opening, setOpening] = useState<string[]>([]);
   const go = (to: string | OpenAt) => openAt(typeof to === "string" ? { id: to } : to, navigate);
-  /** `go`, unless the person went elsewhere (another tab) while the file was looked up: then it doesn't open over them. */
+  /** `go`, unless the person went elsewhere (another tab) while the file was looked up: then it doesn't open over them. Nothing to open (openApp's no) opens nothing. */
   const goFromHere = () => {
     const at = window.location.href;
-    return (to: string | OpenAt) => void (window.location.href === at && go(to));
+    return (to: string | OpenAt | undefined) => void (to && window.location.href === at && go(to));
   };
   /** An app opened without a file: a file-based app's open tab or start page; any other's home file, else its last-used file, or a new one. */
   const launch = (appId: string) => openApp(appId).then(goFromHere(), fail);
@@ -43,7 +40,7 @@ export function useOpenApp(failed: (e: unknown) => void) {
     setOpening((ids) => [...ids, c.id]);
     void openStoreApp(c)
       .then((id) => {
-        if (window.location.pathname !== at) return;
+        if (!id || window.location.pathname !== at) return;
         markOpenStart(started);
         navigate(`/apps/${id}`);
       }, fail)

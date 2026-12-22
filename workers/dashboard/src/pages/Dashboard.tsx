@@ -392,18 +392,22 @@ export function Dashboard() {
     let last: string | undefined;
     /** A folder's place in Browse, which only showing it goes to: it is shown over the others. */
     let folder: OpenAt | undefined;
+    /** Whether any of them is an app or a pin at all. */
+    let opens = false;
     for (const id of ids) {
       const entry = notHere.get(id);
-      if (entry) openTab((last = await openStoreApp(entry)));
-      else if (appOf(id)) openTab((last = await openApp(appOf(id)!.id)));
-      else if (pinOf(id)) {
-        const to = await pinTab(pinOf(id)!);
-        if (to.path) folder = to;
-        else openTab((last = to.id));
-      }
+      const app = appOf(id);
+      const pin = pinOf(id);
+      if (!entry && !app && !pin) continue;
+      opens = true;
+      const to = entry ? await openStoreApp(entry) : app ? await openApp(app.id) : await pinTab(pin!);
+      // Not opened (openApp's no): the others still are.
+      if (!to) continue;
+      if (typeof to !== "string" && to.path) folder = to;
+      else openTab((last = typeof to === "string" ? to : to.id));
     }
-    if (folder ?? last) open((folder ?? last)!);
-    else icons.get(ids[0]!)?.open();
+    if (folder ?? last) open(folder ?? last);
+    else if (!opens) icons.get(ids[0]!)?.open();
   }
   /**
    * The app an icon stands for, on this device: one that isn't here yet (notHere) is added first, as its first open
@@ -515,7 +519,7 @@ export function Dashboard() {
    * which adds Canvas as Canvas's own first open does, and Canvas draws the board (apps/canvas/src/welcome.ts). A
    * folder's is Browse's, in the folder its address names (apps/browse/src/main.tsx placeAt).
    */
-  async function pinTab(pin: HomePin): Promise<OpenAt> {
+  async function pinTab(pin: HomePin): Promise<OpenAt | undefined> {
     if (pin.kind === "folder") return openBrowse(`/?host=${encodeURIComponent(pin.host ?? "")}&folder=${encodeURIComponent(pin.id)}`);
     const f = await pinnedFile(pin);
     return { id: f ? await openHomeFile(f) : (await welcomeFile(pin)).id };

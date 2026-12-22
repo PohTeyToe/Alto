@@ -10,7 +10,7 @@ import { Dialog } from "./Dialog";
 import { Icon, type IconName } from "./Icon";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
-import { filesUnread, useAccount, wasCancelled } from "../lib/cloud";
+import { filesUnread, useAccount } from "../lib/cloud";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, openApp, openHomeFile, type HomeFile } from "../lib/files";
 import { BROWSE_TRASH, openBrowse } from "../lib/open-browse";
@@ -40,9 +40,10 @@ const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph
 
 /** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings (with a setting in it in view). */
 type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsPane; setting?: string };
+const tabOf = (tab: string | OpenAt | undefined): Where | undefined => tab && { tab };
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
-type Hit = { key: string; group: string; name: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where> };
+type Hit = { key: string; group: string; name: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where | undefined> };
 
 /** An app's picture, or for one of Alto's places its icon, in the room the picture would take. */
 function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
@@ -100,7 +101,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   // By kind, in the order the list has them: files last, as there are the most of them.
   const kinds: Hit[][] = [
     [
-      ...(apps instanceof Error ? [] : apps).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, open: async () => ({ tab: await openApp(a.id) }) })),
+      ...(apps instanceof Error ? [] : apps).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, open: async () => tabOf(await openApp(a.id)) })),
       // The shell's own App Store (src/store), for the store's members.
       ...(store ? [{ ...app, key: "app:store", name: BUILTIN_APPS.store.name, meta: "An app.", icon: BUILTIN_APPS.store, open: async () => ({ path: `/apps/${STORE_ID}` }) }] : []),
     ],
@@ -109,7 +110,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     PLACES.filter((p) => typed || !p.within).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     // Trash is the Alto cloud's, and Browse shows it: to a person who removed Browse too, who is told it is added.
     signedIn
-      ? [{ key: "place:trash", group: "Files", name: "Trash", meta: `Files you deleted, kept 30 days.${apps instanceof Error || copyOf(apps, BROWSE_ENTRY.id) ? "" : " It's in Browse, which this adds."}`, does: "Open in Browse", icon: "delete-02", open: async () => ({ tab: await openBrowse(BROWSE_TRASH) }) }]
+      ? [{ key: "place:trash", group: "Files", name: "Trash", meta: `Files you deleted, kept 30 days.${apps instanceof Error || copyOf(apps, BROWSE_ENTRY.id) ? "" : " It's in Browse, which this adds."}`, does: "Open in Browse", icon: "delete-02", open: async () => tabOf(await openBrowse(BROWSE_TRASH)) }]
       : [],
     files,
   ];
@@ -126,6 +127,8 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     setError(undefined);
     h.open().then(
       (to) => {
+        // Not opened (openApp's no): the person is still here.
+        if (!to) return setOpening(undefined);
         dialog.current?.close();
         if ("settings" in to) openSettings(to.settings, to.setting);
         else if ("path" in to) navigate(to.path);
@@ -133,7 +136,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
       },
       (e: unknown) => {
         setOpening(undefined);
-        if (!wasCancelled(e)) setError(e instanceof Error ? e.message : String(e));
+        setError(e instanceof Error ? e.message : String(e));
       },
     );
   };

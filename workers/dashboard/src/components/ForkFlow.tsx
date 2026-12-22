@@ -36,7 +36,7 @@ export function useForkFlow({ onError }: { onError: (e: unknown) => void }) {
             return;
           }
           resolve(true);
-          const show = () => void openApp(fork.id).then(open, onError);
+          const show = () => void openApp(fork.id).then((tab) => tab && open(tab), onError);
           const made = await getApp(fork.id);
           const waits = !made || openMakesFile(made);
           if (!waits) show();
