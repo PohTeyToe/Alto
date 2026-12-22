@@ -95,6 +95,20 @@ export function sharing(f: IndexedFile): string {
   return [sharedHow(f), f.openWeb && "open to the web"].filter(Boolean).join(", ");
 }
 
+/** Someone in a shared file: their account's name and picture, and what they may do in it. */
+export interface Person {
+  name: string;
+  image?: string;
+  role: "owner" | "editor" | "viewer";
+  /** The person looking. */
+  you?: true;
+}
+/** Who is in a shared file, its owner first: the first few, and how many there are. Undefined where its host doesn't say, or the shell is older. */
+export function peopleIn(f: IndexedFile): { people: Person[]; count: number } | undefined {
+  const { people, peopleCount } = f as { people?: Person[]; peopleCount?: number };
+  return people?.length ? { people, count: peopleCount ?? people.length } : undefined;
+}
+
 /** How many things a folder holds. */
 export function countIn(index: FileIndex, d: IndexedFolder): number {
   return index.folders.filter((x) => x.host === d.host && x.parent === d.id).length + index.files.filter((f) => f.host === d.host && f.folder === d.id).length;

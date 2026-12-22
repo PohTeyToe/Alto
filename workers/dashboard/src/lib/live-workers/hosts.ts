@@ -57,6 +57,9 @@ export interface AppRef {
 /** One of the user's LiveWorkers on a host, of any app (GET /files). */
 export interface HostFile extends LiveWorkerEntry {
   app: AppRef;
+  /** Who is in a shared one, its owner first: the first few, of `peopleCount` (the cloud's GET /api/cloud/actors alone). */
+  people?: { name: string; image?: string; role: Role; you?: true }[];
+  peopleCount?: number;
 }
 
 /** A request to one LiveWorker, as the handle carries it. */

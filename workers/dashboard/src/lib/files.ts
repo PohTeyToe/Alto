@@ -57,6 +57,9 @@ export interface HomeFile {
   storage?: number;
   /** Someone besides its owner holds a role in it. */
   shared?: true;
+  /** Who is in a shared cloud file, its owner first: the first few, of `peopleCount`. */
+  people?: HostFile["people"];
+  peopleCount?: number;
   /** The folder it is in on its host, by id (at the top when absent). */
   folder?: string;
   /** Its address on its host, /<owner's handle>/<folders>/<name>. */
@@ -67,8 +70,8 @@ export interface HomeFile {
   updated?: number;
 }
 
-/** What a host says of a file besides its entry: its name there, its folder, its address, and whether it is a draft. */
-export type HostName = Pick<HostFile, "title" | "folder" | "path" | "draft">;
+/** What a host says of a file besides its entry: its name there, its folder, its address, whether it is a draft, and who is in it. */
+export type HostName = Pick<HostFile, "title" | "folder" | "path" | "draft" | "people" | "peopleCount">;
 
 export const hostLabel = (host: FileHost) => (host === DEVICE ? "This device" : host === CLOUD ? "Alto cloud" : host);
 /** The same inside a sentence: "on this device", "on the Alto cloud". */
@@ -156,10 +159,11 @@ const hostFacts = (e: LiveWorkerEntry): Pick<HomeFile, "size" | "openWeb" | "sto
   ...(typeof e.updated === "number" ? { updated: e.updated } : {}),
 });
 
-const placed = (f: HostName): Pick<HomeFile, "folder" | "path" | "draft"> => ({
+const placed = (f: HostName): Pick<HomeFile, "folder" | "path" | "draft" | "people" | "peopleCount"> => ({
   ...(f.folder ? { folder: f.folder } : {}),
   ...(f.path ? { path: f.path } : {}),
   ...(f.draft ? { draft: true as const } : {}),
+  ...(f.people ? { people: f.people, peopleCount: f.peopleCount } : {}),
 });
 
 /** A folder on a host (the cloud's Drive). */
@@ -252,7 +256,7 @@ function together(apps: AppSummary[], cloud: CloudListed | undefined, hosts: Lis
     trash: new Map(cloud?.trash),
     trashElsewhere: cloud?.trashElsewhere ?? [],
     others: files.filter((f) => !installed.has(f.app.did)),
-    named: new Map<string, HostName>(files.filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, draft: f.draft }])),
+    named: new Map<string, HostName>(files.filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, draft: f.draft, people: f.people, peopleCount: f.peopleCount }])),
     // Other hosts keep no folders yet.
     folders: cloud?.folders ?? [],
   };
@@ -868,6 +872,8 @@ export function fileIndex(
       ...(f.size !== undefined ? { size: f.size } : {}),
       ...(f.at !== undefined ? { at: f.at } : {}),
       ...(f.liveFile?.live || f.shared || (f.role && f.role !== "owner") ? { shared: true as const } : {}),
+      // Read by Browse (apps/browse/src/files.ts peopleIn), in no SDK type yet. The cloud's word alone, not another host's.
+      ...(f.host === CLOUD && f.people ? { people: f.people, peopleCount: f.peopleCount } : {}),
       ...(f.workspace ? { workspace: f.workspace.length } : {}),
       ...(f.install ? { install: true as const } : {}),
       ...(f.openWeb ? { openWeb: true as const } : {}),
