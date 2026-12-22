@@ -197,7 +197,7 @@ export async function requestConnection(app: PublisherOf & { name: string; icon?
   const { oauth, signIn } = await post<{ oauth: boolean; signIn?: string }>("/custom/probe", full);
   // The person cancelled another of the app's dialogs while this one's probe ran.
   if (!mayAsk()) return null;
-  const [added] = await prompts.ask({ appName: shownName(app.name), icon: app.icon, appKey: app.key, publisher: authorLine(app), host: url.hostname, ...(target.liveWorker && fileName ? { fileName } : {}), oauth, ...(signIn ? { signIn } : {}), target: full });
+  const [added] = await prompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), host: url.hostname, ...(target.liveWorker && fileName ? { fileName } : {}), oauth, ...(signIn ? { signIn } : {}), target: full });
   return added;
 }
 

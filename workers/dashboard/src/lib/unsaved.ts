@@ -12,7 +12,7 @@ export function tellUnsaved(): void {
     const apps = await listApps().catch(() => []);
     const what = (d: Decision) => {
       const app = apps.find((a) => a.bundleId === d.did);
-      return `${d.kind === "limit" ? "limit" : "answer"} on ${CAPABILITIES[d.cap].label}${app ? ` for ${shownName(app.name)}` : ""}`;
+      return `${d.kind === "limit" ? "limit" : "answer"} on ${CAPABILITIES[d.cap].label}${app ? ` for ${shownName(app.name, app.bundleId)}` : ""}`;
     };
     for (const d of failed) {
       reportError(new Error(`A permission answer couldn't be saved: ${d ? `${d.kind}, ${d.cap}` : "an older page's"}`));

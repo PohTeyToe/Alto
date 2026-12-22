@@ -1,3 +1,4 @@
+import { shownName } from "./shown-name";
 import { getApp, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
@@ -1747,7 +1748,7 @@ export function launch(
         const page = fileHost(liveFile?.actor, location.origin) === location.origin ? signInPage(app.bundleId, url.searchParams.get("flow") ?? "") : Promise.resolve(undefined);
         page.catch(() => {});
         void seen.then(() => Promise.all([forFile().catch(() => undefined), page])).then(([file, to]) => askToLeave({
-          appName: app.name,
+          appName: shownName(app.name, app.bundleId),
           icon: app.icon,
           appKey: app.key,
           publisher: authorLine(app),

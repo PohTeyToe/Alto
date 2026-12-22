@@ -1080,7 +1080,7 @@ export function askHeld(id: string, { opening = false } = {}): Promise<CheckResu
     const held = heldFor(app);
     if (!app || !held || held.allowed || notNow.get(id) === held.hash) return undefined;
     const allow = await askNetworkUpdate({
-      appName: shownName(app.name),
+      appName: shownName(app.name, app.bundleId),
       icon: app.icon,
       appKey: app.key,
       publisher: authorLine(app),

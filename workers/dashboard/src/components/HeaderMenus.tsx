@@ -301,7 +301,7 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
           {notes.map((n) => {
             const text = (
               <>
-                <span>{n.held || n.key?.startsWith("storage ") ? "" : "From "}{n.appName ? shownName(n.appName) : "an app that isn’t on this device"}</span>
+                <span>{n.held || n.key?.startsWith("storage ") ? "" : "From "}{n.appName ? shownName(n.appName, n.app) : "an app that isn’t on this device"}</span>
                 <strong>{n.title}</strong>
                 {n.body && <span>{n.body}</span>}
               </>
@@ -326,7 +326,7 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
                       void waited(requestPermission(n.ask!, "notifications"));
                     }}
                   >
-                    Allow notifications from {shownName(n.ask.name)}…
+                    Allow notifications from {shownName(n.ask.name, n.ask.bundleId)}…
                   </button>
                 )}
               </li>

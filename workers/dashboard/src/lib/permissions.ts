@@ -414,7 +414,7 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
 async function appNameOf(did: string): Promise<string> {
   const app = (await (await import("./apps")).listApps()).find((a) => a.bundleId === did);
   if (!app) throw new Error("Open the app on this device to allow its notifications.");
-  return shownName(app.name);
+  return shownName(app.name, app.bundleId);
 }
 
 // --- Prompts: one at a time, shown by PermissionPrompts.
@@ -500,7 +500,7 @@ export function askPermission(app: Asker, cap: Capability, again = false): Promi
     };
     if (grant === "granted" && !again && covered) return allowed();
     if (dismissed.has(k)) return { allowed: false, why: "dismissed" };
-    const [answer, limit] = await prompts.ask({ appName: shownName(app.name), icon: app.icon, appKey: app.key, publisher: authorLine(app), cap, ...(scopes ? { scopes } : {}) });
+    const [answer, limit] = await prompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), cap, ...(scopes ? { scopes } : {}) });
     // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), with the grant.
     if (answer) {
       try {
@@ -599,14 +599,14 @@ export function currentSetupNotice(): SetupNotice | undefined {
 
 export function askToSetUpAi(app: { bundleId: string; name: string; icon?: string; key: string }) {
   if (setup || aiNotNow.has(`${app.bundleId} setup`)) return;
-  setup = { did: app.bundleId, appName: shownName(app.name), icon: app.icon, appKey: app.key };
+  setup = { did: app.bundleId, appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key };
   changed();
 }
 
 /** "PR Summaries wants to use your GitHub. Connect GitHub in Settings." An app's call through a provider found none connected. */
 export function askToConnect(app: { bundleId: string; name: string; icon?: string; key: string }, kind: ProviderCapability, signedOut = false) {
   if (setup || aiNotNow.has(`${app.bundleId} ${kind}`)) return;
-  setup = { did: app.bundleId, appName: shownName(app.name), icon: app.icon, appKey: app.key, kind, ...(signedOut ? { signedOut } : {}) };
+  setup = { did: app.bundleId, appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, kind, ...(signedOut ? { signedOut } : {}) };
   changed();
 }
 
@@ -641,7 +641,7 @@ export function currentLimitNotice(): LimitNotice | undefined {
 export function askToRaiseLimit(app: { bundleId: string; name: string; icon?: string; key: string }) {
   if (limitNotice || aiNotNow.get(`${app.bundleId} limit`) === utcDay()) return;
   noticeLimitChanged = false;
-  limitNotice = { did: app.bundleId, appName: shownName(app.name), icon: app.icon, appKey: app.key };
+  limitNotice = { did: app.bundleId, appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key };
   changed();
 }
 

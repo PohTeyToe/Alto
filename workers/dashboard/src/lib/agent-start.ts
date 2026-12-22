@@ -162,7 +162,7 @@ async function attach(app: InstalledApp, file: AgentsFile, id: string | undefine
   const all = sessions.map((s) => seen(s, hosts, file));
   // An id that isn't one of theirs answers as one they ended: the app learns nothing of other people's sessions.
   if (id !== undefined && !all.some((s) => s.id === id)) throw new CloudError("no-session", "No such session, or it ended.");
-  const [session] = await attachPrompts.ask({ appName: shownName(app.name), icon: app.icon, appKey: app.key, publisher: authorLine(app), sessions: all, ...(id !== undefined ? { picked: id } : {}), attach: join });
+  const [session] = await attachPrompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), sessions: all, ...(id !== undefined ? { picked: id } : {}), attach: join });
   return session;
 }
 
@@ -174,7 +174,7 @@ async function askToStart(app: InstalledApp, file: AgentsFile, name: string, bri
     // Its host and state as the person's hosts say them now: just asked to start, it is starting.
     return seen(made, await listHosts().catch(() => []), file);
   };
-  const [session] = await prompts.ask({ appName: shownName(app.name), icon: app.icon, appKey: app.key, publisher: authorLine(app), name, ...(brief ? { brief } : {}), provider, start });
+  const [session] = await prompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), name, ...(brief ? { brief } : {}), provider, start });
   return session;
 }
 
@@ -246,7 +246,7 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
       // Not one of the person's sessions with this file (ended, or never theirs): no-session; theirs, not started here: forbidden.
       const session = (await sessionsOf(file)).find((s) => s.id === id);
       if (!session) throw new CloudError("no-session", "No such session with this file open, or it ended.");
-      if (!session.startedHere) throw new CloudError("forbidden", `${shownName(app.name)} can end only the sessions it started from this file.`);
+      if (!session.startedHere) throw new CloudError("forbidden", `${shownName(app.name, app.bundleId)} can end only the sessions it started from this file.`);
       await endSession(undefined, id);
       return {};
     }
@@ -260,7 +260,7 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
       if (open) await closeInSession(undefined, id, open.alias);
       return {};
     }
-    const name = typeof msg.name === "string" && msg.name.trim() ? msg.name.trim().slice(0, NAME_MAX) : shownName(app.name);
+    const name = typeof msg.name === "string" && msg.name.trim() ? msg.name.trim().slice(0, NAME_MAX) : shownName(app.name, app.bundleId);
     if (msg.brief !== undefined && (typeof msg.brief !== "string" || msg.brief.length > BRIEF_MAX)) throw new CloudError("bad-request", `alto.agents.start: brief is text, at most ${BRIEF_MAX} characters.`);
     const brief = typeof msg.brief === "string" && msg.brief.trim() ? msg.brief : undefined;
     const provider = msg.provider ?? "claude";
