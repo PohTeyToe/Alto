@@ -34,6 +34,7 @@ import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/s
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { ROOT, type DriveFile } from "./drive";
+import { filePeople } from "./file-people";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { addressPath } from "../dashboard/src/lib/address";
 import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/lib/error-reports";
@@ -1238,6 +1239,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // The user's LiveWorkers of every app, each with its app (its newest build here, for a device without it),
       // its name and folder (their Drive; a shared one's name is its owner's), and their folders.
       // And their Trash in every app, so a device without an app still lists (and restores) its deleted files.
+      // Home and opening a file wait for this answer: who is in the shared ones is /actors/people.
+      const began = Date.now();
       const per = await Promise.all(
         ((await this.ctx.exports.Inbox.getByName(user).apps()) as string[]).map(async (kept) => {
           // Noted under the DID the app's data is kept by; listed under its newest (did-alias.ts).
@@ -1292,29 +1295,22 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           got.forEach((d) => d && named.set(`${d.app} ${d.id}`, { name: d.name, path: pathOf(theirHandle, d.path) }));
         }),
       );
-      // Who is in each shared one, as Alto last saw them: a name (else their handle), a picture and their role. Never an email.
-      const ids = [...new Set(files.flatMap((f) => f.people?.map((p) => p.id) ?? []))];
-      const seen = new Map(await Promise.all(ids.map(async (id) => [id, (await this.ctx.exports.Inbox.getByName(id).profile().catch(() => null)) as Profile | null] as const)));
-      const nameless = ids.filter((id) => !seen.get(id)?.name);
-      const handles: Record<string, string> = nameless.length ? await directory.handlesOf(nameless).catch(() => ({})) : {};
-      const shown = ({ id, role }: { id: string; role: Role }) => {
-        const p = seen.get(id);
-        return { name: p?.name ?? (handles[id] ? `@${handles[id]}` : "Someone"), role, ...(p?.image ? { image: p.image } : {}), ...(id === user ? { you: true as const } : {}) };
-      };
+      log("files-listed", { ms: Date.now() - began, apps: per.length, files: files.length, owners: others.length });
       return json({
         handle,
         folders: mine.folders,
         trash: per.flatMap((p) => p.trash),
-        files: files.map(({ owner, kept, people, ...f }) => {
+        files: files.map(({ owner, kept, people: _p, peopleCount: _n, ...f }) => {
           const d = named.get(`${kept} ${f.id}`);
           return {
             ...f,
-            ...(people ? { people: people.map(shown) } : {}),
             ...(d ? { title: d.name, ...(d.draft ? { draft: true as const } : { ...(owner === user && d.folder && d.folder !== ROOT ? { folder: d.folder } : {}), ...(d.path ? { path: d.path } : {}) }) } : {}),
           };
         }),
       });
     }
+    // Who is in each of the user's shared files, by the file's id: Browse alone asks (file-people.ts).
+    if (path === "/actors/people" && request.method === "GET") return json({ files: await filePeople(this.ctx.exports, user) });
     // A change made under one account (the shell's grant outbox names it, ?as=) never lands in another's.
     const as = new URL(request.url).searchParams.get("as");
     if (as !== null && as !== user) return fail("other-user", "Someone else is signed in here now. This change waits for its own account.", 409);

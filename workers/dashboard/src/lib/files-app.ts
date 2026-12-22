@@ -13,7 +13,7 @@ import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
 import { builtListing } from "./hosted";
 import { callByDid } from "./backend";
-import { CloudError, driveChange, dropCloudTreeCache, filesUnread, loadAccount } from "./cloud";
+import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, loadAccount, peopleComing } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
@@ -25,7 +25,7 @@ import { createAnyFile, isCloudDraft } from "./picker";
 import { removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 import { removalOf, removeApps } from "./remove-app";
-import { mayListFiles, slotKeys } from "./public-apps";
+import { isBrowseApp, mayListFiles, slotKeys } from "./public-apps";
 import { publisherLabel } from "./publisher";
 import { storeOpen } from "./catalog";
 import { STORE_ID } from "./tab-ids";
@@ -66,13 +66,24 @@ interface ListedApp {
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but the file apps, which of it all is
  * on Home, in the grid or the dock, what of it is a favorite, and whether the person has the App Store. `soFar`: what is known within a moment,
- * each host still being asked or out of reach marked.
+ * each host still being asked or out of reach marked. Browse's also names who is in the shared cloud files (cloudPeople);
+ * until that is known the cloud counts as still being asked, so Browse shows the files and lists again.
  */
 export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; favorites: string[]; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
+  // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
+  const people = () => {
+    const account = accountNow();
+    return isBrowseApp(self) && account.status === "signed-in" ? cloudPeople(account.user.id) : undefined;
+  };
+  // Asked for beside the listing, and read once that is here.
+  people();
   const [t, apps, { hidden }, pins, account, saved, favorites] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount(), loadHosts(), getFavorites()]);
   const you = account.status === "signed-in" ? account.user : undefined;
   const first = accountsOf(account, saved)[0];
-  const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
+  const named = people();
+  const coming = !!named && peopleComing(named) && !t.states.has(CLOUD) && t.files.some((f) => f.host === CLOUD && f.shared);
+  const states = coming ? new Map([...t.states, [CLOUD, "loading"] as const]) : t.states;
+  const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, states, named?.files);
   const off = new Set(hidden);
   const pinned = new Set(pins.map((p) => p.key).filter((key) => !off.has(key)));
   // A pin names a file by its key, or by its live file here.
