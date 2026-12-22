@@ -1,4 +1,4 @@
-import { getApp, listApps, onAppsChanged, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { getApp, listApps, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, uploadedBuild, warmBackend } from "./backend";
@@ -552,7 +552,7 @@ export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
  * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts.
  * `mark`: called as each step starts.
  */
-export async function eraseAppData(given: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins" | "moving">, mark?: (step: EraseMark) => void): Promise<void> {
+export async function eraseAppData(given: Pick<InstalledApp, "id" | "name" | "install" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins" | "moving">, mark?: (step: EraseMark) => void): Promise<void> {
   // A move of it under way ends first, and none starts meanwhile: it would copy what is being erased.
   const { moveLock } = await import("./did-moves");
   if (!navigator.locks) return eraseAll(given, mark);
@@ -561,7 +561,9 @@ export async function eraseAppData(given: Pick<InstalledApp, "id" | "key" | "run
 
 async function eraseAll(given: Parameters<typeof eraseAppData>[0], mark?: (step: EraseMark) => void): Promise<void> {
   // As stored now: a relabel or a DID move in another tab may have changed where it runs since `given` was read.
-  const app = (await getApp(given.id)) ?? given;
+  const now = await getApp(given.id);
+  if (now && !sameInstall(now, given)) throw replaced(given.name);
+  const app = now ?? given;
   await eraseOrigin(app, mark);
   // The copies it left behind (origins.ts formerOriginsOf: a relabel, a DID move), which kept the data they carried over.
   const former = await formerOriginsOf(app);

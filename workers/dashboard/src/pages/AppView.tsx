@@ -781,7 +781,7 @@ function RemoveApp({ app, className }: { app: InstalledApp; className: string })
   // To Home, as its own Remove: the app is gone from there at once and erased behind it, and back there with why if that
   // fails. Its tabs close with it (AppHost).
   const remove = () => {
-    void removeApps([{ id: app.id, local: asking?.local, installed: app.installed }]);
+    void removeApps([{ id: app.id, local: asking?.local, install: app.install }]);
     setAsking(undefined);
     navigate("/");
   };

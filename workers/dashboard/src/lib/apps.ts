@@ -42,8 +42,12 @@ export interface InstalledApp {
   source?: AppSource;
   size: number;
   addedAt: number;
-  /** When the person last installed it over the copy already here (none: never), which keeps `id` and `addedAt`: a removal asked for before then isn't of this install (remove-app.ts). */
-  installed?: number;
+  /**
+   * Which install this is: new each time the person installs the app, over the copy here too, which keeps its `id`.
+   * An update keeps it. A removal names the install it is of, and never takes another (sameInstall). Missing on one
+   * installed before Dec 22, 2026, until it is installed again.
+   */
+  install?: string;
   /** The signed bundle (.wbn). */
   bundle: ArrayBuffer;
   /** SHA-256 of the bundle, hex. */
@@ -402,6 +406,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     source: ready.signedHere ? source : didSource(source, ready.bundleId, ready.manifest.update),
     size: ready.bundle.byteLength,
     addedAt: Date.now(),
+    install: crypto.randomUUID(),
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
     ...manifestFields(ready.manifest),
@@ -505,7 +510,7 @@ export async function replaceBundle(
     icon: ready.meta.icon,
     source: source ? (ready.signedHere ? source : keepPin(base.source, didSource(source, ready.bundleId, ready.manifest.update))) : base.source,
     size: ready.bundle.byteLength,
-    ...(source && !staged ? { installed: Date.now() } : {}),
+    ...(source && !staged ? { install: crypto.randomUUID() } : {}),
     bundle: ready.bundle,
     hash,
     sandbox: undefined,
@@ -821,6 +826,11 @@ export async function appStillHere(id: string): Promise<InstalledApp | undefined
   return getApp(id);
 }
 
+/** Whether the record `app` (none: gone) is still the install `asked` names. */
+export const sameInstall = (app: Pick<InstalledApp, "install"> | undefined, asked: Pick<InstalledApp, "install">) => !!app && app.install === asked.install;
+/** What a removal stops with when the app was installed again since: there is nothing left of it to do. */
+export const replaced = (name: string) => Object.assign(new Error(`${name} was installed again, so it was kept.`), { code: "replaced" });
+
 /** What an app record keeps of its build's manifest: every install and update writes these together. */
 export function manifestFields(m: ManifestInfo): Pick<
   InstalledApp,
@@ -906,14 +916,20 @@ export async function updateApp(
  * Removes the app's record. The keys this device signed it with go too (an unsigned install's), unless a dev app
  * still holds one as its release key: that dev app's next promotion is the same app. Everything that can fail (reading
  * the dev apps, deleting the key) comes before the record goes, so a failure leaves the app there to remove again.
+ * `asked`: the install to remove; another there by now stays (replaced).
  */
-export async function removeApp(id: string): Promise<void> {
+export async function removeApp(id: string, asked: Pick<InstalledApp, "install">): Promise<void> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
+  if (app && !sameInstall(app, asked)) throw replaced(app.name);
   // Its own key, and those a move here made or left (device-moves.ts).
   const keys = app ? [...new Set([app.signedHere, app.moving?.to, ...movedFromOf(app)])] : [];
   const releases = keys.some(Boolean) ? (await listDevApps()).map((d) => d.releaseKey) : [];
   for (const key of keys) if (key?.startsWith("did:key:") && !releases.includes(key)) await deleteKey(key);
-  await committed((await store("readwrite")).delete(id));
+  // Read and deleted in one transaction, so an install that got here first stays.
+  const s = await store("readwrite");
+  const now = (await req(s.get(id))) as InstalledApp | undefined;
+  if (now && !sameInstall(now, asked)) throw replaced(now.name);
+  await committed(s.delete(id));
   notifyAppsChanged();
 }
 

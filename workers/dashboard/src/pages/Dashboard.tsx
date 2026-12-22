@@ -368,7 +368,7 @@ export function Dashboard() {
       ...ask,
       run: async () => {
         setPicked((was) => was.filter((id) => !list.some((a) => a.id === id)));
-        void removeApps(list.map((a, i) => ({ id: a.id, local: local[i], installed: a.installed })));
+        void removeApps(list.map((a, i) => ({ id: a.id, local: local[i], install: a.install })));
         await also?.();
       },
     });

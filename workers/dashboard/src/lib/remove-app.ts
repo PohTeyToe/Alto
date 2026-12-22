@@ -8,7 +8,7 @@
 // app, its installs over it wait (removalOf), and a removal cut short, by a reload or by its tab closing, goes on in the
 // next tab there is. It goes on only on the install it was asked for, unused since: any other comes back, saying so.
 import { useSyncExternalStore } from "react";
-import { appWithBundleId, getApp } from "./apps";
+import { appWithBundleId, getApp, sameInstall } from "./apps";
 import { fileRemoveFailed, fileShellTiming } from "./error-filing";
 import { liveFilesOf, removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "./sandbox";
@@ -18,11 +18,11 @@ const REMOVE_AT_ONCE = 4;
 /** The storage key prefix of a removal under way, by the app's id: its Kept request. */
 const KEPT = "alto:removing:";
 
-/** An app to remove: its files on this device its confirm counted, and which install of it that was (InstalledApp.installed). */
+/** An app to remove: its files on this device its confirm counted, and which install of it that was (InstalledApp.install). */
 export interface Removal {
   id: string;
   local: string[] | undefined;
-  installed: number | undefined;
+  install: string | undefined;
 }
 /** `at`: when it was asked. Absent on one kept before Dec 22, 2026, which says neither when nor of which install. */
 type Kept = Partial<Removal> & { at?: number };
@@ -49,9 +49,9 @@ function kept(id: string): Kept | undefined {
   }
 }
 
-function keep({ id, local, installed }: Removal) {
+function keep({ id, local, install }: Removal) {
   try {
-    localStorage.setItem(KEPT + id, JSON.stringify({ local, installed, at: Date.now() }));
+    localStorage.setItem(KEPT + id, JSON.stringify({ local, install, at: Date.now() }));
   } catch {
     // Storage blocked or full: a reload mid-erase shows the app again, as it is.
   }
@@ -94,13 +94,7 @@ export function takeRemoveFailure(): void {
 export async function removeApps(apps: Removal[]): Promise<void> {
   const fresh = apps.filter((a) => !pending.has(a.id));
   fresh.forEach(keep);
-  await each(fresh.map((a) => a.id), async (id) => {
-    const { local, installed } = fresh.find((a) => a.id === id)!;
-    // Another tab may have been at it first, and the app installed again after that.
-    const app = await getApp(id);
-    if (app && app.installed !== installed) throw new Error(`${app.name} was installed again since you were asked, so it was kept. Remove it again if you still want it gone.`);
-    await removeAppTimed(id, local, false);
-  });
+  await each(fresh.map((a) => a.id), (id) => removeAppTimed(fresh.find((a) => a.id === id)!, false));
 }
 
 /** Goes on with removals another page asked for, each once no tab is at it, unless one saw it to its end. */
@@ -110,12 +104,12 @@ async function follow(ids: string[]): Promise<void> {
     const app = await getApp(id);
     if (!app) return;
     if (!request) return false;
-    const files = await liveFilesOf(id);
-    // In doubt, nothing is erased: the person says again. An Alto page from before installs were marked (`installed`)
-    // may have installed it again too, which its files opened or made since tell.
-    const same = request.at !== undefined && request.installed === app.installed && files.every((f) => Math.max(f.createdAt, f.openedAt ?? 0) <= request.at!);
-    if (!same) throw new Error(`Removing ${app.name} was cut short, and it may have been installed or used again since, so it was kept. Some of its data may be gone. Remove it again to finish.`);
-    await removeAppTimed(id, request.local, true);
+    if (request.at !== undefined && !sameInstall(app, { install: request.install })) return false;
+    // In doubt, nothing is erased: the person says again. An Alto page from before installs had an identity may have
+    // installed it over this one, which its files opened or made since tell.
+    const used = (await liveFilesOf(id)).some((f) => Math.max(f.createdAt, f.openedAt ?? 0) > (request.at ?? 0));
+    if (used || request.at === undefined) throw new Error(`Removing ${app.name} was cut short, and it may have been used again since, so it was kept. Some of its data may be gone. Remove it again to finish.`);
+    await removeAppTimed({ id, local: request.local, install: request.install }, true);
   });
 }
 
@@ -137,7 +131,10 @@ async function each(ids: string[], remove: (id: string) => Promise<void | false>
         } finally {
           forget(id);
         }
-      }).catch((e: unknown) => (failure ??= e));
+      }).catch((e: unknown) => {
+        // Installed again since: the request is of an install that is gone, so it is dropped.
+        if ((e as { code?: unknown } | null)?.code !== "replaced") failure ??= e;
+      });
       pending.delete(id);
       ends.get(id)?.end();
       ends.delete(id);
@@ -175,22 +172,20 @@ export function resumeRemovals(): void {
   }
 }
 
-/**
- * removeAppWithFiles with the sandbox's erase, timed. `local`: the files on this device its confirm counted
- * (removeAppConfirm). `resumed`: it goes on with one cut short.
- */
-async function removeAppTimed(appId: string, local: string[] | undefined, resumed: boolean): Promise<void> {
+/** removeAppWithFiles with the sandbox's erase, timed. `resumed`: it goes on with one cut short. */
+async function removeAppTimed({ id, local, install }: Removal, resumed: boolean): Promise<void> {
   const started = performance.now();
   // Each step from its start to the next one's: "check" reads what goes, "records" deletes the app's and its files' rows.
   const marks: [EraseMark | "check" | "records", number][] = [["check", started]];
   const mark = (step: (typeof marks)[number][0]) => marks.push([step, performance.now()]);
   let failed = false;
   try {
-    await removeAppWithFiles(appId, async (app) => {
+    await removeAppWithFiles(id, async (app) => {
       await eraseAppData(app, mark);
       mark("records");
-    }, local, resumed);
+    }, { install }, local, resumed);
   } catch (e) {
+    if ((e as { code?: unknown } | null)?.code === "replaced") throw e;
     failed = true;
     fileRemoveFailed(e, Math.round((performance.now() - started) / 1000));
     throw e;

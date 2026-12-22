@@ -168,7 +168,7 @@ export async function saveHosted(
   }
   const app: InstalledApp = {
     ...(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), size: 0 }),
-    ...(prev && !updating ? { installed: Date.now() } : {}),
+    ...(updating ? {} : { install: crypto.randomUUID() }),
     // Nothing stored: an app installed here from its bundle gives its copy up (its sandbox drops its own as it
     // loads this build by range, and keeps the app's data).
     bundle: new ArrayBuffer(0),
