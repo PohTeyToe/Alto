@@ -13,7 +13,7 @@ import { isAwake } from "./tabs";
 
 /** How long an open waits for its app to paint before its tab shows with the loading state. */
 const SLOW_MS = 1000;
-/** How long a press's frame waits for its click. */
+/** How long a press's frame waits for its click. Canvas counts on it, and on AppView's LINGER_MS (apps/canvas/src/main.tsx useHere). */
 const DROP_MS = 2000;
 
 interface Opening {

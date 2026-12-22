@@ -199,7 +199,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     else presenceTimer.current ??= setTimeout(flushPresence, wait);
   });
   useEffect(() => () => clearTimeout(presenceTimer.current), []);
-  useEffect(() => pushPresence({ selection: sel.slice(0, MAX_PRESENT) }, true), [sel, pushPresence]);
+  useEffect(() => pushPresence({ selection: sel.slice(0, MAX_PRESENT) }, true), [sel, !onPresence, pushPresence]);
   useEffect(() => {
     if (!preview?.size) {
       if (presence.current.live) pushPresence({ live: undefined }, true);

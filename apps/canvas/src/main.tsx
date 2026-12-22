@@ -24,7 +24,7 @@ import { welcome, WELCOME_FILE } from "./welcome";
 
 // Shown inside another page (Alto's Home shows a file as a widget; another app shows one with alto.embedFile): the
 // board alone, with none of its bars or tools (styles.css :root[data-shown]). Nothing there changes it, and whoever looks
-// at that page isn't one more person on the board. Alto says so with its hello, before it says which file this is.
+// at that page isn't one more person on the board (useHere). Alto says so with its hello, before it says which file this is.
 let shownInside = false;
 alto.onSelection(() => {
   shownInside = true;
@@ -89,6 +89,33 @@ function Name() {
   );
 }
 
+/** Longer than Alto keeps a page it started out of sight and nobody opened (workers/dashboard/src/lib/opening.ts DROP_MS, then AppView's LINGER_MS). */
+const OPENED_MS = 3_500;
+
+/**
+ * Whether this page's person is on the board, for the others to see. The rule, by where the page is:
+ *   - its own tab or window: at once, since Alto gives it the keyboard;
+ *   - Alto's side window: once they point at it, press or type, or else once it has been there for OPENED_MS;
+ *   - started out of sight, as someone points at the file on Home: never, since it is gone by then;
+ *   - a widget on Home, or inside another page: never (shownInside).
+ * A page can't ask Alto which of the first three it is.
+ */
+function useHere(): boolean {
+  const [here, setHere] = useState(() => document.hasFocus());
+  useEffect(() => {
+    if (here) return;
+    const come = () => setHere(true);
+    const signs = ["focus", "pointermove", "pointerdown", "keydown"];
+    for (const sign of signs) addEventListener(sign, come, { once: true });
+    const timer = setTimeout(come, Math.max(0, OPENED_MS - performance.now()));
+    return () => {
+      clearTimeout(timer);
+      signs.forEach((sign) => removeEventListener(sign, come));
+    };
+  }, [here]);
+  return here && !shownInside;
+}
+
 /** The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it. */
 function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
@@ -145,8 +172,9 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
       alto.reportError("presence-refused", e);
     }
   }, [setContext, tab]);
-  // This page says who is on it as soon as it opens. A file that never shows it back shows it to no one: Alto hears.
-  const unseen = !shownInside && connection.status === "connected" && !state?.peers?.some((p) => p.tab === tab);
+  const here = useHere();
+  // A file that never shows this page's person back shows them to no one: Alto hears.
+  const unseen = here && connection.status === "connected" && !state?.peers?.some((p) => p.tab === tab);
   useEffect(() => {
     if (!unseen) return;
     const timer = setTimeout(() => alto.reportError("presence-unseen"), 10_000);
@@ -171,7 +199,7 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
       pictures={pictures}
       keepPicture={keepPicture}
       peers={others}
-      onPresence={shownInside ? undefined : onPresence}
+      onPresence={here ? onPresence : undefined}
       onShare={() => alto.share(worker.id)}
     />
   );
