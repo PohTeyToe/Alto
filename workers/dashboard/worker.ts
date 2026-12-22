@@ -25,7 +25,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
-import { NEW_HOST, newDid, newDocument, oldDocument } from "./app-moves";
+import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
@@ -484,7 +484,7 @@ async function appDidDocument(request: Request, env: Env, app: string): Promise<
   const old: unknown = await asset.json().catch(() => undefined);
   const native = (old as { id?: unknown } | undefined)?.id === newDid(app);
   const onNew = new URL(request.url).hostname === NEW_HOST;
-  const doc = native ? (onNew ? old : undefined) : onNew ? newDocument(old) : oldDocument(old, env.ALTO_APPS_MOVED === "1");
+  const doc = onNew ? servedOnNew(app, old) : native ? undefined : oldDocument(old, env.ALTO_APPS_MOVED === "1");
   if (!doc) return NOT_FOUND();
   return new Response(request.method === "HEAD" ? null : `${JSON.stringify(doc, null, 2)}\n`, { headers: { "Content-Type": "application/did+json" } });
 }

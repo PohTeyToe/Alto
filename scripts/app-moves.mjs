@@ -22,8 +22,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, MOVED_FIRST, oldApp, oldDid, oldDocument, OLD_HOST } from "../workers/dashboard/app-moves.ts";
-import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, parseDid, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
+import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, MOVED_FIRST, oldApp, oldDid, oldDocument, OLD_HOST, servedOnNew } from "../workers/dashboard/app-moves.ts";
+import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
@@ -89,7 +89,7 @@ if (command === "keys") {
   if (!res.ok) throw new Error(`app-moves: the host's committed moves answered ${res.status}.`);
   const committed = new Set((await res.json()).moves.flatMap((m) => (oldApp(m.from) && m.to === newDid(oldApp(m.from)) ? [oldApp(m.from)] : [])));
   const lost = [...committed].filter((app) => !movedToEntry(app));
-  const gone = await documentsLost();
+  const gone = await documentsLost(committed);
   const notReady = [];
   const broken = [];
   let ready = 0;
@@ -113,21 +113,20 @@ if (command === "keys") {
 
 /**
  * What this checkout would take from the alto-os.com documents live now, whoever's app and moved or not: a document that
- * would go, or a key one lists that it would no longer. The folders are origin/main's too, so a deleted one counts.
+ * would go, or a key one lists that it would no longer. The folders are origin/main's too, and the apps the host
+ * committed (`committed`), whose documents must be there whatever the folders say.
  */
-async function documentsLost() {
+async function documentsLost(committed) {
   const main = execFileSync("git", ["ls-tree", "-d", "--name-only", "origin/main:workers/dashboard/public/apps"], { cwd: repo, encoding: "utf8" }).split("\n").filter(Boolean);
   const found = await Promise.all(
-    [...new Set([...main, ...readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [e.name] : []))])].map(async (app) => {
+    [...new Set([...committed, ...main, ...readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [e.name] : []))])].map(async (app) => {
       const did = newDid(app);
-      const res = await fetch(`https://${NEW_HOST}/apps/${app}/did.json`, { redirect: "error" }).catch(() => undefined);
-      if (res?.status === 404) return [];
-      const live = res?.ok ? await res.json().catch(() => undefined) : undefined;
-      if (live?.id !== did) return [`${app}: couldn't read its live document (${res?.status ?? "unreachable"}): run it again`];
+      const { reached, doc: live } = await readDidDocument(did, fetcher);
+      if (!reached) return [`${app}: couldn't read its live document: run it again`];
       const file = join(dir, app, "did.json");
       const doc = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
-      // As the dashboard serves it (worker.ts appDidDocument).
-      const next = doc?.id === did ? doc : newDocument(doc);
+      const next = servedOnNew(app, doc);
+      if (!live) return committed.has(app) ? [`${app}: moved for good, and alto-os.com serves no document for it${next ? " (landing this checkout brings it back)" : ""}`] : [];
       if (!next) return [`${app}: its document would go`];
       const missing = keysFromDidDocument(live, did).filter((k) => !keysFromDidDocument(next, did).includes(k));
       return missing.length ? [`${app}: its document would no longer list ${missing.join(", ")}`] : [];

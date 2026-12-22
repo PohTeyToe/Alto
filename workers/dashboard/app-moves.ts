@@ -103,6 +103,9 @@ export function newDocument(old: unknown): Doc | undefined {
   return doc;
 }
 
+/** What alto-os.com serves for `app`, whose public/apps/<app>/did.json is `file`: an app's made there as it is, else its new DID's made from the old one's. */
+export const servedOnNew = (app: string, file: unknown): Doc | undefined => ((file as Doc | null | undefined)?.id === newDid(app) ? (file as Doc) : newDocument(file));
+
 /** The AltoMovedTo entry the old DID's document carries once the moves are live; undefined for an app with no proof. */
 export function movedToEntry(app: string): Service | undefined {
   const proof = MOVE_PROOFS[app];
