@@ -190,7 +190,7 @@ export async function takeSpare(id: string, spare: number): Promise<boolean> {
   const g = (await req(files.get(id))) as LiveFile | undefined;
   if (g?.spare !== spare) return false;
   const { spare: _, ...taken } = g;
-  await committed(files.put({ ...taken, openedAt: Date.now() }));
+  await committed(files.put(taken));
   notifyLiveFilesChanged();
   return true;
 }

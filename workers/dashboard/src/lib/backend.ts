@@ -141,7 +141,10 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     return res.status === 401 ? await go(true) : res;
   } catch (e) {
     if (signal.aborted) throw e;
-    return e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(503, "cloud-unavailable", String(e));
+    if (e instanceof CloudError) return jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message);
+    // fetch's own failure, whose words differ by browser ("Failed to fetch", "Load failed"): said as what it is.
+    const away = navigator.onLine ? "Alto can't reach the cloud right now. Try again in a moment." : "You're offline. Try again once you're connected.";
+    return jsonError(503, "cloud-unavailable", e instanceof TypeError ? away : String(e));
   }
 }
 
@@ -686,7 +689,9 @@ const BLANK_MS = 2_500;
 export async function isBlank(app: BackendApp, id: string): Promise<boolean | undefined> {
   try {
     const res = await actorCall(app, id, "_blank", "GET", undefined, AbortSignal.timeout(BLANK_MS));
-    return res.ok ? ((await res.json()) as { blank?: unknown }).blank === true : undefined;
+    const body = (await res.json()) as { blank?: unknown; error?: unknown };
+    // Gone, or in Trash: nothing to hand out, and the next draft is asked about.
+    return res.ok ? body.blank === true : res.status === 404 && body.error === "no-actor" ? false : undefined;
   } catch {
     return undefined;
   }
