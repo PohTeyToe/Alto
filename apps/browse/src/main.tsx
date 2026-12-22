@@ -51,18 +51,30 @@ function useKept<T extends string>(key: string, all: readonly T[], first: T) {
 }
 
 /**
- * The place Browse's address names: Recents, Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there,
+ * The place Browse's address names: Recents, Shared (/?shared), Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there,
  * and Alto takes a running one there, as it opens Trash or a folder on Home. The address follows the person, so a reload
  * is where they were. A folder that is gone by then is its host's top, or Recents (files.ts nearest).
  */
 function placeAt(): Place {
   const at = new URLSearchParams(location.search);
   if (at.has("trash")) return { at: "trash" };
+  if (at.has("shared")) return { at: "shared" };
   const host = at.get("host");
   return host ? { at: "folder", host, folder: at.get("folder") ?? "" } : { at: "recents" };
 }
-/** The address of a place. Shared has none of its own: it is Recents'. */
-const addressOf = (place: Place) => (place.at === "trash" ? "/?trash" : place.at === "folder" ? `/?${new URLSearchParams({ host: place.host, folder: place.folder })}` : "/");
+/** The address of a place (placeAt). */
+function addressOf(place: Place): string {
+  switch (place.at) {
+    case "recents":
+      return "/";
+    case "shared":
+      return "/?shared";
+    case "trash":
+      return "/?trash";
+    case "folder":
+      return `/?${new URLSearchParams({ host: place.host, folder: place.folder })}`;
+  }
+}
 
 /** A question over the page: a name to type, a folder to pick, or a yes before something is gone. */
 type Ask = { n: number } & (
