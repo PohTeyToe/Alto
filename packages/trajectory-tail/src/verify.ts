@@ -91,7 +91,8 @@ export async function verify(options: VerifyOptions): Promise<boolean> {
   const whole = claudeCodeFold({ path, session, persisted: (name) => results.get(name)?.toString("utf8") });
   if (bytes.length < 400e6) foldText(whole, bytes.toString("utf8"));
   else throw new Error("verify reads at most 400 MB whole: give --slice");
-  const wholeDocument = claudeCodeSessionDocument([whole.trajectory()], session, whole.title, whole.cost);
+  // The tailer sends nothing until the first newline, so the host has no log yet.
+  const wholeDocument = claudeCodeSessionDocument(bytes.length ? [whole.trajectory()] : [], session, whole.title, whole.cost);
   const expected = JSON.stringify(wholeDocument);
   const wholeMs = performance.now() - t;
   process.stdout.write(`whole: ${(bytes.length / 1e6).toFixed(1)} MB, ${whole.steps.length} steps, ${wholeMs.toFixed(0)} ms\n`);
