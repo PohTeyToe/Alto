@@ -931,7 +931,7 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
       setBusy(false);
     }
   };
-  const added = (id: string) => onOpen(id, alias || aliasFrom(label || hostOf(url)));
+  const added = (id: string) => onOpen(id, alias || undefined);
   if (adding) {
     return (
       <form
@@ -982,7 +982,7 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
       onSubmit={(e) => {
         e.preventDefault();
         const c = mine?.find((x) => x.id === pick);
-        if (c) onOpen(c.id, alias || aliasFrom(c.label));
+        if (c) onOpen(c.id, alias || undefined);
       }}
     >
       <select aria-label="Connection" value={pick} onChange={(e) => (e.target.value === "+" ? setAdding(true) : setPick(e.target.value))} required>
