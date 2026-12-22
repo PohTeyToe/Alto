@@ -33,9 +33,10 @@ import { requestStorage } from "./storage";
 import { agentsCall, appDids, watchAgents, type AgentsWatch } from "./agent-start";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
-import { framesOf, logFromMessage, markRunning, pushLog } from "./logs";
+import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, noteOpen, updateNow } from "./updates";
 import { whenQuiet } from "./build-moves";
+import { holds } from "./let-go";
 import { PRODUCT_NAME } from "../name";
 import { appVisible } from "./pwa";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";
@@ -718,9 +719,10 @@ function takeOpenStart() {
 /**
  * A frame shown outside a tab's pane (a page another app shows, a widget on Home), kept on its app's build as a pane is
  * (AppView): `start` runs it on `target`, and again on a newer build once one is applied and nothing in it waits.
- * Answers what takes it away.
+ * `shows`: it only shows a file, and nobody works in it. `onPause`: it went for a moment (let-go.ts). Answers what takes
+ * it away.
  */
-async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold: () => () => void) => Promise<{ frame: HTMLIFrameElement; stop: () => void }>, hold?: () => () => void): Promise<() => void> {
+async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold: () => () => void) => Promise<{ frame: HTMLIFrameElement; stop: () => void }>, { hold, onPause, shows = false }: { hold?: () => () => void; onPause?: () => void; shows?: boolean } = {}): Promise<() => void> {
   let work = 0;
   const counted = () => {
     const release = hold?.();
@@ -733,34 +735,56 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
     };
   };
   let ended = false;
-  let at = await start(target, counted);
+  let at: Awaited<ReturnType<typeof start>> | undefined = await start(target, counted);
   let waiting: (() => void) | undefined;
+  const stop = () => {
+    // The frame first, so what its page writes as it goes still reaches its ports.
+    at?.frame.remove();
+    at?.stop();
+    at = undefined;
+  };
+  const run = (next: InstalledApp) => {
+    target = next;
+    waiting?.();
+    void start(next, counted).then((now) => {
+      at = now;
+      if (ended) stop();
+    });
+  };
+  const looked = () => document.visibilityState === "visible";
   const read = async () => {
     const next = await getApp(target.id);
-    if (ended || !next || next.hash === target.hash || next.bundleId !== target.bundleId) return;
+    if (ended || !at || !next || next.hash === target.hash || next.bundleId !== target.bundleId) return;
     waiting?.();
     waiting = whenQuiet({
-      frames: () => [at.frame],
+      frames: () => (at ? [at.frame] : []),
       working: () => work > 0,
-      looked: () => document.visibilityState === "visible",
+      looked,
       move: () => {
-        target = next;
-        // The frame first, so what its page writes as it goes still reaches its ports.
-        at.frame.remove();
-        at.stop();
-        void start(next, counted).then((now) => {
-          at = now;
-          if (ended) at.stop();
-        });
+        stop();
+        run(next);
       },
     });
   };
   const off = onAppsChanged(() => void read());
+  // While the app moves to another DID (let-go.ts): it goes, and comes back as the app then is.
+  const free = holds({
+    appId: target.id,
+    running: () => !!at,
+    ...(shows ? {} : { use: { frames: () => (at ? [at.frame] : []), working: () => work > 0, looked } }),
+    pause: () => {
+      waiting?.();
+      stop();
+      onPause?.();
+    },
+    resume: () => void getApp(target.id).then((now) => !ended && run(now ?? target)),
+  });
   return () => {
     ended = true;
     off();
+    free();
     waiting?.();
-    at.stop();
+    stop();
   };
 }
 
@@ -781,8 +805,8 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
     // Without the clipboard: a shown page can't ask for it, and nothing restarts it.
     frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
     box.append(frame);
-    return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { ...opts, embed, hold }) };
-  }, hold);
+    return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { ...opts, ...(opts.liveFile && { liveFile: { ...opts.liveFile, did: target.bundleId } }), embed, hold }) };
+  }, { hold, onPause: () => on.loaded(false) });
   return {
     async find(did) {
       // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
@@ -823,13 +847,15 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
  * alone, kept nowhere, so showing a file doesn't open it. Answers what takes the frame away.
  */
 export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void }): Promise<() => void> {
-  let off: (() => void) | undefined;
-  let gone = false;
-  const start = async () => {
-    const app = await appForLaunch(appId);
-    if (!app) return on.fail("Its app is gone.");
-    const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
-    const stop = await keepOnBuild(app, async (target) => {
+  const app = await appForLaunch(appId);
+  if (!app) {
+    on.fail("Its app is gone.");
+    return () => {};
+  }
+  const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
+  return keepOnBuild(
+    app,
+    async (target) => {
       const grants = await grantsOf(target.bundleId);
       const frame = document.createElement("iframe");
       frame.referrerPolicy = "no-referrer";
@@ -838,62 +864,11 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
       frame.tabIndex = -1;
       frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
       box.append(frame);
-      // The app may have moved to another DID while the frame was away (pauseShown): its file is that DID's now.
-      const ends = launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false });
-      return {
-        frame,
-        stop: () => {
-          ends();
-          frame.remove();
-        },
-      };
-    });
-    if (gone || off) return stop();
-    off = () => {
-      off = undefined;
-      stop();
-    };
-  };
-  const mine: Shown = {
-    appId,
-    running: () => !!off,
-    pause: () => {
-      off?.();
-      on.loaded(false);
+      // The app may have moved to another DID while the frame was away: its file is that DID's now.
+      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false }) };
     },
-    start,
-  };
-  shown.add(mine);
-  await start();
-  return () => {
-    gone = true;
-    shown.delete(mine);
-    off?.();
-  };
-}
-
-/** The files Home shows as widgets now (showFileIn). */
-interface Shown {
-  appId: string;
-  running(): boolean;
-  pause(): void;
-  start(): Promise<void>;
-}
-const shown = new Set<Shown>();
-
-/** Whether the app's only frames in this tab are Home's widgets, which can go for a moment and come back (pauseShown). */
-export const onlyShown = (appId: string): boolean => {
-  const n = [...shown].filter((s) => s.appId === appId && s.running()).length;
-  return n > 0 && n === framesOf(appId);
-};
-
-/** Takes the app's widgets' frames away, while it moves to another DID (did-moves.ts). Answers what starts them again, as the app is then. */
-export function pauseShown(appId: string): () => void {
-  const paused = [...shown].filter((s) => s.appId === appId && s.running());
-  for (const s of paused) s.pause();
-  return () => {
-    for (const s of paused) if (shown.has(s)) void s.start();
-  };
+    { shows: true, onPause: () => on.loaded(false) },
+  );
 }
 
 /**

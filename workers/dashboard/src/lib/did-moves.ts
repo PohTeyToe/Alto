@@ -28,23 +28,24 @@
 // An app with a cloud backend needs nothing more here: once the move commits, Alto Cloud runs the new DID on the old
 // one's LiveWorkers, store and Drive entries (workers/cloud/did-alias.ts), before any device hears of it.
 //
-// Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), one running now (what it
-// writes meanwhile would stay behind), and one with files on a host other than the Alto cloud (a saved host,
+// Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), one in use now (one that is
+// only open lets go for the moment of the carry: let-go.ts), and one with files on a host other than the Alto cloud (a saved host,
 // live-workers/saved-hosts.ts), or while one of those hosts doesn't answer. Such a host keeps what it holds for the app
 // (its LiveWorkers, sign-in scopes, config) under the old DID and knows nothing of the move, so the app stays on its old
 // DID there and here, and keeps working: no host says yet that it took a move (the planned GET
 // /alto-host/v1/did-moves). It follows, data and all, at the first scan after its files there are gone.
 import { getApp, listApps, movedFromOf, replaceBundle, updateApp, verifySigned, type AppSummary, type InstalledApp } from "./apps";
 import { pinOf } from "./app-source";
-import { runningApps } from "./logs";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { moveDeviceGrants } from "./permissions";
+import { freeEverywhere, letGo } from "./let-go";
 import { moveLiveFiles } from "./live-files";
 import { canMoveFrom, canMoveTo, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "./swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { DEV_ORIGINS } from "./remote-apps";
 import { appsOnSavedHosts } from "./live-workers/saved-hosts";
+import { removalOf } from "./remove-app";
 
 /** An app's move, as the host says it stands (workers/cloud/did-moves.ts DidMove). */
 export interface DidMove {
@@ -93,9 +94,17 @@ export async function moveStatus(did: string): Promise<DidMove | undefined> {
  * committed moves, with the app here that runs as that, or still as a DID that moved there (one not followed yet, or held
  * back: holdsBack), whose DID is then the answer. So a link to, or a build of, any DID an app has had opens the copy
  * here, never a second one, which would also keep that copy from ever following its move. The public list is read only
- * when no app here has `did`.
+ * when no app here has `did`. A copy being removed is no answer: its removal ends first, and the look starts over.
  */
 export async function movedApp(did: string): Promise<{ did: string; app?: AppSummary }> {
+  const found = await lookFor(did);
+  const removing = found.app && removalOf(found.app.id);
+  if (!removing) return found;
+  await removing;
+  return lookFor(did);
+}
+
+async function lookFor(did: string): Promise<{ did: string; app?: AppSummary }> {
   const apps = await listApps().catch(() => [] as AppSummary[]);
   const here = apps.find((a) => a.bundleId === did) ?? apps.find((a) => movedFromOf(a).includes(did));
   if (here) return { did: here.bundleId, app: here };
@@ -143,20 +152,19 @@ export async function afterMove<T extends { id: string }>(app: T, read: (id: str
   return navigator.locks.request(moveLock(app.id), { mode: "shared" }, async () => (await read(app.id)) ?? app);
 }
 
-/** How often a tab reads the committed moves. */
+/** How often a tab reads the committed moves, and how soon again while one waits only for its app to be closed. */
 export const MOVES_EVERY_MS = 6 * 60 * 60 * 1000;
+export const MOVES_AGAIN_MS = 2 * 60 * 1000;
 
 /**
  * Follows every committed move of an app installed here (the comment at the top). Never throws. True when one waits only
- * for its app to be closed: the caller asks again soon. An app whose only frames here are Home's widgets isn't waited
- * for, since Home always shows them: they go while it moves, and come back as it then is.
+ * for its app to be out of use, in every window: the caller asks again in MOVES_AGAIN_MS. An open app needn't be closed:
+ * once nobody uses it, its tabs, widgets and embedded pages go for the moment its data is carried (let-go.ts).
  */
 export async function followMoves(): Promise<boolean> {
   const moves = await committedMoves().catch(() => undefined);
   if (!moves) return false;
-  const { onlyShown, pauseShown } = await import("./sandbox");
   let waits = false;
-  const running = runningApps();
   const apps = await listApps().catch(() => [] as AppSummary[]);
   const elsewhere = apps.some((a) => a.moving ?? moves.has(a.bundleId)) ? await appsElsewhere() : undefined;
   for (const summary of apps) {
@@ -164,38 +172,40 @@ export async function followMoves(): Promise<boolean> {
     // To a did:key: an app made here, moving to its new key (device-moves.ts).
     if (move && !canMoveTo(move.to)) continue;
     const app = move && (await getApp(summary.id));
-    if (!move || !app || holdsBack(app, onlyShown(app.id) ? [] : running, elsewhere)) {
-      if (move && app && running.includes(app.id) && !holdsBack(app, [], elsewhere)) waits = true;
-      continue;
-    }
+    if (!move || !app || holdsBack(app, [], elsewhere)) continue;
     // The new DID installed here already, as an app of its own: its copy has run, and isn't this one's to overwrite.
     if (summary.bundleId !== move.to && apps.some((a) => a.bundleId === move.to)) continue;
+    // In use in some window: later, before anything is fetched, or an open of it waits on the lock.
+    if (!(await freeEverywhere(app.id))) {
+      waits = true;
+      continue;
+    }
     // One tab at a time per app; another tab's follow finishes it. Opens of the app in any tab wait on the lock.
     await navigator.locks
       .request(moveLock(app.id), { ifAvailable: true }, async (lock) => {
         if (!lock) return;
-        // Opened since the look above: later.
-        if (runningApps().includes(app.id) && !onlyShown(app.id)) return void (waits = true);
-        const resume = pauseShown(app.id);
-        try {
-          await follow(app.id, move);
-        } finally {
-          // Their opens wait on this lock (afterMove), so they start once it is let go.
-          resume();
-        }
+        // Being removed: its record goes.
+        if (removalOf(app.id)) return;
+        if (await follow(app.id, move)) waits = true;
       })
       .catch(() => {});
   }
   return waits;
 }
 
-/** Follows the app `id` from `from` to `to` (steps 1-4 at the top). Records a failure on the app and returns. */
-async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" | "to" | "proof" | "op">): Promise<void> {
+/** How often, and how many times, a carry is tried again while the pages that were let go of end. */
+const GOING_MS = 500;
+const GOING_TRIES = 12;
+const isBusy = (error: unknown) => (error as { code?: unknown } | null)?.code === "carry-busy";
+
+/** Follows the app `id` from `from` to `to` (steps 1-4 at the top). Records a failure on the app; true when it only was in use after all. */
+async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" | "to" | "proof" | "op">): Promise<boolean> {
   const stored = await getApp(id);
-  if (!stored || from === to) return;
+  if (!stored || from === to) return false;
   // Switched already, and stopped before what this device keeps by DID moved: that, then done.
-  if (stored.bundleId === to) return finish(id, from, to);
-  if (stored.bundleId !== from) return updateApp(id, { moving: undefined }, { notify: true });
+  if (stored.bundleId === to) await finish(id, from, to);
+  else if (stored.bundleId !== from) await updateApp(id, { moving: undefined }, { notify: true });
+  if (stored.bundleId !== from) return false;
   const moving = { from, to, ...(proof ? { proof } : {}), ...(op ? { op } : {}) };
   await updateApp(id, { moving }, { when: (a) => a.bundleId === from });
   try {
@@ -221,20 +231,36 @@ async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" 
     const { url, key } = await bootTarget(next);
     const copy = bundle.slice(0);
     await hiddenBootFrame(url, (post) => post({ type: "alto:stage", bundle: copy, apply: true, trust: {}, ...(key ? { key } : {}) }, [copy]), ["alto:staged"], { timeoutMs: 90_000 }).done;
-    // 3. The data, from the old copy to the new one: copied, then checked there.
+    // 3. The data, from the old copy to the new one: copied, then checked there. No page of the old copy may be open:
+    // its frames go only now, with the new copy in place, so they are away for the carry alone.
+    if (!(await freeEverywhere(id))) throw Object.assign(new Error("The app is in use: it moves once it isn't."), { code: "carry-busy" });
+    letGo(id);
     const fromKey = old.key;
-    await hiddenBootFrame(
-      url,
-      (post) => post({ type: "alto:carry", to, from, ...(key ? { key } : {}), ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}), ...(op ? { op } : {}) }),
-      ["alto:carried"],
-      { timeoutMs: 180_000 },
-    ).done;
+    const carry = () =>
+      hiddenBootFrame(
+        url,
+        (post) => post({ type: "alto:carry", to, from, ...(key ? { key } : {}), ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}), ...(op ? { op } : {}) }),
+        ["alto:carried"],
+        { timeoutMs: 180_000 },
+      ).done;
+    for (let tries = 1; ; tries++) {
+      try {
+        await carry();
+        break;
+      } catch (error) {
+        // A page let go of a moment ago still counts as open until the browser has ended it.
+        if (!isBusy(error) || tries >= GOING_TRIES) throw error;
+        await new Promise((resolve) => setTimeout(resolve, GOING_MS));
+      }
+    }
     // 4. The switch: the record, then what this device keeps by DID.
     await replaceBundle(id, bundle, app.source?.kind === "did" ? { kind: "did", value: to } : app.source, { staged: verified });
     await finish(id, from, to);
+    return false;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await updateApp(id, { moving: { ...moving, error: message } }, { notify: true, when: (a) => a.bundleId === from });
+    return isBusy(error);
   }
 }
 

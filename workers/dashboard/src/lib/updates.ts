@@ -916,13 +916,17 @@ function withoutNewHosts(id: string): Promise<CheckResult> {
 export function startUpdateChecks(): () => void {
   let stopped = false;
   let movesAt = 0;
+  let again: ReturnType<typeof setTimeout> | undefined;
+  // Apps that moved to another DID (src/lib/did-moves.ts). One waiting for its app to be closed is asked about again soon.
+  const follow = async () => {
+    movesAt = Date.now();
+    clearTimeout(again);
+    const { followMoves, MOVES_AGAIN_MS } = await import("./did-moves");
+    if ((await followMoves()) && !stopped) again = setTimeout(() => void background(follow()), MOVES_AGAIN_MS);
+  };
   const scan = async () => {
-    // Apps that moved to another DID (src/lib/did-moves.ts): followed before their feeds are read.
-    if (Date.now() - movesAt >= (await import("./did-moves")).MOVES_EVERY_MS) {
-      movesAt = Date.now();
-      // One waiting for its app to be closed is asked about at the next scan.
-      if (await (await import("./did-moves")).followMoves()) movesAt = 0;
-    }
+    // Followed before their feeds are read.
+    if (Date.now() - movesAt >= (await import("./did-moves")).MOVES_EVERY_MS) await follow();
     // Apps made here on an old key (src/lib/device-moves.ts): each scan, as one that's open waits until it's closed.
     await (await import("./device-moves")).moveDeviceApps();
     const apps = await listApps().catch(() => [] as AppSummary[]);
@@ -939,6 +943,7 @@ export function startUpdateChecks(): () => void {
   return () => {
     stopped = true;
     clearTimeout(first);
+    clearTimeout(again);
     clearInterval(timer);
   };
 }

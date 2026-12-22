@@ -40,6 +40,15 @@ function askUse(frame: HTMLIFrameElement): Promise<{ idle: number; waiting?: Wai
   });
 }
 
+/** What holds `frames` on what they run: undefined once none waits and none was touched for `quiet` ms. */
+export async function blockedBy(o: { frames: () => HTMLIFrameElement[]; working: () => boolean }, quiet: number): Promise<Waits | undefined> {
+  if (!navigator.onLine) return "offline";
+  if (o.working()) return "call";
+  const uses = await Promise.all(o.frames().map(askUse));
+  // Work that began while the pages answered counts too.
+  return uses.map((use): Waits | undefined => (!use ? "unknown" : (use.waiting ?? (use.idle >= quiet ? undefined : "touched")))).find(Boolean) ?? (o.working() ? "call" : undefined);
+}
+
 /**
  * Calls `move`, once, at the first moment none of `frames` holds something a new page wouldn't have. `working`: the
  * shell has work of theirs in flight. `looked`: the person sees them. `waits` hears what holds them, till then. Answers
@@ -49,15 +58,8 @@ export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () =>
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const look = async () => {
-    let why: Waits | undefined = !navigator.onLine ? "offline" : o.working() ? "call" : undefined;
-    if (!why) {
-      const uses = await Promise.all(o.frames().map(askUse));
-      if (stopped) return;
-      const quiet = o.looked() ? QUIET_MS : AWAY_MS;
-      why = uses.map((use): Waits | undefined => (!use ? "unknown" : (use.waiting ?? (use.idle >= quiet ? undefined : "touched")))).find(Boolean);
-      // Work that began while the pages answered.
-      if (!why && o.working()) why = "call";
-    }
+    const why = await blockedBy(o, o.looked() ? QUIET_MS : AWAY_MS);
+    if (stopped) return;
     if (!why) {
       stopped = true;
       return o.move();

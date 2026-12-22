@@ -48,6 +48,7 @@ import {
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { whenQuiet, type Waits } from "../lib/build-moves";
+import { holds } from "../lib/let-go";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
@@ -393,6 +394,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const [generation, setGeneration] = useState(0);
+  /** Its frame is away while the app moves to another DID (let-go.ts). */
+  const [paused, setPaused] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [timing, setTiming] = useState<OpenTiming | null>(null);
   const [identity, setIdentity] = useState<VerifiedSummary | null>(null);
@@ -575,6 +578,28 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, next, loaded, error]);
 
+  // The app moves to another DID (let-go.ts): the frame goes, at a moment nothing in it waits, and comes back on the page
+  // it was on, as the app then is.
+  const runsApp = app?.id;
+  useEffect(() => {
+    if (!runsApp) return;
+    return holds({
+      appId: runsApp,
+      running: () => !!frame.current,
+      use: {
+        frames: () => [...(slot.current?.querySelectorAll<HTMLIFrameElement>(":scope > iframe, .app-embeds > .loaded > iframe") ?? [])],
+        working: () => isHeld(id),
+        looked: () => isShowing.current && document.visibilityState === "visible",
+      },
+      pause: () => {
+        restartAt.current = at.current;
+        setLoaded(false);
+        setPaused(true);
+      },
+      resume: () => setPaused(false),
+    });
+  }, [id, runsApp]);
+
   // The file's backend may move to a newer build while the page is open: the page follows (matchBackend).
   const backend = liveFile?.kind === "cloud" ? liveFile.actor : undefined;
   useEffect(() => {
@@ -593,7 +618,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   }, [app, backend, showing, loaded, error]);
 
   useEffect(() => {
-    if (!app || !slot.current || !grantsRead) return;
+    if (!app || !slot.current || !grantsRead || paused) return;
     const allow = withFileNetwork(frameAllowFor(app.permissions, grants, app.apis), fileNetwork);
     const early = takeStoreBoot(slot.current, app, allow);
     const iframe = early?.iframe ?? document.createElement("iframe");
@@ -678,7 +703,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     };
     // A generation bump starts a launch. A changed grant waits for the next launch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [app, generation, grantsRead]);
+  }, [app, generation, grantsRead, paused]);
 
   useEffect(() => {
     frame.current?.classList.toggle("loaded", loaded && !error);
