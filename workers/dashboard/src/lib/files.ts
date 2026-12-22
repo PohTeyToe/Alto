@@ -505,7 +505,7 @@ const OPEN_WAIT_MS = 2_000;
 interface Asking {
   /** The files by host, as known now: undefined for one that didn't answer, or hasn't OPEN_WAIT_MS after the opening began. */
   lists(): HostList[];
-  /** Waits until one more host has answered or been given up on; false when none is being asked. */
+  /** Waits until a host has answered or been given up on since lists() was last read: at once when one has already. False when none has and none is being asked. */
   next(): Promise<boolean>;
   /** Try again: asks those that didn't answer. */
   again(): void;
@@ -515,6 +515,8 @@ function askHosts(app: InstalledApp): Asking {
   const answers = new Map<string, LiveWorkerEntry[] | undefined>();
   const waiting = new Map<string, Promise<LiveWorkerEntry[] | undefined>>();
   const late = new Promise<undefined>((done) => setTimeout(done, OPEN_WAIT_MS));
+  /** Whether a host answered, or was given up on, since lists() was last read. */
+  let unread = false;
   const ask = (lists: HostList[]) => {
     for (const { host, entries } of lists) {
       answers.delete(host);
@@ -523,6 +525,7 @@ function askHosts(app: InstalledApp): Asking {
         entries.then((said) => {
           answers.set(host, said);
           waiting.delete(host);
+          unread = true;
           return said;
         }),
       );
@@ -531,8 +534,11 @@ function askHosts(app: InstalledApp): Asking {
   if (!app.remote) ask(liveWorkersByHost(backendApp(app)));
   const hosts = [...waiting.keys()];
   return {
-    lists: () => hosts.map((host) => ({ host, entries: answers.has(host) ? Promise.resolve(answers.get(host)) : Promise.race([waiting.get(host)!, late]) })),
-    next: async () => waiting.size > 0 && (await Promise.race(waiting.values()), true),
+    lists: () => {
+      unread = false;
+      return hosts.map((host) => ({ host, entries: answers.has(host) ? Promise.resolve(answers.get(host)) : Promise.race([waiting.get(host)!, late]) }));
+    },
+    next: async () => unread || (waiting.size > 0 && (await Promise.race(waiting.values()), true)),
     again: () => {
       const silent = [...answers].flatMap(([host, said]) => (said ? [] : [host]));
       askHostsAgain();
