@@ -34,7 +34,7 @@
   font-size: 14px;
   pointer-events: auto;
   animation: toast 250ms var(--kit-ease);
-  /* A swipe up takes it away (Toasts). */
+  /* A swipe up takes it away, unless it stays (Toasts). */
   touch-action: none;
 }
 .toast > .toast-close {
