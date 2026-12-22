@@ -12,6 +12,7 @@ import type { SpendLimit } from "./ai-spend";
 import type { AppPolicy } from "./ai-spend";
 import type { ConnectionPolicy } from "../../../cloud/connections";
 import type { PushPolicy } from "../../../cloud/push";
+import { background } from "./stale-chunks";
 
 export type AccountCap = "ai" | "github" | "atproto" | "notifications";
 type Policy = AppPolicy | ConnectionPolicy | PushPolicy;
@@ -72,7 +73,7 @@ const take = async (did: string, cap: AccountCap, taken: Taken) => {
   else (await import("./connections-account")).takePolicy(cap, did, taken.policy as ConnectionPolicy | null);
 };
 channel?.addEventListener("message", async (e: MessageEvent<{ did: string; cap: AccountCap; added: boolean; taken?: Taken }>) => {
-  await take(e.data.did, e.data.cap, e.data.taken);
+  await background(take(e.data.did, e.data.cap, e.data.taken));
   tell(e.data.did, e.data.cap);
   // Another tab added one: it sends it itself, but a tab that holds the lock for a while sends it sooner from here.
   if (e.data.added) void flush();
@@ -117,8 +118,10 @@ const apply = (view: AccountView, op: Op) => {
 export async function accountView(force = false): Promise<AccountView | undefined> {
   const account = await loadAccount();
   if (account.status !== "signed-in") return undefined;
-  const [{ loadCloudAi }, { loadCloudConnections }, { loadCloudPush }] = await Promise.all([import("./ai-account"), import("./connections-account"), import("./push")]);
-  const [ai, conns, push] = await Promise.all([loadCloudAi(force), loadCloudConnections(force), loadCloudPush(force)]);
+  const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
+  // Its code not loading is its pushes not reading (below).
+  const pushes = import("./push").then((m) => m.loadCloudPush(force), () => undefined);
+  const [ai, conns, push] = await Promise.all([loadCloudAi(force), loadCloudConnections(force), pushes]);
   if (!ai || !conns) return undefined;
   // Notifications' grants only where the account's pushes read: AI and connections don't wait on them, and an app is
   // asked about notifications only once they read (requestPermission).

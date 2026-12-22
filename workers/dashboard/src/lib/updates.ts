@@ -72,6 +72,7 @@ import {
   type UpdateEntry,
   type UpdateMode,
 } from "./swbn/updates";
+import { background } from "./stale-chunks";
 
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -893,8 +894,8 @@ export function startUpdateChecks(): () => void {
       }
     }
   };
-  const first = setTimeout(() => void scan(), FIRST_SCAN_MS);
-  const timer = setInterval(() => void scan(), SCAN_MS);
+  const first = setTimeout(() => void background(scan()), FIRST_SCAN_MS);
+  const timer = setInterval(() => void background(scan()), SCAN_MS);
   return () => {
     stopped = true;
     clearTimeout(first);

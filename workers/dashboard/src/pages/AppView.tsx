@@ -62,6 +62,7 @@ import { StorePane } from "../store/StorePane";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../components/ForkButton";
 import { ghostButton } from "../components/Button";
+import { background } from "../lib/stale-chunks";
 import { appLoading, appMessage, activeLook, appFrame, appPane } from "../components/looks";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
@@ -432,7 +433,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   // meanwhile.
   const notifies = !!app?.apis?.includes("notifications");
   useEffect(() => {
-    if (inSight && notifies && app) void requestPermission(app, "notifications");
+    if (inSight && notifies && app) void background(requestPermission(app, "notifications"));
     // Per signer and each time it comes into view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inSight, notifies, bundleDid]);

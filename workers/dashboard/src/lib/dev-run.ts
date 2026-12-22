@@ -9,6 +9,7 @@ import { appWithBundleId, isDevBuild, manifestFields, verifySigned, type Install
 import { readBundleMeta } from "./bundle-meta";
 import { connectDevServer, type DevEvent, type DevLink, type DevTransport } from "./dev-server";
 import { newPlacement } from "./origins";
+import { waited } from "./stale-chunks";
 import { sha256Hex } from "./swbn/digest";
 import { labelForId } from "./swbn/identity";
 import { isSigned } from "./swbn/integrity";
@@ -122,7 +123,7 @@ async function on(e: DevEvent) {
       return set({ status: "refused", again: true });
     case "blocked": {
       // The one switch to the fallback: Safari's, loaded only here.
-      const bridge = await import("./dev-safari-bridge");
+      const bridge = await waited(import("./dev-safari-bridge"));
       fallback = bridge.connectSafariBridge;
       return set({ status: "click", ask: bridge.SAFARI_ASK });
     }

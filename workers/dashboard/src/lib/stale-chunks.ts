@@ -1,7 +1,7 @@
-// A lazy import that failed every try (chunk-retry.ts). Most are the shell's own background work, which nobody waits for:
-// they fail without a word, and only one whose file is there is filed. Whoever loads something a person waits for says
-// so: LazyPart (components/ErrorBoundary.tsx) for a part of the page, waited() for what a click loads, and the person is
-// offered a reload. The page never reloads by itself here: someone may be typing or drawing in it. (A page that never
+// A lazy import that failed every try (chunk-retry.ts). Each says which kind it is. Someone waits for it: LazyPart
+// (components/ErrorBoundary.tsx) for a part of the page, waited() for what a click or an app loads, and the person is
+// offered a reload; or its caller shows the error where the person looks. Nobody waits for it: background(), or a catch
+// of its own, and it fails without a word. One that nobody caught is a caller that was missed, and is filed. The page never reloads by itself here: someone may be typing or drawing in it. (A page that never
 // drew loads itself again: entry-retry.ts.)
 import { isStaleChunk, onChunkFailed } from "./chunk-retry";
 
@@ -34,10 +34,27 @@ export function offerReload() {
   document.body.append(box);
 }
 
-/** An import a person waits for (their click began it), where nothing else tells them it failed. */
+/** The failures waited() told the person of. */
+const said = new WeakSet<object>();
+
+/** An import a person waits for, or work that makes one, where nothing else tells them it failed. */
 export function waited<T>(load: Promise<T>): Promise<T> {
-  load.catch((error: unknown) => isStaleChunk(error) && offerReload());
+  load.catch((error: unknown) => {
+    if (!isStaleChunk(error)) return;
+    if (error instanceof Error) said.add(error);
+    offerReload();
+  });
   return load;
+}
+
+/** Work of the shell's own that makes an import: one that doesn't load ends it, and it is done again another time. */
+export function background(work: Promise<unknown>): Promise<void> {
+  return work.then(
+    () => {},
+    (error: unknown) => {
+      if (!isStaleChunk(error)) throw error;
+    },
+  );
 }
 
 /** The build this page runs (the deployed commit in index.html, vite.config.ts), or "dev". */
@@ -68,13 +85,14 @@ async function chunkGone(error: unknown): Promise<boolean | undefined> {
   }
 }
 
-/** Files a lazy import that failed every try though its file is there; one that's gone or offline isn't. */
+/** Files a lazy import that failed every try though its file is there, and any whose failure nobody caught. */
 export function watchStaleChunks(fileError: (message: string) => void): void {
   onChunkFailed(async (error) => {
     if ((await chunkGone(error)) === false) fileError(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
   });
-  // Its rejection, when nothing caught it: filed above.
   window.addEventListener("unhandledrejection", (e) => {
-    if (isStaleChunk(e.reason)) e.preventDefault();
+    if (!isStaleChunk(e.reason)) return;
+    e.preventDefault();
+    if (!said.has(e.reason)) fileError("A lazy import failed and its caller neither says so nor marks it background");
   });
 }

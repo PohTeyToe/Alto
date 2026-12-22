@@ -21,6 +21,7 @@ import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { HelpGoo, TipsBar } from "./Help";
 import { useIsMobile } from "./Panels";
 import { Icon } from "./Icon";
+import { waited } from "../lib/stale-chunks";
 import { barButton, barWords, floatBar, headerMenu } from "./looks";
 
 
@@ -334,7 +335,7 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
                     className="account-note-allow justify-self-start h-auto mt-0.5 p-0 border-0 [background:none] text-[var(--accent,inherit)] text-caption underline cursor-pointer"
                     onClick={() => {
                       close();
-                      void requestPermission(n.ask!, "notifications");
+                      void waited(requestPermission(n.ask!, "notifications"));
                     }}
                   >
                     Allow notifications from {shownName(n.ask.name)}…

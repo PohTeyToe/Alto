@@ -55,6 +55,7 @@ import { addShellPart, askToLeave } from "./dbcr";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "./dbat";
 import { onShellHost } from "../../../../packages/sdk/src/dbat";
 import { hostSignIn } from "./sign-in-start";
+import { CHUNK_FAILED, waited } from "./stale-chunks";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
@@ -1336,13 +1337,17 @@ export function launch(
       case "alto:voice": {
         const port = event.ports[0];
         if (!port) break;
-        const [a, { serveVoice }] = await Promise.all([currentApp(), import("./capabilities/voice")]);
-        if (disposed) {
+        const [a, voice] = await Promise.all([currentApp(), waited(import("./capabilities/voice")).catch(() => undefined)]);
+        if (!voice) {
+          port.postMessage({ event: "error", code: "unavailable", message: CHUNK_FAILED });
+          port.postMessage({ event: "end" });
+        }
+        if (disposed || !voice) {
           port.close();
           break;
         }
         capPort((ended) =>
-          serveVoice(
+          voice.serveVoice(
             port,
             a.bundleId,
             async () => {
