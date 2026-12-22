@@ -110,10 +110,12 @@ export default defineConfig({
   // every chunk turns the probe off before any of its code runs, as an app's does (apps/static-app.vite.ts).
   build: { rolldownOptions: { output: { intro: "(globalThis.__zod_globalConfig ??= {}).jitless = true;" } } },
   server: {
-    host: "0.0.0.0",
+    // This machine only. ALTO_DEV_HOST=0.0.0.0 opens it to the network it is on.
+    host: process.env.ALTO_DEV_HOST ?? "127.0.0.1",
     port: 10031,
     strictPort: true,
-    allowedHosts: ["mac-mini.taile68139.ts.net"],
+    // Names it answers to besides localhost, by commas (a tailnet name, with ALTO_DEV_HOST).
+    allowedHosts: process.env.ALTO_DEV_ALLOWED_HOSTS?.split(",") ?? [],
     proxy: devBackendProxy,
     fs: {
       // Vite's defaults, plus the relay token.

@@ -129,7 +129,8 @@ export default defineConfig({
     },
   },
   preview: {
-    host: "0.0.0.0",
+    // This machine only. ALTO_DEV_HOST=0.0.0.0 opens it to the network it is on.
+    host: process.env.ALTO_DEV_HOST ?? "127.0.0.1",
     port: 10032,
     strictPort: true,
     allowedHosts: [".localhost"],
