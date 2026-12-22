@@ -14,11 +14,13 @@ interface BeforeInstallPromptEvent extends Event {
 interface PwaState {
   /** A new version is installed and waiting for a reload. */
   updateReady: boolean;
+  /** The person put its bar in the header away (UpdateBar): until a newer one. */
+  updateDismissed: boolean;
   /** Chromium's install prompt, saved for the "Install Alto" button. */
   canInstall: boolean;
 }
 
-let state: PwaState = { updateReady: false, canInstall: false };
+let state: PwaState = { updateReady: false, updateDismissed: false, canInstall: false };
 const listeners = new Set<() => void>();
 function set(patch: Partial<PwaState>) {
   state = { ...state, ...patch };
@@ -118,7 +120,7 @@ async function register() {
       if (runs) return current(sw);
       pending(sw);
       // A tab left open keeps no old Alto: the update applies at once when nothing is in use, else when the page is
-      // next hidden, with "Update available · Reload" meanwhile. Open apps come back (tabs are kept) and relaunch.
+      // next hidden, with Update in the header meanwhile. Open apps come back (tabs are kept) and relaunch.
       applyWhenQuiet();
     };
     void check();
@@ -180,7 +182,7 @@ let moved = false;
 /**
  * The new version took over this page. A tab that agrees now (decided from its state at this moment) reloads into it.
  * One in use, whether it activated the update, took its agreement back, or never saw the update arrive, stays as it
- * is with "Update available · Reload", and reloads on Reload or once it is hidden and its work done (agree).
+ * is with Update in the header, and reloads on Update or once it is hidden and its work done (agree).
  */
 async function claimed(sw: ServiceWorker) {
   const reload = (agreed || activating) && !inUseNow();
@@ -191,7 +193,7 @@ async function claimed(sw: ServiceWorker) {
   // Already its version (the first install, or a page loaded after the deploy): nothing to move to.
   if (await runsThisPage(sw)) return pending(null);
   moved = true;
-  // Decided again after the worker answered: an app opened or work started meanwhile keeps the page, with the banner.
+  // Decided again after the worker answered: an app opened or work started meanwhile keeps the page, with Update.
   if (reload && !inUseNow()) return location.reload();
   pending(sw);
   watchQuiet();
@@ -255,10 +257,10 @@ function tryActivate() {
 }
 let releaseActivation = () => {};
 
-/** Reload on the banner, for the pending version: asked for here, so this tab's own use doesn't hold it back. */
+/** Update pressed, for the pending version: asked for here, so this tab's own use doesn't hold it back. */
 let asked = false;
 let askedAt = 0;
-/** How long Reload waits for its update to activate before reloading anyway, into the newest page from the network. */
+/** How long Update waits for its update to activate before reloading anyway, into the newest page from the network. */
 const RELOAD_WAIT_MS = 1000;
 /** Still agreeing at the moment of activation: hidden, or visible and quiet; with no work in flight either way. */
 const inUseNow = () => !asked && (working() || (document.visibilityState === "visible" && inUse()));
@@ -310,7 +312,7 @@ function current(sw: ServiceWorker) {
 }
 
 /**
- * The version this page would move to, and the banner with it: set together, always here. A change of version drops
+ * The version this page would move to, and Update in the header with it: set together, always here. A change of version drops
  * any agreement or activation aimed at the one before (a worker a newer one replaced, or none now) and lets its lock
  * go; for a new version, this page holds it back again until it agrees.
  */
@@ -318,12 +320,13 @@ function pending(sw: ServiceWorker | null) {
   if (sw !== waiting) {
     agreed = false;
     activating = false;
-    // A Reload clicked in the last second means "update me": it carries over to this newer version. One clicked
+    // An Update pressed in the last second means "update me": it carries over to this newer version. One pressed
     // before that was for the old version only.
     asked = Date.now() - askedAt < RELOAD_WAIT_MS;
     clearTimeout(retry);
     releaseActivation();
     if (sw) holdShell();
+    set({ updateDismissed: false });
   }
   waiting = sw;
   set({ updateReady: !!sw });
@@ -334,7 +337,7 @@ function activate() {
 }
 
 /**
- * "Update available · Reload": this tab agrees, and if another tab still runs the old version and keeps the new one
+ * Update, or the account menu's Reload to update: this tab agrees, and if another tab still runs the old version and keeps the new one
  * waiting, this one reloads anyway, into the newest page from the network, still under the old worker.
  */
 export function applyUpdate() {
@@ -344,6 +347,9 @@ export function applyUpdate() {
   agree();
   setTimeout(() => activating || location.reload(), RELOAD_WAIT_MS);
 }
+
+/** Puts Update away in the header until a newer version. This one still applies as it would: hidden, or at the next load. */
+export const dismissUpdate = () => set({ updateDismissed: true });
 
 /** Shows Chromium's install dialog. */
 export async function promptInstall() {

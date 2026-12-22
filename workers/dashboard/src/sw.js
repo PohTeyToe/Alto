@@ -15,7 +15,7 @@
 // Updates: a new build installs in the background and waits until every
 // open page agrees (src/lib/pwa.ts, a shared Web Lock): at once where no app is
 // open or opening and nothing was just clicked, else once the page is hidden
-// and its work done, showing "Update available" meanwhile. Then one posts
+// and its work done, with Update in the header meanwhile. Then one posts
 // SKIP_WAITING and each reloads into it, so activate deletes caches no tab
 // still runs on. Otherwise it takes over once every Alto window has closed.
 

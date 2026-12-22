@@ -10,7 +10,7 @@ import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { useStoreAccess } from "../lib/catalog";
 import { setHomeView, useHomeView } from "../lib/home-view";
-import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
+import { applyUpdate, isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { openQuickOpen, openSettings } from "../lib/sandbox";
 import { IconButton } from "./Button";
 import { Tooltip } from "./Tooltip";
@@ -32,7 +32,7 @@ import { barButton, barWords, floatBar, headerMenu } from "./looks";
  * lit bulb (components/Help.tsx TipsBar), and the person: the first signed-in account's face or letters, or a guest's.
  * Under it is Alto's menu, laid out after aiellie.apps' (apps/apps/src/me.tsx): in one section the accounts the shell is
  * signed in to, the default one checked, Manage accounts (in Settings) and Sign in or Sign out of the Alto Cloud (where
- * it has a sign-in); then Settings, Agents (signed in), on Home View (the View menu, from the same button) and Help
+ * it has a sign-in); then Reload to update (while a new version waits), Settings, Agents (signed in), on Home View (the View menu, from the same button) and Help
  * (which lets its actions out from under the account's bar, components/Help.tsx HelpGoo), and Install Alto (Chromium's
  * install dialog, or the iOS hint); the notifications apps sent; and, beside the version, the theme.
  */
@@ -47,7 +47,7 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   useEffect(() => {
     if (!onHome) setHelp(false);
   }, [onHome]);
-  const { canInstall } = usePwa();
+  const { canInstall, updateReady } = usePwa();
   const installable = canInstall || (isIosSafari() && !isStandalone());
   const first = accounts[0];
   // Signed in nowhere, the person is a guest.
@@ -137,6 +137,11 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
             </MenuItem>
           )}
           <MenuSeparator />
+          {updateReady && (
+            <MenuItem icon="refresh" onClick={applyUpdate}>
+              Reload to update
+            </MenuItem>
+          )}
           <MenuItem icon="settings-01" onClick={() => openSettings()}>
             Settings
           </MenuItem>

@@ -6,7 +6,7 @@ import { Icon } from "./components/Icon";
 import { ErrorBoundary, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
-import { PwaPrompts } from "./components/PwaPrompts";
+import { PwaPrompts, UpdateBar } from "./components/PwaPrompts";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
@@ -235,7 +235,7 @@ export function Layout() {
            with 8px around them; in an app on a desktop, the active tab is 42px and runs down into the app window's
            frame. --header-h is the header's height, with the status bar's inset. */}
         <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto">
-          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create (Home only), the agents pinned to the top bar (PinnedAgents), Search and the person, whose menu has Agents and Home's View and Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), and Home and the open apps under one button (PhoneTabs). */}
+          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), Search and the person, whose menu has Agents and Home's View and Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), and Home and the open apps under one button (PhoneTabs). */}
           {!sidebar.phone && <HistoryButtons />}
           {sidebar.phone ? (
             <PhoneTabs />
@@ -248,6 +248,7 @@ export function Layout() {
             </>
           )}
           <div className="float-end ml-auto flex-none flex items-center gap-1.5 !pointer-events-none [&>*]:pointer-events-auto">
+            <UpdateBar />
             {onHome && <NewAppMenu start={add.start} />}
             <PinnedAgents />
             <HeaderMenus onHome={onHome} />
