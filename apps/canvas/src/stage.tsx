@@ -4,7 +4,7 @@
 // their cursor, so all of it stays together. Only this draws every frame while something glides; the board
 // (board.tsx) works with where things are going. Nothing glides for someone who asked for less motion, or in a hidden tab,
 // which shows how things are when it is looked at again.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Item, LiveBox, Peer } from "../backend/src/board";
 import type { ById } from "./geometry";
