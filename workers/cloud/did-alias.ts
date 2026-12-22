@@ -43,6 +43,12 @@ export function appStore(exports: any, did: StorageDid): any {
   return exports.AppStore.getByName(did);
 }
 
+/**
+ * The store a DID had before its move committed: what was published and made under the new DID while the old one still
+ * had the app. Nothing reads it as the app's any more.
+ */
+export const setAside = (exports: any, did: string): any => exports.AppStore.getByName(did);
+
 /** One of the app's files (an AppRunner). The one way to it: a fresh stub each call, as toRunner takes it. */
 export function appRunner(exports: any, did: StorageDid, file: { className: string; name: string }): any {
   return exports.AppRunner.getByName(instanceName(did, file));

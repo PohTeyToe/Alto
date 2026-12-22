@@ -930,6 +930,11 @@ export class AppStore extends DurableObject<Env> {
     return build;
   }
 
+  /** How many files this store has, the ones in Trash too: what a move would leave behind in it (did-moves.ts). */
+  fileCount(): number {
+    return Number(this.ctx.storage.sql.exec(`SELECT count(*) AS n FROM rooms`).one().n);
+  }
+
   /** Puts a stored build at the head of the App Store's feed. */
   #list(record: Deployed, did: string): Upload {
     const feed = this.published();
