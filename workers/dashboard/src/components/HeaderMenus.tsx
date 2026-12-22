@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { notifications, signOut, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAccounts } from "../lib/accounts";
@@ -42,6 +42,12 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   /** The menu under the account's button: Alto's, or the View menu its View opens. */
   const [open, setOpen] = useState<"alto" | "view" | null>(null);
   const [help, setHelp] = useState(false);
+  // Another page (Back by a key or a swipe): what was open here was the last one's, View and Help above all.
+  const { pathname } = useLocation();
+  useEffect(() => {
+    setOpen(null);
+    setHelp(false);
+  }, [pathname]);
   const { canInstall } = usePwa();
   const installable = canInstall || (isIosSafari() && !isStandalone());
   const first = accounts[0];
