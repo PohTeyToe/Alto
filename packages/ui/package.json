@@ -35,6 +35,7 @@
     "./line-hunks": "./src/line-hunks.ts",
     "./live": "./src/live.tsx",
     "./markdown": "./src/markdown.tsx",
+    "./marquee": "./src/marquee.ts",
     "./rebase": "./src/rebase.ts",
     "./retry": "./src/retry.ts",
     "./styles.css": "./src/styles.css",

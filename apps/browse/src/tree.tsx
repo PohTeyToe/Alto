@@ -1,16 +1,15 @@
-// The sidebar's tree: the person at its root, then their apps and each location, with its folders and files under it. A
-// press goes to where the thing is, its arrow shows what is in it, and a double press opens a file or an app.
+// The sidebar's tree: each location, with its folders and files under it. A press goes to where the thing is, its arrow
+// shows what is in it, and a double press opens a file.
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
 import type { FileIndex } from "@alto-os/sdk";
 import { pathTo } from "alto-ui/files";
-import { Avatar, Icon, Skeleton } from "alto-ui/kit";
+import { Icon, Skeleton } from "alto-ui/kit";
 import { usePanels } from "alto-ui/kit/panels";
 import { useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
-import { accountIn, appsOf, awaited, entriesIn, entryOf, folderId, folderInOrder, inOrder, placeName, wayTo, type Entry, type Place } from "./files";
+import { awaited, entryOf, folderId, folderInOrder, wayTo, type Entry, type Place } from "./files";
 import { Glyph, placeIcon, useBrowse } from "./pane";
 
-const YOU = "you";
 const nodeOf = (place: Place) => (place.at === "folder" ? folderId(place.host, place.folder) : place.at);
 const isInside = (entry: Entry) => "folder" in entry;
 const foldersFirst = (entries: Entry[]) => [...entries.filter(isInside), ...entries.filter((e) => !isInside(e))];
@@ -21,7 +20,7 @@ function useOpened() {
     try {
       return JSON.parse(localStorage.getItem("browse:tree") ?? "") as string[];
     } catch {
-      return [YOU];
+      return [];
     }
   });
   const keep = (next: string[]) => {
@@ -82,58 +81,45 @@ export function PlaceTree({ index }: { index: FileIndex }) {
   const b = useBrowse();
   const { closeSheet } = usePanels();
   const [opened, setOpened] = useOpened();
-  const you = accountIn(index);
-  const name = you?.name ?? (you === null ? "Guest" : "You");
   const place = nodeOf(b.place);
   // What is selected in the place shown, where the tree has it in sight: else the place.
   const seen = b.picked && !isInside(b.picked) && opened.includes(place) ? b.picked.id : place;
-  const apps = appsOf(index) && inOrder(index, entriesIn(index, [], { at: "apps" }), { by: "name", back: false });
 
   // Going into a folder, from anywhere, opens the tree down to it. What is in a closed branch isn't drawn, so the tree can't find it itself.
   useEffect(() => {
     if (b.place.at !== "folder") return;
     const { host, folder } = b.place;
-    const above = folder ? [YOU, folderId(host, ""), ...pathTo(index, host, folder).slice(0, -1).map((d) => folderId(host, d.id))] : [YOU];
+    const above = folder ? [folderId(host, ""), ...pathTo(index, host, folder).slice(0, -1).map((d) => folderId(host, d.id))] : [];
     if (above.some((id) => !opened.includes(id))) setOpened([...new Set([...opened, ...above])]);
   }, [place]);
 
-  /** A press: the root folds, a place opens, and a file or an app is shown where it is. */
+  /** A press: a place opens, and a file is shown where it is. */
   function press(id: string) {
-    if (id === YOU) return setOpened(opened.includes(YOU) ? opened.filter((x) => x !== YOU) : [...opened, YOU]);
     const entry = entryOf(index, id);
     if (entry) b.go(...wayTo(index, entry));
-    else if (id === "apps" || id === "trash") b.go({ at: id });
     closeSheet();
   }
 
   return (
-    <Tree className="tree" aria-label="Everything you have" mode="none" expandOnPress={false} current={b.query ? null : seen} expanded={opened} onExpandedChange={setOpened} onAction={press}>
-      <Branch id={YOU} label={name} icon={<Avatar name={name} image={you?.image} size={20} />} inside>
-        {apps && (
-          <Branch id="apps" label="Applications" icon={<Icon name={placeIcon({ at: "apps" })} />} inside={apps.length > 0}>
-            <Things entries={apps} />
+    <Tree className="tree" aria-label="Locations" mode="none" expandOnPress={false} current={b.query ? null : seen} expanded={opened} onExpandedChange={setOpened} onAction={press}>
+      {index.hosts.map((h) => {
+        const top: Place = { at: "folder", host: h.id, folder: "" };
+        const over = `tree:${h.id}`;
+        const within = foldersFirst(folderInOrder(index, h.id, "", { by: "name", back: false }));
+        return (
+          <Branch
+            key={h.id}
+            id={nodeOf(top)}
+            label={h.label}
+            icon={<Icon name={placeIcon(top)} />}
+            note={awaited(index, top, "").length ? <Skeleton width={14} /> : within.length || undefined}
+            inside={within.length > 0}
+            row={{ ...b.dropOn(over, h.id, ""), "data-over": b.over === over || undefined } as HTMLAttributes<HTMLElement>}
+          >
+            <Things entries={within} />
           </Branch>
-        )}
-        {index.hosts.map((h) => {
-          const top: Place = { at: "folder", host: h.id, folder: "" };
-          const over = `tree:${h.id}`;
-          const within = foldersFirst(folderInOrder(index, h.id, "", { by: "name", back: false }));
-          return (
-            <Branch
-              key={h.id}
-              id={nodeOf(top)}
-              label={h.label}
-              icon={<Icon name={placeIcon(top)} />}
-              note={awaited(index, top, "").length ? <Skeleton width={14} /> : within.length || undefined}
-              inside={within.length > 0}
-              row={{ ...b.dropOn(over, h.id, ""), "data-over": b.over === over || undefined } as HTMLAttributes<HTMLElement>}
-            >
-              <Things entries={within} />
-            </Branch>
-          );
-        })}
-        {index.hosts.some((h) => h.trash) && <Branch id="trash" label={placeName(index, { at: "trash" })} icon={<Icon name={placeIcon({ at: "trash" })} />} note={b.trash.length || undefined} />}
-      </Branch>
+        );
+      })}
     </Tree>
   );
 }

@@ -22,7 +22,7 @@ import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
 import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openApp, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
-import { removeAppConfirm, updateLiveFile, type Eraser } from "./live-files";
+import { removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 import { removalOf, removeApps } from "./remove-app";
 import { mayListFiles, slotKeys } from "./public-apps";
@@ -68,7 +68,7 @@ interface ListedApp {
  * on Home, in the grid or the dock, what of it is a favorite, and whether the person has the App Store. `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked.
  */
-export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; favorites: string[]; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
+export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; favorites: string[]; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
   const [t, apps, { hidden }, pins, account, saved, favorites] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount(), loadHosts(), getFavorites()]);
   const you = account.status === "signed-in" ? account.user : undefined;
   const first = accountsOf(account, saved)[0];
@@ -91,9 +91,10 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
     offHome: true,
     tools: true,
     opensHere: true,
+    several: true,
     favorites: [...new Set(favorites.map((id) => keys.get(id) ?? id))],
     ...((await storeOpen()) ? { store: true } : {}),
-    // The root of Browse's tree.
+    // Who is signed in, named there when `account` is left out.
     ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),
     // Who the foot of Browse's sidebar names, as the header's menu does: null for a guest, signed in nowhere. Left out while the cloud can't say.
     ...(first ? { account: { name: first.label, ...(first.image ? { image: first.image } : {}) } } : account.status === "signed-out" ? { account: null } : {}),
@@ -155,6 +156,31 @@ export async function removeListed(key: string, ask: Ask): Promise<void> {
   const { local, ...question } = await removeAppConfirm(app);
   if (!(await ask(question))) throw new CloudError("cancelled", "Nothing was removed.");
   void removeApps([{ id: app.id, local, install: app.install }]);
+}
+
+/** What Browse's Delete and Remove open for several things at once, before their keys as JSON: files alone, or apps alone. `several` in alto.files.all() says this shell has it. */
+export const DROP = "drop:";
+/** Deletes files, or removes apps, once the person says yes here to one question for them all. Says which couldn't be. */
+export async function dropListed(list: string, ask: Ask, erase: Eraser): Promise<void> {
+  const keys: unknown = JSON.parse(list);
+  if (!Array.isArray(keys) || !keys.length || !keys.every((k) => typeof k === "string")) throw new CloudError("bad-request", "Name what to delete.");
+  if (keys.some((k: string) => k.startsWith(APP))) {
+    const apps = (await listApps()).filter((a) => keys.includes(APP + a.id));
+    if (apps.length !== keys.length) throw new CloudError("changed", "One of them is gone. Nothing was removed.");
+    const { local, ...question } = await removeAppsConfirm(apps);
+    if (!(await ask(question))) throw new CloudError("cancelled", "Nothing was removed.");
+    void removeApps(apps.map((a, i) => ({ id: a.id, local: local[i]!, install: a.install })));
+    return;
+  }
+  dropCloudTreeCache();
+  const tree = await loadFileTree();
+  for (const key of keys) mustAnswer(tree, key);
+  const files = tree.files.filter((f) => keys.includes(f.key) && !mayListFiles(f.app.bundleId));
+  if (files.length !== keys.length) throw new CloudError("changed", "One of them is gone. Nothing was deleted.");
+  if (!(await ask(deleteAsk(files)))) throw new CloudError("cancelled", "Nothing was deleted.");
+  const failed: string[] = [];
+  for (const f of files) await deleteFile(f, erase).catch(() => failed.push(f.title));
+  if (failed.length) throw new CloudError("failed", `Still there: ${failed.join(", ")}.`);
 }
 
 /** What Browse's Fork opens, before the app's key. `forkable` on an app in alto.files.all() says it can be. */

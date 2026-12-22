@@ -10,7 +10,7 @@ import { Skeleton } from "./SkeletonReveal";
 import { Tooltip } from "./Tooltip";
 import { WIDGET_SLOT } from "./FileWidgets";
 import type { HomeDrag } from "./useHomeDrag";
-import { chooses } from "./useMarquee";
+import { chooses } from "alto-ui/marquee";
 import { appFieldError, appGrid, homeGridCells, iconTile, sheetLook } from "./looks";
 
 
@@ -53,7 +53,7 @@ export interface AppsItem {
   update?: string;
   /** Picked on Home (a drag over the ground): ringed. */
   selected?: boolean;
-  /** Home's apps: a press with Shift or ⌘ takes it in among the picked ones, or lets it go (useMarquee.ts), and opens nothing. */
+  /** Home's apps: a press with Shift or ⌘ takes it in among the picked ones, or lets it go (alto-ui/marquee), and opens nothing. */
   choose?: () => void;
   /** Open in a tab: a dot under it in the dock. */
   running?: boolean;

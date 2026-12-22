@@ -24,7 +24,7 @@ import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { addLocation, allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, FAVORITE, favorite, filesChange, FORK, forkListed, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
+import { addLocation, allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { say } from "./say";
 import { askOwner } from "./owner-prompts";
@@ -444,6 +444,10 @@ async function cloudRequest(
       }
       if (typeof msg.key === "string" && msg.key.startsWith(REMOVE)) {
         await removeListed(msg.key.slice(REMOVE.length), (question) => askGone(question, askerOf(current)));
+        return {};
+      }
+      if (typeof msg.key === "string" && msg.key.startsWith(DROP)) {
+        await dropListed(msg.key.slice(DROP.length), (question) => askGone(question, askerOf(current)), eraseAppData);
         return {};
       }
       if (typeof msg.key === "string" && msg.key.startsWith(FORK)) {

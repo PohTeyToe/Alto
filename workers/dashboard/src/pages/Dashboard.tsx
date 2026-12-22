@@ -18,7 +18,7 @@ import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
 import { SelectBar } from "../components/SelectBar";
-import { choosesAll, useMarquee } from "../components/useMarquee";
+import { choosesAll, useMarquee } from "alto-ui/marquee";
 import { IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
@@ -225,7 +225,7 @@ export function Dashboard() {
   const closeMenu = useCallback(() => setMenu(null), []);
   /** The icons that are picked, by their keys: what a drag over the ground touched, or a press with Shift or ⌘ took in. */
   const [picked, setPicked] = useState<string[]>([]);
-  const marquee = useMarquee(picked, setPicked);
+  const marquee = useMarquee(picked, setPicked, () => document.querySelectorAll<HTMLElement>(".app-grid > li[data-id]"));
   /** While icons are in hand, and until they have settled where they were let go. */
   const [dragging, setDragging] = useState(false);
   /** Every app on Home now, in its order: what ⌘A picks. */

@@ -52,7 +52,7 @@ export const SidebarGroup = ({ label, children }: { label: string; children: Rea
 );
 
 /** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. */
-export function SidebarItem({ icon, media, selected, note, badge, end, href, onClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; href?: string; onClick?: () => void; children: ReactNode }) {
+export function SidebarItem({ icon, media, selected, note, badge, end, href, onClick, onDoubleClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; href?: string; onClick?: () => void; onDoubleClick?: () => void; children: ReactNode }) {
   // A name too long for its row slides along to show the rest of itself under the pointer.
   const [slide, setSlide] = useState(0);
   const enter = (e: PointerEvent<HTMLElement>) => {
@@ -69,7 +69,7 @@ export function SidebarItem({ icon, media, selected, note, badge, end, href, onC
       {note != null && <small>{note}</small>}
     </>
   );
-  const row = { "aria-current": selected ? ("page" as const) : undefined, onClick, onPointerEnter: enter, onPointerLeave: () => setSlide(0) };
+  const row = { "aria-current": selected ? ("page" as const) : undefined, onClick, onDoubleClick, onPointerEnter: enter, onPointerLeave: () => setSlide(0) };
   return (
     <div className={cx("sidebar-item", !!end && "has-end")}>
       {href ? (

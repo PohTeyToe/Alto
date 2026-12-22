@@ -2,7 +2,7 @@
 // Files, Shared, Trash, and each host), and what is in one of them. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { findByName } from "alto-ui/find";
-import { byName, folderOf, moveTargets as targetsOn, pathTo, sharedHow } from "alto-ui/files";
+import { byName, canMove, folderOf, moveTargets as targetsOn, pathTo, sharedHow } from "alto-ui/files";
 
 /** Where the pane is: one of the sidebar's lists, or a folder on a host ("" is the host's top). Library is everything, Home what is on Alto's Home, and Files every host's top as one. */
 export type Place = { at: "library" } | { at: "recents" } | { at: "apps" } | { at: "home" } | { at: "files" } | { at: "shared" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
@@ -49,6 +49,8 @@ export const favoritesIn = (index: FileIndex) => (index as { favorites?: string[
 export const withFavorite = (index: FileIndex, id: string, on: boolean): FileIndex => ({ ...index, favorites: [...(favoritesIn(index) ?? []).filter((x) => x !== id), ...(on ? [id] : [])] }) as FileIndex;
 /** Whether the shell opens a file in this page to use (its `opensHere`, in no SDK type yet), and not only to see (liveUrl). */
 export const opensHere = (index: FileIndex) => (index as { opensHere?: true }).opensHere === true;
+/** Whether the shell deletes several files, or removes several apps, after one question (its `several`, in no SDK type yet). */
+const dropsSeveral = (index: FileIndex) => (index as { several?: true }).several === true;
 /** Whether the shell says what tools an app's files give agents (its `tools`, in no SDK type yet). */
 export const saysTools = (index: FileIndex) => (index as { tools?: true }).tools === true;
 /** A tool an app's files give agents, as the shell answers it, in no SDK type yet. */
@@ -363,6 +365,40 @@ export function nearest(index: FileIndex, place: Place): Place {
   return place.folder && stateOf(index, place.host) !== "loading" && !index.folders.some((d) => d.host === place.host && d.id === place.folder) ? { ...place, folder: "" } : place;
 }
 
+
+/** The same for several things: the one word they share, where they go together. Leaving is one file at a time, and apps go apart from files. */
+export function dropWordOf(index: FileIndex, entries: Entry[]): "Delete" | "Delete forever" | "Remove" | undefined {
+  const [word, ...others] = new Set(entries.map(dropWord));
+  if (!word || others.length || word === "Leave") return undefined;
+  const kinds = new Set(entries.map((e) => e.kind));
+  if (kinds.has("app") && kinds.size > 1) return undefined;
+  return kinds.has("app") || kinds.has("file") ? (dropsSeveral(index) ? word : undefined) : word;
+}
+
+/** Where several things may all move to: files and folders of one host, each the person's to move. Undefined where they can't. */
+export function sharedTargets(index: FileIndex, entries: Entry[]): { host: string; targets: ReturnType<typeof moveTargets> } | undefined {
+  const hosts = new Set<string>();
+  for (const e of entries) {
+    if (e.kind === "folder") hosts.add(e.folder.host);
+    else if (e.kind === "file" && canMove(index, e.file)) hosts.add(e.file.host);
+    else return undefined;
+  }
+  const [host, ...others] = hosts;
+  if (!host || others.length) return undefined;
+  // Never into one of the folders that move, or under it.
+  const under = entries.flatMap((e) => (e.kind === "folder" ? [new Set(moveTargets(index, host, e.folder.id).map((t) => t.value))] : []));
+  return { host, targets: moveTargets(index, host).filter((t) => under.every((ok) => ok.has(t.value))) };
+}
+
+/** "2 files, 1 folder". */
+export const countOf = (entries: Entry[]) =>
+  (["app", "folder", "file", "trashed", "location"] as const)
+    .flatMap((kind) => {
+      const n = entries.filter((e) => e.kind === kind).length;
+      const word = kind === "trashed" ? "file" : kind;
+      return n ? [`${n} ${n === 1 ? word : `${word}s`}`] : [];
+    })
+    .join(", ");
 
 /** Where something on a host may move to (alto-ui/files moveTargets): its top by the host's name, a folder by its path. */
 export const moveTargets = (index: FileIndex, host: string, except?: string): { value: string; label: string; folder?: IndexedFolder }[] =>

@@ -1,5 +1,5 @@
-// Browse: the person's files on every host, as a file manager shows them. Places in a sidebar (Library, Recents, Applications,
-// Home, Files, Shared, each host and Trash), the place's folders and files as icons, a list, columns or a gallery, in groups of days or kinds when in that
+// Browse: the person's files on every host, as a file manager shows them. Places in a sidebar (Library, Recents, Home,
+// Files, Shared, each host, Applications and Trash), the place's folders and files as icons, a list, columns or a gallery, in groups of days or kinds when in that
 // order, what there is to say about the selected one beside them, with files open there to use, and the path to it under
 // them. A double press opens a file in its own app. Its owner renames, moves, shares and deletes it; Delete goes to its
 // host's Trash where it has one. Anyone else leaves it.
@@ -8,17 +8,18 @@
 // Nothing is kept here but how the person likes to look at it. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, FilterIcon, HierarchySquare01Icon, ListViewIcon, MoreHorizontalIcon, Search01Icon, Settings01Icon, SortByDown02Icon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, FilterIcon, MoreHorizontalIcon, Search01Icon, Settings01Icon, SortByDown02Icon, Store01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
 import { composing, radioKeys } from "alto-ui/keys";
-import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Item, Line, Menu, ScrollFade, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
+import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Line, Menu, ScrollFade, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
 import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, dropWord, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sortsOf, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sharedTargets, sortsOf, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
@@ -32,6 +33,12 @@ const orderFrom = (kept: Kept): Order => ({ by: kept.replace("-", "") as SortBy,
 const ONLINE = { degraded: false as const, reconnect() {} };
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** Does it to each in turn, and throws the first failure once all have been tried. */
+async function each<T>(all: T[], work: (one: T) => Promise<unknown> | undefined) {
+  const failed: unknown[] = [];
+  for (const one of all) await work(one)?.catch((e: unknown) => failed.push(e));
+  if (failed.length) throw failed[0];
+}
 const cancelled = (e: unknown) => e instanceof CloudError && e.code === "cancelled";
 
 /** How the person likes to look at their files: kept in the page's own storage, which is only a cache. */
@@ -100,12 +107,6 @@ type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
 
 // --- The sidebar
 
-/** How the sidebar shows what is under Locations: a tree of all the person has, or the locations alone. */
-const SIDES = [
-  { value: "tree", label: "Tree", icon: HierarchySquare01Icon },
-  { value: "list", label: "List", icon: ListViewIcon },
-] as const;
-
 /** Who is here, at the sidebar's foot. */
 function You() {
   const { index } = useBrowse();
@@ -143,19 +144,37 @@ function Favorites({ index }: { index: FileIndex }) {
   );
 }
 
+/** The person's apps, under their locations: a press shows one in Applications, and a double press opens it. */
+function Applications({ index }: { index: FileIndex }) {
+  const b = useBrowse();
+  const { closeSheet } = usePanels();
+  const all = { at: "apps" } as const;
+  return (
+    <SidebarSection label="Applications" end={<IconButton icon={placeIcon(all)} label="Show all applications" onClick={() => (b.go(all), closeSheet())} />}>
+      {inOrder(index, entriesIn(index, [], all), { by: "name", back: false }).map((entry) => (
+        <SidebarItem
+          key={entry.id}
+          media={<Glyph entry={entry} size={20} />}
+          selected={!b.query && b.place.at === "apps" && b.selected === entry.id}
+          onClick={() => (b.go(all, entry.id), closeSheet())}
+          onDoubleClick={() => b.open(entry)}
+        >
+          {entry.name}
+        </SidebarItem>
+      ))}
+    </SidebarSection>
+  );
+}
+
 function Places() {
   const b = useBrowse();
   const { closeSheet } = usePanels();
-  const [side, setSide] = useKept("side", ["tree", "list"], "tree");
   const index = b.index;
-  /** A host's row is the open one in all of its folders. */
   const row = (place: Place) => ({
     icon: placeIcon(place),
-    selected: !b.query && (place.at === "folder" ? b.place.at === "folder" && b.place.host === place.host : samePlace(b.place, place)),
+    selected: !b.query && samePlace(b.place, place),
     onClick: () => (b.go(place), closeSheet()),
   });
-  /** How many things are there when it is opened, as the path says then. */
-  const count = (place: Place) => (awaited(index!, place, "").length ? <Skeleton width={14} /> : entriesIn(index!, b.trash, place).length || undefined);
   return (
     <Sidebar
       label="Places"
@@ -163,37 +182,27 @@ function Places() {
         <>
           <SidebarItem {...row({ at: "library" })}>Library</SidebarItem>
           <SidebarItem {...row({ at: "recents" })}>Recents</SidebarItem>
-          {(!index || appsOf(index)) && (
-            <>
-              {/* The tree has them itself. */}
-              {side === "list" && <SidebarItem {...row({ at: "apps" })}>Applications</SidebarItem>}
-              <SidebarItem {...row({ at: "home" })}>Home</SidebarItem>
-            </>
-          )}
+          {(!index || appsOf(index)) && <SidebarItem {...row({ at: "home" })}>Home</SidebarItem>}
           <SidebarItem {...row({ at: "files" })}>Files</SidebarItem>
           <SidebarItem {...row({ at: "shared" })}>Shared</SidebarItem>
         </>
       }
       last={
-        <SidebarItem icon={Settings01Icon} onClick={() => (closeSheet(), b.openSettings())}>
-          Settings
-        </SidebarItem>
+        <>
+          {(!index || index.hosts.some((h) => h.trash)) && (
+            <SidebarItem note={b.trashRead ? b.trash.length || undefined : <Skeleton width={14} />} {...row({ at: "trash" })}>
+              Trash
+            </SidebarItem>
+          )}
+          <SidebarItem icon={Settings01Icon} onClick={() => (closeSheet(), b.openSettings())}>
+            Settings
+          </SidebarItem>
+        </>
       }
       foot={(b.index ? accountIn(b.index) !== undefined : !b.failed) && <You />}
     >
       {index && <Favorites index={index} />}
-      <SidebarSection
-        label="Locations"
-        end={
-          <Menu label="Show locations as" align="end" width={160} trigger={<IconButton icon={FilterIcon} label="Show locations as" />}>
-            {SIDES.map((s) => (
-              <Item key={s.value} icon={s.icon} checked={side === s.value} onSelect={() => setSide(s.value)}>
-                {s.label}
-              </Item>
-            ))}
-          </Menu>
-        }
-      >
+      <SidebarSection label="Locations">
         <SkeletonReveal
           loading={!index && !b.failed}
           skeleton={
@@ -204,23 +213,10 @@ function Places() {
             </div>
           }
         >
-          {index && side === "tree" && <PlaceTree index={index} />}
-          {side === "list" &&
-            index?.hosts.map((h) => {
-              const top: Place = { at: "folder", host: h.id, folder: "" };
-              return (
-                <SidebarItem key={h.id} note={count(top)} {...row(top)}>
-                  {h.label}
-                </SidebarItem>
-              );
-            })}
-          {side === "list" && index?.hosts.some((h) => h.trash) && (
-            <SidebarItem note={count({ at: "trash" })} {...row({ at: "trash" })}>
-              Trash
-            </SidebarItem>
-          )}
+          {index && <PlaceTree index={index} />}
         </SkeletonReveal>
       </SidebarSection>
+      {index && appsOf(index) && <Applications index={index} />}
     </Sidebar>
   );
 }
@@ -318,8 +314,9 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
     </Menu>
   );
   // What a right press on the selected thing has. On a touch screen a long press has it, and a tap opens, so nothing stays selected.
+  const chosen = b.several.length ? items(b.several.length) : b.picked?.name;
   const more = !touch && (
-    <Menu label={b.picked?.name ?? "More"} align="end" width={220} disabled={!b.picked} trigger={<IconButton icon={MoreHorizontalIcon} label={b.picked ? `More for ${b.picked.name}` : "More"} />}>
+    <Menu label={chosen ?? "More"} align="end" width={220} disabled={!chosen} trigger={<IconButton icon={MoreHorizontalIcon} label={chosen ? `More for ${chosen}` : "More"} />}>
       <MenuItems />
     </Menu>
   );
@@ -439,7 +436,7 @@ function PathBar() {
       </span>
       {!missingFrom(index, b.place, b.query, "unreachable").length && (
         <SkeletonReveal loading={awaited(index, b.place, b.query).length > 0} skeleton={<Skeleton width={44} />}>
-          <span className="path-count">{[b.entries.length < b.total && `${b.entries.length} of`, b.query ? `${b.total} found` : items(b.total)].filter(Boolean).join(" ")}</span>
+          <span className="path-count">{b.several.length > 0 ? `${countOf(b.several)} selected` : [b.entries.length < b.total && `${b.entries.length} of`, b.query ? `${b.total} found` : items(b.total)].filter(Boolean).join(" ")}</span>
         </SkeletonReveal>
       )}
     </footer>
@@ -558,7 +555,9 @@ function App() {
   const [failed, setFailed] = useState<string>();
   /** Where the person has been, for Back and Forward. */
   const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: [placeAt()], at: 0 });
-  const [selected, setSelected] = useState("");
+  /** The ids of what is selected: one thing, or several that a band touched or a press with Shift or ⌘ took in. */
+  const [marked, setMarked] = useState<string[]>([]);
+  const setSelected = (id: string) => setMarked(id ? [id] : []);
   const [beside, setBeside] = useState<Beside>({ tabs: [], shown: [""] });
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -631,6 +630,10 @@ function App() {
   const facets = index ? facetsOf(index, place, query.trim()) : [];
   const entries = filters(filter) ? all.filter((e) => passes(facets, filter, e)) : all;
   // What is selected is one of the things here: one that moved away or was deleted is selected no more.
+  const there = entries.filter((e) => marked.includes(e.id));
+  // The gallery shows one thing large, so there it is one.
+  const several = there.length > 1 && view !== "gallery" ? there : [];
+  const selected = several.length ? "" : marked.length === 1 ? marked[0]! : (there[0]?.id ?? "");
   const picked = entries.find((e) => e.id === selected);
   // Where New puts things: in this folder, else at the top of the host that keeps folders. This device takes neither.
   const own = place.at === "folder" ? index?.hosts.find((h) => h.id === place.host) : undefined;
@@ -681,6 +684,20 @@ function App() {
   const canRename = (entry: Entry) => !!index && (entry.kind === "folder" || (entry.kind === "file" && (ownsFile(index, entry.file) || (entry.file.host === "device" && !entry.file.workspace))));
   const asks = (a: Ask extends infer A ? (A extends Ask ? Omit<A, "n"> : never) : never) => setAsk({ ...a, n: ++asked } as Ask);
 
+  /** Each with its picture, for the question that moves something. */
+  const targetsWith = (host: string, targets: ReturnType<typeof moveTargets>) =>
+    targets.map(({ folder, ...t }) => ({
+      ...t,
+      media: folder ? <Picture src={folderPicture({ color: folder.color })} size={16} /> : <Icon name={placeIcon({ at: "folder", host, folder: "" })} size={16} />,
+    }));
+  /** What a drag of it carries: nothing, for what can't move. */
+  const carriedOf = (entry: Entry): Dragged[] =>
+    entry.kind === "folder" ? [{ kind: "folder", key: entry.folder.id, host: entry.folder.host }] : entry.kind === "file" && index && canMove(index, entry.file) ? [{ kind: "file", key: entry.file.key, host: entry.file.host }] : [];
+  const moveInto = (what: Dragged[], host: string, into: string) => {
+    const moving = what.filter((d) => index && (dropMoves(index, d, host, into) || index.files.some((f) => f.key === d.key && isDraft(f))));
+    if (moving.length) return run(() => each(moving, (d) => (d.kind === "file" ? alto.files.move(d.key, into) : alto.files.folders.move(host, d.key, into))), moving.length > 1 ? "Couldn't move them all." : moving[0]!.kind === "file" ? "Couldn't move it." : "Couldn't move the folder.");
+  };
+
   const b: Browse = {
     index,
     trash,
@@ -693,6 +710,9 @@ function App() {
     total: all.length,
     selected,
     picked,
+    several,
+    marked: several.length ? several.map((e) => e.id) : selected ? [selected] : [],
+    mark: setMarked,
     // Columns are for a page with room for them.
     view: view === "columns" && narrow ? "list" : view,
     setView,
@@ -746,10 +766,7 @@ function App() {
         value: entry.kind === "file" ? (placeOf(index, entry.file) as Extract<Place, { at: "folder" }>).folder : entry.folder.parent,
         // Where it is now is a choice for a draft: moving it there saves it.
         draft: entry.kind === "file" && isDraft(entry.file),
-        targets: moveTargets(index, at, entry.kind === "folder" ? entry.folder.id : undefined).map(({ folder, ...t }) => ({
-          ...t,
-          media: folder ? <Picture src={folderPicture({ color: folder.color })} size={16} /> : <Icon name={placeIcon({ at: "folder", host: at, folder: "" })} size={16} />,
-        })),
+        targets: targetsWith(at, moveTargets(index, at, entry.kind === "folder" ? entry.folder.id : undefined)),
         done: (to) => b.moveTo(entry, to),
       });
     },
@@ -796,6 +813,44 @@ function App() {
           done: () => run(() => alto.files.purge(entry.file.key), `Couldn't delete ${entry.name}.`),
         });
     },
+    moveAll(entries) {
+      const to = index && sharedTargets(index, entries);
+      if (!to) return;
+      const at = new Set(entries.map((e) => (e.kind === "file" ? (placeOf(index, e.file) as Extract<Place, { at: "folder" }>).folder : e.kind === "folder" ? e.folder.parent : "")));
+      asks({
+        kind: "move",
+        title: `Move ${items(entries.length)}`,
+        value: [...at][0]!,
+        // In folders of their own, where the first one is is a choice too, as for a draft.
+        draft: at.size > 1 || entries.some((e) => e.kind === "file" && isDraft(e.file)),
+        targets: targetsWith(to.host, to.targets),
+        done: (folder) => void moveInto(entries.flatMap(carriedOf), to.host, folder),
+      });
+    },
+    removeAll(entries) {
+      const word = index && dropWordOf(index, entries);
+      if (!word) return;
+      const failing = `Couldn't ${word.toLowerCase()} them all.`;
+      if (word === "Delete forever")
+        return asks({
+          kind: "confirm",
+          title: `Delete ${items(entries.length)} forever?`,
+          text: "They are deleted for good, for everyone who had access. This can't be undone.",
+          action: "Delete forever",
+          done: () => run(() => each(entries, (e) => (e.kind === "trashed" ? alto.files.purge(e.file.key) : undefined)), failing),
+        });
+      const keys = entries.flatMap((e) => (e.kind === "app" ? [e.app.key] : e.kind === "file" ? [e.file.key] : []));
+      // The deepest first, so one goes before the one it is in.
+      const folders = entries.flatMap((e) => (e.kind === "folder" ? [e.folder] : [])).sort((a, c) => pathTo(index, c.host, c.id).length - pathTo(index, a.host, a.id).length);
+      const gone = async () => {
+        // Alto asks once for them all; folders go only when they are empty, so after what may be in them.
+        if (keys.length) await alto.files.openInApp(`drop:${JSON.stringify(keys)}`);
+        setBeside((was) => without(was, (t) => keys.includes(t.file.key) || entries.some((e) => e.kind === "app" && e.app.did === t.file.app.did)));
+        await each(folders, (d) => alto.files.folders.delete(d.host, d.id));
+      };
+      void run(gone, failing);
+    },
+    putBackAll: (entries) => void run(() => each(entries, (e) => (e.kind === "trashed" ? alto.files.restore(e.file.key) : undefined)), "Couldn't put them all back."),
     forkApp: ({ key, name }) => void run(() => alto.files.openInApp(`fork:${key}`), `Couldn't fork ${name}.`),
     share: (f) => void alto.files.share(f.key).catch((e: unknown) => say(`Couldn't share ${f.title}. ${why(e)}`, true)),
     copyLink(listed) {
@@ -904,8 +959,9 @@ function App() {
             })
         : undefined,
     dragOf(entry) {
-      if (!index || (entry.kind !== "file" && entry.kind !== "folder") || (entry.kind === "file" && !canMove(index, entry.file))) return {};
-      const carried: Dragged = entry.kind === "file" ? { kind: "file", key: entry.file.key, host: entry.file.host } : { kind: "folder", key: entry.folder.id, host: entry.folder.host };
+      if (!carriedOf(entry).length) return {};
+      // One of several that are selected takes them all with it.
+      const carried = (several.includes(entry) ? several : [entry]).flatMap(carriedOf);
       return { draggable: true, onDragStart: (e: DragEvent) => (e.dataTransfer.setData(DRAG, JSON.stringify(carried)), void (e.dataTransfer.effectAllowed = "move")) };
     },
     dropOn: (id, at, into) => ({
@@ -918,14 +974,13 @@ function App() {
       onDragLeave: (e: DragEvent) => void (e.currentTarget.contains(e.relatedTarget as Node | null) || setOver((now) => (now === id ? "" : now))),
       onDrop: (e: DragEvent) => {
         setOver("");
-        const d = dragged(e);
-        if (!d) return;
+        const what = dragged(e);
+        if (!what) return;
         e.preventDefault();
         e.stopPropagation();
-        if (d.host !== at) return say("A file moves between folders on its own host only.", true);
-        if (!index || !dropMoves(index, d, at, into)) return;
-        if (d.kind === "file") void run(() => alto.files.move(d.key, into), "Couldn't move it.");
-        else void run(() => alto.files.folders.move(at, d.key, into), "Couldn't move the folder.");
+        if (what.some((d) => d.host !== at)) return say("A file moves between folders on its own host only.", true);
+        // Let go where it was dragged from, a draft stays one.
+        void moveInto(what.filter((d) => index && dropMoves(index, d, at, into)), at, into);
       },
     }),
   };
@@ -948,6 +1003,12 @@ function App() {
         e.preventDefault();
         up();
         focusSoon();
+      } else if (choosesAll(e) && b.view !== "gallery") {
+        e.preventDefault();
+        setMarked(entries.map((one) => one.id));
+      } else if (several.length && (e.key === "Delete" || (mod && e.key === "Backspace"))) {
+        e.preventDefault();
+        b.removeAll(several);
       } else if (e.key === "Escape") {
         if (query) setQuery("");
         else setSelected("");

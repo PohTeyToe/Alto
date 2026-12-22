@@ -31,13 +31,14 @@ const remove = { drop: "remove" };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", description, version, added: now - days * DAY, ...remove, forkable: true as const, ...(name === "Slides" ? {} : onHome) });
 
-const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; favorites: string[]; you?: { name: string }; account: { name: string } | null } = {
+const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; favorites: string[]; you?: { name: string }; account: { name: string } | null } = {
   store: true,
   newApp: true,
   newLocation: true,
   offHome: true,
   tools: true,
   opensHere: true,
+  several: true,
   favorites: ["folder:cloud:work", "file:cloud-roadmap"],
   // With ?guest in the address, nobody is signed in.
   ...(new URLSearchParams(location.search).has("guest") ? { account: null } : { you: { name: "Simon Reed" }, account: { name: "Simon Reed" } }),
@@ -106,6 +107,12 @@ alto.files.openInApp = async (key) => {
   }
   if (key.startsWith("remove:")) {
     index.apps = index.apps.filter((a) => a.key !== key.slice("remove:".length));
+    return;
+  }
+  if (key.startsWith("drop:")) {
+    const keys = JSON.parse(key.slice("drop:".length)) as string[];
+    index.apps = index.apps.filter((a) => !keys.includes(a.key));
+    for (const f of index.files.filter((x) => keys.includes(x.key))) await alto.files.delete(f.key);
     return;
   }
   if (key.startsWith("fork:")) {
