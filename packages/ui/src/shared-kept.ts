@@ -7,8 +7,12 @@ export interface Kept<S> {
   sync(): boolean;
   /** Changes it: `make` is laid over what is kept now, never over what this window last saw. Whether the browser kept it. */
   change(make: (state: S) => S): boolean;
-  /** A moment after a change: lays it again over what is kept, which another window may have written without it. */
-  settle(): void;
+  /**
+   * Lays this window's changes again over what is kept, which another window may have written without them. One still
+   * there `older` ms after it was written last is kept for sure: every other window has it by then, and writes over it
+   * no more. Whether any is left, to settle later.
+   */
+  settle(older?: number): boolean;
 }
 
 /**
@@ -31,13 +35,21 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
   let text = get();
   let state = (text === null ? undefined : read(text, undefined)) ?? first();
   /** This window's changes that may not be kept: no room for them, or another window wrote at the same moment. */
-  let mine: ((state: S) => S)[] = [];
+  let mine: { make: (state: S) => S; /** When it was last written. */ at: number }[] = [];
+  /** Whether a text was ever kept here: missing after that, it was taken elsewhere. */
+  let seen = text !== null;
+  /** Whether what is kept lacks something of this window's. */
+  const lacking = () => text !== JSON.stringify(state);
+  /** Another window's text took out something of this one's, which hasn't been written again since. */
+  let taken = false;
   /** Reads what is kept, with this window's changes over it; undefined for none, or a text that isn't one. */
   const look = (): string | undefined => {
     text = get();
     const theirs = text === null ? undefined : read(text, state);
     if (theirs === undefined) return undefined;
-    state = mine.reduce<S>((s, make) => make(s), theirs);
+    seen = true;
+    state = mine.reduce<S>((s, { make }) => make(s), theirs);
+    if (lacking()) taken = true;
     return text!;
   };
   const write = (): boolean => {
@@ -48,6 +60,10 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
       return false;
     }
     text = made;
+    seen = true;
+    // Written again, with what was taken out: they start over.
+    if (taken) for (const change of mine) change.at = performance.now();
+    taken = false;
     return true;
   };
   return {
@@ -57,20 +73,27 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
     change(make) {
       if (get() !== text) look();
       state = make(state);
-      mine.push(make);
+      mine.push({ make, at: performance.now() });
       return write();
     },
-    settle() {
-      if (!mine.length) return;
-      const kept = look();
-      // Gone since: moved elsewhere with what it held, so it isn't put back.
-      if (kept === undefined || kept === JSON.stringify(state) || write()) mine = [];
+    settle(older = 0) {
+      if (!mine.length) return false;
+      const settled = performance.now() - older;
+      if (look() === undefined && seen) {
+        // Gone since: moved elsewhere with what it held, so it isn't put back.
+        mine = [];
+        return false;
+      }
+      // No room: they stay here till the next change.
+      if (lacking() && !write()) return false;
+      mine = mine.filter(({ at }) => at > settled);
+      return mine.length > 0;
     },
   };
 }
 
 /** `next`, with each item that is as it was in `was` the same object, so only what changed is drawn again. */
-export function sameItems<T extends { id: string }>(next: T[], was: readonly T[] = []): T[] {
+export function sameItems<T extends { id: string | number }>(next: T[], was: readonly T[] = []): T[] {
   const old = new Map(was.map((item) => [item.id, item]));
   return next.map((item) => {
     const had = old.get(item.id);
@@ -91,24 +114,27 @@ export function useKept<S>(key: string, read: (text: string, was: S | undefined)
     const settle = async () => {
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
       waiting = false;
-      doc.current!.settle();
+      const left = doc.current!.settle(SETTLE_MS);
       setState(() => doc.current!.state());
+      if (left) soon();
+    };
+    // One window at a time, where the browser has locks.
+    const soon = () => {
+      if (waiting) return;
+      waiting = true;
+      void (navigator.locks ? navigator.locks.request(`kept:${key}`, settle).catch(settle) : settle());
     };
     return (make: (state: S) => S) => {
       const kept = doc.current!.change(make);
       setState(() => doc.current!.state());
-      if (!waiting) {
-        waiting = true;
-        // One window at a time, where the browser has locks.
-        void (navigator.locks ? navigator.locks.request(`kept:${key}`, settle).catch(settle) : settle());
-      }
+      soon();
       return kept;
     };
   });
   useEffect(() => {
     const look = () => doc.current!.sync() && setState(() => doc.current!.state());
     const heard = (e: StorageEvent) => (e.key === key || e.key === null) && look();
-    const leave = () => doc.current!.settle();
+    const leave = () => void doc.current!.settle();
     addEventListener("storage", heard);
     addEventListener("pagehide", leave);
     // A page the browser had put to sleep heard nothing meanwhile.
