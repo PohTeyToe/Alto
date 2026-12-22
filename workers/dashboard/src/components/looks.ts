@@ -107,7 +107,8 @@ export const appStage = "app-stage relative flex-1 flex bg-background";
 /** An app's frame: hidden through its boot and navigation, shown once loaded (the code adds loaded) or while its pane is open. */
 export const appFrame = "app-frame [&.loaded]:visible [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible! [.app-pane_&]:visible [.app-host_.app-pane.behind_&]:visible! flex-1 w-full [border:none] bg-transparent [color-scheme:light_dark] invisible";
 
-export const shareOpen = "share-open flex-1 min-w-0 grid place-items-center p-4 text-center";
+/** A page that opens a shared file, when it has something to say or ask: its lines together, in the middle. */
+export const shareOpen = "share-open flex-1 min-w-0 flex flex-col items-center justify-center gap-3 p-4 text-center [&_h2]:m-0 [&_p]:m-0 [&_p]:max-w-130 [&_p]:text-pretty [&_p]:wrap-anywhere";
 
 /** Home's page, and an agent session's, which is a Home too: a column under the bar, its icons sized by the View menu. */
 export const homeLook = "home w-full relative pt-6 px-4 pb-2 flex flex-col max-desk:pb-3 desk:[&[data-size='small']_.home-grid]:[--icon:48px] [&.home]:desk:[&[data-size='large']_.home-grid]:[--icon:88px] [&[data-size='small']_.home-column]:[--row:28px] [&&.home]:[&[data-size='large']_.home-column]:[--row:48px]";

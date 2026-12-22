@@ -23,6 +23,7 @@ import { appHash, installFrom } from "../lib/hosted";
 import { bundleUrl } from "../lib/bundle-url";
 import { backendApp, noteShellJoin, shareCall } from "../lib/backend";
 import { signIn } from "../lib/sign-in";
+import { Button } from "../components/Button";
 import { useArmed } from "../components/useArmed";
 import { cleanAppPath } from "../lib/app-url";
 import { BUNDLE_HASH } from "../lib/swbn/integrity";
@@ -213,12 +214,14 @@ export function ShareOpen() {
       <div className={shareOpen} role="dialog" aria-labelledby="share-open-ask">
         <h2 id="share-open-ask">Join this shared file?</h2>
         <p>It opens in {asking.app}, and you get the role its link gives. People on the file will see your name, handle and picture. Only join links from people you know.</p>
-        <button type="button" disabled={!armed} onClick={() => asking.answer(true)}>
-          Join
-        </button>{" "}
-        <button type="button" onClick={() => asking.answer(false)}>
-          Not now
-        </button>
+        <div className="flex gap-2 mt-1">
+          <Button className="secondary" onClick={() => asking.answer(false)}>
+            Not now
+          </Button>
+          <Button disabled={!armed} onClick={() => asking.answer(true)}>
+            Join
+          </Button>
+        </div>
       </div>
     );
   }
