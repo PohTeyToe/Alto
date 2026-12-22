@@ -49,16 +49,16 @@ Anything else is refused at `start`, before altod serves.
   altod runs the LiveWorker module out of that build, and nothing else. On first use after an upgrade, altod can
   recover a missing `<hash>.wbn` from a signed bundle an earlier host kept as `<hash>.swbn`. It checks the 64-digit
   build hash, signatures and file contents offline using the saved build and keys. The original stays in place.
-  If a restore leaves the LiveWorker module (`<hash>.js`) missing from `builds/`, a new device can still
+  If a restore leaves the LiveWorker module (`<hash>.js`) missing or incomplete in `builds/`, a new device can still
   download the signed bundle. For an app without an update feed, `GET /files` lists that URL as the app's `src`.
   During recovery, altod repeats the offline checks and returns 404 if the bundle is missing, damaged or
-  belongs to a different build. Recovery restores files once, never per request: a download that recovers the bundle
-  also writes back `<hash>.js`, and a `<hash>.swbn` that failed the checks isn't read again for 10 minutes unless it
-  changes. A download also checks a kept `<hash>.wbn` once (until the file changes) before handing it out; a damaged
-  one is removed, so the next resend writes it again. Any change that can leave a damaged file must also repair the
-  hosts already in that state. Until both files are present, requests to run the build get `bundle-unknown`
-  (409). The shell sends the build again. If the module is missing, altod saves the verified bundle
-  before restoring the module, even when a damaged `<hash>.wbn` is still on disk.
+  belongs to a different build. A download checks `<hash>.wbn` before handing it out and removes a damaged one.
+  If `<hash>.js` is missing or its hash differs from the one saved at deploy, the download restores it from the
+  verified bundle. altod reuses the checks while both files are unchanged. It waits 10 minutes before checking a
+  failed `<hash>.swbn` again unless that file changes. Any change that can leave a damaged file must also repair the
+  hosts already in that state. Until the bundle is present and the module matches, requests to run the build get
+  `bundle-unknown` (409). The shell sends the build again. altod leaves an intact `<hash>.wbn` in place for active
+  downloads and replaces a damaged one before restoring the module.
   A file whose own build lost its files moves to the build the shell
   runs, unless that build is older than the newest one the file already ran: then it answers `build-gone` (409) until
   a shell that runs the file's build sends it again, since older code never runs on data a newer build upgraded.

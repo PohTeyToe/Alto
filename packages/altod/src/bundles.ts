@@ -31,12 +31,12 @@ function storedBuild(store: Store, hash: string) {
 }
 
 /**
- * A kept build altod can run: its row and both its files. One whose files are gone (a partial restore) counts as not
- * kept, so the host answers bundle-unknown and the shell sends the build again, which restores them (keepBundle).
+ * A missing or damaged module counts as a missing build, so the host answers bundle-unknown and the shell
+ * sends the build again (keepBundle).
  */
 export async function keptBuild(o: BundleStore, hash: string): Promise<BuildRow | undefined> {
   const build = storedBuild(o.store, hash);
-  if (!build || !onDisk(codePath(o.dataDir, hash))) return;
+  if (!build || !(await moduleMatches(codePath(o.dataDir, hash), build.record))) return;
   if (onDisk(bundlePath(o.dataDir, hash)) || (await recoverBundle(o.dataDir, build))) return build;
 }
 
@@ -51,8 +51,8 @@ export async function bundleForDownload(o: BundleStore, hash: string): Promise<B
 }
 
 // Recovery checks and restores a build's files once, never per request: callers at once share one, keyed by the
-// bundle's path; a .wbn that passed isn't read again until it changes, and a .swbn that failed isn't read again until
-// it changes or RETRY_FAILED_MS passes.
+// bundle's path. A .wbn that passed isn't read again unless it changes or the module needs repair. A .swbn that
+// failed isn't read again until it changes or RETRY_FAILED_MS passes.
 const recoveries = new Map<string, Promise<boolean>>();
 const verified = new Map<string, string>();
 const failures = new Map<string, { stamp: string; until: number }>();
@@ -68,10 +68,33 @@ function recoverBundle(dataDir: string, build: BuildRow): Promise<boolean> {
   return recovery;
 }
 
-const stampOf = (path: string, file: Stats) => `${path} ${file.ino} ${file.size} ${file.mtimeMs}`;
+const stampOf = (path: string, file: Stats) =>
+  `${path} ${file.ino} ${file.size} ${file.mtimeMs} ${file.ctimeMs}`;
+const moduleHash = (code: Uint8Array) => createHash("sha256").update(code).digest("hex");
+
+// A restore can change the extracted module alone. Share its hash across callers until that file changes.
+const moduleHashes = new Map<string, { stamp: string; hash: Promise<string> }>();
+
+async function moduleMatches(path: string, record: BuildRow["record"]): Promise<boolean> {
+  const file = lstatSync(path, { throwIfNoEntry: false });
+  if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
+  const stamp = stampOf(path, file);
+  let cached = moduleHashes.get(path);
+  if (cached?.stamp !== stamp) {
+    cached = { stamp, hash: readFile(path).then(moduleHash) };
+    moduleHashes.set(path, cached);
+  }
+  try {
+    return (await cached.hash) === record.codeHash;
+  } catch (e) {
+    if (moduleHashes.get(path) === cached) moduleHashes.delete(path);
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw e;
+  }
+}
 
 /**
- * Checks a kept build's signed bundle offline and writes back its missing .wbn and LiveWorker module from it. A
+ * Checks a kept build's signed bundle offline and restores its missing .wbn and any missing or damaged module. A
  * damaged .wbn is removed: hosts that kept one before resends replaced it have no other way out.
  */
 async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): Promise<boolean> {
@@ -85,9 +108,10 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
   const file = current ?? lstatSync(source, { throwIfNoEntry: false });
   if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
   const stamp = stampOf(source, file);
-  if (current && verified.get(bundle) === stamp && onDisk(module)) return true;
   const failed = failures.get(bundle);
   if (failed && failed.stamp === stamp && failed.until > Date.now()) return false;
+  const hasModule = await moduleMatches(module, record);
+  if (current && verified.get(bundle) === stamp && hasModule) return true;
   const bytes = await readFile(source);
   if (!(await verifies(bytes, hash, record))) {
     if (current) await removeIfSame(bundle, stamp);
@@ -96,7 +120,7 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     return false;
   }
   failures.delete(bundle);
-  if (!onDisk(module)) {
+  if (!hasModule) {
     const code = moduleOf(bytes, record);
     if (!code) return false;
     await writeAtomic(module, code);
@@ -128,11 +152,11 @@ async function verifies(bytes: Uint8Array, hash: string, record: BuildRow["recor
   }
 }
 
-/** A checked bundle's LiveWorker module: the bytes keepBundle kept, by the record's codeHash. */
+/** Keep the original bytes. Decoding the module as text can strip a UTF-8 byte order mark. */
 function moduleOf(bytes: Uint8Array, record: BuildRow["record"]): Uint8Array | undefined {
   try {
     const code = record.backend && bundleFile(bytes, record.backend.main);
-    if (code && createHash("sha256").update(code).digest("hex") === record.codeHash) return code;
+    if (code && moduleHash(code) === record.codeHash) return code;
   } catch {
     return;
   }
@@ -161,14 +185,13 @@ export async function keepBundle(
   if (kept && kept.did !== did) throw new DeployError("That bundle is another app's.", "wrong-app", 422);
   const bundle = bundlePath(o.dataDir, hash);
   const module = codePath(o.dataDir, hash);
-  const hasBundle = kept && onDisk(bundle);
-  const hasModule = kept && onDisk(module);
-  if (hasBundle && hasModule) return kept;
+  const hasModule = kept && (await moduleMatches(module, kept.record));
+  if (kept && hasModule && onDisk(bundle)) return kept;
 
   // A repair verifies the release already kept at this hash, even if the host has since kept a newer one.
   const previous = kept ?? newest(o.store.builds(did));
   const lookup = o.lookup ?? systemLookup;
-  const { record, code, bundle: signed } = await verifyDeploy(bytes, previous?.record, {
+  const { record, bundle: signed } = await verifyDeploy(bytes, previous?.record, {
     now: o.now,
     // A did:web app's DID document (asked as /__alto/did?id=<did>), fetched from its publisher at a public address only.
     fetcher: (url) =>
@@ -179,6 +202,16 @@ export async function keepBundle(
   if (record.bundleHash !== hash) throw new DeployError(`That bundle's hash is ${record.bundleHash}, not the ${hash} it was sent as.`, "hash-mismatch", 422);
   if (record.did !== did) throw new DeployError(`That bundle is ${record.did}, not ${did}, the app this request is for.`, "wrong-app", 422);
   if (!record.backend) throw new DeployError("That app has no LiveWorkers (alto.actors), so it has nothing to run here.", "no-backend", 422);
+
+  // Share a download's repair. Replacing an intact .wbn would interrupt anyone streaming it through openAsBlob.
+  if (kept && onDisk(bundle) && (await recoverBundle(o.dataDir, kept))) return kept;
+  const code = moduleOf(signed, kept?.record ?? record);
+  if (!code)
+    throw new DeployError(
+      "The LiveWorker module doesn't match this build's recorded hash.",
+      "hash-mismatch",
+      422,
+    );
   await mkdir(join(o.dataDir, "builds"), { recursive: true });
   // A partial restore can leave a damaged .wbn. Replace it before the module makes the build runnable.
   await writeAtomic(bundle, signed);
@@ -189,7 +222,7 @@ export async function keepBundle(
   return row;
 }
 
-async function writeAtomic(path: string, data: Uint8Array | string) {
+async function writeAtomic(path: string, data: Uint8Array) {
   // A name of its own: two shells sending the same build at once each write their own copy, and either rename wins.
   const tmp = `${path}.${randomBytes(8).toString("hex")}.tmp`;
   try {
