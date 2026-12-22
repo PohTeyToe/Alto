@@ -1,5 +1,5 @@
-// Browse: the person's files on every host, as a file manager shows them. Places in a sidebar (Recents, Applications, Home,
-// Files, Shared, each host and Trash), the place's folders and files as icons, a list, columns or a gallery, in groups of days or kinds when in that
+// Browse: the person's files on every host, as a file manager shows them. Places in a sidebar (Library, Recents, Applications,
+// Home, Files, Shared, each host and Trash), the place's folders and files as icons, a list, columns or a gallery, in groups of days or kinds when in that
 // order, what there is to say about the selected one beside them, and the path to it under them. A double press opens a
 // file in its own app. Its owner renames, moves, shares and deletes it; Delete goes to its host's Trash where it has one.
 // Search finds a file on any host, or an app, by name.
@@ -53,20 +53,20 @@ function useKept<T extends string>(key: string, all: readonly T[], first: T) {
 }
 
 /**
- * The place Browse's address names: Recents, Applications (/?apps), Home (/?home), Files (/?files), Shared (/?shared), Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there,
+ * The place Browse's address names: Library, Recents (/?recents), Applications (/?apps), Home (/?home), Files (/?files), Shared (/?shared), Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there,
  * and Alto takes a running one there, as it opens Trash or a folder on Home. The address follows the person, so a reload
- * is where they were. A folder that is gone by then is its host's top, or Recents (files.ts nearest).
+ * is where they were. A folder that is gone by then is its host's top, or Library (files.ts nearest).
  */
 function placeAt(): Place {
   const at = new URLSearchParams(location.search);
-  for (const list of ["trash", "shared", "apps", "home", "files"] as const) if (at.has(list)) return { at: list };
+  for (const list of ["trash", "shared", "recents", "apps", "home", "files"] as const) if (at.has(list)) return { at: list };
   const host = at.get("host");
-  return host ? { at: "folder", host, folder: at.get("folder") ?? "" } : { at: "recents" };
+  return host ? { at: "folder", host, folder: at.get("folder") ?? "" } : { at: "library" };
 }
 /** The address of a place (placeAt). */
 function addressOf(place: Place): string {
   switch (place.at) {
-    case "recents":
+    case "library":
       return "/";
     case "folder":
       return `/?${new URLSearchParams({ host: place.host, folder: place.folder })}`;
@@ -102,6 +102,7 @@ function Places() {
       label="Places"
       nav={
         <>
+          <SidebarItem {...row({ at: "library" })}>Library</SidebarItem>
           <SidebarItem {...row({ at: "recents" })}>Recents</SidebarItem>
           {(!index || appsOf(index)) && (
             <>
@@ -519,8 +520,8 @@ function App() {
   const entries = !index ? [] : query.trim() ? findEntries(index, query, sort) : entriesIn(index, trash, place, sort);
   // What is selected is one of the things here: one that moved away or was deleted is selected no more.
   const picked = entries.find((e) => e.id === selected);
-  // Where New puts things: in Files, on the host that keeps folders.
-  const host = query ? undefined : index?.hosts.find((h) => (place.at === "folder" ? h.id === place.host : place.at === "files" && h.folders));
+  // Where New puts things: in Library and Files, on the host that keeps folders.
+  const host = query ? undefined : index?.hosts.find((h) => (place.at === "folder" ? h.id === place.host : (place.at === "library" || place.at === "files") && h.folders));
   const folder = place.at === "folder" ? place.folder : "";
 
   function go(next: Place, select = "") {

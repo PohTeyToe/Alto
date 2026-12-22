@@ -19,6 +19,7 @@ import {
   Home01Icon,
   InformationCircleIcon,
   LaptopIcon,
+  LibraryIcon,
   Link01Icon,
   Search01Icon,
   ServerStack01Icon,
@@ -53,7 +54,7 @@ export const SORTS: { value: SortBy; label: string }[] = [
 /** A tap opens on a touch screen, where there is no double press. */
 export const touch = matchMedia("(hover: none)").matches;
 
-const LISTS = { recents: Clock01Icon, apps: DashboardSquare01Icon, home: Home01Icon, files: Files01Icon, shared: UserMultipleIcon, trash: Delete02Icon };
+const LISTS = { library: LibraryIcon, recents: Clock01Icon, apps: DashboardSquare01Icon, home: Home01Icon, files: Files01Icon, shared: UserMultipleIcon, trash: Delete02Icon };
 /** What a place is: a list of its own, or a host (the device in the person's hands, the cloud, a computer of someone's) and its folders. */
 export function placeIcon(place: Place): AnyIcon {
   if (place.at !== "folder") return LISTS[place.at];
@@ -197,7 +198,7 @@ const sentence = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
 const inApps = (b: Browse) => b.place.at === "apps" && !b.query;
 /** What a thing is, or where it is in a place that gathers them. */
 const whatOf = (b: Browse, entry: Entry) =>
-  entry.kind === "app" ? (inApps(b) && entry.app.description) || (b.gathered ? "Applications" : kindOf(entry)) : b.gathered && entry.kind === "file" ? whereFile(b.index!, entry.file) : kindOf(entry);
+  entry.kind === "app" ? (inApps(b) && entry.app.description) || (b.gathered ? "Applications" : kindOf(entry)) : b.gathered && entry.kind === "file" ? whereFile(b.index!, entry.file) : b.gathered && entry.kind === "folder" ? whereIs(b.index!, entry.folder.host, entry.folder.parent) : kindOf(entry);
 
 /** What a list says of a thing, a column each. */
 const cellsOf = (b: Browse, entry: Entry): string[] =>
@@ -529,7 +530,7 @@ function ColumnRow({ entry, lead, column, open }: { entry: Entry; lead: boolean;
 
 /**
  * Columns: the host's top, then each folder on the way down to this one, then what the selected thing holds: a folder's
- * things. A list of its own (Home, Recents, what Search found) is one column, and a folder selected in it the next.
+ * things. A list of its own (Library, Recents, what Search found) is one column, and a folder selected in it the next.
  */
 function Columns() {
   const b = useBrowse();
@@ -922,7 +923,7 @@ function Nothing() {
   if (place.at === "trash") return <p>Trash is empty.</p>;
   return (
     <>
-      <p>{place.at === "files" ? "No files yet." : place.folder ? "This folder is empty." : `No files on ${placeName(b.index, place)} yet.`}</p>
+      <p>{place.at === "library" || place.at === "files" ? "No files yet." : place.folder ? "This folder is empty." : `No files on ${placeName(b.index, place)} yet.`}</p>
       {b.newFile && (
         <button type="button" className="outline-btn" onClick={b.newFile}>
           New file

@@ -1,11 +1,11 @@
-// What Browse shows, from alto.files.all(): the places in its sidebar (Recents, Applications, Home, Files,
-// Shared, Trash, and each host), and what is in one of them. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
+// What Browse shows, from alto.files.all(): the places in its sidebar (Library, Recents, Applications, Home,
+// Files, Shared, Trash, and each host), and what is in one of them. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
 import type { FileIndex, IndexedFile, IndexedFolder, TrashedFile } from "@alto-os/sdk";
 import { findByName } from "alto-ui/find";
 import { byName, fileOrder, folderOf, moveTargets as targetsOn, pathTo, sharedHow, type FileSort } from "alto-ui/files";
 
-/** Where the pane is: one of the sidebar's lists, or a folder on a host ("" is the host's top). Home is what is on Alto's Home, and Files every host's top as one. */
-export type Place = { at: "recents" } | { at: "apps" } | { at: "home" } | { at: "files" } | { at: "shared" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
+/** Where the pane is: one of the sidebar's lists, or a folder on a host ("" is the host's top). Library is everything, Home what is on Alto's Home, and Files every host's top as one. */
+export type Place = { at: "library" } | { at: "recents" } | { at: "apps" } | { at: "home" } | { at: "files" } | { at: "shared" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
 export type SortBy = FileSort;
 
 /** An app on this device (the shell's `apps`, in no SDK type yet). */
@@ -47,9 +47,9 @@ const folderEntry = (folder: IndexedFolder): Entry => ({ id: folderId(folder.hos
 export const stateOf = (index: FileIndex, host: string) => (index.hosts.find((h) => h.id === host) as { state?: "loading" | "unreachable" } | undefined)?.state;
 export const hostsThat = (index: FileIndex, state: "loading" | "unreachable") => index.hosts.filter((h) => stateOf(index, h.id) === state);
 
-/** The same for what a place, or a search, shows: a folder's host alone, else every host. Recents are this device's own. */
+/** The same for what a place, or a search, shows: a folder's host alone, else every host. Recents and the apps are this device's own. */
 export const missingFrom = (index: FileIndex, place: Place, query: string, state: "loading" | "unreachable") =>
-  hostsThat(index, state).filter((h) => !!query || (place.at === "folder" ? h.id === place.host : place.at === "trash" ? h.id === "cloud" : place.at === "shared" || place.at === "home" || place.at === "files"));
+  hostsThat(index, state).filter((h) => !!query || (place.at === "folder" ? h.id === place.host : place.at === "trash" ? h.id === "cloud" : place.at !== "recents" && place.at !== "apps"));
 
 /** The ones of these being asked with nothing of theirs here yet. One asked again keeps its files till it answers (keepingWhile). */
 export const awaited = (index: FileIndex, place: Place, query: string) =>
@@ -81,9 +81,10 @@ const inOrder = (folders: IndexedFolder[], files: IndexedFile[], sort: SortBy, a
 export const folderEntries = (index: FileIndex, host: string, folder: string, sort: SortBy): Entry[] =>
   inOrder(index.folders.filter((d) => d.host === host && d.parent === folder), index.files.filter((f) => f.host === host && folderOf(index, f) === folder), sort);
 
-/** What a place holds. Recents are the last 50 opened here, newest first, whatever the order chosen. */
+/** What a place holds. Library is every folder, app and file, wherever each is. Recents are the last 50 opened here, newest first, whatever the order chosen. */
 export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place, sort: SortBy): Entry[] {
   if (place.at === "folder") return folderEntries(index, place.host, place.folder, sort);
+  if (place.at === "library") return inOrder(index.folders, index.files, sort, appEntries(index));
   if (place.at === "apps") return appEntries(index);
   if (place.at === "home") return inOrder(index.folders.filter(onHome), index.files.filter(onHome), sort, appEntries(index).filter((e) => e.kind === "app" && onHome(e.app)));
   if (place.at === "files") return inOrder(index.folders.filter((d) => !d.parent), index.files.filter((f) => !folderOf(index, f)), sort);
@@ -96,7 +97,7 @@ export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place, 
 export const orderOf = (place: Place, query: string): SortBy | undefined => (query ? undefined : place.at === "recents" || place.at === "trash" ? "date" : place.at === "apps" ? "name" : undefined);
 
 /** Whether what is shown comes from folders everywhere, so where each file is says more than what it is. */
-export const gathers = (place: Place, query: string) => !!query || place.at === "recents" || place.at === "shared";
+export const gathers = (place: Place, query: string) => !!query || place.at === "library" || place.at === "recents" || place.at === "shared";
 
 /** The days a date is in, by the calendar. No "Yesterday": ago() counts hours, and would say it of another day at times. */
 function daysOf(at: number | undefined): string {
@@ -131,7 +132,7 @@ export const entryOf = (index: FileIndex, id: string): Entry | undefined => {
   return folder ? folderEntry(folder) : file ? fileEntry(file) : appEntries(index).find((e) => e.id === id);
 };
 
-const NAMES = { recents: "Recents", apps: "Applications", home: "Home", files: "Files", shared: "Shared", trash: "Trash" };
+const NAMES = { library: "Library", recents: "Recents", apps: "Applications", home: "Home", files: "Files", shared: "Shared", trash: "Trash" };
 /** A place's name: the folder's, or its host's at the top. */
 export function placeName(index: FileIndex | undefined, place: Place): string {
   if (place.at !== "folder") return NAMES[place.at];
@@ -148,9 +149,9 @@ export const whereFile = (index: FileIndex, f: IndexedFile) => whereIs(index, f.
 
 /** A place that went away (its host signed out, its folder deleted), or that an older shell doesn't list: the nearest one still there. A host still being asked may have it yet. */
 export function nearest(index: FileIndex, place: Place): Place {
-  if ((place.at === "apps" || place.at === "home") && !appsOf(index)) return { at: "recents" };
+  if ((place.at === "apps" || place.at === "home") && !appsOf(index)) return { at: "library" };
   if (place.at !== "folder") return place;
-  if (!index.hosts.some((h) => h.id === place.host)) return { at: "recents" };
+  if (!index.hosts.some((h) => h.id === place.host)) return { at: "library" };
   return place.folder && stateOf(index, place.host) !== "loading" && !index.folders.some((d) => d.host === place.host && d.id === place.folder) ? { ...place, folder: "" } : place;
 }
 
