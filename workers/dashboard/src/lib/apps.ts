@@ -1,13 +1,13 @@
-import { sha256Hex } from "./swbn/digest";
+import { equal, sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
 import { APPS, committed, done, KEYS, LIVE_FILES, META, REMOVED_PREFIX, req, store, transaction } from "./db";
 import { listDevApps } from "./dev-store";
 import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type MoveOp, type Trust } from "./swbn/identity";
-import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
-import { manifestDid, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
-import { releaseLabel } from "./swbn/release";
-import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
+import { isSigned, isWebBundle, namedBundle, parseSignedBundle, toAppBundle } from "./swbn/integrity";
+import { manifestDid, readManifest, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
+import { compareReleases, releaseLabel } from "./swbn/release";
+import { bundleHash, verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { tabMemo } from "./tab-memo";
@@ -405,7 +405,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
         : undefined,
     name: ready.meta.name ?? fileName(source),
     icon: ready.meta.icon,
-    // A file this device signed stays a file: dropping it again updates it (installOrUpdate).
+    // A file this device signed stays a file: dropping the same one again finds it (alreadyHere).
     source: ready.signedHere ? source : didSource(source, ready.bundleId, ready.manifest.update),
     size: ready.bundle.byteLength,
     addedAt: Date.now(),
@@ -597,12 +597,49 @@ async function offered(did: string): Promise<void> {
   throw new Error(res.status === 401 || res.status === 403 ? "This app isn't open to new people yet." : `Alto couldn't check whether this app is open to you (${res.status}). Try again.`);
 }
 
-/** Installs a dropped or picked .wbn file. */
+/**
+ * Brings in a dropped or picked .wbn file: a new app, or a newer build of one here. A file that brings nothing new (the
+ * build that is here, or an older one) leaves the app as it is.
+ */
 export async function installFromFile(file: File): Promise<AppSummary> {
   if (!/\.wbn$/i.test(file.name)) {
     throw new Error("Only app bundles (.wbn) can be installed.");
   }
-  return installBundle(await file.arrayBuffer(), { kind: "file", value: file.name });
+  const bytes = await file.arrayBuffer();
+  return (await alreadyHere(bytes)) ?? installBundle(bytes, { kind: "file", value: file.name });
+}
+
+/**
+ * The app here that has this build of it, or a newer one. An older build is checked as an install checks it, so a broken
+ * file still says why. An unsigned file names no app: only the very file this device signed before is that app, never
+ * another one, whatever its name says.
+ */
+async function alreadyHere(bytes: ArrayBuffer): Promise<AppSummary | undefined> {
+  const input = new Uint8Array(bytes);
+  if (isSigned(input)) {
+    const signed = parseSignedBundle(input);
+    const here = await appToInstallOver(signed.did);
+    if (!here) return undefined;
+    // One with a problem goes in again, which may mend it.
+    if (!here.problem && (here.hash === (await sha256Hex(bytes)) || (here.bundleHash && here.bundleHash === (await bundleHash(bytes))))) return summarize(here);
+    if (compareReleases(readManifest(signed.bundle), here) >= 0) return undefined;
+    await verifySigned(input);
+    return summarize(here);
+  }
+  // One that names a DID is refused, or is its own app's (prepare).
+  if (!isWebBundle(input) || manifestDid(input)) return undefined;
+  const signedHere = (await readApps()).filter((a) => a.signedHere && a.source?.kind === "file" && !a.problem);
+  if (!signedHere.length) return undefined;
+  const { buildRewriter } = await import("./pack");
+  const rewrite = buildRewriter(input);
+  for (const app of signedHere) {
+    // As signBuild packed it for that app.
+    const packed = namedBundle(rewrite && app.build !== undefined ? rewrite(app.build) : input, app.signedHere!);
+    if (!equal(packed, toAppBundle(new Uint8Array(app.bundle)))) continue;
+    const here = await appStillHere(app.id);
+    if (here) return summarize(here);
+  }
+  return undefined;
 }
 
 /**
