@@ -1,6 +1,6 @@
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LazyPart } from "../components/ErrorBoundary";
-import { useNewApp } from "../components/NewApp";
+import { useAddMenu } from "../components/NewApp";
 import { Invited } from "../components/Invited";
 import { useNavigate, useSearchParams } from "react-router";
 import {
@@ -207,7 +207,7 @@ export function Dashboard() {
   }, [error]);
   const [menu, setMenu] = useState<HomeMenu | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const add = useNewApp();
+  const add = useAddMenu();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
   /** The icons that are picked, by their keys: what a drag over the ground touched, or a press with Shift or ⌘ took in. */
@@ -879,7 +879,6 @@ export function Dashboard() {
           <AppGrid items={dockItems} end={dockEnd} className={dockGrid} label="Dock" drag={drag} listRef={drag.dock} />
         </SkeletonReveal>
       </div>
-      {add.dialogs}
 
       {menu?.kind === "add" && (
         <Menu label="Add" x={menu.x} y={menu.y} onClose={closeMenu}>

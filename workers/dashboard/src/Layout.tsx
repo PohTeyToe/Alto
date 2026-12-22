@@ -23,7 +23,7 @@ import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
 import { SkeletonWait } from "./components/SkeletonReveal";
-import { NewAppMenu } from "./components/NewApp";
+import { NewAppMenu, useNewApp } from "./components/NewApp";
 import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPane } from "./lib/sandbox";
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
@@ -148,6 +148,7 @@ export function Layout() {
     sw.addEventListener("message", open);
     return () => sw.removeEventListener("message", open);
   }, [navigate]);
+  const add = useNewApp();
   const [share, setShare] = useState<{ appId: string; liveWorker: string; title?: string } | null>(null);
   // ⌘K or Ctrl+K: quick open, and again to close it; not over another sheet. Only keys the shell's own page gets: one
   // pressed in an app's frame is the app's, and never reaches here.
@@ -255,7 +256,7 @@ export function Layout() {
             </>
           )}
           <div className="float-end ml-auto flex-none flex items-center gap-1.5 !pointer-events-none [&>*]:pointer-events-auto">
-            {onHome && <NewAppMenu />}
+            {onHome && <NewAppMenu start={add.start} />}
             <PinnedAgents />
             <HeaderMenus onHome={onHome} />
           </div>
@@ -278,12 +279,13 @@ export function Layout() {
             )}
           >
             <Suspense fallback={<SkeletonWait label="Opening the page" className={pageWait} />}>
-              <Outlet />
+              <Outlet context={add} />
             </Suspense>
           </ErrorBoundary>
           <AppHost side={side} />
         </main>
       </WithSidebar>
+      {add.dialogs}
       <DropToInstall />
       <InstallLink />
       <PwaPrompts />

@@ -1,7 +1,7 @@
 // The ways to get a new app: the header's Create (its New app dialog, StartDialog.tsx) and Home's Add menu.
 import { lazy, useState } from "react";
 import { LazyPart } from "./ErrorBoundary";
-import { useNavigate } from "react-router";
+import { useNavigate, useOutletContext } from "react-router";
 import { openWhenReady } from "../lib/opening";
 import { AGENTS_DOCS } from "../name";
 import { useAccount } from "../lib/cloud";
@@ -15,7 +15,10 @@ const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
 const StartDialog = lazy(() => import("./StartDialog"));
 const AddAppSheet = lazy(() => import("./HomeSheets").then((m) => ({ default: m.AddAppSheet })));
 
-/** Each way, and the dialogs they open: render `dialogs`. */
+/**
+ * Each way, and the dialogs they open: render `dialogs`. The shell alone calls it (Layout), as a fork's offer of the
+ * person's files comes once its app opens, away from Home; Home has it from there (useAddMenu).
+ */
 export function useNewApp() {
   const navigate = useNavigate();
   const account = useAccount().status;
@@ -87,21 +90,18 @@ export function useNewApp() {
   };
 }
 
-/** The header's plus, which opens the New app dialog: the first bar at the header's end. */
-export function NewAppMenu() {
-  const { start, dialogs } = useNewApp();
+/** The shell's useNewApp, for a page in it. */
+export const useAddMenu = () => useOutletContext<ReturnType<typeof useNewApp>>();
+
+/** The header's plus, which opens the New app dialog (`start`): the first bar at the header's end, on Home. */
+export function NewAppMenu({ start }: { start: () => void }) {
   return (
-    <>
-      {/* A plus and the word, as aiellie.apps' New app is (apps/apps/src/apps.tsx): a phone's has the plus alone. */}
-      {/* The first bar at the header's end on Home: Create. */}
-      <div className={floatBar}>
-        {/* Create: a plus and the word. */}
-        <button type="button" className={barButton} aria-label="Create" aria-haspopup="dialog" onClick={start}>
-          <Icon name="add-01" size={16} />
-          <span className={barWords}>Create</span>
-        </button>
-      </div>
-      {dialogs}
-    </>
+    // A plus and the word, as aiellie.apps' New app is (apps/apps/src/apps.tsx): a phone's has the plus alone.
+    <div className={floatBar}>
+      <button type="button" className={barButton} aria-label="Create" aria-haspopup="dialog" onClick={start}>
+        <Icon name="add-01" size={16} />
+        <span className={barWords}>Create</span>
+      </button>
+    </div>
   );
 }
