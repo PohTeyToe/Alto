@@ -24,7 +24,7 @@ import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { addLocation, allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome } from "./files-app";
+import { addLocation, allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, filesChange, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, TOOLS, toolsOf } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { say } from "./say";
 import { askOwner } from "./owner-prompts";
@@ -423,6 +423,7 @@ async function cloudRequest(
         await offHome(msg.key.slice(OFF_HOME.length));
         return {};
       }
+      if (typeof msg.key === "string" && msg.key.startsWith(TOOLS)) return { ...(await toolsOf(msg.key.slice(TOOLS.length))) };
       if (typeof msg.key === "string" && msg.key.startsWith(NEW_LOCATION)) {
         await addLocation(msg.key.slice(NEW_LOCATION.length));
         return {};

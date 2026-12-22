@@ -10,6 +10,7 @@
 import { addHomePin, getApp, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, type AppSummary } from "./apps";
 import { forkPlan } from "./file-fork";
 import { forkFile } from "./fork";
+import { builtListing } from "./hosted";
 import { callByDid } from "./backend";
 import { CloudError, driveChange, dropCloudTreeCache, filesUnread, loadAccount } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
@@ -58,7 +59,7 @@ interface ListedApp {
  * on Home, in the grid or the dock, and whether the person has the App Store. `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked.
  */
-export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; store?: true; you?: { name: string; image?: string } }> {
+export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; store?: true; you?: { name: string; image?: string } }> {
   const [t, apps, { hidden }, pins, account] = await Promise.all([soFar ? filesSoFar() : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadAccount()]);
   const you = account.status === "signed-in" ? account.user : undefined;
   const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states);
@@ -74,6 +75,7 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
     newApp: true,
     newLocation: true,
     offHome: true,
+    tools: true,
     ...((await storeOpen()) ? { store: true } : {}),
     // The root of Browse's tree.
     ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),
@@ -100,6 +102,30 @@ export const OFF_HOME = "off-home:";
 export async function offHome(id: string): Promise<void> {
   const live = id.startsWith("file:") ? (await findFile(id.slice("file:".length)).catch(() => undefined))?.liveFile?.id : undefined;
   await removeHomePins([PIN + id, ...(live ? [pinKey({ kind: "file", id: live })] : [])]);
+}
+
+/** What Browse's Info panel opens for an app's tools, before the app's key. `tools` in alto.files.all() says this shell has it. */
+export const TOOLS = "tools:";
+/** A tool the app's files serve agents, as Browse shows it. */
+interface ListedTool {
+  name: string;
+  title?: string;
+  description?: string;
+  /** What the app says calling it does: only reads, or may lose something. */
+  does?: "reads" | "destroys";
+}
+/** The tools the app's build lists (alto.mcpListing): none for an app that serves none. Read from the build, so it starts no file. */
+export async function toolsOf(key: string): Promise<{ tools: ListedTool[] }> {
+  const app = key.startsWith(APP) ? await getApp(key.slice(APP.length)) : undefined;
+  const listing = app && (await builtListing(app));
+  return {
+    tools: (listing?.tools ?? []).map(({ name, title, description, annotations: a }) => ({
+      name,
+      ...(title ? { title } : {}),
+      ...(description ? { description } : {}),
+      ...(a?.readOnlyHint ? { does: "reads" as const } : a?.destructiveHint ? { does: "destroys" as const } : {}),
+    })),
+  };
 }
 
 /** Browse's New › Location: off to the sign-in of the host at this address, and back to where the person was once it's added. */

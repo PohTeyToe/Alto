@@ -506,6 +506,31 @@
   flex-direction: column;
   height: 100%;
 }
+.info-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 16px 0;
+}
+.info-head > div {
+  min-width: 0;
+}
+.info-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.info-head p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.info-words {
+  flex: none;
+  margin: 12px 16px 0;
+}
 .preview {
   position: relative;
   display: grid;
@@ -513,7 +538,7 @@
   place-items: center;
   aspect-ratio: 4 / 3;
   max-height: 50%;
-  margin: 4px 12px 0;
+  margin: 16px 16px 0;
   overflow: hidden;
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--line);
@@ -530,104 +555,158 @@
   flex: 1;
 }
 .info-about > div {
-  padding: 16px 16px 24px;
+  padding: 20px 16px 24px;
 }
 .about {
   display: grid;
   justify-items: start;
-  gap: 4px;
   min-width: 0;
   user-select: text;
   -webkit-user-select: text;
 }
-.about > h3 {
-  max-width: 100%;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-}
-.about > p {
-  color: var(--ink-2);
-}
-.about > button {
-  margin-top: 12px;
-}
-.about > dl {
-  display: grid;
-  gap: 8px;
+/* Laid out as settings are: a name over each group, and a line between its rows. */
+.about > section {
   width: 100%;
-  margin: 16px 0 0;
-  padding-top: 16px;
-  box-shadow: inset 0 1px var(--line);
+}
+.about > section + section {
+  margin-top: 24px;
+}
+.about h4 {
+  margin: 0;
+  padding-bottom: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.about dl {
+  margin: 0;
 }
 .about dl > div {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  box-shadow: inset 0 1px var(--line);
 }
 .about dt {
-  flex: none;
-  width: 64px;
-  color: var(--ink-2);
+  flex: 1 0 auto;
+  max-width: 100%;
 }
-.about dd {
-  flex: 1;
+.about dt:has(> small) {
+  flex: 1 1 0;
   min-width: 0;
-  margin: 0;
+}
+.about dt > small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
-.about-link {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-}
-.about-link > span {
-  flex: 1;
+.about dd {
+  flex: 0 1 auto;
   min-width: 0;
+  margin: 0;
+  color: var(--ink-2);
+  text-align: end;
 }
-.about-link > .ib {
-  margin: -5px -6px -5px 0;
-  color: var(--ink-3);
+.about dd:empty {
+  display: none;
+}
+.about dd > .outline-btn {
+  max-width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  color: var(--ink);
+}
+.about dd > .outline-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.about dd > .outline-btn > :is(svg, img) {
+  flex: none;
+}
+.about dd > .outline-btn > svg:last-child {
+  margin-inline: -2px -3px;
+  color: var(--ink-2);
+}
+.about dd > .switch {
+  display: block;
+}
+.about section > p {
+  margin: -6px 0 8px;
+}
+.about-wait {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  padding: 16px 0;
+  box-shadow: inset 0 1px var(--line);
+}
+.about-all {
+  height: 28px;
+  margin-top: 8px;
+  padding: 0 10px;
+}
+.about-goes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink);
+}
+.about-goes > :is(svg, img, .glyph, .avatar) {
+  flex: none;
+}
+.about-goes > svg {
+  color: var(--ink-2);
+}
+.about-goes > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.about-goes:is(:hover, :focus-visible) > span:last-child {
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 3px;
 }
 
 /* Who a shared file is shared with: their picture, their name and what they may do. */
-.about-people {
-  width: 100%;
-  margin-top: 16px;
-  padding-top: 16px;
-  box-shadow: inset 0 1px var(--line);
-}
-.about-people > :is(h4, p),
-.about-people small {
-  margin: 0;
+.about section > p,
+.about li small {
   color: var(--ink-2);
   font-size: 12px;
-  font-weight: 400;
   line-height: 16px;
 }
-.about-people > ul {
-  display: grid;
-  gap: 10px;
-  margin: 10px 0 0;
+.about ul {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.about-people > ul + p {
-  margin-top: 10px;
+.about ul + p {
+  margin: 8px 0 0;
 }
-.about-people li {
+.about li {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
+  box-shadow: inset 0 1px var(--line);
 }
-.about-people li > span:not(.avatar) {
+.about li > span:not(.avatar) {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.about-people li > small {
+.about li > small {
   flex: none;
 }
 

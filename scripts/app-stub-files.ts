@@ -21,16 +21,19 @@ const embeds = { embeds: true };
 /** One of theirs with a share link that works (in no SDK type yet). */
 const linked = { link: true };
 
+/** When a file last changed (in no SDK type yet). */
+const changed = (updated: number) => ({ updated });
 /** On Home (in no SDK type yet). */
 const onHome = { onHome: true };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), description, version, added: now - days * DAY, ...(name === "Slides" ? {} : onHome) });
 
-const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; you: { name: string } } = {
+const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; tools: true; you: { name: string } } = {
   store: true,
   newApp: true,
   newLocation: true,
   offHome: true,
+  tools: true,
   you: { name: "Simon Reed" },
   apps: [
     listed("Board", "A board of cards in columns, live for everyone on it.", 40, "0.0.31"),
@@ -50,11 +53,11 @@ const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newAp
   ],
   files: [
     { key: "device-groceries", title: "Groceries", app: app("Notes"), host: "device", hostLabel: "This device", location: "This device", size: 2_400, at: now - 2 * HOUR },
-    { key: "cloud-roadmap", title: "Roadmap", app: app("Slides"), ...cloud, role: "owner", folder: "plans", ...onHome, size: 48_000, at: now - DAY, openWeb: true, ...embeds, url: `${location.origin}/simon/Work/Plans/Roadmap` },
-    { key: "cloud-board", title: "Team board", app: app("Board"), ...cloud, location: "Alto cloud · shared with you", role: "editor", shared: true, ...sharedWith("Ana Sousa", "Simon Reed"), at: now - 3 * DAY },
-    { key: "cloud-launch", title: "Launch notes", app: app("Docs"), ...cloud, role: "owner", shared: true, ...sharedWith("Simon Reed", "Theo Park", "Mina Cole", "Jun Ito", "Lea Roy", "Sam Diaz"), ...linked, size: 12_000, at: now - 5 * HOUR },
+    { key: "cloud-roadmap", ...changed(now - 3 * HOUR), title: "Roadmap", app: app("Slides"), ...cloud, role: "owner", folder: "plans", ...onHome, size: 48_000, at: now - DAY, openWeb: true, ...embeds, url: `${location.origin}/simon/Work/Plans/Roadmap` },
+    { key: "cloud-board", ...changed(now - DAY), title: "Team board", app: app("Board"), ...cloud, location: "Alto cloud · shared with you", role: "editor", shared: true, ...sharedWith("Ana Sousa", "Simon Reed"), at: now - 3 * DAY },
+    { key: "cloud-launch", ...changed(now - 26 * HOUR), title: "Launch notes", app: app("Docs"), ...cloud, role: "owner", shared: true, ...sharedWith("Simon Reed", "Theo Park", "Mina Cole", "Jun Ito", "Lea Roy", "Sam Diaz"), ...linked, size: 12_000, at: now - 5 * HOUR },
     { key: "cloud-packing", title: "Packing list", app: app("Markdown"), ...cloud, location: "Alto cloud · shared by link", shared: true, size: 1_200, at: now - 2 * DAY },
-    { key: "cloud-recipes", title: "Recipes", app: app("Recipes"), ...cloud, role: "owner", install: true },
+    { key: "cloud-recipes", ...changed(now - 9 * DAY), title: "Recipes", app: app("Recipes"), ...cloud, role: "owner", install: true },
   ],
 };
 let trash: TrashedFile[] = [{ key: "cloud-old-draft", title: "Old draft", app: app("Slides"), host: "cloud", deleted: now - 3 * DAY, purgeAt: now + 27 * DAY }];
@@ -62,7 +65,28 @@ let made = 0;
 
 /** Browse's New › Location: in Alto it goes to that server's sign-in; here the server is just there, with nothing on it. */
 const { openInApp } = alto.files;
+/** What the apps here give agents to do, as their builds list it. Notes gives them nothing. */
+const TOOLS: Record<string, { name: string; description: string; does?: "reads" | "destroys" }[]> = {
+  "app:docs": [
+    { name: "read", description: "The document's title and its blocks, in order.", does: "reads" },
+    { name: "edit", description: "Changes the document. put: blocks that are new or changed, whole." },
+    { name: "wait_for_events", description: "Waits until one of this server's events happens." },
+  ],
+  "app:slides": [
+    { name: "read", description: "The deck's Markdown, its revision, each slide's number (1 is the first) and first heading.", does: "reads" },
+    { name: "write", description: "Replaces the whole deck, up to 200000 characters.", does: "destroys" },
+    { name: "set_slide", description: "Replaces one slide's Markdown, by its number (1 is the first)." },
+    { name: "add_slide", description: "Adds a slide after slide `after` (0 puts it first; left out, it goes last)." },
+    { name: "move_slide", description: "Moves a slide to another place, by its number." },
+    { name: "set_theme", description: "Changes how every slide looks." },
+    { name: "remove_slide", description: "Removes a slide by its number (1 is the first).", does: "destroys" },
+  ],
+};
 alto.files.openInApp = async (key) => {
+  if (key.startsWith("tools:")) {
+    await new Promise((r) => setTimeout(r, 300));
+    return { tools: TOOLS[key.slice("tools:".length)] ?? [] } as unknown as void;
+  }
   if (key.startsWith("off-home:")) {
     // Remove from Home, of a file by its key or a folder by its host and id.
     const [, kind, ...of] = key.split(":");

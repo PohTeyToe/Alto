@@ -871,6 +871,8 @@ export function fileIndex(
       host: f.host,
       hostLabel: hostLabel(f.host),
       location: fileLocation(f),
+      // When it last changed: read by Browse (changedAt), in no SDK type yet.
+      ...(f.updated !== undefined ? { updated: f.updated } : {}),
       // Read by alto-ui/files (isDraft), in no SDK type yet.
       ...(f.draft ? { draft: true } : {}),
       ...(f.size !== undefined ? { size: f.size } : {}),

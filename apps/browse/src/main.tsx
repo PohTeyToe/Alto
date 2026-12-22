@@ -692,8 +692,18 @@ function App() {
           ...t,
           media: folder ? <Picture src={folderPicture({ color: folder.color })} size={16} /> : <Icon name={placeIcon({ at: "folder", host: at, folder: "" })} size={16} />,
         })),
-        done: (to) => void run(() => (entry.kind === "file" ? alto.files.move(entry.file.key, to, { from: entry.name }) : alto.files.folders.move(at, entry.folder.id, to)), `Couldn't move ${entry.name}.`),
+        done: (to) => b.moveTo(entry, to),
       });
+    },
+    moveTo(entry, to) {
+      if (entry.kind !== "file" && entry.kind !== "folder") return;
+      const host = entry.kind === "file" ? entry.file.host : entry.folder.host;
+      const move = async () => {
+        await (entry.kind === "file" ? alto.files.move(entry.file.key, to, { from: entry.name }) : alto.files.folders.move(host, entry.folder.id, to));
+        // From a folder's page the person goes with it, so what they had selected is still there.
+        if (place.at === "folder" && selected === entry.id) go({ at: "folder", host, folder: to }, entry.id);
+      };
+      void run(move, `Couldn't move ${entry.name}.`);
     },
     remove(entry) {
       // An app is removed on Home, which says what goes with it, and a location in Alto's Settings.

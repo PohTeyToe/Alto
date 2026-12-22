@@ -1,6 +1,6 @@
 // What Browse shows, from alto.files.all(): the places in its sidebar (Library, Recents, Applications, Home,
 // Files, Shared, Trash, and each host), and what is in one of them. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
-import type { FileIndex, IndexedFile, IndexedFolder, TrashedFile } from "@alto-os/sdk";
+import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { findByName } from "alto-ui/find";
 import { byName, folderOf, moveTargets as targetsOn, pathTo, sharedHow } from "alto-ui/files";
 
@@ -35,6 +35,30 @@ export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newA
 export const youIn = (index: FileIndex) => (index as { you?: { name: string; image?: string } }).you;
 /** Whether the shell takes a file or a folder off Home for Browse (its `offHome`, in no SDK type yet). */
 export const takesOffHome = (index: FileIndex) => (index as { offHome?: true }).offHome === true;
+/** Whether the shell says what tools an app's files give agents (its `tools`, in no SDK type yet). */
+export const saysTools = (index: FileIndex) => (index as { tools?: true }).tools === true;
+/** A tool an app's files give agents, as the shell answers it, in no SDK type yet. */
+export interface AppTool {
+  name: string;
+  title?: string;
+  description?: string;
+  does?: "reads" | "destroys";
+}
+const toolsRead = new Map<string, AppTool[]>();
+const toolsKey = (app: ListedApp) => `${app.key} ${app.version ?? ""}`;
+export const toolsKnown = (app: ListedApp) => toolsRead.get(toolsKey(app));
+/** The tools of an app here, but the one every app has, which only waits for its events. Read once a version. */
+export async function readTools(app: ListedApp): Promise<AppTool[]> {
+  const { tools } = (await alto.files.openInApp(`tools:${app.key}`)) as unknown as { tools: AppTool[] };
+  const shown = tools.filter((t) => t.name !== "wait_for_events");
+  toolsRead.set(toolsKey(app), shown);
+  return shown;
+}
+/** "add_slide" as "Add slide". */
+export const toolName = (t: AppTool) => t.title ?? t.name.replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+/** The first sentence of what it says of itself: the rest is for agents. */
+export const toolWords = (t: AppTool) => t.description?.replace(/`/g, "").split(/(?<=\.)\s|: |\s\(/)[0]!.replace(/\.$/, "");
+
 /** Whether a location can be added from here (the shell's `newLocation`, in no SDK type yet). */
 export const addsLocations = (index: FileIndex) => (index as { newLocation?: true }).newLocation === true;
 /** Whether the shell says a thing is on Home (its `onHome`, in no SDK type yet). */
@@ -180,12 +204,13 @@ const SIZES = ["Under 10 KB", "10 to 100 KB", "100 KB to 1 MB", "Over 1 MB"];
 const HOME = ["On Home", "Not on Home"];
 
 /** What a file's role is: its host's word, and the person's own on this device. */
-const roleOf = (f: IndexedFile) => f.role ?? (f.host === "device" ? "owner" : undefined);
-function sharingOf(f: IndexedFile): Choice[] {
+export const roleOf = (f: IndexedFile) => f.role ?? (f.host === "device" ? "owner" : undefined);
+/** How it is shared. `named`: with people and by link alone, where the web has a word of its own. */
+export function sharingOf(f: IndexedFile, named = false): Choice[] {
   const link = hasLink(f);
   // One shared with nobody named and by no link is shared all the same: its host says so and no more.
   const people = (peopleIn(f)?.count ?? 0) > 1 || (!!f.role && f.role !== "owner") || (!!f.shared && !link);
-  return say(!people && !link && !f.openWeb && SHARING.none, people && SHARING.people, link && SHARING.link, f.openWeb && SHARING.web);
+  return say(!people && !link && !f.openWeb && SHARING.none, people && SHARING.people, link && SHARING.link, !named && f.openWeb && SHARING.web);
 }
 /** Whose a file shared with the person is. */
 const sharerOf = (f: IndexedFile) => peopleIn(f)?.people.find((p) => p.role === "owner" && !p.you)?.name;
@@ -318,10 +343,8 @@ export const hasLink = (f: IndexedFile): boolean => sharedHow(f) === BY_LINK || 
 /** The address to show the file live at (alto.embedFile), when its app lets other apps show its files (the shell's `embeds`, in no SDK type yet). */
 export const liveUrl = (f: IndexedFile): string | undefined => ((f as { embeds?: true }).embeds ? f.url : undefined);
 
-/** How a file is shared or stored, beyond its host: "shared with you", or nothing. */
-export function sharing(f: IndexedFile): string {
-  return [sharedHow(f) || (hasLink(f) && BY_LINK), f.openWeb && "open to the web"].filter(Boolean).join(", ");
-}
+/** When a file last changed, when its host says (the shell's `updated`, in no SDK type yet). */
+export const changedAt = (f: IndexedFile) => (f as { updated?: number }).updated;
 
 /** Someone in a shared file: their account's name and picture, and what they may do in it. */
 export interface Person {

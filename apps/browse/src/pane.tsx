@@ -39,17 +39,16 @@ import {
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
-import { alto, type FileIndex, type IndexedFile, type TrashedFile } from "@alto-os/sdk";
+import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
-import { Avatar, AvatarGroup, cx, Icon, Item, Line, ScrollFade, Skeleton, SkeletonReveal, Sub, useNarrow, type AnyIcon } from "alto-ui/kit";
+import { Avatar, AvatarGroup, cx, Fold, Icon, Item, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, useNarrow, type AnyIcon } from "alto-ui/kit";
 import { drivePicture, folderPicture } from "alto-ui/folder";
-import { CopyButton } from "alto-ui/kit/code";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { canMove, daysLeft, fileKind, formatSize, ownsFile, pathTo } from "alto-ui/files";
-import { awaited, countIn, entryOf, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, ROLES, samePlace, sharing, sortsOf, whereFile, whereIs, type Choices, type Entry, type Filter, type Order, type Place, type SortBy } from "./files";
+import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { appsOf, awaited, changedAt, countIn, entryOf, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, items, keepsLooks, liveUrl, makesApps, missingFrom, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharingOf, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, type Choices, type Entry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
 import { sheetPicture } from "./sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
@@ -119,6 +118,8 @@ export interface Browse {
   canRename: (entry: Entry) => boolean;
   rename: (entry: Entry) => void;
   move: (entry: Entry) => void;
+  /** Into a folder on its host, by the folder's id. */
+  moveTo: (entry: Entry, folder: string) => void;
   remove: (entry: Entry) => void;
   share: (file: IndexedFile) => void;
   copyLink: (file: IndexedFile) => void;
@@ -786,11 +787,21 @@ function Gallery() {
 
 // --- The Info panel: what a thing looks like, then what there is to say about it.
 
-const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
+/** A row, as a settings page has them: what it is, with more to say of it under that (`note`), then what it is set to or what changes it. */
+const Fact = ({ name, note, children }: { name: string; note?: ReactNode; children?: ReactNode }) => (
   <div>
-    <dt>{name}</dt>
+    <dt>
+      {name}
+      {note && <small>{note}</small>}
+    </dt>
     <dd>{children}</dd>
   </div>
+);
+const Facts = ({ label, children }: { label: string; children: ReactNode }) => (
+  <section>
+    <h4>{label}</h4>
+    <dl>{children}</dl>
+  </section>
 );
 
 /** Whether a menu or a dialog that `slot` isn't in is open. */
@@ -823,9 +834,10 @@ function LiveFile({ url }: { url: string }) {
   return <div ref={slot} className="preview-live" hidden={covered} />;
 }
 
-/** The Info panel, about what is selected, else about the place. The preview stays at its top, and what there is to say scrolls under it. */
+/** The Info panel, about what is selected, else about the place: its picture and name, the file itself where its app shows it, both staying at the top, and what there is to say scrolling under them. */
 export function Info() {
   const b = useBrowse();
+  const { index } = b;
   const open = usePanels().isOpen("right");
   const entry = b.picked;
   const url = entry?.kind === "file" ? liveUrl(entry.file) : undefined;
@@ -833,33 +845,40 @@ export function Info() {
   const shown = entry ?? (b.index && !b.query && b.place.at === "folder" ? entryOf(b.index, folderId(b.place.host, b.place.folder)) : undefined);
   return (
     <div className="info">
-      {b.index && (
+      {index && (
+        <header className="info-head">
+          {shown ? <Glyph entry={shown} size={56} /> : <Plate size={56} icon={b.query ? Search01Icon : placeIcon(b.place)} />}
+          <div>
+            <h3>{entry ? <Name entry={entry} /> : b.query ? "Search" : placeName(index, b.place)}</h3>
+            <p>{entry?.kind === "file" ? (isDraft(entry.file) ? "Draft" : "File") : entry?.kind === "trashed" ? "In Trash" : entry?.kind === "app" ? kindOf(entry) : entry ? [kindOf(entry), sizeOf(index, entry)].filter(Boolean).join(" · ") : b.query ? `${b.total} found` : items(b.total)}</p>
+          </div>
+        </header>
+      )}
+      {entry?.kind === "app" && entry.app.description && <p className="info-words">{entry.app.description}</p>}
+      {url && (
         <div className="preview">
-          {shown ? <Glyph entry={shown} size={72} /> : <Plate size={72} icon={b.query ? Search01Icon : placeIcon(b.place)} />}
-          {open && url && <LiveFile key={url} url={url} />}
+          <Glyph entry={entry!} size={72} />
+          {open && <LiveFile key={url} url={url} />}
         </div>
       )}
       <ScrollFade className="info-about">
-        <About entry={entry} />
+        <About entry={entry} place={shown} />
       </ScrollFade>
     </div>
   );
 }
 
-/** Its name, what it is, what to do with it, then what else there is to say. With no entry it is about the place. */
-function About({ entry }: { entry: Entry | undefined }) {
+/** What there is to say of it, and who is in it. With no entry it is about the place: `place`, where that is a thing too. */
+function About({ entry, place }: { entry: Entry | undefined; place: Entry | undefined }) {
   const b = useBrowse();
   const index = b.index;
   if (!index) return null;
   const within = entry?.kind === "file" ? peopleIn(entry.file) : undefined;
   return (
     <div className="about">
-      <h3>{entry ? <Name entry={entry} /> : b.query ? "Search" : placeName(index, b.place)}</h3>
-      <p>{entry ? [kindOf(entry), sizeOf(index, entry)].filter(Boolean).join(" · ") : b.query ? `${b.total} found` : items(b.total)}</p>
-      {entry && <MainButton entry={entry} className="solid-btn" />}
-      <Facts entry={entry} />
+      <Details entry={entry ?? place} picked={!!entry} />
       {within && (
-        <section className="about-people">
+        <section>
           <h4>People</h4>
           <ul aria-label="People">
             {within.people.map((p, i) => (
@@ -880,62 +899,280 @@ function About({ entry }: { entry: Entry | undefined }) {
   );
 }
 
-function Facts({ entry }: { entry: Entry | undefined }) {
+/** A fact that is somewhere to go: its picture and its name, a press away. */
+function Goes({ icon, onClick, children }: { icon: ReactNode; onClick?: () => void; children: ReactNode }) {
+  const { closeSheet } = usePanels();
+  const inside = (
+    <>
+      {icon}
+      <span>{children}</span>
+    </>
+  );
+  return onClick ? (
+    <button type="button" className="about-goes" onClick={() => (onClick(), closeSheet())}>
+      {inside}
+    </button>
+  ) : (
+    <span className="about-goes">{inside}</span>
+  );
+}
+
+/** When something was, as people say it, and to the minute under the pointer. */
+const When = ({ at }: { at: number }) => <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString("en", { dateStyle: "long", timeStyle: "short" })}>{sentence(ago(at))}</time>;
+
+/** The folder a thing is in, and the others it could be in: choosing one moves it there. */
+function FolderPick({ entry, host, folder, unsaved }: { entry: Entry; host: string; folder: string; unsaved?: boolean }) {
+  const b = useBrowse();
+  const targets = moveTargets(b.index!, host, entry.kind === "folder" ? entry.folder.id : undefined).map((t) => (t.value ? t : { ...t, label: "None" }));
+  const now = unsaved ? undefined : targets.find((t) => t.value === folder);
+  return (
+    <Menu
+      label="Folder"
+      align="end"
+      trigger={
+        <button type="button" className="outline-btn" aria-label={`Folder: ${now?.label ?? "not saved yet"}`}>
+          {now && <TargetIcon folder={now.folder} />}
+          <span>{now ? (now.folder?.name ?? now.label) : "Choose"}</span>
+          <Icon name="chevron-down" size={14} />
+        </button>
+      }
+    >
+      {targets.map((t) => (
+        <Item key={t.value} media={<TargetIcon folder={t.folder} />} checked={t === now} onSelect={() => t !== now && b.moveTo(entry, t.value)}>
+          {t.label}
+        </Item>
+      ))}
+    </Menu>
+  );
+}
+const TargetIcon = ({ folder }: { folder?: IndexedFolder }) => (folder ? <Picture src={folderPicture({ color: folder.color })} size={16} /> : null);
+
+/** How many tools show before Show all. */
+const FEW_TOOLS = 5;
+/** What agents can do with a file, through its app. An app that gives them nothing to do has no such part. */
+function Tools({ app }: { app: ListedApp }) {
+  const b = useBrowse();
+  const can = saysTools(b.index!);
+  const [tools, setTools] = useState(() => toolsKnown(app));
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (!can || tools) return;
+    let gone = false;
+    void readTools(app).then(
+      (read) => !gone && setTools(read),
+      () => !gone && setTools([]),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [can, app, tools]);
+  if (!can || tools?.length === 0) return null;
+  const rows = (list: AppTool[]) => (
+    <dl>
+      {list.map((t) => (
+        <Fact key={t.name} name={toolName(t)} note={toolWords(t)}>
+          {t.does === "reads" ? "Read-only" : t.does === "destroys" ? "Destructive" : undefined}
+        </Fact>
+      ))}
+    </dl>
+  );
+  // One more row is no longer than the button to show it.
+  const few = tools && tools.length > FEW_TOOLS + 1 ? FEW_TOOLS : undefined;
+  return (
+    <section aria-label="Tools">
+      <h4>Tools</h4>
+      <p>What agents can do in {app.name}</p>
+      <SkeletonReveal
+        loading={!tools}
+        skeleton={
+          <div className="about-wait">
+            <Skeleton width="40%" />
+            <Skeleton width="55%" />
+            <Skeleton width="35%" />
+          </div>
+        }
+      >
+        {tools && rows(tools.slice(0, few))}
+        {few && (
+          <>
+            <Fold open={all}>{rows(tools!.slice(few))}</Fold>
+            <button type="button" className="outline-btn about-all" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? "Show fewer" : `Show all ${tools!.length}`}
+            </button>
+          </>
+        )}
+      </SkeletonReveal>
+    </section>
+  );
+}
+
+/** All there is to say of a thing, laid out as settings are, with what can be changed changed right there. What isn't known of it is left out. */
+function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean }) {
   const b = useBrowse();
   const index = b.index!;
-  if (!entry) {
-    const { place } = b;
-    if (b.query || place.at !== "folder" || !place.folder) return null;
+  if (!entry) return null;
+  const home = (thing: object) =>
+    appsOf(index) && (
+      <Fact name="On Home">
+        {takesOffHome(index) && entry.kind !== "app" ? <Switch label="On Home" on={onHome(thing)} onChange={(on) => (on ? b.addToHome(entry) : b.offHome(entry))} /> : onHome(thing) ? "Yes" : "No"}
+      </Fact>
+    );
+  const location = (host: string) => {
+    const top: Place = { at: "folder", host, folder: "" };
     return (
-      <dl>
-        <Fact name="Where">{whereIs(index, place.host, index.folders.find((d) => d.host === place.host && d.id === place.folder)?.parent ?? "")}</Fact>
-      </dl>
+      <Fact name="Location">
+        <Goes icon={<Icon name={placeIcon(top)} size={16} />} onClick={() => b.go(top)}>
+          {hostLabel(index, host)}
+        </Goes>
+      </Fact>
+    );
+  };
+  /** What its double press does. With nothing picked it is the place that is open already. */
+  const main = picked && (
+    <Fact name={entry.kind === "trashed" ? "Take out of Trash" : entry.kind === "file" ? `Open in ${entry.file.app.name}` : `Open ${entry.kind}`}>
+      <MainButton entry={entry} className="outline-btn" />
+    </Fact>
+  );
+  const app = (of: { did: string; name: string; icon?: string }, note?: string) => {
+    const here = appsOf(index)?.find((a) => a.did === of.did);
+    return (
+      <Fact name="App" note={note}>
+        <Goes icon={<AppPicture app={of} size={16} />} onClick={here && (() => b.go({ at: "apps" }, here.key))}>
+          {of.name}
+        </Goes>
+      </Fact>
+    );
+  };
+  if (entry.kind === "trashed") {
+    const f = entry.file;
+    return (
+      <Facts label="Details">
+        {main}
+        {app(f.app)}
+        {location(f.host)}
+        <Fact name="Deleted">
+          <When at={f.deleted} />
+        </Fact>
+        <Fact name="Gone for good">In {leftOf(f)}</Fact>
+      </Facts>
     );
   }
-  if (entry.kind === "trashed")
+  if (entry.kind === "location") {
+    const { host } = entry.folder;
+    const you = host === "cloud" ? youIn(index) : undefined;
     return (
-      <dl>
-        <Fact name="Where">Trash, from {hostLabel(index, entry.file.host)}</Fact>
-        <Fact name="Deleted">{sentence(ago(entry.file.deleted))}</Fact>
-        <Fact name="Gone for good">In {leftOf(entry.file)}</Fact>
-      </dl>
+      <Facts label="Details">
+        {main}
+        {you && (
+          <Fact name="Account">
+            <Goes icon={<Avatar name={you.name} image={you.image} size={16} />}>{you.name}</Goes>
+          </Fact>
+        )}
+        <Fact name="Files">{index.files.filter((f) => f.host === host).length}</Fact>
+        {index.hosts.some((h) => h.id === host && h.folders) && <Fact name="Folders">{index.folders.filter((d) => d.host === host).length}</Fact>}
+      </Facts>
     );
-  if (entry.kind === "location") return null;
-  if (entry.kind === "folder")
+  }
+  if (entry.kind === "folder") {
+    const d = entry.folder;
     return (
-      <dl>
-        <Fact name="Where">{whereIs(index, entry.folder.host, entry.folder.parent)}</Fact>
-      </dl>
+      <>
+        <Facts label="Details">
+          {main}
+          {location(d.host)}
+          <Fact name="Folder">
+            <FolderPick entry={entry} host={d.host} folder={d.parent} />
+          </Fact>
+          <Fact name={keepsLooks(index, d.host) ? "Name, color and icon" : "Name"}>
+            <button type="button" className="outline-btn" onClick={() => b.rename(entry)}>
+              Edit
+            </button>
+          </Fact>
+          {home(d)}
+        </Facts>
+        <Facts label="Access">
+          <Fact name="Role">{ROLES.owner}</Fact>
+        </Facts>
+      </>
     );
+  }
   if (entry.kind === "app") {
-    const { description, version, added } = entry.app;
+    const { version, added } = entry.app;
     return (
-      <dl>
-        {description && <Fact name="About">{description}</Fact>}
-        {version && <Fact name="Version">{version}</Fact>}
-        <Fact name="Added">{sentence(ago(added))}</Fact>
-      </dl>
+      <>
+        <Facts label="Details">
+          {main}
+          {version && <Fact name="Version">{version}</Fact>}
+          <Fact name="Files">{filesOf(index, entry.app)}</Fact>
+          <Fact name="Added">
+            <When at={added} />
+          </Fact>
+          {home(entry.app)}
+        </Facts>
+        <Tools key={entry.id} app={entry.app} />
+      </>
     );
   }
   const f = entry.file;
-  const shared = sharing(f);
+  const changed = changedAt(f);
+  const role = roleOf(f);
+  const at = placeOf(index, f) as Extract<Place, { at: "folder" }>;
+  const owner = ownsFile(index, f);
+  const serves = appsOf(index)?.find((a) => a.did === f.app.did);
+  const shared = sharingOf(f, true).map((c, i) => (i ? c.label.toLowerCase() : c.label));
   return (
-    <dl>
-      <Fact name="Where">{whereFile(index, f)}</Fact>
-      {f.at !== undefined && <Fact name="Opened">{sentence(ago(f.at))}</Fact>}
-      {shared && <Fact name="Sharing">{sentence(shared)}</Fact>}
-      {f.role && !peopleIn(f)?.people.some((p) => p.you) && <Fact name="You">{ROLES[f.role]}</Fact>}
-      {f.workspace !== undefined && <Fact name="Holds">{f.workspace} {f.workspace === 1 ? "file" : "files"}</Fact>}
-      {f.install && <Fact name="App">{f.app.name} isn't on this device yet. Opening the file gets it.</Fact>}
-      {f.url && (
-        <Fact name="Link">
-          <span className="about-link">
-            <span>{f.url}</span>
-            <CopyButton text={f.url} label="Copy link" />
-          </span>
+    <>
+      <Facts label="Details">
+        {main}
+        {app(f.app, f.install && "Not on this device yet. Opening the file gets it.")}
+        {location(f.host)}
+        {canMove(index, f) && (
+          <Fact name="Folder" note={isDraft(f) && "A draft. Choosing one saves it."}>
+            <FolderPick entry={entry} host={f.host} folder={at.folder} unsaved={isDraft(f)} />
+          </Fact>
+        )}
+        {f.size !== undefined && <Fact name="Size">{formatSize(f.size)}</Fact>}
+        {f.workspace !== undefined && <Fact name="Holds">{f.workspace} {f.workspace === 1 ? "file" : "files"}</Fact>}
+        {changed !== undefined && (
+          <Fact name="Changed">
+            <When at={changed} />
+          </Fact>
+        )}
+        {f.at !== undefined && (
+          <Fact name="Opened">
+            <When at={f.at} />
+          </Fact>
+        )}
+        {home(f)}
+      </Facts>
+      <Facts label="Access">
+        {role && <Fact name="Role">{ROLES[role]}</Fact>}
+        <Fact name="Sharing" note={shared.join(", ") || "Not shared with people or by link"}>
+          {f.host === "cloud" && !f.install && !f.workspace && (
+            <button type="button" className="outline-btn" onClick={() => b.share(f)}>
+              Share
+            </button>
+          )}
         </Fact>
-      )}
-    </dl>
+        {f.openWeb && (
+          <Fact name="Open to the web" note="Anyone can reach it">
+            {owner && (
+              <button type="button" className="outline-btn" onClick={() => b.closeWeb(f)}>
+                Close
+              </button>
+            )}
+          </Fact>
+        )}
+        {f.url && (
+          <Fact name="Link" note={f.url}>
+            <button type="button" className="outline-btn" onClick={() => b.copyLink(f)}>
+              Copy
+            </button>
+          </Fact>
+        )}
+      </Facts>
+      {serves && <Tools key={serves.key} app={serves} />}
+    </>
   );
 }
 

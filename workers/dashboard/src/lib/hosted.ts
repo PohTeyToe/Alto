@@ -16,6 +16,7 @@ import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { checkUpdateUrl } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { manifestInfo, readManifest, type ManifestInfo } from "./swbn/manifest";
+import { parseMcpListing, type McpListing } from "./swbn/mcp-listing";
 import { compareReleases, releaseLabel } from "./swbn/release";
 import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead } from "./swbn/range";
 import { readWbn } from "./swbn/wbn";
@@ -112,6 +113,14 @@ export async function appFileText(app: Pick<InstalledApp, "bundle" | "bundleUrl"
   } finally {
     http.stop();
   }
+}
+
+/** The build's own listing (alto.mcpListing), or null when it has none or it can't be read: then a file's server answers. */
+export async function builtListing(app: InstalledApp): Promise<McpListing | null> {
+  const path = appManifest(app).mcpListing;
+  const text = path && (await appFileText(app, `/${path}`));
+  const listing = path && text !== undefined ? parseMcpListing(text, path) : null;
+  return listing && !("error" in listing) ? listing : null;
 }
 
 /**
