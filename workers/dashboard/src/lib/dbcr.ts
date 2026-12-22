@@ -64,6 +64,8 @@ export interface LeavePrompt {
   publisher: string;
   /** The file the app runs, and its host: the sign-in is for it. */
   file?: { name: string; host: string };
+  /** The provider's host the tab goes to, as the file's host says; none from a host other than Alto's cloud. */
+  to?: string;
   /** Takes the tab there: run from Continue's own click. */
   go: () => void;
   answer: (went: boolean) => void;

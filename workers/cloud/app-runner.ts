@@ -36,7 +36,7 @@ import { providerOf } from "./providers";
 import { ROOT, type DriveFile } from "./drive";
 import { addressPath } from "../dashboard/src/lib/address";
 import { appSealKey } from "./seal-key";
-import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, keepFlow, keptClient, networkRefusal, newNonce, oauthDefinition, redirectUriFor, startFlow, takeFlow, type Flow, type KeptClient } from "./oauth-signin";
+import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, flowHost, isSignInPage, keepFlow, keptClient, networkRefusal, newNonce, oauthDefinition, redirectUriFor, startFlow, takeFlow, type Flow, type KeptClient } from "./oauth-signin";
 import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "./signed-url";
 import { drop, endable, isLongLived } from "./streams";
 import { cleanImage, cleanName } from "./token";
@@ -2795,6 +2795,7 @@ export class AppRunner extends DurableObject<Env> {
         const stateValue = fileRef(this.#id(meta), newNonce());
         const r = (await this.#withFacet((facet) => facet.__altoOAuth("start", def, { state: stateValue, redirectUri }))) as { url?: string; error?: string };
         if (!r.url) return fail("needs-client", "Give this app an OAuth client on this host first.", 409, { redirectUri });
+        if (!isSignInPage(r.url, def)) return fail("bad-client", "The sign-in doesn't go to the client's authorize URL.", 400);
         this.#pruneFlows();
         keepFlow(this.#kv, flowNonce, { owner: meta.owner, state: stateValue, url: r.url, at: Date.now() }, stateValue.slice(stateValue.lastIndexOf(".") + 1));
         return json({ startUrl: `${host}/dbcr/${meta.app}/start?${new URLSearchParams({ flow: fileRef(this.#id(meta), flowNonce) })}` });
@@ -2808,6 +2809,13 @@ export class AppRunner extends DurableObject<Env> {
     for (const [key, r] of this.#kv.list<{ at: number }>({ prefix: "oauth-" })) {
       if (Date.now() - r.at > OAUTH_FLOW_MS) this.#kv.delete(key);
     }
+  }
+
+  /** ShellEntry's GET /sign-in-page: the provider's host one of this file's flows goes to, for its owner alone. */
+  async oauthPage(input: { user: string; app: string; flow: string }): Promise<string | undefined> {
+    const app = await storageDid(this.ctx.exports, input.app);
+    const meta = this.#meta();
+    return meta && meta.deleted === undefined && meta.app === app ? flowHost(this.#kv, input.flow, input.user) : undefined;
   }
 
   /** ShellEntry's GET /dbcr/<app DID>/start for one of this file's flows: where to send the person, or why not. */

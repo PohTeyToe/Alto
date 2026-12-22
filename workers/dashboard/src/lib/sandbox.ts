@@ -12,7 +12,9 @@ import {
   filesUnread,
   loadAccount,
   resolvePath,
+  signInPage,
 } from "./cloud";
+import { fileHost } from "../../../../packages/sdk/src/dbat.ts";
 import { signIn } from "./sign-in";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "./live-workers/hosts";
@@ -1727,7 +1729,7 @@ export function launch(
           post({ type: "alto:sign-in-redirect:reply", id, ...refused });
           break;
         }
-        // The file's host's start of a sign-in for this app, which goes on to the provider without the shell seeing where.
+        // The file's host's start of a sign-in for this app, which goes on to the provider: a cloud file's says which host (signInPage), for the question.
         const url = hostSignIn(msg.url, app.bundleId, liveFile?.actor, location.origin);
         if (!url) {
           post({ type: "alto:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in starts only at the file's own host, at /dbcr/<the app's DID>/start." });
@@ -1742,12 +1744,15 @@ export function launch(
           return host ? { name, host: host === DEVICE ? "this device" : hostLabel(host) } : undefined;
         };
         // Unseen and closed, it asks nothing: the frame that wanted the answer is gone.
-        void seen.then(() => forFile().catch(() => undefined)).then((file) => askToLeave({
+        const page = fileHost(liveFile?.actor, location.origin) === location.origin ? signInPage(app.bundleId, url.searchParams.get("flow") ?? "") : Promise.resolve(undefined);
+        page.catch(() => {});
+        void seen.then(() => Promise.all([forFile().catch(() => undefined), page])).then(([file, to]) => askToLeave({
           appName: app.name,
           icon: app.icon,
           appKey: app.key,
           publisher: authorLine(app),
           ...(file ? { file } : {}),
+          ...(to ? { to } : {}),
           go: () => {
             // Back to this very address: the app's window on the same file.
             addShellPart(url, location.href);
@@ -1756,7 +1761,7 @@ export function launch(
           },
         })).then((went) => {
           if (!went) post({ type: "alto:sign-in-redirect:reply", id, error: "declined", message: "The person stayed." });
-        }, () => {});
+        }, () => post({ type: "alto:sign-in-redirect:reply", id, error: "unavailable", message: "Couldn't start that sign-in. Try again." }));
         break;
       }
       case "alto:open-settings": {

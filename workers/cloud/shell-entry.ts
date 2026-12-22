@@ -1156,6 +1156,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return json({ user: user ?? null, ...(user ? { handle: await this.ctx.exports.Directory.getByName("all").claim(user, person!.handle) } : {}) });
     }
     if (!user) return fail("signed-out", "Sign in with assistant-ui.", 401);
+    // The host a sign-in an app asks for goes to (?app=<DID>&flow=…, its /dbcr start's): the shell's question names it.
+    if (path === "/sign-in-page" && request.method === "GET") {
+      const q = new URL(request.url).searchParams;
+      const ref = parseFileRef(q.get("flow"));
+      const target = ref && parseTarget(`${API_PREFIX}actor/${ref.file}`);
+      const app = q.get("app") ?? "";
+      if (!target || target.kind !== "actor" || !parseDid(app)) return fail("bad-request", "Send app and flow.", 400);
+      const host: string | undefined = await appRunner(this.ctx.exports, await storageDid(this.ctx.exports, app), target).oauthPage({ user, app, flow: ref!.nonce });
+      return host ? json({ host }) : fail("not-found", "That sign-in ran out. Start it again.", 404);
+    }
     if (path === "/error-reports" && request.method === "POST") return this.#errorReports(request);
     if (path === "/perf-reports" && request.method === "POST") return this.#perfReports(request);
     if (path === "/me/handle" && request.method === "PUT") {

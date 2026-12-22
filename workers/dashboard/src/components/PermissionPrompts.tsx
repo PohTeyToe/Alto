@@ -619,7 +619,15 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
           It is for {prompt.file.name} on {prompt.file.host}.
         </p>
       )}
-      <p className={noticeLine}>This tab goes to the sign-in page {prompt.appName} uses, and comes back to Alto after.</p>
+      <p className={noticeLine} id="leave-to">
+        {prompt.to ? (
+          <>
+            This tab goes to <strong className="wrap-anywhere">{prompt.to}</strong>, and comes back to Alto after. Sign in there only if you know it.
+          </>
+        ) : (
+          <>This tab goes to the sign-in page {prompt.appName} uses, and comes back to Alto after.</>
+        )}
+      </p>
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel

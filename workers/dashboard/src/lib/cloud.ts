@@ -566,6 +566,9 @@ export async function endFileAgent(a: Pick<FileAgent, "app" | "lw" | "id">): Pro
   await cloudJson("/oauth/agents", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: a.app, lw: a.lw, id: a.id }) });
 }
 
+/** The provider's host a cloud file's sign-in goes to, as the cloud keeps it (its /dbcr start's `flow`), never as the app says. */
+export const signInPage = async (app: string, flow: string): Promise<string> => (await cloudJson<{ host: string }>(`/sign-in-page?${new URLSearchParams({ app, flow })}`)).host;
+
 /** A notice from the cloud (workers/cloud/worker.ts Notice): `path`, a file's address, opens it when tapped. */
 export interface CloudNotice {
   app: string;

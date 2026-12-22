@@ -8,7 +8,7 @@
  * (the publisher's secrets, `alto secrets`, else the client the file's owner gives this host).
  */
 export interface OAuthClient {
-  /** The provider's authorization URL (https). */
+  /** The provider's authorization URL (https), on a host in alto.network, as token's and revoke's are (Google's goes with oauth2.googleapis.com). */
   authorize: string;
   /** Its token URL (https): only the backend's runtime calls it. */
   token: string;

@@ -7,7 +7,8 @@
 // trust list, so the host keeps no allowlist of its own. The host only routes the code: the file's runtime (runtime.ts,
 // env.alto inside the app's backend) made the PKCE verifier, keeps it sealed in the file, and redeems the code at the
 // app's token endpoint itself. The code never passes through a page or a shell, and the shell never sees the provider's
-// page address (its state and challenge): the page gets only the host's /dbcr/<DID>/start?flow=…, which redirects there.
+// page address (its state and challenge): the page gets only the host's /dbcr/<DID>/start?flow=…, which redirects there,
+// and the shell the provider's host, to name it in its question (flowHost).
 //
 // The app describes the provider in one object, page and backend alike (OAuthClient in @alto-os/sdk): its
 // endpoints, scopes, and the NAMES of the config values that hold its client id and secret. The values are the
@@ -25,6 +26,7 @@
 //   GET /dbcr/<DID>/callback?code&state (or ?error&state)                     the code to the file's runtime, 302 back to the shell
 import { parseDid } from "../dashboard/src/lib/swbn/identity.ts";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model.ts";
+import { isPlatformHost, isPublicHost } from "../dashboard/src/lib/swbn/identity.ts";
 import { loopback } from "../dashboard/src/lib/web-origin.ts";
 
 /** How long a sign-in waits for its code, from its start. */
@@ -91,9 +93,13 @@ export function oauthDefinition(raw: unknown): OAuthDefinition | string {
   return { authorize, token, ...(revoke ? { revoke } : {}), scopes: scopes as string[], params, clientId: d.clientId, ...(typeof d.clientSecret === "string" ? { clientSecret: d.clientSecret } : {}) };
 }
 
+/** Providers whose sign-in page is on another host than their token URL: an app that lists the second may send its person to the first. */
+const SIGN_IN_PAGES: Record<string, string> = { "accounts.google.com": "oauth2.googleapis.com" };
+
 /**
  * Why the app may not use this definition here, or undefined: its token and revoke URLs (which get the code, the
- * client's secret and the tokens) must be https on the default port, on a host the running build lists in alto.network ("public": any).
+ * client's secret and the tokens), and the provider's page the person's tab goes to, must be https on the default port,
+ * on a host the running build lists in alto.network ("public": any), never one of Alto's own.
  */
 export function networkRefusal(def: OAuthDefinition, network: "public" | readonly string[] | undefined): string | undefined {
   for (const raw of [def.token, ...(def.revoke ? [def.revoke] : [])]) {
@@ -101,6 +107,10 @@ export function networkRefusal(def: OAuthDefinition, network: "public" | readonl
     if (u.protocol !== "https:" || u.port !== "") return `${u.host}: a client's token and revoke URLs must be https on the default port.`;
     if (network !== "public" && !(network ?? []).includes(u.hostname)) return `${u.hostname} is not in this app's alto.network: list it to sign in there.`;
   }
+  const page = new URL(def.authorize);
+  if (page.protocol !== "https:" || page.port !== "") return `${page.host}: a client's authorize URL must be https on the default port.`;
+  if (isPlatformHost(page.hostname) || !isPublicHost(page.hostname)) return `${page.hostname} is not a provider's sign-in page.`;
+  if (network !== "public" && !(network ?? []).some((h) => h === page.hostname || h === SIGN_IN_PAGES[page.hostname])) return `${page.hostname} is not in this app's alto.network: list it to send people there to sign in.`;
   return undefined;
 }
 
@@ -211,6 +221,18 @@ export function startFlow(kv: FlowStore, flowNonce: string, user: string | undef
   if (user !== flow.owner) return { refused: "not-yours" };
   kv.put(`oauth-flow:${flowNonce}`, { ...flow, started: true, ...(back ? { back } : {}) } satisfies Flow);
   return { url: flow.url };
+}
+
+/** The provider's host a flow goes to, for its owner, while it waits to start: the shell's question names it. */
+export function flowHost(kv: FlowStore, flowNonce: string, user: string): string | undefined {
+  const flow = kv.get<Flow>(`oauth-flow:${flowNonce}`);
+  return flow && !flow.started && flow.owner === user && Date.now() - flow.at <= OAUTH_FLOW_MS ? new URL(flow.url).hostname : undefined;
+}
+
+/** Whether `url` is the page `def` names, at whatever query: the app's own code runs beside what made it. */
+export function isSignInPage(url: string, def: OAuthDefinition): boolean {
+  const [got, want] = [URL.parse(url), new URL(def.authorize)];
+  return !!got && got.origin === want.origin && got.pathname === want.pathname && !got.username && !got.password;
 }
 
 /**
