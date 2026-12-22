@@ -3,7 +3,7 @@
 // The same calls an app's alto.agents makes (agent-start.ts), without its sheets: the person picks here, in Alto's own
 // menu. A session started or joined here has the file open as editor and its agent hears it (its channel), as
 // alto.agents.start and attach do.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { getApp, onAppsChanged, type InstalledApp } from "./apps";
 import { getLiveFile, onLiveFilesChanged } from "./live-files";
 import { parseLiveWorkerId } from "./live-workers/model";
@@ -27,31 +27,52 @@ async function tabFile(id: string): Promise<TabFile | undefined> {
 }
 
 /** Each tab's file as last read, so a component that reads it next (the tab's menu) has it from its first paint. */
-const lastFile = new Map<string, TabFile | null>();
+const lastFile = new Map<string, TabFile>();
+const fileWatches = new Map<string, (fn: () => void) => () => void>();
+
+/** The tab, its menu and the pinned agents share one read so they can't overwrite each other's results. */
+function watchFile(id: string, fn: () => void) {
+  const existing = fileWatches.get(id);
+  if (existing) return existing(fn);
+
+  const readers = new Set<() => void>();
+  let turn = 0;
+  const sync = () => {
+    const mine = ++turn;
+    void tabFile(id).then(
+      (next) => {
+        if (mine !== turn || !readers.size) return;
+        const was = lastFile.get(id);
+        if (was?.app === next?.app && was?.lw === next?.lw) return;
+        if (next) lastFile.set(id, next);
+        else lastFile.delete(id);
+        for (const tell of readers) tell();
+      },
+      () => {},
+    );
+  };
+  sync();
+  const offApps = onAppsChanged(sync);
+  const offFiles = onLiveFilesChanged(sync);
+  const subscribe = (tell: () => void) => {
+    readers.add(tell);
+    return () => {
+      readers.delete(tell);
+      if (readers.size) return;
+      offApps();
+      offFiles();
+      fileWatches.delete(id);
+    };
+  };
+  fileWatches.set(id, subscribe);
+  return subscribe(fn);
+}
 
 /** The file tab `id` runs (tabFile), read again as apps and files change; null while there is none. */
 export function useTabFile(id: string): TabFile | null {
-  const [file, setFile] = useState<TabFile | null>(() => lastFile.get(id) ?? null);
-  useEffect(() => {
-    let gone = false;
-    const sync = () =>
-      void tabFile(id).then(
-        (next = null) => {
-          lastFile.set(id, next);
-          if (!gone) setFile((was) => (was?.app === next?.app && was?.lw === next?.lw ? was : next));
-        },
-        () => {},
-      );
-    sync();
-    const offApps = onAppsChanged(sync);
-    const offFiles = onLiveFilesChanged(sync);
-    return () => {
-      gone = true;
-      offApps();
-      offFiles();
-    };
-  }, [id]);
-  return file;
+  const subscribe = useCallback((tell: () => void) => watchFile(id, tell), [id]);
+  const get = () => lastFile.get(id) ?? null;
+  return useSyncExternalStore(subscribe, get, get);
 }
 
 /** Only a file in the Alto cloud opens in a session (workers/cloud/agent-sessions-routes.ts). */
