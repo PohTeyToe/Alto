@@ -316,11 +316,11 @@ export function bundleUrlId(raw: unknown): string | undefined {
 }
 
 /**
- * Alto's own hosts: app origins, the dashboard and its account's
- * workers.dev names. Nothing fetches these on an app's behalf.
+ * Alto's own hosts: app origins, the dashboard at each of its addresses, its account's workers.dev names, the names
+ * people publish under, and where people sign in. Nothing fetches these on an app's behalf.
  */
 export function isPlatformHost(host: string): boolean {
-  return /(^|\.)(auiusercontent\.com|assistant-ui\.workers\.dev)$/.test(host);
+  return /(^|\.)(auiusercontent\.com|assistant-ui\.workers\.dev|alto-os\.com|alto\.town|accounts\.assistant-ui\.com)$/.test(host);
 }
 
 // --- DID documents
