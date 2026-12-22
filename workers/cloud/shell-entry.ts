@@ -42,6 +42,7 @@ import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../das
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
 import type { By } from "./decided";
+import { isOldStore, type AppPerson } from "./people";
 import { fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
 import { agentsRoute } from "./agent-sessions-routes";
@@ -571,7 +572,27 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   async dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean; current?: string | null }): Promise<MintResult> {
     if (!shellOrigins(this.env).includes(input.issuer)) return { ok: false, error: "invalid_request" };
     const { current, ...mint } = input;
-    const r = await mintFor((sub) => cloudDbatStore(this.#dbatStore(sub), current), (await this.#dbatKey()).signing, mint);
+    // An app's token names the person by their id in that app (people.ts).
+    const idIn = async (sub: string, did: string) => {
+      const store = await this.#storeOf(did);
+      for (let tries = 1; ; tries++) {
+        try {
+          return ((await store.peopleOf([sub])) as Record<string, AppPerson>)[sub]!.id;
+        } catch (e) {
+          // As before ids, for the minutes a deploy takes to reach the app's store.
+          if (isOldStore(e)) return undefined;
+          if (tries === 3) throw e;
+        }
+      }
+    };
+    let r: MintResult;
+    try {
+      r = await mintFor((sub) => cloudDbatStore(this.#dbatStore(sub), current), (await this.#dbatKey()).signing, mint, undefined, idIn);
+    } catch (e) {
+      // No token rather than one naming the account: the broker asks again from its own cookie.
+      log("dbat-error", { error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
+      r = { ok: false, error: "no_refresh" };
+    }
     if (r.ok) log("dbat-token", { via: input.via, kind: "client_id" in input.requester ? "shell" : "app" });
     else log("dbat-refused", { via: input.via, error: r.error });
     return r;

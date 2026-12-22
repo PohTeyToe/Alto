@@ -46,6 +46,7 @@ import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
+import { isOldStore, type AppPerson } from "./people";
 import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, inviteNoticeKey, isAgentCall, jsonBody, listedKey, log, readFeed, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
 
 /** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
@@ -337,6 +338,81 @@ export class AppRunner extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.#budget = new FacetBudget();
+    // A file from before each app had ids of its own for people (people.ts): everyone it ever knew keeps theirs here.
+    if (this.#kv.get("meta") && !this.#kv.get("old-people")) {
+      const known = ["grants", "ever", "profiles"].flatMap((k) => Object.keys(this.#kv.get<Record<string, unknown>>(k) ?? {}));
+      this.#kv.put("old-people", [...new Set([this.#meta()!.owner, ...known])]);
+    }
+  }
+
+  // --- People's ids (people.ts): the account's on this side, the app's own on the app's. What goes into the facet, and
+  // what a call that isn't the shell's own is answered, names people by #idsOf; what comes from there, by #userOf.
+
+  /** The ids `users` have in this app, by user. Kept here once read: they never change. */
+  async #idsOf(users: string[]): Promise<Record<string, string>> {
+    const kept = () => this.#kv.get<Record<string, string>>("ids") ?? {};
+    let ids = kept();
+    const missing = [...new Set(users)].filter((u) => !Object.hasOwn(ids, u));
+    if (!missing.length) return ids;
+    const store = this.#store(this.#meta()!.app);
+    const old = this.#kv.get<string[]>("old-people") ?? [];
+    const known = missing.filter((u) => old.includes(u));
+    // The app's other files name them the same: its store hears of them, but this file knows already.
+    if (known.length) this.ctx.waitUntil(store.peopleOf(known, known).catch(() => {}));
+    const fresh = missing.filter((u) => !old.includes(u));
+    const got: Record<string, AppPerson> = fresh.length ? await store.peopleOf(fresh) : {};
+    ids = { ...kept(), ...Object.fromEntries(known.map((u) => [u, u])), ...Object.fromEntries(fresh.map((u) => [u, got[u]!.id])) };
+    this.#kv.put("ids", ids);
+    return ids;
+  }
+
+  async #idOf(user: string): Promise<string> {
+    return (await this.#idsOf([user]))[user]!;
+  }
+
+  /** The person the app names by `id`, among those who are or were on this file; undefined for anything else. */
+  async #userOf(id: unknown): Promise<string | undefined> {
+    if (typeof id !== "string") return undefined;
+    const g = this.#grants();
+    const users = [...new Set([g.owner, ...Object.keys(g.grants), ...Object.keys(this.#ever())])];
+    const ids = await this.#idsOf(users);
+    return users.find((u) => ids[u] === id.trim());
+  }
+
+  /** Which of `users` said yes to this app knowing who they are (people.ts); kept here once they have. */
+  async #agreed(users: string[]): Promise<Set<string>> {
+    const kept = () => this.#kv.get<string[]>("agreed") ?? [];
+    const known = [...(this.#kv.get<string[]>("old-people") ?? []), ...kept()];
+    const ask = users.filter((u) => !known.includes(u));
+    // A store that doesn't answer said no yes.
+    const got: Record<string, AppPerson> = ask.length ? await this.#store(this.#meta()!.app).peopleOf(ask).catch(() => ({})) : {};
+    const now = ask.filter((u) => got[u]?.agreed);
+    if (now.length) this.#kv.put("agreed", [...new Set([...kept(), ...now])]);
+    return new Set([...known, ...now]);
+  }
+
+  /** `user` said yes to the app knowing who they are: joined, took an invite, shared this file or opened it to the web. */
+  async #agree(user: string): Promise<void> {
+    await this.#store(this.#meta()!.app)
+      .agree(user)
+      .catch((e: unknown) => (isOldStore(e) ? undefined : Promise.reject(e)));
+  }
+
+  /** `people` as the app may know them: by its own ids, with the names and pictures of those who said yes. */
+  async #asApp<T extends { id: string; name?: string; image?: string }>(people: T[]): Promise<T[]> {
+    const users = people.map((p) => p.id);
+    const [ids, agreed] = await Promise.all([this.#idsOf(users), this.#agreed(users)]);
+    return people.map((p) => {
+      if (agreed.has(p.id)) return { ...p, id: ids[p.id]! };
+      const { name: _n, image: _i, ...rest } = p;
+      return { ...rest, id: ids[p.id]! } as T;
+    });
+  }
+
+  /** `byUser` keyed by the app's ids. */
+  async #keyedAsApp<T>(byUser: Record<string, T>): Promise<Record<string, T>> {
+    const ids = await this.#idsOf(Object.keys(byUser));
+    return Object.fromEntries(Object.entries(byUser).map(([u, v]) => [ids[u]!, v]));
   }
 
   get #schedules() {
@@ -402,7 +478,7 @@ export class AppRunner extends DurableObject<Env> {
       if (e instanceof FileGone) return fail("no-actor", e.message, 404);
       // A deploy reset this object, Cloudflare dropped its connection, or its facet was replaced for a new build,
       // mid-request: the edge tries a read again (workers/cloud/runner-reset.ts). Not an error of the code's.
-      if (isRestart(e)) {
+      if (isRestart(e) || isOldStore(e)) {
         log("runner-cut", { app: call.app, message: (e as Error).message.slice(0, 200) });
         return resetAnswer();
       }
@@ -449,6 +525,7 @@ export class AppRunner extends DurableObject<Env> {
       const ok = await store.claimLiveWorker(target.className, target.name, user);
       if (!ok) return fail("quota", full(), 429);
       meta = { app: call.app, className: target.className, name: target.name, owner: user };
+      this.#kv.put("old-people", []);
       this.#kv.put("meta", meta);
       this.#kv.put("running", record);
       if (call.device) this.#kv.put("maker", { device: call.device, at: Date.now() } satisfies Maker);
@@ -525,7 +602,7 @@ export class AppRunner extends DurableObject<Env> {
       // Leaving again: a leave whose index call failed (#setRole) sends it again, so the file leaves their lists.
       if (target.call === "_members" && request.method === "DELETE") {
         const body = (await jsonBody(request)) as { user?: unknown } | null | undefined;
-        if (body?.user === user) {
+        if ((call.shell ? body?.user : await this.#userOf(body?.user)) === user) {
           await this.#store(meta.app).setGrant(meta.className, meta.name, user, null);
           return json({ left: true });
         }
@@ -551,11 +628,27 @@ export class AppRunner extends DurableObject<Env> {
       }
       case "_profiles":
         if (request.method !== "GET") return fail("method", "GET.", 405);
-        return json({ profiles: await this.#profiles() });
-      case "_info":
-        return json(await this.#info(meta, user, call.cap));
+        return json({ profiles: call.shell ? await this.#profiles() : await this.#asApp(await this.#profiles()) });
+      case "_info": {
+        const info = await this.#info(meta, user, call.cap);
+        if (call.shell) return json(info);
+        // As a page or a CLI of the app gets it: people by the app's ids, and the file's address, which starts with its
+        // owner's handle, once they said yes to the app knowing them.
+        const { address, openWeb, grants, pending, ...rest } = info;
+        const ids = await this.#idsOf([meta.owner, user, ...(pending ? [pending.by] : [])]);
+        const named = (await this.#agreed([meta.owner])).has(meta.owner);
+        return json({
+          ...rest,
+          owner: ids[meta.owner]!,
+          me: ids[user]!,
+          grants: grants && (await this.#keyedAsApp(grants)),
+          openWeb: openWeb && (named ? openWeb : { since: openWeb.since }),
+          ...(address && named ? { address } : {}),
+          pending: pending && { ...pending, by: ids[pending.by]! },
+        });
+      }
       case "_openweb":
-        return this.#openWebCall(request, meta, call, isOwner);
+        return this.#openWebCall(request, meta, call, user, isOwner);
       case "_storage":
         return this.#storageCall(request, meta, call, isOwner);
       case "_agents":
@@ -585,7 +678,8 @@ export class AppRunner extends DurableObject<Env> {
       if (isMcpPath(target.path) && !(mcp && target.path === "/mcp")) return fail("no-mcp", "This app serves no MCP here (alto.mcp, at /mcp).", 404);
       if (target.path === "/agent" && mcp) {
         if (request.method !== "GET") return fail("method", "GET.", 405);
-        const address = await this.#addressOf(meta);
+        // An agent came by the address; anyone else sees it once its owner, whose handle starts it, said yes.
+        const address = agent || (await this.#agreed([meta.owner])).has(meta.owner) ? await this.#addressOf(meta) : undefined;
         return json({ surface: "mcp", ...(address ? { mcp: `${address}/mcp` } : {}) });
       }
     }
@@ -593,6 +687,7 @@ export class AppRunner extends DurableObject<Env> {
     // What changed in who may come in, and the agent sessions that ended, reach the app before this request does.
     await this.#deliverAccess();
     await this.#deliverSessionEnds();
+    const me = await this.#idOf(user);
     const via = agent ? agent.via : call.session ? "mcp" : call.from ? "file" : call.via;
     if (request.method !== "GET" && request.method !== "HEAD") await this.#measure();
     if (target.call === "_oauth") return this.#oauthCall(request, meta, call, isOwner);
@@ -604,7 +699,7 @@ export class AppRunner extends DurableObject<Env> {
         await this.#changesFirst();
         const ticket = this.#callerTicket(user, roles[0]!, call);
         const result = await this.#withFacet((facet) =>
-          facet.__altoRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user, roles, ...(via ? { via } : {}), ...(ticket ? { ticket } : {}) }),
+          facet.__altoRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user: me, roles, ...(via ? { via } : {}), ...(ticket ? { ticket } : {}) }),
         ).finally(() => ticket && this.#callerTickets.delete(ticket));
         // A method the class doesn't have: the caller's miss, not the app's error (runtime.ts FACET_NO_METHOD).
         const refused = noMethod(result);
@@ -623,7 +718,7 @@ export class AppRunner extends DurableObject<Env> {
     url.pathname = target.path;
     const headers = new Headers(request.headers);
     headers.delete("x-alto-call");
-    headers.set("x-alto-user", user);
+    headers.set("x-alto-user", me);
     headers.set("x-alto-roles", roles.join(","));
     // A CLI's or an agent's token: the app may tell it from the person's page.
     if (via) headers.set("x-alto-via", via);
@@ -1093,8 +1188,9 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * Switches the instance to a stored bundle: the DID's current keys must
    * include a signer, and the version must be higher. A build whose alto.network lists a host the running one doesn't
-   * moves it only when the owner said so (`ownerSaid`: their own newer client, which their device installed only once
-   * they allowed those hosts, or their approval): a feed alone never widens what the file's backend may reach. Its
+   * moves it only when the owner said so (`ownerSaid`: their own newer client, or their approval) and their shell said
+   * they allowed those hosts (server-network.ts), which an app a link brought hasn't been until they press in it: a
+   * feed or a link alone never widens what the file's backend may reach. Its
    * onUpgrade runs before the next call into the facet (#upgraded), whichever call that is. False when refused; throws
    * IdentityOffline when the DID document can't be read, so no caller counts that as a refusal.
    */
@@ -1103,8 +1199,10 @@ export class AppRunner extends DurableObject<Env> {
     const stored: Deployed | null = await this.#store(this.#meta()!.app).get(hash);
     const record = stored && storedDeployed(stored);
     if (!record || !releaseLess(running.highest, releaseOf(record))) return false;
-    if (!ownerSaid && addedHosts(running.network, record.network).length) {
-      log("upgrade-held", { app: record.did, version: record.version, build: record.build, reason, hosts: addedHosts(running.network, record.network).length });
+    const added = addedHosts(running.network, record.network).length;
+    const allowed = !added || (ownerSaid && !(await this.#store(this.#meta()!.app).unallowedServerHosts(this.#meta()!.owner, record.network)).length);
+    if (!allowed) {
+      log("upgrade-held", { app: record.did, version: record.version, build: record.build, reason, hosts: added });
       return false;
     }
     let identity;
@@ -1153,7 +1251,7 @@ export class AppRunner extends DurableObject<Env> {
         if (e instanceof IdentityOffline) return fail("identity-offline", "The app's identity couldn't be checked just now; try again.", 503);
         throw e;
       }
-      if (!ok) return fail("upgrade-refused", "That version can't run here: it isn't newer than this one, or its publisher's keys don't match.", 409);
+      if (!ok) return fail("upgrade-refused", "That version can't run here: it isn't newer than this one, its publisher's keys don't match, or you haven't allowed the hosts it wants to reach in Alto.", 409);
       return json({ upgraded: true, version: pending.version });
     }
     this.#kv.put("pending", { ...pending, denied: true });
@@ -1250,7 +1348,7 @@ export class AppRunner extends DurableObject<Env> {
       if (no) return fail(no.code, no.message, no.status);
       to = { app, className: meta.className, name: randomId(16) };
       const target = this.#runner(to);
-      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes);
+      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]));
       if (!began) return fail("exists", "This live file exists already.", 409);
       try {
         const sink: CopierStub = {
@@ -1286,8 +1384,11 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** A fork's first step, on the new file's runner: it is `to`, `owner`'s, on the build `record`, with the room and the "ran" build of the file it is copied from. False if a file is here already. */
-  async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number): Promise<boolean> {
+  async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number, ids: Record<string, string> = {}): Promise<boolean> {
     if (this.#meta()) return false;
+    // The copied data names people as the app it comes from does: in this file they keep those ids, in a fork of the app too.
+    this.#kv.put("ids", ids);
+    this.#kv.put("old-people", []);
     // The forking runner mapped it (#forkCall); mapped again here, as any DID this runner is handed.
     this.#kv.put("meta", { ...to, app: await storageDid(this.ctx.exports, to.app), owner, forking: { from, started: Date.now() } } satisfies Meta);
     this.#kv.put("running", record);
@@ -1571,12 +1672,13 @@ export class AppRunner extends DurableObject<Env> {
       const running = this.#running()!;
       const meta = this.#meta()!;
       const run = (async () => {
+        const owner = await this.#idOf(meta.owner);
         await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), {
           // The app's newest DID (did-alias.ts): its files stay under the one they were made under.
           app: await publicDid(this.ctx.exports, meta.app),
-          owner: meta.owner,
+          owner,
           version: running.version,
-          instance: { className: meta.className, name: meta.name, owner: meta.owner },
+          instance: { className: meta.className, name: meta.name, owner },
           // env.alto.origins: the shell pages whose requests reach this file (the runtime adds an app's own page
           // while its direct call runs: x-alto-origin).
           origins: shellOrigins(this.env),
@@ -2000,6 +2102,7 @@ export class AppRunner extends DurableObject<Env> {
     if (invite.role === "editor") delete caps[user];
     else if (user in caps) caps[user] = invite.role;
     this.#kv.put("join-cap", caps);
+    await this.#agree(user);
     await this.#setRole(meta, user, invite.role);
     // Their answer links them to the owner: the owner's next share to them is instant (#linked).
     this.#store(meta.app).acceptInvite(meta.owner, user);
@@ -2007,13 +2110,17 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   async #membersCall(request: Request, meta: Meta, call: Call, user: string, isOwner: boolean): Promise<Response> {
-    const view = () => {
+    // Who was invited and hasn't answered is the Share sheet's alone: the app hears of them once they accept.
+    const view = async () => {
       const g = this.#grants();
-      return { owner: g.owner, roles: g.grants, ...(isOwner ? { invited: this.#invites() } : {}) };
+      if (call.shell) return { owner: g.owner, roles: g.grants, ...(isOwner ? { invited: this.#invites() } : {}) };
+      return { owner: await this.#idOf(g.owner), roles: await this.#keyedAsApp(g.grants) };
     };
-    if (request.method === "GET") return json(view());
+    if (request.method === "GET") return json(await view());
     if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
     const body = (await jsonBody(request)) as { user?: unknown; role?: unknown } | null;
+    // The app names people by its own ids; one it doesn't know is nobody here.
+    if (body && !call.shell) body.user = (await this.#userOf(body.user)) ?? "";
     // DELETE { user: <self> }: anyone but the owner leaves (the file's owner, not isOwner: a cap makes that false for them
     // too), and never from a file another app shows (alto.embedFile), where nothing changes the file.
     if (request.method === "DELETE" && meta.owner !== user && !call.cap && body?.user === user) {
@@ -2025,8 +2132,11 @@ export class AppRunner extends DurableObject<Env> {
     // role. Taking a role away is the safe direction, so the owner's app may (its page or its server: liveWorkers.revoke),
     // never a CLI or an agent.
     if (!ownerMayChangeMembers(call)) return fail("shell-only", SHELL_SHARES, 403);
+    if (body?.user === "" && !call.shell) return json(await view());
     const unsaved = request.method === "POST" && (await this.#refuseDraft(meta, "sharing it"));
     if (unsaved) return unsaved;
+    // Sharing it is the owner's yes to the app, and the people on it, knowing who they are.
+    if (request.method === "POST") await this.#agree(user);
     // POST { user, role? } grants (an editor by default); DELETE { user } revokes.
     const g = this.#grants();
     let next: Grants;
@@ -2043,17 +2153,17 @@ export class AppRunner extends DurableObject<Env> {
     const invites = this.#invites();
     if (role === null && who in invites && !(who in g.grants)) {
       await this.#endInvite(meta, who);
-      return json(view());
+      return json(await view());
     }
     if (role !== null && !(who in g.grants) && (who in invites || !(await this.#linked(meta, who)))) {
       const refused = await this.#sendInvite(meta, who, role);
       // pending: who was invited by this call (invited, the owner's view, lists every one).
-      return refused ?? json({ ...view(), pending: who });
+      return refused ?? json({ ...(await view()), pending: who });
     }
     if (role === null && !(who in g.grants)) {
       // Out already: the index call again, for a removal whose first try failed there (#setRole).
       await this.#store(meta.app).setGrant(meta.className, meta.name, who, null);
-      return json(view());
+      return json(await view());
     }
     let rotated: { id: string; key: string; role: GrantRole } | undefined;
     const lowered = role === "viewer" && g.grants[who] === "editor";
@@ -2075,7 +2185,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#kv.put("join-cap", caps);
     await this.#setRole(meta, who, role);
     // The link made in place of one this removal ended, with its key: the Share sheet's to show, never an app's.
-    return json({ ...view(), ...(rotated && call.shell ? { rotated } : {}) });
+    return json({ ...(await view()), ...(rotated && call.shell ? { rotated } : {}) });
   }
 
   /**
@@ -2127,6 +2237,7 @@ export class AppRunner extends DurableObject<Env> {
     const made = await makeLink(this.#linkSecret(), role, user, now, undefined, ttl);
     links[made.link.id] = made.link;
     await this.#keepLinks(meta, links);
+    await this.#agree(user);
     return json({ id: made.link.id, key: made.key, role, expiresAt: made.link.expiresAt }, 201);
   }
 
@@ -2157,6 +2268,7 @@ export class AppRunner extends DurableObject<Env> {
     const meta = this.#meta()!;
     const g = this.#grants();
     if (Object.keys(g.grants).length >= LIMITS.membersPerLiveWorker) return fail("quota", `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, 429);
+    await this.#agree(user);
     await this.#setRole(meta, user, role, { via: link.id });
     log("joined", { app: meta.app, role });
     return json({ joined: true, role });
@@ -2219,7 +2331,9 @@ export class AppRunner extends DurableObject<Env> {
   /** Ends `user`'s open streams here and asks the facet to close their WebSockets (tagged at accept). */
   async #closeConnections(user: string) {
     for (const cut of [...(this.#streams.get(user) ?? [])]) cut();
-    await this.#closeSockets((facet) => facet.__altoCloseUser(user));
+    if (!this.#deliverable()) return;
+    const id = await this.#idOf(user);
+    await this.#closeSockets((facet) => facet.__altoCloseUser(id));
   }
 
   /**
@@ -2303,8 +2417,9 @@ export class AppRunner extends DurableObject<Env> {
     // By rev (each event has its own): another request may queue or deliver meanwhile, so positions shift.
     const sent = new Set<number>();
     try {
+      const ids = await this.#idsOf(queue.map((e) => e.user));
       for (const e of queue) {
-        await this.#withFacet((facet) => facet.__altoAccess(e));
+        await this.#withFacet((facet) => facet.__altoAccess({ ...e, user: ids[e.user]! }));
         sent.add(e.rev);
       }
     } catch (err) {
@@ -2415,7 +2530,7 @@ export class AppRunner extends DurableObject<Env> {
     const m = (typeof message === "string" ? { title: message } : message) as { title?: unknown; body?: unknown; user?: unknown; key?: unknown } | null;
     if (!m || typeof m.title !== "string" || !m.title.trim()) throw new Error("notify({ title, body?, user?, key? })");
     const key = appNoticeKey(meta.app, this.#id(meta), m.key, "notify");
-    const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, m.user);
+    const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, await this.#noticeFor(m.user));
     if (this.#over("notify-rate", 3600_000, LIMITS.notifyPerHour)) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
     const title = noticeText(m.title).slice(0, 200);
     if (!title) throw new Error("notify({ title, body?, user?, key? })");
@@ -2445,17 +2560,21 @@ export class AppRunner extends DurableObject<Env> {
     const meta = this.#meta()!;
     const m = message as { key?: unknown; user?: unknown } | null;
     const key = appNoticeKey(meta.app, this.#id(meta), m?.key ?? null, "removeNotification");
-    const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, m?.user, "removeNotification");
+    const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, await this.#noticeFor(m?.user), "removeNotification");
     await this.ctx.exports.Inbox.getByName(user).remove(key!);
     log("notify-remove", { app: meta.app });
     return true;
   }
 
-  platformMembers() {
+  /** Who a notice's `user` is, the app's id for them: "" (nobody here) for one it isn't, none for none. */
+  async #noticeFor(user: unknown): Promise<unknown> {
+    return user === undefined || user === null ? user : ((await this.#userOf(user)) ?? "");
+  }
+
+  async platformMembers() {
     this.#budget.charge();
-    const meta = this.#meta()!;
-    const g = this.#grants();
-    return { owner: meta.owner, members: Object.keys(g.grants), roles: g.grants };
+    const [owner, roles] = await Promise.all([this.#idOf(this.#meta()!.owner), this.#keyedAsApp(this.#grants().grants)]);
+    return { owner, members: Object.keys(roles), roles };
   }
 
   /**
@@ -3052,7 +3171,7 @@ export class AppRunner extends DurableObject<Env> {
    * Closing ends the webhook URL and every URL the file signed for good (opening again makes a new grant and a new
    * webhook URL), and the event streams the open web and signed URLs have open.
    */
-  async #openWebCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
+  async #openWebCall(request: Request, meta: Meta, call: Call, user: string, isOwner: boolean): Promise<Response> {
     if (request.method !== "POST") return fail("method", "POST.", 405);
     if (!isOwner) return fail("forbidden", "Only the file's owner opens it to the web.", 403);
     if (call.via || call.agent) return fail("forbidden", "Only Alto's own prompt opens a file to the web.", 403);
@@ -3062,6 +3181,8 @@ export class AppRunner extends DurableObject<Env> {
       if (!this.#running()?.openWeb) return fail("not-declared", "This app's build doesn't declare alto.openWeb.", 409);
       const unsaved = await this.#refuseDraft(meta, "opening it to the web");
       if (unsaved) return unsaved;
+      // The web reaches it at its address, which starts with its owner's handle: Alto's prompt showed it.
+      await this.#agree(user);
       if (!(await this.#openWebGrant())) this.#kv.put("open-web", { at: Date.now() });
     } else {
       this.#kv.delete("open-web");
@@ -3276,17 +3397,18 @@ export class AppRunner extends DurableObject<Env> {
    * and a frame's _profiles. Names and avatars come from each person's own
    * requests here (their app token carries them); for a member who has never
    * opened this LiveWorker, from what Alto last saw of them (their Inbox). Someone
-   * who never signed in to Alto has an id and a role only. No email, ever.
+   * who never signed in to Alto, or hasn't said yes to the app knowing them (people.ts), has an id and a role only. No
+   * email, ever.
    */
-  platformProfiles(): Promise<{ id: string; role: Role; name?: string; image?: string }[]> {
+  async platformProfiles(): Promise<{ id: string; role: Role; name?: string; image?: string }[]> {
     this.#budget.charge();
-    return this.#profiles();
+    return this.#asApp(await this.#profiles());
   }
 
   /** env.alto.people(): profiles(), plus everyone who held a role here once, with role null. */
-  platformPeople(): Promise<{ id: string; role: Role | null; name?: string; image?: string }[]> {
+  async platformPeople(): Promise<{ id: string; role: Role | null; name?: string; image?: string }[]> {
     this.#budget.charge();
-    return this.#people();
+    return this.#asApp(await this.#people());
   }
 
   async #profiles(): Promise<{ id: string; role: Role; name?: string; image?: string }[]> {

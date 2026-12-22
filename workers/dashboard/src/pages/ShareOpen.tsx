@@ -10,7 +10,9 @@ import {
   liveWorkerStartPath,
 } from "../lib/cloud";
 import { findOrCreateLiveFile } from "../lib/live-files";
-import { parseLiveWorkerId } from "../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
+import { loadHosts } from "../lib/live-workers/saved-hosts";
+import { pressedInAlto } from "../lib/first-open";
 import { launchLinks } from "../lib/sandbox";
 import { parseDid } from "../lib/swbn/identity";
 import { fromDidFeeds } from "../lib/app-source";
@@ -72,6 +74,7 @@ async function linkedApp(did: string, url: string, hash: string | undefined, lin
       hash,
       source: { kind: "url", value: link },
       fallBack: true,
+      fromLink: true,
       download: () => download().catch((e: unknown) => ((failed = e), Promise.reject(e))),
     });
   } catch (e) {
@@ -164,6 +167,10 @@ export function ShareOpen() {
       if (!parseDid(did)) throw new Error("This link is broken. Ask for it again.");
       if (hint !== undefined && !BUNDLE_HASH.test(hint)) throw new Error("This link is broken. Ask for it again.");
       if (id && !parseLiveWorkerId(id)) throw new Error("This link is broken. Ask for it again.");
+      // A file on a host this Alto isn't signed in to opens only once the person adds the host: that page offers it, and
+      // nothing asks the host anything before.
+      const host = parseLiveWorkerId(id)?.host;
+      if (host && host !== CLOUD && !(await loadHosts()).hosts.some((h) => h.id === host)) return void navigate(`/apps/${encodeURIComponent(id)}`, { replace: true });
       const app = await appForLink(did, hint, link);
       if (key && id) {
         if (dead) return;
@@ -177,6 +184,7 @@ export function ShareOpen() {
           throw e;
         }
         noteShellJoin(id, key);
+        await pressedInAlto(app.id);
       }
       // Found or made in one step: this effect runs twice in development, and two at once made two files of one link.
       const liveFile = id

@@ -20,6 +20,8 @@ export interface SessionFile {
   app: string;
   /** The agent that opened it; none: the person did. */
   by?: string;
+  /** Its app knows the session by an id of its own (workers/cloud/agent-sessions.ts sessionIdIn). */
+  own?: true;
   lw: string;
   role: "owner" | "editor" | "viewer";
   aud: string;

@@ -28,6 +28,7 @@ import { forkRefusal } from "../lib/fork";
 import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, SLOTS, STARTERS, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { openBrowse } from "../lib/open-browse";
+import { pressedInAlto } from "../lib/first-open";
 import { useFiles } from "../lib/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
@@ -365,7 +366,9 @@ export function Dashboard() {
     const open = goFromHere();
     setRelist((n) => n + 1);
     const { appForLink, fileForLink } = await import("./ShareOpen");
-    const file = await fileForLink(await appForLink(i.app, undefined, `${window.location.origin}/a/${encodeURIComponent(i.app)}/${encodeURIComponent(i.id)}`), i.id);
+    const app = await appForLink(i.app, undefined, `${window.location.origin}/a/${encodeURIComponent(i.app)}/${encodeURIComponent(i.id)}`);
+    await pressedInAlto(app.id);
+    const file = await fileForLink(app, i.id);
     if (!last()) return;
     // A tab it has already, refused before the invite was accepted, launches again.
     relaunchTab(file.id);

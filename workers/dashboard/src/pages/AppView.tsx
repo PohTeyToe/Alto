@@ -716,7 +716,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
             setGeneration((g) => g + 1);
           }),
       },
-      { startPath, liveFile, early, paints: true, hold: () => holdAwake(id), seen: seenNow() },
+      { startPath, liveFile, early, paints: true, hold: () => holdAwake(id), looked: () => isShowing.current && document.visibilityState === "visible", seen: seenNow() },
     );
     return () => {
       // Remove the iframe first so its pagehide handler flushes pending writes before launch() drains its data ports.

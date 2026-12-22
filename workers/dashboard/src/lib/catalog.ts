@@ -17,6 +17,7 @@ import { copyOf } from "../../app-moves";
 import { listApps, type AppSummary } from "./apps";
 import { accountNow, useAccount } from "./cloud";
 import { openApp } from "./files";
+import { addedByPerson } from "./first-open";
 import { appBytes, appFileText, installFrom, installHosted, servedFrom } from "./hosted";
 import { getSalt } from "./origins";
 import { prioritizeApp } from "./pwa";
@@ -218,6 +219,8 @@ export async function openStoreApp(c: CatalogApp): Promise<string | undefined> {
   const cancelBoot = startStoreBoot(c.id);
   try {
     const app = await storeApp(c);
+    // Theirs from now on, also when a link had brought it here (first-open.ts).
+    await addedByPerson(app.id);
     const id = await openApp(app.id);
     if (!id || isStartId(id)) resume();
     if (!id || app.bundleId !== c.id) cancelBoot();

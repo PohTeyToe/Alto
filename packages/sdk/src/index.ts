@@ -1229,7 +1229,8 @@ export class LiveWorker {
   /**
    * The owner and members to show: [{ id, role, name?, image? }]. `name` and
    * `image` (an https avatar URL) come from each person's assistant-ui
-   * account; someone who never signed in to Alto has only id and role.
+   * account; someone who never signed in to Alto, or hasn't said yes to this app knowing them, has only id and role.
+   * An id is the person's in this app alone.
    * The backend reads the same list with env.alto.profiles(). Cloud LiveWorkers only.
    */
   async profiles(): Promise<LiveWorkerProfile[]> {

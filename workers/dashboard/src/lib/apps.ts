@@ -51,6 +51,11 @@ export interface InstalledApp {
    * installed before Dec 22, 2026, until it is installed again.
    */
   install?: string;
+  /**
+   * A link or an address brought it here, not the person (first-open.ts): "new" until they first press in it, then
+   * "pressed". Missing on an app they added themselves, and on every app from before Dec 23, 2026.
+   */
+  fromLink?: "new" | "pressed";
   /** The signed bundle (.wbn). */
   bundle: ArrayBuffer;
   /** SHA-256 of the bundle, hex. */
@@ -392,13 +397,13 @@ function summarize(app: InstalledApp): AppSummary {
  * that app instead, so its origin and data stay.
  * It makes no file: opening the app does (src/lib/files.ts).
  */
-export async function installBundle(bytes: ArrayBuffer, source: AppSource): Promise<AppSummary> {
+export async function installBundle(bytes: ArrayBuffer, source: AppSource, { fromLink = false }: { fromLink?: boolean } = {}): Promise<AppSummary> {
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
     const id = parseSignedBundle(input).did;
     const existing = await appToInstallOver(id);
     if (existing) {
-      return replaceBundle(existing.id, bytes, source, { installing: true });
+      return replaceBundle(existing.id, bytes, source, { installing: true, fromLink });
     }
     // A build of the DID an app here moved from: that app, as it moved (did-moves.ts).
     const moved = (await (await import("./did-moves")).movedApp(id)).app;
@@ -422,6 +427,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     size: ready.bundle.byteLength,
     addedAt: Date.now(),
     install: crypto.randomUUID(),
+    ...(fromLink ? { fromLink: "new" as const } : {}),
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
     ...manifestFields(ready.manifest),
@@ -429,7 +435,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
   Object.assign(app, await (await import("./origins")).newPlacement(app));
   // Another install of this DID got here first (a second open, another tab): this build updates that app instead.
   const same = await addApp(app);
-  if (same) return replaceBundle(same.id, bytes, source, { installing: true });
+  if (same) return replaceBundle(same.id, bytes, source, { installing: true, fromLink });
   return summarize(app);
 }
 
@@ -479,13 +485,14 @@ function followChannel(
  * `staged`: a bundle the app's copy took already (updates.ts stage, which checks it against its floor and stores it),
  * with verifySigned's answer for it: neither verified nor put to the copy again.
  * `over`: the hash of the build it was made from; an app that has another by now keeps that one.
- * `installing`: the person installs it, so it is a new install (InstalledApp.install).
+ * `installing`: the person installs it, so it is a new install (InstalledApp.install); `fromLink`: a link does, so the
+ * app keeps the mark it has (first-open.ts).
  */
 export async function replaceBundle(
   id: string,
   bytes: ArrayBuffer,
   source?: AppSource,
-  { staged, over, installing = false }: { staged?: VerifiedBundle; over?: string; installing?: boolean } = {},
+  { staged, over, installing = false, fromLink = false }: { staged?: VerifiedBundle; over?: string; installing?: boolean; fromLink?: boolean } = {},
 ): Promise<AppSummary> {
   // An update or a move (staged) doesn't wait for a removal, as saveHosted's doesn't: it only rewrites the record, which
   // the removal then deletes all the same, and a move holds the lock the removal's erase waits on (did-moves.ts).
@@ -532,7 +539,7 @@ export async function replaceBundle(
     icon: ready.meta.icon,
     source: source ? (ready.signedHere ? source : keepPin(base.source, didSource(source, ready.bundleId, ready.manifest.update))) : base.source,
     size: ready.bundle.byteLength,
-    ...(installing ? { install: crypto.randomUUID() } : {}),
+    ...(installing ? { install: crypto.randomUUID(), ...(fromLink ? {} : { fromLink: undefined }) } : {}),
     bundle: ready.bundle,
     hash,
     sandbox: undefined,
@@ -619,7 +626,11 @@ export async function installFromFile(file: File): Promise<{ app: AppSummary; ad
   const bytes = await file.arrayBuffer();
   const source: AppSource = { kind: "file", value: file.name };
   const here = await alreadyHere(bytes);
-  if (here && !here.problem) return { app: summarize(here), added: false };
+  if (here && !here.problem) {
+    // Brought by a link before, it is one they added now.
+    await (await import("./first-open")).addedByPerson(here.id);
+    return { app: summarize(here), added: false };
+  }
   return { app: here ? await replaceBundle(here.id, bytes, source, { installing: true }) : await installBundle(bytes, source), added: true };
 }
 
@@ -987,6 +998,7 @@ export async function updateApp(
       | "runsOn"
       | "moving"
       | "movedFrom"
+      | "fromLink"
     >
   > & { updates?: Partial<UpdateState> },
   { notify = false, when }: { notify?: boolean; when?: (app: InstalledApp) => boolean } = {},

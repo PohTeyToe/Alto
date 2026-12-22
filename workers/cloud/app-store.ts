@@ -25,7 +25,8 @@ import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { compareReleases, releaseLabel } from "../dashboard/src/lib/swbn/release";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, PublisherUnavailableError, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
-import { allowNetwork, unallowedHosts } from "./server-network";
+import { People, type AppPerson } from "./people";
+import { allowNetwork, knowsNetwork, unallowedHosts } from "./server-network";
 import { type InstanceTarget } from "./routing";
 import { liveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
@@ -123,6 +124,39 @@ export class AppStore extends DurableObject<Env> {
     for (const col of ["deleted INTEGER", "title TEXT", "size INTEGER", "open_web INTEGER", "updated INTEGER", "storage INTEGER", "link_until INTEGER"]) {
       if (!has.has(col.split(" ")[0]!)) sql.exec(`ALTER TABLE rooms ADD COLUMN ${col}`);
     }
+    this.#people = new People(sql, (user) => this.#knew(user));
+  }
+
+  // --- Who each person is to this app (people.ts)
+
+  readonly #people: People;
+
+  /** Whether anything here is about `user` already: each write below asks for their id first, so only one from before ids is. */
+  #knew(user: string): boolean {
+    const sql = this.ctx.storage.sql;
+    const any = (query: string) => sql.exec(`${query} LIMIT 1`, user).toArray().length > 0;
+    return (
+      any(`SELECT 1 FROM rooms WHERE owner = ?`) ||
+      any(`SELECT 1 FROM grants WHERE user = ?`) ||
+      any(`SELECT 1 FROM homes WHERE owner = ?`) ||
+      any(`SELECT 1 FROM accepted WHERE ?1 IN (owner, user)`) ||
+      knowsNetwork(this.ctx.storage.kv, user)
+    );
+  }
+
+  /** Each of `users` as this app may know them; those in `known`, people a file of its knew before ids, by their account's. */
+  peopleOf(users: string[], known: string[] = []): Record<string, AppPerson> {
+    return Object.fromEntries(users.map((u) => [u, this.#people.of(u, known.includes(u))]));
+  }
+
+  /** Whose id in this app `id` is, or null. */
+  userOf(id: string): string | null {
+    return this.#people.userOf(id);
+  }
+
+  /** `user` said yes to this app knowing who they are. */
+  agree(user: string): void {
+    this.#people.agree(user);
   }
 
   /**
@@ -281,6 +315,7 @@ export class AppStore extends DurableObject<Env> {
 
   /** Marks a LiveWorker the user's home file, unless one is already; returns the one that is. */
   setHome(owner: string, className: string, name: string): { className: string; name: string } {
+    this.#people.of(owner);
     this.ctx.storage.sql.exec(`INSERT OR IGNORE INTO homes (owner, class, name) VALUES (?, ?, ?)`, owner, className, name);
     return this.homeOf(owner)!;
   }
@@ -288,6 +323,7 @@ export class AppStore extends DurableObject<Env> {
   /** Records (or with role null, drops) a user's role in a LiveWorker. */
   setGrant(className: string, name: string, user: string, role: GrantRole | null) {
     const sql = this.ctx.storage.sql;
+    this.#people.of(user);
     if (role === null) sql.exec(`DELETE FROM grants WHERE class = ? AND name = ? AND user = ?`, className, name, user);
     else sql.exec(`INSERT OR REPLACE INTO grants (class, name, user, role) VALUES (?, ?, ?, ?)`, className, name, user, role);
   }
@@ -319,6 +355,8 @@ export class AppStore extends DurableObject<Env> {
 
   /** `user` accepted an invite of `owner`'s to one of this app's files (AppRunner platformAnswerInvite). */
   acceptInvite(owner: string, user: string) {
+    this.#people.of(owner);
+    this.#people.of(user);
     this.ctx.storage.sql.exec(`INSERT OR IGNORE INTO accepted (owner, user) VALUES (?, ?)`, owner, user);
   }
 
@@ -556,6 +594,7 @@ export class AppStore extends DurableObject<Env> {
 
   /** The person's shell runs a build with this alto.network: allowed for their server calls from now on (server-network.ts). */
   allowServerNetwork(user: string, network: "public" | string[]): void {
+    this.#people.of(user);
     allowNetwork(this.ctx.storage.kv, user, network);
   }
 
@@ -1047,6 +1086,7 @@ export class AppStore extends DurableObject<Env> {
     if (held) return held.owner === owner;
     const n = sql.exec(`SELECT count(*) AS n FROM rooms WHERE owner = ? AND deleted IS NULL`, owner).one().n as number;
     if (n >= LIMITS.liveWorkersPerUser) return false;
+    this.#people.of(owner);
     sql.exec(`INSERT INTO rooms (class, name, owner, updated) VALUES (?, ?, ?, ?)`, className, name, owner, Date.now());
     return true;
   }
