@@ -865,6 +865,11 @@ export function launch(
   let latest: Promise<InstalledApp> | undefined;
   const currentApp = () => (latest ??= getApp(app.id).then((a) => a ?? app));
   const offApps = onAppsChanged(() => (latest = undefined));
+  /** Keeps what this frame's open found of its app, and reads the app again: Alto's questions say who it is by (publisher.ts), as checked now. */
+  const saveApp = async (...write: Parameters<typeof updateApp>) => {
+    await updateApp(...write);
+    latest = undefined;
+  };
 
   // While the shell checks the build a boot page says it opened (handleBootLoaded): a reveal waits for it.
   let checking = false;
@@ -1009,7 +1014,7 @@ export function launch(
     stopChecking = watchKeys(trust, (next, revoked) => {
       app = { ...app, trust: next };
       const checkedAt = trust?.identity?.verifiedAt;
-      if (persist) void updateApp(app.id, { trust: next, ...(revoked && { sandbox: undefined }) }, {
+      if (persist) void saveApp(app.id, { trust: next, ...(revoked && { sandbox: undefined }) }, {
         when: (saved) => saved.hash === build && saved.bundleId === app.bundleId && saved.trust?.identity?.verifiedAt === checkedAt,
       });
       trust = next;
@@ -1069,7 +1074,7 @@ export function launch(
       if (trust) app = { ...app, trust };
       observe(trust, check.hash);
       if (!persist || !data.primaryPath) return;
-      await updateApp(loadedApp.id, {
+      await saveApp(loadedApp.id, {
         hash: check.hash,
         problem: undefined,
         sandbox: {
