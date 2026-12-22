@@ -93,8 +93,8 @@ export function NewAppMenu() {
   return (
     <>
       {/* A plus and the word, as aiellie.apps' New app is (apps/apps/src/apps.tsx): a phone's has the plus alone. */}
-      {/* The first bar at the header's end: Create. */}
-      <div className={`${floatBar} float-end ml-auto`}>
+      {/* The first bar at the header's end on Home: Create. */}
+      <div className={floatBar}>
         {/* Create: a plus and the word. */}
         <button type="button" className={barButton} aria-label="Create" aria-haspopup="dialog" onClick={start}>
           <Icon name="add-01" size={16} />

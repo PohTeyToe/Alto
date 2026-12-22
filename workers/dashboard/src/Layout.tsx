@@ -255,7 +255,7 @@ export function Layout() {
            with 8px around them; in an app on a desktop, the active tab is 42px and runs down into the app window's
            frame. --header-h is the header's height, with the status bar's inset. */}
         <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto">
-          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create, the agents pinned to the top bar (PinnedAgents), Search, Home's View menu and the person, whose menu has Home's Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), Home and the open apps under one button (PhoneTabs), and View in the person's menu. */}
+          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Create (Home only), the agents pinned to the top bar (PinnedAgents), Search, Home's View menu and the person, whose menu has Home's Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), Home and the open apps under one button (PhoneTabs), and View in the person's menu. */}
           {!sidebar.phone && <HistoryButtons />}
           {sidebar.phone ? (
             <PhoneTabs />
@@ -269,9 +269,11 @@ export function Layout() {
               <AppTabs />
             </>
           )}
-          <NewAppMenu />
-          <PinnedAgents />
-          <HeaderMenus onHome={onHome} />
+          <div className="float-end ml-auto flex-none flex items-center gap-1.5 !pointer-events-none [&>*]:pointer-events-auto">
+            {onHome && <NewAppMenu />}
+            <PinnedAgents />
+            <HeaderMenus onHome={onHome} />
+          </div>
         </header>
         {/* On a phone, Home pulls down to load again, drawn by Home itself (components/usePullToRefresh.ts), so it
            works where the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces
