@@ -8,6 +8,14 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.4 (unreleased)
 
+- `cloudTransport` goes over a WebSocket where the file's host takes one (the Alto cloud, with a backend built with this
+  version), and over HTTP, as before, where it doesn't: altod, nomOS, an older backend, a network that blocks sockets.
+  The page sees no difference: refusals in the host's words, the same sheets, commands kept through a restart and never
+  run twice, view-only embeds. A command that calls `env.alto.connections` or `env.alto.files` as its person gets
+  `"no-caller"` over a socket, as any WebSocket's messages do: make that a method and call it with `liveWorker.call()`.
+- `statewireFile` keeps a client's row unless it says something new, so a page that only attaches again isn't a change to
+  the file.
+
 - `alto.agents.start({ provider })`: the agent to start, `"claude"`, `"codex"` or `"antigravity"`, which Alto's sheet
   offers first and the person may change there. One no Agentbase host runs yet (only Claude Code today) rejects with
   CloudError `"unsupported"` before the sheet, so the app can do without. Alto from before this ignores it and starts

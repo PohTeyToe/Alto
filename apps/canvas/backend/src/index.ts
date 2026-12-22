@@ -1,7 +1,7 @@
 // Canvas's LiveWorker (alto.actors.Canvas): one board. Its data lives in the LiveWorker's own SQLite, and
 // one Statewire host per file (host.ts) serves both doors:
 //
-//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
+//   Through Alto, signed in (the page): /sw, the file's state over Statewire (a socket or HTTP), and its commands
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp(). The Alto CLI reaches the same tools: `alto attach <link>`,
 //     then `alto canvas <tool>`.

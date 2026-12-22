@@ -98,10 +98,12 @@ async function attach(liveWorker: LiveWorker, door: Door, init: RequestInit): Pr
   try {
     ws = await backend.connect(`${liveWorker.path}/sw/ws?client=${encodeURIComponent(headers.get(CLIENT_ID) ?? "")}`, [SUBPROTOCOL]);
   } catch (e) {
+    if (e instanceof CloudError && e.code === "unsupported") {
+      door.http = true;
+      return undefined;
+    }
     // The host wants the person first, or there is none to ask: HTTP would only ask them the same again.
-    if (e instanceof CloudError && e.code !== "unsupported") throw e;
-    door.http = true;
-    return undefined;
+    throw e;
   }
   const drop = () => ws.close();
   if (signal?.aborted) return drop(), undefined;
