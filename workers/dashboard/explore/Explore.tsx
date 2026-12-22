@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import docs from "virtual:docs";
+import legal from "virtual:legal";
 import apps from "virtual:store-apps";
 import { Button, Footer, Icon, IconSwap, NavBar } from "./ds";
 import { AppDetails, type App } from "./AppDetails";
@@ -8,7 +9,7 @@ import { Apps, type Tab } from "./Apps";
 import { Demos, demos } from "./Demos";
 import { DocReader, Docs, docIcon, docName, type Doc } from "./Docs";
 import { SearchPreview, type Found } from "./SearchPreview";
-import { PAGES, pageAt, type Page } from "./pages";
+import { PAGES, isLegal, pageAt, type Page } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 import { setHomeView } from "../src/lib/home-view";
 import { leave, signIn } from "../src/lib/sign-in";
@@ -84,7 +85,7 @@ export function Explore() {
     onClick: (e: MouseEvent) => {
       e.preventDefault();
       const next = PAGES[path];
-      if (member && next !== "explore") return enter(next);
+      if (member && next !== "explore" && !isLegal(next)) return enter(next);
       if (next !== page) history.pushState(null, "", path);
       setPage(next);
       scrollTo(0, 0);
@@ -106,6 +107,9 @@ export function Explore() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+  useEffect(() => {
+    document.title = page !== "private" && isLegal(page) ? `${legal[page].title} · Alto` : "Alto";
+  }, [page]);
   return (
     <>
       <NavBar
@@ -164,6 +168,9 @@ export function Explore() {
       <main>
         {page === "explore" ? (
           <Apps t={t} open={open} onDetails={setDetail} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} />
+        ) : page === "privacy" || page === "terms" ? (
+          // In English in every language: the one text there is.
+          <article className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />
         ) : page === "private" ? (
           // Alto is private for now: who may come in, and the ways on. Sign in comes back to the page that was asked for.
           <section className="ex-empty" aria-labelledby="ex-empty-name">
@@ -207,7 +214,13 @@ export function Explore() {
         <AppDetails app={detail} t={t} add={() => open(detail)} onClose={() => setDetail(undefined)} />
       </main>
       <Footer
-        note={<a href="https://www.agentbase.dev/">© {new Date().getFullYear()} AgentbaseAI Inc.</a>}
+        note={
+          <>
+            <a href="https://www.agentbase.dev/">© {new Date().getFullYear()} AgentbaseAI Inc.</a>
+            <a href="/privacy">{t.privacy}</a>
+            <a href="/terms">{t.terms}</a>
+          </>
+        }
         cookies={{
           label: t.cookies,
           title: t.cookieTitle,

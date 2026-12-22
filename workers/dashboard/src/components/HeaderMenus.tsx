@@ -20,6 +20,7 @@ import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { HelpGoo, TipsBar } from "./Help";
+import { LegalLinks } from "./LegalLinks";
 import { Icon } from "./Icon";
 import { waited } from "../lib/stale-chunks";
 import { barButton, barWords, floatBar, headerMenu } from "./looks";
@@ -189,6 +190,9 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="menu-legal flex gap-3 px-2 pb-1.5 text-caption leading-caption text-(color:--menu-subtle) [&_a]:text-inherit [&_a]:no-underline [&_a:is(:hover,_:focus-visible)]:underline [&_a]:outline-none">
+            <LegalLinks menu />
           </div>
         </Menu>
       )}

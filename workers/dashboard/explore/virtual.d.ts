@@ -4,6 +4,11 @@ declare module "virtual:store-apps" {
   export default apps;
 }
 
+declare module "virtual:legal" {
+  /** The privacy policy and the terms, as HTML (./legal.ts). */
+  const legal: Record<"privacy" | "terms", { title: string; html: string }>;
+  export default legal;
+}
 declare module "virtual:docs" {
   /** A page of the docs (./guides.ts). `html` is made from this repository's own Markdown when the page is built. */
   const docs: { slug: string; /** Its section in ./Docs.tsx. */ category: "concepts" | "api" | "examples"; /** An api page's folder or an example's area, as a title. */ group?: string; title: string; summary: string; minutes: number; html: string }[];

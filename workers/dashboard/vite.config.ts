@@ -15,6 +15,7 @@ import { clientMetadata } from "./client-metadata.ts";
 import { BUNDLES_ORIGIN } from "./src/lib/bundle-url.ts";
 import { storeApps } from "./explore/store-apps.ts";
 import { docs } from "./explore/guides.ts";
+import { legal } from "./explore/legal.ts";
 import { pageAt } from "./explore/pages.ts";
 
 /**
@@ -89,6 +90,7 @@ export default defineConfig({
     // Its list of the store's apps is a module made from the catalog (explore/store-apps.ts).
     storeApps(),
     docs(),
+    legal(),
     {
       name: "alto-explore",
       configureServer(server) {

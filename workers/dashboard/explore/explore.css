@@ -107,6 +107,18 @@ main {
 .hs-footer-note {
   white-space: nowrap;
 }
+.hs-footer-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-16);
+}
+/* The privacy policy and the terms, in the page (legal.ts): one column to read. */
+.ex-legal {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
 .hs-footer-note a {
   color: inherit;
   text-decoration: none;

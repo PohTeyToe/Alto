@@ -52,4 +52,8 @@
   html:not([data-theme]) body {
     background: #111111;
   }
+  /* The privacy policy and the terms are read without the script too (legal.ts). */
+  html:not([data-theme]) .ex-legal {
+    color: #ededed;
+  }
 }

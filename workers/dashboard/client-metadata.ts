@@ -11,6 +11,8 @@ export function clientMetadata(origin: string) {
     client_id: `${origin}/oauth-client.json`,
     client_name: "Alto",
     client_uri: origin,
+    policy_uri: `${origin}/privacy`,
+    tos_uri: `${origin}/terms`,
     logo_uri: `${origin}/icons/icon-192.png`,
     redirect_uris: [`${origin}/accounts`],
     grant_types: ["authorization_code"],

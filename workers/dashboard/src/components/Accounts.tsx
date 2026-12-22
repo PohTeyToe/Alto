@@ -10,6 +10,7 @@ import type { HostLogin } from "../lib/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../lib/dbat";
 import { ghostButton } from "./Button";
+import { LegalLinks } from "./LegalLinks";
 import { settingsHead, settingsHint, settingsLead } from "./looks";
 
 const hostChoiceIcon = "host-choice-icon w-8 h-8 flex-none rounded-sm";
@@ -95,6 +96,9 @@ export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => v
           </ul>
         ))}
       {ready && adding && <AddAccount cloudState={cloud.status} onCancel={() => setAdding(false)} onError={setError} />}
+      <p className={`${settingsHint} accounts-legal flex gap-3 [&_a]:text-inherit`}>
+        <LegalLinks />
+      </p>
     </section>
   );
 }

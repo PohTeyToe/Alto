@@ -25,6 +25,7 @@ import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, refusal } from "./members-only";
+import { isLegal, pageAt } from "./explore/pages";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
@@ -588,7 +589,8 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const atHome = pathname === "/" && read && isPageLoad(request);
   // /explore is the landing page, for everyone (its Open Alto goes to Home for a member, and to sign-in for anyone
   // else), with its pages for Library, Bots and Chats under it; /explore/ is where its files are.
-  const atLanding = isLandingPage(pathname) && read && isPageLoad(request);
+  // The privacy policy and the terms are pages of it, for whatever asks: a program that reads them says nothing of itself.
+  const atLanding = isLandingPage(pathname) && read && (isPageLoad(request) || isLegal(pageAt(pathname)));
   if (!env.ALTO_MEMBERS_ONLY && !discordGateOn(env) && !atLanding) return appFile(request, env);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {
     const res = await appFile(request, env);
@@ -625,7 +627,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
  * in its own look (<html data-refused>: empty signed out, else who has no access), with the refusal's status.
  */
 async function landingPage(request: Request, env: Env, member: boolean, refused?: { status: number; who?: string | null }): Promise<Response> {
-  const res = await env.ASSETS.fetch(new Request(new URL(EXPLORE, request.url)));
+  // The privacy policy and the terms have pages of their own beside it, with their words in (explore/legal.ts).
+  const page = refused ? undefined : pageAt(new URL(request.url).pathname);
+  const res = await env.ASSETS.fetch(new Request(new URL(isLegal(page) ? `${EXPLORE}${page}` : EXPLORE, request.url)));
   if (!res.ok) return res;
   let html = await res.text();
   const headers = new Headers(res.headers);
@@ -1317,7 +1321,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // For agents: what Alto is, how to start, and the docs as Markdown (explore/guides.ts makes it with the docs).
     res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}llms.txt`, request.url)));
   } else if (pathname === "/robots.txt") {
-    res = new Response("User-agent: *\nAllow: /explore\nAllow: /llms.txt\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    res = new Response("User-agent: *\nAllow: /explore\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } else {
     res = await shellFile(request, env, ctx);
     // A top-level text file this deploy doesn't have (/sitemap.xml, /AGENTS.md) is a 404, never the shell's page.

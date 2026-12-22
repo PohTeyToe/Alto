@@ -14,6 +14,8 @@ export function atprotoClientMetadata(origin: string) {
     client_id: `${origin}/atproto-client.json`,
     client_name: "Alto",
     client_uri: origin,
+    policy_uri: `${origin}/privacy`,
+    tos_uri: `${origin}/terms`,
     redirect_uris: [`${origin}/settings/atproto`] as [string],
     scope: ATPROTO_SCOPE,
     application_type: "web" as const,
