@@ -41,8 +41,8 @@ export async function keptBuild(o: BundleStore, hash: string): Promise<BuildRow 
 }
 
 /**
- * A new device may need the signed bundle itself to resend a build whose extracted module is gone. A kept .wbn is
- * checked once (per file) before it is handed out, and a damaged one goes, so the next resend writes it again.
+ * A new device may need the signed bundle itself to resend a build whose extracted module is gone.
+ * Check a kept .wbn once per file before handing it out.
  */
 export async function bundleForDownload(o: BundleStore, hash: string): Promise<Blob | undefined> {
   const build = storedBuild(o.store, hash);
@@ -94,49 +94,62 @@ async function moduleMatches(path: string, record: BuildRow["record"]): Promise<
 }
 
 /**
- * Checks a kept build's signed bundle offline and restores its missing .wbn and any missing or damaged module. A
- * damaged .wbn is removed: hosts that kept one before resends replaced it have no other way out.
+ * Earlier hosts kept signed bundles as .swbn. If the .wbn is missing or damaged, try that copy
+ * on the same request. Leave it in place even if it fails verification.
  */
 async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): Promise<boolean> {
   if (record.bundleHash !== hash || record.did !== did || record.identity?.id !== did) return false;
 
-  // Earlier hosts kept today's signed bundles under .swbn too.
   const bundle = bundlePath(dataDir, hash);
   const module = codePath(dataDir, hash);
-  const current = lstatSync(bundle, { throwIfNoEntry: false });
-  const source = current ? bundle : join(dataDir, "builds", `${hash}.swbn`);
-  const file = current ?? lstatSync(source, { throwIfNoEntry: false });
-  if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
-  const stamp = stampOf(source, file);
-  const failed = failures.get(bundle);
-  if (failed && failed.stamp === stamp && failed.until > Date.now()) return false;
-  const hasModule = await moduleMatches(module, record);
-  if (current && verified.get(bundle) === stamp && hasModule) return true;
-  const bytes = await readFile(source);
-  if (!(await verifies(bytes, hash, record))) {
-    if (current) await removeIfSame(bundle, stamp);
-    // A damaged backup still needs the shell's resend.
-    else failures.set(bundle, { stamp, until: Date.now() + RETRY_FAILED_MS });
-    return false;
-  }
-  failures.delete(bundle);
-  if (!hasModule) {
-    const code = moduleOf(bytes, record);
-    if (!code) return false;
-    await writeAtomic(module, code);
-  }
-  if (current) {
+  for (const source of [bundle, join(dataDir, "builds", `${hash}.swbn`)]) {
+    const file = lstatSync(source, { throwIfNoEntry: false });
+    if (!file) continue;
+    if (!file.isFile()) return false;
+    const current = source === bundle;
+    const stamp = stampOf(source, file);
+    if (current) {
+      if (verified.get(bundle) === stamp && (await moduleMatches(module, record))) return true;
+    } else {
+      const failed = failures.get(bundle);
+      if (failed?.stamp === stamp && failed.until > Date.now()) return false;
+    }
+
+    const bytes = file.size <= MAX_BUNDLE_BYTES ? await readFile(source) : undefined;
+    if (!bytes || !(await verifies(bytes, hash, record))) {
+      if (current) await removeIfSame(bundle, stamp);
+      else if (bytes) failures.set(bundle, { stamp, until: Date.now() + RETRY_FAILED_MS });
+      continue;
+    }
+    failures.delete(bundle);
+    if (!(await moduleMatches(module, record))) {
+      const code = moduleOf(bytes, record);
+      if (!code) return false;
+      await writeAtomic(module, code);
+    }
+    if (!current) return publishBundle(bundle, bytes, record);
     verified.set(bundle, stamp);
     return true;
   }
+  return false;
+}
 
-  // Publish exactly the bytes checked, without replacing a concurrent recovery or upload.
+/** Publish exactly the bytes checked, without replacing a concurrent recovery or upload. */
+async function publishBundle(
+  bundle: string,
+  bytes: Uint8Array,
+  record: BuildRow["record"],
+): Promise<boolean> {
   const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
   try {
     await writeFile(tmp, bytes, { mode: 0o600 });
     await link(tmp, bundle);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    // The download will open the file that won the race, so check that file too.
+    const file = lstatSync(bundle, { throwIfNoEntry: false });
+    if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
+    return verifies(await readFile(bundle), record.bundleHash, record);
   } finally {
     await rm(tmp, { force: true });
   }

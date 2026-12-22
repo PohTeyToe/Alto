@@ -46,13 +46,13 @@ Anything else is refused at `start`, before altod serves.
   stand.
 - **Runs only code a signed bundle carries.** Each build the shell sends is checked with Alto's own deploy checks:
   the signature, the app's DID and its keys (did:key, or did:web fetched from its publisher), and no downgrade.
-  altod runs the LiveWorker module out of that build, and nothing else. On first use after an upgrade, altod can
-  recover a missing `<hash>.wbn` from a signed bundle an earlier host kept as `<hash>.swbn`. It checks the 64-digit
-  build hash, signatures and file contents offline using the saved build and keys. The original stays in place.
+  altod runs the LiveWorker module out of that build, and nothing else. A download tries `<hash>.wbn` first.
+  If it's missing, damaged or oversized, the same request tries `<hash>.swbn`, the signed copy earlier hosts kept.
+  altod checks the 64-digit build hash, signatures and file contents offline using the saved build and keys.
+  It restores `<hash>.wbn` from a verified `<hash>.swbn` and leaves the original in place. If neither copy passes,
+  the download returns 404. altod removes a damaged or oversized `<hash>.wbn` so the shell can resend it.
   If a restore leaves the LiveWorker module (`<hash>.js`) missing or incomplete in `builds/`, a new device can still
   download the signed bundle. For an app without an update feed, `GET /files` lists that URL as the app's `src`.
-  During recovery, altod repeats the offline checks and returns 404 if the bundle is missing, damaged or
-  belongs to a different build. A download checks `<hash>.wbn` before handing it out and removes a damaged one.
   If `<hash>.js` is missing or its hash differs from the one saved at deploy, the download restores it from the
   verified bundle. altod reuses the checks while both files are unchanged. It waits 10 minutes before checking a
   failed `<hash>.swbn` again unless that file changes. Any change that can leave a damaged file must also repair the
