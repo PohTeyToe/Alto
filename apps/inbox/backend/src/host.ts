@@ -395,7 +395,7 @@ const InboxHost = resource((file: InboxFile) => {
           const thread = find(id, sessionOf(caller));
           const all = state.messages.filter((m) => m.thread === thread.id);
           const from = since ? all.findIndex((m) => m.id === since) + 1 : 0;
-          return { id: thread.id, title: thread.title, messages: all.slice(from).map(({ thread: _, ...m }) => m) };
+          return { id: thread.id, title: thread.title, messages: all.slice(from).map(({ thread: _thread, ...m }) => m) };
         },
       }),
       reply: tool({
