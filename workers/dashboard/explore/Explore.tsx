@@ -1,9 +1,9 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import docs from "virtual:docs";
 import legal from "virtual:legal";
-import apps from "virtual:store-apps";
+import storeApps from "virtual:store-apps";
 import { Button, Footer, Icon, IconButton, IconSwap, NavBar, SearchDialog } from "./ds";
-import { AppDetails, type App } from "./AppDetails";
+import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps, type Tab } from "./Apps";
 import { Demos, demos } from "./Demos";
@@ -40,17 +40,20 @@ export interface InShell {
   /**
    * The App Store, for whoever has it: whether an app listed here is one of the person's already, by its name
    * (undefined for one the store doesn't have), and what its button does: adds it, or opens the one that is here.
+   * `more`: what the store has for this person and not for everyone (../team-apps.ts), listed after the rest.
    */
-  store?: { has: (name: string) => boolean | undefined; add: (name: string) => void; open: (name: string) => void };
+  store?: { more: App[]; has: (name: string) => boolean | undefined; add: (name: string) => void; open: (name: string) => void };
 }
 
 /** The apps Home has for whoever is there, signed in or not (src/lib/public-apps.ts). */
 const GUEST_APPS = new Set<string>(FOR_EVERYONE.map((a) => a.name));
 
-/** What search finds, by the id of its row in the dialog. */
-const FOUND = new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app }] as const), ...docs.map((doc) => [`doc-${doc.slug}`, { doc }] as const), ...demos.map((demo) => [`demo-${demo.slug}`, { demo }] as const)]);
-
 export function Explore({ shell }: { shell?: InShell }) {
+  const more = shell?.store?.more;
+  /** Every app listed here. */
+  const apps = useMemo(() => [...storeApps, ...(more ?? [])], [more]);
+  /** What search finds, by the id of its row in the dialog. */
+  const found = useMemo(() => new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app }] as const), ...docs.map((doc) => [`doc-${doc.slug}`, { doc }] as const), ...demos.map((demo) => [`demo-${demo.slug}`, { demo }] as const)]), [apps]);
   const go = (path: string) => (shell ? shell.go(path) : leave(path));
   /**
    * Home for a member (the shell's page alone has one), else sign-in, which comes back to Home. The sign-in drops a
@@ -66,7 +69,11 @@ export function Explore({ shell }: { shell?: InShell }) {
     signIn(HOME + location.hash);
   }
   const [lang, setLang] = useState(() => chosen() ?? detected);
+  /** The app whose details the sheet has: the last one pressed, so it stays drawn while the sheet closes. */
   const [detail, setDetail] = useState<App>();
+  const [detailed, setDetailed] = useState(false);
+  const showDetails = (app: App) => (setDetail(app), setDetailed(true));
+  const closeDetails = () => setDetailed(false);
   /** Whether an app is the person's already, which only the shell knows: its button is a tick, and opens it. */
   const added = (app: App) => shell?.store?.has(app.name) === true;
   // The link it was opened by, read as it opens: the shell's page opens again without a page load, at another address.
@@ -133,21 +140,21 @@ export function Explore({ shell }: { shell?: InShell }) {
     ],
     // Beside the list: the result the pointer or the arrow keys are on.
     preview: (item: { id?: string }) => {
-      const found = FOUND.get(item.id!);
-      return found ? <SearchPreview found={found} t={t} /> : null;
+      const at = found.get(item.id!);
+      return at ? <SearchPreview found={at} t={t} /> : null;
     },
     onSelect: (item: { id?: string }) => {
-      const found = FOUND.get(item.id!);
-      if (!found) return;
-      if ("doc" in found) setDoc(found.doc);
-      else if ("app" in found) setDetail(found.app);
+      const at = found.get(item.id!);
+      if (!at) return;
+      if ("doc" in at) setDoc(at.doc);
+      else if ("app" in at) showDetails(at.app);
       else {
         // A demo is a card on Explore's Demos tab: there, from whichever page this is.
         if (shell) shell.go("/explore");
         else if (page !== "explore") history.pushState(null, "", "/explore");
         setPage("explore");
         setTab("demos");
-        setDemo({ slug: found.demo.slug });
+        setDemo({ slug: at.demo.slug });
       }
     },
   };
@@ -182,13 +189,15 @@ export function Explore({ shell }: { shell?: InShell }) {
       )}
       <Main className="ex-main">
         {page === "explore" ? (
-          <Apps t={t} open={open} onDetails={setDetail} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} added={added} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
+          <Apps apps={apps} t={t} open={open} onDetails={showDetails} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} added={added} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
         ) : page === "privacy" || page === "terms" ? (
           // In English in every language: the one text there is.
           <article data-deploy-check="legal" className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />
         ) : null}
         <DocReader doc={doc} onOpen={setDoc} onClose={() => setDoc(undefined)} />
-        <AppDetails app={detail} t={t} added={!!detail && added(detail)} add={() => open(detail)} onClose={() => setDetail(undefined)} />
+        <AppSheet open={detailed} onClose={closeDetails} t={t}>
+          {detail && <AppDetails app={detail} t={t} added={added(detail)} add={() => open(detail)} />}
+        </AppSheet>
       </Main>
       <Footer
         note={

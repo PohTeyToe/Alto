@@ -9,8 +9,9 @@ import "../../explore/ds/bundle.css?scoped";
 import "../../explore/explore.css?scoped";
 import "../../../../apps/examples/gallery/diagram.css?scoped";
 import "../../explore/dark.css?scoped";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
+import apps from "virtual:store-apps";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, type InShell } from "../../explore/Explore";
 import type { Page } from "../../explore/pages";
@@ -27,18 +28,19 @@ const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), t
 /**
  * The App Store behind Explore's list, for its members: an app's + adds it to the person's apps, right there, and says
  * so; one that is here has a tick, which opens it. By name, as Explore's list has no DIDs. Undefined for anyone else,
- * whose + goes to Home or to sign-in as on the landing page.
+ * whose + goes to Home or to sign-in as on the landing page. The page's own list leaves out the apps offered to the team
+ * alone, so those come from the catalog, which has them for the team (../../team-apps.ts).
  */
 function useStore(): InShell["store"] {
   const access = useStoreAccess();
   const { launch } = useOpenApp(failed);
   const [catalog, setCatalog] = useState<CatalogApp[]>();
-  const [apps, setApps] = useState<AppSummary[]>([]);
+  const [mine, setMine] = useState<AppSummary[]>([]);
   useEffect(() => {
     if (!access) return;
     let stale = false;
     void loadCatalog().then((list) => !stale && setCatalog(list), () => {});
-    const read = () => void listApps().then((list) => !stale && setApps(list), () => {});
+    const read = () => void listApps().then((list) => !stale && setMine(list), () => {});
     read();
     const off = onAppsChanged(read);
     return () => {
@@ -46,13 +48,18 @@ function useStore(): InShell["store"] {
       off();
     };
   }, [access]);
+  const more = useMemo(() => {
+    const listed = new Set(apps.map((a) => a.name));
+    return (catalog ?? []).filter((c) => !listed.has(c.name)).map(({ id, name, category = "", description, needs, publisher, icon }) => ({ name, did: id, category, description, needs, publisher, icon }));
+  }, [catalog]);
   if (!access || !catalog) return undefined;
   const listed = (name: string) => catalog.find((c) => c.name === name);
   const copy = (name: string) => {
     const c = listed(name);
-    return c && copyOf(apps, c.id);
+    return c && copyOf(mine, c.id);
   };
   return {
+    more,
     has: (name) => (listed(name) ? !!copy(name) : undefined),
     add: (name) => void storeApp(listed(name)!).then(() => say(`${name} added`), failed),
     open: (name) => void launch(copy(name)!.id),

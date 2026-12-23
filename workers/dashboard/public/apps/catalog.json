@@ -315,6 +315,16 @@
       "publisher": "alto-os.com",
       "feed": "community/feed.json",
       "bundle": "community/community.wbn"
+    },
+    {
+      "id": "did:web:alto-os.com:apps:tictactoe",
+      "name": "Tic-tac-toe",
+      "category": "agents",
+      "description": "Tic-tac-toe against your agent. Tap your pinned agent in the top bar and it plays you.",
+      "icon": "tictactoe/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "tictactoe/feed.json",
+      "bundle": "tictactoe/tictactoe.wbn"
     }
   ]
 }
