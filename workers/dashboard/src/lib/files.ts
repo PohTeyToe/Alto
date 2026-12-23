@@ -19,6 +19,7 @@ import { appManifest, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
 import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
 import { firstPartyDids } from "../../app-moves";
+import { say } from "./say";
 import { SO_FAR_MS } from "./so-far";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts } from "./picker";
@@ -461,6 +462,7 @@ export async function deleteFile(f: HomeFile, erase: Eraser): Promise<void> {
     // Gone from its host already: only this device remembered it.
     if (!(e instanceof CloudError && e.code === "no-actor")) throw e;
   }
+  trashWords?.postMessage(null);
   await deleteLiveWorkerLiveFiles(f.liveWorker, erase);
 }
 
@@ -477,6 +479,19 @@ export async function leaveFile(f: HomeFile, erase: Eraser): Promise<void> {
   await callByDid(f.app.bundleId, f.liveWorker!, "_members", { user: account.user.id }, "DELETE");
   dropCloudTreeCache();
   await deleteLiveWorkerLiveFiles(f.liveWorker!, erase);
+}
+
+/** Tells this browser's other tabs that Trash changed. */
+const trashWords = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("alto-trash");
+
+/** `changed` runs when another tab moved a file to Trash or out of it, with what this one read before dropped. Returns its end. */
+export function onTrashChanged(changed: () => void): () => void {
+  const heard = () => {
+    dropCloudTreeCache();
+    changed();
+  };
+  trashWords?.addEventListener("message", heard);
+  return () => trashWords?.removeEventListener("message", heard);
 }
 
 /** A file in the cloud's Trash. */
@@ -520,12 +535,41 @@ export async function restoreFile(t: TrashFile): Promise<void> {
   const app = await trashApp(t);
   await liveWorkerCall(backendApp(app), t.key, "_restore");
   inTrash.delete(t.key);
+  trashWords?.postMessage(null);
   await createLiveFile(app, { kind: "cloud", actor: t.key, from: "home", ...(t.title !== app.name ? { title: t.title } : {}) });
 }
 
-/** Delete now: gone for good, before its 30 days. By its app's DID: no app code runs, so its app needn't be here. */
+/**
+ * Delete now: gone for good, before its 30 days. By its app's DID: no app code runs, so its app needn't be here. The
+ * cloud refuses a file that isn't in Trash any more ("not-in-trash").
+ */
 export async function purgeFile(t: TrashFile): Promise<void> {
-  await callByDid(t.app.bundleId, t.key, "_purge");
+  try {
+    await callByDid(t.app.bundleId, t.key, "_purge");
+  } catch (e) {
+    // Refused: Trash isn't as it was read.
+    dropCloudTreeCache();
+    throw e;
+  }
+  trashWords?.postMessage(null);
+}
+
+/**
+ * Empty Trash: deletes each of these for good, the ones the person was shown. One put back elsewhere since stays, one
+ * deleted already is nothing to do, and the rest go on. Says so when some stayed.
+ */
+export async function purgeFiles(list: TrashFile[]): Promise<void> {
+  const kept: TrashFile[] = [];
+  for (const t of list) {
+    try {
+      await purgeFile(t);
+    } catch (e) {
+      const code = e instanceof CloudError ? e.code : undefined;
+      if (code === "not-in-trash") kept.push(t);
+      else if (code !== "no-actor") throw e;
+    }
+  }
+  if (kept.length) say(kept.length === 1 ? `${kept[0]!.title} was put back elsewhere, so it wasn't deleted.` : `${kept.length} files were put back elsewhere, so they weren't deleted.`);
 }
 
 /** This device's live file for a LiveWorker file: the one it has, or a new one. Returns the live file's id to open. */

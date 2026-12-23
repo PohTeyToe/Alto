@@ -19,7 +19,7 @@ import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
-import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openApp, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
+import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openApp, openHomeFile, purgeFile, purgeFiles, restoreFile, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
 import { removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
@@ -336,7 +336,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       if (shown && shown.some((s) => !all.some((t) => t.key === s?.key && t.deleted === s?.deleted))) {
         throw new CloudError("changed", "Trash changed since it was listed. Nothing was deleted.");
       }
-      for (const t of all) if (!shown || shown.some((s) => s.key === t.key)) await purgeFile(t);
+      await purgeFiles(shown ? all.filter((t) => shown.some((s) => s.key === t.key)) : all);
       return {};
     }
     const t = trash.find((x) => x.key === msg.key);

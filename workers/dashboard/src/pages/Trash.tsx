@@ -9,11 +9,14 @@ import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { errorLine } from "../components/looks";
-import { loadTrash, purgeFile, restoreFile, type TrashFile } from "../lib/files";
+import { CloudError, dropCloudTreeCache } from "../lib/cloud";
+import { loadTrash, onTrashChanged, purgeFile, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
 import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
 import { say } from "../lib/say";
 
 const DAY = 24 * 60 * 60 * 1000;
+/** How often a Trash that shows is read again: a file may be put back on another device. */
+const READ_MS = 30_000;
 const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -22,11 +25,38 @@ export function Trash() {
   const [again, setAgain] = useState(0);
   /** What Delete now, or Empty Trash, asks about first. */
   const [asking, setAsking] = useState<TrashFile | "all" | null>(null);
+  /** While files go, the list stays as it was asked about; it is read again once they went. */
+  const deleting = useRef(false);
   useEffect(() => {
     let stale = false;
-    void loadTrash().then((list) => !stale && setFiles(list.sort((a, b) => b.deleted - a.deleted)), (e: unknown) => !stale && setFiles(e instanceof Error ? e : new Error(String(e))));
+    let turn = 0;
+    // `quiet`: nobody asked for this read, so when it fails what is listed stays.
+    const read = (quiet: boolean) => {
+      const mine = ++turn;
+      void loadTrash().then(
+        (list) => {
+          if (stale || mine !== turn) return;
+          setFiles(list.sort((a, b) => b.deleted - a.deleted));
+          // Put back, or deleted, elsewhere while this asked: there is nothing to ask any more.
+          setAsking((a) => (a === "all" ? (list.length ? a : null) : a && (list.find((t) => t.key === a.key) ?? null)));
+        },
+        (e: unknown) => !stale && mine === turn && setFiles((had) => (quiet && Array.isArray(had) ? had : e instanceof Error ? e : new Error(String(e)))),
+      );
+    };
+    const afresh = () => {
+      if (document.visibilityState !== "visible" || deleting.current) return;
+      dropCloudTreeCache();
+      read(true);
+    };
+    read(false);
+    const off = onTrashChanged(() => !deleting.current && read(true));
+    const timer = setInterval(afresh, READ_MS);
+    window.addEventListener("focus", afresh);
     return () => {
       stale = true;
+      off();
+      clearInterval(timer);
+      window.removeEventListener("focus", afresh);
     };
   }, [again]);
   const changed = () => setAgain((n) => n + 1);
@@ -95,12 +125,21 @@ export function Trash() {
           busy="Deleting"
           onClose={() => setAsking(null)}
           onConfirm={async () => {
+            deleting.current = true;
             try {
               // Only what the person was shown.
-              for (const t of asking === "all" ? list : [asking]) await purgeFile(t);
+              if (asking === "all") await purgeFiles(list);
+              else
+                await purgeFile(asking).catch((e: unknown) => {
+                  const code = e instanceof CloudError ? e.code : undefined;
+                  if (code === "not-in-trash") say(`${asking.title} was put back elsewhere, so it wasn't deleted.`, true);
+                  // Deleted for good already, elsewhere.
+                  else if (code !== "no-actor") throw e;
+                });
             } catch (e) {
               say(message(e), true);
             }
+            deleting.current = false;
             setAsking(null);
             changed();
           }}

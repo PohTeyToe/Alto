@@ -864,10 +864,7 @@ export class AppRunner extends DurableObject<Env> {
     if (call === "_restore") {
       const { deleted: _, ...rest } = meta;
       this.#kv.put("meta", rest);
-      await store.restore(meta.className, meta.name);
-      const named: DriveFile | null = await this.#drive(meta).restore(meta.app, this.#id(meta));
-      // Its schedules waited in Trash (alarm()): the ones due by now run next.
-      await this.#schedules.arm();
+      const named = await this.#finishRestore(rest);
       return json({ restored: true, ...(named ? { title: named.name } : {}) });
     }
     // Only what is in Trash at this moment, whatever list the caller saw. Nothing is awaited between this and #purge's
@@ -877,6 +874,20 @@ export class AppRunner extends DurableObject<Env> {
     await store.forget(meta.className, meta.name);
     await this.#drive(meta).forget(meta.app, this.#id(meta));
     return json({ purged: true });
+  }
+
+  /**
+   * What follows once the runner has the file out of Trash. The index goes last: when a step before it fails, the file
+   * stays listed in Trash, where Put back does all of it again, as the 30-day cleanup does (platformPurge). Each step
+   * is left out when the file went back to Trash meanwhile.
+   */
+  async #finishRestore(meta: Meta): Promise<DriveFile | null> {
+    const inTrash = () => this.#meta()?.deleted !== undefined;
+    // Its schedules waited in Trash (alarm()): the ones due by now run next.
+    await this.#schedules.arm();
+    const named: DriveFile | null = inTrash() ? null : ((await this.#drive(meta).restore(meta.app, this.#id(meta))) ?? null);
+    if (!inTrash()) await this.#store(meta.app).restore(meta.className, meta.name);
+    return named;
   }
 
   /** Its owner's file tree (drive.ts), which names and places it. */
@@ -929,7 +940,8 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Trash's 30 days are over, as AppStore's index has it: deletes this LiveWorker for good if they are here too, at
-   * `now`. Otherwise it stays, and the answer is since when it is in Trash (null: it isn't), for the index to put right.
+   * `now`. Otherwise it stays, and the answer is since when it is in Trash (null: it isn't, and a restore that stopped
+   * halfway is finished), for the index to put right.
    */
   async platformPurge(now?: number): Promise<{ kept: number | null } | undefined> {
     const meta = this.#meta();
@@ -937,7 +949,8 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta.purging && (meta.deleted === undefined || !trashExpired(meta.deleted, now ?? Date.now()))) {
       // An AppStore from before `now` was sent would take any answer for a deletion, and forget the file.
       if (now === undefined) throw new Error("This file's days in Trash aren't over.");
-      return { kept: meta.deleted ?? null };
+      if (meta.deleted === undefined) await this.#finishRestore(meta);
+      return { kept: this.#meta()?.deleted ?? null };
     }
     await this.#purge(meta);
     return undefined;
