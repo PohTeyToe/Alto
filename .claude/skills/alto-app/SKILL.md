@@ -64,6 +64,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
 - ⌘S is Alto's: it asks a draft's name and folder, and says Saved. An app with text of its own still to write holds the
   key (`preventDefault`), writes, and sends the same key on once that worked (Markdown does). A change to what the shell
   does with a key greps `apps/` for it.
+- Read what you need from an element of a list in the state before you change that list: after a removal, the same
+  variable is silently its neighbour.
 - Check every input in the command, with limits, and refuse in words a person can act on:
   `throw new StatewireReject("A list holds at most 500 items.", { code: "full" })`. Check `canWrite(this)` in every command
   that changes something.
@@ -102,6 +104,9 @@ on a page drawn with the kit. Read the four files below before you change them, 
 - Anything that is gone for good or for everyone: `Confirm` first.
 - Somebody else's change arriving while this person is typing: `useDraft`.
 - A change shows at once, before the server answers: `useStatewire`'s `optimistic` (`apps/docs/src/main.tsx`).
+
+**Code an app doesn't trust.** A sandboxed frame has an origin of its own but not a thread: a script in it that never ends
+freezes the page around it. Run it only after a press, never in a list or a preview (Artifacts' still pictures).
 
 **Where an app runs.** It is a sandboxed frame: no full screen, print, `alert`, `confirm`, `prompt` or reading the
 clipboard, and a request is at most 1 MB. `env.alto.blobs` takes that much in one `put`, so an app whose files are at
