@@ -6,6 +6,13 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.5 (unreleased)
+
+- In a LiveWorker, `env.alto.caller().client` (`{ name, unverified }`) names the program behind an agent's call, by the
+  name it gave itself ("Claude"), and `@alto-os/sdk/statewire`'s `AltoClaims.client` carries it to an attach.
+  `unverified`: nobody checked that name, so say so where it is shown, and show it to the file's owner and the agent's
+  own person alone. Absent for the page, for Alto's own command line, and on a host from before this.
+
 ## 0.0.4
 
 - `alto.onRestart(fn)`: Alto asks the app before it restarts its page by itself, for a new build or a move to a new
