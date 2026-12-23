@@ -917,7 +917,7 @@ function App() {
       asks({
         kind: "confirm",
         title: "Empty Trash?",
-        text: `${shown.length} ${shown.length === 1 ? "file is" : "files are"} deleted for good, for everyone who had access. This can't be undone.`,
+        text: `${items(shown.length)} ${shown.length === 1 ? "is" : "are"} deleted for good, for everyone who had access. This can't be undone.`,
         action: "Empty Trash",
         done: () => run(() => alto.files.emptyTrash(shown), "Couldn't empty Trash."),
       });
