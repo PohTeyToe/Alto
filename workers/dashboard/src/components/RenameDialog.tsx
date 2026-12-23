@@ -7,12 +7,13 @@ import { sheetLook } from "./looks";
 
 /**
  * A file's emoji and the rest of its name. The emoji is the start of the name ("🎨 Sketches"), so every place that
- * shows the name shows it, on every host, and nothing new is kept about a file.
+ * shows the name shows it, on every host, and nothing new is kept about a file. Only one of Rename's own (EMOJI), which
+ * a press there takes off again: any other stays in the name, to be edited there.
  */
-const EMOJI_FIRST = /^(\p{Extended_Pictographic}(?:\ufe0f|\u200d\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s+(\S.*)$/u;
 const emojiOf = (name: string) => {
-  const m = EMOJI_FIRST.exec(name);
-  return m ? { emoji: m[1]!, name: m[2]! } : { emoji: "", name };
+  const emoji = EMOJI.find((e) => name.startsWith(`${e} `)) ?? "";
+  const rest = name.slice(emoji.length).trim();
+  return emoji && rest ? { emoji, name: rest } : { emoji: "", name };
 };
 
 /**
