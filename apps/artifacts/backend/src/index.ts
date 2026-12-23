@@ -1,8 +1,9 @@
-// Artifacts' LiveWorker (alto.actors.Artifacts): a person's library, every artifact an agent made for them. Its data
-// lives in the LiveWorker's own SQLite, and one Statewire host per file (host.ts) serves both doors:
+// Artifacts' LiveWorker (alto.actors.Artifacts): a file is one artifact, something made for a person. Its data lives in
+// the LiveWorker's own SQLite, and one Statewire host per file (host.ts) serves both doors:
 //
-//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the library's list over Statewire, and its commands;
-//     and `page`, one artifact's HTML, by the page's liveWorker.call
+//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the artifact over Statewire, and its commands; and,
+//     by the page's liveWorker.call, `page` (its HTML), `about` (what the app's start page lists it by) and `fill`
+//     (what the start page puts in a file it just made). Alto asks `title` for the file's name.
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp(). The Alto CLI reaches the same tools: `alto attach <link>`,
 //     then `alto artifacts <tool>`.
@@ -11,7 +12,9 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
-import { artifactsHost, Store, type Page } from "./host";
+import { artifactsHost, htmlOf, kindOf, Store, titleOf, type Artifact, type Page } from "./host";
+
+type AltoHost = { caller(): { roles: string[] } | undefined };
 
 export class Artifacts extends DurableObject {
   #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
@@ -25,9 +28,35 @@ export class Artifacts extends DurableObject {
     return this.#host(request);
   }
 
-  /** One artifact's HTML and its version, for anyone on the file: the state lists the artifacts without it. null: no such artifact. */
-  page(id: string): Page | null {
-    return this.#store.page(String(id)) ?? null;
+  /** The artifact's HTML and its version, for anyone on the file: the state lists it without. null: the file holds none. */
+  page(): Page | null {
+    return this.#store.page() ?? null;
+  }
+
+  /** What the start page lists the file by, for anyone on it. null: the file holds none. */
+  about(): Artifact | null {
+    return this.#store.artifact() ?? null;
+  }
+
+  /**
+   * What a file the start page just made holds: its owner's or an editor's to give, once, before any page is on it
+   * (an open file is made through its host, which every page on it hears). One that holds an artifact keeps it.
+   */
+  fill(title: unknown, kind: unknown, html: unknown): Artifact {
+    const roles = (this.env as { alto?: AltoHost }).alto?.caller()?.roles ?? [];
+    if (!roles.includes("owner") && !roles.includes("editor")) throw new Error("Only the file's owner and editors change the artifact.");
+    const held = this.#store.artifact();
+    if (held) return held;
+    if (this.#host) throw new Error("This artifact is open: make it there.");
+    const artifact: Artifact = { title: titleOf(title), kind: kindOf(kind), at: Date.now(), version: crypto.randomUUID() };
+    htmlOf(html);
+    this.#store.make(artifact, html);
+    return artifact;
+  }
+
+  /** The file's name where Alto lists files, until the person gives it another. */
+  title(): string | undefined {
+    return this.#store.artifact()?.title;
   }
 
   /** The file's MCP server: the platform's /mcp, with who calls. */
