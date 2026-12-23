@@ -15,15 +15,8 @@ import { leave, signIn } from "../src/lib/sign-in";
 import { STARTERS } from "../src/lib/public-apps";
 import { SOURCE, SOURCE_OPEN } from "../src/name";
 
-/**
- * Set where Alto refused the page that was asked for (worker.ts landingPage sets <html data-refused>): "" signed out,
- * else who is signed in and has no access. This page says so there, in its own look, in place of the shell.
- */
-const refused = document.documentElement.dataset.refused;
-const REFUSED_AT = refused === undefined ? undefined : location.pathname;
-/** What is shown: one of the page's own pages, or that Alto is private. */
-type Shown = Page | "private";
-const shownAt = (): Shown => pageAt(location.pathname) ?? (location.pathname === REFUSED_AT ? "private" : "explore");
+/** Which of the page's own pages is shown, by the address. */
+const shownAt = (): Page => pageAt(location.pathname) ?? "explore";
 
 /** A link into the docs: #docs opens the Docs tab, #docs/<slug> that page too (the shell's Help and Build with agents, src/name.ts). */
 const docsLink = () => /^#docs(?:\/([\w-]+))?$/.exec(location.hash);
@@ -83,7 +76,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   // The shell's page has no bar: its search opens from a button beside the tabs.
   const [finding, setFinding] = useState(false);
   // Which of the page's own pages this is (pages.ts): Explore, the privacy policy or the terms.
-  const [ownPage, setPage] = useState<Shown>(shownAt);
+  const [ownPage, setPage] = useState<Page>(shownAt);
   const page = shell ? shell.page : ownPage;
   useEffect(() => {
     const back = () => setPage(shownAt());
@@ -121,7 +114,7 @@ export function Explore({ shell }: { shell?: InShell }) {
     if (!shell) document.documentElement.lang = lang;
   }, [lang, shell]);
   useEffect(() => {
-    document.title = page !== "private" && isLegal(page) ? `${legal[page].title} · Alto` : "Alto";
+    document.title = isLegal(page) ? `${legal[page].title} · Alto` : "Alto";
     // The shell's other pages don't name the tab.
     return () => void (document.title = "Alto");
   }, [page]);
@@ -189,28 +182,6 @@ export function Explore({ shell }: { shell?: InShell }) {
         ) : page === "privacy" || page === "terms" ? (
           // In English in every language: the one text there is.
           <article className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />
-        ) : page === "private" ? (
-          // Alto is private for now: who may come in, and the ways on. Sign in comes back to the page that was asked for.
-          <section className="ex-empty" aria-labelledby="ex-empty-name">
-            <h1 id="ex-empty-name">Alto</h1>
-            <p>{refused ? t.noAccess.replace("{who}", refused) : t.privateText}</p>
-            <div>
-              <Button variant="outline" onClick={link("/explore", t.explore).onClick}>
-                {t.explore}
-              </Button>
-              {refused ? (
-                <form method="post" action="/api/auth/logout">
-                  <Button variant="outline" type="submit">
-                    {t.signOut}
-                  </Button>
-                </form>
-              ) : (
-                <Button variant="outline" onClick={() => signIn()}>
-                  {t.logIn}
-                </Button>
-              )}
-            </div>
-          </section>
         ) : null}
         <DocReader doc={doc} onOpen={setDoc} onClose={() => setDoc(undefined)} />
         <AppDetails app={detail} t={t} add={() => open(detail)} onClose={() => setDetail(undefined)} />
