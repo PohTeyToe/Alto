@@ -1,0 +1,39 @@
+// This browser's key for starting agents, and what it signs. An Agentbase host starts an agent only when a device its
+// person trusted there signed the start (harness-sdk packages/agentbase/agentbase/src/devices.ts), so Alto's cloud,
+// which passes the start on, can't make or change one. The key is the shell's own (kept.ts shellKey), one per person
+// and browser, and can't be read out; no app gets it or has anything signed with it but through Alto's start sheet. The
+// host knows it by its code, which the person types there.
+//
+// Signed (@statewire/signature, event `session.start`): the session's id, made here, the provider, the folder and the
+// first message, for that one host. What opens in the session, its name and later messages aren't.
+// So the cloud can't start an agent on a host that asks for this, and can still steer one that runs: what the person
+// writes to it, and what its files say, reach it through the cloud unsigned. A start with no first message is signed as
+// such, and that agent hears everything it is told that way.
+import { formatCode, pairingCode, sign } from "@statewire/signature";
+import { randomId } from "../../../cloud/b64";
+import { loadAccount } from "./cloud";
+import { shellKey } from "./kept";
+import { toBase64Url } from "./swbn/keys";
+
+async function key(): Promise<CryptoKeyPair> {
+  const account = await loadAccount();
+  if (account.status !== "signed-in") throw new Error("Sign in to Alto to start an agent.");
+  return shellKey(account.user.id).catch(() => {
+    throw new Error("This browser can't keep the key that signs a start. Allow Alto to store data here, or start the agent from another browser.");
+  });
+}
+
+/** This browser's code, as a host lists it (`kid`) and as people read it (`shown`). */
+export async function deviceCode(): Promise<{ kid: string; shown: string }> {
+  const raw = await crypto.subtle.exportKey("raw", (await key()).publicKey);
+  const kid = await pairingCode(toBase64Url(new Uint8Array(raw)));
+  return { kid, shown: formatCode(kid) };
+}
+
+/** A start for `host`, signed: the new session's id and the signature POST /agents takes with it. */
+export async function signStart(host: string, start: { provider: string; folder?: string; prompt?: string }): Promise<{ id: string; signature: unknown }> {
+  const id = `as_${randomId(16)}`;
+  // `aud` is a name the host writes the same (devices.ts), whichever address Alto is open at: nothing is fetched there.
+  const signature = await sign(await key(), { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: "session.start", to: { host }, data: { id, ...start } });
+  return { id, signature };
+}

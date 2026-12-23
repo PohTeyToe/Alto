@@ -32,11 +32,14 @@
 //
 // A host's session ends in Alto when the host says its agent ended.
 //
-// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms? },
+// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms?, devices? },
 // session.state { id, state, conversation?, error? }, and the ping `{"t":"ping"}`, which the runtime answers
-// `{"t":"pong"}` without waking the object. To the host: session.start { id, provider, folder?, prompt? } and
-// session.stop { id }. A start or stop waits in `pending` until the host says the session's state, and goes again
-// on its next hello: a socket can die without either side noticing for a while.
+// `{"t":"pong"}` without waking the object. To the host: session.start { id, provider, folder?, prompt?,
+// signature? } and session.stop { id }. The signature is the person's device's, over the rest of the start (the
+// dashboard's device-key.ts): it goes on as it came, and the host alone checks it, against the devices trusted there
+// (hello's `devices`, their codes; none from a host that takes unsigned starts). A start or stop waits in `pending`
+// until the host says the session's state, and goes again on its next hello: a socket can die without either side
+// noticing for a while.
 //
 // The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, agent-sessions-routes.ts): a socket tagged
 // "watch" that only hears `{"t":"changed"}` each time a session's state here changes (an ended one once Alto ended it),
@@ -76,6 +79,8 @@ const READ_MAX_BYTES = 2 * 1024 * 1024;
 const PROVIDERS = ["claude"] as const;
 /** A prompt, at most (characters). */
 const PROMPT_MAX = 32_000;
+/** A start's signature, at most (characters of JSON): one is about 600. */
+const SIGNATURE_MAX = 4096;
 /** A host token lasts this long from the rotation that made it (or the host's sign-in). */
 const TOKEN_LIFE_MS = 30 * 24 * 60 * 60_000;
 
@@ -97,6 +102,8 @@ export interface Hello {
   folders?: string[];
   /** Each start waits there until the person says yes in Alto's app on it (harness-sdk's apps/alto-desktop, daemon/gate.ts). */
   confirms?: true;
+  /** The codes of the devices it starts agents for; none: it takes unsigned starts. */
+  devices?: string[];
 }
 /** `waits`: its start waits there for the person's yes: the host asks for one, and hasn't said a state yet. */
 export type HostSessionView = HostSession & { waits?: true };
@@ -112,7 +119,7 @@ export interface HostView {
 }
 /** `previousHash`: the token the last rotation replaced, good until the next. `tokenAt`: that rotation (else `at`). */
 type HostRecord = { id: string; owner: string; name: string; platform: string; tokenHash: string; previousHash?: string; tokenAt?: number; at: number };
-type Pending = { t: "session.start"; id: string; provider: string; folder?: string; prompt?: string } | { t: "session.stop"; id: string };
+type Pending = { t: "session.start"; id: string; provider: string; folder?: string; prompt?: string; signature?: unknown } | { t: "session.stop"; id: string };
 
 /** A host token: `<host id>.<secret>`; the host keeps the secret's hash. */
 const parseToken = (request: Request) => {
@@ -211,7 +218,7 @@ export class AgentbaseHost extends DurableObject<Env> {
   }
 
   /** Starts a session's agent on this host: only its owner's, only while it is online. */
-  start(owner: string, s: { id: string; provider: string; folder?: string; prompt?: string }): { ok: true } | { error: string; message: string; status: number } {
+  start(owner: string, s: { id: string; provider: string; folder?: string; prompt?: string; signature?: unknown }): { ok: true } | { error: string; message: string; status: number } {
     const h = this.#host();
     if (!h || h.owner !== owner) return { error: "no-host", message: "No such host.", status: 404 };
     if (!this.#online()) return { error: "host-offline", message: `${h.name} is offline: open Agentbase on it.`, status: 409 };
@@ -313,7 +320,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (m.t === "hello") {
       const providers = Array.isArray(m.providers) ? m.providers.slice(0, 8).map((p: Record<string, unknown>) => ({ kind: str(p?.kind, 32) ?? "?", installed: p?.installed === true, ...(str(p?.version, 32) ? { version: str(p.version, 32) } : {}) })) : [];
       const folders = Array.isArray(m.folders) ? m.folders.slice(0, 16).flatMap((f) => (typeof f === "string" ? [f.slice(0, 512)] : [])) : [];
-      this.#kv.put("hello", { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}) } satisfies Hello);
+      const devices = Array.isArray(m.devices) ? m.devices.slice(0, 256).flatMap((d) => (typeof d === "string" ? [d.slice(0, 32)] : [])) : undefined;
+      this.#kv.put("hello", { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}) } satisfies Hello);
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
       this.#changed();
       // What the host may have missed: each in order, on this socket.
@@ -740,13 +748,16 @@ async function notMember(membership: (user: string) => Promise<Membership>, owne
 const forgetHostOf = (exports: any, user: string, id: string) => exports.Workspace.getByName(user).forgetAgentbaseHost(id).catch(() => {});
 
 /** What POST /agents takes to start a session on a host, checked; a string says what is wrong. */
-export function hostStartOf(body: Record<string, unknown>): { host: string; provider: string; folder?: string; prompt?: string } | string {
+export function hostStartOf(body: Record<string, unknown>): { host: string; provider: string; folder?: string; prompt?: string; id?: string; signature?: unknown } | string {
   if (typeof body.host !== "string" || !HOST_ID.test(body.host)) return "Name the host by its id.";
   const provider = body.provider ?? "claude";
   if (typeof provider !== "string" || !(PROVIDERS as readonly string[]).includes(provider)) return "A host runs Claude Code (provider claude).";
   if (body.folder !== undefined && (typeof body.folder !== "string" || body.folder.length > 1024)) return "folder is a path on the host.";
   if (body.prompt !== undefined && (typeof body.prompt !== "string" || body.prompt.length > PROMPT_MAX)) return `prompt is text, at most ${PROMPT_MAX} characters.`;
+  if (body.id !== undefined && (typeof body.id !== "string" || !SESSION_ID.test(body.id))) return "id is a new session's id.";
+  if (body.signature !== undefined && (body.id === undefined || JSON.stringify(body.signature).length > SIGNATURE_MAX)) return "A signed start sends its session's id and one signature.";
+  const signed = { ...(body.id !== undefined ? { id: body.id as string } : {}), ...(body.signature !== undefined ? { signature: body.signature } : {}) };
   const folder = typeof body.folder === "string" && body.folder.trim() ? body.folder.trim() : undefined;
   const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : undefined;
-  return { host: body.host, provider, ...(folder ? { folder } : {}), ...(prompt ? { prompt } : {}) };
+  return { host: body.host, provider, ...(folder ? { folder } : {}), ...(prompt ? { prompt } : {}), ...signed };
 }

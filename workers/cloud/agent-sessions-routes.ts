@@ -26,10 +26,12 @@
 //   DELETE /agents/hosts/<id>               removes one (its daemon stops dialing)
 //   GET    /agents/hosts/<id>/watch         a WebSocket that hears {"t":"changed"} each time one of its sessions' state
 //                                           changes (agentbase.ts): the shell's alto.agents.watch reads the sessions then
-//   POST   /agents { host, provider?, folder?, prompt?, name?, open? }   a new session whose agent the host starts
-//                                           (online only). open { app, lw, role? }: an app's start (alto.agents.start,
-//                                           through the shell): that file opens in it first (role at most the person's),
-//                                           its channel is that file's, and the session is the file's (startedBy)
+//   POST   /agents { host, provider?, folder?, prompt?, name?, open?, id?, signature? }   a new session whose agent the
+//                                           host starts (online only). id: the session's, made by who asks, so that
+//                                           what they sign (signature, device-key.ts) or allow on the computer names it.
+//                                           open { app, lw, role? }: an app's start (alto.agents.start, through the
+//                                           shell): that file opens in it first (role at most the person's), its
+//                                           channel is that file's, and the session is the file's (startedBy)
 //   GET    /agents/<id>/trace?after=<seq>   { rows, more }: its agent's log, the chunks after `after`, to fold here
 //   POST   /agents/<id>/end                 also stops its agent on its host
 //   POST   /agents/<id>/messages { text }   the person's words to its agent: session.message, which its channel carries
@@ -98,16 +100,18 @@ export async function agentsRoute(request: Request, path: string, user: string, 
         if (!v) return fail("no-host", "No such host.", 404);
         if (!v.online) return fail("host-offline", `${v.name} is offline: open Agentbase on it.`, 409);
       }
-      const id = `as_${randomId(16)}`;
+      const id = placed?.id ?? `as_${randomId(16)}`;
       // Full: ended ones still noted give their places back, else the person ends one. (Undefined from a Workspace on the build before the refusal: noted.)
       if ((await ws.noteSession(id)) === false) {
         const { sessions, unread } = await liveSessions(exports, user);
         const live = sessions.length + unread.length;
         if ((await ws.noteSession(id)) === false) return fail("too-many", `You have ${live} agent sessions open, as many as Alto keeps. End one you no longer need on the Agents page, then start a new one.`, 409);
       }
+      const created: boolean = await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}), ...(open ? { startedBy: { app: open.app, lw: open.lw } } : {}) });
+      // The page's id is a session already (the same start sent twice): that one stays as it is.
+      if (!created) return fail("exists", "This start was sent already.", 409);
       /** It never started: nothing of it is anyone's to keep. What couldn't be deleted now is logged, and stays among theirs or is tried again. */
       const unstarted = () => deleteSession(exports, user, id).catch((e: unknown) => log("session-delete-failed", { error: errorKind(e) }));
-      await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}), ...(open ? { startedBy: { app: open.app, lw: open.lw } } : {}) });
       // The file it starts from is open, and its agent hears that file, before the agent starts.
       if (open) {
         const opened: { file: { alias: string } } | { error: string; message: string; status: number } = await session(id).openFile(user, open, await handle());
@@ -119,7 +123,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       }
       if (placed) {
         await exports.AgentTrace.getByName(id).place({ owner: user, host: placed.host, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}) });
-        const started: { ok: true } | { error: string; message: string; status: number } = await onHost.start(user, { id, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}), ...(placed.prompt ? { prompt: placed.prompt } : {}) });
+        const started: { ok: true } | { error: string; message: string; status: number } = await onHost.start(user, { id, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}), ...(placed.prompt ? { prompt: placed.prompt } : {}), ...(placed.signature !== undefined ? { signature: placed.signature } : {}) });
         if ("error" in started) {
           await unstarted();
           return fail(started.error, started.message, started.status);

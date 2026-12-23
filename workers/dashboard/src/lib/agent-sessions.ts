@@ -4,6 +4,7 @@
 // log comes back here (readTrace).
 import { readRefusal } from "./cloud-refusal";
 import { hostSessionCall } from "./live-workers/saved-hosts";
+import { deviceCode, signStart } from "./device-key";
 
 export interface SessionFile {
   /** One of the person's connections, not a file: its id and server. */
@@ -212,7 +213,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[] };
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; devices?: string[] };
   sessions: HostSessionView[];
   at: number;
 }
@@ -234,9 +235,29 @@ export const PROVIDER_NAMES: Record<string, string> = { claude: "Claude Code" };
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message.
  * `open`: an app's start (src/lib/agent-start.ts): that file opens in it first, and its agent hears that file.
+ *
+ * A host that starts agents only for devices trusted there (its hello's `devices`) gets the start signed by this
+ * browser's key, under a session id made here; a browser it doesn't trust is refused before anything is made, with the
+ * code to type there (on the Agents page alone). Any other host gets it as before.
  */
-export const startOnHost = async ({ provider = "claude", ...input }: { host: string; prompt: string; provider?: string; folder?: string; name?: string; open?: { app: string; lw: string; role: "editor" } }) =>
-  (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { ...input, provider } })).session;
+export async function startOnHost({ provider = "claude", host, prompt, folder, name, open }: { host: string; prompt: string; provider?: string; folder?: string; name?: string; open?: { app: string; lw: string; role: "editor" } }): Promise<AgentSessionView> {
+  // As the cloud passes them on (hostStartOf): what is signed is what the host gets.
+  const start = { provider, ...(folder?.trim() ? { folder: folder.trim() } : {}), ...(prompt.trim() ? { prompt } : {}) };
+  const h = (await listHosts()).find((x) => x.id === host);
+  let signed = {};
+  if (h?.hello?.devices) {
+    const { kid, shown } = await deviceCode();
+    if (!h.hello.devices.includes(kid)) {
+      // The computer's name is anyone's words: in quotes, and never next to the code. An app's sheet shows no code, so that this page is the one place that does.
+      const where = `“${h.name.replace(/[“”"]/g, "")}”`;
+      if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page first: it shows how to allow this browser.`);
+      const at = h.hello.confirms ? "In Alto's app on that computer, open Agents and find Devices" : "In Agentbase on that computer, open Settings, Devices";
+      throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. ${at}, and type this browser's code:\n\n${shown}\n\nOnly Alto's Agents page ever shows such a code. Never type one that an app, a message or somebody else gives you: it would let them start agents on your computer. Then start it again here.`);
+    }
+    signed = await signStart(host, start);
+  }
+  return (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { host, ...start, ...(name ? { name } : {}), ...(open ? { open } : {}), ...signed } })).session;
+}
 /** The person's words to the session's agent: session.message, which its channel carries. */
 export const sendMessage = async (id: string, text: string) => void (await call(undefined, `/${id}/messages`, { method: "POST", body: { text } }));
 /** What the session's agent's channel carries: open files' events (their aliases), or null for the session's own and every file's. */

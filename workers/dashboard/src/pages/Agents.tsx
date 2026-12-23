@@ -435,7 +435,7 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
           Start Claude Code
         </Button>
       </div>
-      {error && <p className={agentsError} role="alert">{error}</p>}
+      {error && <p className={`${agentsError} whitespace-pre-line`} role="alert">{error}</p>}
     </form>
   );
 }
