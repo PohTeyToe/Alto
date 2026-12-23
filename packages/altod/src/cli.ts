@@ -11,7 +11,7 @@ import { SandboxError } from "@assistant-ui/pinboard/sandbox";
 import { altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
-import { createAltod, DEFAULT_LIMITS } from "./server.ts";
+import { closeAfterFailure, createAltod, DEFAULT_LIMITS } from "./server.ts";
 import { openStore, storePath } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
@@ -200,7 +200,7 @@ async function main(argv: string[]): Promise<number> {
     try {
       await checkBoxes(limits);
     } catch (e) {
-      await host.close();
+      await closeAfterFailure(() => host.close());
       // The check box's other options are fixed, so a refusal of its options is a refusal of the limits.
       if (e instanceof SandboxError && e.code === "invalid-options")
         throw new Usage(
@@ -216,11 +216,7 @@ async function main(argv: string[]): Promise<number> {
       { fetch: host.fetch },
       { port, host: values.listen ?? "127.0.0.1" },
     ).catch(async (e: unknown) => {
-      try {
-        await host.close();
-      } catch {
-        // Keep the original bind error if closing also fails.
-      }
+      await closeAfterFailure(() => host.close());
       throw e;
     });
     console.error(`[altod] listening on ${values.listen ?? "127.0.0.1"}:${server.port}, data in ${dataDir}`);
