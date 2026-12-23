@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
+import { HostIcon } from "../components/Glyph";
 import { Icon } from "../components/Icon";
 import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
 import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../components/FileWidgets";
@@ -386,7 +387,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
         <span className="start-card-meta flex items-center justify-center gap-1 min-w-0 py-0 px-1 text-caption text-muted-foreground [&_svg]:flex-none">
           {!o.file.draft && (
             <span className="flex-none grid" role="img" aria-label={o.entry.host} title={o.entry.host}>
-              <Icon name={o.file.host === CLOUD ? "cloud" : o.file.host === DEVICE ? "computer" : "server-stack-01"} size={14} />
+              <HostIcon host={o.file.host} size={14} />
             </span>
           )}
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
