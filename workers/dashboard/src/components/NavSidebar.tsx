@@ -147,7 +147,7 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
           onClose={() => setSheet(false)}
         >
           <div
-            className={`${navLook} [&_.sidebar-foot:not(:has(.sidebar-account))]:border-t-0!`}
+            className={navLook}
             onClick={(e) => {
               // A pick puts the sheet away, also one of the page that shows.
               if ((e.target as Element).closest(".sidebar-item > :is(a, button), .sidebar-foot button:not(.sidebar-account, .goo-toggle)")) setSheet(false);
@@ -164,8 +164,8 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
 /**
  * What is in it, laid out as Agentbase's: Alto's name and version, which open Home, with Search; Create and the pages;
  * under them Recents, the files the person had open last, the newest first; then Trash; and at its foot the person, over
- * Alto's menu. In a phone's `sheet`, whose header has the name and Search; signed out, its foot is Create and Log in,
- * each as wide as the sheet, as the landing page's menu has them.
+ * Alto's menu. In a phone's `sheet`, whose header has the name and Search; signed out, Create and Log in are under the
+ * person there, each as wide as the sheet, as the landing page's menu has them.
  */
 function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
   const navigate = useNavigate();

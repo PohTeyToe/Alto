@@ -60,50 +60,6 @@ main {
   flex: 1;
   flex-direction: column;
 }
-/* Alto is private (Explore.tsx), as Home's empty state: the name, who may come in and the ways on, in the middle of the
-   page. */
-.ex-empty {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-12);
-  padding: var(--space-48) var(--space-24);
-  color: var(--ink-muted);
-  font-size: 14px;
-  line-height: 20px;
-  text-align: center;
-  animation: ex-empty-in 400ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
-}
-.ex-empty h1 {
-  margin: 0;
-  color: var(--ink);
-  font-size: 17px;
-  line-height: 24px;
-  font-weight: 500;
-}
-.ex-empty p {
-  margin: 0;
-}
-.ex-empty > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-8);
-  margin-top: var(--space-4);
-}
-@keyframes ex-empty-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ex-empty {
-    animation: none;
-  }
-}
 .hs-footer-note {
   white-space: nowrap;
 }

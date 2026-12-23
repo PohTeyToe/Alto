@@ -391,8 +391,8 @@ function TabBadge({ count }: { count: number }) {
 type Reorder = ReturnType<typeof useReorder<string>>;
 
 /**
- * A phone's Home and tabs, at the header's start. With no app open it is the link to Home, as on a wide screen. With
- * apps open, a row of tabs would run off the screen, so it is one button for where the person is (Home's mark, or the
+ * A phone's Home and tabs, at the header's start. With no app open it is nothing: Home is Alto's name in the sidebar's
+ * sheet. With apps open, a row of tabs would run off the screen, so it is one button for where the person is (Home's mark, or the
  * open app's icon and name) and under it a menu: Home, every open app, the one shown checked, each with its badge (the button has their sum), then for that one its
  * file's agents (TabMenu's AgentItems) and Close.
  */
@@ -405,7 +405,6 @@ function PhoneTabs() {
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const count = useTabBadge(...tabs);
-  // With no app open there is nothing here: Home is Alto's name in the sidebar's sheet.
   if (!tabs.length) return null;
   const name = active ? (info?.name ?? "…") : "Home";
   // As a tab's press does: one that is asleep paints behind what shows first, so switching never flashes a blank pane.
