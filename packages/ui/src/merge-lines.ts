@@ -1,38 +1,10 @@
 // Two changes to one text put together line by line (IDE's files, on its page and in its backend): the well-known
-// three-way merge, on the `diff` package's line diff.
-import { diffArrays } from "diff";
+// three-way merge, on line-hunks' diff.
+import { hunksOf } from "./line-hunks";
 
 /** `base`'s lines from `from` to `to`, and what they became. An empty range is lines added there. */
 type Change = { from: number; to: number; lines: string[] };
-
-/** The most lines added and removed the diff looks for; past it, what lies between the lines both start and end with is one change. */
-const MAX_EDIT = 1000;
-
-function changes(base: string[], next: string[]): Change[] {
-  const parts = diffArrays(base, next, { maxEditLength: MAX_EDIT });
-  if (!parts) {
-    const n = Math.min(base.length, next.length);
-    let head = 0;
-    while (head < n && base[head] === next[head]) head++;
-    let tail = 0;
-    while (tail < n - head && base[base.length - 1 - tail] === next[next.length - 1 - tail]) tail++;
-    return [{ from: head, to: base.length - tail, lines: next.slice(head, next.length - tail) }];
-  }
-  const out: Change[] = [];
-  let at = 0;
-  let open: Change | undefined;
-  for (const { added, removed, value } of parts) {
-    if (!added && !removed) {
-      at += value.length;
-      open = undefined;
-      continue;
-    }
-    if (!open) out.push((open = { from: at, to: at, lines: [] }));
-    if (added) open.lines.push(...value);
-    else open.to = at += value.length;
-  }
-  return out;
-}
+const changes = (base: string[], next: string[]): Change[] => hunksOf(base, next).map((h) => ({ from: h.from, to: h.to, lines: next.slice(h.fromB, h.toB) }));
 
 /** Whether both change the same lines, or add lines at the same place. Lines next to each other are not the same. */
 const meet = (a: Change, b: Change) => (a.from < b.to && b.from < a.to) || (a.from === a.to && b.from === b.to && a.from === b.from);
