@@ -20,6 +20,7 @@ import { createAppGrid, nameField } from "../components/CreateAppDialog";
 import { EMOJI } from "../lib/app-icon";
 import { PinButton } from "../components/PinButton";
 import { setPinned, usePinned } from "../lib/pinned";
+import { noteAppOpened } from "../lib/opened-apps";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import { classesOf, pickFiles, saveFile } from "../lib/picker";
@@ -213,6 +214,12 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   }, [own]);
   const q = filter.trim().toLowerCase();
   const shown = all.length > FILTER_FROM && q ? all.filter((o) => [o.entry.name, o.entry.folder].some((s) => s.toLowerCase().includes(q))) : all;
+
+  // On its start page, the app is open: it is in the sidebar's Recents (lib/opened-apps.ts), however the page was come to.
+  const here = app?.id;
+  useEffect(() => {
+    if (active && here && !onPick) noteAppOpened(here);
+  }, [active, here, onPick]);
 
   // Each card shows its file itself, small and read-only, as a widget on Home does (components/FileWidgets.tsx): only
   // the cards in view or near it, so a long list runs a few frames, not one a file.

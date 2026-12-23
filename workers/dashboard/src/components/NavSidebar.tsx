@@ -3,7 +3,9 @@ import { setPinned, usePinned } from "../lib/pinned";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
-import { listApps, onAppsChanged } from "../lib/apps";
+import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { useOpenedApps } from "../lib/opened-apps";
+import { startId } from "../lib/tab-ids";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { openHomeFile, type HomeFile } from "../lib/files";
@@ -361,13 +363,14 @@ function More({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-/** One of Recents: a file opened here, a draft, or a conversation with the assistant that has a name. */
-type Recent = { at: number; name: string } & ({ kind: "file"; file: HomeFile } | { kind: "draft"; draft: DevAppSummary } | { kind: "chat"; chat: Chat });
+/** One of Recents: a file opened here, an app opened here, a draft, or a conversation with the assistant that has a name. */
+type Recent = { at: number; name: string } & ({ kind: "file"; file: HomeFile } | { kind: "app"; app: AppSummary } | { kind: "draft"; draft: DevAppSummary } | { kind: "chat"; chat: Chat });
 
 /** How Recents shows, kept on this device, after Agentbase's Filter and sort: which kinds (any number of them; none is every kind), how far back, its groups and its order. */
 type RecentsView = { kinds: Recent["kind"][]; since: "any" | "day" | "week" | "month"; group: "none" | "date" | "kind"; sort: "recent" | "name" };
 const KINDS: { value: Recent["kind"]; label: string }[] = [
   { value: "file", label: "Files" },
+  { value: "app", label: "Apps" },
   { value: "draft", label: "Drafts" },
   { value: "chat", label: "Chats" },
 ];
@@ -405,7 +408,7 @@ const dayOf = (at: number, now: number) => {
 function Recents() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { goFromHere } = useOpenApp(failed);
+  const { goFromHere, launch } = useOpenApp(failed);
   const tree = useFiles();
   // The apps being made, and the conversations with the assistant that have a name: read again as the person moves about.
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
@@ -416,8 +419,15 @@ function Recents() {
   }, []);
   // One put on Home is that app there, not a draft.
   const [installed, setInstalled] = useState<Set<string>>();
+  // The apps here, and when each was opened as an app (lib/opened-apps.ts): one opened is in Recents.
+  const [apps, setApps] = useState<AppSummary[]>([]);
+  const opened = useOpenedApps();
   useEffect(() => {
-    const read = () => void listApps().then((apps) => setInstalled(new Set(apps.map((a) => a.id))), () => setInstalled(new Set()));
+    const read = () =>
+      void listApps().then(
+        (apps) => (setApps(apps), setInstalled(new Set(apps.map((a) => a.id)))),
+        () => setInstalled(new Set()),
+      );
     read();
     return onAppsChanged(read);
   }, []);
@@ -437,6 +447,8 @@ function Recents() {
     const all: Recent[] = [
       // Not an app's home file, as its host says or this device knew before it did.
       ...(tree && !(tree instanceof Error) ? tree.files : []).flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home && !pins.includes(file.key) ? [{ kind: "file", at: file.at, name: file.title, file }] : [])),
+      // An app opened as one (from Home, the dock, Search): its start page, or its home file, which isn't a row above.
+      ...apps.flatMap((app): Recent[] => (opened[app.id] ? [{ kind: "app", at: opened[app.id]!, name: app.name, app }] : [])),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, name: draft.name, draft }] : [])),
       ...chats.flatMap((chat): Recent[] => (chat.title ? [{ kind: "chat", at: chat.at, name: chat.title, chat }] : [])),
     ];
@@ -446,7 +458,7 @@ function Recents() {
       .sort((a, b) => b.at - a.at)
       .slice(0, RECENTS)
       .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
-  }, [tree, drafts, installed, chats, view, pins]);
+  }, [tree, drafts, installed, chats, view, pins, apps, opened]);
   const groups = useMemo(() => {
     if (view.group === "none") return undefined;
     const now = Date.now();
@@ -470,6 +482,10 @@ function Recents() {
     },
   });
   const openFile = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
+  /** An app's row: a file-based app's start page, where its files are, whatever of its is open; any other app as Home opens it. */
+  const openOf = (app: AppSummary) => (app.extension ? goFromHere()(startId(app.id)) : void launch(app.id));
+  /** Each app's home file's tab, by the app's id. */
+  const homeTabs = new Map((tree && !(tree instanceof Error) ? tree.files : []).flatMap((f) => ((f.home || f.liveFile?.home) && f.liveFile ? [[f.app.id, f.liveFile.id] as const] : [])));
   const pinned = tree && !(tree instanceof Error) ? [...pins].reverse().flatMap((key) => tree.files.find((f) => f.key === key) ?? []) : [];
   const row = (r: Recent) =>
     r.kind === "file" ? (
@@ -488,6 +504,23 @@ function Recents() {
             </MenuItem>
             <MenuItem icon="pin" onClick={() => setPinned(r.file.key, true)}>
               Pin
+            </MenuItem>
+          </More>
+        }
+      >
+        {r.name}
+      </SidebarItem>
+    ) : r.kind === "app" ? (
+      <SidebarItem
+        key={r.app.id}
+        media={<AppIcon name={r.app.name} icon={r.app.icon} appKey={r.app.key} />}
+        // Its start page, or the home file it opens on.
+        selected={!!tab && (tab === startId(r.app.id) || homeTabs.get(r.app.id) === tab)}
+        onClick={() => openOf(r.app)}
+        end={
+          <More name={r.name}>
+            <MenuItem icon="arrow-up-right-01" onClick={() => openOf(r.app)}>
+              Open
             </MenuItem>
           </More>
         }
