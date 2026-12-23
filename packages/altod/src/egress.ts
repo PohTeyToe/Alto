@@ -34,6 +34,11 @@ export const systemLookup: Lookup = async (host) => {
 
 /** Each request takes at most this long to answer its headers. */
 const ANSWER_MS = 30_000;
+/**
+ * Each of a site's addresses but the last gets this long to connect: Node's own 500 ms is too short for a slow site, and
+ * the next address needs its turn within the 5 s a client document may take.
+ */
+const CONNECT_MS = 2_000;
 /** Headers a hop owns: never passed on. */
 const HOP = new Set([
   "connection",
@@ -96,7 +101,7 @@ async function send(request: Request, url: URL, addresses: string[]): Promise<Re
   const timer = setTimeout(() => waiting.abort(new Error(`no answer from ${url.host} in ${ANSWER_MS / 1000} s.`)), ANSWER_MS);
   const signal = AbortSignal.any([request.signal, waiting.signal]);
   return new Promise((resolve, reject) => {
-    const req = httpsRequest(url, { method: request.method, headers, signal, lookup: pinned }, (res) => {
+    const req = httpsRequest(url, { method: request.method, headers, signal, lookup: pinned, autoSelectFamilyAttemptTimeout: CONNECT_MS }, (res) => {
       clearTimeout(timer);
       const out: [string, string][] = [];
       for (let i = 0; i < res.rawHeaders.length; i += 2) {
@@ -126,7 +131,9 @@ async function send(request: Request, url: URL, addresses: string[]): Promise<Re
     });
     req.on("error", (e) => {
       clearTimeout(timer);
-      reject(signal.aborted ? signal.reason : new Error(`no answer from ${url.host}: ${e.message}`, { cause: e }));
+      // With several addresses, what each one failed with is in `errors`, and the message is empty.
+      const why = e instanceof AggregateError ? e.errors.map((x: Error) => x.message).join("; ") : e.message;
+      reject(signal.aborted ? signal.reason : new Error(`no answer from ${url.host}: ${why}`, { cause: e }));
     });
     req.end(body);
   });
