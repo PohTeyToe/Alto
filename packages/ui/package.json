@@ -19,6 +19,7 @@
     "./highlight": "./src/highlight.ts",
     "./keys": "./src/keys.ts",
     "./kit": "./src/kit/index.tsx",
+    "./kit/activity-graph": "./src/kit/activity-graph.tsx",
     "./kit/chart": "./src/kit/chart.tsx",
     "./kit/code": "./src/kit/code.tsx",
     "./kit/bg": "./src/kit/bg.tsx",
