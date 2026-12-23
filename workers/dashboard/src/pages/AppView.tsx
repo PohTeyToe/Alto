@@ -817,12 +817,12 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   useEffect(() => {
     if (!actor || parseLiveWorkerId(actor)?.host !== CLOUD) return;
     let dead = false;
-    void ownCloudTree().then(({ named }) => {
-      const file = named.get(actor);
-      // Someone else's file opened by a link has no name on this device yet: its owner's, for its tab and wherever else it shows.
+    void ownCloudTree().then(({ files }) => {
+      const file = files.find((f) => f.id === actor);
+      // Someone else's file goes by its owner's name for it, now and after they rename it, in its tab and wherever else it shows.
       if (file?.title)
         void getLiveFile(id).then((g) => {
-          if (g && !g.title) void updateLiveFile(id, { title: file.title });
+          if (g && (file.role === "owner" ? !g.title : g.title !== file.title)) void updateLiveFile(id, { title: file.title });
         });
       const path = file?.path;
       if (dead || !path) return;
