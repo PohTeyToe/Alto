@@ -236,19 +236,32 @@ function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | 
     const silent = new Set([...said.silent, ...(over ? said.waiting : [])]);
     const actors: [string, LiveWorkerEntry[]][] = [];
     const trash: [string, TrashEntry[]][] = [];
+    // An app that moved is in the tree by its newest DID, while this device may still run it as the one before.
+    const inTree = (did: string) => firstPartyDids(did).find((d) => said.apps.has(d)) ?? did;
+    /** Files, and apps by the DID the tree has them by, of apps here that aren't in: never shown as an app's that isn't here. */
+    const heldIds = new Set<string>();
+    const heldApps = new Set<string>();
     for (const { id, bundleId: did } of apps.filter((a) => !a.remote)) {
       const its = own.get(id);
+      const as = inTree(did);
       // Files the tree hasn't named wait for it, or go with it where it can't say. With no tree at all, they show as this device knows them.
-      const unnamed = !!its?.entries.length && !!tree() && (said.silent.has(did) || (said.apps.has(did) ? said.waiting.has(did) : said.waiting.size > 0));
-      if (its && (its.unread || (unnamed && (over || said.silent.has(did))))) silent.add(did);
+      const unnamed = !!its?.entries.length && !!tree() && (said.silent.has(as) || (said.apps.has(as) ? said.waiting.has(as) : said.waiting.size > 0));
+      // By the DID it has here.
+      if (as !== did && late.delete(as)) late.add(did);
+      if (as !== did && silent.delete(as)) silent.add(did);
+      if (its && (its.unread || (unnamed && (over || said.silent.has(as))))) silent.add(did);
       if (!its || (unnamed && !silent.has(did))) late.add(did);
-      if (!its || unnamed) continue;
+      if (!its || unnamed) {
+        heldApps.add(as);
+        for (const e of its?.entries ?? []) heldIds.add(e.id);
+        continue;
+      }
       actors.push([id, its.entries]);
       trash.push([id, its.trash]);
     }
     const unread = unknown || (over && !tree());
     return {
-      files: said.files,
+      files: said.files.filter((f) => !heldApps.has(f.app.did) && !heldIds.has(f.id)),
       actors,
       trash,
       trashElsewhere: said.trash.filter((t) => !installed.has(t.app.did)),
