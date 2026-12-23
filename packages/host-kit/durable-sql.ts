@@ -13,9 +13,10 @@ import { Deserializer, Serializer } from "node:v8";
 const DO_MAX_BINDINGS = 100;
 
 type Row = Record<string, unknown>;
-interface Cursor extends Iterator<Row>, Iterable<Row> {
+interface Cursor extends Iterator<Row>, Iterable<Row>, Disposable {
   toArray(): Row[];
   one(): Row;
+  close(): void;
   raw(): RawIterator<unknown[]>;
   readonly columnNames: string[];
   readonly rowsRead: number;
@@ -100,6 +101,9 @@ function cursor(columnNames: string[], rows: unknown[][], rowsWritten: number): 
   };
   const rest = () => rows.slice(at, (at = rows.length));
   const next = () => (at < rows.length ? { done: false as const, value: rows[at++]! } : { done: true as const, value: undefined });
+  const close = () => {
+    rows.length = 0;
+  };
   const self: Cursor = {
     next() {
       const r = next();
@@ -113,6 +117,8 @@ function cursor(columnNames: string[], rows: unknown[][], rowsWritten: number): 
       if (left.length !== 1) throw new Error(left.length ? "Expected exactly one result from SQL query, but got multiple results." : "Expected exactly one result from SQL query, but got no results.");
       return object(left[0]!);
     },
+    close,
+    [Symbol.dispose]: close,
     raw: () => new RawIterator({ next }),
     columnNames,
     // Node's SQLite has no counter for rows visited. The numeric fallback counts result rows.
