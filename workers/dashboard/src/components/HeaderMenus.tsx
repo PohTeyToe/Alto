@@ -19,6 +19,7 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
+import type { GooeyAction } from "./GooeyPlus";
 import { HelpGoo, TipsBar } from "./Help";
 import { LegalLinks } from "./LegalLinks";
 import { Icon } from "./Icon";
@@ -30,15 +31,12 @@ import { barButton, barWords, floatBar, headerMenu } from "./looks";
 /**
  * Signed out, first a bar with What is Alto? (the landing page) and Sign in. Then Search, while Home's tips are on their
  * lit bulb (components/Help.tsx TipsBar), and the person: the first signed-in account's face or letters, or a guest's.
- * Under it is Alto's menu, laid out after aiellie.apps' (apps/apps/src/me.tsx): in one section the accounts the shell is
- * signed in to, the default one checked, Manage accounts (in Settings) and Sign in or Sign out of the Alto Cloud (where
- * it has a sign-in); then Reload to update (while a new version waits), Settings, Agents (signed in), on Home View (the View menu, from the same button) and Help
- * (which lets its actions out from under the account's bar, components/Help.tsx HelpGoo), and Install Alto (Chromium's
- * install dialog, or the iOS hint); the notifications apps sent; and, beside the version, the theme.
+ * Under it is Alto's menu (AltoMenu), whose View opens the View menu from the same button, and whose Help lets its
+ * actions out from under the account's bar (components/Help.tsx HelpGoo). With `nav`, the sidebar is open and has
+ * Search and the person (NavSidebar.tsx): neither is here.
  */
-export function HeaderMenus({ onHome }: { onHome: boolean }) {
-  const { accounts, cloud, saved } = useAccounts();
-  const navigate = useNavigate();
+export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean }) {
+  const { accounts, cloud } = useAccounts();
   const button = useRef<HTMLButtonElement>(null);
   /** The menu under the account's button: Alto's, or the View menu its View opens. */
   const [open, setOpen] = useState<"alto" | "view" | null>(null);
@@ -47,12 +45,9 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   useEffect(() => {
     if (!onHome) setHelp(false);
   }, [onHome]);
-  const { canInstall, updateReady } = usePwa();
-  const installable = canInstall || (isIosSafari() && !isStandalone());
   const first = accounts[0];
   // Signed in nowhere, the person is a guest.
   const who = first?.label ?? "Guest";
-  const shown = useSyncExternalStore(onThemeChanged, theme);
   return (
     <>
       {cloud.status === "signed-out" && (
@@ -68,140 +63,170 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
           </button>
         </div>
       )}
-      <div className={floatBar}>
-        <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
-          Search
-        </Tooltip>
-      </div>
+      {!nav && (
+        <div className={floatBar}>
+          <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
+            Search
+          </Tooltip>
+        </div>
+      )}
       {onHome && <TipsBar />}
       {/* The account menu's Help (components/Help.tsx HelpGoo): a bar's size, surface and ink, so its actions are of
          the header's bars, as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast
          after the goo runs them together. It has no plus: it lies under the account's bar, at the end its face is at,
          until the menu's Help lets the actions out from under it. */}
-      <div className={`${floatBar} account-bar relative`}>
-        {onHome && (
-          <HelpGoo
-            open={help}
-            onClose={(refocus) => {
-              setHelp(false);
-              // Escape or a pick: the keyboard goes back to the account's button, as from its menu.
-              if (refocus) button.current?.focus();
-            }}
-          />
-        )}
-        <Tooltip
-          side="bottom"
-          trigger={
-            // The person's button: their face or letters in the ink. Their name is its tip, and in the menu.
-            <button
-              ref={button}
-              className="header-avatar flex items-center justify-center w-7 h-7 p-0 border-none rounded-full bg-transparent [transition:background-color_80ms_ease-out] [&_.avatar]:w-6 [&_.avatar]:h-6 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-[length:10px] [&&.header-avatar]:[&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)]"
-              aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: not signed in`}
-              aria-haspopup="menu"
-              aria-expanded={open !== null}
-              onClick={() => setOpen((o) => (o ? null : "alto"))}
-            >
-              <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
-            </button>
-          }
-        >
-          {first?.label ?? "Account"}
-        </Tooltip>
-      </div>
-      {open === "view" && <ViewMenu anchor={button.current} onClose={() => setOpen(null)} />}
-      {open === "alto" && (
-        <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={220} className={headerMenu} onClose={() => setOpen(null)}>
-          {accounts.length > 0 && (
-            <>
-              <MenuLabel>Accounts</MenuLabel>
-              {/* Every account and what is done with them, in one section. All are signed in at once: the checked one is the default, where new files go. */}
-              {accounts.map((a) => (
-                <MenuItem key={a.host} media={<Avatar label={a.label} image={a.image} />} checked={saved?.default === a.host} onClick={() => void setDefaultHost(a.host)}>
-                  {a.label}
-                </MenuItem>
-              ))}
-            </>
-          )}
-          <MenuItem icon="user-multiple" onClick={() => openSettings("accounts")}>
-            Manage accounts
-          </MenuItem>
-          {cloud.status === "signed-out" && (
-            <MenuItem icon="login-01" onClick={() => void signIn()}>
-              Sign in
-            </MenuItem>
-          )}
-          {cloud.status === "signed-in" && (
-            <MenuItem icon="logout-01" onClick={() => void signOut()}>
-              {/* Of several, it signs out of the Alto Cloud's alone. */}
-              {accounts.length > 1 ? `Sign out of ${accounts.find((a) => a.host === CLOUD)?.label}` : "Sign out"}
-            </MenuItem>
-          )}
-          <MenuSeparator />
-          {updateReady && (
-            <MenuItem icon="refresh" onClick={applyUpdate}>
-              Reload to update
-            </MenuItem>
-          )}
-          <MenuItem icon="settings-01" onClick={() => openSettings()}>
-            Settings
-          </MenuItem>
-          {cloud.status === "signed-in" && (
-            <MenuItem icon="robot-01" onClick={() => navigate("/agents")}>
-              Agents
-            </MenuItem>
-          )}
+      {!nav && (
+        <div className={`${floatBar} account-bar relative`}>
           {onHome && (
-            <MenuItem icon="filter-horizontal" onClick={() => setOpen("view")}>
-              View
-            </MenuItem>
-          )}
-          {onHome && (
-            <MenuItem icon="help-circle" onClick={() => setHelp(true)}>
-              Help
-            </MenuItem>
-          )}
-          {installable && (
-            <MenuItem icon="download-01" onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
-              Install {PRODUCT_NAME}
-            </MenuItem>
-          )}
-          <MenuSeparator />
-          {cloud.status === "signed-in" && (
-            <Notifications
-              open={(path) => {
-                setOpen(null);
-                navigate(path);
+            <HelpGoo
+              open={help}
+              onClose={(refocus) => {
+                setHelp(false);
+                // Escape or a pick: the keyboard goes back to the account's button, as from its menu.
+                if (refocus) button.current?.focus();
               }}
-              close={() => setOpen(null)}
             />
           )}
-          {/* The version, and the theme beside it. */}
-          <div className="menu-foot flex items-center justify-between gap-2 pr-1">
-            <MenuLabel>{PRODUCT_NAME} {PRODUCT_VERSION}</MenuLabel>
-            {/* Menu items to the arrow keys, but a choice here keeps the menu open, so the change shows under it. */}
-            <div className="theme-toggle flex gap-0.5 p-0.5 rounded-full bg-muted [&>button]:grid [&>button]:place-items-center [&>button]:w-7 [&>button]:h-6 [&>button]:p-0 [&>button]:border-none [&>button]:rounded-full [&>button]:bg-transparent [&>button]:text-ink-subtle [&>button:hover]:text-ink [&>button[aria-checked='true']]:bg-popover [&&.theme-toggle]:[&>button[aria-checked='true']]:text-ink [&>button[aria-checked='true']]:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] [&>button:focus-visible]:[outline:2px_solid_var(--ring)] [&>button:focus-visible]:outline-offset-1" role="group" aria-label="Theme">
-              {THEMES.map((t) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={shown === t.value}
-                  aria-label={t.label}
-                  title={t.label}
-                  tabIndex={-1}
-                  onClick={() => setTheme(t.value)}
-                >
-                  <Icon name={t.icon} size={14} />
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="menu-legal flex gap-3 px-2 pb-1.5 text-caption leading-caption text-(color:--menu-subtle) [&_a]:text-inherit [&_a]:no-underline [&_a:is(:hover,_:focus-visible)]:underline [&_a]:outline-none">
-            <LegalLinks menu />
-          </div>
-        </Menu>
+          <Tooltip
+            side="bottom"
+            trigger={
+              // The person's button: their face or letters in the ink. Their name is its tip, and in the menu.
+              <button
+                ref={button}
+                className="header-avatar flex items-center justify-center w-7 h-7 p-0 border-none rounded-full bg-transparent [transition:background-color_80ms_ease-out] [&_.avatar]:w-6 [&_.avatar]:h-6 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-[length:10px] [&&.header-avatar]:[&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)]"
+                aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: not signed in`}
+                aria-haspopup="menu"
+                aria-expanded={open !== null}
+                onClick={() => setOpen((o) => (o ? null : "alto"))}
+              >
+                <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
+              </button>
+            }
+          >
+            {first?.label ?? "Account"}
+          </Tooltip>
+        </div>
       )}
+      {!nav && open === "view" && <ViewMenu anchor={button.current} onClose={() => setOpen(null)} />}
+      {!nav && open === "alto" && <AltoMenu anchor={button.current} onHome={onHome} onClose={() => setOpen(null)} onView={() => setOpen("view")} onHelp={() => setHelp(true)} />}
     </>
+  );
+}
+
+/**
+ * Alto's menu, laid out after aiellie.apps' (apps/apps/src/me.tsx): in one section the accounts the shell is signed in
+ * to, the default one checked, Manage accounts (in Settings) and Sign in or Sign out of the Alto Cloud (where it has a
+ * sign-in); then Reload to update (while a new version waits), Settings, Agents (signed in), on Home View (`onView`: the
+ * View menu, from the same button) and Help, and Install Alto (Chromium's install dialog, or the iOS hint); the
+ * notifications apps sent; and, beside the version, the theme. Help is `onHelp`, the header's, which lets its actions out
+ * from under the account's bar; without it they are `help`'s rows, in a menu beside this one.
+ */
+export function AltoMenu({ anchor, align = "end", onHome, onClose, onView, onHelp, help = [] }: { anchor: HTMLElement | null; align?: "start" | "end"; onHome: boolean; onClose: () => void; onView: () => void; onHelp?: () => void; help?: GooeyAction[] }) {
+  const { accounts, cloud, saved } = useAccounts();
+  const navigate = useNavigate();
+  const { canInstall, updateReady } = usePwa();
+  const installable = canInstall || (isIosSafari() && !isStandalone());
+  const shown = useSyncExternalStore(onThemeChanged, theme);
+  return (
+    <Menu label={PRODUCT_NAME} anchor={anchor} align={align} width={220} className={headerMenu} onClose={onClose}>
+      {accounts.length > 0 && (
+        <>
+          <MenuLabel>Accounts</MenuLabel>
+          {/* Every account and what is done with them, in one section. All are signed in at once: the checked one is the default, where new files go. */}
+          {accounts.map((a) => (
+            <MenuItem key={a.host} media={<Avatar label={a.label} image={a.image} />} checked={saved?.default === a.host} onClick={() => void setDefaultHost(a.host)}>
+              {a.label}
+            </MenuItem>
+          ))}
+        </>
+      )}
+      <MenuItem icon="user-multiple" onClick={() => openSettings("accounts")}>
+        Manage accounts
+      </MenuItem>
+      {cloud.status === "signed-out" && (
+        <MenuItem icon="login-01" onClick={() => void signIn()}>
+          Sign in
+        </MenuItem>
+      )}
+      {cloud.status === "signed-in" && (
+        <MenuItem icon="logout-01" onClick={() => void signOut()}>
+          {/* Of several, it signs out of the Alto Cloud's alone. */}
+          {accounts.length > 1 ? `Sign out of ${accounts.find((a) => a.host === CLOUD)?.label}` : "Sign out"}
+        </MenuItem>
+      )}
+      <MenuSeparator />
+      {updateReady && (
+        <MenuItem icon="refresh" onClick={applyUpdate}>
+          Reload to update
+        </MenuItem>
+      )}
+      <MenuItem icon="settings-01" onClick={() => openSettings()}>
+        Settings
+      </MenuItem>
+      {cloud.status === "signed-in" && (
+        <MenuItem icon="robot-01" onClick={() => navigate("/agents")}>
+          Agents
+        </MenuItem>
+      )}
+      {onHome && (
+        <MenuItem icon="filter-horizontal" onClick={onView}>
+          View
+        </MenuItem>
+      )}
+      {onHome && onHelp && (
+        <MenuItem icon="help-circle" onClick={onHelp}>
+          Help
+        </MenuItem>
+      )}
+      {onHome && !onHelp && (
+        <MenuSub label="Help" icon="help-circle">
+          {help.map((a) => (
+            <MenuItem key={a.label} icon={a.icon} onClick={() => a.onClick(null)}>
+              {a.label}
+            </MenuItem>
+          ))}
+        </MenuSub>
+      )}
+      {installable && (
+        <MenuItem icon="download-01" onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
+          Install {PRODUCT_NAME}
+        </MenuItem>
+      )}
+      <MenuSeparator />
+      {cloud.status === "signed-in" && (
+        <Notifications
+          open={(path) => {
+            onClose();
+            navigate(path);
+          }}
+          close={onClose}
+        />
+      )}
+      {/* The version, and the theme beside it. */}
+      <div className="menu-foot flex items-center justify-between gap-2 pr-1">
+        <MenuLabel>{PRODUCT_NAME} {PRODUCT_VERSION}</MenuLabel>
+        {/* Menu items to the arrow keys, but a choice here keeps the menu open, so the change shows under it. */}
+        <div className="theme-toggle flex gap-0.5 p-0.5 rounded-full bg-muted [&>button]:grid [&>button]:place-items-center [&>button]:w-7 [&>button]:h-6 [&>button]:p-0 [&>button]:border-none [&>button]:rounded-full [&>button]:bg-transparent [&>button]:text-ink-subtle [&>button:hover]:text-ink [&>button[aria-checked='true']]:bg-popover [&&.theme-toggle]:[&>button[aria-checked='true']]:text-ink [&>button[aria-checked='true']]:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] [&>button:focus-visible]:[outline:2px_solid_var(--ring)] [&>button:focus-visible]:outline-offset-1" role="group" aria-label="Theme">
+          {THEMES.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={shown === t.value}
+              aria-label={t.label}
+              title={t.label}
+              tabIndex={-1}
+              onClick={() => setTheme(t.value)}
+            >
+              <Icon name={t.icon} size={14} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="menu-legal flex gap-3 px-2 pb-1.5 text-caption leading-caption text-(color:--menu-subtle) [&_a]:text-inherit [&_a]:no-underline [&_a:is(:hover,_:focus-visible)]:underline [&_a]:outline-none">
+        <LegalLinks menu />
+      </div>
+    </Menu>
   );
 }
 
@@ -262,11 +287,11 @@ export function ViewRows({ noStore }: { noStore?: boolean }) {
   );
 }
 /** The View menu, under the account's button, whose menu's View opens it: Clear filters at its end puts Home back to how it starts. */
-function ViewMenu({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
+export function ViewMenu({ anchor, align = "end", onClose }: { anchor: HTMLElement | null; align?: "start" | "end"; onClose: () => void }) {
   const view = useHomeView();
   const changed = view.sets.length > 0 || view.show !== "grid" || view.sort !== "manual" || view.size !== "medium";
   return (
-    <Menu label="View" anchor={anchor} align="end" width={200} className={headerMenu} onClose={onClose}>
+    <Menu label="View" anchor={anchor} align={align} width={200} className={headerMenu} onClose={onClose}>
       <ViewRows />
       <MenuSeparator />
       <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ sets: [], show: "grid", sort: "manual", size: "medium" })}>

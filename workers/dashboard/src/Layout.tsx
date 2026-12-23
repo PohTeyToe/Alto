@@ -19,6 +19,7 @@ import { AgentDots } from "./components/AgentDots";
 import { PinnedAgents } from "./components/PinnedAgents";
 import { useFileAgents, useTabFile } from "./lib/file-agents";
 import { WithSidebar, useSidebar } from "./components/Sidebar";
+import { NavToggle, WithNavSidebar, useNavSidebar } from "./components/NavSidebar";
 import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
@@ -75,6 +76,8 @@ export function Layout() {
   const chatBar = useSidebar();
   const chat = !/^\/dev(\/|$)/.test(location.pathname);
   const sidebar = chat ? chatBar : { ...chatBar, open: false, panel: false, popup: false };
+  // Alto's own sidebar, in a left panel at the start: where to go (NavSidebar.tsx).
+  const nav = useNavSidebar(sidebar.phone);
   const [wide, setWide] = useState(isWide);
   useEffect(() => {
     const resize = () => setWide(isWide());
@@ -240,8 +243,9 @@ export function Layout() {
   return (
     <AddMenu value={add}>
     <div className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--header-h:calc(48px_+_var(--safe-top))] [--chrome-border:color-mix(in_srgb,var(--border)_60%,var(--bg))] [--chrome-inner-border:color-mix(in_srgb,var(--border)_50%,var(--bg))] [--chrome-shadow:0_1px_2px_rgb(0_0_0_/_0.04),0_8px_24px_rgb(0_0_0_/_0.06)] [--tab-surface:var(--bg)] [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] ${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
-      {/* The shell in panels: the header and the page, and beside them the sidebar, which is the chat. */}
+      {/* The shell in panels: the header and the page, beside them the sidebar, which is the chat, and before them the one that goes places (NavSidebar.tsx). */}
       <WithSidebar sidebar={sidebar}>
+        <WithNavSidebar nav={nav} onHome={onHome}>
         {onHome && <Wallpaper />}
         {/* The header has no ground or line of its own: its bars float over the page, Home and then the open apps'
            tabs at its start, New app, the pinned agents, Search and the account at its end. Home and Developer scroll under them
@@ -249,23 +253,30 @@ export function Layout() {
            with 8px around them; in an app on a desktop, the active tab is 42px and runs down into the app window's
            frame. --header-h is the header's height, with the status bar's inset. */}
         <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto">
-          {/* Bars that float over the page: Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), Search and the person, whose menu has Agents and Home's View and Help (HeaderMenus). A phone has fewer: no Back and Forward (its own back does that), and Home and the open apps under one button (PhoneTabs). */}
-          {!sidebar.phone && <HistoryButtons />}
+          {/* Bars that float over the page: the sidebar's toggle, Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), Search and the person, whose menu has Agents and Home's View and Help (HeaderMenus). While the sidebar is open it has its toggle, Back and Forward, Home, Create, Search and the person, and the header has the rest. A phone has fewer: no Back and Forward (its own back does that), and Home and the open apps under one button (PhoneTabs). */}
+          {nav.shown && !nav.open && (
+            <div className={floatBar}>
+              <NavToggle nav={nav} />
+            </div>
+          )}
+          {!sidebar.phone && !nav.open && <HistoryButtons />}
           {sidebar.phone ? (
             <PhoneTabs />
           ) : (
             <>
-              <div className={floatBar}>
-                <HomeTab />
-              </div>
+              {!nav.open && (
+                <div className={floatBar}>
+                  <HomeTab />
+                </div>
+              )}
               <AppTabs />
             </>
           )}
           <div className="float-end ml-auto flex-none flex items-center gap-1.5 !pointer-events-none [&>*]:pointer-events-auto">
             <UpdateBar />
-            {onHome && <NewAppMenu start={add.start} />}
+            {onHome && !nav.open && <NewAppMenu start={add.start} />}
             <PinnedAgents />
-            <HeaderMenus onHome={onHome} />
+            <HeaderMenus onHome={onHome} nav={nav.open} />
           </div>
         </header>
         {/* On a phone, Home pulls down to load again, drawn by Home itself (components/usePullToRefresh.ts), so it
@@ -291,6 +302,7 @@ export function Layout() {
           </ErrorBoundary>
           <AppHost side={side} />
         </main>
+        </WithNavSidebar>
       </WithSidebar>
       {add.dialogs}
       <DropToInstall />
