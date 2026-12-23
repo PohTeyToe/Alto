@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore, type
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AppIcon } from "./components/AppIcon";
+import { FileGlyph } from "./components/Glyph";
 import { Icon } from "./components/Icon";
 import { ErrorBoundary, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./components/DropToInstall";
@@ -366,6 +367,11 @@ export function Layout() {
   );
 }
 
+/** A tab's picture: its app's icon, or for a file of the app a page with that icon on its corner, as the sidebar, Library and Search draw a file (components/Glyph.tsx). */
+function TabIcon({ info, name, appKey, size }: { info: ReturnType<typeof useTabInfo>; name: string; appKey: string; size: number }) {
+  return info?.file ? <FileGlyph app={{ ...info.file, icon: info.icon }} size={size} /> : <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? appKey} />;
+}
+
 /** A badge in words, for a screen reader, as iOS says an app's. */
 const badgeWords = (count: number) => (count > 99 ? "more than 99 new items" : count === 1 ? "1 new item" : `${count} new items`);
 
@@ -420,7 +426,7 @@ function PhoneTabs() {
       {/* A phone's Home and tabs under one button: Home's mark, or the open app's icon and name, then a chevron for the
          menu of them. A button, where the Home tab is a link. */}
       <button type="button" className={`${homeTab} tabs-button max-w-[44vw] border-none bg-transparent [font-family:inherit] [font-style:inherit] leading-[inherit] text-ui font-book [&>svg]:flex-none [&>svg]:text-(color:--bar-icon) max-desk:w-auto max-desk:py-0 max-desk:pr-1.5 max-desk:pl-1`} aria-haspopup="menu" aria-expanded={!!anchor} aria-label={`${name}: open apps${count ? `, ${badgeWords(count)}` : ""}`} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
-        {active ? <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? active} /> : <AltoFace size={20} />}
+        {active ? <TabIcon info={info} name={name} appKey={active} size={20} /> : <AltoFace size={20} />}
         {active && <span className={appTabName}>{name}</span>}
         <Icon name="arrow-down-01" size={14} />
         {/* After the chevron: every open app's together, not the shown one's alone. */}
@@ -466,7 +472,7 @@ function PhoneTab({ id, active, onOpen }: { id: string; active: boolean; onOpen:
   const count = useTabBadge(id);
   const name = info?.name ?? "…";
   return (
-    <MenuItem media={<AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />} checked={active} onClick={onOpen}>
+    <MenuItem media={<TabIcon info={info} name={name} appKey={id} size={20} />} checked={active} onClick={onOpen}>
       <span className="flex items-center gap-2">
         <span className="min-w-0 overflow-hidden text-ellipsis">{name}</span>
         <TabBadge count={count} />
@@ -624,7 +630,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
         }}
         onAuxClick={(e) => e.button === 1 && close(e)}
       >
-        <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />
+        <TabIcon info={info} name={name} appKey={id} size={16} />
         <span className={appTabName}>{name}</span>
         {info?.dev && <span className="dev-tag flex-none h-4 py-0 px-1.5 rounded-full bg-accent-soft text-caption leading-[16px] font-book text-accent-ink select-none">dev</span>}
         <TabBadge count={count} />

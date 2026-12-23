@@ -11,19 +11,20 @@ import { AppIcon } from "../components/AppIcon";
 import { Button, ghostButton } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { FileGlyph, FolderGlyph, HostGlyph } from "../components/Glyph";
-import { Icon, type IconName } from "../components/Icon";
+import { Icon } from "../components/Icon";
 import { useAddMenu } from "../components/NewApp";
 import { SkillBody } from "../components/SkillBody";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { Tabs } from "../components/Tabs";
-import { errorLine } from "../components/looks";
-import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { alone, errorLine } from "../components/looks";
+import { getHomeLayout, listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
 import { loadUnpublished, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { listDevApps, onDevAppsChanged, type DevAppSummary } from "../lib/dev-store";
 import { SKILLS, type Skill } from "../lib/dev-skills";
 import { DEVICE, fileLocation, hostLabel, openHomeFile, unlisted, type FileTree, type HomeFile, type HostFolder } from "../lib/files";
 import { CLOUD } from "../lib/live-workers/model";
 import { useRemovals } from "../lib/remove-app";
+import { slotKeys, standInKeys } from "../lib/public-apps";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { say } from "../lib/say";
 import { hostsThat, useFiles } from "../lib/use-files";
@@ -75,8 +76,8 @@ const rowGrid = "grid grid-cols-2 gap-x-8 gap-y-1 @max-[640px]:grid-cols-1 m-0 p
 
 const rowLook = "group/row w-full h-auto flex items-center gap-3 py-1.5 px-0 border-0 rounded-sm bg-transparent text-inherit text-start no-underline [--icon:40px] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2";
 
-/** One thing: its picture (40px), its name over a line about it. The row opens it: the page at `to`, or what `onClick` does; with neither there is nothing to open yet. */
-function Row({ media, name, line, to, onClick }: { media: ReactNode; name: string; line: string; to?: string; onClick?: () => void }) {
+/** One thing: its picture (40px), its name over a line about it. The row opens it: the page at `to`, or what `onClick` does; with neither there is nothing to open yet. `end`: a button after it. */
+function Row({ media, name, line, to, onClick, end }: { media: ReactNode; name: string; line: string; to?: string; onClick?: () => void; end?: ReactNode }) {
   const words = (
     <>
       {media}
@@ -86,7 +87,7 @@ function Row({ media, name, line, to, onClick }: { media: ReactNode; name: strin
       </span>
     </>
   );
-  return to ? (
+  const row = to ? (
     <Link className={rowLook} to={to}>
       {words}
     </Link>
@@ -94,6 +95,14 @@ function Row({ media, name, line, to, onClick }: { media: ReactNode; name: strin
     <button type="button" className={rowLook} disabled={!onClick} onClick={onClick}>
       {words}
     </button>
+  );
+  return end ? (
+    <div className="flex items-center gap-2 [&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>:first-child]:w-auto">
+      {row}
+      {end}
+    </div>
+  ) : (
+    row
   );
 }
 
@@ -128,8 +137,39 @@ function FileRow({ file, open }: { file: HomeFile; open: (file: HomeFile) => voi
   return <Row media={<FileGlyph app={file.app} size={40} />} name={file.title} line={`${file.app.name} · ${fileLocation(file)}`} onClick={() => open(file)} />;
 }
 
-function AppRow({ app, launch }: { app: AppSummary; launch: (id: string) => void }) {
-  return <Row media={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />} name={app.name} line={snippet(app.description) ?? "App"} onClick={() => launch(app.id)} />;
+/** An app the person took off Home (`hidden`: the keys its icon is hidden under there) says so, and Add to Home puts it back, under every one of them: Home had its own library for that once. */
+function AppRow({ app, launch, hidden = [] }: { app: AppSummary; launch: (id: string) => void; hidden?: string[] }) {
+  return (
+    <Row
+      media={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
+      name={app.name}
+      line={hidden.length ? "Not on Home" : (snippet(app.description) ?? "App")}
+      onClick={() => launch(app.id)}
+      end={
+        hidden.length > 0 && (
+          <Button className="secondary" onClick={() => void setHomeHidden(hidden, false).catch(failed)}>
+            Add to Home
+          </Button>
+        )
+      }
+    />
+  );
+}
+
+/**
+ * For each app, the keys its icon is hidden under on Home, if the person took it off: read again as the apps change (a
+ * change to Home's layout tells of one). An app's icon there goes by its slot's key when it is one of Home's own
+ * (lib/public-apps.ts SLOTS), else by its id, and by what stood in for it before it was here.
+ */
+function useHidden(apps: AppSummary[] | Error | undefined): (app: AppSummary) => string[] {
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const read = () => void getHomeLayout().then((home) => setHidden(new Set(home.hidden ?? [])), () => {});
+    read();
+    return onAppsChanged(read);
+  }, []);
+  const slots = useMemo(() => slotKeys(Array.isArray(apps) ? apps : []), [apps]);
+  return (app) => [slots.get(app.id), app.id, ...standInKeys(app.bundleId)].filter((key): key is string => !!key && hidden.has(key));
 }
 
 /** The person's apps, as they change, without the ones being removed: undefined while they are read. */
@@ -144,6 +184,7 @@ function Everything() {
   const { launch, goFromHere } = useOpenApp(failed);
   const tree = useFiles();
   const apps = useApps();
+  const hidden = useHidden(apps);
   if (tree instanceof Error) return <Problem text={tree.message} />;
   const open = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
   const files = tree ? tree.files.filter(listed).sort(byOpened) : [];
@@ -171,7 +212,7 @@ function Everything() {
             <Kind name="Apps" count={Array.isArray(apps) ? apps.length : 0}>
               {(Array.isArray(apps) ? apps : []).map((a) => (
                 <li key={a.id}>
-                  <AppRow app={a} launch={(id) => void launch(id)} />
+                  <AppRow app={a} launch={(id) => void launch(id)} hidden={hidden(a)} />
                 </li>
               ))}
             </Kind>
@@ -192,6 +233,7 @@ function Everything() {
 function Apps() {
   const { launch } = useOpenApp(failed);
   const apps = useApps();
+  const hidden = useHidden(apps);
   if (apps instanceof Error) return <Problem text={apps.message} />;
   return (
     <SkeletonReveal loading={!apps} skeleton={<RowsSkeleton />}>
@@ -199,12 +241,12 @@ function Apps() {
         <ul className={rowGrid} aria-label="Apps">
           {apps.map((a) => (
             <li key={a.id}>
-              <AppRow app={a} launch={(id) => void launch(id)} />
+              <AppRow app={a} launch={(id) => void launch(id)} hidden={hidden(a)} />
             </li>
           ))}
         </ul>
       ) : (
-        <Empty icon="library" title="No apps yet" line="Apps you make or add are listed here." />
+        <Empty line="No apps yet." create />
       )}
     </SkeletonReveal>
   );
@@ -248,7 +290,7 @@ function Files({ top, host, folder = "" }: { top?: boolean; host?: string; folde
             ))}
           </ul>
         ) : (
-          !missing && <Empty icon="file-01" title={top ? "No files yet" : "Nothing here yet"} line={top ? "Files you make in your apps are listed here." : "Files and folders put here are listed here."} />
+          !missing && <Empty line={top ? "No files yet." : "Nothing here yet."} create={top} />
         )}
       </SkeletonReveal>
     </>
@@ -327,7 +369,7 @@ function Drafts() {
           ))}
         </ul>
       ) : (
-        <Empty icon="pencil-edit-02" title="No drafts yet" line="An app you are making is a draft here until it is on Home." />
+        <Empty line="No drafts yet." create />
       )}
     </SkeletonReveal>
   );
@@ -386,7 +428,7 @@ function Unpublished() {
           })}
         </ul>
       ) : (
-        <Empty icon="store-01" title="Nothing unpublished" line="Apps in the repository that the store doesn't list yet are here." />
+        <Empty line="Nothing unpublished." />
       )}
     </SkeletonReveal>
   );
@@ -417,22 +459,14 @@ function Repository() {
   );
 }
 
-/** Where there is nothing to list yet: what would be here, and Create, the way to the first one. */
-function Empty({ icon, title, line }: { icon: IconName; title: string; line: string }) {
+/** Where there is nothing to list yet, as the kit's empty page is: a quiet line, and Create under it where that makes the first one. */
+function Empty({ line, create }: { line: string; create?: boolean }) {
   const add = useAddMenu();
   return (
-    <section className="flex flex-col items-center gap-4 pt-18 text-center max-desk:pt-12">
-      <span className="flex-none grid place-items-center size-10 rounded-md bg-muted text-ink-secondary">
-        <Icon name={icon} size={20} />
-      </span>
-      <div className="flex flex-col gap-2 max-w-120">
-        <h2 className="m-0 text-heading leading-heading font-medium">{title}</h2>
-        <p className="m-0 text-muted-foreground text-balance">{line}</p>
-      </div>
-      <Button className="secondary" onClick={add.start}>
-        Create
-      </Button>
-    </section>
+    <div className={alone}>
+      <p>{line}</p>
+      {create && <Button onClick={add.start}>Create</Button>}
+    </div>
   );
 }
 

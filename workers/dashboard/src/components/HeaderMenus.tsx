@@ -32,7 +32,7 @@ import { barButton, barWords, floatBar, headerMenu } from "./looks";
 /**
  * Signed out, first Sign in and Create (the New app dialog). Then Search, while Home's tips are on their
  * lit bulb (components/Help.tsx TipsBar), and the person: the first signed-in account's face or letters, or a guest's.
- * Under it is Alto's menu (AltoMenu), whose View opens the View menu from the same button, and whose Help lets its
+ * Under it is Alto's menu (AltoMenu), whose Help lets its
  * actions out from under the account's bar (components/Help.tsx HelpGoo). With `nav`, the sidebar is open and has
  * Search and the person (NavSidebar.tsx): neither is here.
  */
@@ -40,8 +40,8 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
   const { accounts, cloud } = useAccounts();
   const add = useAddMenu();
   const button = useRef<HTMLButtonElement>(null);
-  /** The menu under the account's button: Alto's, or the View menu its View opens. */
-  const [open, setOpen] = useState<"alto" | "view" | null>(null);
+  /** Alto's menu, under the account's button. */
+  const [open, setOpen] = useState(false);
   const [help, setHelp] = useState(false);
   // Help is Home's: another page (Back by a key or a swipe) closes it, as it closes a menu (Menu.tsx).
   useEffect(() => {
@@ -100,8 +100,8 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
                 className="header-avatar flex items-center justify-center w-7 h-7 p-0 border-none rounded-full bg-transparent [transition:background-color_80ms_ease-out] [&_.avatar]:w-6 [&_.avatar]:h-6 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-[length:10px] [&&.header-avatar]:[&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)]"
                 aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: not signed in`}
                 aria-haspopup="menu"
-                aria-expanded={open !== null}
-                onClick={() => setOpen((o) => (o ? null : "alto"))}
+                aria-expanded={open}
+                onClick={() => setOpen((o) => !o)}
               >
                 <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
               </button>
@@ -111,8 +111,7 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
           </Tooltip>
         </div>
       )}
-      {!nav && open === "view" && <ViewMenu anchor={button.current} onClose={() => setOpen(null)} />}
-      {!nav && open === "alto" && <AltoMenu anchor={button.current} onHome={onHome} onClose={() => setOpen(null)} onView={() => setOpen("view")} onHelp={() => setHelp(true)} />}
+      {!nav && open && <AltoMenu anchor={button.current} onHome={onHome} onClose={() => setOpen(false)} onHelp={() => setHelp(true)} />}
     </>
   );
 }
@@ -120,14 +119,14 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
 /**
  * Alto's menu, laid out after aiellie.apps' (apps/apps/src/me.tsx): in one section the accounts the shell is signed in
  * to, the default one checked, Manage accounts (in Settings) and Sign in or Sign out of the Alto Cloud (where it has a
- * sign-in); then Reload to update (while a new version waits), Settings, Agents (signed in), on Home View (`onView`: the
- * View menu, from the same button) and Help, and Install Alto (Chromium's install dialog, or the iOS hint); the
+ * sign-in); then Reload to update (while a new version waits), Settings, Agents (signed in), on Home Help, and
+ * Install Alto (Chromium's install dialog, or the iOS hint); the
  * notifications apps sent; and, beside the version, the theme. Help is `onHelp`, the header's, which lets its actions out
  * from under the account's bar. Without it this is the sidebar's (NavSidebar.tsx), which has Agents as a row and Install
  * beside the person: neither is here, and Help, on every page, is a menu beside this one with `help`'s rows and then the
  * privacy policy and the terms, which are not at the menu's foot.
  */
-export function AltoMenu({ anchor, align = "end", onHome, onClose, onView, onHelp, help = [] }: { anchor: HTMLElement | null; align?: "start" | "end"; onHome: boolean; onClose: () => void; onView: () => void; onHelp?: () => void; help?: GooeyAction[] }) {
+export function AltoMenu({ anchor, align = "end", onHome, onClose, onHelp, help = [] }: { anchor: HTMLElement | null; align?: "start" | "end"; onHome: boolean; onClose: () => void; onHelp?: () => void; help?: GooeyAction[] }) {
   const { accounts, cloud, saved } = useAccounts();
   const navigate = useNavigate();
   const { canInstall, updateReady } = usePwa();
@@ -172,11 +171,6 @@ export function AltoMenu({ anchor, align = "end", onHome, onClose, onView, onHel
       {cloud.status === "signed-in" && onHelp && (
         <MenuItem icon="robot-01" onClick={() => navigate("/agents")}>
           Agents
-        </MenuItem>
-      )}
-      {onHome && (
-        <MenuItem icon="filter-horizontal" onClick={onView}>
-          View
         </MenuItem>
       )}
       {onHome && onHelp && (
@@ -245,10 +239,7 @@ export function AltoMenu({ anchor, align = "end", onHome, onClose, onView, onHel
   );
 }
 
-const SETS = [
-  { value: "library", label: "Library", icon: "library" },
-  { value: "store", label: "Store", icon: "store-01" },
-] as const;
+const SETS = [{ value: "store", label: "Store", icon: "store-01" }] as const;
 
 const SHOWS = [
   { value: "grid", label: "Icons", icon: "grid-view" },
@@ -256,11 +247,11 @@ const SHOWS = [
 ] as const;
 /**
  * What Home shows and how (lib/home-view.ts), as a menu's rows, after aiellie.apps' Apps (apps/apps/src/apps.tsx View).
- * First Home's sets, a row each, checked while it is on: a press shows the set in Home's place, and another puts Home
- * back: the library (every app of the person's: Home's, the dock's, and what they took off Home), and for its members the
- * App Store's apps, one at a time. Then a row a setting, each with its choices in a menu beside it: as icons or a list;
- * their order; and their icons' size. For the View menu, and Home's own on its ground (pages/Dashboard.tsx), which opens
- * the App Store itself, so it has no Store row (`noStore`).
+ * First, for the App Store's members, its apps as a set: a row, checked while it is on: a press shows the set in Home's
+ * place, and another puts Home back. (The library was one too: it is a page now, pages/Library.tsx.) Then a row a
+ * setting, each with its choices in a menu beside it: as icons or a list; their order; and their icons' size. For the
+ * View menu, and Home's own on its ground (pages/Dashboard.tsx), which opens the App Store itself, so it has no Store
+ * row (`noStore`).
  */
 export function ViewRows({ noStore }: { noStore?: boolean }) {
   const view = useHomeView();
@@ -301,7 +292,7 @@ export function ViewRows({ noStore }: { noStore?: boolean }) {
     </>
   );
 }
-/** The View menu, under the account's button, whose menu's View opens it: Clear filters at its end puts Home back to how it starts. */
+/** The View menu, under View in the picked apps' bar on Home (pages/Dashboard.tsx): Clear filters at its end puts Home back to how it starts. */
 export function ViewMenu({ anchor, align = "end", onClose }: { anchor: HTMLElement | null; align?: "start" | "end"; onClose: () => void }) {
   const view = useHomeView();
   const changed = view.sets.length > 0 || view.show !== "grid" || view.sort !== "manual" || view.size !== "medium";

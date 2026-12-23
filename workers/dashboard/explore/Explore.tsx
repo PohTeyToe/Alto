@@ -41,6 +41,11 @@ export interface InShell {
   setDark: (dark: boolean) => void;
   /** To a page of the shell. */
   go: (path: string) => void;
+  /**
+   * The App Store, for whoever has it: whether an app listed here is one of the person's already, by its name
+   * (undefined for one the store doesn't have), and what its button does: adds it, or opens the one that is here.
+   */
+  store?: { has: (name: string) => boolean | undefined; add: (name: string) => void; open: (name: string) => void };
 }
 
 /** The apps a signed-out Home starts with (src/lib/public-apps.ts). */
@@ -56,6 +61,9 @@ export function Explore({ shell }: { shell?: InShell }) {
    * #fragment (a link's key), so it is kept for the shell to put back as it starts (src/lib/sign-in.ts).
    */
   function open(app?: { name: string }) {
+    // In the shell, for whoever has the store: the app is added right here, and one that is here opens.
+    const here = app && shell?.store?.has(app.name);
+    if (here !== undefined) return here ? shell!.store!.open(app!.name) : shell!.store!.add(app!.name);
     if (shell?.member) return go(HOME);
     // Canvas and Stickies work signed out, on Home as a guest's: their Add goes there, not to sign-in.
     if (app && GUEST_APPS.has(app.name)) return go(HOME);
@@ -176,7 +184,7 @@ export function Explore({ shell }: { shell?: InShell }) {
       )}
       <Main className="ex-main">
         {page === "explore" ? (
-          <Apps t={t} open={open} onDetails={setDetail} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
+          <Apps t={t} open={open} onDetails={setDetail} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} added={shell?.store && ((app) => shell.store!.has(app.name) === true)} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
         ) : page === "privacy" || page === "terms" ? (
           // In English in every language: the one text there is.
           <article className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />
