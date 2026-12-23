@@ -96,10 +96,12 @@ export class Store {
 }
 
 /** The file as the host reads and writes it. Artifacts (index.ts) gives it. */
-interface File {
+export interface File {
   store: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
   events: FileEvents;
+  /** Gives the artifact the title its file was named, where every page on it hears: set once the host runs. */
+  retitle?: (title: string) => Promise<unknown>;
 }
 
 const CHANGED = {
@@ -179,7 +181,8 @@ const ArtifactsHost = resource((file: File) => {
       return { version: artifact.version };
     },
     rename(title: string) {
-      writer(this);
+      // The file itself asks for whoever renamed it, once it knows they may (index.ts rename).
+      if (this.caller !== commands.self) writer(this);
       const artifact = made();
       const to = titleOf(title);
       if (artifact.title === to) return { title: to };
@@ -189,6 +192,11 @@ const ArtifactsHost = resource((file: File) => {
       return { title: to };
     },
   });
+
+  useEffect(() => {
+    file.retitle = (title) => commands.as(commands.self).rename(title);
+    return () => void (file.retitle = undefined);
+  }, [file, commands]);
 
   /** The artifact and its HTML as it is now, for a tool. */
   const found = () => ({ artifact: made(), page: file.store.page()! });
