@@ -320,8 +320,8 @@ function Update() {
 }
 
 /**
- * Install: what there is to install, as a gooey plus whose droplets rise from it, each a product by its own mark.
- * Alto (Chromium's install dialog, or on an iPhone the hint that says how), where this browser can install it and
+ * Install: what there is to install, as a gooey plus whose droplets rise from it: Alto by its face, Agentbase by the
+ * Agents page's icon. Alto (Chromium's install dialog, or on an iPhone the hint that says how), where this browser can install it and
  * hasn't; and Agentbase for Mac, once a build is published, by the Agents page's way to get it. One of the two alone is
  * a plain button that does it; neither, nothing.
  */

@@ -205,7 +205,7 @@ function GetAgentbase() {
 /** The person's Agentbase hosts: machines of theirs that run coding agents for them. A host's page starts one. */
 function HostList() {
   const [hosts] = useAgentbaseHosts();
-  // How to get Agentbase, under the hosts: asked for here, or by the sidebar's Install (NavSidebar.tsx GET_AGENTBASE).
+  // How to get Agentbase, under the hosts: asked for here, or by the sidebar's Install (NavSidebar.tsx Install).
   const [asked, setAdding] = useState(false);
   const adding = asked || (useLocation().state as { get?: boolean } | null)?.get === true;
   return (
