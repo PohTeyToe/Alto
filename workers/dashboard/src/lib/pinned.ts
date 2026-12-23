@@ -37,8 +37,15 @@ function subscribe(fn: () => void): () => void {
 export const usePinned = (): readonly string[] => useSyncExternalStore(subscribe, read);
 
 /** Pins the file with this key, or takes its pin off. */
-export function setPinned(key: string, on: boolean) {
-  pinned = [...read().filter((k) => k !== key), ...(on ? [key] : [])];
+export const setPinned = (key: string, on: boolean) => keep([...read().filter((k) => k !== key), ...(on ? [key] : [])]);
+
+/** A file's key changed, as it moved to a host (live-files.ts moveLiveFileTo): its pin is that key's now, in its place. */
+export function movePin(from: string, to: string) {
+  if (read().includes(from)) keep(read().map((k) => (k === from ? to : k)));
+}
+
+function keep(now: readonly string[]) {
+  pinned = now;
   try {
     localStorage.setItem(KEY, JSON.stringify(pinned));
   } catch {
