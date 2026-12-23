@@ -1,17 +1,9 @@
 /* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only IDE's own. */
 @import "alto-ui/kit.css";
 
-/* The main header: the open files' tabs, then "View only". With no file open, the words keep to the end. */
+/* The main header: the open files' tabs, then "View only" (the kit's .view-only). With no file open, the words keep to the end. */
 .grow {
   flex: 1;
-}
-.view-only {
-  flex: none;
-  padding: 0 8px;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
 }
 
 /* The files of a folder stand in from its name. A file after a folder keeps the gap two files have. */
