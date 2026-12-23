@@ -15,14 +15,19 @@ export interface Kept<S> {
   settle(older?: number): boolean;
 }
 
+/** How long a change is written again when other windows' writes take it out. Past that, two windows set the same thing. */
+const GIVES_WAY_MS = 1000;
+
 /**
  * `read` makes a state of the kept text, given the state here (so what is unchanged can stay the same objects); undefined
  * for a text that isn't one. `first`: the document while nothing is kept.
  *
- * Every window writes the whole text, so each reads it again right before it writes: a write from what a window last saw
- * would take out what another added since. Two that write at the same moment, faster than the browser tells one of the
- * other, both look again once it has (settle), so `make` may be laid twice and must come to the same. What this browser
- * had no room for stays in this window, laid over each newer text, and is written with the next change that fits.
+ * Every window writes the whole text, so each reads it again right before it writes: a write from what a window last
+ * saw would take out what another added since. Two that write at the same moment, faster than the browser tells one of
+ * the other, both look again once it has (settle), so `make` may be laid twice and must come to the same. Two that set
+ * the same thing would take turns forever, so a change gives way to what is kept GIVES_WAY_MS after it was first
+ * written. What this browser had no room for stays in this window, laid over each newer text, and is written with the
+ * next change that fits.
  */
 export function keptDocument<S>(key: string, read: (text: string, was: S | undefined) => S | undefined, first: () => S, storage: Pick<Storage, "getItem" | "setItem"> = localStorage): Kept<S> {
   const get = () => {
@@ -35,7 +40,15 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
   let text = get();
   let state = (text === null ? undefined : read(text, undefined)) ?? first();
   /** This window's changes that may not be kept: no room for them, or another window wrote at the same moment. */
-  let mine: { make: (state: S) => S; /** When it was last written. */ at: number }[] = [];
+  let mine: {
+    make: (state: S) => S;
+    /** When it was last written. */
+    at: number;
+    /** When it was first written; none while there is no room. */
+    first?: number;
+    /** Whether it was written again since. */
+    again?: boolean;
+  }[] = [];
   /** Whether a text was ever kept here: missing after that, it was taken elsewhere. */
   let seen = text !== null;
   /** Whether what is kept lacks something of this window's. */
@@ -48,6 +61,9 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
     const theirs = text === null ? undefined : read(text, state);
     if (theirs === undefined) return undefined;
     seen = true;
+    // One written late (a page the browser slowed down) is still written again once.
+    const old = performance.now() - GIVES_WAY_MS;
+    mine = mine.filter(({ first, again }) => !again || first === undefined || first > old);
     state = mine.reduce<S>((s, { make }) => make(s), theirs);
     if (lacking()) taken = true;
     return text!;
@@ -57,12 +73,20 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
     try {
       storage.setItem(key, made);
     } catch {
+      for (const change of mine) change.first = undefined;
       return false;
     }
     text = made;
     seen = true;
-    // Written again, with what was taken out: they start over.
-    if (taken) for (const change of mine) change.at = performance.now();
+    const now = performance.now();
+    for (const change of mine) {
+      // Written again, with what was taken out: they start over.
+      if (taken) {
+        change.at = now;
+        change.again = change.first !== undefined;
+      }
+      change.first ??= now;
+    }
     taken = false;
     return true;
   };
