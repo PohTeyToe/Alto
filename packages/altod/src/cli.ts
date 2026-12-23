@@ -17,7 +17,7 @@ import { checkPlace, openStore, storePath } from "./store.ts";
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
 
 const USAGE = `altod: an Alto host on this machine; each live file runs walled off in a box of its own.
-Run it from your Alto checkout: ${ALTOD} <command>
+Run it as: ${ALTOD} <command>
 
   init [--name <your name>] [--data <dir>]
       Makes this host's owner, and asks for the password that approves Alto on it.
