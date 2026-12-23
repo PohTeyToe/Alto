@@ -70,7 +70,7 @@ on a page drawn with the kit. Read the four files below before you change them, 
   `throw new StatewireReject("A list holds at most 500 items.", { code: "full" })`. Check `canWrite(this)` in every command
   that changes something.
 - People and agents share the commands. A tool's description says what it does and what it answers, so an agent needs
-  nothing else. After moving where data lives, reread the MCP server's instructions and every tool's description for
+  nothing else. After moving where data lives, or changing how the app shows something, reread the MCP server's instructions and every tool's description for
   what they say about it.
 - `alto.agents.start({ provider })` names the agent ("claude", "codex", "antigravity"): Alto's sheet offers it first and
   the person may pick another, so read the session's `provider` rather than assume yours. One no host runs yet rejects
