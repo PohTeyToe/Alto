@@ -146,7 +146,12 @@ export class AppStore extends DurableObject<Env> {
 
   /** Each of `users` as this app may know them; those in `known`, people a file of its knew before ids, by their account's. */
   peopleOf(users: string[], known: string[] = []): Record<string, AppPerson> {
-    return Object.fromEntries(users.map((u) => [u, this.#people.of(u, known.includes(u))]));
+    return Object.fromEntries(users.map((u) => [u, this.#people.give(u, known.includes(u))]));
+  }
+
+  /** A file of another app is about to be forked into this one: the ids its data names people by (people.ts adopt). */
+  adoptPeople(ids: Record<string, string>): void {
+    this.#people.adopt(ids);
   }
 
   /** Whose id in this app `id` is, or null. */

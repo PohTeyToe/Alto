@@ -13,6 +13,10 @@
 // the first time they are asked about. A file also keeps the ids of everyone who was ever on it then (app-runner.ts
 // "old-people"), who may have left before the store was asked.
 //
+// A file forked into another app holds the first app's ids in its data, so that app takes them over for the people it
+// hasn't named yet (`adopt`). Someone it named before the copy came has two ids there: in the copy the one its data
+// uses, everywhere else the app's own.
+//
 // An agent session with files of several apps open goes by another id in each, too (agent-sessions.ts sessionIdIn).
 //
 // Their name, picture and handle (which their files' addresses start with) reach the app only after their yes for it
@@ -34,6 +38,8 @@ export class People {
     private readonly known: (user: string) => boolean,
   ) {
     sql.exec(`CREATE TABLE IF NOT EXISTS people (user TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, agreed INTEGER)`);
+    // given: 0 while the app hasn't heard the id (`give`). A row from before the column may have been heard.
+    if (!sql.exec(`SELECT 1 FROM pragma_table_info('people') WHERE name = 'given'`).toArray().length) sql.exec(`ALTER TABLE people ADD COLUMN given INTEGER NOT NULL DEFAULT 1`);
   }
 
   /** The person, given an id the first time. Asked before anything else is written down about them, or they would seem known. */
@@ -42,8 +48,23 @@ export class People {
     if (row) return { id: row.id as string, agreed: row.agreed !== null };
     const old = known || this.known(user);
     const made = { id: old ? user : newId(), agreed: old };
-    this.sql.exec(`INSERT INTO people (user, id, agreed) VALUES (?, ?, ?)`, user, made.id, made.agreed ? Date.now() : null);
+    this.sql.exec(`INSERT INTO people (user, id, agreed, given) VALUES (?, ?, ?, ?)`, user, made.id, made.agreed ? Date.now() : null, old ? 1 : 0);
     return made;
+  }
+
+  /** The same for the app to hear: from then on the id is theirs for good. */
+  give(user: string, known = false): AppPerson {
+    const person = this.of(user, known);
+    this.sql.exec(`UPDATE people SET given = 1 WHERE user = ? AND given = 0`, user);
+    return person;
+  }
+
+  /** The ids another app names people by, whose data a file of this one starts with: theirs here too, unless this app has named them already. */
+  adopt(ids: Record<string, string>): void {
+    for (const [user, id] of Object.entries(ids)) {
+      this.of(user);
+      this.sql.exec(`UPDATE OR IGNORE people SET id = ?, given = 1 WHERE user = ? AND given = 0`, id, user);
+    }
   }
 
   /** Their yes for this app. */

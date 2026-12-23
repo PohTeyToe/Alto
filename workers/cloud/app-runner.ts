@@ -1348,7 +1348,10 @@ export class AppRunner extends DurableObject<Env> {
       if (no) return fail(no.code, no.message, no.status);
       to = { app, className: meta.className, name: randomId(16) };
       const target = this.#runner(to);
-      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]));
+      const ids = await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]);
+      // Before anything there is about them: the copy's app names them as its data does.
+      if (app !== meta.app) await this.#store(app).adoptPeople(ids).catch((e: unknown) => (isOldStore(e) ? undefined : Promise.reject(e)));
+      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, ids);
       if (!began) return fail("exists", "This live file exists already.", 409);
       try {
         const sink: CopierStub = {
