@@ -242,7 +242,7 @@ export function createSignIn(options: SignInOptions) {
     if (!p) return page(400, errorPage("This sign-in expired. Start again from Alto."));
     if (form.get("decision") === "deny") return back(p.redirectUri, { error: "access_denied", state: p.state });
     const owner = store.owner();
-    if (!owner) return page(503, errorPage("This host has no owner yet. Run altod init on it."));
+    if (!owner) return page(503, errorPage("This host has no owner yet. README.md says how to set it up."));
     const guard = guardOf(request);
     const refused = await guard.take();
     if (refused) return page(429, approvePage(id, p.client, owner.name, refused), new URL(p.redirectUri).origin);
@@ -293,7 +293,7 @@ export function createSignIn(options: SignInOptions) {
     const form = new URLSearchParams(await readCapped(request, 8 * 1024));
     const to = returnPath(form.get("return"));
     const owner = store.owner();
-    if (!owner) return page(503, errorPage("This host has no owner yet. Run altod init on it."));
+    if (!owner) return page(503, errorPage("This host has no owner yet. README.md says how to set it up."));
     const guard = guardOf(request);
     const refused = await guard.take();
     if (refused) return page(429, loginPage(to, owner.name, refused));

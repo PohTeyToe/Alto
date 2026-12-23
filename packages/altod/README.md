@@ -21,6 +21,9 @@ Then in Alto: **Manage accounts → Add account → Custom**, type `http://local
 that opens. `start` prints the exact address to type. To use it from your other devices, put HTTPS in front of it:
 [on Linux](#run-it-on-linux-a-vm-a-server-or-a-machine-at-home), [on a Mac](#run-it-on-a-mac).
 
+Nothing installs an `altod` command: `altod <command>` here is short for `node packages/altod/src/cli.ts <command>`,
+run in the checkout.
+
 It needs Node 24 or later and pnpm 11. On Linux, it also needs bubblewrap. altod runs the kit `pnpm host:kit` last
 built into `dist-host/`, so build it again after each pull (`pnpm -C packages/altod start` builds it, then starts).
 
@@ -324,7 +327,7 @@ paths, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.altod.p
 
 ## Options
 
-Run `altod help`, `altod --help`, or `altod -h` to list the commands and their options.
+Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the commands and their options.
 
 - If two `altod init` commands share a data folder, the first to save the owner succeeds. The other exits with
   code `2` and leaves the owner and password unchanged.
@@ -357,10 +360,11 @@ Run `altod help`, `altod --help`, or `altod -h` to list the commands and their o
   If the names refer to different files, every command stops before changing either database, even if one is empty.
   Keep both originals and work on a copy of the entire
   folder. Once you've identified the database you want, move the other database and any matching `-wal`, `-shm`
-  and `-journal` files out of the copy together. Run `altod devices --data <copy>` to check the sign-ins.
-  For a new host, run `altod init --data <empty-folder>`.
-  If you pass `--data`, the suggested `init`, `start`, `passwd`, `devices`, and `revoke` commands quote the path for a POSIX shell, as in
-  `altod passwd --data 'host data'`.
+  and `-journal` files out of the copy together. Run
+  `node packages/altod/src/cli.ts devices --data '<copy>'` to check the sign-ins.
+  For a new host, run `node packages/altod/src/cli.ts init --data '<empty-folder>'`.
+  The commands altod's messages suggest can be pasted as they are, in the checkout. If you pass `--data`, they quote
+  the path for a POSIX shell, as in `node packages/altod/src/cli.ts passwd --data 'host data'`.
 
 `start` prints the address to add in Alto (Settings → Accounts → Add account → Custom). Add it by exactly that
 address: Alto refuses a host whose sign-in names another one, so `127.0.0.1:8787` doesn't add a host that calls itself

@@ -4,6 +4,7 @@ import { existsSync, lstatSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { altodCommand } from "./commands.ts";
 import { DBAT_TABLES, type DbatSql, type Deployed } from "./kit.ts";
 
 export interface Owner {
@@ -102,7 +103,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
   // schema), and each says how to recover (README, "Keep the host's database").
   if (present(OLD_DB) && present("altod.sqlite")) {
     throw new Error(
-      `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files, and check the copy with altod devices --data <copy>. For a new host, pass --data with an empty folder.`,
+      `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files. For a new host, pass --data with an empty folder. To check the copy: ${altodCommand("devices", "<copy>")}`,
     );
   }
   let db: DatabaseSync;
