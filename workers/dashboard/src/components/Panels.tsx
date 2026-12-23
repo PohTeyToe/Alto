@@ -363,8 +363,9 @@ export function Panels({ left, right, bottom, headers = {}, names, sizes, defaul
       event.preventDefault();
       value.toggle(side);
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    // On the document, so before Alto's sidebar, which has ⌘B where no left panel here takes it (NavSidebar.tsx).
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [value, has]);
 
   // A drag or a resize key can close a panel, or open a closed one, so the state follows the layout whenever the

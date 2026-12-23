@@ -32,8 +32,8 @@ const RECENTS = 20;
 
 /**
  * Alto's sidebar, in a left panel along the window's start: whether it is open, kept for this device. On a `phone` it is
- * a sheet instead, over every page but an open app, which has the whole of it, and going anywhere puts it away. ⌘B or
- * Ctrl+B opens and closes it, as any left panel.
+ * a sheet instead, over every page but an open app, which has the whole of it, and going anywhere puts it away. ⌘B or Ctrl+B opens and closes it, but on a
+ * page with a left panel of its own (Developer), which has the key.
  */
 export function useNavSidebar(phone: boolean) {
   const { pathname, key } = useLocation();
@@ -50,8 +50,9 @@ export function useNavSidebar(phone: boolean) {
       e.preventDefault();
       if (!e.repeat) toggle();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // On the window, so after the page's own panels, which listen on the document (Panels.tsx).
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   });
   // The toggle is in the sidebar while that is open and in the header while it isn't: the one pressed goes, so the other has the focus.
   const open = !phone && kept;
