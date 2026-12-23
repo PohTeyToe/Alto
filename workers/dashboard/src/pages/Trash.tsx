@@ -2,8 +2,8 @@
 // as a place in Browse. A row has Put back and Delete now; Empty Trash deletes them all. Only the Alto cloud keeps a
 // Trash, for 30 days (lib/live-workers/model.ts). "trash" is a reserved handle.
 import { useEffect, useRef, useState } from "react";
-import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
+import { FileGlyph } from "../components/Glyph";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
@@ -92,7 +92,7 @@ export function Trash() {
                   const left = Math.max(1, Math.ceil((purgeAt(t.deleted) - now) / DAY));
                   return (
                     <li key={t.key} className="flex items-center gap-3 py-1.5 [--icon:40px]">
-                      <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
+                      <FileGlyph app={t.app} size={40} />
                       <span className="flex-1 min-w-0 flex flex-col [&>span]:truncate">
                         <span className="text-body leading-body font-medium">{t.title}</span>
                         <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>

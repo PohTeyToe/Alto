@@ -133,7 +133,8 @@
   min-width: 0;
   overflow: hidden;
   text-align: start;
-  text-overflow: ellipsis;
+  /* No dots: a name too long for its row slides along under the pointer to show the rest. */
+  text-overflow: clip;
   white-space: nowrap;
 }
 .sidebar-text[data-slides] {
@@ -162,8 +163,8 @@
 .sidebar-badge {
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--tint);
-  color: var(--tint-ink);
+  background: var(--kit-tint);
+  color: var(--kit-tint-ink);
   font-size: 10px;
   line-height: 16px;
 }

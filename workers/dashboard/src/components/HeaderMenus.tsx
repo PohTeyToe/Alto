@@ -123,7 +123,9 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
  * sign-in); then Reload to update (while a new version waits), Settings, Agents (signed in), on Home View (`onView`: the
  * View menu, from the same button) and Help, and Install Alto (Chromium's install dialog, or the iOS hint); the
  * notifications apps sent; and, beside the version, the theme. Help is `onHelp`, the header's, which lets its actions out
- * from under the account's bar; without it they are `help`'s rows, in a menu beside this one.
+ * from under the account's bar. Without it this is the sidebar's (NavSidebar.tsx), which has Agents as a row and Install
+ * beside the person: neither is here, and Help, on every page, is a menu beside this one with `help`'s rows and then the
+ * privacy policy and the terms, which are not at the menu's foot.
  */
 export function AltoMenu({ anchor, align = "end", onHome, onClose, onView, onHelp, help = [] }: { anchor: HTMLElement | null; align?: "start" | "end"; onHome: boolean; onClose: () => void; onView: () => void; onHelp?: () => void; help?: GooeyAction[] }) {
   const { accounts, cloud, saved } = useAccounts();
@@ -167,7 +169,7 @@ export function AltoMenu({ anchor, align = "end", onHome, onClose, onView, onHel
       <MenuItem icon="settings-01" onClick={() => openSettings()}>
         Settings
       </MenuItem>
-      {cloud.status === "signed-in" && (
+      {cloud.status === "signed-in" && onHelp && (
         <MenuItem icon="robot-01" onClick={() => navigate("/agents")}>
           Agents
         </MenuItem>
@@ -182,16 +184,23 @@ export function AltoMenu({ anchor, align = "end", onHome, onClose, onView, onHel
           Help
         </MenuItem>
       )}
-      {onHome && !onHelp && (
+      {!onHelp && (
         <MenuSub label="Help" icon="help-circle">
           {help.map((a) => (
             <MenuItem key={a.label} icon={a.icon} onClick={() => a.onClick(null)}>
               {a.label}
             </MenuItem>
           ))}
+          {help.length > 0 && <MenuSeparator />}
+          <MenuItem icon="square-lock-02" onClick={() => navigate("/privacy")}>
+            Privacy policy
+          </MenuItem>
+          <MenuItem icon="file-01" onClick={() => navigate("/terms")}>
+            Terms
+          </MenuItem>
         </MenuSub>
       )}
-      {installable && (
+      {installable && onHelp && (
         <MenuItem icon="download-01" onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
           Install {PRODUCT_NAME}
         </MenuItem>
@@ -227,9 +236,11 @@ export function AltoMenu({ anchor, align = "end", onHome, onClose, onView, onHel
           ))}
         </div>
       </div>
-      <div className="menu-legal flex gap-3 px-2 pb-1.5 text-caption leading-caption text-(color:--menu-subtle) [&_a]:text-inherit [&_a]:no-underline [&_a:is(:hover,_:focus-visible)]:underline [&_a]:outline-none">
-        <LegalLinks menu />
-      </div>
+      {onHelp && (
+        <div className="menu-legal flex gap-3 px-2 pb-1.5 text-caption leading-caption text-(color:--menu-subtle) [&_a]:text-inherit [&_a]:no-underline [&_a:is(:hover,_:focus-visible)]:underline [&_a]:outline-none">
+          <LegalLinks menu />
+        </div>
+      )}
     </Menu>
   );
 }

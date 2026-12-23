@@ -7,6 +7,7 @@ import { useNavigate } from "react-router";
 import { findByName } from "alto-ui/find";
 import { AppIcon } from "./AppIcon";
 import { Dialog } from "./Dialog";
+import { FileGlyph } from "./Glyph";
 import { Icon, type IconName } from "./Icon";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
@@ -33,7 +34,7 @@ const SHOWN = 50;
 const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph: IconName } & Where)[] = [
   { key: "settings", name: "Settings", settings: "ai", meta: `${PRODUCT_NAME}'s settings.`, glyph: "settings-01" },
   ...SETTINGS_FINDS.map((f) => ({ key: f.key, name: f.name, within: f.within, settings: f.pane, setting: f.within && f.name, meta: f.within ? `In Settings, under ${f.within}.` : "A part of Settings.", glyph: f.icon })),
-  { key: "dev", name: "Dev", path: "/dev", meta: "Where apps are made.", glyph: "source-code" },
+  { key: "chat", name: "Chat", path: "/chat", meta: "A conversation with the assistant, which makes apps.", glyph: "message-01" },
 ];
 
 /** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings (with a setting in it in view). */
@@ -41,11 +42,11 @@ type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsP
 const tabOf = (tab: string | OpenAt | undefined): Where | undefined => (tab ? { tab } : undefined);
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
-type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where | undefined> };
+type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | { file: HomeFile["app"] } | IconName; open: () => Promise<Where | undefined> };
 
-/** An app's picture, or for one of Alto's places its icon, in the room the picture would take. */
+/** An app's picture; for a file a page with its app's icon on the corner, as the sidebar, Library and Browse draw one (Glyph.tsx); or for one of Alto's places its icon, in the room the picture would take. */
 function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
-  if (typeof icon !== "string") return <AppIcon {...icon} />;
+  if (typeof icon !== "string") return "file" in icon ? <FileGlyph app={icon.file} size={large ? 56 : 20} /> : <AppIcon {...icon} />;
   return (
     // One of Alto's places: its icon, where an app has its picture; on the card, on a tile.
     <span className="find-glyph grid flex-none place-items-center w-[var(--icon)] h-[var(--icon)] [.find-shown_&]:rounded-[14px] [.find-shown_&]:bg-(color:--find-tile-2)">
@@ -90,7 +91,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     ext: f.app.extension,
     meta: `A ${f.draft ? "draft" : "file"} in ${f.app.name}, on ${place(f)}.`,
     does: `Open in ${f.app.name}`,
-    icon: { name: f.app.name, icon: f.app.icon, appKey: f.app.key },
+    icon: { file: f.app },
     open: async () => ({ tab: await openHomeFile(f) }),
   }));
   const typed = query.trim();

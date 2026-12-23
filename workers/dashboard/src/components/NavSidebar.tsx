@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { Sidebar, SidebarAccount, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
+import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, type DevAppSummary } from "../lib/dev-store";
-import { openHomeFile } from "../lib/files";
+import { openHomeFile, type HomeFile } from "../lib/files";
+import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { openQuickOpen } from "../lib/sandbox";
 import { say } from "../lib/say";
@@ -19,6 +20,8 @@ import { AppIcon } from "./AppIcon";
 import { Avatar } from "./Avatar";
 import { Button, IconButton } from "./Button";
 import { AltoMenu, ViewMenu } from "./HeaderMenus";
+import { ConfirmDialog } from "./HomeSheets";
+import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { useHelp } from "./Help";
 import { HistoryButtons } from "./HistoryButtons";
 import { Icon } from "./Icon";
@@ -26,7 +29,7 @@ import { FileGlyph } from "./Glyph";
 import { useAddMenu } from "./NewApp";
 import { PanelSheet, Split, useLeftPanelOnPage } from "./Panels";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
-import { flatBar } from "./looks";
+import { flatBar, headerMenu } from "./looks";
 
 /** Its width when it opens, its smallest and its largest: Agentbase's, in px, as the shell's rem is 14. */
 const SIZE = ["288px", "192px", "448px"] as const;
@@ -165,35 +168,9 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
 function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { goFromHere } = useOpenApp(failed);
   const add = useAddMenu();
   const signedOut = useAccounts().cloud.status === "signed-out";
   const start = sheet && signedOut;
-  const tree = useFiles();
-  // The apps being made, and the conversations with the assistant that have a name: read again as the person moves about.
-  const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
-  useEffect(() => {
-    const read = () => void listDevApps().then(setDrafts, () => {});
-    read();
-    return onDevAppsChanged(read);
-  }, []);
-  const [chats, setChats] = useState<Chat[]>([]);
-  const readChats = () => void listChats().then(setChats, () => {});
-  useEffect(readChats, [pathname]);
-  const recents = useMemo(
-    () =>
-      [
-        ...(tree && !(tree instanceof Error) ? tree.files : [])// Not an app's home file, as its host says or this device knew before it did.
-          .flatMap((file) => (file.at && !file.home && !file.liveFile?.home ? [{ kind: "file" as const, at: file.at, file }] : [])),
-        ...drafts.map((draft) => ({ kind: "draft" as const, at: draft.updatedAt, draft })),
-        ...chats.flatMap((chat) => (chat.title ? [{ kind: "chat" as const, at: chat.at, chat }] : [])),
-      ]
-        .sort((a, b) => b.at - a.at)
-        .slice(0, RECENTS),
-    [tree, drafts, chats],
-  );
-  const tab = activeAppId(pathname);
-
   // A link, so it opens in a new browser tab as one does.
   const to = (href: string) => ({
     href,
@@ -223,10 +200,10 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
             </SidebarItem>
           )}
           {/* A new conversation with the assistant, which makes apps: the agent's two dots. One already begun is a row of Recents. */}
-          <SidebarItem media={<AgentDots />} selected={pathname === "/dev/chat"} {...to("/dev/chat")}>
+          <SidebarItem media={<AgentDots />} selected={pathname === "/chat"} {...to("/chat")}>
             Chat
           </SidebarItem>
-          <SidebarItem media={<Icon name="robot-01" />} selected={pathname === "/agents" || pathname.startsWith("/agents/")} {...to("/agents")}>
+          <SidebarItem media={<Icon name="robot-01" />} badge="Beta" selected={pathname === "/agents" || pathname.startsWith("/agents/")} {...to("/agents")}>
             Agents
           </SidebarItem>
           <SidebarItem media={<Icon name="library" />} selected={pathname === "/library" || pathname.startsWith("/library/")} {...to("/library")}>
@@ -253,50 +230,15 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
             </Button>
           </div>
         ) : (
-          <Person onHome={onHome} />
+          // The person, and beside them Install, where this browser can install Alto as an app of its own.
+          <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0">
+            <Person onHome={onHome} />
+            <Install />
+          </div>
         )
       }
     >
-      <SidebarSection label="Recents">
-        {/* The files opened on this device are all in the first answer. */}
-        {tree && !(tree instanceof Error) && recents.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">Nothing yet.</p>}
-        {/* Each by its picture, as Browse draws them (Glyph.tsx): a file is a page with its app's icon on the corner, a draft its app's icon, a chat the agent's dots. */}
-        {recents.map((r) =>
-          r.kind === "file" ? (
-            <SidebarItem key={r.file.key} media={<FileGlyph app={r.file.app} size={16} />} selected={!!tab && r.file.liveFile?.id === tab} onClick={() => void openHomeFile(r.file).then(goFromHere(), failed)}>
-              {r.file.title}
-            </SidebarItem>
-          ) : r.kind === "draft" ? (
-            <SidebarItem key={r.draft.id} media={<AppIcon name={r.draft.name} icon={r.draft.icon} appKey={r.draft.id} />} selected={pathname === `/dev/${r.draft.id}`} {...to(`/dev/${r.draft.id}`)}>
-              {r.draft.name}
-            </SidebarItem>
-          ) : (
-            <SidebarItem
-              key={r.chat.id}
-              media={<AgentDots />}
-              selected={pathname === `/dev/chat/${r.chat.id}`}
-              {...to(`/dev/chat/${r.chat.id}`)}
-              end={
-                <IconButton
-                  size="sm"
-                  icon="delete-02"
-                  label={`Delete chat: ${r.chat.title}`}
-                  tip="Delete chat"
-                  onClick={() =>
-                    void deleteChat(r.chat.id).then(() => {
-                      readChats();
-                      // The one on screen is gone: a new one in its place.
-                      if (window.location.pathname === `/dev/chat/${r.chat.id}`) navigate("/dev/chat");
-                    }, failed)
-                  }
-                />
-              }
-            >
-              {r.chat.title}
-            </SidebarItem>
-          ),
-        )}
-      </SidebarSection>
+      <Recents />
     </Sidebar>
   );
 }
@@ -354,8 +296,259 @@ function Person({ onHome }: { onHome: boolean }) {
         onClick={() => setOpen((o) => (o ? null : "alto"))}
       />
       {open === "view" && <ViewMenu anchor={button.current} align="start" onClose={() => setOpen(null)} />}
-      {open === "alto" && <AltoMenu anchor={button.current} align="start" onHome={onHome} onClose={() => setOpen(null)} onView={() => setOpen("view")} help={help.actions} />}
+      {/* Help's rows: the tips are Home's, and Install is the button beside the person. */}
+      {open === "alto" && <AltoMenu anchor={button.current} align="start" onHome={onHome} onClose={() => setOpen(null)} onView={() => setOpen("view")} help={help.actions.filter((a) => a.icon !== "download-01" && (onHome || a.icon !== "bulb"))} />}
       {help.video}
+    </>
+  );
+}
+
+/** Install Alto: Chromium's install dialog, or on an iPhone the hint that says how. Nothing where it can't be installed, or already is. */
+function Install() {
+  const { canInstall } = usePwa();
+  if (!canInstall && !(isIosSafari() && !isStandalone())) return null;
+  return (
+    <div className={flatBar}>
+      <IconButton icon="download-01" label={`Install ${PRODUCT_NAME}`} tip={`Install ${PRODUCT_NAME}`} onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))} />
+    </div>
+  );
+}
+
+/** A row's More, at its end under the pointer: a menu of what can be done with the thing. */
+function More({ name, children }: { name: string; children: ReactNode }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <IconButton ref={button} size="sm" icon="more-horizontal" label={`More for ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+      {open && (
+        <Menu label={name} anchor={button.current} align="start" width={180} className={headerMenu} onClose={() => setOpen(false)}>
+          {children}
+        </Menu>
+      )}
+    </>
+  );
+}
+
+/** One of Recents: a file opened here, a draft, or a conversation with the assistant that has a name. */
+type Recent = { at: number; name: string } & ({ kind: "file"; file: HomeFile } | { kind: "draft"; draft: DevAppSummary } | { kind: "chat"; chat: Chat });
+
+/** How Recents shows, kept on this device, after Agentbase's Filter and sort: which kind, how far back, its groups and its order. */
+type RecentsView = { kind: "all" | Recent["kind"]; since: "any" | "day" | "week" | "month"; group: "none" | "date" | "kind"; sort: "recent" | "name" };
+const KINDS: { value: RecentsView["kind"]; label: string }[] = [
+  { value: "all", label: "Everything" },
+  { value: "file", label: "Files" },
+  { value: "draft", label: "Drafts" },
+  { value: "chat", label: "Chats" },
+];
+const DAY = 24 * 60 * 60 * 1000;
+const SINCE: { value: RecentsView["since"]; label: string; days: number }[] = [
+  { value: "any", label: "Any time", days: Infinity },
+  { value: "day", label: "Today", days: 1 },
+  { value: "week", label: "Past week", days: 7 },
+  { value: "month", label: "Past month", days: 30 },
+];
+const GROUPS: { value: RecentsView["group"]; label: string }[] = [
+  { value: "none", label: "None" },
+  { value: "date", label: "Date" },
+  { value: "kind", label: "Kind" },
+];
+const SORTS: { value: RecentsView["sort"]; label: string }[] = [
+  { value: "recent", label: "Last activity" },
+  { value: "name", label: "Name" },
+];
+const label = <T extends string>(of: { value: T; label: string }[], value: T) => of.find((o) => o.value === value)!.label;
+/** The day a thing was last touched, as a group's name. */
+const dayOf = (at: number, now: number) => {
+  const days = Math.floor((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY);
+  return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "Previous 7 days" : days < 30 ? "Previous 30 days" : "Older";
+};
+
+/**
+ * Recents: what the person had open or worked on last, whatever it is: files, the apps being made (drafts) and the
+ * conversations with the assistant, the newest first. Each by its picture, as Browse draws them (Glyph.tsx): a file is a
+ * page with its app's icon on the corner, a draft its app's icon; a chat has none. Under the pointer the section has Filter
+ * and sort, and each row More.
+ */
+function Recents() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { goFromHere } = useOpenApp(failed);
+  const tree = useFiles();
+  // The apps being made, and the conversations with the assistant that have a name: read again as the person moves about.
+  const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
+  useEffect(() => {
+    const read = () => void listDevApps().then(setDrafts, () => {});
+    read();
+    return onDevAppsChanged(read);
+  }, []);
+  const [chats, setChats] = useState<Chat[]>([]);
+  const readChats = () => void listChats().then(setChats, () => {});
+  useEffect(readChats, [pathname]);
+  const [view, setView] = useKept<RecentsView>("alto:recents", { kind: "all", since: "any", group: "none", sort: "recent" });
+  const [filter, setFilter] = useState<HTMLElement | null>(null);
+  const [deleting, setDeleting] = useState<DevAppSummary>();
+  const tab = activeAppId(pathname);
+  const shown = useMemo(() => {
+    const now = Date.now();
+    const all: Recent[] = [
+      // Not an app's home file, as its host says or this device knew before it did.
+      ...(tree && !(tree instanceof Error) ? tree.files : []).flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home ? [{ kind: "file", at: file.at, name: file.title, file }] : [])),
+      ...drafts.map((draft): Recent => ({ kind: "draft", at: draft.updatedAt, name: draft.name, draft })),
+      ...chats.flatMap((chat): Recent[] => (chat.title ? [{ kind: "chat", at: chat.at, name: chat.title, chat }] : [])),
+    ];
+    const since = SINCE.find((s) => s.value === view.since)!.days;
+    return all
+      .filter((r) => (view.kind === "all" || r.kind === view.kind) && (since === Infinity || now - r.at < since * DAY))
+      .sort((a, b) => b.at - a.at)
+      .slice(0, RECENTS)
+      .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
+  }, [tree, drafts, chats, view]);
+  const groups = useMemo(() => {
+    if (view.group === "none") return undefined;
+    const now = Date.now();
+    const by = new Map<string, Recent[]>();
+    for (const r of shown) {
+      const name = view.group === "date" ? dayOf(r.at, now) : label(KINDS, r.kind);
+      by.set(name, [...(by.get(name) ?? []), r]);
+    }
+    // Days from the newest; kinds in their own order.
+    const order = view.group === "date" ? ["Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"] : KINDS.map((k) => k.label);
+    return order.flatMap((name) => (by.has(name) ? [{ name, rows: by.get(name)! }] : []));
+  }, [shown, view.group]);
+
+  // A link, so it opens in a new browser tab as one does.
+  const to = (href: string) => ({
+    href,
+    onClick: (e: MouseEvent) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      navigate(href);
+    },
+  });
+  const openFile = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
+  const row = (r: Recent) =>
+    r.kind === "file" ? (
+      <SidebarItem
+        key={r.file.key}
+        media={<FileGlyph app={r.file.app} size={16} />}
+        selected={!!tab && r.file.liveFile?.id === tab}
+        onClick={() => openFile(r.file)}
+        end={
+          <More name={r.name}>
+            <MenuItem icon="arrow-up-right-01" onClick={() => openFile(r.file)}>
+              Open
+            </MenuItem>
+            <MenuItem icon="library" onClick={() => navigate(`/library/at/${encodeURIComponent(r.file.host)}${r.file.folder ? `/${encodeURIComponent(r.file.folder)}` : ""}`)}>
+              Show in Library
+            </MenuItem>
+          </More>
+        }
+      >
+        {r.name}
+      </SidebarItem>
+    ) : r.kind === "draft" ? (
+      <SidebarItem
+        key={r.draft.id}
+        media={<AppIcon name={r.draft.name} icon={r.draft.icon} appKey={r.draft.id} />}
+        selected={pathname === `/dev/${r.draft.id}`}
+        {...to(`/dev/${r.draft.id}`)}
+        end={
+          <More name={r.name}>
+            <MenuItem icon="arrow-up-right-01" onClick={() => navigate(`/dev/${r.draft.id}`)}>
+              Open
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem icon="delete-02" danger onClick={() => setDeleting(r.draft)}>
+              Delete
+            </MenuItem>
+          </More>
+        }
+      >
+        {r.name}
+      </SidebarItem>
+    ) : (
+      <SidebarItem
+        key={r.chat.id}
+        selected={pathname === `/chat/${r.chat.id}`}
+        {...to(`/chat/${r.chat.id}`)}
+        end={
+          <More name={r.name}>
+            <MenuItem icon="arrow-up-right-01" onClick={() => navigate(`/chat/${r.chat.id}`)}>
+              Open
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem
+              icon="delete-02"
+              danger
+              onClick={() =>
+                void deleteChat(r.chat.id).then(() => {
+                  readChats();
+                  // The one on screen is gone: a new one in its place.
+                  if (window.location.pathname === `/chat/${r.chat.id}`) navigate("/chat");
+                }, failed)
+              }
+            >
+              Delete
+            </MenuItem>
+          </More>
+        }
+      >
+        {r.name}
+      </SidebarItem>
+    );
+  const choices = <T extends string>(of: { value: T; label: string }[], value: T, pick: (value: T) => void) =>
+    of.map((o) => (
+      <MenuItem key={o.value} checked={o.value === value} onClick={() => pick(o.value)}>
+        {o.label}
+      </MenuItem>
+    ));
+  return (
+    <>
+      <SidebarSection label="Recents" end={<IconButton size="sm" icon="filter-horizontal" label="Filter and sort" tip="Filter and sort" aria-haspopup="menu" aria-expanded={!!filter} onClick={(e) => setFilter(filter ? null : e.currentTarget)} />}>
+        {/* The files opened on this device are all in the first answer. */}
+        {tree && !(tree instanceof Error) && shown.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">{view.kind === "all" && view.since === "any" ? "Nothing yet." : "Nothing matches."}</p>}
+        {groups
+          ? groups.map((g) => (
+              <SidebarGroup key={g.name} label={g.name}>
+                {g.rows.map(row)}
+              </SidebarGroup>
+            ))
+          : shown.map(row)}
+      </SidebarSection>
+      {filter && (
+        <Menu label="Filter and sort" anchor={filter} align="start" width={224} className={headerMenu} onClose={() => setFilter(null)}>
+          <MenuLabel>Filter</MenuLabel>
+          <MenuSub label="Kind" value={label(KINDS, view.kind)}>
+            {choices(KINDS, view.kind, (kind) => setView({ ...view, kind }))}
+          </MenuSub>
+          <MenuSub label="Last activity" value={label(SINCE, view.since)}>
+            {choices(SINCE, view.since, (since) => setView({ ...view, since }))}
+          </MenuSub>
+          <MenuSeparator />
+          <MenuLabel>Sort</MenuLabel>
+          <MenuSub label="Group by" value={label(GROUPS, view.group)}>
+            {choices(GROUPS, view.group, (group) => setView({ ...view, group }))}
+          </MenuSub>
+          <MenuSub label="Sort by" value={label(SORTS, view.sort)}>
+            {choices(SORTS, view.sort, (sort) => setView({ ...view, sort }))}
+          </MenuSub>
+        </Menu>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          key={deleting.id}
+          title={`Delete ${deleting.name}?`}
+          text="This permanently deletes the draft and all its files."
+          action="Delete"
+          onClose={() => setDeleting(undefined)}
+          onConfirm={() => {
+            const gone = deleting.id;
+            setDeleting(undefined);
+            void import("../lib/dev-apps").then((m) => m.removeDevApp(gone)).then(() => window.location.pathname === `/dev/${gone}` && navigate("/chat"), failed);
+          }}
+        />
+      )}
     </>
   );
 }

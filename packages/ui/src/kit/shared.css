@@ -28,6 +28,8 @@
   --kit-tint: #eaf0f9;
   --kit-tint-2: #dce1ed;
   --kit-on-tint: #123f86;
+  /* A badge's word on that ground (the sidebar's Beta). */
+  --kit-tint-ink: #2b67c5;
   --kit-danger-soft: #fdeded;
   --kit-danger-ink: #701315;
   --kit-problem-ground: #fdeded;
@@ -49,6 +51,7 @@
     --kit-tint: #2a3a56;
     --kit-tint-2: #33466a;
     --kit-on-tint: #b9d2ff;
+    --kit-tint-ink: #9dc0ff;
     --kit-danger-soft: #ff63691f;
     --kit-danger-ink: #ffb4ab;
     --kit-problem-ground: #3b2423;
@@ -69,6 +72,7 @@
   --kit-tint: #2a3a56;
   --kit-tint-2: #33466a;
   --kit-on-tint: #b9d2ff;
+  --kit-tint-ink: #9dc0ff;
   --kit-danger-soft: #ff63691f;
   --kit-danger-ink: #ffb4ab;
   --kit-problem-ground: #3b2423;

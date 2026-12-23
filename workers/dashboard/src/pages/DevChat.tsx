@@ -14,7 +14,7 @@ import {
 import { AppIcon } from "../components/AppIcon";
 import { ChatHello } from "../components/ChatHello";
 import { IconButton } from "../components/Button";
-import { Critter } from "../components/Critter";
+import { AltoFace } from "../components/AltoFace";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { NARROW, usePanels } from "../components/Panels";
@@ -46,7 +46,7 @@ const chatAttachments = "chat-attachments flex flex-wrap gap-1.5 empty:hidden [.
 const chatPick = "chat-pick [&.menu]:w-70 [&.menu]:max-h-[min(380px,calc(100dvh_-_16px))]";
 
 /**
- * /dev/chat: a conversation with Developer's assistant (DevAsk.tsx's useDevAssistant) as a page, drawn with
+ * /chat: a conversation with Developer's assistant (DevAsk.tsx's useDevAssistant) as a page, drawn with
  * assistant-ui in the design system's parts: Composer (its card on a new thread, its one line under a conversation),
  * Attachment's chip, Message, ToolCall and ThinkingIndicator. A new thread offers requests to try, as pills, and its
  * composer names the model the assistant asks, over a menu of them. The composer's plus opens
@@ -108,7 +108,7 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
     <ThreadPrimitive.Root className="chat flex-1 min-w-0 min-h-0 flex flex-col text-body leading-body [&:not([data-empty])_:is(.chat-model,_.chat-mic,_.chat-primary)]:order-2" data-empty={empty ? "" : undefined}>
       <ThreadPrimitive.Viewport className="chat-view flex-1 min-h-0 flex flex-col items-center pt-6 px-6 pb-0 overflow-y-auto [&>*]:flex-none [&>*]:w-full [&>*]:max-w-184 [.chat[data-empty]_&]:justify-center [.chat[data-empty]_&]:pb-[calc(24px_+_var(--safe-bottom))] max-desk:pt-4 max-desk:px-4 max-desk:pb-0">
         {empty && (
-          <ChatHello face={<Critter shape="orb" size={56} />} greeting="What do you want to make?" pills={ideas.map((idea) => ({ label: idea.label, onPick: () => void aui.thread().append(idea.ask) }))} />
+          <ChatHello face={<AltoFace size={56} />} greeting="What do you want to make?" pills={ideas.map((idea) => ({ label: idea.label, onPick: () => void aui.thread().append(idea.ask) }))} />
         )}
         <ThreadPrimitive.Messages>{({ message }) => (message.role === "user" ? <Asked /> : <Answer />)}</ThreadPrimitive.Messages>
         {/* Under a conversation the composer stays at the foot of the page, over what scrolls behind it. */}

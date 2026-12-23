@@ -73,9 +73,9 @@ export function Layout() {
   const windows = useWindows();
   const tabs = useTabs();
   const active = activeAppId(location.pathname);
-  // The sidebar is the chat with Alto, which Alto's face on Home opens. Developer has that assistant in its own page, so there it is away.
+  // The sidebar is the chat with Alto, which Alto's face opens: Home's, in its dock, and the one in the corner of the other pages. Chat is that assistant's own page, and a draft has it in its corner, so there it is away.
   const chatBar = useSidebar();
-  const chat = !/^\/dev(\/|$)/.test(location.pathname);
+  const chat = !/^\/(chat|dev)(\/|$)/.test(location.pathname);
   const sidebar = chat ? chatBar : { ...chatBar, open: false, panel: false, popup: false };
   // Alto's own sidebar, in a left panel at the start: where to go (NavSidebar.tsx).
   const nav = useNavSidebar(sidebar.phone);
@@ -307,6 +307,18 @@ export function Layout() {
         </main>
         </WithNavSidebar>
       </WithSidebar>
+      {/* Alto's face in the bottom right corner of the shell's own pages, but Home, whose dock has it, and Chat, which is the assistant's page: it opens the chat in its small panel over it (Sidebar.tsx). Not over an open app, nor while the chat is docked. */}
+      {chat && !onHome && !inApp && !sidebar.panel && (
+        <button
+          type="button"
+          className="chat-face fixed right-4 bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] [transition:transform_150ms_ease-in-out] hover:[transform:scale(1.06)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 motion-reduce:[transition:none]"
+          aria-label="Ask Alto"
+          aria-expanded={sidebar.popup}
+          onClick={sidebar.toggle}
+        >
+          <AltoFace size={40} />
+        </button>
+      )}
       {add.dialogs}
       <DropToInstall />
       <Said />

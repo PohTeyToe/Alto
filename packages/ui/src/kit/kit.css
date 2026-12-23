@@ -70,7 +70,7 @@
   /* A control that is on. */
   --tint: var(--kit-tint);
   --tint-2: var(--kit-tint-2);
-  --tint-ink: #2b67c5;
+  --tint-ink: var(--kit-tint-ink);
   --on-tint: var(--kit-on-tint);
   --blue: var(--kit-blue);
   --blue-2: #345cae;
@@ -107,7 +107,6 @@
 
     --navy: #7aa7f7;
     --pick: #2f3b52;
-    --tint-ink: #9dc0ff;
     --blue-2: #5b88e3;
 
     --danger: #ff8a80;

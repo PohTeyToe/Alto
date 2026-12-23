@@ -36,8 +36,8 @@ const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
 const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
 
 /**
- * Chat, and the app being made, in panels (components/Panels.tsx). /dev/chat is a conversation with the assistant as a
- * page (DevChat.tsx), and /dev/chat/<thread> one already begun, with the app it is about running in the right panel,
+ * Chat, and the app being made, in panels (components/Panels.tsx). /chat is a conversation with the assistant as a
+ * page (DevChat.tsx), and /chat/<thread> one already begun, with the app it is about running in the right panel,
  * where Add tab puts a Code toggle in the panel's header to see its code instead. /dev/<id> is one app open to work on,
  * running (DevWorkspace.tsx), with its code in the right panel and its logs in the bottom one: a draft, or an installed
  * app to look at, itself running beside the files of its build, read-only. An app's menu and its dialogs are here.
@@ -47,15 +47,15 @@ const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
  */
 export function Dev() {
   const { id: param, thread } = useParams();
-  // /dev/chat names a page, not an app: a dev app's id starts "dev-", and any other id is an installed app's.
+  // /chat names no app: at /dev/<id> a dev app's id starts "dev-", and any other id is an installed app's.
   // /dev/store, /dev/apps and /dev/files were pages once: what they listed is under Chat's plus.
-  const inChat = param === "chat";
+  const inChat = param === undefined;
   const gone = param === "store" || param === "apps" || param === "files";
   const id = inChat || gone ? undefined : param;
   const homeId = id && !id.startsWith("dev-") ? id : undefined;
   const navigate = useNavigate();
   useEffect(() => {
-    if (gone) navigate("/dev/chat", { replace: true });
+    if (gone) navigate("/chat", { replace: true });
   }, [gone]);
   const [apps, setApps] = useState<DevAppSummary[] | null>(null);
   const [installed, setInstalled] = useState<Set<string>>(new Set());
@@ -303,7 +303,7 @@ export function Dev() {
             <div className="dev-missing flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_h2]:m-0 [&_h2]:text-heading [&_h2]:font-book [&_h2]:text-foreground [&_p]:m-0 [&_.button]:mt-3">
               <h2>This app isn&apos;t here</h2>
               <p>It may have been deleted, or the link may be wrong.</p>
-              <Button className="secondary" onClick={() => navigate("/dev")}>
+              <Button className="secondary" onClick={() => navigate("/chat")}>
                 All apps
               </Button>
             </div>
@@ -409,7 +409,7 @@ export function Dev() {
               const gone = deleting.id;
               setDeleting(null);
               void removeDevApp(gone).then(
-                () => gone === id && navigate("/dev"),
+                () => gone === id && navigate("/chat"),
                 (e: Error) => setStatus(e.message),
               );
             }}
