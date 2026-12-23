@@ -92,7 +92,13 @@ async function send(request: Request, url: URL, address: string): Promise<Respon
       if (empty) res.resume();
       else if (encoding === "gzip" || encoding === "br") stream = decodedBody(res, encoding, signal);
       else stream = Readable.toWeb(res) as ReadableStream<Uint8Array>;
-      resolve(new Response(stream, { status, statusText: res.statusMessage ?? "", headers: out }));
+      // A throw in this callback would end altod, and Response takes neither every status nor every reason phrase.
+      try {
+        resolve(new Response(stream, { status, statusText: res.statusMessage ?? "", headers: out }));
+      } catch (e) {
+        res.destroy();
+        reject(new Error(`${url.host} answered ${status}, which can't be passed on: ${(e as Error).message}`));
+      }
     });
     req.on("error", (e) => {
       clearTimeout(timer);
