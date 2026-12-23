@@ -21,6 +21,7 @@ import { HistoryButtons } from "./HistoryButtons";
 import { Icon } from "./Icon";
 import { useAddMenu } from "./NewApp";
 import { PanelSheet, Split } from "./Panels";
+import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { flatBar } from "./looks";
 
 /** Its width when it opens, its smallest and its largest: Agentbase's, in px, as the shell's rem is 14. */
@@ -32,7 +33,8 @@ const RECENTS = 20;
 
 /**
  * Alto's sidebar, in a left panel along the window's start: whether it is open, kept for this device. On a `phone` it is
- * a sheet instead, over every page but an open app, which has the whole of it, and going anywhere puts it away. ⌘B or Ctrl+B opens and closes it, but on a
+ * a sheet instead, over every page but an open app, which has the whole of it, and going anywhere puts it away, as does
+ * what acts on the page under it: Tips, a pick in View, the iOS install hint. ⌘B or Ctrl+B opens and closes it, but on a
  * page with a left panel of its own (Developer), which has the key.
  */
 export function useNavSidebar(phone: boolean) {
@@ -40,7 +42,13 @@ export function useNavSidebar(phone: boolean) {
   const [kept, set] = useKept("alto:nav-sidebar", true);
   const [up, setUp] = useState(false);
   const shown = !phone || !activeAppId(pathname);
-  useEffect(() => setUp(false), [key, phone]);
+  const view = useHomeView();
+  useEffect(() => setUp(false), [key, phone, view]);
+  useEffect(() => {
+    const away = () => setUp(false);
+    window.addEventListener(SHOW_IOS_HINT, away);
+    return () => window.removeEventListener(SHOW_IOS_HINT, away);
+  }, []);
   const toggle = () => (phone ? setUp((was) => !was) : set((was) => !was));
   useEffect(() => {
     if (!shown) return;
