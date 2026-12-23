@@ -170,6 +170,8 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): Du
     if (cached) return cached;
     const st = db.prepare(query);
     st.setAllowBareNamedParameters(false);
+    // Node throws on integers outside the safe range. Read them exactly, then round to numbers as workerd does.
+    st.setReadBigInts(true);
     const statement = { st, slots: parameterSlots(st) };
     prepared?.set(query, statement);
     return statement;
@@ -206,7 +208,13 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): Du
       const rowsWritten = Number(totalChanges() - before);
       // SQLite recompiles a cached statement on execution after a schema change, even if it returns no rows.
       const columnNames = st.columns().map((c) => c.name);
-      for (const row of rows) for (let i = 0; i < row.length; i++) if (row[i] instanceof Uint8Array) row[i] = (row[i] as Uint8Array).slice().buffer;
+      for (const row of rows) {
+        for (let i = 0; i < row.length; i++) {
+          const value = row[i];
+          if (typeof value === "bigint") row[i] = Number(value);
+          else if (value instanceof Uint8Array) row[i] = value.slice().buffer;
+        }
+      }
       return cursor(columnNames, rows, rowsWritten);
     },
   };

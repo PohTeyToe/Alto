@@ -70,6 +70,9 @@ Anything else is refused at `start`, before altod serves.
   - `ctx.storage.sql.exec(query, ...values)` takes one value per SQLite parameter slot. Pass `null` for SQL `NULL`.
     Repeated names share a slot, and `?3` uses the third value. Only the last statement can take parameters.
     Missing or extra values stop that statement before it runs. Earlier statements may already have run.
+  - SQL cursors return integers as JavaScript numbers, as in workerd. Values outside the safe range
+    (`-9007199254740991` to `9007199254740991`) may be rounded. SQLite keeps the full 64-bit integer.
+    Use `SELECT CAST(id AS TEXT) FROM items` to read it exactly.
   - `cursor.raw()` returns an iterator of arrays in column order. Its `map()`, `filter()` and `take()` helpers
     read from the same position as the cursor. After `cursor.raw().take(2).toArray()`, `cursor.next().value`
     is the third row as an object, if there is one.
