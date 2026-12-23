@@ -6,6 +6,7 @@ import apps from "virtual:store-apps";
 import { AppIcon } from "./AppIcon";
 import { Button, IconButton } from "./ds";
 import type { Strings } from "./strings";
+import { besideDialog } from "../src/lib/beside-dialog";
 
 export type App = (typeof apps)[number];
 
@@ -104,8 +105,7 @@ export function AppSheet({ open, onClose, t, children }: { open: boolean; onClos
     } else if (!open && el?.open) el.close();
   }, [open]);
   return (
-    // A press on the backdrop is on the dialog itself, outside what it holds.
-    <dialog ref={dialog} className="ex-details ex-sheet" tabIndex={-1} aria-labelledby="ex-app-name" onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <dialog ref={dialog} className="ex-details ex-sheet" tabIndex={-1} aria-labelledby="ex-app-name" onClose={onClose} onClick={(e) => besideDialog(e) && onClose()}>
       <div className="ex-sheet-bar">
         <IconButton icon="cancel-01" label={t.close} onClick={onClose} />
       </div>
