@@ -119,7 +119,6 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   /** The More that is open: a file's, or (no file) the selection's Move. */
   const [menu, setMenu] = useState<{ anchor: HTMLElement; file?: Own } | null>(null);
-  /** The file being renamed, and the name typed so far. */
   /** The file Rename's dialog is for (components/RenameDialog.tsx). */
   const [renaming, setRenaming] = useState<Own | null>(null);
   const [folders, setFolders] = useState<{ id: string; path: string }[]>([]);
