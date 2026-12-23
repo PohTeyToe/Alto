@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { setHomeView, useHomeView } from "../lib/home-view";
-import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
+import { useInstall } from "../lib/pwa";
 import { DOCS, PRODUCT_NAME, SOURCE, SOURCE_OPEN } from "../name";
 import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";
 import { GooeyPlus, type GooeyAction } from "./GooeyPlus";
-import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { useTipsLeft } from "./Tips";
 import { floatBar } from "./looks";
 
@@ -27,20 +26,18 @@ export function HelpGoo({ open, onClose }: { open: boolean; onClose: (refocus: b
   );
 }
 
-/** What Help has, for the goo and for the rows under Help in the menu the sidebar's person opens (NavSidebar.tsx). Render `video`: the dialog Video plays in. */
-export function useHelp() {
+/** What Help has, for the goo and for the rows under Help in the menu the sidebar's person opens (NavSidebar.tsx), which leaves out `tips` away from Home, and `install`, a button of its own there. Render `video`: the dialog Video plays in. */
+export function useHelp({ tips = true, install: installs = true }: { tips?: boolean; install?: boolean } = {}) {
   const view = useHomeView();
-  const { canInstall } = usePwa();
+  const install = useInstall();
   const [video, setVideo] = useState(false);
   const actions: GooeyAction[] = [
-    ...(view.tips ? [] : [{ icon: "bulb", label: "Tips", onClick: () => setHomeView({ tips: true }) } satisfies GooeyAction]),
+    ...(view.tips || !tips ? [] : [{ icon: "bulb", label: "Tips", onClick: () => setHomeView({ tips: true }) } satisfies GooeyAction]),
     { icon: "book-open-01", label: "Docs", onClick: () => void window.open(DOCS, "_blank", "noopener,noreferrer") },
     { icon: "play-circle", label: "Video", onClick: () => setVideo(true) },
     ...(SOURCE_OPEN ? [{ icon: "source-code", label: "Source on GitHub", onClick: () => void window.open(SOURCE, "_blank", "noopener,noreferrer") } satisfies GooeyAction] : []),
   ];
-  if (canInstall || (isIosSafari() && !isStandalone())) {
-    actions.push({ icon: "download-01", label: `Install ${PRODUCT_NAME}`, onClick: () => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT))) });
-  }
+  if (install && installs) actions.push({ icon: "download-01", label: `Install ${PRODUCT_NAME}`, onClick: install });
   return { actions, video: video && <VideoDialog onClose={() => setVideo(false)} /> };
 }
 

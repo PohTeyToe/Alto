@@ -10,7 +10,7 @@ import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { useStoreAccess } from "../lib/catalog";
 import { setHomeView, useHomeView } from "../lib/home-view";
-import { applyUpdate, isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
+import { applyUpdate, useInstall, usePwa } from "../lib/pwa";
 import { openQuickOpen, openSettings } from "../lib/sandbox";
 import { IconButton } from "./Button";
 import { useAddMenu } from "./NewApp";
@@ -19,7 +19,6 @@ import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
-import { SHOW_IOS_HINT } from "./PwaPrompts";
 import type { GooeyAction } from "./GooeyPlus";
 import { HelpGoo, TipsBar } from "./Help";
 import { LegalLinks } from "./LegalLinks";
@@ -139,8 +138,8 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
 export function AltoMenu({ anchor, align = "end", onHome, onClose, onHelp, help = [] }: { anchor: HTMLElement | null; align?: "start" | "end"; onHome: boolean; onClose: () => void; onHelp?: () => void; help?: GooeyAction[] }) {
   const { accounts, cloud, saved } = useAccounts();
   const navigate = useNavigate();
-  const { canInstall, updateReady } = usePwa();
-  const installable = canInstall || (isIosSafari() && !isStandalone());
+  const { updateReady } = usePwa();
+  const install = useInstall();
   const shown = useSyncExternalStore(onThemeChanged, theme);
   return (
     <Menu label={PRODUCT_NAME} anchor={anchor} align={align} width={220} className={headerMenu} onClose={onClose}>
@@ -204,8 +203,8 @@ export function AltoMenu({ anchor, align = "end", onHome, onClose, onHelp, help 
           </MenuItem>
         </MenuSub>
       )}
-      {installable && onHelp && (
-        <MenuItem icon="download-01" onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
+      {install && onHelp && (
+        <MenuItem icon="download-01" onClick={install}>
           Install {PRODUCT_NAME}
         </MenuItem>
       )}

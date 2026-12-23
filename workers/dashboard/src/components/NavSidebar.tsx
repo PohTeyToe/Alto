@@ -6,7 +6,7 @@ import { listApps, onAppsChanged } from "../lib/apps";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { openHomeFile, type HomeFile } from "../lib/files";
-import { applyUpdate, isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
+import { applyUpdate, SHOW_IOS_HINT, useInstall, usePwa } from "../lib/pwa";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { openQuickOpen } from "../lib/sandbox";
 import { say } from "../lib/say";
@@ -29,7 +29,6 @@ import { Icon } from "./Icon";
 import { FileGlyph } from "./Glyph";
 import { useAddMenu } from "./NewApp";
 import { PanelSheet, Split, useLeftPanelOnPage } from "./Panels";
-import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { flatBar, headerMenu } from "./looks";
 
 /** Its width when it opens, its smallest and its largest: Agentbase's, in px, as the shell's rem is 14. */
@@ -284,7 +283,8 @@ function Person({ onHome }: { onHome: boolean }) {
   const first = useAccounts().accounts[0];
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const help = useHelp();
+  // The tips are Home's, and Install is the button beside the person.
+  const help = useHelp({ tips: onHome, install: false });
   const who = first?.label ?? "Guest";
   return (
     <>
@@ -298,8 +298,7 @@ function Person({ onHome }: { onHome: boolean }) {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       />
-      {/* Help's rows: the tips are Home's, and Install is the button beside the person. */}
-      {open && <AltoMenu anchor={button.current} align="start" onHome={onHome} onClose={() => setOpen(false)} help={help.actions.filter((a) => a.icon !== "download-01" && (onHome || a.icon !== "bulb"))} />}
+      {open && <AltoMenu anchor={button.current} align="start" onHome={onHome} onClose={() => setOpen(false)} help={help.actions} />}
       {help.video}
     </>
   );
@@ -322,11 +321,11 @@ function Update() {
 
 /** Install Alto: Chromium's install dialog, or on an iPhone the hint that says how. Nothing where it can't be installed, or already is. */
 function Install() {
-  const { canInstall } = usePwa();
-  if (!canInstall && !(isIosSafari() && !isStandalone())) return null;
+  const install = useInstall();
+  if (!install) return null;
   return (
     <div className={flatBar}>
-      <IconButton icon="download-01" label={`Install ${PRODUCT_NAME}`} tip={`Install ${PRODUCT_NAME}`} onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))} />
+      <IconButton icon="download-01" label={`Install ${PRODUCT_NAME}`} tip={`Install ${PRODUCT_NAME}`} onClick={install} />
     </div>
   );
 }
@@ -374,9 +373,11 @@ const SORTS: { value: RecentsView["sort"]; label: string }[] = [
   { value: "name", label: "Name" },
 ];
 const label = <T extends string>(of: { value: T; label: string }[], value: T) => of.find((o) => o.value === value)!.label;
+/** How many calendar days before `now` a time is: 0 for today. Rounded, as a day the clocks change on is an hour longer or shorter. */
+const daysAgo = (at: number, now: number) => Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY);
 /** The day a thing was last touched, as a group's name. */
 const dayOf = (at: number, now: number) => {
-  const days = Math.floor((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY);
+  const days = daysAgo(at, now);
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "Previous 7 days" : days < 30 ? "Previous 30 days" : "Older";
 };
 
@@ -423,7 +424,7 @@ function Recents() {
     ];
     const since = SINCE.find((s) => s.value === view.since)!.days;
     return all
-      .filter((r) => (!view.kinds.length || view.kinds.includes(r.kind)) && (since === Infinity || now - r.at < since * DAY))
+      .filter((r) => (!view.kinds.length || view.kinds.includes(r.kind)) && daysAgo(r.at, now) < since)
       .sort((a, b) => b.at - a.at)
       .slice(0, RECENTS)
       .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));

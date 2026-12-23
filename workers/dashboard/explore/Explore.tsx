@@ -98,14 +98,14 @@ export function Explore({ shell }: { shell?: InShell }) {
     },
   });
   const t = LANGUAGES.find((l) => l.code === lang)!.strings;
-  // The bar's Log in, and Create, which goes to the developer page through sign-in.
+  // The bar's Log in, and Create, which goes to Chat through sign-in.
   const logIn = (
     <Button key="in" variant="outline" size="lg" onClick={() => open()}>
       {t.logIn}
     </Button>
   );
   const create = (
-    <Button key="create" variant="primary" size="lg" onClick={() => signIn("/dev")}>
+    <Button key="create" variant="primary" size="lg" onClick={() => signIn("/chat")}>
       {t.create}
     </Button>
   );
