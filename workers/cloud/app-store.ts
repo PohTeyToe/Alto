@@ -263,8 +263,9 @@ export class AppStore extends DurableObject<Env> {
    * down, it asks each LiveWorker to check (platformFeedCheck): the LiveWorker
    * reads its own running build's feeds and upgrades by the same rules as a
    * page's newer build, so nothing here decides what runs. A feed that can't
-   * be read, or lists nothing, changes nothing and stops no other; a
-   * LiveWorker whose check failed is asked again at the next polls. Never throws.
+   * be read, or lists nothing, asks nobody and stops no other. A LiveWorker
+   * whose check failed is asked again at the next polls, and when a feed that
+   * was out meanwhile lists builds again. Never throws.
    */
   async #pollFeeds(now: number) {
     const kv = this.ctx.storage.kv;
@@ -290,9 +291,9 @@ export class AppStore extends DurableObject<Env> {
     for (const { feed, entries = [] } of said) {
       const was = kept[feed] ?? kv.get<string>("feed-seen");
       const newest = entries.reduce<UpdateEntry | undefined>((a, e) => (a && !releaseLess(a, e) ? a : e), undefined);
-      const now = newest ? listedKey(newest) : kept[feed];
-      if (now) seen[feed] = now;
-      if (newest && now !== was) fresh = true;
+      if (!newest) continue;
+      seen[feed] = listedKey(newest);
+      if (seen[feed] !== was) fresh = true;
     }
     type Ask = { className: string; name: string; tries: number };
     const asks: Ask[] = fresh ? live.map((a) => ({ ...a, tries: 0 })) : (kv.get<Ask[]>("feed-retry") ?? []);
