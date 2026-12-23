@@ -569,7 +569,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
         {notice}
         {agentNotice}
       </div>
-      <main className="mx-auto max-w-6xl px-gutter">
+      <main className="mx-auto max-w-6xl px-gutter pb-8">
         <Offline connection={connection} unsaved={canEdit} className="pt-3" />
         {problem && <p className="pt-3 text-meta text-destructive">{problem}</p>}
         {slides.length ? (
@@ -589,9 +589,6 @@ function Deck({ worker }: { worker: LiveWorker }) {
             )}
           </div>
         )}
-        <footer className={cn("pt-4 pb-8 text-meta text-muted-foreground", !slides.length && "text-center")}>
-          <p>Agentbase for Mac, from Alto's Agents page, runs agents on your computer. Choose Add agent in this deck's tab menu to bring one in.</p>
-        </footer>
       </main>
     </div>
   );
