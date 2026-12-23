@@ -14,6 +14,7 @@ const DO_MAX_BINDINGS = 100;
 
 type Row = Record<string, unknown>;
 interface Cursor extends Iterator<Row>, Iterable<Row>, Disposable {
+  [Symbol.iterator](): RawIterator<Row>;
   toArray(): Row[];
   one(): Row;
   close(): void;
@@ -111,7 +112,7 @@ function cursor(columnNames: string[], rows: unknown[][], rowsWritten: number): 
       const r = next();
       return r.done ? r : { done: false, value: object(r.value) };
     },
-    [Symbol.iterator]: () => self,
+    [Symbol.iterator]: () => new RawIterator(self),
     toArray: () => rest().map(object),
     one() {
       // As a Durable Object's cursor: exactly one row, else an error.
