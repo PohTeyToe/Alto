@@ -67,9 +67,10 @@ interface ListedApp {
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but the file apps, which of it all is
  * on Home, in the grid or the dock, what of it is a favorite, and whether the person has the App Store. `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked. Browse's also names who is in the shared cloud files (cloudPeople);
- * until that is known the cloud counts as still being asked, so Browse shows the files and lists again.
+ * until that is known `peopleComing` says so, and Browse lists again. The cloud's state stays its files' own: Browse keeps
+ * what it had of a host still being asked, so a rename or a delete wouldn't show.
  */
-export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; favorites: string[]; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
+export async function allFiles(self: string, soFar = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -83,9 +84,8 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
   // Not another host's while the cloud's sign-in is unread.
   const first = account.status === "loading" ? undefined : accountsOf(account, saved)[0];
   const named = people();
-  const coming = !!named && peopleComing(named) && !t.states.has(CLOUD) && t.files.some((f) => f.host === CLOUD && f.shared);
-  const states = coming ? new Map([...t.states, [CLOUD, "loading"] as const]) : t.states;
-  const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, states, named?.files);
+  const coming = !!named && peopleComing(named) && t.files.some((f) => f.host === CLOUD && f.shared);
+  const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, t.states, named?.files);
   const off = new Set(hidden);
   const pinned = new Set(pins.map((p) => p.key).filter((key) => !off.has(key)));
   // A pin names a file by its key, or by its live file here.
@@ -106,6 +106,7 @@ export async function allFiles(self: string, soFar = false): Promise<FileIndex &
     opensHere: true,
     several: true,
     favorites: [...new Set(favorites.map((id) => keys.get(id) ?? id))],
+    ...(coming ? { peopleComing: true as const } : {}),
     ...((await storeOpen()) ? { store: true } : {}),
     // Who is signed in, named there when `account` is left out.
     ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),

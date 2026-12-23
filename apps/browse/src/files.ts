@@ -105,6 +105,9 @@ const folderEntry = (folder: IndexedFolder): Entry => ({ id: folderId(folder.hos
 export const stateOf = (index: FileIndex, host: string) => (index.hosts.find((h) => h.id === host) as { state?: "loading" | "unreachable" } | undefined)?.state;
 export const hostsThat = (index: FileIndex, state: "loading" | "unreachable") => index.hosts.filter((h) => stateOf(index, h.id) === state);
 
+/** Whether who is in the shared files is still being asked (the shell's `peopleComing`, in no SDK type yet): the files are all here. */
+export const peopleComing = (index: FileIndex) => (index as { peopleComing?: true }).peopleComing === true;
+
 /** The same for what a place, or a search, shows: a folder's host alone, else every host. Recents and the apps are this device's own. */
 export const missingFrom = (index: FileIndex, place: Place, query: string, state: "loading" | "unreachable") =>
   hostsThat(index, state).filter((h) => !!query || (place.at === "folder" ? h.id === place.host : place.at === "trash" ? h.id === "cloud" : place.at !== "recents" && place.at !== "apps"));

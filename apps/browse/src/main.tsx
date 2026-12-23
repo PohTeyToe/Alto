@@ -19,7 +19,7 @@ import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, placeName, placeOf, samePlace, sharedTargets, sortsOf, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, missingFrom, moveTargets, nearest, NO_FILTER, passes, peopleComing, placeName, placeOf, samePlace, sharedTargets, sortsOf, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
@@ -597,9 +597,9 @@ function App() {
     void alto.files.trash().catch(() => "failed" as const).then((files) => void (n === trashReads.current && setBinned(files)));
     await list();
   }, [list]);
-  // A host was still being asked: again in a moment, until each has answered or been given up on.
+  // A host was still being asked, or who is in the shared files: again in a moment, until each has answered or been given up on.
   useEffect(() => {
-    if (!listed || failed || !hostsThat(listed, "loading").length) return;
+    if (!listed || failed || (!hostsThat(listed, "loading").length && !peopleComing(listed))) return;
     const again = setTimeout(list, 300);
     return () => clearTimeout(again);
   }, [listed, failed, list]);
