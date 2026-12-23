@@ -13,9 +13,10 @@
 // the first time they are asked about. A file also keeps the ids of everyone who was ever on it then (app-runner.ts
 // "old-people"), who may have left before the store was asked.
 //
-// A file forked into another app holds the first app's ids in its data, so that app takes them over for the people it
-// hasn't named yet (`adopt`). Someone it named before the copy came has two ids there: in the copy the one its data
-// uses, everywhere else the app's own.
+// A file forked into another app holds the first app's ids in its data. Only its owner agreed to that, so only the
+// owner's comes along to the new app (`adopt`), and anyone else's when they join the copy themselves; each unless the
+// new app has named them already. Till then that app knows nobody by those ids: they are words in its data. An owner it
+// had named before has two ids there: in the copy the one its data uses, everywhere else the app's own.
 //
 // An agent session with files of several apps open goes by another id in each, too (agent-sessions.ts sessionIdIn).
 //
@@ -59,12 +60,10 @@ export class People {
     return person;
   }
 
-  /** The ids another app names people by, whose data a file of this one starts with: theirs here too, unless this app has named them already. */
-  adopt(ids: Record<string, string>): void {
-    for (const [user, id] of Object.entries(ids)) {
-      this.of(user);
-      this.sql.exec(`UPDATE OR IGNORE people SET id = ?, given = 1 WHERE user = ? AND given = 0`, id, user);
-    }
+  /** The id another app names them by, whose data a file of this one holds: theirs here too, unless this app has named them already. */
+  adopt(user: string, id: string): void {
+    this.of(user);
+    this.sql.exec(`UPDATE OR IGNORE people SET id = ?, given = 1 WHERE user = ? AND given = 0`, id, user);
   }
 
   /** Their yes for this app. */

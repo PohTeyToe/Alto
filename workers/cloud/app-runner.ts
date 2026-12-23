@@ -393,8 +393,23 @@ export class AppRunner extends DurableObject<Env> {
 
   /** `user` said yes to the app knowing who they are: joined, took an invite, shared this file or opened it to the web. */
   async #agree(user: string): Promise<void> {
-    await this.#store(this.#meta()!.app)
+    const app = this.#meta()!.app;
+    const copied = this.#copiedIds()[user];
+    if (copied) await this.#adopt(app, user, copied);
+    await this.#store(app)
       .agree(user)
+      .catch((e: unknown) => (isOldStore(e) ? undefined : Promise.reject(e)));
+  }
+
+  /** The ids the data of a file forked from another app has for people who haven't come to this one themselves, by user. */
+  #copiedIds() {
+    return this.#kv.get<Record<string, string>>("copied-ids") ?? {};
+  }
+
+  /** `user` is `id` in `app`, as the data of a file they bring or join says, unless it has named them already. */
+  async #adopt(app: StorageDid, user: string, id: string): Promise<void> {
+    await this.#store(app)
+      .adoptPerson(user, id)
       .catch((e: unknown) => (isOldStore(e) ? undefined : Promise.reject(e)));
   }
 
@@ -1348,10 +1363,14 @@ export class AppRunner extends DurableObject<Env> {
       if (no) return fail(no.code, no.message, no.status);
       to = { app, className: meta.className, name: randomId(16) };
       const target = this.#runner(to);
-      const ids = await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]);
+      const named = await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]);
+      // Another app gets the owner's id, whose yes this is. The others' wait here for theirs (#agree).
+      const { [meta.owner]: own, ...others } = named;
+      const ids = app === meta.app ? named : { [meta.owner]: own! };
+      const copied = { ...this.#copiedIds(), ...(app === meta.app ? {} : others) };
       // Before anything there is about them: the copy's app names them as its data does.
-      if (app !== meta.app) await this.#store(app).adoptPeople(ids).catch((e: unknown) => (isOldStore(e) ? undefined : Promise.reject(e)));
-      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, ids);
+      if (app !== meta.app) await this.#adopt(app, meta.owner, own!);
+      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, ids, copied);
       if (!began) return fail("exists", "This live file exists already.", 409);
       try {
         const sink: CopierStub = {
@@ -1387,10 +1406,12 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** A fork's first step, on the new file's runner: it is `to`, `owner`'s, on the build `record`, with the room and the "ran" build of the file it is copied from. False if a file is here already. */
-  async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number, ids: Record<string, string> = {}): Promise<boolean> {
+  async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number, ids: Record<string, string> = {}, copied: Record<string, string> = {}): Promise<boolean> {
     if (this.#meta()) return false;
-    // The copied data names people as the app it comes from does: in this file they keep those ids, in a fork of the app too.
+    // The copied data names people as the app it comes from does. In a duplicate they all keep those ids; in a fork of the
+    // app its owner does, and `copied` has the others' (#agree).
     this.#kv.put("ids", ids);
+    this.#kv.put("copied-ids", copied);
     this.#kv.put("old-people", []);
     // The forking runner mapped it (#forkCall); mapped again here, as any DID this runner is handed.
     this.#kv.put("meta", { ...to, app: await storageDid(this.ctx.exports, to.app), owner, forking: { from, started: Date.now() } } satisfies Meta);

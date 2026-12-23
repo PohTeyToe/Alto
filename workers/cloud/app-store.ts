@@ -149,9 +149,9 @@ export class AppStore extends DurableObject<Env> {
     return Object.fromEntries(users.map((u) => [u, this.#people.give(u, known.includes(u))]));
   }
 
-  /** A file of another app is about to be forked into this one: the ids its data names people by (people.ts adopt). */
-  adoptPeople(ids: Record<string, string>): void {
-    this.#people.adopt(ids);
+  /** `user` forks a file of another app into this one, or joins such a copy: the id its data names them by (people.ts adopt). */
+  adoptPerson(user: string, id: string): void {
+    this.#people.adopt(user, id);
   }
 
   /** Whose id in this app `id` is, or null. */
