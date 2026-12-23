@@ -15,8 +15,8 @@ export type App = (typeof apps)[number];
 const PREVIEWS = import.meta.glob<string>("./previews/*.jpg", { eager: true, import: "default" });
 export const picture = (name: string) => PREVIEWS[`./previews/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.jpg`];
 
-/** `add`: where its button goes (Home, or sign-in first: the store is in Home). */
-export function AppDetails({ app, t, add, onClose }: { app: App | undefined; t: Strings; add: () => void; onClose: () => void }) {
+/** `add`: where its button goes (Home, or sign-in first: the store is in Home). `added`: the app is the person's already: the button is a tick, and opens it. */
+export function AppDetails({ app, t, added, add, onClose }: { app: App | undefined; t: Strings; added: boolean; add: () => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   // The last app stays drawn while the dialog closes.
   const last = useRef(app);
@@ -59,8 +59,8 @@ export function AppDetails({ app, t, add, onClose }: { app: App | undefined; t: 
             {shown.soon ? (
               <span className="ex-details-soon">{t.soon}</span>
             ) : (
-              <Button variant="primary" size="sm" icon="add-01" onClick={add}>
-                {t.add}
+              <Button variant="primary" size="sm" icon={added ? "tick-02" : "add-01"} onClick={add}>
+                {added ? t.added : t.add}
               </Button>
             )}
           </header>

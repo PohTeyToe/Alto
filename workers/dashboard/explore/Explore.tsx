@@ -12,7 +12,7 @@ import { SearchPreview, type Found } from "./SearchPreview";
 import { PAGES, isLegal, pageAt, type Page } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 import { leave, signIn } from "../src/lib/sign-in";
-import { STARTERS } from "../src/lib/public-apps";
+import { FOR_EVERYONE } from "../src/lib/public-apps";
 import { SOURCE, SOURCE_OPEN } from "../src/name";
 
 /** Which of the page's own pages is shown, by the address. */
@@ -35,6 +35,8 @@ export interface InShell {
   setDark: (dark: boolean) => void;
   /** To a page of the shell. */
   go: (path: string) => void;
+  /** Goes Home, with one of the apps Home has for everyone back on it if it was taken off, by its name. */
+  toHome: (name: string) => void;
   /**
    * The App Store, for whoever has it: whether an app listed here is one of the person's already, by its name
    * (undefined for one the store doesn't have), and what its button does: adds it, or opens the one that is here.
@@ -42,8 +44,8 @@ export interface InShell {
   store?: { has: (name: string) => boolean | undefined; add: (name: string) => void; open: (name: string) => void };
 }
 
-/** The apps a signed-out Home starts with (src/lib/public-apps.ts). */
-const GUEST_APPS = new Set<string>(STARTERS.map((a) => a.name));
+/** The apps Home has for whoever is there, signed in or not (src/lib/public-apps.ts). */
+const GUEST_APPS = new Set<string>(FOR_EVERYONE.map((a) => a.name));
 
 /** What search finds, by the id of its row in the dialog. */
 const FOUND = new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app }] as const), ...docs.map((doc) => [`doc-${doc.slug}`, { doc }] as const), ...demos.map((demo) => [`demo-${demo.slug}`, { demo }] as const)]);
@@ -58,13 +60,15 @@ export function Explore({ shell }: { shell?: InShell }) {
     // In the shell, for whoever has the store: the app is added right here, and one that is here opens.
     const here = app && shell?.store?.has(app.name);
     if (here !== undefined) return here ? shell!.store!.open(app!.name) : shell!.store!.add(app!.name);
+    // Canvas, Stickies and Browse work signed out, on Home as a guest's: their Add goes there, not to sign-in.
+    if (app && GUEST_APPS.has(app.name)) return shell ? shell.toHome(app.name) : go(HOME);
     if (shell?.member) return go(HOME);
-    // Canvas and Stickies work signed out, on Home as a guest's: their Add goes there, not to sign-in.
-    if (app && GUEST_APPS.has(app.name)) return go(HOME);
     signIn(HOME + location.hash);
   }
   const [lang, setLang] = useState(() => chosen() ?? detected);
   const [detail, setDetail] = useState<App>();
+  /** Whether an app is the person's already, which only the shell knows: its button is a tick, and opens it. */
+  const added = (app: App) => shell?.store?.has(app.name) === true;
   // The link it was opened by, read as it opens: the shell's page opens again without a page load, at another address.
   const [linked] = useState(docsLink);
   const [doc, setDoc] = useState<Doc | undefined>(() => (linked?.[1] ? docs.find((d) => d.slug === linked[1]) : undefined));
@@ -178,13 +182,13 @@ export function Explore({ shell }: { shell?: InShell }) {
       )}
       <Main className="ex-main">
         {page === "explore" ? (
-          <Apps t={t} open={open} onDetails={setDetail} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} added={shell?.store && ((app) => shell.store!.has(app.name) === true)} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
+          <Apps t={t} open={open} onDetails={setDetail} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} added={added} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
         ) : page === "privacy" || page === "terms" ? (
           // In English in every language: the one text there is.
           <article className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />
         ) : null}
         <DocReader doc={doc} onOpen={setDoc} onClose={() => setDoc(undefined)} />
-        <AppDetails app={detail} t={t} add={() => open(detail)} onClose={() => setDetail(undefined)} />
+        <AppDetails app={detail} t={t} added={!!detail && added(detail)} add={() => open(detail)} onClose={() => setDetail(undefined)} />
       </Main>
       <Footer
         note={

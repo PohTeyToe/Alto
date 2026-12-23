@@ -12,8 +12,8 @@ import type { Strings } from "./strings";
 /** The shelves, in order: an app's `category` in the catalog, and the shelf's name. An app with another category is on the last. */
 const CATEGORIES = ["create", "voice", "accounts", "agents", "developer", "system"] as const;
 
-/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home; Explore.tsx open). `onDetails`: its row was pressed. `added`: whether an app is the person's already, where that is known (the shell): its button is a tick, and opens it. */
-type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added?: (app: App) => boolean };
+/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home; Explore.tsx open). `onDetails`: its row was pressed. `added`: whether an app is the person's already: its button is a tick, and opens it. */
+type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added: (app: App) => boolean };
 
 export type Tab = "apps" | "docs" | "demos";
 
@@ -78,7 +78,7 @@ function Shelf({ id, label, apps, t, open, onDetails, added }: Shows & { id: str
             <span className="ex-catalog-name">{app.name}</span>
             <span className="ex-catalog-desc">{app.description}</span>
           </button>
-          {app.soon ? null : added?.(app) ? <IconButton icon="tick-02" label={`${t.added}: ${app.name}`} onClick={() => open(app)} /> : <IconButton icon="add-01" label={`${t.add} ${app.name}`} onClick={() => open(app)} />}
+          {app.soon ? null : added(app) ? <IconButton icon="tick-02" label={`${t.added}: ${app.name}`} onClick={() => open(app)} /> : <IconButton icon="add-01" label={`${t.add} ${app.name}`} onClick={() => open(app)} />}
         </li>
       ))}
     </Carousel>

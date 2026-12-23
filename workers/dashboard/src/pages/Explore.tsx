@@ -14,9 +14,10 @@ import { useNavigate } from "react-router";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, type InShell } from "../../explore/Explore";
 import type { Page } from "../../explore/pages";
-import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
 import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
+import { FOR_EVERYONE, standInKeys } from "../lib/public-apps";
 import { say } from "../lib/say";
 import { useOpenApp } from "../lib/use-open-app";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
@@ -62,6 +63,13 @@ export function Explore({ page }: { page: Page }) {
   const navigate = useNavigate();
   const member = useAccount().status === "signed-in";
   const store = useStore();
+  const toHome = (name: string) => {
+    const { id } = FOR_EVERYONE.find((e) => e.name === name)!;
+    // Off Home under what stands for it before it is here, or, hidden there since, under its own id.
+    void listApps()
+      .then((apps) => setHomeHidden([...standInKeys(id), ...(copyOf(apps, id) ? [copyOf(apps, id)!.id] : [])], false))
+      .then(() => navigate("/"), failed);
+  };
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
   // Each of the three starts at its top: the shell's page is what scrolls.
   useEffect(() => void document.querySelector(".main")?.scrollTo(0, 0), [page]);
@@ -69,7 +77,7 @@ export function Explore({ page }: { page: Page }) {
     // The landing page says of its document that it scrolls and is as tall as the window: here the shell's page scrolls, and this fills it.
     // Its ground runs up under the shell's bars, which float over the page. Each with !, as the page's own styles are outside a layer and would win.
     <div className="explore-page flex-1 min-w-0 box-border! min-h-[calc(100%_+_var(--header-h))]! overflow-visible! -mt-[var(--header-h)]! pt-[var(--header-h)]!" data-ds-root data-theme={dark ? "dark" : "light"}>
-      <LandingPage shell={{ page, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (path) => void navigate(path), store }} />
+      <LandingPage shell={{ page, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (path) => void navigate(path), toHome, store }} />
     </div>
   );
 }

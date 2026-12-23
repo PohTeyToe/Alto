@@ -117,7 +117,7 @@ const SHELL_KEYS = new Set([STORE_ID, ...Object.keys(SLOTS)]);
 /**
  * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies and Canvas): their folders
  * here are public, so they are for everyone, not only the App Store's members, and each entry is the catalog's. One is
- * there until the person has the app, which the first click adds. Removed, it stays off Home, and the library has it.
+ * there until the person has the app, which the first click adds. Removed, it stays off Home, and Explore puts it back.
  */
 const starters = () => STARTERS.flatMap((raw) => catalogEntry(raw) ?? []);
 
@@ -487,7 +487,7 @@ export function Dashboard() {
     const one = others.length === 1 ? icons.get(others[0]!) : undefined;
     const detail = others.includes(STORE_ID)
       ? `${touched() ? "Touch and hold" : "Right-click"} Home to open the App Store`
-      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${store ? "The App Store has it" : "The Library has it, under View in your menu"}`;
+      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${store ? "The App Store has it" : "Explore has it"}`;
     setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => setOff(others, false) } });
   }
   /** Ask Alto off the dock, or back in it: Home's own menu has the way back. */
@@ -645,7 +645,7 @@ export function Dashboard() {
     icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, description: entry.description, open: () => openFromStore(entry) });
   }
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
-  // Removed, and in the App Store to add again: in no view here. With no App Store, the library has it.
+  // Removed, and in the App Store to add again: in no view here. With no App Store, Explore puts it back.
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);
   icons.set("chat", { key: "chat", name: "Ask Alto", appKey: "chat", face: true, open: toggleChat });
   const chatHidden = !!saved.hidden?.includes("chat");
