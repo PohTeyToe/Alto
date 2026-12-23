@@ -19,7 +19,7 @@ import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
 import { SelectBar } from "../components/SelectBar";
 import { choosesAll, useMarquee } from "alto-ui/marquee";
-import { IconButton } from "../components/Button";
+import { Button, IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
 import { StorageBlocked } from "../lib/db";
@@ -70,7 +70,7 @@ const selectAct = "select-act [.select-bar_&]:flex [.select-bar_&]:items-center 
 
 const selectLine = "select-line flex-none w-px h-5 my-0 mx-0.5 rounded-[1px] bg-kit-track";
 
-const outlineBtn = "outline-btn inline-flex items-center justify-center gap-1.5 h-9 py-0 px-3.5 border-none rounded-full [background:none] [box-shadow:inset_0_0_0_1px_var(--tile-edge)] text-inherit [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] whitespace-nowrap [&:is(:hover,_:focus-visible)]:outline-none [&:is(:hover,_:focus-visible)]:bg-hover";
+const emptyButton = "h-9! px-3.5! font-normal! text-inherit!";
 
 const homeSwap = "home-swap [animation:home-swap_250ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!";
 
@@ -883,14 +883,14 @@ export function Dashboard() {
         <div className="home-empty absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-muted-foreground text-ui leading-ui text-center pointer-events-none [animation:home-empty-in_400ms_cubic-bezier(0.215,0.61,0.355,1)_both] [&_p]:m-0 [&>div]:flex [&>div]:flex-wrap [&>div]:justify-center [&>div]:gap-2 [&>div]:pointer-events-auto motion-reduce:[animation:none]!">
           <p>Drop an app file here</p>
           <div>
-            {/* The kit's outline button (packages/ui/src/kit/kit.css .outline-btn): a pill with a line around it. */}
-            <button type="button" className={outlineBtn} onClick={add.start}>
+            {/* As high as the kit's outline button (packages/ui/src/kit/kit.css .outline-btn). */}
+            <Button outlined className={emptyButton} onClick={add.start}>
               Create
-            </button>
+            </Button>
             {/* Every app of the person's, on Home or not: its page (pages/Library.tsx). */}
-            <button type="button" className={outlineBtn} onClick={() => navigate("/library")}>
+            <Button outlined className={emptyButton} onClick={() => navigate("/library")}>
               Library
-            </button>
+            </Button>
           </div>
         </div>
       )}
