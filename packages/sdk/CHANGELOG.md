@@ -6,12 +6,21 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
-## 0.0.5 (unreleased)
+## 0.0.5
 
 - In a LiveWorker, `env.alto.caller().client` (`{ name, unverified }`) names the program behind an agent's call, by the
   name it gave itself ("Claude"), and `@alto-os/sdk/statewire`'s `AltoClaims.client` carries it to an attach.
   `unverified`: nobody checked that name, so say so where it is shown, and show it to the file's owner and the agent's
   own person alone. Absent for the page, for Alto's own command line, and on a host from before this.
+
+Also new since 0.0.3, and missing from the list 0.0.4 came with, for every app, whatever version it is built with:
+
+- `liveWorker.oauth(client)` is refused with `"bad-client"` when the host of the client's authorize URL isn't in
+  `alto.network`, as its token and revoke hosts already had to be: list it too. Google's sign-in page needs no entry of
+  its own beside `oauth2.googleapis.com`.
+- `alto.newLiveFile()` makes a blank draft at once for an app of files with no home file and no `alto.placement`
+  `"server"`, when the file goes to the Alto cloud; otherwise the New dialog, as before. Alto asks for the draft's name
+  and folder when the person saves it.
 
 ## 0.0.4
 
@@ -49,8 +58,9 @@ Alto itself changed too, for every app, whatever version it is built with:
 - `liveWorker.oauth(client)` is refused with `"bad-client"` when the host of the client's authorize URL isn't in
   `alto.network`, as its token and revoke hosts already had to be: list it too. Google's sign-in page needs no entry of
   its own beside `oauth2.googleapis.com`.
-- `alto.newLiveFile()` makes a blank draft at once for an app of files with no home file, where it opened the New dialog.
-  Alto asks for the name and folder when the person saves it.
+- `alto.newLiveFile()` makes a blank draft at once for an app of files with no home file and no `alto.placement`
+  `"server"`, when the file goes to the Alto cloud; otherwise the New dialog, as before. Alto asks for the draft's name
+  and folder when the person saves it.
 
 ## 0.0.3
 
