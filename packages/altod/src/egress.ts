@@ -57,7 +57,9 @@ export async function checkedGet(
   if (url.protocol !== "https:" || url.port !== "") throw new Error(`altod fetches https on port 443 only, not ${url.protocol}//${url.host}.`);
   const name = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(name)) throw new Error(`altod fetches names, not addresses like ${url.hostname}.`);
-  const addresses = await lookup(name).catch(() => [] as string[]);
+  // A lookup can't be cancelled, and the name's own DNS server decides how long it takes: the signal ends the wait for it.
+  const ended = new Promise<never>((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true }));
+  const addresses = await Promise.race([lookup(name).catch(() => [] as string[]), ended]);
   if (addresses.length === 0) throw new Error(`couldn't look up ${name}.`);
   if (addresses.some(isPrivateAddress)) throw new Error(`${name} resolves to a private address.`);
   const request = new Request(url, { ...(init.signal ? { signal: init.signal } : {}), ...(init.headers ? { headers: init.headers } : {}) });
@@ -108,7 +110,7 @@ async function send(request: Request, url: URL, address: string): Promise<Respon
     });
     req.on("error", (e) => {
       clearTimeout(timer);
-      reject(signal.aborted ? e : new Error(`no answer from ${url.host}: ${e.message}`, { cause: e }));
+      reject(signal.aborted ? signal.reason : new Error(`no answer from ${url.host}: ${e.message}`, { cause: e }));
     });
     req.end(body);
   });
