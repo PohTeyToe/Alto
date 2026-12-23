@@ -37,7 +37,6 @@ import { fetchDidDocument, readCapped } from "../dashboard/src/lib/swbn/did-fetc
 import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { isStorePath } from "../dashboard/store";
 import { MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
-import type { Release } from "../dashboard/src/lib/swbn/release";
 import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../dashboard/src/lib/bundle-url";
 import { type InstanceTarget } from "./routing";
 import { checkEgress, type Network } from "./egress";
@@ -316,30 +315,29 @@ async function readFeed(env: Env, feed: string): Promise<UpdateEntry[]> {
   return parseUpdateManifest(JSON.parse(new TextDecoder().decode(await getPublic(env, feed, MANIFEST_MAX_BYTES, 10_000))), feed);
 }
 
+/** What one feed said: its entries, or why it couldn't be read. */
+export interface FeedRead {
+  feed: string;
+  entries?: UpdateEntry[];
+  failed?: unknown;
+}
+
+/** What each of `feeds` says, failed ones too. It decides nothing: whether a failure matters depends on what the caller asks. */
+export const readFeeds = (env: Env, feeds: string[]): Promise<FeedRead[]> =>
+  Promise.all(feeds.map((feed) => readFeed(env, feed).then((entries) => ({ feed, entries }), (failed: unknown) => ({ feed, failed }))));
+
 /**
- * Every build an app's `feeds` list together, each with the feed that lists it. One that isn't there (404, 410) lists
- * nothing while another answers: an app that moved leaves its old feed behind. Any other that can't be read throws, so
- * nobody takes an older build for the newest; the caller asks again later.
+ * Why what `said` lists together isn't all there is, or undefined. A feed that isn't there (404, 410) lists nothing while
+ * another answers: an app that moved leaves its old one behind.
  */
-export async function readFeeds(env: Env, feeds: string[]): Promise<(UpdateEntry & { feed: string })[]> {
-  const results = await Promise.allSettled(feeds.map((feed) => readFeed(env, feed)));
-  const answered = results.some((r) => r.status === "fulfilled");
-  return results.flatMap((r, i) => {
-    if (r.status === "fulfilled") return r.value.map((e) => ({ ...e, feed: feeds[i]! }));
-    const e: unknown = r.reason;
-    if (answered && e instanceof Refused && (e.status === 404 || e.status === 410)) return [];
-    throw e;
-  });
+export function feedFailure(said: FeedRead[]): unknown {
+  const answered = said.some((s) => s.entries);
+  const gone = (e: unknown) => e instanceof Refused && (e.status === 404 || e.status === 410);
+  return said.find((s) => !s.entries && !(answered && gone(s.failed)))?.failed;
 }
 
 /** One feed entry: its build, version and bundle. */
 export const listedKey = (e: UpdateEntry) => `${e.build ?? ""}:${e.version}:${e.hash ?? e.src}`;
-
-/** The release a listedKey names. */
-export function listedRelease(key: string): Release {
-  const [build, version] = key.split(":");
-  return { version: version!, ...(build ? { build: Number(build) } : {}) };
-}
 
 // --- Platform key
 

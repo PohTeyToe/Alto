@@ -47,7 +47,7 @@ import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
 import { isOldStore, type AppPerson } from "./people";
-import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, inviteNoticeKey, isAgentCall, jsonBody, listedKey, log, readFeeds, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
+import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, inviteNoticeKey, isAgentCall, jsonBody, feedFailure, listedKey, log, readFeeds, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
 
 /** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
 function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
@@ -1084,25 +1084,31 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Upgrades if a trusted feed lists the client's build. The host reads the feed itself.
+   * Upgrades if a trusted feed lists the client's build. The host reads the feed itself. One that lists it is enough: a
+   * feed that can't be read throws only when no other does.
    */
   async #upgradeFromFeed(running: Deployed, client: Release, clientHash: string): Promise<boolean> {
     const key = `${running.bundleHash}:${client.build ?? ""}:${client.version}`;
     if ((this.#feedChecked.get(key) ?? 0) > Date.now() - 60_000) return false;
     this.#feedChecked.set(key, Date.now());
-    const listed = await readFeeds(this.env, await trustedFeeds(this.env, this.ctx.exports, running));
-    const entry = listed.find((e) => sameRelease(e, client));
-    if (!entry) return false;
-    const refused = listedKey(entry);
-    if (this.#feedRefused.has(refused)) return false;
-    let hash: string;
-    try {
-      hash = await this.#storeListed(running, entry, clientHash);
-    } catch (e) {
-      if (e instanceof ListedBundleRefused) this.#feedRefused.add(refused);
-      throw e;
+    const said = await readFeeds(this.env, await trustedFeeds(this.env, this.ctx.exports, running));
+    for (const { feed, entries } of said) {
+      const entry = entries?.find((e) => sameRelease(e, client));
+      if (!entry) continue;
+      const refused = listedKey(entry);
+      if (this.#feedRefused.has(refused)) return false;
+      let hash: string;
+      try {
+        hash = await this.#storeListed(running, entry, clientHash);
+      } catch (e) {
+        if (e instanceof ListedBundleRefused) this.#feedRefused.add(refused);
+        throw e;
+      }
+      return this.#upgradeTo(hash, `feed ${feed}`);
     }
-    return this.#upgradeTo(hash, `feed ${entry.feed}`);
+    const failed = feedFailure(said);
+    if (failed) throw failed;
+    return false;
   }
 
   /**
@@ -1137,11 +1143,15 @@ export class AppRunner extends DurableObject<Env> {
    * release must be higher). A listed build that is refused (another signer,
    * a bundle that isn't what the feed says) is skipped for the next one
    * down; nothing below the running build is ever tried. True if it
-   * upgraded. A feed or DID document that can't be read throws (readFeeds):
-   * nothing changed, and the caller tries again later.
+   * upgraded. A feed or DID document that can't be read throws: it may list a
+   * newer one. Nothing changed, and the caller tries again later.
    */
   async #upgradeToNewest(running: Deployed, feeds: string[]): Promise<boolean> {
-    const listed = (await readFeeds(this.env, feeds)).filter((e) => releaseLess(running.highest, e)).sort((a, b) => compareReleases(b, a));
+    const said = await readFeeds(this.env, feeds);
+    const failed = feedFailure(said);
+    if (failed) throw failed;
+    const listed = said.flatMap((s) => s.entries ?? []).filter((e) => releaseLess(running.highest, e));
+    listed.sort((a, b) => compareReleases(b, a));
     for (const entry of listed) {
       const key = listedKey(entry);
       if (this.#feedRefused.has(key)) continue;
