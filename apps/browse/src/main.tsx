@@ -810,7 +810,8 @@ function App() {
           title: `Delete ${entry.name} forever?`,
           text: "It is deleted for good, for everyone who had access. This can't be undone.",
           action: "Delete forever",
-          done: () => run(() => alto.files.purge(entry.file.key), `Couldn't delete ${entry.name}.`),
+          // As it was shown: put back and deleted again meanwhile, it stays.
+          done: () => run(() => alto.files.emptyTrash([entry.file]), `Couldn't delete ${entry.name}.`),
         });
     },
     moveAll(entries) {
@@ -837,7 +838,7 @@ function App() {
           title: `Delete ${items(entries.length)} forever?`,
           text: "They are deleted for good, for everyone who had access. This can't be undone.",
           action: "Delete forever",
-          done: () => run(() => each(entries, (e) => (e.kind === "trashed" ? alto.files.purge(e.file.key) : undefined)), failing),
+          done: () => run(() => alto.files.emptyTrash(entries.flatMap((e) => (e.kind === "trashed" ? [e.file] : []))), failing),
         });
       const keys = entries.flatMap((e) => (e.kind === "app" ? [e.app.key] : e.kind === "file" ? [e.file.key] : []));
       // The deepest first, so one goes before the one it is in.
