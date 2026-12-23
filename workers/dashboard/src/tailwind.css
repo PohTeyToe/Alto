@@ -230,8 +230,9 @@
   -webkit-font-smoothing: antialiased;
 }
 
-code,
-pre {
+/* Not in Explore's page, which keeps the landing page's own looks (explore/in-shell.css): here and wherever a rule below leaves it out. */
+code:where(:not(.explore-page *)),
+pre:where(:not(.explore-page *)) {
   font-family: var(--font-mono);
 }
 
@@ -706,8 +707,8 @@ textarea::placeholder {
 }
 
 /* A field being typed in darkens its edge a step (--focus-line); no ring. */
-input:focus-visible,
-textarea:focus-visible {
+input:focus-visible:where(:not(.explore-page *)),
+textarea:focus-visible:where(:not(.explore-page *)) {
   outline: none;
   border-color: var(--focus-line);
 }

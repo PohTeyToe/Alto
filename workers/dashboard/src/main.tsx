@@ -45,6 +45,8 @@ const ConnectionSignIn = lazy(() => import("./pages/ConnectionSignIn").then((m) 
 const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default: m.ShareOpen })));
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
 const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Agents })));
+const Explore = lazy(() => import("./pages/Explore").then((m) => ({ default: m.Explore })));
+const Library = lazy(() => import("./pages/Library").then((m) => ({ default: m.Library })));
 
 start();
 
@@ -102,6 +104,12 @@ function start() {
                 <Route path="agents" element={<Agents />} />
                 <Route path="agents/:id" element={<Agents />} />
                 <Route path="agents/hosts/:host" element={<Agents />} />
+                {/* All the person's apps and files (src/pages/Library.tsx). Reserved, as "agents" is. */}
+                <Route path="library/:tab?" element={<Library />} />
+                {/* What there is for Alto, for everyone, and the privacy policy and the terms (src/pages/Explore.tsx). Reserved handles, as "agents" is. */}
+                <Route path="explore" element={<Explore page="explore" />} />
+                <Route path="privacy" element={<Explore page="privacy" />} />
+                <Route path="terms" element={<Explore page="terms" />} />
                 <Route path="dev" element={<Dev />} />
                 {/* An app alto dev serves on this computer, from the link it prints (src/pages/DevRun.tsx). */}
                 <Route path="dev/run" element={<DevRun />} />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { notifications, signOut, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAccounts } from "../lib/accounts";
@@ -51,12 +51,12 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
   return (
     <>
       {cloud.status === "signed-out" && (
-        // Signed out: what Alto is (the landing page, /explore) and Sign in, out in the header rather than in the menu.
+        // Signed out: what Alto is (Explore) and Sign in, out in the header rather than in the menu.
         <div className={floatBar}>
-          <a className={barButton} href="/explore" aria-label={`What is ${PRODUCT_NAME}?`}>
+          <Link className={barButton} to="/explore" aria-label={`What is ${PRODUCT_NAME}?`}>
             <Icon name="information-circle" size={16} />
             <span className={barWords}>What is {PRODUCT_NAME}?</span>
-          </a>
+          </Link>
           <button type="button" className={barButton} aria-label="Sign in" onClick={() => void signIn()}>
             <Icon name="login-01" size={16} />
             <span className={barWords}>Sign in</span>

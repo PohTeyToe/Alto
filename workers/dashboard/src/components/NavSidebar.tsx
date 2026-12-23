@@ -7,6 +7,7 @@ import { setHomeView, useHomeView } from "../lib/home-view";
 import { BROWSE_TRASH, openBrowse } from "../lib/open-browse";
 import { openQuickOpen } from "../lib/sandbox";
 import { say } from "../lib/say";
+import { signIn } from "../lib/sign-in";
 import { useFiles } from "../lib/use-files";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
@@ -14,7 +15,7 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { activeAppId } from "../pages/AppView";
 import { AppIcon } from "./AppIcon";
 import { Avatar } from "./Avatar";
-import { IconButton } from "./Button";
+import { Button, IconButton } from "./Button";
 import { AltoMenu, ViewMenu } from "./HeaderMenus";
 import { useHelp } from "./Help";
 import { HistoryButtons } from "./HistoryButtons";
@@ -138,10 +139,10 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
           onClose={() => setSheet(false)}
         >
           <div
-            className={navLook}
+            className={`${navLook} [&_.sidebar-foot:not(:has(.sidebar-account))]:border-t-0!`}
             onClick={(e) => {
               // A pick puts the sheet away, also one of the page that shows.
-              if ((e.target as Element).closest(".sidebar-item > :is(a, button)")) setSheet(false);
+              if ((e.target as Element).closest(".sidebar-item > :is(a, button), .sidebar-foot button:not(.sidebar-account)")) setSheet(false);
             }}
           >
             <Places onHome={onHome} sheet />
@@ -155,14 +156,16 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
 /**
  * What is in it, laid out as Agentbase's: Alto's name and version, which open Home, with Search; Create and the pages;
  * under them Recents, the files the person had open last, the newest first; then Trash; and at its foot the person, over
- * Alto's menu. In a phone's `sheet`, whose header has the name and Search.
+ * Alto's menu. In a phone's `sheet`, whose header has the name and Search; signed out, its foot is Create and Log in,
+ * each as wide as the sheet, as the landing page's menu has them.
  */
 function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { goFromHere } = useOpenApp(failed);
   const add = useAddMenu();
-  const library = useHomeView().sets[0] === "library";
+  const signedOut = useAccounts().cloud.status === "signed-out";
+  const start = sheet && signedOut;
   const tree = useFiles();
   const recents = useMemo(
     () =>
@@ -175,12 +178,11 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
   const tab = activeAppId(pathname);
 
   // A link, so it opens in a new browser tab as one does.
-  const to = (href: string, then?: () => void) => ({
+  const to = (href: string) => ({
     href,
     onClick: (e: MouseEvent) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      then?.();
       navigate(href);
     },
   });
@@ -197,16 +199,20 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
       end={!sheet && <SearchButton />}
       nav={
         <>
-          {/* The New app dialog, as the header's Create opens it. */}
-          <SidebarItem media={<Icon name="add-01" />} onClick={add.start}>
-            Create
-          </SidebarItem>
+          {/* The New app dialog, as the header's Create opens it. Not over the foot's own Create. */}
+          {!start && (
+            <SidebarItem media={<Icon name="add-01" />} onClick={add.start}>
+              Create
+            </SidebarItem>
+          )}
           <SidebarItem media={<Icon name="robot-01" />} selected={pathname === "/agents" || pathname.startsWith("/agents/")} {...to("/agents")}>
             Agents
           </SidebarItem>
-          {/* Every app of the person's, in Home's place (lib/home-view.ts): Alto's name puts Home back. */}
-          <SidebarItem media={<Icon name="library" />} selected={onHome && library} {...to("/", () => setHomeView({ sets: ["library"] }))}>
+          <SidebarItem media={<Icon name="library" />} selected={pathname === "/library" || pathname.startsWith("/library/")} {...to("/library")}>
             Library
+          </SidebarItem>
+          <SidebarItem media={<Icon name="discover-circle" />} selected={pathname === "/explore"} {...to("/explore")}>
+            Explore
           </SidebarItem>
         </>
       }
@@ -216,7 +222,20 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
           Trash
         </SidebarItem>
       }
-      foot={<Person onHome={onHome} />}
+      foot={
+        start ? (
+          <div className="flex flex-col gap-2 p-2">
+            <Button className={wide} onClick={add.start}>
+              Create
+            </Button>
+            <Button className={`${wide} bg-transparent! text-foreground! [box-shadow:inset_0_0_0_1px_var(--border)] hover:bg-hover!`} onClick={() => signIn()}>
+              Log in
+            </Button>
+          </div>
+        ) : (
+          <Person onHome={onHome} />
+        )
+      }
     >
       <SidebarSection label="Recents">
         {recents.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">No files yet.</p>}
@@ -230,7 +249,10 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
   );
 }
 
-/** Alto's name, which is the way Home: Home itself, not the library in its place. Its words start where the rows' icons do. `children`: after it. `onPick`: also puts a phone's sheet away. */
+/** A button as wide as the sheet and 44px high: the foot's Create and Log in. */
+const wide = "w-full h-11! text-body! font-medium!";
+
+/** Alto's name, which is the way Home: Home itself, not a set from its View menu in its place. Its words start where the rows' icons do. `children`: after it. `onPick`: also puts a phone's sheet away. */
 function HomeLink({ onPick, children }: { onPick?: () => void; children?: ReactNode }) {
   const home = useLocation().pathname === "/";
   return (
