@@ -100,9 +100,15 @@ async function send(request: Request, url: URL, address: string): Promise<Respon
         reject(new Error(`${url.host} answered ${status}, which can't be passed on: ${(e as Error).message}`));
       }
     });
+    // Node gives a 101 that upgrades to this listener only, and without one closes the request with no error.
+    req.on("upgrade", (_res, socket) => {
+      clearTimeout(timer);
+      socket.destroy();
+      reject(new Error(`${url.host} answered 101, which can't be passed on: altod doesn't switch protocols.`));
+    });
     req.on("error", (e) => {
       clearTimeout(timer);
-      reject(e);
+      reject(signal.aborted ? e : new Error(`no answer from ${url.host}: ${e.message}`, { cause: e }));
     });
     req.end(body);
   });
