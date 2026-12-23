@@ -4,6 +4,7 @@
 // kept here. Deploys come from the mint CLI, whose line the page shows. Drawn with alto-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { AppName } from "alto-ui/app-name";
 import { confirm, copyText, Button, CommandLine, Input } from "alto-ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -280,7 +281,7 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   return (
     <div className="text-body">
       <header className="sticky top-0 z-10 flex h-bar items-center border-b bg-background px-gutter">
-        <h1 className="text-title">Mint</h1>
+        <h1 className="text-title"><AppName /></h1>
       </header>
       <main className="mx-auto max-w-3xl px-gutter">{worker ? <Home worker={worker} /> : <p className="py-6 text-center text-muted-foreground">{problem}</p>}</main>
     </div>

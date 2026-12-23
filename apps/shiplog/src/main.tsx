@@ -4,6 +4,7 @@
 // Alto's GitHub service: the person connects GitHub once in Alto Settings, and this app never holds a token.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { AppName } from "alto-ui/app-name";
 import { Button, Select } from "alto-ui";
 import { ago } from "alto-ui/ago";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -92,7 +93,7 @@ function App() {
   return (
     <div className="text-body">
       <header className="sticky top-0 z-10 flex h-bar items-center gap-2 border-b bg-background px-gutter">
-        <h1 className="text-title">Shiplog</h1>
+        <h1 className="text-title"><AppName /></h1>
         <span className="min-w-0 truncate font-mono text-meta text-muted-foreground">{REPO}</span>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <Select aria-label="Person" value={person} onChange={(e) => setPerson(e.target.value)} disabled={!commits} className="max-w-48">
