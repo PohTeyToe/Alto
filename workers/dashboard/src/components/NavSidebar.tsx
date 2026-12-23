@@ -363,6 +363,12 @@ function More({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
+/**
+ * What an app that keeps no files runs as: this device makes a live file for it to run in, which is no file of the
+ * person's. So it is the app, in Recents: not file-based (alto.extension), and not on a host (a LiveWorker, a workspace).
+ */
+const isApp = (f: HomeFile) => !f.app.extension && !f.liveWorker && !f.workspace;
+
 /** One of Recents: a file opened here, an app opened here, a draft, or a conversation with the assistant that has a name. */
 type Recent = { at: number; name: string } & ({ kind: "file"; file: HomeFile } | { kind: "app"; app: AppSummary } | { kind: "draft"; draft: DevAppSummary } | { kind: "chat"; chat: Chat });
 
@@ -444,11 +450,19 @@ function Recents() {
   const pins = usePinned();
   const shown = useMemo(() => {
     const now = Date.now();
+    const files = tree && !(tree instanceof Error) ? tree.files : [];
+    // When each app that keeps no files was last open, by what this device has of it (`isApp`).
+    const ran = new Map<string, number>();
+    for (const f of files) if (f.at && isApp(f)) ran.set(f.app.id, Math.max(ran.get(f.app.id) ?? 0, f.at));
     const all: Recent[] = [
       // Not an app's home file, as its host says or this device knew before it did.
-      ...(tree && !(tree instanceof Error) ? tree.files : []).flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home && !pins.includes(file.key) ? [{ kind: "file", at: file.at, name: file.title, file }] : [])),
+      ...files.flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home && !isApp(file) && !pins.includes(file.key) ? [{ kind: "file", at: file.at, name: file.title, file }] : [])),
       // An app opened as one (from Home, the dock, Search): its start page, or its home file, which isn't a row above.
-      ...apps.flatMap((app): Recent[] => (opened[app.id] ? [{ kind: "app", at: opened[app.id]!, name: app.name, app }] : [])),
+      // And an app that keeps no files, whenever it was last open: it is the app, not a file of it.
+      ...apps.flatMap((app): Recent[] => {
+        const at = Math.max(opened[app.id] ?? 0, ran.get(app.id) ?? 0);
+        return at ? [{ kind: "app", at, name: app.name, app }] : [];
+      }),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, name: draft.name, draft }] : [])),
       ...chats.flatMap((chat): Recent[] => (chat.title ? [{ kind: "chat", at: chat.at, name: chat.title, chat }] : [])),
     ];
@@ -484,8 +498,8 @@ function Recents() {
   const openFile = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
   /** An app's row: a file-based app's start page, where its files are, whatever of its is open; any other app as Home opens it. */
   const openOf = (app: AppSummary) => (app.extension ? goFromHere()(startId(app.id)) : void launch(app.id));
-  /** Each app's home file's tab, by the app's id. */
-  const homeTabs = new Map((tree && !(tree instanceof Error) ? tree.files : []).flatMap((f) => ((f.home || f.liveFile?.home) && f.liveFile ? [[f.app.id, f.liveFile.id] as const] : [])));
+  /** The tabs that are an app itself, by the app's id: its home file's, and what it runs as when it keeps no files. */
+  const appTabs = new Set((tree && !(tree instanceof Error) ? tree.files : []).flatMap((f) => ((f.home || f.liveFile?.home || isApp(f)) && f.liveFile ? [`${f.app.id} ${f.liveFile.id}`] : [])));
   const pinned = tree && !(tree instanceof Error) ? [...pins].reverse().flatMap((key) => tree.files.find((f) => f.key === key) ?? []) : [];
   const row = (r: Recent) =>
     r.kind === "file" ? (
@@ -515,7 +529,7 @@ function Recents() {
         key={r.app.id}
         media={<AppIcon name={r.app.name} icon={r.app.icon} appKey={r.app.key} />}
         // Its start page, or the home file it opens on.
-        selected={!!tab && (tab === startId(r.app.id) || homeTabs.get(r.app.id) === tab)}
+        selected={!!tab && (tab === startId(r.app.id) || appTabs.has(`${r.app.id} ${tab}`))}
         onClick={() => openOf(r.app)}
         end={
           <More name={r.name}>
