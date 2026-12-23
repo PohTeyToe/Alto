@@ -29,6 +29,7 @@ import { catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type
 import { BROWSE_ENTRY, CANVAS_ENTRY, SLOTS, STARTERS, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { openBrowse } from "../lib/open-browse";
 import { pressedInAlto } from "../lib/first-open";
+import { alreadyOffered } from "../lib/offered";
 import { useFiles } from "../lib/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
@@ -367,7 +368,7 @@ export function Dashboard() {
     return async (i: Invite, last: () => boolean) => {
       setRelist((n) => n + 1);
       const { appForLink, fileForLink } = await import("./ShareOpen");
-      const app = await appForLink(i.app, undefined, `${window.location.origin}/a/${encodeURIComponent(i.app)}/${encodeURIComponent(i.id)}`, { file: true });
+      const app = await appForLink(i.app, undefined, `${window.location.origin}/a/${encodeURIComponent(i.app)}/${encodeURIComponent(i.id)}`, alreadyOffered);
       await pressedInAlto(app.id);
       const file = await fileForLink(app, i.id);
       if (!last()) return;
