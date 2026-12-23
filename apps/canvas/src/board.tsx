@@ -13,6 +13,7 @@ import { Broken, generateBoard } from "./generate";
 import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type Edge, type Guide, type Pt } from "./geometry";
 import { sendEvery } from "./glide";
 import type { Pictures } from "./items";
+import { useAppName } from "./name";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
 import type { Other } from "./overlay";
 import { held, Stage } from "./stage";
@@ -104,6 +105,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
 }) {
   const { items, settings } = state;
   const narrow = useNarrow();
+  const name = useAppName();
   const people = peers.filter((p) => !p.agent);
   const root = useRef<HTMLDivElement>(null);
   const [view, setViewNow] = useState<View>({ x: 0, y: 0, k: 1 });
@@ -1064,12 +1066,12 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
         <div className="bar-side">
           {narrow ? (
             <div className="pill">
-              <Menu label="Canvas" width={220} trigger={<IconButton icon={CanvasIcon} label="Canvas" />}>
+              <Menu label={name} width={220} trigger={<IconButton icon={CanvasIcon} label={name} />}>
                 {menu}
               </Menu>
             </div>
           ) : (
-            <Menu label="Canvas" width={220} trigger={<button type="button" className="pill is-words"><Icon name={CanvasIcon} /><span>Canvas</span></button>}>
+            <Menu label={name} width={220} trigger={<button type="button" className="pill is-words"><Icon name={CanvasIcon} /><span>{name}</span></button>}>
               {menu}
             </Menu>
           )}

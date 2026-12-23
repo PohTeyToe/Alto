@@ -19,6 +19,7 @@ import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type 
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
 import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
+import { useAppName } from "./name";
 import { batches, newId } from "./ops";
 import { ShareByLink } from "./share";
 import { welcome, WELCOME_FILE } from "./welcome";
@@ -78,12 +79,13 @@ function Opening() {
 
 /** The bar with what this is alone, while there is no board to act on. */
 function Name() {
+  const name = useAppName();
   return (
     <header className="bar">
       <div className="bar-side">
         <h1 className="pill is-words">
           <Icon name={CanvasIcon} />
-          <span>Canvas</span>
+          <span>{name}</span>
         </h1>
       </div>
     </header>
