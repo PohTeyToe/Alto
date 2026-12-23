@@ -26,7 +26,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, refusal } from "./members-only";
 import { isLegal, pageAt } from "./explore/pages";
-import { isNowhere } from "./src/lib/shell-paths";
+import { SHELL_PAGES, isNowhere } from "./src/lib/shell-paths";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
@@ -419,7 +419,8 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
   }
 }
 
-const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|oauth|agents|library|trash|chat)(?:\/|$)/;
+/** The shell's pages. Not apps nor explore, which files are under too: those have their own checks (appFile). */
+const KNOWN_SPA_ROUTE = new RegExp(`^/(?:${SHELL_PAGES.filter((p) => p !== "apps" && p !== "explore").join("|")})(?:/|$)`, "i");
 const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/|$)/i;
 
 /**
@@ -627,8 +628,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   return withCookies(atLanding && isLegal(landing) && !refusedPage ? await withWords(shell, request, env, landing) : shell, [...setCookies, ...broker]);
 }
 
-/** The shell's page as a 404, where nothing can be at the address (`nowhere`). */
-const notFound = (shell: Response, nowhere: boolean): Response => (nowhere && shell.status === 200 ? new Response(shell.body, { status: 404, headers: shell.headers }) : shell);
+/** The shell's page as a 404, where nothing can be at the address (`nowhere`). A file that is there (/static/alto.mp4) is itself. */
+const notFound = (res: Response, nowhere: boolean): Response =>
+  nowhere && res.status === 200 && (res.headers.get("Content-Type") ?? "").startsWith("text/html") ? new Response(res.body, { status: 404, headers: res.headers }) : res;
 
 /**
  * The shell's page at the privacy policy or the terms, with the text in it too, as the landing page's own has it
@@ -1348,7 +1350,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname === "/llms.txt") {
     // For agents: what Alto is, how to start, and the docs as Markdown (explore/guides.ts makes it with the docs).
     res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}llms.txt`, request.url)));
-  } else if (/^\/docs(?:\/[\w-]*)?\/?$/.test(pathname)) {
+  } else if (/^\/docs(?:\/[\w-]*)?\/?$/i.test(pathname)) {
     // The docs as someone types them: Explore's Docs, on that page of them (src/name.ts DOCS).
     const slug = pathname.split("/")[2];
     res = new Response(null, { status: 302, headers: { Location: `/explore#docs${slug ? `/${slug}` : ""}` } });
@@ -1357,8 +1359,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     res = new Response("User-agent: *\nAllow: /$\nAllow: /icons/\nAllow: /explore\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } else {
     res = await shellFile(request, env, ctx);
-    // A top-level text file this deploy doesn't have (/sitemap.xml, /AGENTS.md) is a 404, never the shell's page.
-    if (/^\/[^/]+\.(?:txt|xml|md|json)$/i.test(pathname) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+    // A top-level file this deploy doesn't have (/sitemap.xml, /AGENTS.md, /favicon.ico) is a 404, never the shell's page.
+    if (/^\/[^/]+\.(?:txt|xml|md|json|ico)$/i.test(pathname) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
       res = new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     }
     // A chunk this deploy doesn't have, which the assets' page fallback answers with the page's HTML: a 404, never

@@ -96,6 +96,7 @@ function start() {
         <BrowserRouter>
           <Suspense fallback={null}>
             <Routes>
+              {/* A new first segment goes into lib/shell-paths.ts SHELL_PAGES too, or the worker answers it 404. */}
               {/* Sign-ins' ways back and the consent pages stay on an origin the shell moved from (worker.ts STAYS): list a new one there. */}
               {/* Alto's consent page for agents: no shell around it either. */}
               <Route path="oauth/authorize" element={<Authorize />} />
