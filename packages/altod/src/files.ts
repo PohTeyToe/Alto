@@ -2,8 +2,9 @@
 // process (@assistant-ui/pinboard/sandbox) running the file's build of the app's class, unchanged, through the kit's
 // boxModules. The box can touch only its own folder; what the host keeps for the file (its blobs' index and bytes, its
 // sealing key) sits in a folder of the host's beside it, which the box never reaches. Pinboard stops an idle file's
-// box, and the next request starts it again on the same folder. A deleted file's row is gone before its instance is
-// evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
+// box, sooner when another file needs its slot (server.ts callFile), and the next request starts it again on the same
+// folder. A deleted file's row is gone before its instance is evicted and its folders removed (server.ts
+// finishDeletion), so an instance started for it after that creates nothing.
 import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -27,9 +28,17 @@ export interface BoxLimits {
   memoryMb: number;
 }
 
+/** A file with an instance, so holding a box slot. */
+export interface ActiveFile {
+  /** Stops it at once, for its deletion. */
+  close: () => Promise<void>;
+  /** Stops it once it has no call or open stream. Resolves when its box is gone and its slot is free. */
+  evict: () => Promise<void>;
+}
+
 export interface FilesOptions {
   store: Store;
-  activeFiles: Map<string, () => Promise<void>>;
+  activeFiles: Map<string, ActiveFile>;
   dataDir: string;
   /** The host's origin: the URL a LiveWorker's fetch() sees requests on. */
   origin: string;
@@ -169,6 +178,8 @@ export function fileObject(o: FilesOptions) {
         },
       };
     }
+    // Stop handlers run last-registered first, so this one is last: Pinboard frees the slot right after it, before setImmediate.
+    const gone = new Promise<void>((resolve) => ctx.onStop(() => void setImmediate(resolve)));
     const owner = o.store.owner();
     if (!owner) throw new Error(`altod has no owner in ${o.dataDir}. Run: ${altodCommand("init", o.dataDir)}`);
     const own = hostDir(o.dataDir, id);
@@ -383,15 +394,18 @@ export function fileObject(o: FilesOptions) {
         current = undefined;
       });
     };
-    o.activeFiles.set(id, async () => {
-      await stop();
-      closeDb();
-      ctx.abort();
+    o.activeFiles.set(id, {
+      async close() {
+        await stop();
+        closeDb();
+        ctx.abort();
+      },
+      evict() {
+        ctx.windDown();
+        return gone;
+      },
     });
-    ctx.onStop(async () => {
-      await stop();
-      o.activeFiles.delete(id);
-    });
+    ctx.onStop(() => stop().finally(() => o.activeFiles.delete(id)));
 
     // The legacy index is converted and stop() can now drain the sweep if the file is deleted as it opens.
     await blobs.retryTrashOnOpen();

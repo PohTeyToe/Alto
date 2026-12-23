@@ -72,9 +72,9 @@ Anything else is refused at `start`, before altod serves.
   that runs the file's build, or a newer one, sends it, since older code never runs on data a newer build upgraded or
   began to.
 - **Gives each file a Pinboard instance and a box.** The instance (`@assistant-ui/pinboard`) starts on the first RPC
-  or request to the app's `fetch()` and stops after 5 idle minutes. Reading file info (`GET /_info`) uses no box slot
-  and works even when all slots are taken. The box (`@assistant-ui/pinboard/sandbox`) is a Node process the kernel
-  walls in:
+  or request to the app's `fetch()` and stops after 5 idle minutes, or sooner when another file needs its slot
+  (`--max-boxes`). Reading file info (`GET /_info`) uses no box slot and works even when all slots are taken. The box
+  (`@assistant-ui/pinboard/sandbox`) is a Node process the kernel walls in:
   - Its own folder holds its SQLite and is the only one it can touch.
   - `ctx.storage.sql.exec(query, ...values)` takes one value per SQLite parameter slot. Pass `null` for SQL `NULL`.
     Repeated names share a slot, and `?3` uses the third value. Only the last statement can take parameters.
@@ -284,7 +284,10 @@ out and after a reboot. `journalctl --user -u altod` shows its log.
 
 Each running file is a Node process of its own, held under `--box-memory-mb` (256), and at most `--max-boxes` (32)
 run at once. On a small VM, pick `--max-boxes` so the two multiplied fit in its memory beside altod itself: on a
-2 GB VM, `--max-boxes 4`. A call past that many waits with `503 host-busy` until a file goes idle.
+2 GB VM, `--max-boxes 4`. When every slot is taken and another file is called, the file that has been idle longest,
+with no call and no open stream, gives up its slot. The call waits for that box to be gone, then starts its own. The
+stopped file keeps its data and starts again on its next call, as after 5 idle minutes. A call or an open stream is
+never cut off for this: when every file is in use, the answer is `503 host-busy` with a `Retry-After` header.
 An app's own `503` streams like any other response and keeps its `Retry-After` header.
 
 ## Run it on a Mac
