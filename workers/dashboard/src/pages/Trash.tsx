@@ -9,8 +9,8 @@ import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { errorLine } from "../components/looks";
-import { CloudError, dropCloudTreeCache } from "../lib/cloud";
-import { loadTrash, onTrashChanged, purgeFile, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
+import { dropCloudTreeCache } from "../lib/cloud";
+import { loadTrash, onTrashChanged, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
 import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
 import { say } from "../lib/say";
 
@@ -23,8 +23,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function Trash() {
   const [files, setFiles] = useState<TrashFile[] | Error>();
   const [again, setAgain] = useState(0);
-  /** What Delete now, or Empty Trash, asks about first. */
-  const [asking, setAsking] = useState<TrashFile | "all" | null>(null);
+  /** What Delete now, or Empty Trash (`all`), asks about first: the files listed as it was pressed, and only those go. */
+  const [asking, setAsking] = useState<{ files: TrashFile[]; all: boolean } | null>(null);
   /** While files go, the list stays as it was asked about; it is read again once they went. */
   const deleting = useRef(false);
   useEffect(() => {
@@ -37,8 +37,8 @@ export function Trash() {
         (list) => {
           if (stale || mine !== turn) return;
           setFiles(list.sort((a, b) => b.deleted - a.deleted));
-          // Put back, or deleted, elsewhere while this asked: there is nothing to ask any more.
-          setAsking((a) => (a === "all" ? (list.length ? a : null) : a && (list.find((t) => t.key === a.key) ?? null)));
+          // All it asks about were put back, or deleted, elsewhere: there is nothing to ask any more. Else it stays as asked.
+          setAsking((a) => (a?.files.some((f) => list.some((t) => t.key === f.key && t.deleted === f.deleted)) ? a : null));
         },
         (e: unknown) => !stale && mine === turn && setFiles((had) => (quiet && Array.isArray(had) ? had : e instanceof Error ? e : new Error(String(e)))),
       );
@@ -49,7 +49,7 @@ export function Trash() {
       read(true);
     };
     read(false);
-    const off = onTrashChanged(() => !deleting.current && read(true));
+    const off = onTrashChanged(afresh);
     const timer = setInterval(afresh, READ_MS);
     window.addEventListener("focus", afresh);
     return () => {
@@ -71,7 +71,7 @@ export function Trash() {
           <p className="mt-1 mx-0 mb-0 text-muted-foreground text-pretty">Files you deleted. Each is deleted for good after {TRASH_DAYS} days.</p>
         </div>
         {list.length > 0 && (
-          <Button className="secondary" onClick={() => setAsking("all")}>
+          <Button className="secondary" onClick={() => setAsking({ files: list, all: true })}>
             Empty Trash
           </Button>
         )}
@@ -97,7 +97,7 @@ export function Trash() {
                         <span className="text-body leading-body font-medium">{t.title}</span>
                         <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>
                       </span>
-                      <More file={t} onRestore={() => void restoreFile(t).then(changed, failed)} onPurge={() => setAsking(t)} />
+                      <More file={t} onRestore={() => void restoreFile(t).then(changed, failed)} onPurge={() => setAsking({ files: [t], all: false })} />
                     </li>
                   );
                 })}
@@ -118,24 +118,16 @@ export function Trash() {
       </div>
       {asking && (
         <ConfirmDialog
-          key={asking === "all" ? "all" : asking.key}
-          title={asking === "all" ? "Empty Trash?" : `Delete ${asking.title} now?`}
-          text={asking === "all" ? `${list.length === 1 ? "The file in it is" : `All ${list.length} files in it are`} deleted for good, for everyone who had access. This can't be undone.` : "It's deleted for good, for everyone who had access. This can't be undone."}
-          action={asking === "all" ? "Empty Trash" : "Delete now"}
+          key={asking.all ? "all" : asking.files[0]!.key}
+          title={asking.all ? "Empty Trash?" : `Delete ${asking.files[0]!.title} now?`}
+          text={asking.all ? `${asking.files.length === 1 ? "The file in it is" : `All ${asking.files.length} files in it are`} deleted for good, for everyone who had access. This can't be undone.` : "It's deleted for good, for everyone who had access. This can't be undone."}
+          action={asking.all ? "Empty Trash" : "Delete now"}
           busy="Deleting"
           onClose={() => setAsking(null)}
           onConfirm={async () => {
             deleting.current = true;
             try {
-              // Only what the person was shown.
-              if (asking === "all") await purgeFiles(list);
-              else
-                await purgeFile(asking).catch((e: unknown) => {
-                  const code = e instanceof CloudError ? e.code : undefined;
-                  if (code === "not-in-trash") say(`${asking.title} was put back elsewhere, so it wasn't deleted.`, true);
-                  // Deleted for good already, elsewhere.
-                  else if (code !== "no-actor") throw e;
-                });
+              await purgeFiles(asking.files);
             } catch (e) {
               say(message(e), true);
             }

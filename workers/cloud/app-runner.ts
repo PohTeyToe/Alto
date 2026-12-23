@@ -867,10 +867,19 @@ export class AppRunner extends DurableObject<Env> {
       const named = await this.#finishRestore(rest);
       return json({ restored: true, ...(named ? { title: named.name } : {}) });
     }
-    // Only what is in Trash at this moment, whatever list the caller saw. Nothing is awaited between this and #purge's
-    // mark, so a restore comes either before (refused here) or after (refused above).
-    if (meta.deleted === undefined) return fail("not-in-trash", "This file isn't in Trash, so it wasn't deleted.", 409);
-    await this.#purge(meta);
+    // Only what is in Trash once the body is in, whatever list the caller saw; and, when they say since when it was there
+    // (`deleted`), not a file put back and deleted again since. Nothing is awaited between these checks and #purge's mark,
+    // so a restore comes either before (refused here) or after (refused above).
+    const asked = (await jsonBody(request)) as { deleted?: unknown } | null | undefined;
+    const now = this.#meta();
+    if (!now) return fail("no-actor", "This file was deleted.", 404);
+    if (now.deleted === undefined) {
+      // Listed in Trash still, it is there by a restore that stopped halfway: finished here, so it leaves the list.
+      await this.#finishRestore(now).catch((e) => log("restore-unfinished", { app: now.app, message: e instanceof Error ? e.message : String(e) }));
+      return fail("not-in-trash", "This file isn't in Trash, so it wasn't deleted.", 409);
+    }
+    if (typeof asked?.deleted === "number" && asked.deleted !== now.deleted) return fail("trashed-again", "This file was put back and deleted again since, so it wasn't deleted for good.", 409);
+    await this.#purge(now);
     await store.forget(meta.className, meta.name);
     await this.#drive(meta).forget(meta.app, this.#id(meta));
     return json({ purged: true });
@@ -878,7 +887,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * What follows once the runner has the file out of Trash. The index goes last: when a step before it fails, the file
-   * stays listed in Trash, where Put back does all of it again, as the 30-day cleanup does (platformPurge). Each step
+   * stays listed in Trash, where Put back does all of it again, as a refused Delete now and the 30-day cleanup do. Each step
    * is left out when the file went back to Trash meanwhile.
    */
   async #finishRestore(meta: Meta): Promise<DriveFile | null> {

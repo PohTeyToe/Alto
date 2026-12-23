@@ -381,12 +381,21 @@ interface Round {
 }
 let round: Round | undefined;
 
-/** The round going on now or just ended; a new one once a file, the apps or the hosts changed since it began. */
-function currentRound(apps: AppSummary[]): Round {
-  const hosts = liveWorkerHosts();
-  const at = [cloudTreeDrops(), ...hosts, ...apps.map((a) => a.id)];
+/** What a round is of: it is another once a file, the apps or the hosts changed. */
+const roundOf = (apps: AppSummary[]): unknown[] => [cloudTreeDrops(), ...liveWorkerHosts(), ...apps.map((a) => a.id)];
+
+/** The round going on now or just ended, if nothing changed since it began. */
+function goingRound(at: unknown[]): Round | undefined {
   const had = round;
-  if (had && had.at.length === at.length && had.at.every((x, i) => x === at[i]) && (had.ended === undefined || Date.now() - had.ended < KEPT_MS)) return had;
+  return had && had.at.length === at.length && had.at.every((x, i) => x === at[i]) && (had.ended === undefined || Date.now() - had.ended < KEPT_MS) ? had : undefined;
+}
+
+/** That round, or a new one. */
+function currentRound(apps: AppSummary[]): Round {
+  const at = roundOf(apps);
+  const had = goingRound(at);
+  if (had) return had;
+  const hosts = liveWorkerHosts();
   const part = <T extends Listed>(host: FileHost, answer: Promise<T>): Part<T> => {
     const p: Part<T> = { host, answer };
     answer.then((value) => (p.value = value)).catch(() => {}).finally(() => (p.over = true));
@@ -484,14 +493,10 @@ export async function leaveFile(f: HomeFile, erase: Eraser): Promise<void> {
 /** Tells this browser's other tabs that Trash changed. */
 const trashWords = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("alto-trash");
 
-/** `changed` runs when another tab moved a file to Trash or out of it, with what this one read before dropped. Returns its end. */
+/** `changed` runs when another tab moved files to Trash or out of it. Returns its end. */
 export function onTrashChanged(changed: () => void): () => void {
-  const heard = () => {
-    dropCloudTreeCache();
-    changed();
-  };
-  trashWords?.addEventListener("message", heard);
-  return () => trashWords?.removeEventListener("message", heard);
+  trashWords?.addEventListener("message", changed);
+  return () => trashWords?.removeEventListener("message", changed);
 }
 
 /** A file in the cloud's Trash. */
@@ -540,36 +545,47 @@ export async function restoreFile(t: TrashFile): Promise<void> {
 }
 
 /**
- * Delete now: gone for good, before its 30 days. By its app's DID: no app code runs, so its app needn't be here. The
- * cloud refuses a file that isn't in Trash any more ("not-in-trash").
+ * Deletes a file in Trash for good, before its 30 days. By its app's DID: no app code runs, so its app needn't be here.
+ * The cloud refuses one that isn't in Trash any more ("not-in-trash"), or was put back and deleted again since `t` was
+ * read ("trashed-again").
  */
-export async function purgeFile(t: TrashFile): Promise<void> {
+async function purge(t: TrashFile): Promise<void> {
   try {
-    await callByDid(t.app.bundleId, t.key, "_purge");
+    await callByDid(t.app.bundleId, t.key, "_purge", { deleted: t.deleted });
   } catch (e) {
     // Refused: Trash isn't as it was read.
     dropCloudTreeCache();
     throw e;
   }
+}
+
+/** Delete now, for an app that hears the cloud's refusal itself (alto.files.purge). */
+export async function purgeFile(t: TrashFile): Promise<void> {
+  await purge(t);
   trashWords?.postMessage(null);
 }
 
 /**
- * Empty Trash: deletes each of these for good, the ones the person was shown. One put back elsewhere since stays, one
- * deleted already is nothing to do, and the rest go on. Says so when some stayed.
+ * Delete now and Empty Trash: deletes each of these for good, the ones the person was asked about. One put back
+ * elsewhere since stays, one deleted already is nothing to do, and the rest go on. Says so when some stayed.
  */
 export async function purgeFiles(list: TrashFile[]): Promise<void> {
   const kept: TrashFile[] = [];
-  for (const t of list) {
-    try {
-      await purgeFile(t);
-    } catch (e) {
-      const code = e instanceof CloudError ? e.code : undefined;
-      if (code === "not-in-trash") kept.push(t);
-      else if (code !== "no-actor") throw e;
+  try {
+    for (const t of list) {
+      try {
+        await purge(t);
+      } catch (e) {
+        const code = e instanceof CloudError ? e.code : undefined;
+        if (code === "not-in-trash" || code === "trashed-again") kept.push(t);
+        else if (code !== "no-actor") throw e;
+      }
     }
+  } finally {
+    trashWords?.postMessage(null);
   }
-  if (kept.length) say(kept.length === 1 ? `${kept[0]!.title} was put back elsewhere, so it wasn't deleted.` : `${kept.length} files were put back elsewhere, so they weren't deleted.`);
+  // A problem when nothing of what was asked happened.
+  if (kept.length) say(kept.length === 1 ? `${kept[0]!.title} was put back elsewhere, so it wasn't deleted.` : `${kept.length} files were put back elsewhere, so they weren't deleted.`, kept.length === list.length);
 }
 
 /** This device's live file for a LiveWorker file: the one it has, or a new one. Returns the live file's id to open. */
@@ -1145,10 +1161,10 @@ export function unlisted(tree: Missing | undefined, did?: string): string | unde
   return [hosts.length && filesUnread(hosts).message, apps && `Alto couldn't list the files of ${apps}.`].filter(Boolean).join(" ") || undefined;
 }
 
-/** The cloud's Trash, from the same read of the cloud filesSoFar makes. */
+/** The cloud's Trash, from the round filesSoFar has going, else from the cloud alone: no other host keeps one. */
 export async function loadTrash(): Promise<TrashFile[]> {
   const apps = await listApps();
-  const { trash, trashElsewhere, unread } = await currentRound(apps).cloud.answer;
+  const { trash, trashElsewhere, unread } = await (goingRound(roundOf(apps))?.cloud ?? askCloud(apps)).answer;
   if (unread) throw filesUnread();
   return trashFiles(apps, new Map(trash), trashElsewhere);
 }
