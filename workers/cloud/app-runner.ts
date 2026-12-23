@@ -1090,23 +1090,19 @@ export class AppRunner extends DurableObject<Env> {
     const key = `${running.bundleHash}:${client.build ?? ""}:${client.version}`;
     if ((this.#feedChecked.get(key) ?? 0) > Date.now() - 60_000) return false;
     this.#feedChecked.set(key, Date.now());
-    const { read, failed } = await readFeeds(this.env, await trustedFeeds(this.env, this.ctx.exports, running));
-    for (const { feed, entries } of read) {
-      const entry = entries.find((e) => sameRelease(e, client));
-      if (!entry) continue;
-      const refused = listedKey(entry);
-      if (this.#feedRefused.has(refused)) return false;
-      let hash: string;
-      try {
-        hash = await this.#storeListed(running, entry, clientHash);
-      } catch (e) {
-        if (e instanceof ListedBundleRefused) this.#feedRefused.add(refused);
-        throw e;
-      }
-      return this.#upgradeTo(hash, `feed ${feed}`);
+    const listed = await readFeeds(this.env, await trustedFeeds(this.env, this.ctx.exports, running));
+    const entry = listed.find((e) => sameRelease(e, client));
+    if (!entry) return false;
+    const refused = listedKey(entry);
+    if (this.#feedRefused.has(refused)) return false;
+    let hash: string;
+    try {
+      hash = await this.#storeListed(running, entry, clientHash);
+    } catch (e) {
+      if (e instanceof ListedBundleRefused) this.#feedRefused.add(refused);
+      throw e;
     }
-    if (failed) throw failed;
-    return false;
+    return this.#upgradeTo(hash, `feed ${entry.feed}`);
   }
 
   /**
@@ -1141,13 +1137,11 @@ export class AppRunner extends DurableObject<Env> {
    * release must be higher). A listed build that is refused (another signer,
    * a bundle that isn't what the feed says) is skipped for the next one
    * down; nothing below the running build is ever tried. True if it
-   * upgraded. A DID document that can't be read throws, and a feed when no
-   * other moved it (readFeeds): nothing changed, and the caller tries again later.
+   * upgraded. A feed or DID document that can't be read throws (readFeeds):
+   * nothing changed, and the caller tries again later.
    */
   async #upgradeToNewest(running: Deployed, feeds: string[]): Promise<boolean> {
-    const { read, failed } = await readFeeds(this.env, feeds);
-    const listed = read.flatMap(({ entries }) => entries.filter((e) => releaseLess(running.highest, e)));
-    listed.sort((a, b) => compareReleases(b, a));
+    const listed = (await readFeeds(this.env, feeds)).filter((e) => releaseLess(running.highest, e)).sort((a, b) => compareReleases(b, a));
     for (const entry of listed) {
       const key = listedKey(entry);
       if (this.#feedRefused.has(key)) continue;
@@ -1165,7 +1159,6 @@ export class AppRunner extends DurableObject<Env> {
       if (this.#running()!.bundleHash !== running.bundleHash) return false;
       this.#feedRefused.add(key);
     }
-    if (failed) throw failed;
     return false;
   }
 
