@@ -184,7 +184,7 @@ export async function removeListed(key: string, ask: Ask): Promise<void> {
 
 /** What Browse's Delete and Remove open for several things at once, before their keys as JSON: files alone, or apps alone. `several` in alto.files.all() says this shell has it. */
 export const DROP = "drop:";
-/** Deletes files, or removes apps, once the person says yes here to one question for them all. Says which couldn't be. */
+/** Deletes files, or removes apps, once the person says yes here to one question for them all. Says which couldn't be, by their keys too (`still`): the others went. */
 export async function dropListed(list: string, ask: Ask, erase: Eraser): Promise<void> {
   const keys: unknown = JSON.parse(list);
   if (!Array.isArray(keys) || !keys.length || !keys.every((k) => typeof k === "string")) throw new CloudError("bad-request", "Name what to delete.");
@@ -202,9 +202,9 @@ export async function dropListed(list: string, ask: Ask, erase: Eraser): Promise
   const files = tree.files.filter((f) => keys.includes(f.key) && !mayListFiles(f.app.bundleId));
   if (files.length !== keys.length) throw new CloudError("changed", "One of them is gone. Nothing was deleted.");
   if (!(await ask(deleteAsk(files)))) throw new CloudError("cancelled", "Nothing was deleted.");
-  const failed: string[] = [];
-  for (const f of files) await deleteFile(f, erase).catch(() => failed.push(f.title));
-  if (failed.length) throw new CloudError("failed", `Still there: ${failed.join(", ")}.`);
+  const failed: HomeFile[] = [];
+  for (const f of files) await deleteFile(f, erase).catch(() => failed.push(f));
+  if (failed.length) throw new CloudError("failed", `Still there: ${failed.map((f) => f.title).join(", ")}.`, { still: failed.map((f) => f.key) });
 }
 
 /** What Browse's Fork opens, before the app's key. `forkable` on an app in alto.files.all() says it can be. */

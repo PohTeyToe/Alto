@@ -849,7 +849,13 @@ function App() {
       const folders = entries.flatMap((e) => (e.kind === "folder" ? [e.folder] : [])).sort((a, c) => pathTo(index, c.host, c.id).length - pathTo(index, a.host, a.id).length);
       const gone = async () => {
         // Alto asks once for them all; folders go only when they are empty, so after what may be in them.
-        if (keys.length) await alto.files.openInApp(`drop:${JSON.stringify(keys)}`);
+        if (keys.length)
+          await alto.files.openInApp(`drop:${JSON.stringify(keys)}`).catch((e: unknown) => {
+            // Some couldn't be: the others went all the same.
+            const still = e instanceof CloudError ? e.details.still : undefined;
+            if (Array.isArray(still)) went(keys.filter((key) => !still.includes(key)));
+            throw e;
+          });
         went(keys);
         setBeside((was) => without(was, (t) => entries.some((e) => e.kind === "app" && e.app.did === t.file.app.did)));
         await each(folders, (d) => alto.files.folders.delete(d.host, d.id));
