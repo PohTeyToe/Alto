@@ -9,15 +9,13 @@ import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../
 import { ago } from "alto-ui/ago";
 import { asQueued, downloadApp, getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../lib/app-files";
-import { filesChange } from "../lib/files-app";
+import { changeFile } from "../lib/change-file";
 import { filesUnread, useAccount } from "../lib/cloud";
 import { DEVICE, hostInSentence, liveFileForLiveWorker, newOf, newPlace, openHomeFile, openMakesFile } from "../lib/files";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { ConfirmDialog } from "../components/HomeSheets";
-import { Dialog, dialogActions } from "../components/Dialog";
+import { RenameDialog } from "../components/RenameDialog";
 import { SelectBar, selectAct, selectCount, selectLine } from "../components/SelectBar";
-import { createAppGrid, nameField } from "../components/CreateAppDialog";
-import { EMOJI } from "../lib/app-icon";
 import { PinButton } from "../components/PinButton";
 import { setPinned, usePinned } from "../lib/pinned";
 import { noteAppOpened } from "../lib/opened-apps";
@@ -26,7 +24,7 @@ import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import { classesOf, pickFiles, saveFile } from "../lib/picker";
 import { askHostsAgain } from "../lib/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
-import { eraseAppData, launch, markOpenStart, openShare } from "../lib/sandbox";
+import { launch, markOpenStart } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { appManifest } from "../lib/hosted";
 import { ready } from "../lib/opening";
@@ -40,7 +38,7 @@ import { renameScreen } from "../lib/windows";
 import { tabAt } from "../lib/file-addresses";
 import { startAppId } from "../lib/tab-ids";
 import type { LiveFile } from "../lib/live-files";
-import { errorLine, appMessage, appPane, appLoading, appStage, appFrame, sheetLook } from "../components/looks";
+import { errorLine, appMessage, appPane, appLoading, appStage, appFrame } from "../components/looks";
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
@@ -91,16 +89,6 @@ function OwnStart({ id, app }: { id: string; app: InstalledApp }) {
 /** The files get a filter past this many. */
 const FILTER_FROM = 10;
 
-/**
- * A file's emoji and the rest of its name. The emoji is the start of the name ("🎨 Sketches"), so every place that
- * shows the name shows it, on every host, and nothing new is kept about a file.
- */
-const EMOJI_FIRST = /^(\p{Extended_Pictographic}(?:\ufe0f|\u200d\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s+(\S.*)$/u;
-const emojiOf = (name: string) => {
-  const m = EMOJI_FIRST.exec(name);
-  return m ? { emoji: m[1]!, name: m[2]! } : { emoji: "", name };
-};
-
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
@@ -132,8 +120,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   /** The More that is open: a file's, or (no file) the selection's Move. */
   const [menu, setMenu] = useState<{ anchor: HTMLElement; file?: Own } | null>(null);
   /** The file being renamed, and the name typed so far. */
-  /** Rename's dialog: the file, and the name and emoji as typed and picked so far. */
-  const [renaming, setRenaming] = useState<{ address: string; name: string; emoji: string } | null>(null);
+  /** The file Rename's dialog is for (components/RenameDialog.tsx). */
+  const [renaming, setRenaming] = useState<Own | null>(null);
   const [folders, setFolders] = useState<{ id: string; path: string }[]>([]);
   /** The files Delete was pressed on: the question it asks first is up. */
   const [deleting, setDeleting] = useState<Own[] | null>(null);
@@ -306,20 +294,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   };
 
   /** Rename, move, delete or share, as the Files app does them to a file (src/lib/files-app.ts); then the files are listed again. */
-  const change = (o: Own, op: "rename" | "move" | "delete" | "share", more: Record<string, unknown> = {}) =>
-    filesChange(
-      o.file.app.bundleId,
-      { op, key: o.file.key, from: o.entry.name, ...more },
-      {
-        erase: eraseAppData,
-        share: openShare,
-        open: () => {},
-        askFork: async () => false,
-        // The page asked already, of every file selected, and says so (deleteGuards).
-        askGone: async () => true,
-      },
-      true,
-    );
+  const change = (o: Own, op: "rename" | "move" | "delete" | "share", more: Record<string, unknown> = {}) => changeFile(o.file, op, more);
   const act = (jobs: Promise<unknown>) => {
     setFailed(null);
     void jobs.catch((e: unknown) => setFailed(why(e))).then(() => setRelist((n) => n + 1));
@@ -327,14 +302,6 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   const chosen = all.filter((o) => picked.has(o.entry.address));
   /** The selected files, one after another; the first that fails says why. */
   const each = (job: (o: Own) => Promise<unknown>) => act(chosen.reduce((done, o) => done.then(() => job(o)), Promise.resolve<unknown>(undefined)));
-  const rename = () => {
-    const o = all.find((x) => x.entry.address === renaming?.address);
-    const typed = renaming?.name.trim();
-    const name = typed && [renaming?.emoji, typed].filter(Boolean).join(" ");
-    setRenaming(null);
-    if (o && name && name !== o.entry.name) act(change(o, "rename", { name }));
-  };
-
   const newOne = (a: InstalledApp) => run(() => newOf(a));
   const openOne = (a: InstalledApp) =>
     run(async () => {
@@ -581,44 +548,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                     <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked(new Set())} />
                   </SelectBar>
                 )}
-                {renaming && (
-                  // Rename: the name, and an emoji to start it with, picked under it. The one chosen again takes it off.
-                  <Dialog className={sheetLook} dismissOnBackdrop onClose={() => setRenaming(null)} heading="Rename">
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        rename();
-                      }}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex-none grid place-items-center size-9 rounded-full bg-muted text-[length:18px] leading-none text-muted-foreground" aria-hidden>
-                          {renaming.emoji || <Icon name="file-01" />}
-                        </span>
-                        <label className={nameField}>
-                          <input type="text" autoFocus aria-label="Name" maxLength={110} value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} onFocus={(e) => e.currentTarget.select()} />
-                        </label>
-                      </div>
-                      <div className={`${createAppGrid} mt-3`} role="group" aria-label="Emoji">
-                        {EMOJI.map((e) => (
-                          <button key={e} type="button" aria-pressed={e === renaming.emoji} onClick={(press) => {
-                              setRenaming({ ...renaming, emoji: e === renaming.emoji ? "" : e });
-                              // Back to the name, so Enter renames and doesn't take the emoji off again.
-                              press.currentTarget.form?.querySelector("input")?.focus();
-                            }}
-                          >
-                            {e}
-                          </button>
-                        ))}
-                      </div>
-                      <div className={dialogActions}>
-                        <button type="button" className="ghost" onClick={() => setRenaming(null)}>
-                          Cancel
-                        </button>
-                        <button disabled={!renaming.name.trim()}>Rename</button>
-                      </div>
-                    </form>
-                  </Dialog>
-                )}
+                {renaming && <RenameDialog name={renaming.entry.name} onClose={() => setRenaming(null)} onRename={(name) => act(change(renaming, "rename", { name }))} />}
                 {menu?.file && (
                   <Menu label={menu.file.entry.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
                     {menu.file.file.draft && menu.file.file.liveWorker && (
@@ -635,7 +565,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                     <MenuItem icon="share-03" onClick={() => act(change(menu.file!, "share"))}>
                       Share
                     </MenuItem>
-                    <MenuItem icon="pencil-edit-02" onClick={() => setRenaming({ address: menu.file!.entry.address, ...emojiOf(menu.file!.entry.name) })}>
+                    <MenuItem icon="pencil-edit-02" onClick={() => setRenaming(menu.file!)}>
                       Rename
                     </MenuItem>
                     <MenuSub icon="folder-01" label="Move to folder">

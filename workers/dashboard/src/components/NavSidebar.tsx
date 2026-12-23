@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { canRename, changeFile } from "../lib/change-file";
+import { deleteAsk, deleteGuards } from "../lib/delete-question";
+import { RenameDialog } from "./RenameDialog";
 import { setPinned, usePinned } from "../lib/pinned";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
@@ -516,6 +519,27 @@ function Recents() {
     },
   });
   const openFile = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
+  // What a file's menu does to it, as its card on a start page does (start/StartPane.tsx): Rename for who may (their
+  // own file), Share, and Delete, which asks first.
+  const [renaming, setRenaming] = useState<HomeFile>();
+  const [trashing, setTrashing] = useState<HomeFile>();
+  const fileActs = (file: HomeFile) => (
+    <>
+      <MenuSeparator />
+      {canRename(file) && (
+        <MenuItem icon="pencil-edit-02" onClick={() => setRenaming(file)}>
+          Rename
+        </MenuItem>
+      )}
+      <MenuItem icon="share-03" onClick={() => void changeFile(file, "share").catch(failed)}>
+        Share
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem icon="delete-02" danger onClick={() => setTrashing(file)}>
+        Delete
+      </MenuItem>
+    </>
+  );
   /** An app's row: a file-based app's start page, where its files are, whatever of its is open; any other app as Home opens it. */
   const openOf = (app: AppSummary) => (app.extension ? goFromHere()(startId(app.id)) : void launch(app.id));
   /** The tabs that are an app itself, by the app's id: its home file's, and what it runs as when it keeps no files. */
@@ -539,6 +563,7 @@ function Recents() {
             <MenuItem icon="pin" onClick={() => setPinned(r.file.key, true)}>
               Pin
             </MenuItem>
+            {fileActs(r.file)}
           </More>
         }
       >
@@ -619,6 +644,20 @@ function Recents() {
     ));
   return (
     <>
+      {renaming && <RenameDialog name={renaming.title} onClose={() => setRenaming(undefined)} onRename={(name) => void changeFile(renaming, "rename", { name }).catch(failed)} />}
+      {trashing && (
+        <ConfirmDialog
+          {...deleteAsk([trashing])}
+          busy="Deleting…"
+          onClose={() => setTrashing(undefined)}
+          onConfirm={() =>
+            changeFile(trashing, "delete", deleteGuards(trashing))
+              // Gone, it is pinned no more.
+              .then(() => setPinned(trashing.key, false), failed)
+              .then(() => setTrashing(undefined))
+          }
+        />
+      )}
       {pinned.length > 0 && (
         <SidebarSection label="Pinned">
           {pinned.map((file) => (
@@ -635,6 +674,7 @@ function Recents() {
                   <MenuItem icon="pin" onClick={() => setPinned(file.key, false)}>
                     Unpin
                   </MenuItem>
+                  {fileActs(file)}
                 </More>
               }
             >
