@@ -331,9 +331,6 @@ function initializeStore(db: DatabaseSync) {
       const r = db.prepare("SELECT * FROM builds WHERE hash = ?").get(hash);
       return r ? buildOf(r) : undefined;
     },
-    builds(did: string): BuildRow[] {
-      return db.prepare("SELECT * FROM builds WHERE did = ? ORDER BY kept").all(did).map(buildOf);
-    },
     keepBuild(row: BuildRow) {
       db.prepare("INSERT INTO builds (hash, did, record, kept) VALUES (?, ?, ?, ?) ON CONFLICT (hash) DO NOTHING").run(
         row.hash,

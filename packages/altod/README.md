@@ -45,8 +45,10 @@ Anything else is refused at `start`, before altod serves.
   shell gets a token bound to its own key (DPoP), and only requests signed with that key, from that shell's origin,
   stand.
 - **Runs only code a signed bundle carries.** Each build the shell sends is checked with Alto's own deploy checks:
-  the signature, the app's DID and its keys (did:key, or did:web fetched from its publisher), and no downgrade.
-  altod runs the LiveWorker module out of that build, and nothing else. A download tries `<hash>.wbn` first.
+  the signature, and the app's DID and its keys (did:key, or did:web fetched from its publisher). A build older than
+  one altod already keeps is kept too, so a device that still has an older version of the app can open its files.
+  The no-downgrade rule is each file's: once a file has run, it never moves to an older build.
+  altod runs the LiveWorker module out of a kept build, and nothing else. A download tries `<hash>.wbn` first.
   If it's missing, damaged or oversized, the same request tries `<hash>.swbn`, the signed copy earlier hosts kept.
   altod checks the 64-digit build hash, signatures and file contents offline using the saved build and keys.
   It restores `<hash>.wbn` from a verified `<hash>.swbn` and leaves the original in place. If neither copy passes,
@@ -63,8 +65,9 @@ Anything else is refused at `start`, before altod serves.
   `<hash>.swbn` again unless that file changes. Any change that can leave a damaged file must also repair the
   hosts already in that state.
   A file whose own build lost its files moves to the build the shell
-  runs, unless that build is older than the newest one the file already ran: then it answers `build-gone` (409) until
-  a shell that runs the file's build sends it again, since older code never runs on data a newer build upgraded.
+  runs, unless the file has run and that build is older than its own: then it answers `build-gone` (409) until a shell
+  that runs the file's build, or a newer one, sends it, since older code never runs on data a newer build upgraded or
+  began to.
 - **Gives each file a Pinboard instance and a box.** The instance (`@assistant-ui/pinboard`) starts on the first RPC
   or request to the app's `fetch()` and stops after 5 idle minutes. Reading file info (`GET /_info`) uses no box slot
   and works even when all slots are taken. The box (`@assistant-ui/pinboard/sandbox`) is a Node process the kernel
@@ -103,8 +106,9 @@ Anything else is refused at `start`, before altod serves.
   the box's, which the box can't reach. When a shell or app page adds an origin on the same build, the next call
   updates `env.alto.origins` in the running box. Pending saves and open streams continue. If a shell origin is
   removed, the next call restarts the box without waiting, even if it also switches builds.
-- **Moves a file to a newer build** when the shell runs one. Calls already in the box get until their usual deadline
-  to finish. A streamed answer counts as finished at its headers, so an open stream can disconnect at the switch.
+- **Moves a file to a newer build** when the shell runs one. A new file starts on the build of the shell that makes
+  it, even if altod keeps a newer one. Calls already in the box get until their usual deadline to finish.
+  A streamed answer counts as finished at its headers, so an open stream can disconnect at the switch.
   New calls wait for the switch and the class's `onUpgrade(from, to)`. Even an older shell then gets the newer
   build. See [Recovering an upgrade](#recovering-an-upgrade) if the switch fails. A file shown inside another app
   is never moved from there: its calls get `409 upgrade-pending` until you open the file itself.

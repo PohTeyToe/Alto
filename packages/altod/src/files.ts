@@ -266,7 +266,7 @@ export function fileObject(o: FilesOptions) {
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
       const { record } = build;
       const previous = row.ran && row.ran !== row.build ? o.store.build(row.ran) : undefined;
-      // A missing bundle can make gate choose an older build before it knows which upgrade finished.
+      // A missing bundle can make gate choose an older build before it knows that a newer one ran.
       if (previous && releaseLess(releaseOf(record), releaseOf(previous.record))) {
         o.store.setBuild(id, previous.hash, row.updated);
         throw new FileError("build-gone", "This file ran a newer build. Open it from an Alto that runs that build to send it again.", 409);

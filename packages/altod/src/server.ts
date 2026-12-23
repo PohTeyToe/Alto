@@ -206,9 +206,9 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
 
   /**
    * The build the shell runs (x-alto-client-hash) against the file's: a newer one the host keeps moves the file to it.
-   * A file never moves to a build older than file.ran, the newest build its data has run. Only the owner's call moves it
-   * (`isOwner`): a view-only one waits, since the move runs the app's onUpgrade on the file's data. The cloud also moves
-   * a file, on anyone's call, to a build its trusted feed lists; altod reads no feeds.
+   * Once a file has run, it never moves to a build older than its own. Only the owner's call moves it (`isOwner`): a
+   * view-only one waits, since the move runs the app's onUpgrade on the file's data. The cloud also moves a file, on
+   * anyone's call, to a build its trusted feed lists; altod reads no feeds.
    */
   async function gate(file: FileRow, hash: string | null, isOwner: boolean): Promise<Response | undefined> {
     if (!hash) return fail(400, "client-version", "Send x-alto-client-hash: the hash of the build the shell runs.");
@@ -223,16 +223,11 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const current = store.file(file.id);
     if (!current) return fail(404, "no-actor", "There's no such live file here.");
     if (current.build !== file.build) return gate(current, hash, isOwner);
-    // The file's build can't run here (its files are gone). The shell's own build takes over unless the file's data
-    // already ran a newer build than it: older code never runs on data a newer build's onUpgrade changed.
-    const ran = current.ran && store.build(current.ran);
-    if (
-      !newer &&
-      current.ran &&
-      hash !== current.ran &&
-      (!ran || releaseLess(releaseOf(build.record), releaseOf(ran.record)))
-    )
-      return fail(409, "build-gone", "This file ran a newer build of the app than this one, and its build's files are gone from this host. Open it from an Alto that runs that build; it sends the build again.", { hash: file.build });
+    // The file's build can't run here (its files are gone). The shell's own build takes over unless it's older and the
+    // file has run: older code never runs on data a newer build's onUpgrade changed, and one that failed or was cut
+    // short may have changed some with file.ran still naming the build before it.
+    if (current.ran && (!running || releaseLess(releaseOf(build.record), releaseOf(running.record))))
+      return fail(409, "build-gone", "This file is on a newer build of the app than this one, and that build's files are gone from this host. Open it from an Alto that runs that build; it sends the build again.", { hash: file.build });
     if (!isOwner)
       return fail(409, "upgrade-pending", `This file isn't on version ${releaseLabel(releaseOf(build.record))} of the app yet. Open the file itself to update it.`);
     store.setBuild(file.id, hash, now());
