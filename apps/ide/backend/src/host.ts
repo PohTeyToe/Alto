@@ -188,10 +188,12 @@ const IdeHost = resource((project: Project) => {
       // A file already gone answers as removed: the tool is idempotent, so a retry after a lost answer isn't an error.
       const file = byId(id);
       if (!file) return { removed: String(id) };
-      project.files.remove(file.id);
-      state.files = state.files.filter((f) => f.id !== file.id);
-      project.events.emit("changed", { path: file.path, change: "removed" }, this.caller);
-      return { removed: file.id };
+      // Read first: once the file is out of the state, `file` reads whatever sits where it was.
+      const { id: removed, path } = file;
+      project.files.remove(removed);
+      state.files = state.files.filter((f) => f.id !== removed);
+      project.events.emit("changed", { path, change: "removed" }, this.caller);
+      return { removed };
     },
   });
 
