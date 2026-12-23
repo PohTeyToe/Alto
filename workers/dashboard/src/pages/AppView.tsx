@@ -777,7 +777,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   // A frame kept (a sleeping tab's lingering one, chosen again) is ready already: its new open is told so at once.
   const settled = loaded || !!error || app === null;
   useEffect(() => {
-    if (settled) ready(id);
+    if (settled) return ready(id);
   }, [id, settled, behind]);
 
   // The app the route shows takes the keyboard once it's there.
