@@ -47,7 +47,7 @@ on a page drawn with the kit. Read the four files below before you change them, 
 
 **Data**
 - Real data goes in the file's backend. The page's own storage is a cache that Safari empties at every quit: a view
-  setting at most. Every window on the app shares `localStorage`: what is true of one window goes in `sessionStorage`.
+  setting at most. Every browser tab shares `localStorage`; `sessionStorage` is one browser tab's, shared by every file of the app open in Alto there, so what is true of one file has the file's id in its key.
 - `alto.liveFile()` with no `actor` is a file on this device that no host has taken yet. That happens signed in too
   (the host can't be reached), so it is no proof that nobody is signed in: only a `signed-out` CloudError is.
 - Data merged by whose write is newest (a live text two pages write, as Canvas's link board): stamp a change
