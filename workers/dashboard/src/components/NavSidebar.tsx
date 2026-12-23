@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { setPinned, usePinned } from "../lib/pinned";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
@@ -428,11 +429,14 @@ function Recents() {
   const [filter, setFilter] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState<DevAppSummary>();
   const tab = activeAppId(pathname);
+  // The files the person pinned (lib/pinned.ts), the newest pin first: over Recents, only while there are some, and
+  // not in Recents too.
+  const pins = usePinned();
   const shown = useMemo(() => {
     const now = Date.now();
     const all: Recent[] = [
       // Not an app's home file, as its host says or this device knew before it did.
-      ...(tree && !(tree instanceof Error) ? tree.files : []).flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home ? [{ kind: "file", at: file.at, name: file.title, file }] : [])),
+      ...(tree && !(tree instanceof Error) ? tree.files : []).flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home && !pins.includes(file.key) ? [{ kind: "file", at: file.at, name: file.title, file }] : [])),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, name: draft.name, draft }] : [])),
       ...chats.flatMap((chat): Recent[] => (chat.title ? [{ kind: "chat", at: chat.at, name: chat.title, chat }] : [])),
     ];
@@ -442,7 +446,7 @@ function Recents() {
       .sort((a, b) => b.at - a.at)
       .slice(0, RECENTS)
       .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
-  }, [tree, drafts, installed, chats, view]);
+  }, [tree, drafts, installed, chats, view, pins]);
   const groups = useMemo(() => {
     if (view.group === "none") return undefined;
     const now = Date.now();
@@ -466,6 +470,7 @@ function Recents() {
     },
   });
   const openFile = (file: HomeFile) => void openHomeFile(file).then(goFromHere(), failed);
+  const pinned = tree && !(tree instanceof Error) ? [...pins].reverse().flatMap((key) => tree.files.find((f) => f.key === key) ?? []) : [];
   const row = (r: Recent) =>
     r.kind === "file" ? (
       <SidebarItem
@@ -480,6 +485,9 @@ function Recents() {
             </MenuItem>
             <MenuItem icon="library" onClick={() => navigate(`/library/at/${encodeURIComponent(r.file.host)}${r.file.folder ? `/${encodeURIComponent(r.file.folder)}` : ""}`)}>
               Show in Library
+            </MenuItem>
+            <MenuItem icon="pin" onClick={() => setPinned(r.file.key, true)}>
+              Pin
             </MenuItem>
           </More>
         }
@@ -544,6 +552,30 @@ function Recents() {
     ));
   return (
     <>
+      {pinned.length > 0 && (
+        <SidebarSection label="Pinned">
+          {pinned.map((file) => (
+            <SidebarItem
+              key={file.key}
+              media={<FileGlyph app={file.app} size={16} />}
+              selected={!!tab && file.liveFile?.id === tab}
+              onClick={() => openFile(file)}
+              end={
+                <More name={file.title}>
+                  <MenuItem icon="arrow-up-right-01" onClick={() => openFile(file)}>
+                    Open
+                  </MenuItem>
+                  <MenuItem icon="pin" onClick={() => setPinned(file.key, false)}>
+                    Unpin
+                  </MenuItem>
+                </More>
+              }
+            >
+              {file.title}
+            </SidebarItem>
+          ))}
+        </SidebarSection>
+      )}
       <SidebarSection label="Recents" end={<IconButton size="sm" icon="filter-horizontal" label={filtered ? "Filter and sort: a filter is set" : "Filter and sort"} tip="Filter and sort" data-badge={filtered ? "on" : "off"} aria-haspopup="menu" aria-expanded={!!filter} onClick={(e) => setFilter(filter ? null : e.currentTarget)} />}>
         {/* Only the files opened on this device, all in the first answer: the person may have others. */}
         {tree && !(tree instanceof Error) && shown.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">{filtered ? "Nothing matches." : "What you open shows up here."}</p>}

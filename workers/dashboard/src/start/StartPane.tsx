@@ -18,6 +18,8 @@ import { Dialog, dialogActions } from "../components/Dialog";
 import { SelectBar, selectAct, selectCount, selectLine } from "../components/SelectBar";
 import { createAppGrid, nameField } from "../components/CreateAppDialog";
 import { EMOJI } from "../lib/app-icon";
+import { PinButton } from "../components/PinButton";
+import { setPinned, usePinned } from "../lib/pinned";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import { classesOf, pickFiles, saveFile } from "../lib/picker";
@@ -134,6 +136,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   const [folders, setFolders] = useState<{ id: string; path: string }[]>([]);
   /** The files Delete was pressed on: the question it asks first is up. */
   const [deleting, setDeleting] = useState<Own[] | null>(null);
+  /** The pinned files (lib/pinned.ts): each stands in the sidebar's Pinned. */
+  const pins = usePinned();
   /** The app's own menu, beside Open…: what Home's menu has for the app (App info, Download, Fork…). */
   const [appMenu, setAppMenu] = useState<HTMLElement | null>(null);
   const [info, setInfo] = useState(false);
@@ -357,7 +361,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     return (
       // A card: a tile with the file as a page on it, over the file's name and where it is. Under the pointer, and
       // while it is selected or its menu is open, it has a box to select it and More in the tile's top corners.
-      <li key={address} className="start-item relative grid gap-0.5 text-center [&:is(:hover,_:focus-within,_[data-selected],_[data-menu])_:is(.start-pick,_.start-more)]:opacity-100" data-selected={selected ? "" : undefined} data-menu={menu?.file === o ? "" : undefined}>
+      <li key={address} className="start-item relative grid gap-0.5 text-center [&:is(:hover,_:focus-within,_[data-selected],_[data-menu])_:is(.start-pick,_.start-more,_.start-pin)]:opacity-100" data-selected={selected ? "" : undefined} data-menu={menu?.file === o ? "" : undefined}>
         <button type="button" className="start-card w-full h-auto block p-0 [border:none] rounded-xl [background:none] text-foreground [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-center [outline:none] cursor-pointer [button&:disabled]:opacity-60 disabled:cursor-default" data-file="" data-home={o.file.home ? "" : undefined} disabled={busy} aria-label={`Open ${o.entry.name}`} onClick={() => run(() => openHomeFile(o.file))}>
           {/* The tile: a soft ground the page stands on, which runs off its bottom edge. Its tone deepens under the
              pointer and for the focused card, the one Enter opens. */}
@@ -390,6 +394,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           />
           <Icon name="tick-02" size={12} />
         </label>
+        {/* Pin, beside More: shown with it, and always on a pinned card. */}
+        <PinButton className={`start-pin absolute z-1 top-2 right-10 [transition:opacity_150ms_ease-out] no-hover:opacity-100 ${pins.includes(o.file.key) ? "" : "opacity-0 focus-visible:opacity-100"}`} pinned={pins.includes(o.file.key)} name={o.entry.name} onChange={(on) => setPinned(o.file.key, on)} />
         <IconButton
           className="start-more [button&]:absolute [button&]:z-1 top-2 [button&]:opacity-0 [button&]:[transition:opacity_150ms_ease-out] right-2 [button&]:bg-background no-hover:[button&]:opacity-100"
           size="sm"
