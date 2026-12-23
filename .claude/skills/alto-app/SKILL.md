@@ -66,6 +66,7 @@ on a page drawn with the kit. Read the four files below before you change them, 
   does with a key greps `apps/` for it.
 - Read what you need from an element of a list in the state before you change that list: after a removal, the same
   variable is silently its neighbour.
+- Once an app's feed has a build, a change to its SQLite tables says what happens to the rows files have already.
 - Check every input in the command, with limits, and refuse in words a person can act on:
   `throw new StatewireReject("A list holds at most 500 items.", { code: "full" })`. Check `canWrite(this)` in every command
   that changes something.
