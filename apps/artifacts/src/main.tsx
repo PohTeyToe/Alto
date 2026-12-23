@@ -42,6 +42,8 @@ const KIND: Record<Kind, { one: string; many: string; icon: AnyIcon }> = {
   game: { one: "Game", many: "Games", icon: GameController03Icon },
   video: { one: "Video", many: "Videos", icon: Video01Icon },
 };
+/** An artifact's kind; one a newer build added is a site until this page is that build. */
+const kindOf = ({ kind }: Artifact) => KIND[kind] ?? KIND.site;
 type Tab = Kind | "all";
 const TABS: Tab[] = ["all", ...KINDS];
 type View = "grid" | "list";
@@ -312,7 +314,7 @@ function Picture({ artifact }: { artifact: Listed }) {
       <div className="art-page">
         {html !== undefined && html === blank ? (
           <span className="art-blank">
-            <Icon name={artifact.about ? KIND[artifact.about.kind].icon : File02Icon} size={24} />
+            <Icon name={artifact.about ? kindOf(artifact.about).icon : File02Icon} size={24} />
           </span>
         ) : (
           <Frame still html={html} title="" onNear={() => setNear(true)} onBlank={() => setBlank(html)} />
@@ -386,13 +388,13 @@ function Gallery({ artifacts, looking, look, onOpen, create, menu }: { artifacts
             {shown.map((a) => (
               <li key={key(a)} className="art-row">
                 <span className="art-kind">
-                  <Icon name={a.about ? KIND[a.about.kind].icon : File02Icon} />
+                  <Icon name={a.about ? kindOf(a.about).icon : File02Icon} />
                 </span>
                 <span className="art-words">
                   <button type="button" className="art-name" onClick={() => onOpen(a)}>
                     {a.file.name}
                   </button>
-                  <small>{[a.about ? KIND[a.about.kind].one : "Empty", changedAt(a) ? ago(changedAt(a)) : ""].filter(Boolean).join(" · ")}</small>
+                  <small>{[a.about ? kindOf(a.about).one : "Empty", changedAt(a) ? ago(changedAt(a)) : ""].filter(Boolean).join(" · ")}</small>
                 </span>
                 <div className="art-more">{menu(a)}</div>
               </li>
@@ -666,6 +668,16 @@ function OneArtifact({ worker }: { worker: LiveWorker }) {
   }, [worker, title]);
 
   if (!state) return <Waiting connection={connection} worker={worker} what="artifact" />;
+  // The file runs a build that keeps it another way than this page knows: a tab left open over an update.
+  if (state.artifact === undefined)
+    return (
+      <div className="alone" role="alert">
+        <p>Artifacts was updated. Reload to go on.</p>
+        <button type="button" className="outline-btn" onClick={() => void alto.restart().catch(() => location.reload())}>
+          Reload
+        </button>
+      </div>
+    );
 
   /** One at a time: a second press while the file answers would send it twice. */
   const make = async (draft: Draft): Promise<boolean> => {
