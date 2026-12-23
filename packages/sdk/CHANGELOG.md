@@ -6,7 +6,7 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
-## 0.0.4 (unreleased)
+## 0.0.4
 
 - `alto.onRestart(fn)`: Alto asks the app before it restarts its page by itself, for a new build or a move to a new
   address. `fn` can save first (up to 10 seconds) and answers `true` (all is saved, go ahead), `false` (not now: Alto
@@ -28,6 +28,17 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   offers first and the person may change there. One no Agentbase host runs yet (only Claude Code today) rejects with
   CloudError `"unsupported"` before the sheet, so the app can do without. Alto from before this ignores it and starts
   Claude Code.
+- `liveWorker.connect(path)` signed out of the file's host shows Alto's sheet with Sign in, as `fetch` does.
+
+Alto itself changed too, for every app, whatever version it is built with:
+
+- A person's id (`env.alto.caller().user`, `/whoami`, a token's `sub`) is theirs in your app alone. Someone your app
+  knew before Dec 23, 2026 keeps the id it knows. `name`, `image` and a file's address are missing until the person said
+  yes to the app: they added it, joined or shared one of its files, or pressed in one shared with them.
+- An app that a link brought waits for the person's first press in it before it makes a file, opens a dialog, shows
+  another app, or calls a server whose build lists hosts (`alto.network`). The call then goes on by itself: show a
+  loading state, not a timeout.
+- `env.alto.notify`'s notices show, in Alto too, only once the person allows the app to send them.
 
 ## 0.0.3
 
