@@ -268,7 +268,7 @@ export function fileObject(o: FilesOptions) {
       const previous = row.ran && row.ran !== row.build ? o.store.build(row.ran) : undefined;
       // A missing bundle can make gate choose an older build before it knows that a newer one ran.
       if (previous && releaseLess(releaseOf(record), releaseOf(previous.record))) {
-        o.store.setBuild(id, previous.hash, row.updated);
+        o.store.setBuild(id, previous.hash);
         throw new FileError("build-gone", "This file ran a newer build. Open it from an Alto that runs that build to send it again.", 409);
       }
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");

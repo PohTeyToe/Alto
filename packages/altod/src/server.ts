@@ -230,7 +230,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       return fail(409, "build-gone", "This file is on a newer build of the app than this one, and that build's files are gone from this host. Open it from an Alto that runs that build; it sends the build again.", { hash: file.build });
     if (!isOwner)
       return fail(409, "upgrade-pending", `This file isn't on version ${releaseLabel(releaseOf(build.record))} of the app yet. Open the file itself to update it.`);
-    store.setBuild(file.id, hash, now());
+    store.setBuild(file.id, hash);
     return undefined;
   }
 

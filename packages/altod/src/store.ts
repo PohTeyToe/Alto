@@ -367,8 +367,9 @@ function initializeStore(db: DatabaseSync) {
         row.updated,
       );
     },
-    setBuild(id: string, build: string, at: number) {
-      db.prepare("UPDATE files SET build = ?, updated = ? WHERE id = ?").run(build, at, id);
+    /** Leaves `updated` alone: a new build isn't a change to the file, and what its onUpgrade writes is seen as one (files.ts). */
+    setBuild(id: string, build: string) {
+      db.prepare("UPDATE files SET build = ? WHERE id = ?").run(build, id);
     },
     setRan(id: string, ran: string) {
       db.prepare("UPDATE files SET ran = ? WHERE id = ?").run(ran, id);

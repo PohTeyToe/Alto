@@ -378,9 +378,10 @@ responses up to `--call-ms` to finish. It then disconnects any streams still ope
 The shell lists file changes to the minute. The host owns each box's folder and may read it: when a box call ends,
 altod reads the change counter in the header of the box's SQLite (`boxes/<id>/liveworker.sqlite`), which SQLite
 bumps on each commit, and it records blob-index changes on puts and deletes. A read-only call or a rolled-back
-`storage.transactionSync` leaves the time alone. A commit counts even when the final contents are unchanged, for
-example a raw SQL savepoint rolled back and then released. Writes made after a response has started streaming are
-seen when another box call ends, or when the box stops.
+`storage.transactionSync` leaves the time alone, and so does moving to a newer build whose `onUpgrade` writes
+nothing. A commit counts even when the final contents are unchanged, for example a raw SQL savepoint rolled back and
+then released. Writes made after a response has started streaming are seen when another box call ends, or when the
+box stops.
 
 Deleting a file takes it out of the file list immediately. altod reports success once it has removed the file's
 box and host directories. If disk cleanup fails, correct the filesystem error and retry the delete or restart
