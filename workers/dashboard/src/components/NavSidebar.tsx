@@ -20,7 +20,7 @@ import { useHelp } from "./Help";
 import { HistoryButtons } from "./HistoryButtons";
 import { Icon } from "./Icon";
 import { useAddMenu } from "./NewApp";
-import { PanelSheet, Split } from "./Panels";
+import { PanelSheet, Split, useLeftPanelOnPage } from "./Panels";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { flatBar } from "./looks";
 
@@ -42,6 +42,7 @@ export function useNavSidebar(phone: boolean) {
   const [kept, set] = useKept("alto:nav-sidebar", true);
   const [up, setUp] = useState(false);
   const shown = !phone || !activeAppId(pathname);
+  const hasKey = !useLeftPanelOnPage();
   const view = useHomeView();
   useEffect(() => setUp(false), [key, phone, view]);
   useEffect(() => {
@@ -51,16 +52,15 @@ export function useNavSidebar(phone: boolean) {
   }, []);
   const toggle = () => (phone ? setUp((was) => !was) : set((was) => !was));
   useEffect(() => {
-    if (!shown) return;
+    if (!shown || !hasKey) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key?.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
       if (document.querySelector("dialog:modal")) return;
       e.preventDefault();
       if (!e.repeat) toggle();
     };
-    // On the window, so after the page's own panels, which listen on the document (Panels.tsx).
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   });
   // The toggle is in the sidebar while that is open and in the header while it isn't: the one pressed goes, so the other has the focus.
   const open = !phone && kept;
@@ -73,13 +73,13 @@ export function useNavSidebar(phone: boolean) {
     if (pressed.current) document.querySelector<HTMLElement>(`${open ? ".nav-sidebar" : ".header"} .nav-toggle`)?.focus();
     pressed.current = false;
   }, [open]);
-  return { shown, phone, open, sheet: phone && up, set, setSheet: setUp, press };
+  return { shown, hasKey, phone, open, sheet: phone && up, set, setSheet: setUp, press };
 }
 
 /** The sidebar's toggle: at the header's start, or at the end of the sidebar's top while it is open. */
-export function NavToggle({ nav: { open, press } }: { nav: ReturnType<typeof useNavSidebar> }) {
+export function NavToggle({ nav: { open, hasKey, press } }: { nav: ReturnType<typeof useNavSidebar> }) {
   const label = `${open ? "Hide" : "Show"} sidebar`;
-  return <IconButton className="nav-toggle" label={label} tip={label} shortcut="mod+b" icon={open ? "sidebar-left" : "layout-align-left"} onClick={press} />;
+  return <IconButton className="nav-toggle" label={label} tip={label} shortcut={hasKey ? "mod+b" : undefined} icon={open ? "sidebar-left" : "layout-align-left"} onClick={press} />;
 }
 
 // The kit's sidebar (alto-ui/kit/sidebar.css) in the shell: its type, its hairline, and the shell's own icons and faces at the kit's sizes.
