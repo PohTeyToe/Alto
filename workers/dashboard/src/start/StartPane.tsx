@@ -209,7 +209,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   }, [active, here, onPick]);
 
   // Each card shows its file itself, small and read-only, as a widget on Home does (components/FileWidgets.tsx): only
-  // the cards in view or near it, so a long list runs a few frames, not one a file.
+  // the cards in view or near it, so a long list runs a few frames, not one a file. And only while the page is shown:
+  // a start tab is never put to sleep as an app's is (lib/tabs.ts), so its frames would run for as long as it is open.
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
   const [previews, setPreviews] = useState<Record<string, WidgetState | undefined>>({});
   const onPreview = useCallback((key: string, state: WidgetState | undefined) => setPreviews((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
@@ -233,7 +234,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     for (const slot of root.querySelectorAll(`[${WIDGET_SLOT}]`)) sees.observe(slot);
     return () => sees.disconnect();
   }, [addresses]);
-  const widgets: FileWidget[] = shown.flatMap((o) => {
+  const widgets: FileWidget[] = (active ? shown : []).flatMap((o) => {
     const { app: of, liveFile, liveWorker } = o.file;
     if (!near.has(o.entry.address) || o.file.install || !(liveFile || liveWorker)) return [];
     // One never opened here runs on a live file of the frame's own, kept nowhere: showing a file doesn't open it.
