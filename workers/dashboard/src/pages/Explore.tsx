@@ -14,11 +14,12 @@ import { useNavigate } from "react-router";
 import apps from "virtual:store-apps";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, type InShell } from "../../explore/Explore";
+import type { App } from "../../explore/AppDetails";
 import type { Page } from "../../explore/pages";
 import { listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
 import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
-import { FOR_EVERYONE, standInKeys } from "../lib/public-apps";
+import { standInKeys } from "../lib/public-apps";
 import { say } from "../lib/say";
 import { useOpenApp } from "../lib/use-open-app";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
@@ -27,9 +28,9 @@ const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), t
 
 /**
  * The App Store behind Explore's list, for its members: an app's + adds it to the person's apps, right there, and says
- * so; one that is here has a tick, which opens it. By name, as Explore's list has no DIDs. Undefined for anyone else,
- * whose + goes to Home or to sign-in as on the landing page. The page's own list leaves out the apps offered to the team
- * alone, so those come from the catalog, which has them for the team (../../team-apps.ts).
+ * so; one that is here has a tick, which opens it. Undefined for anyone else, whose + goes to Home or to sign-in as on
+ * the landing page. The page's own list leaves out the apps offered to the team alone, so those come from the catalog,
+ * which has them for the team (../../team-apps.ts).
  */
 function useStore(): InShell["store"] {
   const access = useStoreAccess();
@@ -49,20 +50,16 @@ function useStore(): InShell["store"] {
     };
   }, [access]);
   const more = useMemo(() => {
-    const listed = new Set(apps.map((a) => a.name));
-    return (catalog ?? []).filter((c) => !listed.has(c.name)).map(({ id, name, category = "", description, needs, publisher, icon }) => ({ name, did: id, category, description, needs, publisher, icon }));
+    const listed = new Set(apps.map((a) => a.did));
+    return (catalog ?? []).filter((c) => !listed.has(c.id)).map(({ id, name, category = "", description, needs, publisher, icon }) => ({ name, did: id, category, description, needs, publisher, icon }));
   }, [catalog]);
   if (!access || !catalog) return undefined;
-  const listed = (name: string) => catalog.find((c) => c.name === name);
-  const copy = (name: string) => {
-    const c = listed(name);
-    return c && copyOf(mine, c.id);
-  };
+  const listed = (did: string) => catalog.find((c) => c.id === did);
   return {
     more,
-    has: (name) => (listed(name) ? !!copy(name) : undefined),
-    add: (name) => void storeApp(listed(name)!).then(() => say(`${name} added`), failed),
-    open: (name) => void launch(copy(name)!.id),
+    has: ({ did }) => (listed(did) ? !!copyOf(mine, did) : undefined),
+    add: ({ did, name }) => void storeApp(listed(did)!).then(() => say(`${name} added`), failed),
+    open: ({ did }) => void launch(copyOf(mine, did)!.id),
   };
 }
 
@@ -70,11 +67,10 @@ export function Explore({ page }: { page: Page }) {
   const navigate = useNavigate();
   const member = useAccount().status === "signed-in";
   const store = useStore();
-  const toHome = (name: string) => {
-    const { id } = FOR_EVERYONE.find((e) => e.name === name)!;
+  const toHome = ({ did }: App) => {
     // Off Home under what stands for it before it is here, or, hidden there since, under its own id.
     void listApps()
-      .then((apps) => setHomeHidden([...standInKeys(id), ...(copyOf(apps, id) ? [copyOf(apps, id)!.id] : [])], false))
+      .then((apps) => setHomeHidden([...standInKeys(did), ...(copyOf(apps, did) ? [copyOf(apps, did)!.id] : [])], false))
       .then(() => navigate("/"), failed);
   };
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";

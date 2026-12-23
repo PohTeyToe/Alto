@@ -66,7 +66,7 @@ function Rows({ id, label, apps, ...shows }: Shows & { id: string; label: string
       <h2 id={id}>{label}</h2>
       <ul className="ex-rows">
         {apps.map((app) => (
-          <Row key={app.name} app={app} {...shows} />
+          <Row key={app.did} app={app} {...shows} />
         ))}
       </ul>
     </section>

@@ -35,18 +35,18 @@ export interface InShell {
   setDark: (dark: boolean) => void;
   /** To a page of the shell. */
   go: (path: string) => void;
-  /** Goes Home, with one of the apps Home has for everyone back on it if it was taken off, by its name. */
-  toHome: (name: string) => void;
+  /** Goes Home, with one of the apps Home has for everyone back on it if it was taken off. */
+  toHome: (app: App) => void;
   /**
-   * The App Store, for whoever has it: whether an app listed here is one of the person's already, by its name
+   * The App Store, for whoever has it: whether an app listed here is one of the person's already
    * (undefined for one the store doesn't have), and what its button does: adds it, or opens the one that is here.
-   * `more`: what the store has for this person and not for everyone (../team-apps.ts), listed after the rest.
+   * `more`: what the store has for this person and not for everyone (../team-apps.ts), listed among the rest.
    */
-  store?: { more: App[]; has: (name: string) => boolean | undefined; add: (name: string) => void; open: (name: string) => void };
+  store?: { more: App[]; has: (app: App) => boolean | undefined; add: (app: App) => void; open: (app: App) => void };
 }
 
 /** The apps Home has for whoever is there, signed in or not (src/lib/public-apps.ts). */
-const GUEST_APPS = new Set<string>(FOR_EVERYONE.map((a) => a.name));
+const GUEST_APPS = new Set<string>(FOR_EVERYONE.map((a) => a.id));
 
 export function Explore({ shell }: { shell?: InShell }) {
   const more = shell?.store?.more;
@@ -59,12 +59,12 @@ export function Explore({ shell }: { shell?: InShell }) {
    * Home for a member (the shell's page alone has one), else sign-in, which comes back to Home. The sign-in drops a
    * #fragment (a link's key), so it is kept for the shell to put back as it starts (src/lib/sign-in.ts).
    */
-  function open(app?: { name: string }) {
+  function open(app?: App) {
     // In the shell, for whoever has the store: the app is added right here, and one that is here opens.
-    const here = app && shell?.store?.has(app.name);
-    if (here !== undefined) return here ? shell!.store!.open(app!.name) : shell!.store!.add(app!.name);
+    const here = app && shell?.store?.has(app);
+    if (here !== undefined) return here ? shell!.store!.open(app!) : shell!.store!.add(app!);
     // Canvas, Stickies and Browse work signed out, on Home as a guest's: their Add goes there, not to sign-in.
-    if (app && GUEST_APPS.has(app.name)) return shell ? shell.toHome(app.name) : go(HOME);
+    if (app && GUEST_APPS.has(app.did)) return shell ? shell.toHome(app) : go(HOME);
     if (shell?.member) return go(HOME);
     signIn(HOME + location.hash);
   }
@@ -75,7 +75,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   const showDetails = (app: App) => (setDetail(app), setDetailed(true));
   const closeDetails = () => setDetailed(false);
   /** Whether an app is the person's already, which only the shell knows: its button is a tick, and opens it. */
-  const added = (app: App) => shell?.store?.has(app.name) === true;
+  const added = (app: App) => shell?.store?.has(app) === true;
   // The link it was opened by, read as it opens: the shell's page opens again without a page load, at another address.
   const [linked] = useState(docsLink);
   const [doc, setDoc] = useState<Doc | undefined>(() => (linked?.[1] ? docs.find((d) => d.slug === linked[1]) : undefined));
