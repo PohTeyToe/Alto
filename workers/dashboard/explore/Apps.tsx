@@ -36,7 +36,7 @@ export function Apps({ tab, onTab, docs, demos, end, ...shows }: Shows & { tab: 
     />
   );
   return (
-    <div className="ex-explore">
+    <div className="ex-explore" data-deploy-check="explore">
       <header className="ex-explore-head">
         <div className="ex-explore-intro">
           <h1>{t.explore}</h1>

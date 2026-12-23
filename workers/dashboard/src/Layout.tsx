@@ -245,7 +245,7 @@ export function Layout() {
   }, []);
   return (
     <AddMenu value={add}>
-    <div className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--header-h:calc(48px_+_var(--safe-top))] [--chrome-border:color-mix(in_srgb,var(--border)_60%,var(--bg))] [--chrome-inner-border:color-mix(in_srgb,var(--border)_50%,var(--bg))] [--chrome-shadow:0_1px_2px_rgb(0_0_0_/_0.04),0_8px_24px_rgb(0_0_0_/_0.06)] [--tab-surface:var(--bg)] [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] ${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
+    <div data-deploy-check="shell" className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--header-h:calc(48px_+_var(--safe-top))] [--chrome-border:color-mix(in_srgb,var(--border)_60%,var(--bg))] [--chrome-inner-border:color-mix(in_srgb,var(--border)_50%,var(--bg))] [--chrome-shadow:0_1px_2px_rgb(0_0_0_/_0.04),0_8px_24px_rgb(0_0_0_/_0.06)] [--tab-surface:var(--bg)] [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] ${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
       {/* The shell in panels: the header and the page, beside them the sidebar, which is the chat, and before them the one that goes places (NavSidebar.tsx). */}
       <WithSidebar sidebar={sidebar}>
         <WithNavSidebar nav={nav} onHome={onHome}>

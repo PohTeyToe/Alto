@@ -828,6 +828,7 @@ export function Dashboard() {
       // home-dashboard: Home itself, which pulls down to load again; Agents' pages are a .home too.
       className={`${homeLook} home-dashboard`}
       data-size={view.size}
+      data-deploy-check="home"
       onContextMenu={(e) => {
         if (!onGround(e)) return;
         e.preventDefault();

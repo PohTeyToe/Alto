@@ -185,7 +185,7 @@ export function Explore({ shell }: { shell?: InShell }) {
           <Apps t={t} open={open} onDetails={setDetail} tab={tab} onTab={setTab} docs={<Docs t={t} onOpen={setDoc} />} demos={<Demos t={t} shown={demo} />} added={added} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
         ) : page === "privacy" || page === "terms" ? (
           // In English in every language: the one text there is.
-          <article className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />
+          <article data-deploy-check="legal" className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />
         ) : null}
         <DocReader doc={doc} onOpen={setDoc} onClose={() => setDoc(undefined)} />
         <AppDetails app={detail} t={t} added={!!detail && added(detail)} add={() => open(detail)} onClose={() => setDetail(undefined)} />

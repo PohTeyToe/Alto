@@ -115,13 +115,11 @@ while read -r _ local_sha remote_ref remote_sha; do
   node scripts/check-kit-tokens.mjs || status=1
   # No Tailwind utility written against a template's ${…} or after its }: Tailwind never makes one it can't read as a word.
   node scripts/check-class-words.mjs || status=1
-  # What the deploy's check waits for on each page (scripts/verify-live.mjs PAGES) is still drawn somewhere: a page whose
-  # class went would fail that check, and a good deploy would be rolled back.
-  for name in $(sed -n '/^const PAGES = {/,/^};/p' scripts/verify-live.mjs | grep -oE '(draws|press|then): ("[^"]*"|'"'[^']*'"')' | grep -oE '[.#][a-z][a-z-]+' | sort -u); do
-    # In the code that draws it: a style left behind draws nothing.
-    case $name in '#'*) drawn="id=\"${name#?}\"" ;; *) drawn=${name#?} ;; esac
-    if ! grep -rqF --include='*.ts' --include='*.tsx' --include='*.js' -e "$drawn" workers/dashboard/src workers/dashboard/explore workers/dashboard/members-only.ts; then
-      echo "pre-push: nothing in workers/dashboard is $name any more, which the deploy's check waits for: change PAGES in scripts/verify-live.mjs in the same push, or the deploy is rolled back" >&2
+  # What the deploy's check waits for on each page (scripts/verify-live.mjs PAGES) is still marked on one: a page whose
+  # mark went would fail that check, and a good deploy would be rolled back.
+  for name in $(sed -n '/^const PAGES = {/,/^};/p' scripts/verify-live.mjs | grep -oE '(draws|then): \[[^]]*\]' | grep -oE '"[a-z-]+"' | sort -u); do
+    if ! grep -rqF -e "data-deploy-check=$name" workers/dashboard/src workers/dashboard/explore workers/dashboard/members-only.ts; then
+      echo "pre-push: nothing in workers/dashboard has data-deploy-check=$name any more, which the deploy's check waits for (scripts/verify-live.mjs PAGES): keep it on what says that page is there, or the deploy is rolled back" >&2
       status=1
     fi
   done
