@@ -6,6 +6,7 @@ import { listApps, onAppsChanged } from "../lib/apps";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { openHomeFile, type HomeFile } from "../lib/files";
+import { useAgentbaseBuild } from "../lib/agentbase-build";
 import { applyUpdate, SHOW_IOS_HINT, useInstall, usePwa } from "../lib/pwa";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { openQuickOpen } from "../lib/sandbox";
@@ -17,10 +18,12 @@ import { useOpenApp } from "../lib/use-open-app";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { activeAppId } from "../pages/AppView";
 import { AgentDots } from "./AgentDots";
+import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
 import { Avatar } from "./Avatar";
 import { Button, IconButton } from "./Button";
 import { AltoMenu } from "./HeaderMenus";
+import { GooeyPlus, type GooeyAction } from "./GooeyPlus";
 import { ConfirmDialog } from "./HomeSheets";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { useHelp } from "./Help";
@@ -29,7 +32,7 @@ import { Icon } from "./Icon";
 import { FileGlyph } from "./Glyph";
 import { useAddMenu } from "./NewApp";
 import { PanelSheet, Split, useLeftPanelOnPage } from "./Panels";
-import { flatBar, headerMenu } from "./looks";
+import { barGoo, flatBar, headerMenu } from "./looks";
 
 /** Its width when it opens, its smallest and its largest: Agentbase's, in px, as the shell's rem is 14. */
 const SIZE = ["288px", "192px", "448px"] as const;
@@ -147,7 +150,7 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
             className={`${navLook} [&_.sidebar-foot:not(:has(.sidebar-account))]:border-t-0!`}
             onClick={(e) => {
               // A pick puts the sheet away, also one of the page that shows.
-              if ((e.target as Element).closest(".sidebar-item > :is(a, button), .sidebar-foot button:not(.sidebar-account)")) setSheet(false);
+              if ((e.target as Element).closest(".sidebar-item > :is(a, button), .sidebar-foot button:not(.sidebar-account, .goo-toggle)")) setSheet(false);
             }}
           >
             <Places onHome={onHome} sheet />
@@ -220,7 +223,7 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
       }
       foot={
         <>
-          {/* The person, and beside them Update, while a new version waits, and Install, where this browser can install Alto as an app of its own. */}
+          {/* The person, and beside them Update, while a new version waits, and Install: Alto as an app of its own, and Agentbase for Mac. */}
           <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0">
             <Person onHome={onHome} />
             <Update />
@@ -319,15 +322,29 @@ function Update() {
   );
 }
 
-/** Install Alto: Chromium's install dialog, or on an iPhone the hint that says how. Nothing where it can't be installed, or already is. */
+/**
+ * Install: what there is to install, as a gooey plus whose droplets rise from it, each a product by its own mark.
+ * Alto (Chromium's install dialog, or on an iPhone the hint that says how), where this browser can install it and
+ * hasn't; and Agentbase for Mac, once a build is published, by the Agents page's way to get it. One of the two alone is
+ * a plain button that does it; neither, nothing.
+ */
 function Install() {
+  const navigate = useNavigate();
   const install = useInstall();
-  if (!install) return null;
-  return (
-    <div className={flatBar}>
-      <IconButton icon="download-01" label={`Install ${PRODUCT_NAME}`} tip={`Install ${PRODUCT_NAME}`} onClick={install} />
-    </div>
-  );
+  const build = useAgentbaseBuild();
+  const alto: GooeyAction | undefined = install && { icon: "download-01", glyph: <AltoFace size={16} />, label: `Install ${PRODUCT_NAME}`, onClick: install };
+  const agentbase: GooeyAction | undefined = build ? { icon: "robot-01", label: "Get Agentbase for Mac", onClick: () => navigate("/agents", { state: { get: true } }) } : undefined;
+  const actions = [alto, agentbase].filter((a): a is GooeyAction => !!a);
+  if (!actions.length) return null;
+  if (actions.length === 1) {
+    const [only] = actions;
+    return (
+      <div className={flatBar}>
+        <IconButton icon="download-01" label={only.label} tip={only.label} onClick={() => only.onClick(null)} />
+      </div>
+    );
+  }
+  return <GooeyPlus className={barGoo} icon="download-01" label="Install" toward="up" actions={actions} />;
 }
 
 /** A row's More, at its end under the pointer: a menu of what can be done with the thing. */

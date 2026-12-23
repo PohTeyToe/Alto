@@ -6,7 +6,7 @@ import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";
 import { GooeyPlus, type GooeyAction } from "./GooeyPlus";
 import { useTipsLeft } from "./Tips";
-import { floatBar } from "./looks";
+import { barGoo, floatBar } from "./looks";
 
 /**
  * Home's Help: an item in the account's menu (components/HeaderMenus.tsx) that lets out, from under the account's bar,
@@ -20,7 +20,7 @@ export function HelpGoo({ open, onClose }: { open: boolean; onClose: (refocus: b
   const { actions, video } = useHelp();
   return (
     <>
-      <GooeyPlus className="header-goo [&.header-goo]:[--size:32px] [--goo-ink:var(--bar-surface)] [--goo-glyph:var(--bar-icon)] [--goo-edge:#0000000d] [--goo-shade:#0000000d] [&.header-goo]:dark:[--goo-edge:#ffffff12] [&.header-goo]:dark:[--goo-shade:#00000047] [&.header-goo]:data-[toward=down]:[--step:38px] [&_.goo-blobs]:[filter:url(#goo-filter)_drop-shadow(0_0_1px_var(--goo-edge))_drop-shadow(0_4px_8px_var(--goo-shade))] [&_button_svg]:w-4 [&_button_svg]:h-4 [&_button:is(:hover,_:focus-visible)]:bg-(color:--bar-hover) [&&.header-goo]:[&_button:active]:bg-(color:--bar-press) account-goo [&.goo]:absolute top-0 left-0 -z-1" label="Help" toward="down" actions={actions} open={open} onClose={onClose} />
+      <GooeyPlus className={`${barGoo} account-goo [&.goo]:absolute top-0 left-0 -z-1`} label="Help" toward="down" actions={actions} open={open} onClose={onClose} />
       {video}
     </>
   );
