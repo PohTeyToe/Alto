@@ -394,8 +394,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           />
           <Icon name="tick-02" size={12} />
         </label>
-        {/* Pin, beside More: shown with it, and always on a pinned card. */}
-        <PinButton className={`start-pin absolute z-1 top-2 right-10 [transition:opacity_150ms_ease-out] no-hover:opacity-100 ${pins.includes(o.file.key) ? "" : "opacity-0 focus-visible:opacity-100"}`} pinned={pins.includes(o.file.key)} name={o.entry.name} onChange={(on) => setPinned(o.file.key, on)} />
+        {/* Pin, beside More, and shown only with it: a pinned card at rest has nothing on it, as the others. */}
+        <PinButton className="start-pin absolute z-1 top-2 right-10 opacity-0 focus-visible:opacity-100 [transition:opacity_150ms_ease-out] no-hover:opacity-100" pinned={pins.includes(o.file.key)} name={o.entry.name} onChange={(on) => setPinned(o.file.key, on)} />
         <IconButton
           className="start-more [button&]:absolute [button&]:z-1 top-2 [button&]:opacity-0 [button&]:[transition:opacity_150ms_ease-out] right-2 [button&]:bg-background no-hover:[button&]:opacity-100"
           size="sm"
