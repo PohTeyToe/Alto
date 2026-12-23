@@ -7,7 +7,8 @@
  *   alto session open <id> <address> [--as <alias>] [--view]
  *                                                      opens one of your files in it (its address in Alto)
  *   alto session close <id> <alias>                   closes it
- *   alto session end <id>                             ends the session (every agent disconnected, every file closed)
+ *   alto session end <id>                             ends the session (every agent disconnected, every file closed);
+ *                                                      in Alto it is in Trash for 30 days, where its person can put it back
  *   alto session connect <url|id>                     connects this machine's agent: a grant on the session for this
  *                                                      CLI, kept here (its refresh token rotates on every use)
  *   alto session headers <id>                         an access token for it, as the JSON headers harness-launcher's

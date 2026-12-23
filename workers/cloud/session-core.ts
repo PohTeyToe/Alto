@@ -166,6 +166,8 @@ interface Meta {
   url: string;
   origin: string;
   ended?: number;
+  /** When an ended one went to its person's Trash, which its days there count from. Absent: it isn't there (yet). */
+  trashed?: number;
   /**
    * "Agents can open files" (files.open, and files.list's available files): true for a session made since it exists.
    * Absent: off. A session made before it, whose agents agreed only to the files the person opens, keeps that until
@@ -331,6 +333,10 @@ export class SessionCore {
   #files(): OpenFile[] {
     return [...this.#kv.list<OpenFile>({ prefix: "file:" })].map(([, f]) => f).sort((a, b) => a.at - b.at);
   }
+  /** What was open when it ended (end's `keep`), for its page in Trash. */
+  #keptFiles(): OpenFile[] {
+    return [...this.#kv.list<OpenFile>({ prefix: "kept:" })].map(([, f]) => f).sort((a, b) => a.at - b.at);
+  }
   #file(alias: string): OpenFile | undefined {
     return this.#kv.get<OpenFile>(`file:${alias}`);
   }
@@ -368,6 +374,7 @@ export class SessionCore {
       at: m.at,
       url: m.url,
       ...(m.ended !== undefined ? { ended: m.ended } : {}),
+      ...(m.trashed !== undefined ? { trashed: m.trashed } : {}),
       // A place without files (a host's session opens connections only): agents never open any.
       agentsOpen: m.agentsOpen === true && !!this.#place.files,
       ...(m.channel !== undefined ? { channel: channelOf(m) } : {}),
@@ -375,7 +382,7 @@ export class SessionCore {
       ...(m.pinned !== undefined ? { pinned: m.pinned } : {}),
       // The call log's rows (log() reads them): the page shows the count on its closed Log row.
       logCount: (this.#sql.exec(`SELECT COUNT(*) AS n FROM calls`).one() as { n: number }).n,
-      files: this.#files().map((f) => ({
+      files: (m.ended === undefined ? this.#files() : this.#keptFiles()).map((f) => ({
         alias: f.alias,
         name: f.name,
         app: f.app,
@@ -675,15 +682,19 @@ export class SessionCore {
 
   /**
    * Ends the session: session.ended first, then every grant revoked and every file closed, and each file that was open
-   * told (files.ended). Can't be undone.
+   * told (files.ended). `keep`: it goes to Trash, and what was open is kept aside with its switches, for restore().
    */
-  async end(user: string): Promise<boolean> {
+  async end(user: string, keep = false): Promise<boolean> {
     const m = this.#live();
     if (!m || m.owner !== user) return false;
     const open = this.#files().filter((f) => !f.kind);
     this.#publish("session.ended", {});
-    this.#kv.put("meta", { ...m, ended: Date.now() } satisfies Meta);
-    for (const f of this.#files()) this.#kv.delete(`file:${f.alias}`);
+    const now = Date.now();
+    this.#kv.put("meta", { ...m, ended: now, ...(keep ? { trashed: now } : {}) } satisfies Meta);
+    for (const f of this.#files()) {
+      if (keep) this.#kv.put(`kept:${f.alias}`, f);
+      this.#kv.delete(`file:${f.alias}`);
+    }
     for (const [k] of this.#kv.list({ prefix: "cursor:" })) this.#kv.delete(k);
     for (const ac of this.#readers.values()) ac.abort();
     for (const g of this.#agents().revokeUser(m.owner)) this.#gone(g.id);
@@ -697,6 +708,39 @@ export class SessionCore {
     const ended = this.#place.files?.ended;
     const told = ended ? await Promise.allSettled(open.map((f) => ended(f, { id: m.id, owner: m.owner }))) : [];
     this.#place.log("session-ended", { files: open.length, told: told.filter((t) => t.status === "fulfilled").length });
+    return true;
+  }
+
+  /** Whose ended session this is, and since when it is in Trash; undefined while it goes on, or when there is none. */
+  ended(): { id: string; owner: string; name: string; trashed?: number } | undefined {
+    const m = this.#meta();
+    return m?.ended === undefined ? undefined : { id: m.id, owner: m.owner, name: m.name, trashed: m.trashed };
+  }
+
+  /** An ended session is in Trash from now, unless it is already: since when. */
+  trash(): number {
+    const m = this.#meta()!;
+    const trashed = m.trashed ?? Date.now();
+    this.#kv.put("meta", { ...m, trashed } satisfies Meta);
+    return trashed;
+  }
+
+  /**
+   * An ended session goes on: its log, and what end() kept open, with its switches. No agent comes back with it: their
+   * grants are revoked, so each one connects again.
+   */
+  restore(user: string): boolean {
+    const m = this.#meta();
+    if (!m || m.owner !== user || m.ended === undefined) return false;
+    const { ended: _, trashed: _t, hostGrant: _g, ...rest } = m;
+    this.#kv.put("meta", rest satisfies Meta);
+    for (const [k, f] of [...this.#kv.list<OpenFile>({ prefix: "kept:" })]) {
+      this.#kv.put(`file:${f.alias}`, f);
+      this.#kv.delete(k);
+    }
+    // An agent that connects and reads back must not hear that the session ended. The row stays, so no cursor's place moves.
+    this.#sql.exec(`UPDATE lane SET name = 'session.restored' WHERE name = 'session.ended'`);
+    this.#place.log("session-restored", {});
     return true;
   }
 

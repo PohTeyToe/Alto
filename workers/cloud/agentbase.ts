@@ -217,20 +217,19 @@ export class AgentbaseHost extends DurableObject<Env> {
   /**
    * Stops a session's agent: now, or on the host's next connect. A start the host hasn't said a state for yet goes
    * first, so its next connect never starts the agent; the stop still goes, for a start that reached it meanwhile (a
-   * host that never started it answers that it ended).
+   * host that never started it answers that it ended). The session is no longer this host's: what it says of it later
+   * ends nothing, as the person may have put it back from Trash by then.
    */
   stop(owner: string, id: string): boolean {
     const h = this.#host();
     const sessions = this.#sessions();
     const s = sessions[id];
     if (!h || h.owner !== owner || !s) return false;
-    const pending = this.#pending();
-    if (pending.some((p) => p.t === "session.start" && p.id === id)) {
-      this.#kv.put("pending", pending.filter((p) => !(p.t === "session.start" && p.id === id)));
-      delete sessions[id];
-      this.#keepSessions(sessions);
-    }
+    this.#kv.put("pending", this.#pending().filter((p) => !(p.t === "session.start" && p.id === id)));
+    delete sessions[id];
+    this.#keepSessions(sessions);
     this.#ask({ t: "session.stop", id });
+    this.#changed();
     return true;
   }
 
@@ -329,8 +328,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     const sessions = this.#sessions();
     const s = sessions[id];
     if (!s) return false;
-    // An ended session is deleted (agent-sessions-routes.ts): the host forgets it too. Its agent ended here, so the
-    // session ends in Alto, and its grants with it (the Agents page's list then deletes it).
+    // Its agent ended here, so the session ends in Alto and goes to Trash. The host forgets it.
     if (state === "ended") {
       delete sessions[id];
       const owner = this.#host()?.owner;
@@ -494,6 +492,7 @@ export class AgentTrace extends DurableObject<Env> {
     return { rows, more: rows.length === 1000 };
   }
 
+  /** Deletes the log, as its session is deleted (AgentSession #purge). */
   async forget(owner: string) {
     if (this.placement(owner)) await this.ctx.storage.deleteAll();
   }
@@ -616,6 +615,46 @@ export async function registerHost(user: string, exports: any, body: { name?: un
   if (!(await exports.AgentbaseHost.getByName(id).register({ id, owner: user, name, platform, tokenHash: await sha256B64(secret) }))) return fail("try-again", "Try again.", 503);
   log("agentbase-host-added", { platform });
   return json({ id, token: `${id}.${secret}`, name }, 201);
+}
+
+/** Ends a session for its person: to Trash (AgentSession.end), its agent stopped on its host. Answers whether it was going on. */
+export async function trashSession(exports: any, user: string, id: string): Promise<boolean> {
+  const ended: boolean = await exports.AgentSession.getByName(id).end(user);
+  const placed: { host: string } | null = ended ? await exports.AgentTrace.getByName(id).placement(user) : null;
+  // Now, or when the host connects again.
+  if (placed && HOST_ID.test(placed.host)) await exports.AgentbaseHost.getByName(placed.host).stop(user, id);
+  return ended;
+}
+
+/** Deletes a session for good, without Trash, whether it goes on or ended: one that never started. Throws when some of it is left, which Alto then tries again. */
+export async function deleteSession(exports: any, user: string, id: string): Promise<void> {
+  await trashSession(exports, user, id);
+  const session = exports.AgentSession.getByName(id);
+  if ((await session.purge(user)) === "later") throw new Error("The session couldn't be deleted yet.");
+  // Gone before, and still listed.
+  if ((await session.view(user)) === null) await forgetGone(exports, user, id);
+}
+
+/** A session that is no more: its agent's log, if one was left, then where its person's Workspace lists it. */
+async function forgetGone(exports: any, user: string, id: string): Promise<void> {
+  await exports.AgentTrace.getByName(id).forget(user);
+  await exports.Workspace.getByName(user).forgetSession(id);
+}
+
+/** The person's sessions that go on, newest first. One noted among them that ended goes to Trash, and one gone is forgotten. */
+export async function liveSessions(exports: any, user: string): Promise<{ id: string }[]> {
+  const ids: string[] = await exports.Workspace.getByName(user).sessions();
+  const views: ({ id: string; ended?: number } | null | undefined)[] = await Promise.all(ids.map((id) => exports.AgentSession.getByName(id).view(user).catch(() => undefined)));
+  for (const [i, v] of views.entries()) {
+    try {
+      if (v === null) await forgetGone(exports, user, ids[i]!);
+      else if (v?.ended !== undefined) await exports.AgentSession.getByName(ids[i]!).trash(user);
+    } catch (e) {
+      // It stays noted: the next read of the list tries again.
+      log("session-trash-failed", { error: e instanceof Error ? e.name : typeof e });
+    }
+  }
+  return views.filter((v): v is { id: string } => !!v && v.ended === undefined);
 }
 
 /** The person's hosts, each as AgentbaseHost.view says; a host gone is forgotten. */

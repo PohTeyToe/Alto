@@ -1255,8 +1255,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return json({ token, user, app, exp: claims.exp, expiresAt: claims.exp * 1000, lifetime: TOKEN_LIFETIME_S });
     }
     if (path === "/actors" && request.method === "GET") {
-      // The user's LiveWorkers of every app and their Trash, with their folders (file-list.ts). Home and opening a file wait
-      // for this answer: who is in the shared ones is /actors/people.
+      // The user's LiveWorkers of every app and their Trash, with their folders and their agent sessions in Trash
+      // (file-list.ts). Home and opening a file wait for this answer: who is in the shared ones is /actors/people.
       const listed = await listFiles(this.ctx.exports, user, person!.handle);
       this.ctx.waitUntil(listed.logged);
       if (new URL(request.url).searchParams.has("parts")) return filesAsTheyCome(listed);

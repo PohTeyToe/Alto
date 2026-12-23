@@ -43,6 +43,7 @@ import { checkEgress, type Network } from "./egress";
 import { type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { OAuthClients } from "./oauth-clients";
 import { FileQuota, LiveFile } from "./livefile";
+import { liveSessions } from "./agentbase";
 import { HookRelay } from "./relay";
 import { RELAY_LIMITS } from "./relay-client";
 import { SignInRenewals } from "./renewals";
@@ -693,6 +694,15 @@ export class Directory extends DurableObject<Env> {
   sameOrg(a: string, b: string): boolean {
     return this.#dir.sameOrg(a, b);
   }
+  /** The next people for the cleanup of ended sessions (sweepSessions), by id; none once it went over everyone. */
+  sweep(limit: number): string[] | null {
+    const at = this.ctx.storage.kv.get<string | null>("sessions-swept");
+    return at === null ? null : this.#dir.people(at ?? "", limit);
+  }
+  /** It is done up to this person, or, with null, over everyone. */
+  swept(last: string | null): void {
+    this.ctx.storage.kv.put("sessions-swept", last);
+  }
   /** The handles of those of `users` who have one: the Share sheet shows each person's. */
   handlesOf(users: string[]): Record<string, string> {
     const out: Record<string, string> = {};
@@ -788,8 +798,30 @@ export class Workspace extends DurableObject<Env> {
   sessions(): string[] {
     return [...this.ctx.storage.kv.list<number>({ prefix: "session:" })].sort((a, b) => b[1] - a[1]).map(([k]) => k.slice("session:".length));
   }
+  /** One of them ended: it is in Trash (AgentSession), and no longer counts. */
+  trashSession(s: { id: string; name: string; deleted: number }): void {
+    const kv = this.ctx.storage.kv;
+    const at = kv.get<number>(`session:${s.id}`) ?? kv.get<{ at: number }>(`trashed:${s.id}`)?.at ?? Date.now();
+    kv.put(`trashed:${s.id}`, { name: s.name, deleted: s.deleted, at });
+    kv.delete(`session:${s.id}`);
+  }
+  /** Back from Trash, in its old place among them: false, and it stays there, at AGENT_SESSIONS. */
+  restoreSession(id: string): boolean {
+    const kv = this.ctx.storage.kv;
+    if (kv.get(`session:${id}`) !== undefined) return true;
+    if (this.sessions().length >= AGENT_SESSIONS) return false;
+    kv.put(`session:${id}`, kv.get<{ at: number }>(`trashed:${id}`)?.at ?? Date.now());
+    kv.delete(`trashed:${id}`);
+    return true;
+  }
+  /** This person's agent sessions in Trash, the last to go there first. */
+  trashedSessions(): { id: string; name: string; deleted: number }[] {
+    return [...this.ctx.storage.kv.list<{ name: string; deleted: number }>({ prefix: "trashed:" })].map(([k, s]) => ({ id: k.slice("trashed:".length), name: s.name, deleted: s.deleted })).sort((a, b) => b.deleted - a.deleted);
+  }
+  /** It was deleted for good. */
   forgetSession(id: string) {
     this.ctx.storage.kv.delete(`session:${id}`);
+    this.ctx.storage.kv.delete(`trashed:${id}`);
   }
 
   /** This person's Agentbase hosts (agentbase.ts), by id: false, and none noted, at AGENTBASE_HOSTS, as noteSession. */
@@ -1164,6 +1196,30 @@ export function withoutParams(search: string, names: Set<string>): string {
   return kept.length ? `?${kept.join("&")}` : "";
 }
 
+/** People whose ended sessions one run of sweepSessions looks for. */
+const SWEEP_PEOPLE = 25;
+/**
+ * Once over everyone, SWEEP_PEOPLE an hour: the agent sessions that ended before ending moved them to Trash (Dec 24,
+ * 2026) go there, for 30 days from then, instead of waiting for their person to open the Agents page. It deletes none.
+ * Remove it, and Directory sweep and swept, on Jan 12, 2027.
+ */
+async function sweepSessions(exports: any): Promise<void> {
+  const dir = exports.Directory.getByName("all");
+  const people: string[] | null = await dir.sweep(SWEEP_PEOPLE);
+  if (!people) return;
+  let failed = 0;
+  for (const user of people) {
+    try {
+      await liveSessions(exports, user);
+    } catch {
+      // The next person still gets their turn; this one's go when their list is read.
+      failed++;
+    }
+  }
+  await dir.swept(people.at(-1) ?? null);
+  log(failed ? "session-sweep-failed" : "retention", { what: "agent-sessions", people: people.length, ...(failed ? { failed } : {}) });
+}
+
 export { AppStore } from "./app-store";
 
 export { AppEntry } from "./app-entry";
@@ -1182,5 +1238,6 @@ export default {
   async scheduled(_event: unknown, _env: Env, ctx: { exports: any }): Promise<void> {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
     log("retention", { what: "oauth-registrations", ...r });
+    await sweepSessions(ctx.exports);
   },
 };

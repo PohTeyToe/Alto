@@ -1888,7 +1888,7 @@ const agents = {
     await ask("alto:agents-detach", { ...pageFile(), session: id }, PERSON_MS);
   },
   /**
-   * Ends a session this app started from this file, and Alto deletes it (its agent stops, and its log goes). Rejects
+   * Ends a session this app started from this file: its agent stops, and it is in the person's Trash for 30 days. Rejects
    * with CloudError "no-session" for one that isn't among list()'s (it ended, or isn't the person's), and "forbidden"
    * for one of list()'s this app didn't start.
    */
