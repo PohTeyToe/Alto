@@ -42,16 +42,17 @@ function tree(files: File[]): Folder {
   return root;
 }
 
-/** A command as the page shows it before the project answers. */
+/**
+ * A command as the page shows it before the project answers. Not a write: a file here is always the project's own text at
+ * its version, which a merge starts from and "Their version" shows. What is typed shows from useEdits until it is written.
+ */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
   const file = draft.files.find((f) => f.id === command.params[0]);
   if (command.method === "create") {
     if (!file) draft.files.push({ id: command.params[0], path: command.params[1].trim(), text: command.params[2] ?? "", version: "" });
-  } else if (command.method === "write") {
-    if (file) file.text = command.params[1];
   } else if (command.method === "rename") {
     if (file) file.path = command.params[1].trim();
-  } else draft.files = draft.files.filter((f) => f !== file);
+  } else if (command.method === "remove") draft.files = draft.files.filter((f) => f !== file);
 }
 
 /** A command's refusal: its code, and what came with it. */
