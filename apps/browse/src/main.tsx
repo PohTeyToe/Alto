@@ -868,6 +868,11 @@ function App() {
     },
     putBackAll: (entries) => void run(() => each(entries, (e) => (e.kind === "trashed" ? alto.files.restore(e.file.key) : undefined)), "Couldn't put them all back."),
     forkApp: ({ key, name }) => void run(() => alto.files.openInApp(`fork:${key}`), `Couldn't fork ${name}.`),
+    download(f) {
+      say(`Preparing a copy of ${f.title}…`);
+      // Alto says when it is saved.
+      alto.files.openInApp(`download:${f.key}`).catch((e: unknown) => say(`Couldn't download ${f.title}. ${why(e)}`, true));
+    },
     share: (f) => void alto.files.share(f.key).catch((e: unknown) => say(`Couldn't share ${f.title}. ${why(e)}`, true)),
     copyLink(listed) {
       // Its address now: the list may have changed under an open menu (a folder renamed).

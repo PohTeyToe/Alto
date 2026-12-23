@@ -43,6 +43,8 @@ export const youIn = (index: FileIndex) => (index as { you?: { name: string; ima
 export const accountIn = (index: FileIndex) => (index as { account?: { name: string; image?: string } | null }).account ?? ("account" in index ? null : youIn(index));
 /** Whether the shell takes a file or a folder off Home for Browse (its `offHome`, in no SDK type yet). */
 export const takesOffHome = (index: FileIndex) => (index as { offHome?: true }).offHome === true;
+/** Whether the shell saves a copy of a file to this device (its `downloads`, in no SDK type yet). */
+export const downloadsFiles = (index: FileIndex) => (index as { downloads?: true }).downloads === true;
 /** What the person made a favorite, by the ids of entries, in order (the shell's `favorites`, in no SDK type yet). Undefined from an older shell, which keeps none. */
 export const favoritesIn = (index: FileIndex) => (index as { favorites?: string[] }).favorites;
 /** `index` with it a favorite, or not one: what is shown until the shell lists again. */

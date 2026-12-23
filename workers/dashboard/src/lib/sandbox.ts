@@ -26,7 +26,7 @@ import { DEVICE, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, ope
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { addLocation, allFiles, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
+import { addLocation, allFiles, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { say } from "./say";
 import { askOwner } from "./owner-prompts";
@@ -467,6 +467,10 @@ async function cloudRequest(
         const id = msg.key.slice(IN_TRASH.length);
         if (!(await loadTrash()).some((t) => t.session && t.key === id)) throw new CloudError("no-file", "That isn't in Trash any more.");
         window.dispatchEvent(new CustomEvent(OPEN_AGENT_SESSION, { detail: id }));
+        return {};
+      }
+      if (typeof msg.key === "string" && msg.key.startsWith(DOWNLOAD)) {
+        await downloadListed(msg.key.slice(DOWNLOAD.length));
         return {};
       }
       if (typeof msg.key === "string" && msg.key.startsWith(TOOLS)) return { ...(await toolsOf(msg.key.slice(TOOLS.length))) };

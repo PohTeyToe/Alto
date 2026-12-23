@@ -632,22 +632,27 @@ export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCal
 
 /**
  * The shell's call to a cloud file by its app's DID alone: Delete now on a file in Trash (_purge), closing a file to
- * the web (_openweb { open: false }), leaving someone else's (DELETE _members { user: the person }), or joining one by a
- * link's key before its app is here (_join { key }, pages/ShareOpen.tsx). None runs app
+ * the web (_openweb { open: false }), leaving someone else's (DELETE _members { user: the person }), joining one by a
+ * link's key before its app is here (_join { key }, pages/ShareOpen.tsx), or a copy to download (fileCopy). None runs app
  * code (the cloud's runner answers them before it picks a build, workers/cloud/app-runner.ts), so they need no build, no
- * bundle and no app on this device: a file whose app isn't here can still be deleted, closed or left. Throws the
- * cloud's refusal, as a CloudError.
+ * bundle and no app on this device: a file whose app isn't here can still be deleted, closed, left or downloaded. Throws
+ * the cloud's refusal, as a CloudError.
  */
 export async function callByDid(did: string, id: string, call: "_purge" | "_openweb" | "_members" | "_join", body: unknown = {}, method: "POST" | "DELETE" = "POST"): Promise<void> {
   dropWarmedInfo(id);
+  await askByDid(did, id, call, method, body);
+  dropLiveWorkersCache(did);
+}
+/** That call itself: the cloud's answer, once it isn't a refusal. */
+async function askByDid(did: string, id: string, call: string, method: string, body?: unknown): Promise<Response> {
   const url = backendUrl(`/actor/${id}/${call}`);
   if (!url) throw new CloudError("bad-path", "Not a file in the cloud.");
   const go = async (fresh = false) => {
     const { bearer, proof } = await signed(did, method, url, fresh);
     return fetch(url, {
       method,
-      headers: { authorization: `Bearer ${bearer}`, dpop: proof, [SHELL_CALL_HEADER]: "1", "content-type": "application/json" },
-      body: JSON.stringify(body),
+      headers: { authorization: `Bearer ${bearer}`, dpop: proof, [SHELL_CALL_HEADER]: "1", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       credentials: "omit",
       cache: "no-store",
       redirect: "manual",
@@ -657,8 +662,11 @@ export async function callByDid(did: string, id: string, call: "_purge" | "_open
   // An expired or rotated token: once more with a new one.
   if (res.status === 401) res = await go(true);
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));
-  dropLiveWorkersCache(did);
+  return res;
 }
+
+/** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export, workers/cloud/export.ts), as it starts to come. */
+export const fileCopy = (did: string, id: string): Promise<Response> => askByDid(did, id, "_export", "GET");
 
 /** The shell's Share sheet: a file's people, links and info, as its host answers them. Throws the host's refusal. */
 export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown): Promise<T> {

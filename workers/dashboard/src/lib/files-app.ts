@@ -12,7 +12,7 @@ import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
 import { builtListing } from "./hosted";
-import { callByDid } from "./backend";
+import { callByDid, fileCopy } from "./backend";
 import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, FOLDERS, ownCloudTree, peopleComing } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { parseHostInput } from "./live-workers/host-client";
@@ -28,6 +28,7 @@ import { removalOf, removeApps } from "./remove-app";
 import { isBrowseApp, mayListFiles, slotKeys } from "./public-apps";
 import { publisherLabel } from "./publisher";
 import { storeOpen } from "./catalog";
+import { say } from "./say";
 import { fileName } from "./shown-name";
 import { STORE_ID } from "./tab-ids";
 
@@ -75,7 +76,7 @@ interface ListedApp {
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; downloads: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -110,6 +111,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     newApp: true,
     newLocation: true,
     offHome: true,
+    downloads: true,
     tools: true,
     opensHere: true,
     several: true,
@@ -215,6 +217,42 @@ export async function forkListed(key: string, flow: (app: AppSummary) => Promise
   const app = key.startsWith(APP) ? (await listApps()).find((a) => a.id === key.slice(APP.length)) : undefined;
   if (!app) throw new CloudError("no-app", "That app is gone.");
   if (!(await flow(app))) throw new CloudError("cancelled", "Nothing was forked.");
+}
+
+/** What Browse's Download a copy opens, before the file's key. `downloads` in alto.files.all() says this shell has it. */
+export const DOWNLOAD = "download:";
+/**
+ * Saves a copy of the person's own cloud file to this device, as a .zip that needs no Alto to read (workers/cloud/export.ts).
+ * Answers once it starts to come: a large one takes longer than Browse waits, so how it ended is Alto's own to say.
+ */
+export async function downloadListed(key: string): Promise<void> {
+  const f = await findFile(key);
+  if (!f) throw gone();
+  if (f.host !== CLOUD || !f.liveWorker) throw new CloudError("unsupported", "Only files in the Alto cloud can be downloaded yet.");
+  const copy = await fileCopy(f.app.bundleId, f.liveWorker);
+  const whole = async () => {
+    const zip = await copy.blob();
+    // One cut off by a restart of the file's host ends like a whole one: only a whole .zip ends in its closing record
+    // (workers/cloud/zip.ts).
+    const end = new DataView(await zip.slice(-22).arrayBuffer());
+    if (end.byteLength < 22 || end.getUint32(0) !== 0x504b0506) throw new Error("cut off");
+    return zip;
+  };
+  void whole().then(
+    (zip) => {
+      saveAs(zip, f.title);
+      say(`Downloaded a copy of ${f.title}.`);
+    },
+    () => say(`The download of ${f.title} was cut off. Try again.`, true),
+  );
+}
+function saveAs(zip: Blob, title: string) {
+  const url = URL.createObjectURL(zip);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim() || "File"}.zip`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** What Browse's Info panel opens for an app's tools, before the app's key. `tools` in alto.files.all() says this shell has it. */

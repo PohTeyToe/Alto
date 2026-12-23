@@ -44,6 +44,8 @@ import { cleanImage, cleanName } from "./token";
 import { NO_STORE, fail, json } from "./answers";
 import { forkAsk, forkCaller, forkTarget } from "./fork";
 import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
+import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "./export";
+import { streamOf, zip, type ZipEntry } from "./zip";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
@@ -352,6 +354,8 @@ export class AppRunner extends DurableObject<Env> {
       const known = ["grants", "ever", "profiles"].flatMap((k) => Object.keys(this.#kv.get<Record<string, unknown>>(k) ?? {}));
       this.#kv.put("old-people", [...new Set([this.#meta()!.owner, ...known])]);
     }
+    // A download cut off with the instance before this one.
+    this.#dropSpool(this.#kv.get<string>("exporting"));
   }
 
   // --- People's ids (people.ts): the account's on this side, the app's own on the app's. What goes into the facet, and
@@ -597,7 +601,7 @@ export class AppRunner extends DurableObject<Env> {
     // its frames send. A CLI may still move a file to Trash and back.
     const cliTrash = call.via === "cli" && (target.call === "_delete" || target.call === "_restore");
     if (target.call && shellOnlyCall(`/actor/-/${target.call}`, request.method) && !call.shell && !cliTrash) {
-      return fail("shell-only", target.call === "_links" || target.call === "_members" ? SHELL_SHARES : "Only Alto itself makes this call. An app can't delete, restore, fork, join or share a file, or change its web access, storage or agents.", 403);
+      return fail("shell-only", target.call === "_links" || target.call === "_members" ? SHELL_SHARES : "Only Alto itself makes this call. An app can't delete, restore, fork, download, join or share a file, or change its web access, storage or agents.", 403);
     }
     if (meta.deleted !== undefined && !(isOwner && trashCall)) {
       return fail("no-actor", "This file was deleted.", 404);
@@ -666,6 +670,8 @@ export class AppRunner extends DurableObject<Env> {
         return this.#upgradeCall(request, meta, isOwner);
       case "_fork":
         return this.#forkCall(request, meta, call, isOwner);
+      case "_export":
+        return this.#exportCall(request, meta, isOwner);
       case "_blank":
         if (request.method !== "GET") return fail("method", "GET.", 405);
         return json({ blank: await this.#blank(meta).catch(() => false) });
@@ -987,6 +993,7 @@ export class AppRunner extends DurableObject<Env> {
     } catch {
       // It never ran.
     }
+    this.#dropSpool(this.#kv.get<string>("exporting"));
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }
@@ -1329,7 +1336,7 @@ export class AppRunner extends DurableObject<Env> {
 
   // --- Fork: a copy of this file as a new one (fork.ts, fork-copy.ts)
 
-  /** This file's database being read for a fork (#asCopier): the app's facet doesn't start meanwhile (#facet). */
+  /** This file's database being read for a fork or a download (#asCopier): the app's facet doesn't start meanwhile (#facet). */
   #copying?: Promise<unknown>;
 
   /** This file's facet as the copier: the platform's own class over the facet's storage, with no app code and no network. */
@@ -1359,13 +1366,13 @@ export class AppRunner extends DurableObject<Env> {
    * ends (its calls in flight fail as a restart does, and are tried again), the copier runs in its place, and the app
    * starts again on the next call once `fn` is done.
    */
-  async #asCopier<T>(fn: (copier: CopierStub) => Promise<T>): Promise<T> {
+  async #asCopier<T, Stub = CopierStub>(fn: (copier: Stub) => Promise<T>, copier: () => unknown = () => this.#copier()): Promise<T> {
     while (this.#copying) await this.#copying.catch(() => {});
     const run = (async () => {
       this.#endFacet(FACET_RESTARTED);
       this.#facetBuild = undefined;
       try {
-        return await fn(this.#copier());
+        return await fn(copier() as Stub);
       } finally {
         this.#stopCopier();
       }
@@ -1583,6 +1590,120 @@ export class AppRunner extends DurableObject<Env> {
     return { title: named.name };
   }
 
+  // --- Download: a copy of this file as a .zip (export.ts, zip.ts)
+
+  /** One of the exporter's classes over the facet `name`: the platform's own code, with no network. */
+  #exporter(name: string, cls: "Reader" | "Spool"): unknown {
+    return this.ctx.facets.get(name, async () => {
+      const worker = this.env.LOADER.get(`alto-exporter:${configVersion({ EXPORTER })}`, async () => ({
+        compatibilityDate: COMPATIBILITY_DATE,
+        mainModule: "exporter.js",
+        modules: { "exporter.js": { js: EXPORTER } },
+        globalOutbound: null,
+      }));
+      return { class: worker.getDurableObjectClass(cls) };
+    });
+  }
+
+  /** Deletes what the download `id` kept of the file until it was sent: what it hasn't sent yet, it can't. */
+  #dropSpool(id: string | undefined) {
+    if (!id) return;
+    try {
+      this.ctx.facets.delete(`export:${id}`);
+    } catch {
+      // There is none.
+    }
+    if (this.#kv.get("exporting") === id) this.#kv.delete("exporting");
+  }
+
+  /** GET _export (export.ts): this file is only read. A new download ends the one before, whose reader may be gone without a word. */
+  async #exportCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
+    const running = this.#running();
+    const refused = exportRefusal(request.method, isOwner, running);
+    if (refused) return fail(refused.code, refused.message, refused.status);
+    this.#dropSpool(this.#kv.get<string>("exporting"));
+    const id = randomId(12);
+    this.#kv.put("exporting", id);
+    try {
+      const blobs = await this.#blobs();
+      const held: BlobInfo[] = [];
+      for (let page = blobs.list(); page.length; page = blobs.list({ after: page.at(-1) })) held.push(...page);
+      if (held.reduce((n, b) => n + b.size, 0) > EXPORT_LIMITS.blobBytes || held.reduce((n, b) => n + b.parts, 0) > EXPORT_LIMITS.blobParts) {
+        this.#dropSpool(id);
+        return fail("too-big", "This file has more than 1 GB of attachments, or too many of them, to download in one piece yet.", 413);
+      }
+      const title = (await this.#named(meta))?.name ?? meta.className;
+      const spool = this.#exporter(`export:${id}`, "Spool") as SpoolStub;
+      await this.#asCopier<void, ReaderStub>(
+        async (reader) => {
+          for (const part of STORED) for (let bytes = await reader.read(part); bytes; bytes = await reader.read(part)) await spool.put(part, bytes);
+        },
+        () => this.#exporter("app", "Reader"),
+      );
+      const made = new Date();
+      const file = {
+        format: "alto-file-copy",
+        formatVersion: 1,
+        made: made.toISOString(),
+        file: { title, id: this.#id(meta), class: meta.className },
+        app: { did: await publicDid(this.ctx.exports, meta.app), version: running!.version, ...(running!.build !== undefined ? { build: running!.build } : {}), bundleHash: running!.bundleHash },
+        // The owner's id in this app, as its data names them.
+        you: (await this.#idsOf([meta.owner]))[meta.owner],
+      };
+      const body = streamOf(this.#sent(id, zip(this.#exported(file, readme(title, file.app.did, file.made), blobs, held, spool), made)));
+      log("file-exported", { app: meta.app, class: meta.className, blobs: held.length });
+      return new Response(body, { headers: { "content-type": "application/zip", ...NO_STORE } });
+    } catch (e) {
+      this.#dropSpool(id);
+      throw e;
+    }
+  }
+
+  /** `bytes` as they are sent; however that ends, the spool goes with it. */
+  async *#sent(id: string, bytes: AsyncGenerator<Uint8Array>): AsyncGenerator<Uint8Array> {
+    try {
+      yield* bytes;
+    } catch (e) {
+      log("export-failed", { app: this.#meta()?.app, error: e instanceof Error ? e.name : "unknown" });
+      throw e;
+    } finally {
+      this.#dropSpool(id);
+    }
+  }
+
+  /** What is in a download, in order. */
+  async *#exported(file: object, words: string, blobs: Blobs, held: BlobInfo[], spool: SpoolStub): AsyncGenerator<ZipEntry> {
+    const text = (name: string, s: string): ZipEntry => ({ name, bytes: (async function* () { yield new TextEncoder().encode(s); })() });
+    const stored = async function* (part: Stored) {
+      for (let n = 0, bytes = await spool.get(part, 0); bytes; bytes = await spool.get(part, ++n)) yield bytes;
+    };
+    yield text("README.txt", words);
+    yield text("file.json", `${JSON.stringify(file, null, 2)}\n`);
+    for (const part of STORED) yield { name: part, bytes: stored(part) };
+    const kept: object[] = [];
+    for (const { key } of held) {
+      // As it is now, and at that version to its end (Blobs.part throws once it is replaced).
+      const info = blobs.head({ read: key });
+      const at = { read: key, version: info?.version };
+      const first = info && (await blobs.part(at, 0));
+      if (!first) continue;
+      yield {
+        name: `blobs/${key}`,
+        stored: true,
+        bytes: (async function* () {
+          yield first;
+          for (let n = 1; n < info.parts; n++) {
+            const part = await blobs.part(at, n);
+            if (!part) throw new Error("An attachment is missing a part.");
+            yield part;
+          }
+        })(),
+      };
+      kept.push({ key, type: info.type, size: info.size, added: new Date(info.at).toISOString() });
+    }
+    yield text("blobs.json", `${JSON.stringify(kept, null, 2)}\n`);
+  }
+
   // --- The facet
 
   /**
@@ -1637,7 +1758,7 @@ export class AppRunner extends DurableObject<Env> {
    * running facet without its supervisor asks here first, once a minute (runtime.ts #whenAttached, platformAttach).
    */
   async #facet(): Promise<FacetStub> {
-    // A fork is reading this file's database (#asCopier): the app starts again once it is done.
+    // A fork or a download is reading this file's database (#asCopier): the app starts again once it is done.
     while (this.#copying) await this.#copying.catch(() => {});
     await this.#keysHold(this.#mayRun().running);
     const { meta, running } = this.#mayRun();
