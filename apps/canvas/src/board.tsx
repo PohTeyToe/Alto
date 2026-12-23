@@ -296,13 +296,13 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       const next = clamp(k, K_MIN, K_MAX);
       return { k: next, x: p.x - ((p.x - v.x) / v.k) * next, y: p.y - ((p.y - v.y) / v.k) * next };
     });
-  /** The view that shows all of `boxes`, clear of the bars (`room`: the pixels left free across and down), no closer than `closest`; with none, the board's middle. */
-  function viewOf(boxes: Box[], closest: number, room = { x: 64, y: 152 }): View {
+  /** The view that shows all of `boxes`, clear of the bars (`room`: the pixels left free across, over and under them), no closer than `closest`; with none, the board's middle. */
+  function viewOf(boxes: Box[], closest: number, room = { x: 64, top: 76, bottom: 76 }): View {
     const r = rect();
     if (!boxes.length) return { x: r.width / 2, y: r.height / 2, k: 1 };
     const box = union(boxes);
-    const k = clamp(Math.min((r.width - room.x) / Math.max(box.w, 1), (r.height - room.y) / Math.max(box.h, 1)), K_MIN, closest);
-    return { k, x: r.width / 2 - (box.x + box.w / 2) * k, y: r.height / 2 - (box.y + box.h / 2) * k };
+    const k = clamp(Math.min((r.width - room.x) / Math.max(box.w, 1), (r.height - room.top - room.bottom) / Math.max(box.h, 1)), K_MIN, closest);
+    return { k, x: r.width / 2 - (box.x + box.w / 2) * k, y: (r.height + room.top - room.bottom) / 2 - (box.y + box.h / 2) * k };
   }
   const fit = (boxes: Box[], closest = 2) => setView(viewOf(boxes, closest));
   /** Goes to `to` in one move, unless the person moves the view meanwhile. */
@@ -901,8 +901,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     const all = union(there);
     return { x: Math.round(all.x + all.w + 120), y: Math.round(all.y) };
   });
-  // Clear of the toast over it and, but on a phone, of the agent's name beside its cursor.
-  const showArea = useEvent((area: Box) => glide(viewOf([area], 1.25, { x: Math.min(200, rect().width * 0.16), y: 200 })));
+  // Clear of the toast over it, which ends 97px down, and, but on a phone, of the agent's name beside its cursor.
+  const showArea = useEvent((area: Box) => glide(viewOf([area], 1.25, { x: Math.min(200, rect().width * 0.16), top: 124, bottom: 76 })));
 
   const runGenerate = useEvent(async () => {
     const asked = genPrompt.trim();
