@@ -387,10 +387,12 @@ function Places({ artifacts, folders, folder, onFolder, onOpen, menu }: { artifa
   );
 }
 
-/** The person's artifacts: their files of this app, each asked what it holds. Read again when the page comes back in front. */
+/** The person's artifacts: their files of this app, each asked what it holds. Read again when the page comes back in front, one read at a time. */
 function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed?: string; reload: () => Promise<void> } {
   const [listed, setListed] = useState<{ artifacts?: Listed[]; failed?: string }>({});
-  const reload = useCallback(async () => {
+  /** Each file's LiveWorker, by its id, kept from read to read: a new one would have every picture ask for its HTML again (useHtml). */
+  const workers = useRef(new Map<string, LiveWorker>());
+  const read = useCallback(async () => {
     try {
       const files = await alto.files.list();
       const artifacts = await Promise.all(
@@ -398,7 +400,8 @@ function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed
           if (!file.actor) return { file };
           // One that can't be asked is still listed, by its name.
           try {
-            const worker = await alto.liveWorkers.open(file.actor);
+            const worker = workers.current.get(file.actor) ?? (await alto.liveWorkers.open(file.actor));
+            workers.current.set(file.actor, worker);
             return { file, worker, about: await worker.call<Artifact | null>("about") };
           } catch {
             return { file };
@@ -410,9 +413,28 @@ function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed
       setListed((now) => (now.artifacts ? (say(e), now) : { failed: errorText(e) }));
     }
   }, [say]);
+  /** The read on its way, and whether something asked for one since: then one more follows, as it may have missed what changed. */
+  const reading = useRef<{ done: Promise<void>; again: boolean }>(undefined);
+  const reload = useCallback((): Promise<void> => {
+    if (reading.current) {
+      reading.current.again = true;
+      return reading.current.done;
+    }
+    const now = { done: Promise.resolve(), again: true };
+    now.done = (async () => {
+      while (now.again) {
+        now.again = false;
+        await read();
+      }
+      reading.current = undefined;
+    })();
+    reading.current = now;
+    return now.done;
+  }, [read]);
   useEffect(() => {
     void reload();
-    const again = () => document.visibilityState === "visible" && void reload();
+    // Coming back tells of it twice, by both events: the read the first one started is new enough.
+    const again = () => document.visibilityState === "visible" && !reading.current && void reload();
     window.addEventListener("focus", again);
     document.addEventListener("visibilitychange", again);
     return () => (window.removeEventListener("focus", again), document.removeEventListener("visibilitychange", again));
