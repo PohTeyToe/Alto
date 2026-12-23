@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { lazy, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { canRename, changeFile } from "../lib/change-file";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { RenameDialog } from "./RenameDialog";
@@ -6,12 +6,14 @@ import { setPinned, usePinned } from "../lib/pinned";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
-import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { forkRefusal } from "../lib/fork";
+import { LazyPart } from "./ErrorBoundary";
 import { useOpenedApps } from "../lib/opened-apps";
 import { startId } from "../lib/tab-ids";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
-import { openHomeFile, type HomeFile } from "../lib/files";
+import { newOf, openHomeFile, type HomeFile } from "../lib/files";
 import { useAgentbaseBuild } from "../lib/agentbase-build";
 import { applyUpdate, SHOW_IOS_HINT, useInstall, usePwa } from "../lib/pwa";
 import { setHomeView, useHomeView } from "../lib/home-view";
@@ -366,6 +368,11 @@ function More({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
+const AppInfo = lazy(() => import("./AppInfo").then((m) => ({ default: m.AppInfo })));
+
+/** A pinned app's key among the pins (lib/pinned.ts), beside the files' own keys. */
+const appPin = (id: string) => `app:${id}`;
+
 /**
  * What an app that keeps no files runs as: this device makes a live file for it to run in, which is no file of the
  * person's. So it is the app, in Recents: not file-based (alto.extension), and not on a host (a LiveWorker, a workspace).
@@ -482,7 +489,7 @@ function Recents() {
       // where it came in: by when it was first opened here.
       ...apps.flatMap((app): Recent[] => {
         const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity);
-        return at < Infinity ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0), name: app.name, app }] : [];
+        return at < Infinity && !pins.includes(appPin(app.id)) ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0), name: app.name, app }] : [];
       }),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, used: draft.updatedAt, name: draft.name, draft }] : [])),
       ...chats.flatMap((chat): Recent[] => (chat.title ? [{ kind: "chat", at: chat.at, used: chat.at, name: chat.title, chat }] : [])),
@@ -542,9 +549,57 @@ function Recents() {
   );
   /** An app's row: a file-based app's start page, where its files are, whatever of its is open; any other app as Home opens it. */
   const openOf = (app: AppSummary) => (app.extension ? goFromHere()(startId(app.id)) : void launch(app.id));
+  // An app's menu, as Home's has it for one: Pin, App info, and Download and Fork for an app with a build to save.
+  const add = useAddMenu();
+  const [info, setInfo] = useState<AppSummary>();
+  const appRow = (app: AppSummary) => {
+    const pin = appPin(app.id);
+    return (
+      <SidebarItem
+        key={app.id}
+        media={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
+        // Its start page, or the home file it opens on.
+        selected={!!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`))}
+        onClick={() => openOf(app)}
+        end={
+          <More name={app.name}>
+            <MenuItem icon="arrow-up-right-01" onClick={() => openOf(app)}>
+              Open
+            </MenuItem>
+            <MenuItem icon="pin" onClick={() => setPinned(pin, !pins.includes(pin))}>
+              {pins.includes(pin) ? "Unpin" : "Pin"}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem icon="information-circle" onClick={() => setInfo(app)}>
+              App info
+            </MenuItem>
+            {/* An app from a website has no file to save or fork. */}
+            {!app.remote && (
+              <>
+                <MenuItem icon="download-01" onClick={() => void downloadApp(app.id).catch(failed)}>
+                  Download
+                </MenuItem>
+                {!forkRefusal(app) && (
+                  <MenuItem icon="git-fork" onClick={() => void add.fork(app).catch(failed)}>
+                    Fork…
+                  </MenuItem>
+                )}
+              </>
+            )}
+          </More>
+        }
+      >
+        {app.name}
+      </SidebarItem>
+    );
+  };
   /** The tabs that are an app itself, by the app's id: its home file's, and what it runs as when it keeps no files. */
   const appTabs = new Set((tree && !(tree instanceof Error) ? tree.files : []).flatMap((f) => ((f.home || f.liveFile?.home || isApp(f)) && f.liveFile ? [`${f.app.id} ${f.liveFile.id}`] : [])));
-  const pinned = tree && !(tree instanceof Error) ? [...pins].reverse().flatMap((key) => tree.files.find((f) => f.key === key) ?? []) : [];
+  const pinned = [...pins].reverse().flatMap((key): ({ app: AppSummary } | { file: HomeFile })[] => {
+    const app = apps.find((a) => appPin(a.id) === key);
+    const file = tree && !(tree instanceof Error) ? tree.files.find((f) => f.key === key) : undefined;
+    return app ? [{ app }] : file ? [{ file }] : [];
+  });
   const row = (r: Recent) =>
     r.kind === "file" ? (
       <SidebarItem
@@ -570,22 +625,7 @@ function Recents() {
         {r.name}
       </SidebarItem>
     ) : r.kind === "app" ? (
-      <SidebarItem
-        key={r.app.id}
-        media={<AppIcon name={r.app.name} icon={r.app.icon} appKey={r.app.key} />}
-        // Its start page, or the home file it opens on.
-        selected={!!tab && (tab === startId(r.app.id) || appTabs.has(`${r.app.id} ${tab}`))}
-        onClick={() => openOf(r.app)}
-        end={
-          <More name={r.name}>
-            <MenuItem icon="arrow-up-right-01" onClick={() => openOf(r.app)}>
-              Open
-            </MenuItem>
-          </More>
-        }
-      >
-        {r.name}
-      </SidebarItem>
+      appRow(r.app)
     ) : r.kind === "draft" ? (
       <SidebarItem
         key={r.draft.id}
@@ -658,9 +698,31 @@ function Recents() {
           }
         />
       )}
+      {info && (
+        <LazyPart>
+          <AppInfo
+            app={info}
+            onClose={() => setInfo(undefined)}
+            onOpen={() => (setInfo(undefined), openOf(info))}
+            onFork={forkRefusal(info) ? undefined : () => (setInfo(undefined), void add.fork(info).catch(failed))}
+            files={{
+              tree,
+              onOpen: (f) => (setInfo(undefined), openFile(f)),
+              onNew: () => {
+                setInfo(undefined);
+                const open = goFromHere();
+                void getApp(info.id).then((app) => app && newOf(app)).then((id) => open(id ?? undefined), failed);
+              },
+            }}
+          />
+        </LazyPart>
+      )}
       {pinned.length > 0 && (
         <SidebarSection label="Pinned">
-          {pinned.map((file) => (
+          {pinned.map((p) => {
+            if ("app" in p) return appRow(p.app);
+            const { file } = p;
+            return (
             <SidebarItem
               key={file.key}
               media={<FileGlyph app={file.app} size={16} />}
@@ -680,7 +742,8 @@ function Recents() {
             >
               {file.title}
             </SidebarItem>
-          ))}
+            );
+          })}
         </SidebarSection>
       )}
       <SidebarSection label="Recents" end={<IconButton size="sm" icon="filter-horizontal" label={filtered ? "Filter and sort: a filter is set" : "Filter and sort"} tip="Filter and sort" data-badge={filtered ? "on" : "off"} aria-haspopup="menu" aria-expanded={!!filter} onClick={(e) => setFilter(filter ? null : e.currentTarget)} />}>
