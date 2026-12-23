@@ -11,7 +11,8 @@ import { watchInputMode } from "./lib/input-mode";
 import { startHosts } from "./lib/live-workers/saved-hosts";
 import { warmSandbox } from "./lib/sandbox";
 import { resumeRemovals } from "./lib/remove-app";
-import { db } from "./lib/db";
+import { db, storageBlocked } from "./lib/db";
+import { notice } from "./lib/stale-chunks";
 import { listApps } from "./lib/apps";
 import { keepDecisions } from "./lib/decisions";
 import { tellUnsaved } from "./lib/unsaved";
@@ -77,6 +78,11 @@ function start() {
   void keepDecisions();
   tellUnsaved();
   void db().catch(() => {});
+  // The browser keeps nothing for Alto: it opens all the same (startup.ts has the stand-in for localStorage), and says so.
+  void Promise.race([storageBlocked, ...(window.altoNoStorage ? ["SecurityError"] : [])]).then((name) => {
+    notice("This browser's storage is blocked or failing, so nothing you do in Alto is kept.");
+    fileShellError("storage-blocked", name);
+  });
   if (location.pathname === "/") {
     void listApps().catch(() => {});
     void listLiveFiles().catch(() => {});

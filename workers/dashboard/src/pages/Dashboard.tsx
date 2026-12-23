@@ -22,6 +22,7 @@ import { choosesAll, useMarquee } from "alto-ui/marquee";
 import { IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
+import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
@@ -283,7 +284,12 @@ export function Dashboard() {
           setLiveFiles(all);
           setHidden(hide);
         },
-        (e: Error) => setError({ title: e.message }),
+        (e: Error) => {
+          if (stale) return;
+          if (!(e instanceof StorageBlocked)) return setError({ title: e.message });
+          // Nothing is kept here (main.tsx says so): Home as it is with nothing on it yet.
+          setApps((had) => had ?? new Map());
+        },
       );
     readHome.current = refresh;
     void refresh();
