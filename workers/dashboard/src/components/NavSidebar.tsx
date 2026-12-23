@@ -369,6 +369,13 @@ function More({ name, children }: { name: string; children: ReactNode }) {
  */
 const isApp = (f: HomeFile) => !f.app.extension && !f.liveWorker && !f.workspace;
 
+/**
+ * When a file last changed, which is its place in Recents: opening one doesn't move it. As its host says (a file on a
+ * host), and no earlier than when it first came to this device, so a file opened here for the first time starts at
+ * the top. A file on this device alone has no time of its last change: it stays where it came in.
+ */
+const changed = (f: HomeFile) => Math.max(f.updated ?? 0, f.liveFile?.createdAt ?? f.at ?? 0);
+
 /** One of Recents: a file opened here, an app opened here, a draft, or a conversation with the assistant that has a name. */
 type Recent = { at: number; name: string } & ({ kind: "file"; file: HomeFile } | { kind: "app"; app: AppSummary } | { kind: "draft"; draft: DevAppSummary } | { kind: "chat"; chat: Chat });
 
@@ -406,8 +413,8 @@ const dayOf = (at: number, now: number) => {
 };
 
 /**
- * Recents: what the person had open or worked on last, whatever it is: files, the apps being made (drafts) and the
- * conversations with the assistant, the newest first. Each by its picture, as Browse draws them (Glyph.tsx): a file is a
+ * Recents: what the person had open or worked on last, whatever it is: files, apps, the apps being made (drafts) and
+ * the conversations with the assistant, the last changed first. Opening one doesn't move it: only a change to it does. Each by its picture, as Browse draws them (Glyph.tsx): a file is a
  * page with its app's icon on the corner, a draft its app's icon; a chat has none. Under the pointer the section has Filter
  * and sort, and each row More.
  */
@@ -451,17 +458,18 @@ function Recents() {
   const shown = useMemo(() => {
     const now = Date.now();
     const files = tree && !(tree instanceof Error) ? tree.files : [];
-    // When each app that keeps no files was last open, by what this device has of it (`isApp`).
+    // When each app that keeps no files first ran here, by what this device has of it (`isApp`).
     const ran = new Map<string, number>();
-    for (const f of files) if (f.at && isApp(f)) ran.set(f.app.id, Math.max(ran.get(f.app.id) ?? 0, f.at));
+    for (const f of files) if (f.at && isApp(f)) ran.set(f.app.id, Math.min(ran.get(f.app.id) ?? Infinity, f.liveFile?.createdAt ?? f.at));
     const all: Recent[] = [
       // Not an app's home file, as its host says or this device knew before it did.
-      ...files.flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home && !isApp(file) && !pins.includes(file.key) ? [{ kind: "file", at: file.at, name: file.title, file }] : [])),
+      ...files.flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home && !isApp(file) && !pins.includes(file.key) ? [{ kind: "file", at: changed(file), name: file.title, file }] : [])),
       // An app opened as one (from Home, the dock, Search): its start page, or its home file, which isn't a row above.
-      // And an app that keeps no files, whenever it was last open: it is the app, not a file of it.
+      // And an app that keeps no files: it is the app, not a file of it. An app has nothing to change, so it stays
+      // where it came in: by when it was first opened here.
       ...apps.flatMap((app): Recent[] => {
-        const at = Math.max(opened[app.id] ?? 0, ran.get(app.id) ?? 0);
-        return at ? [{ kind: "app", at, name: app.name, app }] : [];
+        const at = Math.min(opened[app.id] ?? Infinity, ran.get(app.id) ?? Infinity);
+        return at < Infinity ? [{ kind: "app", at, name: app.name, app }] : [];
       }),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, name: draft.name, draft }] : [])),
       ...chats.flatMap((chat): Recent[] => (chat.title ? [{ kind: "chat", at: chat.at, name: chat.title, chat }] : [])),
