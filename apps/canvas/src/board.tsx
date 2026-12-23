@@ -6,7 +6,7 @@ import { Add01Icon, AiSparklesIcon, CanvasIcon, MinusSignIcon, Redo02Icon, Setti
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
-import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type Peer, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
+import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";
@@ -14,6 +14,7 @@ import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, tur
 import { sendEvery } from "./glide";
 import type { Pictures } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
+import type { Other } from "./overlay";
 import { held, Stage } from "./stage";
 import { paint } from "./pickers";
 import { pictureOf } from "./pictures";
@@ -80,7 +81,7 @@ const DEMO_PROMPTS = [
   { label: "Launch roadmap", prompt: "A 3-phase product launch roadmap with milestones, owners, and key risks on sticky notes" },
 ] as const;
 
-const NOBODY: readonly Peer[] = [];
+const NOBODY: readonly Other[] = [];
 
 export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, peers = NOBODY, onPresence, onShare }: {
   state: State;
@@ -94,8 +95,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   pictureMax?: number;
   /** How many have the board open by its link, this page among them: said in the bar once there are others. */
   here?: number;
-  /** The others on the board now. */
-  peers?: readonly Peer[];
+  /** The others on the board now, the agents at work on it among them. */
+  peers?: readonly Other[];
   /** Tells them where this page's cursor is, what is picked and what is in hand, whole each time. */
   onPresence?: (now: Omit<Presence, "tab">) => void;
   /** Opens Alto's Share sheet for the board. */
@@ -103,6 +104,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
 }) {
   const { items, settings } = state;
   const narrow = useNarrow();
+  const people = peers.filter((p) => !p.agent);
   const root = useRef<HTMLDivElement>(null);
   const [view, setViewNow] = useState<View>({ x: 0, y: 0, k: 1 });
   /** How many times the person moved the view: one that moves by itself (glide) stops for them. */
@@ -1084,16 +1086,16 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
               <span>View only</span>
             </p>
           )}
-          {/* Others on the board right now: a dot each, or a count on an anonymous link board. */}
-          {peers.length > 0 ? (
-            <p className="pill is-words" role="status" aria-label={`${peers.length + 1} here`}>
+          {/* The other people on the board right now: a dot each, or a count on an anonymous link board. */}
+          {people.length > 0 ? (
+            <p className="pill is-words" role="status" aria-label={`${people.length + 1} here`}>
               <span className="cv-peers-dots" aria-hidden>
-                {peers.slice(0, 4).map((p) => (
+                {people.slice(0, 4).map((p) => (
                   <span key={p.id} className="cv-peer-dot" style={{ background: paint(p.color) }} />
                 ))}
               </span>
               <span>
-                <NumberPop value={peers.length + 1} /> here
+                <NumberPop value={people.length + 1} /> here
               </span>
             </p>
           ) : (

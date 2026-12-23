@@ -17,7 +17,7 @@ import { instanceName, type InstanceTarget } from "./routing";
 import { declares, notDeclared } from "../dashboard/src/lib/swbn/manifest";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
-import { capRole, type ClientKind, type Via as OAuthVia } from "./oauth";
+import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
@@ -768,6 +768,10 @@ export class AppRunner extends DurableObject<Env> {
     // The agent session that relayed this call to the file's MCP server (Call.session): env.alto.caller().session.
     if (call.session) headers.set("x-alto-session", call.session.id);
     else headers.delete("x-alto-session");
+    // The program behind an agent's call, by the name its client gave (oauth.ts clientHeader): env.alto.caller().client.
+    const program = agent ? clientHeader(agent.client, agent.name) : clientHeader(call.session?.client, call.session?.name);
+    if (program) headers.set("x-alto-client", program);
+    else headers.delete("x-alto-client");
     // env.alto's ticket for this request (#callerTicket), for a build that declares alto.connections or "file-fetch".
     const ticket = this.#callerTicket(user, roles[0]!, call);
     if (ticket) headers.set("x-alto-ticket", ticket);
