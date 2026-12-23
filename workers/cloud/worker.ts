@@ -239,6 +239,16 @@ export const jsonBody = (request: Request): Promise<unknown> => readJson(request
 /** A public file over the cap it was read with. */
 export class TooBig extends Error {}
 
+/** A host's answer that isn't the file. */
+class Refused extends Error {
+  constructor(
+    host: string,
+    readonly status: number,
+  ) {
+    super(`${host} answered ${status}`);
+  }
+}
+
 /** GETs a public https URL: no redirects, capped, timed out (TooBig past `max`). */
 export async function getPublic(env: Env, raw: string, max: number, timeoutMs: number): Promise<Uint8Array> {
   return (await getPublicWith(env, raw, max, timeoutMs)).bytes;
@@ -266,7 +276,7 @@ export async function getPublicWith(env: Env, raw: string, max: number, timeoutM
     if (to) return readKept(env, to, url, max);
     throw new Error(`${url.href} redirects; redirects are not followed`);
   }
-  if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
+  if (!res.ok) throw new Refused(url.host, res.status);
   const bytes = await readCapped(res, max);
   if (!bytes) throw new TooBig(`${url.href} is too big`);
   return { bytes, cacheControl: res.headers.get("cache-control") };
@@ -301,8 +311,21 @@ async function readKept(env: Env, key: string, url: URL, max: number): Promise<{
 
 // --- Following the feeds
 
-export async function readFeed(env: Env, feed: string): Promise<UpdateEntry[]> {
+async function readFeed(env: Env, feed: string): Promise<UpdateEntry[]> {
   return parseUpdateManifest(JSON.parse(new TextDecoder().decode(await getPublic(env, feed, MANIFEST_MAX_BYTES, 10_000))), feed);
+}
+
+/**
+ * What each of an app's `feeds` lists, read on its own: one that can't be read stops none of the others. One that isn't
+ * there (404, 410) lists nothing while another answers. `failed`: the first that couldn't be read otherwise, or why none
+ * could; the caller uses what is listed, then asks again later.
+ */
+export async function readFeeds(env: Env, feeds: string[]): Promise<{ read: { feed: string; entries: UpdateEntry[] }[]; failed?: unknown }> {
+  const results = await Promise.allSettled(feeds.map((feed) => readFeed(env, feed)));
+  const read = results.flatMap((r, i) => (r.status === "fulfilled" ? [{ feed: feeds[i]!, entries: r.value }] : []));
+  const gone = (e: unknown) => read.length > 0 && e instanceof Refused && (e.status === 404 || e.status === 410);
+  const failed = results.flatMap((r) => (r.status === "rejected" && !gone(r.reason) ? [r.reason as unknown] : []));
+  return { read, ...(failed.length ? { failed: failed[0] } : {}) };
 }
 
 /** One feed entry: its build, version and bundle. */

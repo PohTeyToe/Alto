@@ -37,7 +37,7 @@ import { fail, json } from "./answers";
 import { mintBundlesInUse } from "./mint";
 import { SecretsError, verifySecrets } from "./secrets";
 import { STORE_CATALOG } from "./names";
-import { BUNDLE_HTTP, type Env, LIMITS, bundleKey, didFetcher, jsonBody, listedKey, log, readFeed } from "./worker";
+import { BUNDLE_HTTP, type Env, LIMITS, bundleKey, didFetcher, jsonBody, listedKey, log, readFeeds } from "./worker";
 
 /** How long an upload in parts stays open with no part coming (AppStore.beginParts), and at most, from its start. */
 const UPLOAD_IDLE_MS = 30 * 60_000;
@@ -262,8 +262,8 @@ export class AppStore extends DurableObject<Env> {
    * (watchFeeds). When their newest build is one it hasn't seen, it asks each
    * LiveWorker to check (platformFeedCheck): the LiveWorker reads its own running
    * build's feeds and upgrades by the same rules as a page's newer build, so
-   * nothing here decides what runs. A feed that can't be read changes
-   * nothing and is read again at the next poll; a LiveWorker whose check failed
+   * nothing here decides what runs. A feed that can't be read stops none of
+   * the others and is read again at the next poll; a LiveWorker whose check failed
    * is asked again at the next polls. Never throws.
    */
   async #pollFeeds(now: number) {
@@ -281,14 +281,9 @@ export class AppStore extends DurableObject<Env> {
     }
     kv.put("feed-next", now + FEED_POLL_MS);
     let newest: UpdateEntry | undefined;
-    try {
-      for (const feed of feeds) {
-        for (const e of await readFeed(this.env, feed)) if (!newest || releaseLess(newest, e)) newest = e;
-      }
-    } catch (e) {
-      log("feed-error", { app: did, message: e instanceof Error ? e.message : String(e) });
-      return;
-    }
+    const { read, failed } = await readFeeds(this.env, feeds);
+    for (const e of read.flatMap((r) => r.entries)) if (!newest || releaseLess(newest, e)) newest = e;
+    if (failed) log("feed-error", { app: did, message: failed instanceof Error ? failed.message : String(failed) });
     if (!newest) return;
     type Ask = { className: string; name: string; tries: number };
     const seen = listedKey(newest);
