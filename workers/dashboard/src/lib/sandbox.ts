@@ -22,11 +22,11 @@ import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
-import { DEVICE, hostLabel, keepsFilesOnHosts, moveToHost, newOf, openHomeFile } from "./files";
+import { DEVICE, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { addLocation, allFiles, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
+import { addLocation, allFiles, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { say } from "./say";
 import { askOwner } from "./owner-prompts";
@@ -35,7 +35,7 @@ import { requestOpenWeb } from "./open-web";
 import { requestInstall } from "./app-install";
 import { openApp } from "./files";
 import { requestStorage } from "./storage";
-import { agentsCall, appDids, watchAgents, type AgentsWatch } from "./agent-start";
+import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "./agent-start";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
@@ -461,6 +461,12 @@ async function cloudRequest(
       }
       if (typeof msg.key === "string" && msg.key.startsWith(FORK)) {
         await forkListed(msg.key.slice(FORK.length), (forked) => new Promise((answer) => window.dispatchEvent(new CustomEvent<ForkAsk>(OPEN_FORK, { detail: { app: forked, answer } }))));
+        return {};
+      }
+      if (typeof msg.key === "string" && msg.key.startsWith(IN_TRASH)) {
+        const id = msg.key.slice(IN_TRASH.length);
+        if (!(await loadTrash()).some((t) => t.session && t.key === id)) throw new CloudError("no-file", "That isn't in Trash any more.");
+        window.dispatchEvent(new CustomEvent(OPEN_AGENT_SESSION, { detail: id }));
         return {};
       }
       if (typeof msg.key === "string" && msg.key.startsWith(TOOLS)) return { ...(await toolsOf(msg.key.slice(TOOLS.length))) };

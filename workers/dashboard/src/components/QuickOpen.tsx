@@ -108,7 +108,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "Drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
     PLACES.filter((p) => typed || !p.within).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     // Trash is the Alto cloud's: its page (pages/Trash.tsx).
-    signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "Files you deleted, kept 30 days.", does: "Open", icon: "delete-02", open: async () => ({ path: "/trash" }) }] : [],
+    signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", open: async () => ({ path: "/trash" }) }] : [],
     files,
   ];
   // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match

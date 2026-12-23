@@ -279,6 +279,14 @@ export async function closeOpenWebOf(key: string): Promise<boolean> {
 }
 
 
+/** What Browse opens a thing in Trash by, before its key: one `opens` in alto.files.trash() says can be. */
+export const IN_TRASH = "trashed:";
+/** An agent session's icon, as the icons apps get are: with the image in the address, since an app can't read Alto's own files. */
+const sessionIcon = async () => {
+  const svg = await fetch("/icons/agents.svg").then((r) => (r.ok ? r.text() : undefined)).catch(() => undefined);
+  return svg && `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+
 const DOES = { trash: "moves it to Trash", delete: "deletes it for good", remove: "removes it from Files on this device" };
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const gone = () => new CloudError("no-file", "That file is gone.");
@@ -322,12 +330,15 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     if (now?.states.has(CLOUD)) throw filesUnread();
     const trash = now ? now.trash : await loadTrash();
     if (op === "trash") {
-      const list: TrashedFile[] = trash
+      const agents = trash.some((t) => t.session) ? await sessionIcon() : undefined;
+      // `opens`: an agent session is read in Trash too, on its page in Agents. Read by Browse alone, in no SDK type yet.
+      const list: (TrashedFile & { opens?: true })[] = trash
         .filter((t) => t.app.bundleId !== self)
         .map((t) => ({
           key: t.key,
           title: t.title,
-          app: { did: t.app.bundleId, name: t.app.name, ...(t.app.icon ? { icon: t.app.icon } : {}) },
+          app: { did: t.app.bundleId, name: t.app.name, ...((t.session ? agents : t.app.icon) ? { icon: t.session ? agents : t.app.icon } : {}) },
+          ...(t.session ? { opens: true as const } : {}),
           host: CLOUD,
           deleted: t.deleted,
           purgeAt: purgeAt(t.deleted),

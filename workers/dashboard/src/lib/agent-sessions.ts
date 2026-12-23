@@ -46,6 +46,10 @@ export interface AgentSessionView {
   at: number;
   url: string;
   ended?: number;
+  /** Since when it is in Trash; one that ended before Trash took sessions goes there as its person's sessions are next read. */
+  trashed?: number;
+  /** Its agent's log is kept (readTrace): it ran on a host, whether it does now or not. getSession alone says so. */
+  trace?: true;
   /** "Agents can open files": files.open, and files.list's available files. */
   agentsOpen: boolean;
   /** How many calls the session's log keeps. */
@@ -120,6 +124,10 @@ export const listSessions = async (where: Where): Promise<PlacedSession[]> => (a
 export const getSession = async (where: Where, id: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`)).session;
 export const startSession = async (where: Where, name: string) => (await call<{ session: AgentSessionView }>(where, "", { method: "POST", body: name.trim() ? { name: name.trim() } : {} })).session;
 export const endSession = async (where: Where, id: string) => void (await call(where, `/${id}/end`, { method: "POST", body: {} }));
+/** An ended session out of Trash: it goes on, with what was open in it. Its agents connect again. */
+export const restoreSession = async (id: string) => (await call<{ session: AgentSessionView }>(undefined, `/${id}/restore`, { method: "POST", body: {} })).session;
+/** Deletes a session in Trash for good. `trashed`: since when it was there as the person was asked; refused if it was put back since. */
+export const purgeSession = async (id: string, trashed?: number) => void (await call(undefined, `/${id}${trashed === undefined ? "" : `?deleted=${trashed}`}`, { method: "DELETE" }));
 /** Opens a file in the session: under `alias` when the person gave one, else the session picks one free from its name. */
 export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias?: string; role?: string }) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/files`, { method: "POST", body: file })).session;

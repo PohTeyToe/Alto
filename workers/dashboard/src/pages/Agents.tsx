@@ -13,8 +13,9 @@ import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
 import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
-import { ownCloudTree, useAccount, WHOLE } from "../lib/cloud";
+import { dropCloudTreeCache, ownCloudTree, useAccount, WHOLE } from "../lib/cloud";
 import { AGENTBASE_ZIP, useAgentbaseBuild } from "../lib/agentbase-build";
+import { purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
 import type { HostFile } from "../lib/live-workers/hosts";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
@@ -42,6 +43,8 @@ import {
   type SessionFile,
   disconnectAgent,
   endSession,
+  purgeSession,
+  restoreSession,
   getSession,
   listSessions,
   openInSession,
@@ -249,7 +252,7 @@ function HostList() {
 }
 
 /**
- * One host: a new agent session on it, then its sessions that run. An ended session is deleted, so none is listed; a
+ * One host: a new agent session on it, then its sessions that run. An ended session is in Trash, so none is listed; a
  * session of the older kind (an MCP URL an agent connects to) runs on no host and isn't listed here.
  */
 function HostPage({ id }: { id: string }) {
@@ -314,6 +317,9 @@ function HostPage({ id }: { id: string }) {
           ))}
         </ul>
       )}
+      <p className={agentsHint}>
+        A session that ended is in <Link to="/trash">Trash</Link> for 30 days.
+      </p>
     </>
   );
 }
@@ -353,6 +359,8 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
 
 function SessionPage({ id, where }: { id: string; where: Where }) {
   const [s, setS] = useState<AgentSessionView>();
+  /** The session as a change answered it, which doesn't say whether it has its agent's log (`trace`): that stays so. */
+  const show = (v: AgentSessionView) => setS((was) => ({ ...(was?.trace ? { trace: true as const } : {}), ...v }));
   const [error, setError] = useState<string>();
   const [opening, setOpening] = useState<"file" | "connection" | false>(false);
   /** The log's rows shown, newest first: the first page, the calls since (each refresh) and older pages (Show older). */
@@ -371,7 +379,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const openWith = (f: () => Promise<AgentSessionView>) => {
     setOpening(false);
     setFileError(undefined);
-    void f().then(setS, (e: Error) => setFileError(e.message));
+    void f().then(show, (e: Error) => setFileError(e.message));
   };
   const navigate = useNavigate();
   const [agentbase] = useAgentbaseHosts();
@@ -402,7 +410,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     setError(undefined);
     try {
       const v = await f();
-      if (v) setS(v);
+      if (v) show(v);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -415,11 +423,23 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   if (!s) return <AgentsHead>{error ? <p className={agentsError} role="alert">{error}</p> : null}</AgentsHead>;
   const ended = s.ended !== undefined;
   const connected = s.agents.filter((a) => a.connected).length;
-  const status = ended
-    ? `Ended ${when(s.ended!)}. Start a new session to connect again.`
-    : `${connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started ${when(s.at)}${where ? ` · on ${where}` : ""}`;
+  /** An ended session of Alto's cloud is in Trash. A personal host keeps its own, which don't come back. */
+  const inTrash = ended && !where;
+  /** Its agent ran on a host, or does: its transcript is here. */
+  const traced = !!onHost || (!where && s.trace === true);
+  const status = inTrash
+    ? `Ended ${when(s.ended!)}. In Trash until ${when(purgeAt(s.trashed ?? Date.now()))}, then deleted for good.`
+    : ended
+      ? `Ended ${when(s.ended!)}. Start a new session to connect again.`
+      : `${connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started ${when(s.at)}${where ? ` · on ${where}` : ""}`;
   const end = () => {
-    if (confirm(`End "${s.name}"? ${onHost ? `Its agent on ${onHost.host.name} stops, and` : "Every agent is disconnected, and"} the session is deleted with its files' list, its log and its transcript. This can't be undone.`)) void act(async () => (await endSession(where, id), navigate("/agents")));
+    const stops = onHost ? `Its agent on ${onHost.host.name} stops.` : "Every agent is disconnected.";
+    const then = where ? "This can't be undone." : "The session is in Trash for 30 days, then deleted for good.";
+    if (confirm(`End "${s.name}"? ${stops} ${then}`)) void act(async () => (await endSession(where, id), dropCloudTreeCache(), navigate("/agents")));
+  };
+  const putBack = () => void act(async () => (await restoreSession(id), dropCloudTreeCache(), getSession(where, id)));
+  const purge = () => {
+    if (confirm(`Delete "${s.name}" forever? Its transcript and its log are deleted for good. This can't be undone.`)) void act(async () => (await purgeSession(id, s.trashed), dropCloudTreeCache(), navigate("/agents")));
   };
   const filesBlock = (
       <section className={agentsBlock} aria-labelledby="files">
@@ -563,7 +583,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             </>
           )}
         </div>
-        {onHost ? (
+        {onHost && !ended ? (
           <p className={agentsStatus}>
             <span className={onHost.session.state === "working" || onHost.session.state === "idle" ? `${agentsDot} on [&.agents-dot]:bg-[#22a06b]` : onHost.session.state === "error" ? `${agentsDotLook2} agents-dot-bad bg-destructive` : agentsDot} aria-hidden />
             <span>
@@ -580,18 +600,24 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             {status}
           </p>
         )}
+        {inTrash && (
+          <div className="agents-trashed flex flex-wrap gap-2 mt-3">
+            <Button onClick={putBack}>Put back</Button>
+            <Button className="secondary" onClick={purge}>Delete forever…</Button>
+          </div>
+        )}
       </AgentsHead>
       {error && <p className={agentsError} role="alert">{error}</p>}
-      {onHost && (
+      {traced && (
         <Tabs label="Session" items={SESSION_TABS} value={tab} onChange={setTab}>
           {tab === "transcript" ? (
         <section className={agentsBlock} aria-label="Transcript">
-          {onHost.session.error && <p className={agentsError}>{onHost.session.error}</p>}
+          {onHost?.session.error && <p className={agentsError}>{onHost.session.error}</p>}
           <Suspense fallback={<p className={agentsEmpty}>Loading…</p>}>
             <AgentTranscript id={id} />
           </Suspense>
-          {!ended && <AgentChannel s={s} onChange={(aliases) => act(() => setChannel(id, aliases))} />}
-          {!ended && <Composer id={id} />}
+          {onHost && !ended && <AgentChannel s={s} onChange={(aliases) => act(() => setChannel(id, aliases))} />}
+          {onHost && !ended && <Composer id={id} />}
         </section>
           ) : (
             <>
@@ -616,7 +642,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           )}
         </section>
       )}
-      {!onHost && filesBlock}
+      {!traced && filesBlock}
       {!ended && !onHost && (
         <section className={agentsBlock} aria-labelledby="agents">
           <h2 id="agents">Agents</h2>
@@ -643,7 +669,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           )}
         </section>
       )}
-      {!onHost && logBlock}
+      {!traced && logBlock}
     </>
   );
 }

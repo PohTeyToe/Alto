@@ -14,7 +14,8 @@ import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerE
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { pressedInAlto } from "./first-open";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
-import { appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, loadAccount, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople } from "./cloud";
+import { purgeSession, restoreSession, SESSION_APP, SessionError } from "./agent-sessions";
+import { appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, loadAccount, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
@@ -200,6 +201,7 @@ interface Listed {
 interface CloudListed extends Listed {
   trash: (readonly [string, TrashEntry[]])[];
   trashElsewhere: CloudTrashed[];
+  sessions: TrashedSession[];
   folders: HostFolder[];
   /** The apps, by DID, whose files and Trash aren't in it: their store is still being asked, or (`silent`) it didn't answer. */
   late: ReadonlySet<string>;
@@ -217,7 +219,7 @@ const eachApp = (apps: AppSummary[], list: (app: AppSummary, full: ReturnType<ty
       }),
   );
 
-const NO_TREE: CloudTreeSoFar = { files: [], folders: [], trash: [], apps: new Set(), waiting: new Set(), silent: new Set() };
+const NO_TREE: CloudTreeSoFar = { files: [], folders: [], trash: [], sessions: [], apps: new Set(), waiting: new Set(), silent: new Set() };
 
 /**
  * Asks the cloud for every app's files. `now()`: what it has said so far, undefined until the person's folders are in;
@@ -266,6 +268,7 @@ function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | 
       actors,
       trash,
       trashElsewhere: said.trash.filter((t) => !installed.has(t.app.did)),
+      sessions: said.sessions,
       folders: said.folders.map((f) => ({ ...f, host: CLOUD })),
       late,
       // None of it is known then, whatever the apps' stores said.
@@ -352,6 +355,7 @@ function together(apps: AppSummary[], cloud: CloudListed | undefined, hosts: Lis
     actors,
     trash: new Map(cloud?.trash),
     trashElsewhere: cloud?.trashElsewhere ?? [],
+    sessions: cloud?.sessions ?? [],
     others: files.filter((f) => !installed.has(f.app.did)),
     named: new Map<string, HostName>(files.filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, draft: f.draft, link: f.link }])),
     // Other hosts keep no folders yet.
@@ -500,7 +504,7 @@ export function onTrashChanged(changed: () => void): () => void {
   return () => trashWords?.removeEventListener("message", changed);
 }
 
-/** A file in the cloud's Trash. */
+/** A file in the cloud's Trash, or an agent session (`session`). */
 export interface TrashFile {
   key: string;
   app: AppSummary;
@@ -508,12 +512,14 @@ export interface TrashFile {
   deleted: number;
   /** Its app isn't on this device: `app` is a stand-in, and Restore installs it from here first (Delete now needs no app). */
   install?: AppRef;
+  /** An agent session, by its id: `app` is a stand-in, and its page in Agents shows it. */
+  session?: true;
 }
 
 /** What an app not on this device is called in Trash: the cloud keeps no app names. */
 const NOT_HERE = "App not on this device";
 
-export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>, elsewhere: CloudTrashed[] = []): TrashFile[] {
+export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>, elsewhere: CloudTrashed[] = [], sessions: TrashedSession[] = []): TrashFile[] {
   const byId = new Map(apps.map((a) => [a.id, a]));
   const out: TrashFile[] = [];
   for (const [appId, entries] of trash) {
@@ -523,6 +529,10 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
   for (const e of elsewhere) {
     const app = { id: "", key: e.app.did, bundleId: e.app.did, name: NOT_HERE, size: 0, addedAt: 0 } as AppSummary;
     out.push({ key: e.id, app, title: e.title || "Untitled", deleted: e.deleted, install: e.app });
+  }
+  for (const s of sessions) {
+    const app = { id: "", key: SESSION_APP, bundleId: SESSION_APP, name: "Agent session", icon: "/icons/agents.svg", size: 0, addedAt: 0 } as AppSummary;
+    out.push({ key: s.id, app, title: s.name, deleted: s.deleted, session: true });
   }
   return out.sort((a, b) => b.deleted - a.deleted);
 }
@@ -538,6 +548,12 @@ async function trashApp(t: TrashFile): Promise<InstalledApp> {
 
 /** Restore: back in Files, with its title. */
 export async function restoreFile(t: TrashFile): Promise<void> {
+  if (t.session) {
+    await restoreSession(t.key);
+    dropCloudTreeCache();
+    trashWords?.postMessage(null);
+    return;
+  }
   const app = await trashApp(t);
   await liveWorkerCall(backendApp(app), t.key, "_restore");
   inTrash.delete(t.key);
@@ -546,13 +562,16 @@ export async function restoreFile(t: TrashFile): Promise<void> {
 }
 
 /**
- * Deletes a file in Trash for good, before its 30 days. By its app's DID: no app code runs, so its app needn't be here.
+ * Deletes a file or session in Trash for good, before its 30 days. By its app's DID: no app code runs, so its app needn't be here.
  * The cloud refuses one that isn't in Trash any more ("not-in-trash"), or was put back and deleted again since `t` was
  * read ("trashed-again").
  */
 async function purge(t: TrashFile): Promise<void> {
   try {
-    await callByDid(t.app.bundleId, t.key, "_purge", { deleted: t.deleted });
+    if (t.session) {
+      await purgeSession(t.key, t.deleted);
+      dropCloudTreeCache();
+    } else await callByDid(t.app.bundleId, t.key, "_purge", { deleted: t.deleted });
   } catch (e) {
     // Refused: Trash isn't as it was read.
     dropCloudTreeCache();
@@ -577,16 +596,16 @@ export async function purgeFiles(list: TrashFile[]): Promise<void> {
       try {
         await purge(t);
       } catch (e) {
-        const code = e instanceof CloudError ? e.code : undefined;
+        const code = e instanceof CloudError || e instanceof SessionError ? e.code : undefined;
         if (code === "not-in-trash" || code === "trashed-again") kept.push(t);
-        else if (code !== "no-actor") throw e;
+        else if (code !== "no-actor" && code !== "no-session") throw e;
       }
     }
   } finally {
     trashWords?.postMessage(null);
   }
   // A problem when nothing of what was asked happened.
-  if (kept.length) say(kept.length === 1 ? `${kept[0]!.title} was put back elsewhere, so it wasn't deleted.` : `${kept.length} files were put back elsewhere, so they weren't deleted.`, kept.length === list.length);
+  if (kept.length) say(kept.length === 1 ? `${kept[0]!.title} was put back elsewhere, so it wasn't deleted.` : `${kept.length} items were put back elsewhere, so they weren't deleted.`, kept.length === list.length);
 }
 
 /** This device's live file for a LiveWorker file: the one it has, or a new one. Returns the live file's id to open. */
@@ -1107,7 +1126,7 @@ function missingOf(apps: AppSummary[], parts: { host: FileHost; value?: Listed; 
 
 async function treeOf(all: ReturnType<typeof together>, missing: Missing): Promise<FileTree> {
   const [apps, liveFiles, hidden] = await Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers()]);
-  const trash = trashFiles(apps, all.trash, all.trashElsewhere);
+  const trash = trashFiles(apps, all.trash, all.trashElsewhere, all.sessions);
   return { ...missing, files: homeFiles(apps, liveFiles, all.actors, new Set([...hidden, ...trash.map((t) => t.key)]), all.others, all.named), folders: all.folders, trash };
 }
 
@@ -1182,9 +1201,9 @@ export function unlisted(tree: Missing | undefined, did?: string): string | unde
 /** The cloud's Trash, from the round filesSoFar has going, else from the cloud alone: no other host keeps one. */
 export async function loadTrash(): Promise<TrashFile[]> {
   const apps = await listApps();
-  const { trash, trashElsewhere, unread } = await (goingRound(roundOf(apps))?.cloud ?? askCloud(apps)).answer;
+  const { trash, trashElsewhere, sessions, unread } = await (goingRound(roundOf(apps))?.cloud ?? askCloud(apps)).answer;
   if (unread) throw filesUnread();
-  return trashFiles(apps, new Map(trash), trashElsewhere);
+  return trashFiles(apps, new Map(trash), trashElsewhere, sessions);
 }
 
 /**

@@ -1,7 +1,8 @@
-// Trash (/trash): the files the person deleted, each with its app and its days left, a page of the shell's own as well
+// Trash (/trash): the files the person deleted, and their agent sessions that ended, each with its days left, a page of the shell's own as well
 // as a place in Browse. A row has Put back and Delete now; Empty Trash deletes them all. Only the Alto cloud keeps a
 // Trash, for 30 days (lib/live-workers/model.ts). "trash" is a reserved handle.
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { FileGlyph } from "../components/Glyph";
 import { ConfirmDialog } from "../components/HomeSheets";
@@ -67,7 +68,7 @@ export function Trash() {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="m-0 text-title-lg leading-8 font-medium tracking-[-0.01em]">Trash</h1>
-          <p className="mt-1 mx-0 mb-0 text-muted-foreground text-pretty">Files you deleted. Each is deleted for good after {TRASH_DAYS} days.</p>
+          <p className="mt-1 mx-0 mb-0 text-muted-foreground text-pretty">What you deleted, and agent sessions that ended. Each is deleted for good after {TRASH_DAYS} days.</p>
         </div>
         {list.length > 0 && (
           <Button className="secondary" onClick={() => setAsking({ files: list, all: true })}>
@@ -86,14 +87,14 @@ export function Trash() {
         ) : (
           <SkeletonReveal loading={!files} skeleton={<RowsSkeleton />}>
             {!files ? null : list.length ? (
-              <ul className="grid grid-cols-2 gap-x-8 gap-y-1 @max-[640px]:grid-cols-1 m-0 p-0 list-none [&>li]:min-w-0" aria-label="Deleted files">
+              <ul className="grid grid-cols-2 gap-x-8 gap-y-1 @max-[640px]:grid-cols-1 m-0 p-0 list-none [&>li]:min-w-0" aria-label="In Trash">
                 {list.map((t) => {
                   const left = Math.max(1, Math.ceil((purgeAt(t.deleted) - now) / DAY));
                   return (
                     <li key={t.key} className="flex items-center gap-3 py-1.5 [--icon:40px]">
                       <FileGlyph app={t.app} size={40} />
                       <span className="flex-1 min-w-0 flex flex-col [&>span]:truncate">
-                        <span className="text-body leading-body font-medium">{t.title}</span>
+                        <span className="text-body leading-body font-medium">{t.session ? <Link className="text-inherit no-underline hover:underline" to={`/agents/${t.key}`}>{t.title}</Link> : t.title}</span>
                         <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>
                       </span>
                       <More file={t} onRestore={() => void restoreFile(t).then(changed, failed)} onPurge={() => setAsking({ files: [t], all: false })} />
@@ -113,7 +114,7 @@ export function Trash() {
         <ConfirmDialog
           key={asking.all ? "all" : asking.files[0]!.key}
           title={asking.all ? "Empty Trash?" : `Delete ${asking.files[0]!.title} now?`}
-          text={asking.all ? `${asking.files.length === 1 ? "The file in it is" : `All ${asking.files.length} files in it are`} deleted for good, for everyone who had access. This can't be undone.` : "It's deleted for good, for everyone who had access. This can't be undone."}
+          text={asking.all ? `${asking.files.length === 1 ? "The item in it is" : `All ${asking.files.length} items in it are`} deleted for good, for everyone who had access. This can't be undone.` : asking.files[0]!.session ? "Its transcript and its log are deleted for good. This can't be undone." : "It's deleted for good, for everyone who had access. This can't be undone."}
           action={asking.all ? "Empty Trash" : "Delete now"}
           busy="Deleting"
           onClose={() => setAsking(null)}
