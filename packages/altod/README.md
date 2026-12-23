@@ -428,8 +428,9 @@ Known limits:
   disk.
 - A single SQL statement is checked after it runs, so until it's undone it can take more disk than the limit: 3 GB in
   one test, before `--call-ms` stopped it. After such a stop, the space is freed at the file's next call.
-- A file that passed 256 MB before altod had the limit still opens. But if an update's `onUpgrade` or constructor needs
-  more room in it, every call fails with `upgrade-failed`, deletes included.
+- While an app's update runs (the new build's constructor and `onUpgrade`), the limit is 256 MB more than twice the
+  file's size. So an update that copies a large table isn't cut off, and a file already over 256 MB can still be
+  updated, opened and cleaned up.
 - A new device can read a kept bundle without signing in at `/apps/<hash>.wbn`. GET serves
   the whole bundle or a single byte range. HEAD gives the full size. Someone who knows a public app's hash can tell
   whether this host keeps it.

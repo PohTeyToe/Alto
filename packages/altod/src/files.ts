@@ -166,6 +166,8 @@ interface Live {
   origins: readonly string[];
   attach: (origins: string[]) => BoxedLiveWorker;
   dead: boolean;
+  /** Started for an update, with more room than the storage limit: only the update runs in it. */
+  updating: boolean;
 }
 
 export function fileObject(o: FilesOptions) {
@@ -196,6 +198,7 @@ export function fileObject(o: FilesOptions) {
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
       CREATE TABLE IF NOT EXISTS pending_upgrade (id INTEGER PRIMARY KEY CHECK (id = 1), previous TEXT NOT NULL, build TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL);
     `);
     let pendingAt: number | undefined;
     const persistChange = () => {
@@ -275,6 +278,13 @@ export function fileObject(o: FilesOptions) {
       pending = undefined;
     };
 
+    /** How big an update to `build` may make the file: set at its first try, so one that fails and is tried again gets no more. */
+    const updateRoom = (build: string) => {
+      const size = statSync(boxDb, { throwIfNoEntry: false })?.size ?? 0;
+      db.prepare("INSERT INTO update_room (id, build, bytes) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET build = excluded.build, bytes = excluded.bytes WHERE build <> excluded.build").run(build, 2 * size + STORAGE_BYTES);
+      return db.prepare("SELECT bytes FROM update_room").get()!.bytes as number;
+    };
+
     const start = async (row: FileRow): Promise<Live> => {
       const build = await keptBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
@@ -286,8 +296,10 @@ export function fileObject(o: FilesOptions) {
         throw new FileError("build-gone", "This file ran a newer build. Open it from an Alto that runs that build to send it again.", 409);
       }
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
+      // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
+      const updating = !!row.ran && row.ran !== row.build;
       const box = await createSandbox({
-        ...boxModules(code, row.className, { storageBytes: STORAGE_BYTES }),
+        ...boxModules(code, row.className, { storageBytes: updating ? updateRoom(row.build) : STORAGE_BYTES }),
         files: boxDir(o.dataDir, id),
         bindings: { [BOX_PLATFORM]: platform },
         outbound: boxOutbound(record.network, o.lookup),
@@ -314,7 +326,7 @@ export function fileObject(o: FilesOptions) {
         const attach = (origins: string[]) =>
           boxedLiveWorker(fetch, attachOf(record, row, owner.id, origins));
         const worker = attach(origins);
-        const live: Live = { box, build: row.build, origins, attach, dead: false, worker };
+        const live: Live = { box, build: row.build, origins, attach, dead: false, updating, worker };
         void box.stopped.then(() => (live.dead = true));
         if (!row.ran) {
           o.store.setRan(id, row.build);
@@ -327,6 +339,7 @@ export function fileObject(o: FilesOptions) {
           }
           pending = { previous: row.ran, build: row.build };
           db.prepare("INSERT INTO pending_upgrade (id, previous, build) VALUES (1, ?, ?)").run(row.ran, row.build);
+          db.exec("DELETE FROM update_room");
         }
         return live;
       } catch (e) {
@@ -352,7 +365,7 @@ export function fileObject(o: FilesOptions) {
         finishUpgrade(row);
         while (current) {
           const origins = originsOf(row.did);
-          const canKeep = !current.dead && current.origins.every((origin) => origins.has(origin));
+          const canKeep = !current.dead && !current.updating && current.origins.every((origin) => origins.has(origin));
           if (canKeep && current.build === row.build) {
             if (current.origins.length !== origins.size) {
               const updated = [...origins];
@@ -374,6 +387,11 @@ export function fileObject(o: FilesOptions) {
           // Own the box before recording the upgrade so a failed write leaves it available for retry and shutdown.
           current = await start(row);
           finishUpgrade(row);
+          if (current.updating) {
+            await current.box.stop();
+            current = undefined;
+            current = await start(row);
+          }
         }
         calls++;
         return current.worker;
