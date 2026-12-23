@@ -125,18 +125,23 @@ const SECRETS_RETRY_MAX_MS = 60 * 60_000;
  * The feeds a build follows: its DID document's AltoUpdates entries, the publisher's say now (identity.ts
  * followedFeed), else its own alto.update (a did:key app, or a document that names none). `strict`: a DID document
  * that can't be read throws (the caller tries again later) instead of counting as no feed. Once its app moved to another
- * DID (did-alias.ts), the new DID's feeds too: the old one's lists only the old DID's builds.
+ * DID (did-alias.ts), the new DID's feeds too: the old one's lists only the old DID's builds. A did:key has no document
+ * to name its feed, so its alto.update stays beside them.
  */
 async function trustedFeeds(env: Env, exports: any, record: Deployed, strict = false): Promise<string[]> {
   const named: string[] = [];
+  let own = false;
   for (const id of new Set([record.did, await publicDid(exports, record.did)])) {
     const did = parseDid(id);
-    if (!did || did.method === "key") continue;
+    if (!did || did.method === "key") {
+      own = true;
+      continue;
+    }
     const res = await didFetcher(env, exports)(`/__alto/did?id=${encodeURIComponent(did.id)}`);
     if (res.ok) named.push(...updateFeedsFromDidDocument(await res.json(), did.id));
     else if (strict) throw new Error(`the DID document of ${did.id} answered ${res.status}`);
   }
-  return named.length ? named : record.update ? [record.update] : [];
+  return record.update && (own || !named.length) ? [record.update, ...named] : named;
 }
 
 /** A feed's bundle that isn't what the feed says (unsigned, another build, another hash): not tried again. */

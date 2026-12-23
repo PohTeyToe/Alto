@@ -4,10 +4,11 @@
 // stable bundle path, each build's own file name and its CLI. public/apps/ keeps only the DID documents, icons and
 // catalog (most icons are the apps' own, copied in by scripts/app-icons.ts).
 import catalog from "./public/apps/catalog.json";
+import didkeyMoves from "./didkey-moves.json";
 import { normalize } from "./store";
 import { isTeamOnly } from "./team-apps";
 import { bundleUrl } from "./src/lib/bundle-url";
-import { movedAway, NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "./app-moves";
+import { MOVE_PROOFS, movedAway, NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "./app-moves";
 
 /** An uploaded build, as the cloud lists them: newest first. */
 export interface Upload {
@@ -78,6 +79,15 @@ export function appFileAt(pathname: string, host?: string): AppFile | undefined 
   if (/^[a-z][a-z0-9-]{0,31}\.mjs$/.test(name)) return { did, kind: "cli", file: `/${name}`, own };
   return undefined;
 }
+
+/** The new DIDs of the apps that moved, or whose move is on. */
+const MOVED_TO: ReadonlySet<string> = new Set([...Object.keys(MOVE_PROOFS).map(newDid), ...Object.keys(didkeyMoves).map(newDid)]);
+
+/**
+ * Whether the feed of `did` may list no build: a moved app's old DID may have none left, and its new one none yet. An
+ * empty feed reads as up to date; one that isn't there fails the check of every feed asked with it.
+ */
+export const mayListNone = (did: string): boolean => movedAway(did) || MOVED_TO.has(did);
 
 /** A published app's feed path; undefined for an app the dashboard doesn't serve. */
 export function feedPath(did: string): string | undefined {

@@ -947,18 +947,22 @@ export class AppStore extends DurableObject<Env> {
    * `did` is this app's DID now: takes over the newest build published under it before the move (did-alias.ts
    * storeOf), as it was listed, with its record and its backend's code; its bytes are public under `did` already. Once,
    * and only while this store lists nothing of `did`'s. Not one older than what the app runs here: a device that moved to
-   * it would step back, so it waits for the next publish instead.
+   * it would step back, so it waits for the next publish instead. Throws while a full store has no room for it: asked again.
    */
   async join(did: string): Promise<void> {
     const kv = this.ctx.storage.kv;
     if (kv.get(`joined:${did}`)) return;
     const none = () => !this.published(did).length;
     const theirs = none() ? ((await setAside(this.ctx.exports, did).newestListed(did)) as ReturnType<AppStore["newestListed"]>) : null;
-    if (theirs && this.#full()) await this.#makeRoom(did);
+    const wanted = () => {
+      const here = this.latest();
+      return !!theirs && none() && !(here && releaseLess(releaseOf(theirs.record), releaseOf(here)));
+    };
+    if (wanted() && this.#full()) await this.#makeRoom(did);
     // Read again: another join or a publish may have come meanwhile.
     if (kv.get(`joined:${did}`)) return;
-    const here = this.latest();
-    if (theirs && none() && !this.#full() && !(here && releaseLess(releaseOf(theirs.record), releaseOf(here)))) {
+    if (theirs && wanted()) {
+      if (this.#full()) throw new Error("The store is full, and none of its builds could go.");
       const { upload, record, code, server } = theirs;
       this.#write(record.bundleHash, "code", code);
       if (server) this.#write(record.bundleHash, "server", server);
