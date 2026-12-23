@@ -28,7 +28,7 @@ import { AllowAiCard, SettingsCard } from "../components/SettingsCard";
 import { Trace, TraceStep } from "../components/Trace";
 import type { SettingsPane } from "../lib/sandbox";
 import type { WireMessage } from "../lib/dev-assistant";
-import { deleteChat, getChat, keepMessage, listChats, updateChat, type ChatMessage } from "../lib/chats";
+import { deleteChat, getChat, keepMessage, listChats, onChatDeleted, updateChat, type ChatMessage } from "../lib/chats";
 import { someIdeas } from "../lib/dev-ideas";
 import { chatModel, DEFAULT_CHAT_MODEL } from "../lib/dev-models";
 import { loadRoles, onRolesChanged } from "../lib/roles-account";
@@ -301,6 +301,16 @@ export function useDevAssistant(inChat: boolean) {
   const options = useMemo(() => ({ runtimeHook: () => useLocalRuntime(adapter, { adapters }), adapter: CHATS }), [adapter, adapters]);
   const runtime = useRemoteThreadListRuntime(options);
   self.current = runtime;
+  // One deleted elsewhere (the sidebar's Recents, another window) goes from here too, and a new thread is in its place.
+  useEffect(
+    () =>
+      onChatDeleted((id) => {
+        const { mainThreadId, threadIds } = runtime.threads.getState();
+        const thread = [mainThreadId, ...threadIds].find((t) => threadSlug(t) === id);
+        if (thread) void runtime.threads.getItemById(thread).delete().catch(() => {});
+      }),
+    [runtime],
+  );
 
   /** A new thread, for the corner's panel: the conversation is empty again. The one left stays in the list, and goes on if it was answering. */
   const startNew = useCallback(() => void runtime.threads.switchToNewThread(), [runtime]);
