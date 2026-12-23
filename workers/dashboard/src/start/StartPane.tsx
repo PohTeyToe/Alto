@@ -341,8 +341,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
              pointer and for the focused card, the one Enter opens. */}
           <span className="start-sheet relative aspect-[7/5] mb-2 pt-[11%] px-[19%] pb-0 flex overflow-hidden rounded-[22px] bg-muted [transition:background-color_150ms_ease-out] [.start-item:is(:hover,_:focus-within,_[data-menu])_&]:bg-hover [&.start-sheet]:[.start-item[data-selected]_&]:bg-accent-soft outline outline-border [.start-item[data-selected]_&]:outline-2 [.start-item[data-selected]_&]:outline-foreground" {...{ [WIDGET_SLOT]: address }}>
             {can && preview !== "failed" ? (
-              // Until the file shows over it.
-              !preview && <span className="absolute inset-0 grid [&>.skeleton]:h-full"><Skeleton width="100%" radius={0} /></span>
+              // Until the file shows over it; its shimmer would go on in a page nobody sees.
+              active && !preview && <span className="absolute inset-0 grid [&>.skeleton]:h-full"><Skeleton width="100%" radius={0} /></span>
             ) : (
               <>
               {/* The page: the file's name as its title, and its app's icon small under it. */}
