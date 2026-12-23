@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { RELEASE_KEYS, fingerprint, sha256Of, signRelease, verifyRelease, releaseKeyOf } from "../src/release.ts";
+import { RELEASE_KEYS, fingerprint, pinned, sha256Of, signRelease, verifyRelease, releaseKeyOf } from "../src/release.ts";
 import { cliStamp } from "./stamp.mjs";
 import { createPrivateKey } from "node:crypto";
 
@@ -100,6 +100,8 @@ function importsResolve(dir) {
  * package's name before the Alto rename): built in a folder of its own, its package.json without scripts or devDependencies.
  */
 async function pack() {
+  // A key pasted wrong would leave every CLI of this release without it: the deploy fails instead.
+  pinned(...RELEASE_KEYS);
   const work = mkdtempSync(join(tmpdir(), "alto-cli-pack-"));
   try {
     const dir = join(work, "package");
