@@ -13,6 +13,7 @@ import { PAGES, isLegal, pageAt, type Page } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 import { leave, signIn } from "../src/lib/sign-in";
 import { STARTERS } from "../src/lib/public-apps";
+import { SOURCE, SOURCE_OPEN } from "../src/name";
 
 /**
  * Set where Alto refused the page that was asked for (worker.ts landingPage sets <html data-refused>): "" signed out,
@@ -224,6 +225,7 @@ export function Explore({ shell }: { shell?: InShell }) {
             <a href="/terms" onClick={shell && link("/terms", t.terms).onClick}>
               {t.terms}
             </a>
+            {SOURCE_OPEN && <a href={SOURCE}>GitHub</a>}
           </>
         }
         cookies={{
