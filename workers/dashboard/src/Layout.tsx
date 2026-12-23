@@ -63,6 +63,9 @@ function paneAt(pathname: string): SettingsPane | undefined {
   return undefined;
 }
 
+/** What is under a phone's header, but on Home: the page's ground, solid behind the icons and gone just below them. */
+const phoneGround = "max-desk:before:content-[''] max-desk:before:absolute max-desk:before:inset-x-0 max-desk:before:top-0 max-desk:before:-bottom-2 max-desk:before:-z-1 max-desk:before:[background:linear-gradient(var(--bg)_70%,transparent)]";
+
 export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -254,8 +257,9 @@ export function Layout() {
            tabs at its start, New app, the pinned agents, Search and the account at its end. Home and Developer scroll under them
            (.main's padding keeps their start clear), and an app's pane starts below (.app-host). The bars are 32px
            with 8px around them; in an app on a desktop, the active tab is 42px and runs down into the app window's
-           frame. --header-h is the header's height, with the status bar's inset. */}
-        <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 max-desk:gap-0.5 max-desk:[--bar-surface:transparent] max-desk:[--bar-shadow:none] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto">
+           frame. --header-h is the header's height, with the status bar's inset. On a phone its icons are flat, with no
+           bar of their own: away from Home the page fades out under them (phoneGround), where its words ran through them. */}
+        <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 max-desk:gap-0.5 max-desk:[--bar-surface:transparent] max-desk:[--bar-shadow:none] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto ${onHome ? "" : phoneGround}`}>
           {/* Bars that float over the page: the sidebar's toggle, Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), Search and the person, whose menu has Agents and Home's View and Help (HeaderMenus). While the sidebar is open it has its toggle, Back and Forward, Home, Create, Search and the person, and the header has the rest. A phone has fewer: no Back and Forward (its own back does that), and Home and the open apps under one button (PhoneTabs). */}
           {!nav.open && (
             <div className={floatBar}>
