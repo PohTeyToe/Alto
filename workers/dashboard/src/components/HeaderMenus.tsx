@@ -34,9 +34,12 @@ import { barButton, barWords, floatBar, headerMenu } from "./looks";
  * lit bulb (components/Help.tsx TipsBar), and the person: the first signed-in account's face or letters, or a guest's.
  * Under it is Alto's menu (AltoMenu), whose Help lets its
  * actions out from under the account's bar (components/Help.tsx HelpGoo). With `nav`, the sidebar is open and has
- * Search and the person (NavSidebar.tsx): neither is here.
+ * Search and the person (NavSidebar.tsx): neither is here. On a `phone` the person is in the sidebar's sheet, and the
+ * header's buttons are flat, a row of icons as Agentbase's phone has.
  */
-export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean }) {
+export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boolean; phone?: boolean }) {
+  // On a phone the person is in the sidebar's sheet, with Alto's menu: the header keeps Search.
+  const person = !nav && !phone;
   const { accounts, cloud } = useAccounts();
   const add = useAddMenu();
   const button = useRef<HTMLButtonElement>(null);
@@ -62,7 +65,7 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
               <span className={barWords}>Sign in</span>
             </button>
           </div>
-          <Button icon="add-01" className="h-8! py-0! pr-3.5! pl-2.5! font-normal! [box-shadow:var(--bar-shadow)] max-desk:w-8 max-desk:px-0!" aria-label="Create" aria-haspopup="dialog" onClick={add.start}>
+          <Button icon="add-01" className="h-8! py-0! pr-3.5! pl-2.5! font-normal! [box-shadow:var(--bar-shadow)] max-desk:w-7 max-desk:h-7! max-desk:min-h-7! max-desk:px-0! max-desk:bg-transparent! max-desk:text-(color:--bar-icon)! max-desk:hover:bg-(color:--bar-hover)!" aria-label="Create" aria-haspopup="dialog" onClick={add.start}>
             <span className={barWords}>Create</span>
           </Button>
         </>
@@ -79,7 +82,7 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
          the header's bars, as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast
          after the goo runs them together. It has no plus: it lies under the account's bar, at the end its face is at,
          until the menu's Help lets the actions out from under it. */}
-      {!nav && (
+      {person && (
         <div className={`${floatBar} account-bar relative`}>
           {onHome && (
             <HelpGoo
@@ -111,7 +114,7 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
           </Tooltip>
         </div>
       )}
-      {!nav && open && <AltoMenu anchor={button.current} onHome={onHome} onClose={() => setOpen(false)} onHelp={() => setHelp(true)} />}
+      {person && open && <AltoMenu anchor={button.current} onHome={onHome} onClose={() => setOpen(false)} onHelp={() => setHelp(true)} />}
     </>
   );
 }

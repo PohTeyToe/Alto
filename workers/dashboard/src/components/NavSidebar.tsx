@@ -40,15 +40,14 @@ const RECENTS = 20;
 
 /**
  * Alto's sidebar, in a left panel along the window's start: whether it is open, kept for this device. On a `phone` it is
- * a sheet instead, over every page but an open app, which has the whole of it, and going anywhere puts it away, as does
+ * a sheet instead, over any page, and going anywhere puts it away, as does
  * what acts on the page under it: Tips, a pick in View, the iOS install hint. ⌘B or Ctrl+B opens and closes it, but on a
  * page with a left panel of its own (Developer), which has the key.
  */
 export function useNavSidebar(phone: boolean) {
-  const { pathname, key } = useLocation();
+  const { key } = useLocation();
   const [kept, set] = useKept("alto:nav-sidebar", true);
   const [up, setUp] = useState(false);
-  const shown = !phone || !activeAppId(pathname);
   const hasKey = !useLeftPanelOnPage();
   const view = useHomeView();
   useEffect(() => setUp(false), [key, phone, view]);
@@ -59,7 +58,7 @@ export function useNavSidebar(phone: boolean) {
   }, []);
   const toggle = () => (phone ? setUp((was) => !was) : set((was) => !was));
   useEffect(() => {
-    if (!shown || !hasKey) return;
+    if (!hasKey) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key?.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
       if (document.querySelector("dialog:modal")) return;
@@ -80,7 +79,7 @@ export function useNavSidebar(phone: boolean) {
     if (pressed.current) document.querySelector<HTMLElement>(`${open ? ".nav-sidebar" : ".header"} .nav-toggle`)?.focus();
     pressed.current = false;
   }, [open]);
-  return { shown, hasKey, phone, open, sheet: phone && up, set, setSheet: setUp, press };
+  return { hasKey, phone, open, sheet: phone && up, set, setSheet: setUp, press };
 }
 
 /** The sidebar's toggle: at the header's start, or at the end of the sidebar's top while it is open. */
@@ -220,23 +219,25 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
         </SidebarItem>
       }
       foot={
-        start ? (
-          <div className="flex flex-col gap-2 p-2">
-            <Button className={wide} onClick={add.start}>
-              Create
-            </Button>
-            <Button className={`${wide} bg-transparent! text-foreground! [box-shadow:inset_0_0_0_1px_var(--border)] hover:bg-hover!`} onClick={() => signIn()}>
-              Log in
-            </Button>
-          </div>
-        ) : (
-          // The person, and beside them Update, while a new version waits, and Install, where this browser can install Alto as an app of its own.
+        <>
+          {/* The person, and beside them Update, while a new version waits, and Install, where this browser can install Alto as an app of its own. */}
           <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0">
             <Person onHome={onHome} />
             <Update />
             <Install />
           </div>
-        )
+          {/* Signed out, in a phone's sheet: Create and Log in under them, each as wide as the sheet. */}
+          {start && (
+            <div className="flex flex-col gap-2 pt-2">
+              <Button className={wide} onClick={add.start}>
+                Create
+              </Button>
+              <Button className={`${wide} bg-transparent! text-foreground! [box-shadow:inset_0_0_0_1px_var(--border)] hover:bg-hover!`} onClick={() => signIn()}>
+                Log in
+              </Button>
+            </div>
+          )}
+        </>
       }
     >
       <Recents />
