@@ -379,8 +379,9 @@ function readCursor(cursor) {
     for (let j = 0; j < columnNames.length; j++) row[columnNames[j]] = raw[i][j];
     rows[i] = row;
   }
+  // The cursor and every raw iterator share one position.
+  let at = 0;
   const over = (list) => {
-    let at = 0;
     const it = {
       next: () => (at < list.length ? { done: false, value: list[at++] } : { done: true, value: undefined }),
       [Symbol.iterator]: () => it,
@@ -398,8 +399,10 @@ function readCursor(cursor) {
   const cursor2 = over(rows);
   cursor2.raw = () => over(raw);
   cursor2.one = () => {
-    if (rows.length !== 1) throw new ERROR(rows.length ? "Expected exactly one result from SQL query, but got multiple results." : "Expected exactly one result from SQL query, but got no results.");
-    return rows[0];
+    const remaining = rows.length - at;
+    at = rows.length;
+    if (remaining !== 1) throw new ERROR(remaining ? "Expected exactly one result from SQL query, but got multiple results." : "Expected exactly one result from SQL query, but got no results.");
+    return rows[at - 1];
   };
   return cursor2;
 }
