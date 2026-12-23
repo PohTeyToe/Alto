@@ -472,11 +472,17 @@ async function cloudRequest(
     case "alto:set-title": {
       // The app names the file it runs, as a document names itself.
       const title = typeof msg.title === "string" ? msg.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
-      if (liveFile && title) await updateLiveFile(liveFile.id, { title });
+      if (!liveFile || !title) return {};
       // A cloud file its user owns: its name in their files too, until they rename it (workers/cloud/drive.ts). Anyone else's: no-file.
-      if (liveFile?.actor && title && parseLiveWorkerId(liveFile.actor)?.host === "cloud") {
-        await driveChange({ op: "rename", auto: true, app: did, id: liveFile.actor, name: title.replace(/[/\\]/g, "-") }).catch(() => {});
-      }
+      const theirs =
+        !!liveFile.actor &&
+        parseLiveWorkerId(liveFile.actor)?.host === "cloud" &&
+        (await driveChange({ op: "rename", auto: true, app: did, id: liveFile.actor, name: title.replace(/[/\\]/g, "-") }).then(
+          () => false,
+          (e: unknown) => e instanceof CloudError && e.code === "no-file",
+        ));
+      // Someone else's file goes by its owner's name for it once that is here (pages/AppView.tsx).
+      if (!theirs || !(await getLiveFile(liveFile.id))?.title) await updateLiveFile(liveFile.id, { title });
       return {};
     }
     case "alto:share-sheet": {
@@ -923,9 +929,9 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
       const file = await fileToEmbed(address, {
         origin: location.origin,
         resolve: resolvePath,
-        app: async (did, hash) => {
+        app: async (at) => {
           const { appForLink } = await import("../pages/ShareOpen");
-          const got = await appForLink(did, hash, address, alreadyOffered);
+          const got = await appForLink(at.app, at.hash, address, alreadyOffered(at));
           return (await appForLaunch(got.id)) ?? null;
         },
       });
