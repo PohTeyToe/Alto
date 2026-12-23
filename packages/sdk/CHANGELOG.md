@@ -39,6 +39,11 @@ Alto itself changed too, for every app, whatever version it is built with:
   another app, or calls a server whose build lists hosts (`alto.network`). The call then goes on by itself: show a
   loading state, not a timeout.
 - `env.alto.notify`'s notices show, in Alto too, only once the person allows the app to send them.
+- `liveWorker.oauth(client)` is refused with `"bad-client"` when the host of the client's authorize URL isn't in
+  `alto.network`, as its token and revoke hosts already had to be: list it too. Google's sign-in page needs no entry of
+  its own beside `oauth2.googleapis.com`.
+- `alto.newLiveFile()` makes a blank draft at once for an app of files with no home file, where it opened the New dialog.
+  Alto asks for the name and folder when the person saves it.
 
 ## 0.0.3
 
