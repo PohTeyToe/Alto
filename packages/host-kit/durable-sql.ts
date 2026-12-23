@@ -36,15 +36,7 @@ interface KvListOptions {
 }
 
 // Workerd also has join() and includes(), which Node 24 lacks. Keep them on the iterators the native helpers return.
-class RawIterator<T> extends Iterator<T> {
-  next: () => IteratorResult<T, undefined>;
-
-  constructor(source: Iterator<T, undefined>) {
-    super();
-    this.next = source.next.bind(source);
-    if (source.return) this.return = source.return.bind(source);
-  }
-
+abstract class StorageIterator<T> extends Iterator<T, undefined> {
   map<U>(fn: (value: T, index: number) => U): RawIterator<U> {
     return new RawIterator(super.map(fn));
   }
@@ -88,6 +80,16 @@ class RawIterator<T> extends Iterator<T> {
       throw new RangeError(`${skip} must be positive`);
     }
     return this.some((item, i) => i >= skip && (item === value || Object.is(item, value)));
+  }
+}
+
+class RawIterator<T> extends StorageIterator<T> {
+  next: () => IteratorResult<T, undefined>;
+
+  constructor(source: Iterator<T, undefined>) {
+    super();
+    this.next = source.next.bind(source);
+    if (source.return) this.return = source.return.bind(source);
   }
 }
 
@@ -230,7 +232,7 @@ type KvRows = ReturnType<StatementSync["iterate"]>;
 // This byte sorts after every UTF-8 key, including when appended to a prefix.
 const KV_END = Buffer.from([0xff]);
 
-class ListIterator<T> extends Iterator<[string, T]> {
+class ListIterator<T> extends StorageIterator<[string, T]> {
   #rows: KvRows | undefined;
   #first: ReturnType<KvRows["next"]> | undefined;
   #invalidated = false;
@@ -254,7 +256,7 @@ class ListIterator<T> extends Iterator<[string, T]> {
     this.#invalidated = true;
   }
 
-  next(): IteratorResult<[string, T]> {
+  next(): IteratorResult<[string, T], undefined> {
     if (this.#invalidated)
       throw new Error(
         "kv.list() iterator was invalidated because a new call to kv.list() was started. Only one kv.list() iterator can exist at a time.",
@@ -297,7 +299,7 @@ export function durableStorage(db: DatabaseSync) {
         const row = get.get(k) as { value: Uint8Array } | undefined;
         return row ? decode<T>(row.value) : undefined;
       },
-      list<T = unknown>(options?: KvListOptions): Iterable<[string, T]> {
+      list<T = unknown>(options?: KvListOptions): StorageIterator<[string, T]> {
         if (options != null && typeof options !== "object" && typeof options !== "function") {
           throw new TypeError(
             "Failed to execute 'list' on 'SyncKvStorage': parameter 1 is not of type 'ListOptions'.",
