@@ -21,7 +21,7 @@ import { setPinned, usePinned } from "../lib/pinned";
 import { noteAppOpened } from "../lib/opened-apps";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
-import { classesOf, pickFiles, saveFile } from "../lib/picker";
+import { pickFiles, saveFile } from "../lib/picker";
 import { askHostsAgain } from "../lib/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import { launch, markOpenStart } from "../lib/sandbox";
@@ -94,7 +94,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /**
  * A file-based app's start page: what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing: the app, Open… (the shell's
- * dialog, which has New in it), and every file of the app on every host and here as a grid of cards: its home file,
+ * dialog, which has New in it) or, where new files go to this device, New, and every file of the app on every host and here as a grid of cards: its home file,
  * the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
  * tab into the file, in its place. Under the pointer a card has a box to select it and More: Share, Rename, Move to
  * folder and Delete (which asks first), as the Files app does them; selected cards are moved or deleted together, from the bar that shows
@@ -441,16 +441,11 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               <div className="start-actions flex flex-none items-center gap-2 @max-[481px]:basis-full @max-[481px]:flex-row-reverse @max-[481px]:justify-end">
                 {/* The app's own menu, before the button, as a store page has it. */}
                 <IconButton icon="more-horizontal" label={`More for ${app.name}`} tip="More" aria-haspopup="menu" aria-expanded={!!appMenu} onClick={(e) => setAppMenu(appMenu ? null : e.currentTarget)} />
-                {/* One button: Open…, whose dialog has New in it. An app with no files on hosts has no dialog: New. */}
-                {!app.remote && classesOf(app).length > 0 ? (
-                  <Button disabled={busy} onClick={() => openOne(app)}>
-                    Open…
-                  </Button>
-                ) : (
-                  <Button disabled={busy} onClick={() => newOne(app)}>
-                    New
-                  </Button>
-                )}
+                {/* One button: Open…, whose dialog has New in it. That dialog has hosts' files alone, so where new files go
+                   to this device (signed out, or an app with no files on hosts) it is New. Its place is kept till that is known. */}
+                <Button className={where ? undefined : "invisible"} disabled={busy} onClick={() => (where === DEVICE ? newOne(app) : openOne(app))}>
+                  {where === DEVICE ? "New" : "Open…"}
+                </Button>
               </div>
             </header>
             {appMenu && (
