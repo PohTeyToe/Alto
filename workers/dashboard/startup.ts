@@ -17,7 +17,8 @@ export const BACKGROUND_KEY = "alto:background";
 
 // The build inlines this before the modules.
 // Before all: where the browser blocks localStorage or sessionStorage (reading either throws), a stand-in that lasts as
-// long as the page, so the shell opens (src/main.tsx says that nothing is kept). Its entries are its own properties, as
+// long as the page, so the shell opens (src/main.tsx files it, and says that nothing is kept only where the database can't
+// be opened either). Its entries are its own properties, as
 // Storage's are: Object.keys lists them, and decisions.ts finds a no by it.
 // First, once (AUI-1105): localStorage and sessionStorage keys from before the Alto rename ("appos:…", "appos-…") move
 // to their Alto names ("alto:…", "alto-…"), a key already set under the new name winning, then the old one goes.

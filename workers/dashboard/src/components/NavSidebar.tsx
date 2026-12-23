@@ -31,7 +31,7 @@ import { HistoryButtons } from "./HistoryButtons";
 import { Icon } from "./Icon";
 import { FileGlyph } from "./Glyph";
 import { useAddMenu } from "./NewApp";
-import { PanelSheet, Split, useLeftPanelOnPage } from "./Panels";
+import { PanelSheet, Split } from "./Panels";
 import { barGoo, flatBar, headerMenu } from "./looks";
 
 /** Its width when it opens, its smallest and its largest: Agentbase's, in px, as the shell's rem is 14. */
@@ -43,15 +43,13 @@ const RECENTS = 20;
 
 /**
  * Alto's sidebar, in a left panel along the window's start: whether it is open, kept for this device. On a `phone` it is
- * a sheet instead, over any page, and going anywhere puts it away, as does
- * what acts on the page under it: Tips, a pick in View, the iOS install hint. ⌘B or Ctrl+B opens and closes it, but on a
- * page with a left panel of its own (Developer), which has the key.
+ * a sheet instead, over any page, and going anywhere puts it away, as does what acts on the page under it: Tips, a pick
+ * in View, the iOS install hint. ⌘B or Ctrl+B opens and closes it.
  */
 export function useNavSidebar(phone: boolean) {
   const { key } = useLocation();
   const [kept, set] = useKept("alto:nav-sidebar", true);
   const [up, setUp] = useState(false);
-  const hasKey = !useLeftPanelOnPage();
   const view = useHomeView();
   useEffect(() => setUp(false), [key, phone, view]);
   useEffect(() => {
@@ -61,7 +59,6 @@ export function useNavSidebar(phone: boolean) {
   }, []);
   const toggle = () => (phone ? setUp((was) => !was) : set((was) => !was));
   useEffect(() => {
-    if (!hasKey) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key?.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
       if (document.querySelector("dialog:modal")) return;
@@ -82,13 +79,13 @@ export function useNavSidebar(phone: boolean) {
     if (pressed.current) document.querySelector<HTMLElement>(`${open ? ".nav-sidebar" : ".header"} .nav-toggle`)?.focus();
     pressed.current = false;
   }, [open]);
-  return { hasKey, phone, open, sheet: phone && up, set, setSheet: setUp, press };
+  return { phone, open, sheet: phone && up, set, setSheet: setUp, press };
 }
 
 /** The sidebar's toggle: at the header's start, or at the end of the sidebar's top while it is open. */
-export function NavToggle({ nav: { open, hasKey, press } }: { nav: ReturnType<typeof useNavSidebar> }) {
+export function NavToggle({ nav: { open, press } }: { nav: ReturnType<typeof useNavSidebar> }) {
   const label = `${open ? "Hide" : "Show"} sidebar`;
-  return <IconButton className="nav-toggle" label={label} tip={label} shortcut={hasKey ? "mod+b" : undefined} icon={open ? "sidebar-left" : "layout-align-left"} onClick={press} />;
+  return <IconButton className="nav-toggle" label={label} tip={label} shortcut="mod+b" icon={open ? "sidebar-left" : "layout-align-left"} onClick={press} />;
 }
 
 // The kit's sidebar (alto-ui/kit/sidebar.css) in the shell: its type, its hairline, and the shell's own icons and faces at the kit's sizes. A section's button that has its blue dot (a filter is set) shows without the pointer, so the dot is seen.
