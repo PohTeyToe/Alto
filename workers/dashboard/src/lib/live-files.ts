@@ -36,6 +36,8 @@ export interface LiveFile {
   live?: { id: string; key: string };
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
+  /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/AppView.tsx). */
+  theirs?: boolean;
   /** How it got here. */
   from: "home" | "link" | "file" | "new";
   /** The app's first live file: it owns the origin's data from before live files. */
@@ -175,7 +177,7 @@ export async function findLiveWorkerLiveFile(appId: string, liveWorker: string):
   return (await listLiveFiles()).find((g) => g.app === appId && g.kind === "cloud" && g.actor === liveWorker);
 }
 
-export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "title" | "openedAt" | "hash" | "live" | "spare" | "without">>) {
+export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "title" | "theirs" | "openedAt" | "hash" | "live" | "spare" | "without">>) {
   // One transaction: a change made between a read and a write of its own (takeSpare) would be undone.
   const files = await store("readwrite", LIVE_FILES);
   const g = (await req(files.get(id))) as LiveFile | undefined;

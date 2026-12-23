@@ -507,17 +507,14 @@ async function cloudRequest(
     case "alto:set-title": {
       // The app names the file it runs, as a document names itself.
       const title = typeof msg.title === "string" ? msg.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
-      if (!liveFile || !title) return {};
+      // Someone else's file goes by its owner's name for it.
+      if (!liveFile || !title || (await getLiveFile(liveFile.id))?.theirs) return {};
       // A cloud file its user owns: its name in their files too, until they rename it (workers/cloud/drive.ts). Anyone else's: no-file.
-      const theirs =
-        !!liveFile.actor &&
-        parseLiveWorkerId(liveFile.actor)?.host === "cloud" &&
-        (await driveChange({ op: "rename", auto: true, app: did, id: liveFile.actor, name: title.replace(/[/\\]/g, "-") }).then(
-          () => false,
-          (e: unknown) => e instanceof CloudError && e.code === "no-file",
-        ));
-      // Someone else's file goes by its owner's name for it once that is here (pages/AppView.tsx).
-      if (!theirs || !(await getLiveFile(liveFile.id))?.title) await updateLiveFile(liveFile.id, { title });
+      if (liveFile.actor && parseLiveWorkerId(liveFile.actor)?.host === "cloud") {
+        await driveChange({ op: "rename", auto: true, app: did, id: liveFile.actor, name: title.replace(/[/\\]/g, "-") }).catch(() => {});
+      }
+      // Its owner's name may have come meanwhile.
+      if (!(await getLiveFile(liveFile.id))?.theirs) await updateLiveFile(liveFile.id, { title });
       return {};
     }
     case "alto:share-sheet": {
