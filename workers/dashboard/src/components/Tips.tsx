@@ -5,12 +5,12 @@
 // picture that acts the tip out once: a pointer opens an app, drags an icon into the dock, and so on. A press puts the
 // next card on top, and the pile and the ring go on to its place; after the last tip the press is Done, which turns the
 // tips off.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { setHomeView } from "../lib/home-view";
 import { AltoFace } from "./AltoFace";
 import { Icon } from "./Icon";
-import { NARROW } from "./Panels";
+import { useIsMobile } from "./Panels";
 
 const homeTips = "home-tips fixed z-15 w-62 h-47 p-0 border-0 rounded-lg [background:none] text-ink [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-ui leading-ui text-start cursor-pointer outline-none [-webkit-tap-highlight-color:transparent] opacity-0 invisible [translate:0_8px] [scale:0.96] [transition:opacity_80ms_ease-out,translate_80ms_ease-out,scale_80ms_ease-out,visibility_0s_80ms] data-on:opacity-100 data-on:visible data-on:[translate:none] data-on:[scale:none] data-on:[transition:opacity_150ms_var(--kit-ease),translate_150ms_var(--kit-ease),scale_150ms_var(--kit-ease)] motion-reduce:[transition:none]! motion-reduce:[animation:none]!";
 
@@ -250,7 +250,9 @@ export const useTipsLeft = () =>
  * `onShows`: told what the top tip has Home put up (a tip's `shows`), and nothing once it is no more the top one or the tips are off.
  */
 export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) => void }) {
-  const [list] = useState(() => tips(matchMedia("(pointer: coarse)").matches, matchMedia(NARROW).matches));
+  // A phone that turns, or a window made narrow, has the person elsewhere.
+  const narrow = useIsMobile();
+  const list = useMemo(() => tips(matchMedia("(pointer: coarse)").matches, narrow), [narrow]);
   const [top, setTop] = useState(0);
   const pile = useRef<HTMLButtonElement>(null);
   const ring = useRef<HTMLSpanElement>(null);
