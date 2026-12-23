@@ -381,7 +381,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
             )}
           </span>
         </button>
-        <label className="start-pick absolute z-1 top-2 opacity-0 [transition:opacity_150ms_ease-out] [.start-grid[data-picking]_&]:opacity-100 left-2 w-5 h-5 grid place-items-center border border-muted-foreground rounded-full bg-background text-transparent cursor-pointer [&_input]:absolute [&_input]:inset-0 [&_input]:m-0 [&_input]:opacity-0 [&_input]:cursor-pointer [.start-item[data-selected]_&]:border-foreground [.start-item[data-selected]_&]:bg-foreground [.start-item[data-selected]_&]:text-background [&.start-pick]:no-hover:opacity-100" title={selected ? "Deselect" : "Select"}>
+        <label className="start-pick absolute z-1 top-2 opacity-0 [transition:opacity_150ms_ease-out] [.start-grid[data-picking]_&]:opacity-100 left-2 w-5 h-5 grid place-items-center border border-border rounded-full bg-background text-transparent cursor-pointer [&_input]:absolute [&_input]:inset-0 [&_input]:m-0 [&_input]:opacity-0 [&_input]:cursor-pointer [.start-item[data-selected]_&]:border-foreground [.start-item[data-selected]_&]:bg-foreground [.start-item[data-selected]_&]:text-background [&.start-pick]:no-hover:opacity-100" title={selected ? "Deselect" : "Select"}>
           <input
             type="checkbox"
             aria-label={`Select ${o.entry.name}`}
@@ -401,8 +401,17 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           onClick={(e) => setMenu(menu?.file === o ? null : { anchor: e.currentTarget, file: o })}
         />
         <span className="start-card-name block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-[20px]">{o.entry.name}</span>
-        <span className="start-card-meta block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">
-          {[o.file.draft ? "Draft" : o.entry.host, !o.file.draft && o.entry.folder, o.entry.shared && "Shared", o.entry.openedAt !== undefined && ago(o.entry.openedAt)].filter(Boolean).join(" · ")}
+        {/* Where it is, as a small picture (the cloud, this device, another host: its name is the picture's label),
+           then its folder and when it was opened here. */}
+        <span className="start-card-meta flex items-center justify-center gap-1 min-w-0 py-0 px-1 text-caption text-muted-foreground [&_svg]:flex-none">
+          {!o.file.draft && (
+            <span className="flex-none grid" role="img" aria-label={o.entry.host} title={o.entry.host}>
+              <Icon name={o.file.host === CLOUD ? "cloud" : o.file.host === DEVICE ? "computer" : "server-stack-01"} size={14} />
+            </span>
+          )}
+          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+            {[o.file.draft && "Draft", !o.file.draft && o.entry.folder, o.entry.shared && "Shared", o.entry.openedAt !== undefined && ago(o.entry.openedAt)].filter(Boolean).join(" · ")}
+          </span>
         </span>
       </li>
     );
