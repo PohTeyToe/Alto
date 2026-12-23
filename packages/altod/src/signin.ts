@@ -479,6 +479,7 @@ function shell(title: string, inner: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title><style>${STYLE}</style></head><body><main>${inner}</main></body></html>`;
 }
 
+/** Deny's form is its own: Enter in the password box presses its form's first submit button, which has to be Approve. */
 function approvePage(id: string, client: { name: string; origin: string }, owner: string, error?: string): string {
   return shell(
     "Approve Alto · altod",
@@ -491,10 +492,11 @@ function approvePage(id: string, client: { name: string; origin: string }, owner
       <input id="password" name="password" type="password" autocomplete="current-password" autofocus>
       ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ""}
       <div class="row">
-        <button class="no" type="submit" name="decision" value="deny" formnovalidate>Deny</button>
+        <button class="no" type="submit" form="deny" name="decision" value="deny">Deny</button>
         <button class="yes" type="submit" name="decision" value="approve">Approve</button>
       </div>
-    </form>`,
+    </form>
+    <form id="deny" method="post" action="${AUTHORIZE_PATH}"><input type="hidden" name="request" value="${escape(id)}"></form>`,
   );
 }
 
