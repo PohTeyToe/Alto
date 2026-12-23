@@ -377,7 +377,13 @@ const isApp = (f: HomeFile) => !f.app.extension && !f.liveWorker && !f.workspace
 const changed = (f: HomeFile) => Math.max(f.updated ?? 0, f.liveFile?.createdAt ?? f.at ?? 0);
 
 /** One of Recents: a file opened here, an app opened here, a draft, or a conversation with the assistant that has a name. */
-type Recent = { at: number; name: string } & ({ kind: "file"; file: HomeFile } | { kind: "app"; app: AppSummary } | { kind: "draft"; draft: DevAppSummary } | { kind: "chat"; chat: Chat });
+type Recent = {
+  /** Its place: when it last changed. */
+  at: number;
+  /** When it was last used (opened, or changed), which is whether it is in Recents at all. */
+  used: number;
+  name: string;
+} & ({ kind: "file"; file: HomeFile } | { kind: "app"; app: AppSummary } | { kind: "draft"; draft: DevAppSummary } | { kind: "chat"; chat: Chat });
 
 /** How Recents shows, kept on this device, after Agentbase's Filter and sort: which kinds (any number of them; none is every kind), how far back, its groups and its order. */
 type RecentsView = { kinds: Recent["kind"][]; since: "any" | "day" | "week" | "month"; group: "none" | "date" | "kind"; sort: "recent" | "name" };
@@ -458,26 +464,32 @@ function Recents() {
   const shown = useMemo(() => {
     const now = Date.now();
     const files = tree && !(tree instanceof Error) ? tree.files : [];
-    // When each app that keeps no files first ran here, by what this device has of it (`isApp`).
-    const ran = new Map<string, number>();
-    for (const f of files) if (f.at && isApp(f)) ran.set(f.app.id, Math.min(ran.get(f.app.id) ?? Infinity, f.liveFile?.createdAt ?? f.at));
+    // When each app that keeps no files first ran here and last did, by what this device has of it (`isApp`).
+    const ran = new Map<string, { first: number; last: number }>();
+    for (const f of files) {
+      if (!f.at || !isApp(f)) continue;
+      const was = ran.get(f.app.id);
+      ran.set(f.app.id, { first: Math.min(was?.first ?? Infinity, f.liveFile?.createdAt ?? f.at), last: Math.max(was?.last ?? 0, f.at) });
+    }
     const all: Recent[] = [
       // Not an app's home file, as its host says or this device knew before it did.
-      ...files.flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home && !isApp(file) && !pins.includes(file.key) ? [{ kind: "file", at: changed(file), name: file.title, file }] : [])),
+      ...files.flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home && !isApp(file) && !pins.includes(file.key) ? [{ kind: "file", at: changed(file), used: Math.max(file.at, changed(file)), name: file.title, file }] : [])),
       // An app opened as one (from Home, the dock, Search): its start page, or its home file, which isn't a row above.
       // And an app that keeps no files: it is the app, not a file of it. An app has nothing to change, so it stays
       // where it came in: by when it was first opened here.
       ...apps.flatMap((app): Recent[] => {
-        const at = Math.min(opened[app.id] ?? Infinity, ran.get(app.id) ?? Infinity);
-        return at < Infinity ? [{ kind: "app", at, name: app.name, app }] : [];
+        const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity);
+        return at < Infinity ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0), name: app.name, app }] : [];
       }),
-      ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, name: draft.name, draft }] : [])),
-      ...chats.flatMap((chat): Recent[] => (chat.title ? [{ kind: "chat", at: chat.at, name: chat.title, chat }] : [])),
+      ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, used: draft.updatedAt, name: draft.name, draft }] : [])),
+      ...chats.flatMap((chat): Recent[] => (chat.title ? [{ kind: "chat", at: chat.at, used: chat.at, name: chat.title, chat }] : [])),
     ];
     const since = SINCE.find((s) => s.value === view.since)!.days;
+    // Which are in it: the ones used last, so one opened today is here whenever it last changed. Then their order,
+    // by their last change: opening one doesn't move it.
     return all
-      .filter((r) => (!view.kinds.length || view.kinds.includes(r.kind)) && daysAgo(r.at, now) < since)
-      .sort((a, b) => b.at - a.at)
+      .filter((r) => (!view.kinds.length || view.kinds.includes(r.kind)) && daysAgo(r.used, now) < since)
+      .sort((a, b) => b.used - a.used)
       .slice(0, RECENTS)
       .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
   }, [tree, drafts, installed, chats, view, pins, apps, opened]);
