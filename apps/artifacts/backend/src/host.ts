@@ -27,7 +27,7 @@ import { StatewireReject, useStatewireCommands, useStatewireState, type Statewir
 import { mergeLines } from "alto-ui/merge-lines";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { KINDS, type Kind } from "./kinds";
+import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, type Kind, type Problem } from "./kinds";
 
 /** The artifact as the page lists it. `at`: when it was last written. `version`: names this text of its HTML, and no other. */
 export type Artifact = { title: string; kind: Kind; at: number; version: string };
@@ -42,9 +42,6 @@ export type Commands = {
 /** The artifact's HTML at a version: what the page asks for, and what an agent is given. */
 export type Page = { html: string; version: string };
 
-/** The longest HTML and the longest title, in characters: a request is at most 1 MB. */
-const MAX_CHARS = 500_000;
-const MAX_TITLE = 120;
 /** How many of the texts agents were given last are kept, to merge what they write from one. */
 const MAX_GIVEN = 20;
 
@@ -123,18 +120,19 @@ function writer(who: StatewireHost.Ctx) {
   if (!canWrite(who)) throw new StatewireReject("Only the file's owner and editors change the artifact.", { code: "forbidden" });
 }
 
+const refused = ({ code, message }: Problem) => new StatewireReject(message, { code });
+
 /** Refuses what is no artifact's HTML: nothing, or more than the file keeps. */
 export function htmlOf(html: unknown): asserts html is string {
-  if (typeof html !== "string" || !html.trim()) throw new StatewireReject("Send the artifact's HTML.", { code: "empty" });
-  if (html.length > MAX_CHARS) throw new StatewireReject(`An artifact's HTML is at most ${MAX_CHARS} characters.`, { code: "too-long" });
+  const problem = htmlProblem(html);
+  if (problem) throw refused(problem);
 }
 
-/** A title as it is kept: on one line, with no space at its ends. */
+/** A title as it is kept (cleanTitle), or a refusal. */
 export function titleOf(title: unknown): string {
-  const clean = typeof title === "string" ? title.replace(/\s+/g, " ").trim() : "";
-  if (!clean) throw new StatewireReject("Give the artifact a title.", { code: "empty" });
-  if ([...clean].length > MAX_TITLE) throw new StatewireReject(`A title is at most ${MAX_TITLE} characters.`, { code: "too-long" });
-  return clean;
+  const problem = titleProblem(title);
+  if (problem) throw refused(problem);
+  return cleanTitle(title);
 }
 
 export function kindOf(kind: unknown): Kind {

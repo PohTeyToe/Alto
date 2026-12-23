@@ -25,7 +25,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import type { Artifact, Commands, Page as Html, State } from "../backend/src/host";
-import { KINDS, type Kind } from "../backend/src/kinds";
+import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, type Kind } from "../backend/src/kinds";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
@@ -54,8 +54,6 @@ const VIEWS = [
 const RECENT = 30;
 /** Past this many characters the code shows in ink alone: coloring that much holds the page up. */
 const MAX_COLORED = 100_000;
-/** The longest HTML a file keeps (backend/src/host.ts MAX_CHARS): a file from this device has to fit in it. */
-const MAX_CHARS = 500_000;
 
 const escaped = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** One document around what a file holds, filling the frame. */
@@ -73,13 +71,18 @@ const dataUrl = (file: File) =>
 
 /** What an artifact is made of: Create's form, or a file from this device. */
 type Draft = { title: string; kind: Kind; html: string };
+/** Throws, in words for the person, for one a file wouldn't keep: asked before a file is made for it, which would stay behind empty. */
+function check({ title, html }: Draft) {
+  const problem = titleProblem(title) ?? htmlProblem(html);
+  if (problem) throw new Error(problem.message);
+}
 
 /**
  * A file from this device as an artifact: a page as it is, a picture or a video in a page that shows it, and any other
  * text in a page to read. Throws, in words for the person, for a file that is none of those or too big to keep.
  */
 async function fromFile(file: File): Promise<Draft> {
-  const title = file.name.replace(/\.[^.]+$/, "") || file.name;
+  const title = [...cleanTitle(file.name.replace(/\.[^.]+$/, "") || file.name)].slice(0, MAX_TITLE).join("").trim();
   const type = file.type;
   let made: { kind: Kind; html: string };
   if (type === "text/html" || /\.html?$/i.test(file.name)) made = { kind: "site", html: await file.text() };
@@ -187,8 +190,8 @@ function CreateMenu({ onKind, onFile }: { onKind: (kind: Kind) => void; onFile: 
   );
 }
 
-/** Create's form for an artifact of `kind`: its title and its HTML. Closed while there is no kind. */
-function NewArtifact({ kind, onClose, onMake }: { kind: Kind | undefined; onClose: () => void; onMake: (draft: Draft) => void }) {
+/** Create's form for an artifact of `kind`: its title and its HTML. Closed while there is no kind. `onMake`: whether it was made; what was refused stays in the form. */
+function NewArtifact({ kind, onClose, onMake }: { kind: Kind | undefined; onClose: () => void; onMake: (draft: Draft) => Promise<boolean> }) {
   const [draft, setDraft] = useState({ title: "", html: "" });
   // The kind it was last opened for, so the title doesn't change while the dialog closes.
   const [last, setLast] = useState<Kind>("site");
@@ -218,8 +221,7 @@ function NewArtifact({ kind, onClose, onMake }: { kind: Kind | undefined; onClos
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           if (!ready || !kind) return;
-          onMake({ ...draft, kind });
-          setDraft({ title: "", html: "" });
+          void onMake({ ...draft, kind }).then((made) => made && setDraft({ title: "", html: "" }));
         }}
       >
         <label className="panel-named">
@@ -427,15 +429,17 @@ function Start() {
   const [naming, setNaming] = useState<{ open: boolean; artifact?: Listed; name: string }>({ open: false, name: "" });
   const sending = useRef(false);
 
-  /** One at a time: a second press while Alto answers would send it twice. Then the list is read again. */
-  async function once(work: () => Promise<unknown>) {
-    if (sending.current) return;
+  /** One at a time: a second press while Alto answers would send it twice. Then the list is read again. Whether it was done. */
+  async function once(work: () => Promise<unknown>): Promise<boolean> {
+    if (sending.current) return false;
     sending.current = true;
     try {
       await work();
+      return true;
     } catch (e) {
       // Their own no to Alto's question is no problem.
       if (!(e instanceof CloudError && e.code === "cancelled")) say(e);
+      return false;
     } finally {
       sending.current = false;
       void reload();
@@ -445,6 +449,7 @@ function Start() {
   /** A new file that holds `draft`, opened in its own tab. */
   const make = (draft: Draft) =>
     once(async () => {
+      check(draft);
       const { id } = await alto.liveWorkers.create("Artifacts");
       await (await alto.liveWorkers.open(id)).call("fill", draft.title, draft.kind, draft.html);
       setMaking(undefined);
@@ -518,7 +523,7 @@ function Start() {
           create={<CreateMenu onKind={setMaking} onFile={(file) => void fromFile(file).then(make, say)} />}
         />
       </Panels>
-      <NewArtifact kind={making} onClose={() => setMaking(undefined)} onMake={(draft) => void make(draft)} />
+      <NewArtifact kind={making} onClose={() => setMaking(undefined)} onMake={make} />
       <Dialog
         open={naming.open}
         onOpenChange={(next) => setNaming((now) => ({ ...now, open: next }))}
@@ -569,14 +574,16 @@ function OneArtifact({ worker }: { worker: LiveWorker }) {
   if (!state) return <Waiting connection={connection} worker={worker} what="artifact" />;
 
   /** One at a time: a second press while the file answers would send it twice. */
-  const make = async (draft: Draft) => {
-    if (sending.current) return;
+  const make = async (draft: Draft): Promise<boolean> => {
+    if (sending.current) return false;
     sending.current = true;
     try {
       await commands.make(draft.title, draft.kind, draft.html);
       setMaking(undefined);
+      return true;
     } catch (e) {
       say(e);
+      return false;
     } finally {
       sending.current = false;
     }
@@ -630,7 +637,7 @@ function OneArtifact({ worker }: { worker: LiveWorker }) {
           </SkeletonReveal>
         )}
       </Panels>
-      <NewArtifact kind={making} onClose={() => setMaking(undefined)} onMake={(draft) => void make(draft)} />
+      <NewArtifact kind={making} onClose={() => setMaking(undefined)} onMake={make} />
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
