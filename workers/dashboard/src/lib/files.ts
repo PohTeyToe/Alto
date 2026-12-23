@@ -328,18 +328,18 @@ const bundlePath = (url: string) => /(\.wbn|\/bundles\/[^/]+\/[0-9a-f]{64})$/i.t
  */
 export async function installRef(ref: AppRef, fromLink: boolean): Promise<AppSummary> {
   // Only the app the host named: its file runs under that DID.
-  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { allowed: alreadyOffered, did: ref.did, fromLink });
+  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { allowed: alreadyOffered(ref), did: ref.did, fromLink });
   const src = ref.src;
-  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { allowed: alreadyOffered, did: ref.did, fromLink });
+  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { allowed: alreadyOffered(ref), did: ref.did, fromLink });
   const res = await fetch(src, { credentials: "omit" });
   if (!res.ok) throw new Error(`Couldn't get ${ref.name ?? "the app"} from ${src} (${res.status}).`);
   if ((res.headers.get("content-type") ?? "").includes("json")) {
     const newest = pickUpdate(parseUpdateManifest(await res.json(), src), undefined);
     if (!newest) throw new Error(`${src} lists no build of ${ref.name ?? "the app"}.`);
-    return installFrom(newest.src, { allowed: alreadyOffered, did: ref.did, fromLink, hash: newest.hash });
+    return installFrom(newest.src, { allowed: alreadyOffered(ref), did: ref.did, fromLink, hash: newest.hash });
   }
   const bytes = await res.arrayBuffer();
-  return installFrom(src, { allowed: alreadyOffered, did: ref.did, fromLink, download: async () => bytes });
+  return installFrom(src, { allowed: alreadyOffered(ref), did: ref.did, fromLink, download: async () => bytes });
 }
 
 // --- Delete

@@ -368,7 +368,7 @@ export function Dashboard() {
     return async (i: Invite, last: () => boolean) => {
       setRelist((n) => n + 1);
       const { appForLink, fileForLink } = await import("./ShareOpen");
-      const app = await appForLink(i.app, undefined, `${window.location.origin}/a/${encodeURIComponent(i.app)}/${encodeURIComponent(i.id)}`, alreadyOffered);
+      const app = await appForLink(i.app, undefined, `${window.location.origin}/a/${encodeURIComponent(i.app)}/${encodeURIComponent(i.id)}`, alreadyOffered(i));
       await pressedInAlto(app.id);
       const file = await fileForLink(app, i.id);
       if (!last()) return;
