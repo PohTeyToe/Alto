@@ -590,7 +590,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // / is Home, the shell: for someone signed out too, as a guest.
   const atHome = pathname === "/" && read && isPageLoad(request);
   // /explore is the landing page, for everyone (its Open Alto goes to Home for a member, and to sign-in for anyone
-  // else), with its pages for Library, Bots and Chats under it; /explore/ is where its files are.
+  // else); /explore/ is where its files are.
   // The privacy policy and the terms are pages of it, for whatever asks: a program that reads them says nothing of itself.
   const atLanding = isLandingPage(pathname) && read && (isPageLoad(request) || isLegal(pageAt(pathname)));
   if (!env.ALTO_MEMBERS_ONLY && !discordGateOn(env) && !atLanding) return appFile(request, env);
