@@ -155,6 +155,9 @@ function migrate(db: DatabaseSync) {
   }
 }
 
+/** The owner's password hash, in a statement that makes a sign-in only while it is the one that was typed. */
+const OWNER_PASSWORD = "(SELECT json_extract(v, '$.password') FROM meta WHERE k = 'owner')";
+
 function initializeStore(db: DatabaseSync) {
   try {
     db.exec("PRAGMA journal_mode = WAL");
@@ -226,9 +229,13 @@ function initializeStore(db: DatabaseSync) {
       const r = db.prepare("SELECT secret, expires FROM sessions WHERE id = ?").get(id);
       return r ? { secret: r.secret as string, expires: r.expires as number } : undefined;
     },
-    addSession(id: string, secret: string, created: number, expires: number) {
+    /**
+     * A sign-in made with the password whose hash is `password`; false, and none made, once that isn't the owner's: `altod
+     * passwd` runs in another process, and may have changed it since it was checked.
+     */
+    addSession(password: string, id: string, secret: string, created: number, expires: number): boolean {
       db.prepare("DELETE FROM sessions WHERE expires <= ?").run(created);
-      db.prepare("INSERT INTO sessions (id, secret, created, expires) VALUES (?, ?, ?, ?)").run(id, secret, created, expires);
+      return db.prepare(`INSERT INTO sessions (id, secret, created, expires) SELECT ?, ?, ?, ? WHERE ${OWNER_PASSWORD} = ?`).run(id, secret, created, expires, password).changes === 1;
     },
     endSession(id: string) {
       db.prepare("DELETE FROM sessions WHERE id = ?").run(id);
@@ -275,13 +282,12 @@ function initializeStore(db: DatabaseSync) {
       const r = db.prepare("SELECT jkt, client_id, client_origin, created FROM tokens WHERE hash = ?").get(hash);
       return r ? { jkt: r.jkt as string, clientId: r.client_id as string, clientOrigin: r.client_origin as string, created: r.created as number } : undefined;
     },
-    addToken(hash: string, row: TokenRow) {
-      db.prepare("INSERT INTO tokens (hash, jkt, client_id, client_origin, created) VALUES (?, ?, ?, ?, ?)").run(
-        hash,
-        row.jkt,
-        row.clientId,
-        row.clientOrigin,
-        row.created,
+    /** A shell's token, approved with the password whose hash is `password`; false, and none made, once that isn't the owner's (addSession). */
+    addToken(password: string, hash: string, row: TokenRow): boolean {
+      return (
+        db
+          .prepare(`INSERT INTO tokens (hash, jkt, client_id, client_origin, created) SELECT ?, ?, ?, ?, ? WHERE ${OWNER_PASSWORD} = ?`)
+          .run(hash, row.jkt, row.clientId, row.clientOrigin, row.created, password).changes === 1
       );
     },
     usedToken(hash: string, at: number) {
