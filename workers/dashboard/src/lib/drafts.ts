@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { getApp, type InstalledApp } from "./apps";
 import { backendApp, isBlank } from "./backend";
-import { dropCloudTreeCache } from "./cloud";
+import { dropCloudTreeCache, loadAccount } from "./cloud";
 import type { TabFile } from "./file-agents";
 import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "./live-files";
 import { classesOf, currentPick, isCloudDraft, saveFile } from "./picker";
@@ -139,7 +139,7 @@ export async function saveTab(id: string): Promise<void> {
   if (!file) return;
   const app = await getApp(file.app);
   if (!app?.extension) return;
-  if (!file.actor) return say(file.live ? "Saved" : "Saved on this device");
+  if (!file.actor) return say(file.live ? "Saved" : (await loadAccount()).status === "signed-out" ? "Saved in this browser. Sign in to keep it in your account." : "Saved on this device");
   try {
     if (await saveFile(app, file.actor, { name: file.title && file.title !== "Untitled" ? file.title : app.name })) say("Saved");
   } catch (e) {
