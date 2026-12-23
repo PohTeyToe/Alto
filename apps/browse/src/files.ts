@@ -400,6 +400,9 @@ export function placeName(index: FileIndex | undefined, place: Place): string {
 export const wayTo = (index: FileIndex, entry: Entry): [Place, string?] =>
   "folder" in entry ? [{ at: "folder", host: entry.folder.host, folder: entry.folder.id }] : [entry.kind === "file" ? placeOf(index, entry.file) : { at: entry.kind === "app" ? "apps" : "trash" }, entry.id];
 
+/** Whether a thing in Trash can be opened there, to read (the shell's `opens`, in no SDK type yet): an agent session. No file can. */
+export const opensInTrash = (entry: Entry): boolean => entry.kind === "trashed" && (entry.file as { opens?: true }).opens === true;
+
 /** What takes a thing away, in the word Alto's own question has for it. Undefined for what isn't taken away here: a location, or an app with an older shell. */
 export function dropWord(entry: Entry): "Delete" | "Delete forever" | "Leave" | "Remove" | undefined {
   if (entry.kind === "trashed") return "Delete forever";

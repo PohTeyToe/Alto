@@ -53,7 +53,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, unlisted, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, unlisted, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
 import { sheetPicture } from "alto-ui/sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
@@ -242,7 +242,7 @@ function SharedMark({ entry, brief }: { entry: Entry; brief?: boolean }) {
 
 const kindOf = (entry: Entry) => (entry.kind === "location" ? "Location" : entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
 /** The same for Details, where the app a file is of has a row of its own. */
-const typeOf = (entry: Entry) => (entry.kind === "file" && isDraft(entry.file) ? "Draft" : "file" in entry ? "File" : kindOf(entry));
+const typeOf = (entry: Entry) => (entry.kind === "file" && isDraft(entry.file) ? "Draft" : "file" in entry && !opensInTrash(entry) ? "File" : kindOf(entry));
 const openedOf = (entry: Entry) => (entry.kind === "app" ? `added ${ago(entry.app.added)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
 /** A file's size, or how much there is in a folder or of an app: nothing while there may be more. */
 function sizeOf(index: FileIndex, entry: Entry): string {
@@ -428,6 +428,7 @@ function EntryItems({ entry }: { entry: Entry }) {
   if (entry.kind === "trashed")
     return (
       <>
+        {opensInTrash(entry) && <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>}
         <Item icon={Undo02Icon} onSelect={() => b.putBack(entry.file)}>Put back</Item>
         <InfoItem select={entry.id} />
         <DropItem entry={entry} />
@@ -1288,8 +1289,15 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
     return (
       <Facts label="Details">
         {main}
+        {picked && opensInTrash(entry) && (
+          <Fact name="Read it in Agents">
+            <button type="button" className="outline-btn" onClick={() => b.open(entry)}>
+              Open
+            </button>
+          </Fact>
+        )}
         {type}
-        {app(f.app)}
+        {!opensInTrash(entry) && app(f.app)}
         {location(f.host)}
         <Fact name="Deleted">
           <When at={f.deleted} />

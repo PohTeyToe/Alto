@@ -19,7 +19,7 @@ import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filesComing, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, passes, peopleComing, placeName, placeOf, samePlace, sharedTargets, silentApps, sortsOf, unlisted, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filesComing, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, placeOf, samePlace, sharedTargets, silentApps, sortsOf, unlisted, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
@@ -737,7 +737,7 @@ function App() {
     find: (text) => (setQuery(text), setSelected("")),
     open(entry) {
       if ("folder" in entry) go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
-      else if (entry.kind !== "trashed") alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
+      else if (entry.kind !== "trashed" || opensInTrash(entry)) alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.kind === "trashed" ? `trashed:${entry.file.key}` : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
     },
     canRename,
     rename(entry) {
@@ -812,7 +812,7 @@ function App() {
         asks({
           kind: "confirm",
           title: `Delete ${entry.name} forever?`,
-          text: "It is deleted for good, for everyone who had access. This can't be undone.",
+          text: opensInTrash(entry) ? "Its transcript and its log are deleted for good. This can't be undone." : "It is deleted for good, for everyone who had access. This can't be undone.",
           action: "Delete forever",
           // As it was shown: put back and deleted again meanwhile, it stays.
           done: () => run(() => alto.files.emptyTrash([entry.file]), `Couldn't delete ${entry.name}.`),
