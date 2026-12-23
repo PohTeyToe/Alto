@@ -392,7 +392,7 @@ transaction. If either write fails, retrying the batch after fixing the storage 
 | A shell you approved | Act as you on this host, from its own origin, with its own key | Use its token from anywhere else, or without a fresh proof (5 minutes, once) |
 | An app's page, in that shell | Call its own files here with a 10-minute token of its own | Use the token from another origin, reach another app's files, or do what only the shell does |
 | An app's code (in a box) | Its own folder, `env.alto`, https to its listed hosts | Other files' folders, the host's records, your files, sockets, private addresses, Alto's own hosts |
-| Anyone who can reach the port | See the sign-in page | Approve a shell without the password. One password check runs at a time, and after 5 wrong tries each try waits longer, up to 15 minutes. Send more than 16 KB to a sign-in or app token route, or make altod fetch more than 4 client documents at once. |
+| Anyone who can reach the port | See the sign-in page | Approve a shell without the password. One password check runs at a time, with up to 4 more tries waiting their turn, and after 5 wrong tries each try waits longer, up to 15 minutes. Send more than 16 KB to a sign-in or app token route, or make altod fetch more than 4 client documents at once. |
 
 A file shown inside another app (a widget on Alto's Home, `alto.embedFile`) is read-only: Alto marks its calls
 (`x-alto-role-cap: viewer`), and altod runs them as a viewer, whose role the app's code sees. The mark only lowers a

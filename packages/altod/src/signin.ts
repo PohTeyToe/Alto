@@ -244,13 +244,8 @@ export function createSignIn(options: SignInOptions) {
     const owner = store.owner();
     if (!owner) return page(503, errorPage("This host has no owner yet. Run altod init on it."));
     const guard = guardOf(request);
-    const wait = guard.take();
-    if (wait > 0)
-      return page(
-        429,
-        approvePage(id, p.client, owner.name, `Too many wrong passwords. Try again in ${Math.ceil(wait / 1000)} s.`),
-        new URL(p.redirectUri).origin,
-      );
+    const refused = await guard.take();
+    if (refused) return page(429, approvePage(id, p.client, owner.name, refused), new URL(p.redirectUri).origin);
     let right = false;
     try {
       right = await checkPassword(form.get("password") ?? "", owner.password);
@@ -300,8 +295,8 @@ export function createSignIn(options: SignInOptions) {
     const owner = store.owner();
     if (!owner) return page(503, errorPage("This host has no owner yet. Run altod init on it."));
     const guard = guardOf(request);
-    const wait = guard.take();
-    if (wait > 0) return page(429, loginPage(to, owner.name, `Too many wrong passwords. Try again in ${Math.ceil(wait / 1000)} s.`));
+    const refused = await guard.take();
+    if (refused) return page(429, loginPage(to, owner.name, refused));
     let right = false;
     try {
       right = await checkPassword(form.get("password") ?? "", owner.password);
