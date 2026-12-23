@@ -152,20 +152,20 @@ function Frame({ html, title, still, onNear, onBlank, onStart, onLoaded }: { htm
   return <iframe ref={outer} className="frame" title={title} src="/frame.html" {...(still && { loading: "lazy", tabIndex: -1 })} onLoad={() => (setLoaded(true), onNear?.())} />;
 }
 
-/** Which text of an artifact (its version) was started here and hasn't let the page go on yet: kept on this device, so it is still known after a reload. */
+/** Which text of an artifact (its version) was started in this window and hasn't let the page go on yet: known after a reload of it, and to no other window, which starts it too. */
 const STARTED = "artifact-started:";
 const started = {
   has(version: string) {
     try {
-      return localStorage.getItem(STARTED + version) !== null;
+      return sessionStorage.getItem(STARTED + version) !== null;
     } catch {
       return false;
     }
   },
   set(version: string, on: boolean) {
     try {
-      if (on) localStorage.setItem(STARTED + version, "1");
-      else localStorage.removeItem(STARTED + version);
+      if (on) sessionStorage.setItem(STARTED + version, "1");
+      else sessionStorage.removeItem(STARTED + version);
     } catch {
       // No storage here: then it runs each time.
     }
