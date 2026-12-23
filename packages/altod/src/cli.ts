@@ -177,9 +177,7 @@ async function main(argv: string[]): Promise<number> {
           `altod: ${name} owns this host. Start it with: ${altodCommand("start", values.data)}`,
         );
       } else {
-        store.setOwner({ ...existing!, password: hash });
-        store.revokeAllTokens();
-        store.endAllSessions();
+        store.changePassword({ ...existing!, password: hash });
         console.log("altod: the password changed, and every Alto shell and every sign-in on this host's pages was signed out.");
       }
     } finally {

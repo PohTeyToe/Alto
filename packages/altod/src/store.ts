@@ -91,9 +91,10 @@ export function checkPlace(path: string, ifMissing?: Error): void {
 
 /**
  * Only init may create a database, and only as altod.sqlite: apposd.sqlite opens only where it exists. Other callers
- * pass their error for a missing host.
+ * pass their error for a missing host. A command waits up to a second for another process's write. The running host
+ * (`serving`) doesn't, once it is open: DatabaseSync would hold up every request.
  */
-export function openStore(path: string, ifMissing?: Error) {
+export function openStore(path: string, ifMissing?: Error, serving = false) {
   checkPlace(path, ifMissing);
   const dir = dirname(path);
   const present = (name: string) => lstatSync(join(dir, name), { throwIfNoEntry: false });
@@ -115,8 +116,7 @@ export function openStore(path: string, ifMissing?: Error) {
   }
   try {
     const store = initializeStore(db);
-    // Only init needs to wait after setup, when two commands race to insert the owner.
-    if (ifMissing) db.exec("PRAGMA busy_timeout = 0");
+    if (serving) db.exec("PRAGMA busy_timeout = 0");
     return store;
   } catch (e) {
     try {
@@ -233,10 +233,6 @@ function initializeStore(db: DatabaseSync) {
     endSession(id: string) {
       db.prepare("DELETE FROM sessions WHERE id = ?").run(id);
     },
-    /** Every sign-in on the host's pages ends, and every app token's cookie with it (a new password). */
-    endAllSessions() {
-      db.exec("DELETE FROM sessions; DELETE FROM brokers; DELETE FROM families; DELETE FROM spent; DELETE FROM shells");
-    },
     /** Whether a shell on `origin` is signed in over alto-host/v1: the owner approved it with their password. */
     shellSignedIn(origin: string): boolean {
       return db.prepare("SELECT 1 FROM tokens WHERE client_origin = ? LIMIT 1").get(origin) !== undefined;
@@ -259,8 +255,20 @@ function initializeStore(db: DatabaseSync) {
         .run(JSON.stringify(owner));
       return changes === 1;
     },
-    setOwner(owner: Owner) {
-      db.prepare("INSERT INTO meta (k, v) VALUES ('owner', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v").run(JSON.stringify(owner));
+    /**
+     * The owner with a new password. Every shell is signed out with it, and every sign-in on the host's pages and every
+     * app token's cookie ends: all of it, or nothing changes.
+     */
+    changePassword(owner: Owner) {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        db.prepare("UPDATE meta SET v = ? WHERE k = 'owner'").run(JSON.stringify(owner));
+        db.exec("DELETE FROM tokens; DELETE FROM sessions; DELETE FROM brokers; DELETE FROM families; DELETE FROM spent; DELETE FROM shells");
+        db.exec("COMMIT");
+      } catch (e) {
+        if (db.isTransaction) db.exec("ROLLBACK");
+        throw e;
+      }
     },
 
     token(hash: string): TokenRow | undefined {
@@ -311,9 +319,6 @@ function initializeStore(db: DatabaseSync) {
         created: r.created as number,
         used: (r.used as number | null) ?? null,
       }));
-    },
-    revokeAllTokens() {
-      db.exec("DELETE FROM tokens");
     },
 
     build(hash: string): BuildRow | undefined {
