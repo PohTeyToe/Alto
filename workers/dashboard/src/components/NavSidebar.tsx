@@ -522,8 +522,8 @@ function Recents() {
   return (
     <>
       <SidebarSection label="Recents" end={<IconButton size="sm" icon="filter-horizontal" label={filtered ? "Filter and sort: a filter is set" : "Filter and sort"} tip="Filter and sort" data-badge={filtered ? "on" : "off"} aria-haspopup="menu" aria-expanded={!!filter} onClick={(e) => setFilter(filter ? null : e.currentTarget)} />}>
-        {/* The files opened on this device are all in the first answer. */}
-        {tree && !(tree instanceof Error) && shown.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">{filtered ? "Nothing matches." : "Nothing yet."}</p>}
+        {/* Only the files opened on this device, all in the first answer: the person may have others. */}
+        {tree && !(tree instanceof Error) && shown.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">{filtered ? "Nothing matches." : "What you open shows up here."}</p>}
         {groups
           ? groups.map((g) => (
               <SidebarGroup key={g.name} label={g.name}>

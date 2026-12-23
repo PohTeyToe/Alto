@@ -106,13 +106,13 @@ function Row({ media, name, line, to, onClick, end }: { media: ReactNode; name: 
   );
 }
 
-/** Rows of one kind under its name, with how many there are. Nothing when there are none. */
-function Kind({ name, children, count }: { name: string; count: number; children: ReactNode }) {
+/** Rows of one kind under its name, with how many there are, but while there may be more (`partly`). Nothing when there are none. */
+function Kind({ name, children, count, partly }: { name: string; count: number; partly?: boolean; children: ReactNode }) {
   if (!count) return null;
   return (
     <section className="mt-8 first:mt-0" aria-label={name}>
       <h2 className="mt-0 mx-0 mb-2 text-body leading-body font-medium tracking-normal">
-        {name} <span className="font-normal text-muted-foreground tabular-nums">{count}</span>
+        {name} {!partly && <span className="font-normal text-muted-foreground tabular-nums">{count}</span>}
       </h2>
       <ul className={rowGrid}>{children}</ul>
     </section>
@@ -120,6 +120,8 @@ function Kind({ name, children, count }: { name: string; count: number; children
 }
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** What a row of a location or a folder says: how much is in it only once all of its host's files are here, so one is never empty because an app hasn't answered. */
+const holding = (tree: FileTree, host: string, what: string, n: number, one: string) => (tree.states.has(host) ? what : `${what} · ${count(n, one)}`);
 const tidy = (tree: FileTree | Error | undefined) => (tree && !(tree instanceof Error) ? tree : undefined);
 /** The hosts a tree has: this device and the cloud first, then every other that answered or holds a file. */
 const hostsOf = (tree: FileTree) => [...new Set([DEVICE, CLOUD, ...tree.states.keys(), ...tree.files.map((f) => f.host)])];
@@ -130,7 +132,7 @@ const listed = (f: HomeFile) => !f.home && !f.liveFile?.home;
 
 function FolderRow({ folder, tree }: { folder: HostFolder; tree: FileTree }) {
   const inside = tree.folders.filter((d) => d.host === folder.host && d.parent === folder.id).length + tree.files.filter((f) => f.host === folder.host && f.folder === folder.id).length;
-  return <Row media={<FolderGlyph look={folder} size={40} />} name={folder.name} line={`Folder · ${count(inside, "item")}`} to={at(folder.host, folder.id)} />;
+  return <Row media={<FolderGlyph look={folder} size={40} />} name={folder.name} line={holding(tree, folder.host, "Folder", inside, "item")} to={at(folder.host, folder.id)} />;
 }
 
 function FileRow({ file, open }: { file: HomeFile; open: (file: HomeFile) => void }) {
@@ -198,11 +200,11 @@ function Everything() {
             <Kind name="Locations" count={hostsOf(tree).length}>
               {hostsOf(tree).map((host) => (
                 <li key={host}>
-                  <Row media={<HostGlyph host={host} size={40} />} name={hostLabel(host)} line={`Location · ${count(tree.files.filter((f) => f.host === host).length, "file")}`} to={at(host)} />
+                  <Row media={<HostGlyph host={host} size={40} />} name={hostLabel(host)} line={holding(tree, host, "Location", tree.files.filter((f) => f.host === host).length, "file")} to={at(host)} />
                 </li>
               ))}
             </Kind>
-            <Kind name="Folders" count={tree.folders.length}>
+            <Kind name="Folders" count={tree.folders.length} partly={tree.states.size > 0 && !tree.late}>
               {[...tree.folders].sort(byName).map((d) => (
                 <li key={`${d.host}:${d.id}`}>
                   <FolderRow folder={d} tree={tree} />
@@ -216,7 +218,7 @@ function Everything() {
                 </li>
               ))}
             </Kind>
-            <Kind name="Files" count={files.length}>
+            <Kind name="Files" count={files.length} partly={tree.states.size > 0}>
               {files.map((f) => (
                 <li key={f.key}>
                   <FileRow file={f} open={open} />

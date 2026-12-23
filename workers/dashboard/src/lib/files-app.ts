@@ -116,7 +116,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     // Nor is it known who is in the files still to come, and a Browse that doesn't read `filesComing` lists again on this.
     ...(coming || late?.size ? { peopleComing: true as const } : {}),
     ...(late?.size ? { filesComing: [...late] } : {}),
-    ...(late && !late.size && t.silentApps ? { filesSilent: t.silentApps, silentDids: [...t.silent!] } : {}),
+    // At once, whatever is still being asked: an app is coming, silent, or in, never neither. The words are for a Browse from before Dec 23, 2026, 10 AM PT.
+    ...(late ? { silentDids: [...t.silent!], ...(t.silentApps ? { filesSilent: t.silentApps } : {}) } : {}),
     ...((await storeOpen()) ? { store: true } : {}),
     // Who is signed in, named there when `account` is left out.
     ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),

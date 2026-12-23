@@ -1148,9 +1148,9 @@ export const followListed = (got: (now: Awaited<ReturnType<typeof listedSoFar>>)
 /** Whether an app's files on a host are still being asked for. */
 export const stillComing = (tree: Missing, host: FileHost, did: string): boolean => tree.states.get(host) === "loading" && (host !== CLOUD || !tree.late || tree.late.has(did));
 
-/** `next`, with what was listed before (`was`) and is still being asked for again: it stays until it is in. */
+/** `next`, with what was listed before (`was`) and is still being asked for again: it stays until it is in, and that of an app that doesn't answer stays too. */
 export function keepingFiles(next: FileTree, was: FileTree | undefined): FileTree {
-  const files = (was?.files ?? []).filter((f) => stillComing(next, f.host, f.app.bundleId));
+  const files = (was?.files ?? []).filter((f) => stillComing(next, f.host, f.app.bundleId) || (f.host === CLOUD && next.silent?.has(f.app.bundleId)));
   const folders = (was?.folders ?? []).filter((d) => next.states.get(d.host) === "loading" && !(d.host === CLOUD && next.late));
   if (!files.length && !folders.length) return next;
   const kept = new Set(files.map((f) => f.key));
