@@ -76,7 +76,6 @@ function commitsOf(path: string): string {
   return `${counter} ${wal ? `${wal.size} ${wal.mtimeMs}` : ""}`;
 }
 
-/** A call the file can't answer: its status and the JSON the shell gets. */
 /**
  * Starts an empty box with the host's limits, calls it and stops it, so limits Pinboard's sandbox refuses, or a machine
  * that can't wall a box in (no bubblewrap, or AppArmor keeping it from making namespaces), say so before the host
@@ -102,6 +101,7 @@ export async function checkBoxes(limits: BoxLimits): Promise<void> {
   }
 }
 
+/** A call the file can't answer: its status and the JSON the shell gets. */
 export class FileError extends Error {
   readonly code: string;
   readonly status: number;
