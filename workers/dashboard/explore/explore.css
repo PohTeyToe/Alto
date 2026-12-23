@@ -185,7 +185,7 @@ main {
   font-size: 13px;
   line-height: 1.5;
 }
-/* The docs, a shelf a category. */
+/* The apps under their headings, and the docs, a shelf a category. */
 .ex-explore-shelves {
   display: flex;
   flex-direction: column;
@@ -239,7 +239,7 @@ main {
   cursor: grabbing;
   user-select: none;
 }
-/* The apps, one list of the design system's rows (.hs-row), two across where there is room. */
+/* Apps under a heading (Apps.tsx), in the design system's rows (.hs-row), two across where there is room. */
 .ex-rows {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
