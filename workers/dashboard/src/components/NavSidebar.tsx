@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { Link, useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
+import { listApps, onAppsChanged } from "../lib/apps";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
-import { listDevApps, onDevAppsChanged, type DevAppSummary } from "../lib/dev-store";
+import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { openHomeFile, type HomeFile } from "../lib/files";
 import { applyUpdate, isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { setHomeView, useHomeView } from "../lib/home-view";
@@ -397,6 +398,13 @@ function Recents() {
     read();
     return onDevAppsChanged(read);
   }, []);
+  // One put on Home is that app there, not a draft.
+  const [installed, setInstalled] = useState<Set<string>>();
+  useEffect(() => {
+    const read = () => void listApps().then((apps) => setInstalled(new Set(apps.map((a) => a.id))), () => setInstalled(new Set()));
+    read();
+    return onAppsChanged(read);
+  }, []);
   const [chats, setChats] = useState<Chat[]>([]);
   const readChats = () => void listChats().then(setChats, () => {});
   useEffect(readChats, [pathname]);
@@ -410,7 +418,7 @@ function Recents() {
     const all: Recent[] = [
       // Not an app's home file, as its host says or this device knew before it did.
       ...(tree && !(tree instanceof Error) ? tree.files : []).flatMap((file): Recent[] => (file.at && !file.home && !file.liveFile?.home ? [{ kind: "file", at: file.at, name: file.title, file }] : [])),
-      ...drafts.map((draft): Recent => ({ kind: "draft", at: draft.updatedAt, name: draft.name, draft })),
+      ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, name: draft.name, draft }] : [])),
       ...chats.flatMap((chat): Recent[] => (chat.title ? [{ kind: "chat", at: chat.at, name: chat.title, chat }] : [])),
     ];
     const since = SINCE.find((s) => s.value === view.since)!.days;
@@ -419,7 +427,7 @@ function Recents() {
       .sort((a, b) => b.at - a.at)
       .slice(0, RECENTS)
       .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
-  }, [tree, drafts, chats, view]);
+  }, [tree, drafts, installed, chats, view]);
   const groups = useMemo(() => {
     if (view.group === "none") return undefined;
     const now = Date.now();
