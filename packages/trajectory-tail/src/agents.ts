@@ -13,7 +13,7 @@
 // folders, so a name can't reach any other file.
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { antigravity, antigravityFold, antigravitySessionDocument, claudeCode, claudeCodeFold, claudeCodeSessionDocument, codex, codexFold, codexSessionDocument, type FileRole, type LogFold } from "@assistant-ui/trajectory/convert";
 import type { TrajectoryDocument, TrajectoryWithSteps } from "@assistant-ui/trajectory";
 
@@ -77,11 +77,11 @@ export interface Stores {
 /** This machine's stores, from the environment as the agents read it. */
 export function defaultStores(env: NodeJS.ProcessEnv = process.env): Stores {
   const home = homedir();
-  const agents = join(env.XDG_STATE_HOME || join(home, ".local", "state"), "harness-launcher", "agents");
+  const agents = resolve(env.XDG_STATE_HOME || join(home, ".local", "state"), "harness-launcher", "agents");
   return {
-    projects: join(env.CLAUDE_CONFIG_DIR ?? join(home, ".claude"), "projects"),
+    projects: resolve(env.CLAUDE_CONFIG_DIR ?? join(home, ".claude"), "projects"),
     antigravity: join(home, ".gemini", "antigravity-cli"),
-    codexHomes: () => [env.CODEX_HOME || join(home, ".codex"), ...dirs(agents).flatMap((name) => dirs(join(agents, name, "codex")).map((account) => join(agents, name, "codex", account)))],
+    codexHomes: () => [resolve(env.CODEX_HOME || join(home, ".codex")), ...dirs(agents).flatMap((name) => dirs(join(agents, name, "codex")).map((account) => join(agents, name, "codex", account)))],
   };
 }
 
