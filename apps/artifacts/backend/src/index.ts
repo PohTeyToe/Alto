@@ -58,9 +58,12 @@ export class Artifacts extends DurableObject {
   async rename(title: unknown): Promise<void> {
     this.#writer();
     const to = titleOf(title);
-    if (!this.#store.artifact()) return;
-    if (this.#file.retitle) await this.#file.retitle(to);
-    else this.#store.rename(to);
+    const artifact = this.#store.artifact();
+    if (!artifact || artifact.title === to) return;
+    if (this.#file.retitle) return void (await this.#file.retitle(to));
+    this.#store.rename(to);
+    // Kept for whoever asks once the host runs.
+    this.#events.emit("changed", { title: to, kind: artifact.kind, change: "renamed" });
   }
 
   #writer() {
