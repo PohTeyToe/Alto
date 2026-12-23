@@ -4,7 +4,7 @@ import { copyOf } from "../../app-moves";
 import { isTeamOnly } from "../../team-apps";
 import { listApps } from "./apps";
 import type { CatalogApp } from "./catalog";
-import { CloudError, askOffered, ownCloudTree, type Invite } from "./cloud";
+import { CloudError, askOffered, hasFile, ownCloudTree, type Invite } from "./cloud";
 import type { FileAt } from "./embed-file";
 import type { AppRef } from "./live-workers/hosts";
 
@@ -22,7 +22,7 @@ export async function offered(did: string): Promise<void> {
 
 /** The same for a link that names a file: its app comes with it only once the cloud lists that file for this person. An id alone is anyone's to write. */
 export const offeredWith = (file: string) => async (did: string): Promise<void> => {
-  if (isTeamOnly(did) && !(await ownCloudTree()).files.some((f) => f.id === file)) await offered(did);
+  if (isTeamOnly(did) && !(await ownCloudTree(hasFile(file))).files.some((f) => f.id === file)) await offered(did);
 };
 
 /**

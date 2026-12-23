@@ -13,7 +13,7 @@ import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerE
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { pressedInAlto } from "./first-open";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
-import { cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, loadAccount, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople } from "./cloud";
+import { appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, loadAccount, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
@@ -236,16 +236,15 @@ function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | 
     const silent = new Set([...said.silent, ...(over ? said.waiting : [])]);
     const actors: [string, LiveWorkerEntry[]][] = [];
     const trash: [string, TrashEntry[]][] = [];
-    // An app that moved is in the tree by its newest DID, while this device may still run it as the one before.
-    const inTree = (did: string) => firstPartyDids(did).find((d) => said.apps.has(d)) ?? did;
     /** Files, and apps by the DID the tree has them by, of apps here that aren't in: never shown as an app's that isn't here. */
     const heldIds = new Set<string>();
     const heldApps = new Set<string>();
     for (const { id, bundleId: did } of apps.filter((a) => !a.remote)) {
       const its = own.get(id);
-      const as = inTree(did);
+      // An app that moved is in the tree by its newest DID, while this device may still run it as the one before.
+      const as = appIn(said, did) ?? did;
       // Files the tree hasn't named wait for it, or go with it where it can't say. With no tree at all, they show as this device knows them.
-      const unnamed = !!its?.entries.length && !!tree() && (said.silent.has(as) || (said.apps.has(as) ? said.waiting.has(as) : said.waiting.size > 0));
+      const unnamed = !!tree() && !!its?.entries.some((e) => !said.files.some((f) => f.id === e.id)) && (said.silent.has(as) || (said.apps.has(as) ? said.waiting.has(as) : said.waiting.size > 0));
       // By the DID it has here.
       if (as !== did && late.delete(as)) late.add(did);
       if (as !== did && silent.delete(as)) silent.add(did);
@@ -306,7 +305,7 @@ function cloudWith(keys: readonly string[], apps: AppSummary[]): Promise<CloudLi
   return new Promise((resolve, reject) => {
     const look = () => {
       const now = asked.now();
-      if (now && keys.every((key) => now.actors.some(([, list]) => list.some((e) => e.id === key)) || now.files.some((f) => f.id === key && !firstPartyDids(f.app.did).some((did) => now.late.has(did))))) resolve(now);
+      if (now && keys.every((key) => now.actors.some(([, list]) => list.some((e) => e.id === key)) || now.files.some((f) => f.id === key))) resolve(now);
     };
     const asked = askCloud(apps, look);
     asked.answer.then(resolve, reject);

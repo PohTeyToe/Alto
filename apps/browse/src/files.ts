@@ -114,9 +114,9 @@ const shows = (place: Place, query: string, host: string) => !!query || (place.a
 
 /**
  * What of the Alto cloud isn't in the index while the rest is (the shell's, in no SDK type yet): `filesComing`, the apps, by
- * DID, whose store is still being asked, and `filesSilent`, in words, the ones whose store didn't answer.
+ * DID, whose store is still being asked, and `filesSilent`, in words, and `silentDids` the ones whose store didn't answer.
  */
-type CloudParts = { filesComing?: string[]; filesSilent?: string; kept?: true };
+type CloudParts = { filesComing?: string[]; filesSilent?: string; silentDids?: string[]; kept?: true };
 export const filesComing = (index: FileIndex) => (index as CloudParts).filesComing ?? [];
 export const filesSilent = (index: FileIndex) => (index as CloudParts).filesSilent;
 
@@ -141,6 +141,15 @@ export function unlisted(index: FileIndex, place: Place, query: string): string 
   return `Couldn't list the files on ${new Intl.ListFormat("en").format(hosts)}${apps ? `, nor those of ${apps}` : ""}.`;
 }
 
+/** The same two for one app's files, wherever each is: whether some may still come, and what to say of those that couldn't be listed. */
+export const appAwaited = (index: FileIndex, did: string) =>
+  (filesComing(index).includes(did) && !(index as CloudParts).kept) || hostsThat(index, "loading").some((h) => ![...index.files, ...index.folders].some((x) => x.host === h.id));
+export function appUnlisted(index: FileIndex, did: string): string | undefined {
+  const hosts = hostsThat(index, "unreachable").map((h) => h.label);
+  if (hosts.length) return `Couldn't list the files on ${new Intl.ListFormat("en").format(hosts)}.`;
+  return (index as CloudParts).silentDids?.includes(did) ? "Couldn't list its files." : undefined;
+}
+
 /** `next`, with what was listed before (`was`) of the hosts, and of the cloud's apps, still being asked again: their files stay until they answer. */
 export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileIndex {
   const asked = new Set(hostsThat(next, "loading").map((h) => h.id));
@@ -150,7 +159,7 @@ export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileI
   const kept = new Set(files.map((f) => f.key));
   // All of the cloud's were here before, so these are too; one that didn't answer then still hasn't.
   const whole = !stateOf(was, "cloud") && (!filesComing(was).length || (was as CloudParts).kept);
-  return { ...next, ...(apps.length && whole ? { kept: true, filesSilent: filesSilent(was) } : {}), files: [...next.files.filter((f) => !kept.has(f.key)), ...files], folders: [...next.folders.filter((d) => !asked.has(d.host)), ...was.folders.filter((d) => asked.has(d.host))] };
+  return { ...next, ...(apps.length && whole ? { kept: true, filesSilent: filesSilent(was), silentDids: (was as CloudParts).silentDids } : {}), files: [...next.files.filter((f) => !kept.has(f.key)), ...files], folders: [...next.folders.filter((d) => !asked.has(d.host)), ...was.folders.filter((d) => asked.has(d.host))] };
 }
 
 /** Whether a host keeps a folder's color and icon (the shell's `looks`, in no SDK type yet): an older shell drops them. */

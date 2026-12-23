@@ -1261,7 +1261,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       this.ctx.waitUntil(listed.logged);
       if (new URL(request.url).searchParams.has("parts")) return filesAsTheyCome(listed);
       // Whole, for a shell page loaded before Dec 24, 2026. Remove that on Jan 24, 2027.
-      const { apps: _, ...head } = listed.head;
+      const { apps: _, dids: _d, ...head } = listed.head;
       const all = await Promise.all(listed.parts);
       if (all.some((p) => "silent" in p)) return fail("unavailable", "The Alto cloud didn't answer. Try again.", 503);
       return json({ ...head, files: all.flatMap((p) => ("files" in p ? p.files : [])), trash: all.flatMap((p) => ("files" in p ? p.trash : [])) });

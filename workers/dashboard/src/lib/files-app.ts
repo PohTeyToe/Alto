@@ -13,7 +13,7 @@ import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
 import { builtListing } from "./hosted";
 import { callByDid } from "./backend";
-import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, peopleComing } from "./cloud";
+import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, FOLDERS, ownCloudTree, peopleComing } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
@@ -72,9 +72,9 @@ interface ListedApp {
  * until that is known `peopleComing` says so, and Browse lists again. The cloud's state stays its files' own: Browse keeps
  * what it had of a host still being asked, so a rename or a delete wouldn't show. So `parts` doesn't call the cloud loading
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
- * `filesSilent` the ones, in words, whose store didn't answer.
+ * `filesSilent`, in words, and `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; filesSilent?: string; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; filesSilent?: string; silentDids?: string[]; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -116,7 +116,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     // Nor is it known who is in the files still to come, and a Browse that doesn't read `filesComing` lists again on this.
     ...(coming || late?.size ? { peopleComing: true as const } : {}),
     ...(late?.size ? { filesComing: [...late] } : {}),
-    ...(late && !late.size && t.silentApps ? { filesSilent: t.silentApps } : {}),
+    ...(late && !late.size && t.silentApps ? { filesSilent: t.silentApps, silentDids: [...t.silent!] } : {}),
     ...((await storeOpen()) ? { store: true } : {}),
     // Who is signed in, named there when `account` is left out.
     ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),
@@ -361,9 +361,9 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     // HomePin). Home keeps its name and where it is, nothing of what is in it. `added`: false when it was there already.
     if (typeof msg.id === "string") {
       const host = str(msg.host) ?? CLOUD;
-      const tree = await loadFileTree([]);
-      if (tree.states.has(host)) throw filesUnread([host]);
-      const folder = tree.folders.find((d) => d.host === host && d.id === msg.id);
+      const { hostFolders, unread } = await ownCloudTree(FOLDERS);
+      if (unread) throw filesUnread([host]);
+      const folder = hostFolders.find((d) => d.host === host && d.id === msg.id);
       if (!folder) throw new CloudError("no-folder", "That folder is gone.");
       return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name, look: { color: folder.color, icon: folder.icon } }) };
     }

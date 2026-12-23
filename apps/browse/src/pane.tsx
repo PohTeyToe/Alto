@@ -53,7 +53,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appFiles, appsOf, authorOf, awaited, changedAt, countIn, countOf, didDocument, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, unlisted, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, unlisted, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
 import { sheetPicture } from "./sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
@@ -248,7 +248,7 @@ const openedOf = (entry: Entry) => (entry.kind === "app" ? `added ${ago(entry.ap
 function sizeOf(index: FileIndex, entry: Entry): string {
   if ("folder" in entry) return !isCounted(index, entry.folder.host) ? "" : items(countIn(index, entry.folder));
   if (entry.kind === "file") return entry.file.size === undefined ? "" : formatSize(entry.file.size);
-  const files = entry.kind === "app" && !awaited(index, { at: "library" }, "").length ? filesOf(index, entry.app) : 0;
+  const files = entry.kind === "app" && !appAwaited(index, entry.app.did) ? filesOf(index, entry.app) : 0;
   return files ? `${files} ${files === 1 ? "file" : "files"}` : "";
 }
 const leftOf = (file: TrashedFile) => {
@@ -1168,10 +1168,10 @@ function AppFiles({ app }: { app: ListedApp }) {
       <h4>Files</h4>
       {files.length ? (
         <Things entries={files} onPress={b.open} />
-      ) : awaited(b.index!, { at: "library" }, "").length ? (
+      ) : appAwaited(b.index!, app.did) ? (
         <Skeleton width={88} />
       ) : (
-        <p>{unlisted(b.index!, { at: "library" }, "") ?? "No files yet"}</p>
+        <p>{appUnlisted(b.index!, app.did) ?? "No files yet"}</p>
       )}
     </section>
   );

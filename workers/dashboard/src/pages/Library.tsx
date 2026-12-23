@@ -10,7 +10,7 @@ import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { Tabs } from "../components/Tabs";
 import { errorLine } from "../components/looks";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
-import { fileLocation, hostLabel, openHomeFile } from "../lib/files";
+import { fileLocation, openHomeFile, unlisted } from "../lib/files";
 import { useRemovals } from "../lib/remove-app";
 import { say } from "../lib/say";
 import { hostsThat, useFiles } from "../lib/use-files";
@@ -91,14 +91,14 @@ function Apps() {
 function Files() {
   const { goFromHere } = useOpenApp(failed);
   const tree = useFiles();
-  const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files.filter((f) => !f.home).sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title)) : []), [tree]);
+  const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files.filter((f) => !f.home && !f.liveFile?.home).sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title)) : []), [tree]);
   if (tree instanceof Error) return <Problem text={tree.message} />;
   // Not empty until every host has answered.
   const loading = !tree || (!files.length && hostsThat(tree, "loading").length > 0);
-  const away = hostsThat(tree, "unreachable");
+  const missing = unlisted(tree);
   return (
     <>
-      {away.length > 0 && <Problem text={`Some files aren't shown: ${away.map(hostLabel).join(", ")} didn't answer.`} />}
+      {missing && <Problem text={`Some files aren't shown: ${missing}`} />}
       <SkeletonReveal loading={loading} skeleton={<RowsSkeleton />}>
         {loading ? null : files.length ? (
           <ul className={rowGrid} aria-label="Files">
@@ -109,7 +109,7 @@ function Files() {
             ))}
           </ul>
         ) : (
-          away.length === 0 && <Empty icon="file-01" title="No files yet" line="Files you make in your apps are listed here." />
+          !missing && <Empty icon="file-01" title="No files yet" line="Files you make in your apps are listed here." />
         )}
       </SkeletonReveal>
     </>

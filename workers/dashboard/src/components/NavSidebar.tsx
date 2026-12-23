@@ -170,7 +170,8 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
   const recents = useMemo(
     () =>
       (tree && !(tree instanceof Error) ? tree.files : [])
-        .filter((file) => file.at && !file.home)
+        // An app's home file, as its host says or this device knew before it did.
+        .filter((file) => file.at && !file.home && !file.liveFile?.home)
         .sort((a, b) => b.at! - a.at!)
         .slice(0, RECENTS),
     [tree],
@@ -238,7 +239,8 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
       }
     >
       <SidebarSection label="Recents">
-        {recents.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">No files yet.</p>}
+        {/* These are the files opened on this device: they are all in the first answer. */}
+        {tree && !(tree instanceof Error) && recents.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">No files yet.</p>}
         {recents.map((file) => (
           <SidebarItem key={file.key} media={<AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />} selected={!!tab && file.liveFile?.id === tab} onClick={() => void openHomeFile(file).then(goFromHere(), failed)}>
             {file.title}

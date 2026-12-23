@@ -1,7 +1,7 @@
 // Every file a person can reach, of every app (ShellEntry GET /actors): each app's store (AppStore) says which there are,
 // and the Drives name and place them. A store nobody asked for hours can take seconds to its first answer, so the listing
 // comes in parts (?parts): a line for the person's folders and the apps to wait for, then one for each app, as it is in.
-import { appStore, keptDid, publicDid } from "./did-alias";
+import { allDids, appStore, keptDid } from "./did-alias";
 import type { AppStore } from "./app-store";
 import type { Deployed } from "./deploy";
 import { ROOT, type DriveFile } from "./drive";
@@ -29,7 +29,13 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
   ]);
   // Noted under the DID the app's data is kept by; listed under its newest (did-alias.ts), which two may share.
   const apps = new Map<string, string[]>();
-  for (const [kept, did] of await Promise.all(noted.map(async (kept) => [kept, await publicDid(exports, kept)] as const))) apps.set(did, [...(apps.get(did) ?? []), kept]);
+  /** Each of those and every DID it has had, so a device that still runs it as an older one finds it, and an app in none has no files. */
+  const dids: Record<string, string[]> = {};
+  for (const [kept, all] of await Promise.all(noted.map(async (kept) => [kept, await allDids(exports, keptDid(kept))] as const))) {
+    const did = all.at(-1)!;
+    apps.set(did, [...(apps.get(did) ?? []), kept]);
+    dids[did] = [...new Set([...(dids[did] ?? []), ...all])];
+  }
 
   const folderOf = new Map(mine.folders.map((f) => [f.id, f]));
   const pathIn = (d: DriveFile) => {
@@ -108,7 +114,7 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
     const files = all.reduce((n, p) => n + ("files" in p ? p.files.length : 0), 0);
     log("files-listed", { ms: Date.now() - began, most: took.at(-2) ?? 0, late: took.filter((ms) => ms > LATE_MS).length, apps: all.length, files, owners: others.size });
   });
-  return { head: { handle, folders: mine.folders, apps: [...apps.keys()] }, parts, logged };
+  return { head: { handle, folders: mine.folders, apps: [...apps.keys()], dids }, parts, logged };
 }
 
 /** The listing as it comes, a JSON line for each part. */
