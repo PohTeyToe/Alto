@@ -22,6 +22,12 @@
   margin-top: 2px;
 }
 
+/* Over the editor: someone else changed the lines typed here. */
+.clash {
+  flex: none;
+  padding: 8px 12px 0;
+}
+
 /* The editor (editor.tsx): the numbers, then the text, in one scroller. Lines don't wrap, so the two stay level. */
 .editor {
   flex: 1;

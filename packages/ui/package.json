@@ -41,6 +41,7 @@
     "./live": "./src/live.tsx",
     "./markdown": "./src/markdown.tsx",
     "./marquee": "./src/marquee.ts",
+    "./merge-lines": "./src/merge-lines.ts",
     "./rebase": "./src/rebase.ts",
     "./retry": "./src/retry.ts",
     "./styles.css": "./src/styles.css",

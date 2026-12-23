@@ -1,21 +1,24 @@
 // IDE's page: a project's files in a sidebar, the open ones as tabs, and the one in front in an editor, live for
 // everyone on the project. The state and the commands are the file's Statewire host's (backend/src/host.ts), over
 // cloudTransport; an agent's change shows the moment it is made. What is typed is written 600ms after the last key, and
-// kept here until the project has it. Which files are open is this page's alone. Drawn with the kit (alto-ui/kit,
+// kept here until the project has it. A file that changed meanwhile keeps both changes, merged line by line; where both
+// changed the same lines, what is typed stays here and the person picks (useEdits). Which files are open is this page's alone. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
 import { Add01Icon, Delete02Icon, Edit02Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
-import { Confirm, Dialog, IconButton, Item, Menu, Sidebar, SidebarItem, SidebarSection, TabStrip, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Confirm, Dialog, IconButton, Item, Menu, Notice, Sidebar, SidebarItem, SidebarSection, TabStrip, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Code } from "alto-ui/kit/code";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
+import { mergeLines } from "alto-ui/merge-lines";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire, type Statewire } from "statewire";
-import type { Commands, State } from "../backend/src/host";
-import { Editor } from "./editor";
+import { StatewireSendError, useStatewire, type Statewire } from "statewire";
+import type { Commands, Stale, State } from "../backend/src/host";
+import { Editor, MAX_COLORED } from "./editor";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
@@ -43,7 +46,7 @@ function tree(files: File[]): Folder {
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
   const file = draft.files.find((f) => f.id === command.params[0]);
   if (command.method === "create") {
-    if (!file) draft.files.push({ id: command.params[0], path: command.params[1].trim(), text: command.params[2] ?? "" });
+    if (!file) draft.files.push({ id: command.params[0], path: command.params[1].trim(), text: command.params[2] ?? "", version: "" });
   } else if (command.method === "write") {
     if (file) file.text = command.params[1];
   } else if (command.method === "rename") {
@@ -51,50 +54,122 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   } else draft.files = draft.files.filter((f) => f !== file);
 }
 
+/** A command's refusal: its code, and what came with it. */
+const refusal = (e: unknown) => (e instanceof StatewireSendError ? (e.failure as { code?: string; payload?: unknown }) : {});
+
+/** What is typed in a file: over `base`, its text at `version`. `clash`: someone else changed the same lines since. */
+type Edit = { text: string; base: string; version: string; clash?: boolean };
+interface Writes {
+  write: (id: string, text: string, version: string) => Promise<{ version: string }>;
+  refused: (e: unknown) => void;
+  /** Someone else removed a file with text typed in it that the project never had. */
+  removed: (path: string, text: string) => void;
+}
+
 /**
  * What is typed in each file and isn't in the project yet: written 600ms after the last key. Text the project refused
- * stays, so nothing typed is lost, and goes again with the next key or ⌘S.
+ * stays, so nothing typed is lost, and goes again with the next key or ⌘S. When the file has changed since the typing
+ * began, the two changes are merged and written; where they clash, it waits for the person (keepMine, takeTheirs).
  */
-function useEdits(write: (id: string, text: string) => Promise<unknown>, refused: (e: unknown) => void) {
+function useEdits(project: Writes) {
   const [, redraw] = useState(0);
-  const latest = useRef({ write, refused });
-  latest.current = { write, refused };
+  const latest = useRef(project);
+  latest.current = project;
   const [edits] = useState(() => {
-    let typed: Record<string, string> = {};
+    let typed: Record<string, Edit> = {};
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
-    const set = (next: Record<string, string>) => {
+    /** Each file's writes, one after another: the next is over the text the last one left. */
+    const sending = new Map<string, Promise<boolean>>();
+    const paths = new Map<string, string>();
+    /** The files this person removes, whose typing goes with them. */
+    const removing = new Set<string>();
+    const set = (next: Record<string, Edit>) => {
       typed = next;
       redraw((n) => n + 1);
     };
-    const without = (id: string) => Object.fromEntries(Object.entries(typed).filter(([other]) => other !== id));
-    async function send(id: string): Promise<boolean> {
+    const put = (id: string, edit: Edit) => set({ ...typed, [id]: edit });
+    const drop = (id: string) => {
       clearTimeout(timers.get(id));
       timers.delete(id);
-      const text = typed[id];
-      if (text === undefined) return true;
-      try {
-        await latest.current.write(id, text);
-      } catch (e) {
-        latest.current.refused(e);
-        return false;
+      set(Object.fromEntries(Object.entries(typed).filter(([other]) => other !== id)));
+    };
+    async function write(id: string): Promise<boolean> {
+      for (;;) {
+        const edit = typed[id];
+        if (!edit) return true;
+        let version: string;
+        try {
+          ({ version } = await latest.current.write(id, edit.text, edit.version));
+        } catch (e) {
+          const { code, payload } = refusal(e);
+          // A file that is gone is keep's to tell.
+          if (code !== "stale") {
+            if (code !== "not-found") latest.current.refused(e);
+            return false;
+          }
+          const theirs = payload as Stale;
+          const now = typed[id];
+          if (!now) return true;
+          const both = mergeLines(now.base, now.text, theirs.text);
+          if (both.clash) {
+            put(id, { ...now, clash: true });
+            return false;
+          }
+          put(id, { text: both.text, base: theirs.text, version: theirs.version });
+          continue;
+        }
+        const now = typed[id];
+        // Unless more was typed meanwhile: that goes when its own time comes.
+        if (now?.text === edit.text) drop(id);
+        else if (now) put(id, { text: now.text, base: edit.text, version });
+        return true;
       }
-      // Unless more was typed meanwhile: that goes when its own time comes.
-      if (typed[id] === text) set(without(id));
-      return true;
+    }
+    function send(id: string): Promise<boolean> {
+      clearTimeout(timers.get(id));
+      timers.delete(id);
+      const sent = (sending.get(id) ?? Promise.resolve(true)).then(() => write(id));
+      sending.set(id, sent);
+      return sent;
     }
     return {
-      text: (file: File) => typed[file.id] ?? file.text,
-      type(id: string, text: string) {
-        set({ ...typed, [id]: text });
+      text: (file: File) => typed[file.id]?.text ?? file.text,
+      type(file: File, text: string) {
+        const { id } = file;
+        put(id, { ...(typed[id] ?? { base: file.text, version: file.version }), text });
         clearTimeout(timers.get(id));
         timers.set(id, setTimeout(() => void send(id), 600));
       },
       /** Writes everything typed now. Whether the project took it all. */
       flush: async () => (await Promise.all(Object.keys(typed).map(send))).every(Boolean),
       waiting: () => Object.keys(typed).length > 0,
-      /** A file that is gone takes what was typed in it along. */
+      clashes: (file: File) => !!typed[file.id]?.clash,
+      /** Ends a clash with what is typed here on the lines both changed. The rest of their change is kept. */
+      keepMine(file: File) {
+        const edit = typed[file.id];
+        if (!edit) return;
+        put(file.id, { text: mergeLines(edit.base, edit.text, file.text).text, base: file.text, version: file.version });
+        void send(file.id);
+      },
+      /** Ends a clash with the file as the project has it. */
+      takeTheirs: (file: File) => drop(file.id),
+      /** Removes a file by `remove`, and what is typed in it. */
+      async remove(id: string, remove: () => Promise<unknown>) {
+        removing.add(id);
+        try {
+          await remove();
+        } finally {
+          removing.delete(id);
+        }
+      },
+      /** What was typed in a file that is gone goes too, but is handed over first when someone else removed it. */
       keep(files: File[]) {
-        for (const id of Object.keys(typed)) if (!files.some((f) => f.id === id)) (clearTimeout(timers.get(id)), timers.delete(id), set(without(id)));
+        for (const file of files) paths.set(file.id, file.path);
+        for (const [id, edit] of Object.entries(typed)) {
+          if (files.some((f) => f.id === id)) continue;
+          drop(id);
+          if (!removing.has(id)) latest.current.removed(paths.get(id)!, edit.text);
+        }
       },
     };
   });
@@ -107,9 +182,12 @@ function Project({ worker }: { worker: LiveWorker }) {
   const canEdit = useCanWrite(worker);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const say = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
-  const edits = useEdits((id, text) => commands.write(id, text), say);
-
   const files = state?.files;
+  const edits = useEdits({
+    write: (id, text, version) => commands.write(id, text, version),
+    refused: say,
+    removed: (path, text) => setToasts([{ id: Date.now(), text: `${nameOf(path)} was removed while you typed in it.`, problem: true, action: { label: "Bring back", run: () => void bringBack(path, text) } }]),
+  });
   useEffect(() => {
     if (files) edits.keep(files);
   }, [edits, files]);
@@ -139,6 +217,8 @@ function Project({ worker }: { worker: LiveWorker }) {
   const root = useMemo(() => tree(files ?? []), [files]);
   const [naming, setNaming] = useState<{ open: boolean; file?: File; path: string }>({ open: false, path: "" });
   const [removing, setRemoving] = useState<{ open: boolean; file?: File }>({ open: false });
+  /** The file whose other version is shown, where someone else changed the lines typed here. */
+  const [comparing, setComparing] = useState<{ open: boolean; id?: string }>({ open: false });
   const sending = useRef(false);
 
   if (!files) return <Waiting connection={connection} worker={worker} what="project" />;
@@ -158,6 +238,9 @@ function Project({ worker }: { worker: LiveWorker }) {
     setTabs(ids.filter((other) => other !== id));
     if (current?.id === id) setFront((open[at + 1] ?? open[at - 1])?.id);
   }
+  // The one in front first; one whose tab was closed is told of too, as its text isn't in the project.
+  const clash = [current, ...files].find((f) => f && edits.clashes(f));
+  const compared = files.find((f) => f.id === comparing.id);
   const newFile = () => setNaming({ open: true, path: "" });
 
   async function name(e: FormEvent) {
@@ -177,6 +260,18 @@ function Project({ worker }: { worker: LiveWorker }) {
       say(e);
     } finally {
       sending.current = false;
+    }
+  }
+
+  /** Makes a removed file again, beside one that took its path meanwhile. */
+  async function bringBack(path: string, text: string) {
+    const id = crypto.randomUUID();
+    try {
+      await commands.create(id, files!.some((f) => f.path === path) ? `${path}.yours` : path, text);
+      setTabs((now) => [...(now ?? ids), id]);
+      setFront(id);
+    } catch (e) {
+      setToasts([{ id: Date.now(), text: errorText(e), problem: true, action: { label: "Bring back", run: () => void bringBack(path, text) } }]);
     }
   }
 
@@ -206,8 +301,15 @@ function Project({ worker }: { worker: LiveWorker }) {
           </Sidebar>
         }
       >
+        {clash && (
+          <div className="clash">
+            <Notice tone="warning" title={`Someone else, or an agent, changed the same lines of ${nameOf(clash.path)}`} action={{ label: "See their version", run: () => setComparing({ open: true, id: clash.id }) }}>
+              What you typed is still here, and isn't saved yet.
+            </Notice>
+          </div>
+        )}
         {current ? (
-          <Editor key={current.id} path={current.path} text={edits.text(current)} readOnly={!canEdit} onType={(text) => edits.type(current.id, text)} />
+          <Editor key={current.id} path={current.path} text={edits.text(current)} readOnly={!canEdit} onType={(text) => edits.type(current, text)} />
         ) : (
           <div className="alone">
             <p>{files.length ? "No file open." : "No files yet."}</p>
@@ -249,10 +351,29 @@ function Project({ worker }: { worker: LiveWorker }) {
         onOpenChange={(open) => setRemoving((now) => ({ ...now, open }))}
         title={`Remove ${removing.file ? nameOf(removing.file.path) : "this file"}?`}
         action="Remove"
-        onAction={() => commands.remove(removing.file!.id).catch(say)}
+        onAction={() => edits.remove(removing.file!.id, () => commands.remove(removing.file!.id)).catch(say)}
       >
         It's gone for everyone on the project.
       </Confirm>
+      <Dialog
+        open={comparing.open && !!compared}
+        onOpenChange={(open) => setComparing((now) => ({ ...now, open }))}
+        title={`Their version of ${compared ? nameOf(compared.path) : "this file"}`}
+        about="Keep mine puts your text on the lines you both changed, and keeps the rest of theirs."
+        width={720}
+        foot={
+          <>
+            <button type="button" className="outline-btn" onClick={() => (edits.takeTheirs(compared!), setComparing({ open: false, id: compared!.id }))}>
+              Use theirs
+            </button>
+            <button type="button" className="solid-btn" onClick={() => (edits.keepMine(compared!), setComparing({ open: false, id: compared!.id }))}>
+              Keep mine
+            </button>
+          </>
+        }
+      >
+        {compared && <Code title={compared.path} code={compared.text} language={compared.text.length <= MAX_COLORED ? compared.path.slice(compared.path.lastIndexOf(".") + 1) : ""} />}
+      </Dialog>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );

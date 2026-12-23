@@ -56,6 +56,9 @@ on a page drawn with the kit. Read the four files below before you change them, 
   text). And whoever can write the shared text can write any number: bound every number read from it (Canvas takes
   whole-number stamps up to 1e15). Bound a merged stamp by a constant, never by this page's clock, which may be far
   behind the others'.
+- A page or a tool that saves a whole text also says which version of it it changed, and the host refuses a stale one or
+  merges it (`alto-ui/merge-lines`, as IDE does): else typing erases what an agent wrote in the same moment. Try that in
+  the stub, an agent's write between the last key and the save.
 - A command names things by id, changes as little as it can, and gives the same result when it is sent twice: the page makes a new thing's id, so adding
   it again adds nothing (baseline's `add` is simpler than that).
 - ⌘S is Alto's: it asks a draft's name and folder, and says Saved. An app with text of its own still to write holds the
