@@ -45,8 +45,8 @@ const PAGES = {
   "/explore": { build: "shell", draws: ".explore-page .ex-explore" },
   // The landing page's build: the text, then its Explore.
   "/privacy": { build: "landing", program: true, draws: ".ex-legal", press: 'a.hs-navbar-link[href="/explore"]', then: ".ex-explore" },
-  // Where a stranger is refused: the landing page saying so, or the shell once Alto isn't for members only.
-  "/settings": { draws: ".ex-empty, .shell" },
+  // Where a stranger is refused: the refusal's plain page (members-only.ts page) with its Sign in, or the shell once Alto isn't for members only.
+  "/settings": { draws: "#sign-in, .shell" },
 };
 /** Which build a page's HTML is of, by the script it names. */
 const buildOf = (html) => (/<script\b[^>]*\bsrc="\/explore\/assets\//.test(html) ? "landing" : "shell");
