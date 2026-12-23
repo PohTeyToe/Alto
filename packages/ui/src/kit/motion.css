@@ -172,11 +172,6 @@
   -webkit-text-fill-color: transparent;
   animation: shimmer 2s linear infinite;
 }
-@keyframes shimmer {
-  to {
-    background-position: 0 0;
-  }
-}
 
 .streaming {
   white-space: pre-wrap;
