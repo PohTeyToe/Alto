@@ -1,7 +1,7 @@
 // What a box may fetch, as Alto's cloud Gateway allows it (the kit's checkEgress): https on 443 to a host the app's
 // alto.network lists, every address public. altod then connects to an address the check answered, so a name that
 // changes its answer between the check and the connection (DNS rebinding) can't reach another one.
-import { lookup as dnsLookup } from "node:dns/promises";
+import { Resolver } from "node:dns/promises";
 import type { IncomingMessage } from "node:http";
 import type { LookupFunction } from "node:net";
 import { request as httpsRequest } from "node:https";
@@ -13,7 +13,24 @@ import { checkEgress, isPrivateAddress, type Network } from "./kit.ts";
 
 export type Lookup = (host: string) => Promise<string[]>;
 
-export const systemLookup: Lookup = async (host) => (await dnsLookup(host, { all: true, verbatim: true })).map((a) => a.address);
+/** A lookup takes at most this long, less than the 5 s a client document may take. */
+const LOOKUP_MS = 4_000;
+
+/**
+ * Every address of a name, IPv4 first, from the machine's DNS servers. Not dns.lookup: that can't be stopped, and holds
+ * one of the process's few threads for as long as the name's own server likes, so a stranger's slow names would keep
+ * out everyone else's. It doesn't read /etc/hosts.
+ */
+export const systemLookup: Lookup = async (host) => {
+  const resolver = new Resolver({ timeout: 1_000, tries: 3 });
+  const timer = setTimeout(() => resolver.cancel(), LOOKUP_MS);
+  try {
+    // A name may have addresses of one kind only, which the other's question answers with an error.
+    return (await Promise.allSettled([resolver.resolve4(host), resolver.resolve6(host)])).flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 /** Each request takes at most this long to answer its headers. */
 const ANSWER_MS = 30_000;
@@ -40,7 +57,7 @@ export function boxOutbound(network: Network, lookup: Lookup = systemLookup) {
     const url = new URL(request.url);
     const verdict = await checkEgress(url, network, lookup);
     if (!verdict.ok) return new Response(verdict.message, { status: verdict.status, headers: { "content-type": "text/plain; charset=utf-8" } });
-    return send(request, url, verdict.addresses[0]!);
+    return send(request, url, verdict.addresses);
   };
 }
 
@@ -57,20 +74,19 @@ export async function checkedGet(
   if (url.protocol !== "https:" || url.port !== "") throw new Error(`altod fetches https on port 443 only, not ${url.protocol}//${url.host}.`);
   const name = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(name)) throw new Error(`altod fetches names, not addresses like ${url.hostname}.`);
-  // A lookup can't be cancelled, and the name's own DNS server decides how long it takes: the signal ends the wait for it.
-  const ended = new Promise<never>((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true }));
-  const addresses = await Promise.race([lookup(name).catch(() => [] as string[]), ended]);
+  const addresses = await lookup(name).catch(() => [] as string[]);
   if (addresses.length === 0) throw new Error(`couldn't look up ${name}.`);
   if (addresses.some(isPrivateAddress)) throw new Error(`${name} resolves to a private address.`);
   const request = new Request(url, { ...(init.signal ? { signal: init.signal } : {}), ...(init.headers ? { headers: init.headers } : {}) });
-  return send(request, url, addresses[0]!);
+  return send(request, url, addresses);
 }
 
-async function send(request: Request, url: URL, address: string): Promise<Response> {
-  const family = address.includes(":") ? 6 : 4;
+/** `addresses`: the checked ones. Node connects to the first that answers, as this machine may have no IPv4 or no IPv6. */
+async function send(request: Request, url: URL, addresses: string[]): Promise<Response> {
+  const checked = addresses.map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
   const pinned: LookupFunction = (_host, options, cb) => {
-    if (options.all) (cb as (e: null, a: { address: string; family: number }[]) => void)(null, [{ address, family }]);
-    else (cb as (e: null, a: string, f: number) => void)(null, address, family);
+    if (options.all) (cb as (e: null, a: { address: string; family: number }[]) => void)(null, checked);
+    else (cb as (e: null, a: string, f: number) => void)(null, checked[0]!.address, checked[0]!.family);
   };
   const headers: Record<string, string> = {};
   for (const [k, v] of request.headers) if (!HOP.has(k)) headers[k] = v;
