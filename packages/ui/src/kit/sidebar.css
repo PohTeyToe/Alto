@@ -122,8 +122,7 @@
   color: var(--kit-ink-2);
 }
 .sidebar-item:hover > :is(a, button),
-.sidebar-item > :is(a, button):focus-visible,
-.sidebar-item > [aria-expanded="true"] {
+.sidebar-item > :is(a, button):focus-visible {
   background: color-mix(in srgb, var(--kit-hover) 70%, transparent);
 }
 .sidebar-item > [aria-current] {
