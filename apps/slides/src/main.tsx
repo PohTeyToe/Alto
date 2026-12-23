@@ -5,6 +5,7 @@
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { AppName } from "alto-ui/app-name";
 import { Button, cn } from "alto-ui";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Markdown } from "alto-ui/markdown";
@@ -504,7 +505,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
 
   const header = (
     <header className="sticky top-0 z-10 flex h-bar items-center gap-2 border-b bg-background px-gutter">
-      <h1 className="text-title">Slides</h1>
+      <h1 className="text-title"><AppName /></h1>
       <span className="min-w-0 flex-1 truncate text-meta text-muted-foreground tabular-nums">
         {editing && slides.length ? `Slide ${current + 1} of ${slides.length}` : slides.length === 1 ? "1 slide" : `${slides.length} slides`}
       </span>
@@ -601,7 +602,7 @@ function Bare({ children }: { children: ReactNode }) {
   return (
     <div className="text-body">
       <header className="sticky top-0 z-10 flex h-bar items-center border-b bg-background px-gutter">
-        <h1 className="text-title">Slides</h1>
+        <h1 className="text-title"><AppName /></h1>
       </header>
       <main className="mx-auto max-w-3xl px-gutter">{children}</main>
     </div>

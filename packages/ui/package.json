@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./ago": "./src/ago.ts",
+    "./app-name": "./src/app-name.ts",
     "./clipboard": "./src/clipboard.ts",
     "./diff": "./src/diff.tsx",
     "./diff-counts": "./src/diff-counts.ts",
