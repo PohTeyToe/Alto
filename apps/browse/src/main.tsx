@@ -621,6 +621,12 @@ function App() {
     await load();
   }
 
+  /** Files that went from here: out of the list and the panel now, though their host may be a while listing the rest again. */
+  function went(keys: string[]) {
+    setBeside((was) => without(was, (t) => keys.includes(t.file.key)));
+    setListed((was) => was && { ...was, files: was.files.filter((f) => !keys.includes(f.key)) });
+  }
+
   // A host or folder that went away: the nearest place still there.
   const place = index ? nearest(index, trail.places[trail.at]!) : trail.places[trail.at]!;
   // Recents and Trash have an order of their own, and every other page shares one: by name where it has no such order.
@@ -798,9 +804,7 @@ function App() {
         const { key } = entry.file;
         const gone = async () => {
           await (word === "Leave" ? alto.files.openInApp(`leave:${key}`) : alto.files.delete(key, { from: entry.name }));
-          setBeside((was) => without(was, (t) => t.file.key === key));
-          // Gone from here now, though its host may be a while listing the rest again.
-          setListed((was) => was && { ...was, files: was.files.filter((f) => f.key !== key) });
+          went([key]);
         };
         void run(gone, failing);
       } else if (entry.kind === "folder") void run(() => alto.files.folders.delete(entry.folder.host, entry.folder.id), failing);
@@ -846,7 +850,8 @@ function App() {
       const gone = async () => {
         // Alto asks once for them all; folders go only when they are empty, so after what may be in them.
         if (keys.length) await alto.files.openInApp(`drop:${JSON.stringify(keys)}`);
-        setBeside((was) => without(was, (t) => keys.includes(t.file.key) || entries.some((e) => e.kind === "app" && e.app.did === t.file.app.did)));
+        went(keys);
+        setBeside((was) => without(was, (t) => entries.some((e) => e.kind === "app" && e.app.did === t.file.app.did)));
         await each(folders, (d) => alto.files.folders.delete(d.host, d.id));
       };
       void run(gone, failing);

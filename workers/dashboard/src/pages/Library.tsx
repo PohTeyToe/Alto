@@ -205,7 +205,7 @@ function Everything() {
                 </li>
               ))}
             </Kind>
-            <Kind name="Folders" count={tree.folders.length} partly={tree.states.size > 0 && !tree.late}>
+            <Kind name="Folders" count={tree.folders.length} partly={tree.states.has(CLOUD) && !tree.late}>
               {[...tree.folders].sort(byName).map((d) => (
                 <li key={`${d.host}:${d.id}`}>
                   <FolderRow folder={d} tree={tree} />
