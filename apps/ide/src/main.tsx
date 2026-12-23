@@ -252,8 +252,8 @@ function Project({ worker }: { worker: LiveWorker }) {
       if (naming.file) await commands.rename(naming.file.id, path);
       else {
         const id = crypto.randomUUID();
-        show(id);
         await commands.create(id, path);
+        show(id);
       }
       setNaming((now) => ({ ...now, open: false }));
     } catch (e) {
