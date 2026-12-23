@@ -26,6 +26,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, refusal } from "./members-only";
 import { isLegal, pageAt } from "./explore/pages";
+import { isNowhere } from "./src/lib/shell-paths";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
@@ -596,7 +597,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // /explore/ is where its files are. The two texts are for whatever asks: a program that reads them says nothing of itself.
   const landing = pageAt(pathname);
   const atLanding = landing !== undefined && read && (isPageLoad(request) || isLegal(landing));
-  if (!env.ALTO_MEMBERS_ONLY && !discordGateOn(env) && !atLanding) return appFile(request, env);
+  // An address nothing can be at: the shell says so (src/pages/PathOpen.tsx), to a guest too.
+  const nowhere = read && isPageLoad(request) && isNowhere(pathname);
+  if (!env.ALTO_MEMBERS_ONLY && !discordGateOn(env) && !atLanding) return notFound(await appFile(request, env), nowhere);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {
     const res = await appFile(request, env);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
@@ -611,7 +614,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   if (atLanding && (!isPageLoad(request) || (session && no))) return withCookies(await landingPage(request, env), setCookies);
   // A guest: signed out at Home or one of those pages, or fetching what they run on (scripts, styles and fonts). Any
   // other page of the shell asks a guest to sign in first, and comes back to it.
-  const guest = !session && (atHome || atLanding || !isPageLoad(request));
+  const guest = !session && (atHome || atLanding || nowhere || !isPageLoad(request));
   if (members && session) noteRefusedSignIn(request, session, env, ctx);
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
@@ -620,9 +623,12 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // A page that is refused is the landing page saying so, in the look of the rest (landingPage); a file is the refusal itself.
   const answer = guest ? null : no;
   const refusedPage = answer && isPageLoad(request) && !gate ? await landingPage(request, env, { status: answer.status, who: session?.user.email }) : answer;
-  const shell = refusedPage ?? (await appFile(request, env));
+  const shell = refusedPage ?? notFound(await appFile(request, env), nowhere);
   return withCookies(atLanding && isLegal(landing) && !refusedPage ? await withWords(shell, request, env, landing) : shell, [...setCookies, ...broker]);
 }
+
+/** The shell's page as a 404, where nothing can be at the address (`nowhere`). */
+const notFound = (shell: Response, nowhere: boolean): Response => (nowhere && shell.status === 200 ? new Response(shell.body, { status: 404, headers: shell.headers }) : shell);
 
 /**
  * The shell's page at the privacy policy or the terms, with the text in it too, as the landing page's own has it
@@ -1342,8 +1348,13 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname === "/llms.txt") {
     // For agents: what Alto is, how to start, and the docs as Markdown (explore/guides.ts makes it with the docs).
     res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}llms.txt`, request.url)));
+  } else if (/^\/docs(?:\/[\w-]*)?\/?$/.test(pathname)) {
+    // The docs as someone types them: Explore's Docs, on that page of them (src/name.ts DOCS).
+    const slug = pathname.split("/")[2];
+    res = new Response(null, { status: 302, headers: { Location: `/explore#docs${slug ? `/${slug}` : ""}` } });
   } else if (pathname === "/robots.txt") {
-    res = new Response("User-agent: *\nAllow: /explore\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    // Home itself and the icons, for the preview a site makes of a link to Alto (index.html og:image).
+    res = new Response("User-agent: *\nAllow: /$\nAllow: /icons/\nAllow: /explore\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } else {
     res = await shellFile(request, env, ctx);
     // A top-level text file this deploy doesn't have (/sitemap.xml, /AGENTS.md) is a 404, never the shell's page.

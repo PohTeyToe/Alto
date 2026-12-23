@@ -25,6 +25,7 @@ import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";
+import { DOCS } from "./name";
 
 // The dev server's shell says so in the browser's tab.
 if (import.meta.env.DEV) document.title += " dev";
@@ -48,6 +49,11 @@ const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default:
 function ChatMoved() {
   const { thread } = useParams();
   return <Navigate to={thread ? `/chat/${thread}` : "/chat"} replace />;
+}
+/** /docs, and /docs/<slug>: Explore's Docs. */
+function DocsMoved() {
+  const { slug } = useParams();
+  return <Navigate to={`${DOCS}${slug ? `/${slug}` : ""}`} replace />;
 }
 const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("./pages/Explore").then((m) => ({ default: m.Explore })));
@@ -119,6 +125,8 @@ function start() {
                 <Route path="explore" element={<Explore page="explore" />} />
                 <Route path="privacy" element={<Explore page="privacy" />} />
                 <Route path="terms" element={<Explore page="terms" />} />
+                {/* The docs as someone types them (worker.ts redirects a page load the same way). */}
+                <Route path="docs/:slug?" element={<DocsMoved />} />
                 {/* Chat: a conversation with the assistant, and /chat/<thread> one already begun (src/pages/Dev.tsx). The same page as a draft's, so the assistant stays as it is across them. Reserved, as "agents" is. */}
                 <Route path="chat/:thread?" element={<Dev />} />
                 {/* Where Chat was: Developer's home, and /dev/chat. The drafts and the unpublished apps Developer listed are in Library. */}
@@ -137,7 +145,7 @@ function start() {
                 <Route path="accounts" element={<Dashboard />} />
                 {/* A file's address: /<owner's handle>/<folders>/<name> (src/pages/PathOpen.tsx). Handles never name a route above. */}
                 <Route path=":handle/*" element={<PathOpen />} />
-                {/* Only a path that :handle/* doesn't take (one starting //) lands here; PathOpen sends any other non-address home. */}
+                {/* Only a path that :handle/* doesn't take (one starting //) lands here; PathOpen says of any other non-address that nothing is there. */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
