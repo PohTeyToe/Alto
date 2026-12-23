@@ -10,6 +10,8 @@ pnpm dev        # Alto on http://localhost:10031
 pnpm sandbox    # app sandbox on :10032, in a second terminal: apps need it to open
 ```
 
+Signing in on your own copy is for our team for now. Without it you get Home, with Canvas and Stickies kept in your browser, and any one app by itself, as below.
+
 Run one app from `apps/`:
 
 ```sh
