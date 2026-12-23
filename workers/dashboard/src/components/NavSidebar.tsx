@@ -235,7 +235,7 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
               <Button className={wide} onClick={add.start}>
                 Create
               </Button>
-              <Button className={`${wide} bg-transparent! text-foreground! [box-shadow:inset_0_0_0_1px_var(--border)] hover:bg-hover!`} onClick={() => signIn()}>
+              <Button outlined className={wide} onClick={() => signIn()}>
                 Log in
               </Button>
             </div>
