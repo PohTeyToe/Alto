@@ -322,21 +322,22 @@ const bundlePath = (url: string) => /(\.wbn|\/bundles\/[^/]+\/[0-9a-f]{64})$/i.t
 /**
  * Gets the app a host named for one of its files: the build the host keeps, its bundle, or the newest build its update
  * feed lists. Read by range where it is served (src/lib/hosted.ts), so nothing is downloaded; else installed whole.
+ * `fromLink`: a link or a file someone shared brings it here, so it isn't one the person added (first-open.ts).
  */
-export async function installRef(ref: AppRef): Promise<AppSummary> {
+export async function installRef(ref: AppRef, fromLink: boolean): Promise<AppSummary> {
   // Only the app the host named: its file runs under that DID.
-  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { did: ref.did });
+  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { did: ref.did, fromLink });
   const src = ref.src;
-  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { did: ref.did });
+  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { did: ref.did, fromLink });
   const res = await fetch(src, { credentials: "omit" });
   if (!res.ok) throw new Error(`Couldn't get ${ref.name ?? "the app"} from ${src} (${res.status}).`);
   if ((res.headers.get("content-type") ?? "").includes("json")) {
     const newest = pickUpdate(parseUpdateManifest(await res.json(), src), undefined);
     if (!newest) throw new Error(`${src} lists no build of ${ref.name ?? "the app"}.`);
-    return installFrom(newest.src, { did: ref.did, hash: newest.hash });
+    return installFrom(newest.src, { did: ref.did, hash: newest.hash, fromLink });
   }
   const bytes = await res.arrayBuffer();
-  return installFrom(src, { did: ref.did, download: async () => bytes });
+  return installFrom(src, { did: ref.did, download: async () => bytes, fromLink });
 }
 
 // --- Delete
@@ -423,7 +424,7 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
 
 /** The installed app of a file Restore brings back: installed now when it isn't on this device (as opening one of its files does). */
 async function trashApp(t: TrashFile): Promise<InstalledApp> {
-  const id = t.install ? (await installRef(t.install)).id : t.app.id;
+  const id = t.install ? (await installRef(t.install, false)).id : t.app.id;
   if (t.install) dropCloudTreeCache();
   const app = await getApp(id);
   if (!app) throw new Error("That app is gone.");
@@ -448,10 +449,14 @@ export async function liveFileForLiveWorker(app: Pick<InstalledApp, "id" | "bund
   return ((await findLiveWorkerLiveFile(app.id, liveWorker)) ?? (await createLiveFile(app, { kind: "cloud", actor: liveWorker, from, ...(title ? { title } : {}) }))).id;
 }
 
-/** Opens a Home file: the live file id to navigate to. */
+/**
+ * Opens a Home file: the live file id to navigate to. Someone else's file brings an app the person didn't add, which
+ * this press counts for (first-open.ts); a file of their own, one they had.
+ */
 export async function openHomeFile(f: HomeFile): Promise<string> {
   if (f.liveFile) return f.liveFile.id;
-  const app = f.install ? await installRef(f.install) : f.app;
+  const app = f.install ? await installRef(f.install, f.role !== "owner") : f.app;
+  if (f.install) await pressedInAlto(app.id);
   return liveFileForLiveWorker(app, f.liveWorker!, "home", f.title !== app.name ? f.title : undefined);
 }
 
