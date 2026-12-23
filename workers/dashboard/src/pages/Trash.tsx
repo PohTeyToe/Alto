@@ -1,0 +1,147 @@
+// Trash (/trash): the files the person deleted, each with its app and its days left, a page of the shell's own as well
+// as a place in Browse. A row has Put back and Delete now; Empty Trash deletes them all. Only the Alto cloud keeps a
+// Trash, for 30 days (lib/live-workers/model.ts). "trash" is a reserved handle.
+import { useEffect, useRef, useState } from "react";
+import { AppIcon } from "../components/AppIcon";
+import { Button, IconButton, ghostButton } from "../components/Button";
+import { ConfirmDialog } from "../components/HomeSheets";
+import { Icon } from "../components/Icon";
+import { Menu, MenuItem } from "../components/Menu";
+import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
+import { errorLine } from "../components/looks";
+import { loadTrash, purgeFile, restoreFile, type TrashFile } from "../lib/files";
+import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
+import { say } from "../lib/say";
+
+const DAY = 24 * 60 * 60 * 1000;
+const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function Trash() {
+  const [files, setFiles] = useState<TrashFile[] | Error>();
+  const [again, setAgain] = useState(0);
+  /** What Delete now, or Empty Trash, asks about first. */
+  const [asking, setAsking] = useState<TrashFile | "all" | null>(null);
+  useEffect(() => {
+    let stale = false;
+    void loadTrash().then((list) => !stale && setFiles(list.sort((a, b) => b.deleted - a.deleted)), (e: unknown) => !stale && setFiles(e instanceof Error ? e : new Error(String(e))));
+    return () => {
+      stale = true;
+    };
+  }, [again]);
+  const changed = () => setAgain((n) => n + 1);
+  const list = Array.isArray(files) ? files : [];
+  const now = Date.now();
+  return (
+    // A column down the middle, as Library's is.
+    <div className="trash @container flex-1 min-w-0 box-border w-full max-w-252 mx-auto pt-12 px-6 pb-24 text-body leading-body max-desk:pt-6 max-[360px]:px-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="m-0 text-title-lg leading-8 font-medium tracking-[-0.01em]">Trash</h1>
+          <p className="mt-1 mx-0 mb-0 text-muted-foreground text-pretty">Files you deleted. Each is deleted for good after {TRASH_DAYS} days.</p>
+        </div>
+        {list.length > 0 && (
+          <Button className="secondary" onClick={() => setAsking("all")}>
+            Empty Trash
+          </Button>
+        )}
+      </div>
+      <div className="mt-8">
+        {files instanceof Error ? (
+          <p className={errorLine} role="alert">
+            {files.message}{" "}
+            <button type="button" className={ghostButton} onClick={changed}>
+              Try again
+            </button>
+          </p>
+        ) : (
+          <SkeletonReveal loading={!files} skeleton={<RowsSkeleton />}>
+            {!files ? null : list.length ? (
+              <ul className="grid grid-cols-2 gap-x-8 gap-y-1 @max-[640px]:grid-cols-1 m-0 p-0 list-none [&>li]:min-w-0" aria-label="Deleted files">
+                {list.map((t) => {
+                  const left = Math.max(1, Math.ceil((purgeAt(t.deleted) - now) / DAY));
+                  return (
+                    <li key={t.key} className="flex items-center gap-3 py-1.5 [--icon:40px]">
+                      <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
+                      <span className="flex-1 min-w-0 flex flex-col [&>span]:truncate">
+                        <span className="text-body leading-body font-medium">{t.title}</span>
+                        <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>
+                      </span>
+                      <More file={t} onRestore={() => void restoreFile(t).then(changed, failed)} onPurge={() => setAsking(t)} />
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <section className="flex flex-col items-center gap-4 pt-18 text-center max-desk:pt-12">
+                <span className="flex-none grid place-items-center size-10 rounded-md bg-muted text-ink-secondary">
+                  <Icon name="delete-02" size={20} />
+                </span>
+                <div className="flex flex-col gap-2 max-w-120">
+                  <h2 className="m-0 text-heading leading-heading font-medium">Trash is empty</h2>
+                  <p className="m-0 text-muted-foreground text-balance">A file you delete can be put back from here.</p>
+                </div>
+              </section>
+            )}
+          </SkeletonReveal>
+        )}
+      </div>
+      {asking && (
+        <ConfirmDialog
+          key={asking === "all" ? "all" : asking.key}
+          title={asking === "all" ? "Empty Trash?" : `Delete ${asking.title} now?`}
+          text={asking === "all" ? `${list.length === 1 ? "The file in it is" : `All ${list.length} files in it are`} deleted for good, for everyone who had access. This can't be undone.` : "It's deleted for good, for everyone who had access. This can't be undone."}
+          action={asking === "all" ? "Empty Trash" : "Delete now"}
+          busy="Deleting"
+          onClose={() => setAsking(null)}
+          onConfirm={async () => {
+            try {
+              // Only what the person was shown.
+              for (const t of asking === "all" ? list : [asking]) await purgeFile(t);
+            } catch (e) {
+              say(message(e), true);
+            }
+            setAsking(null);
+            changed();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** At a deleted file's end: put it back, or delete it now. */
+function More({ file, onRestore, onPurge }: { file: TrashFile; onRestore: () => void; onPurge: () => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button className="secondary" onClick={onRestore} aria-label={`Put back ${file.title}`}>
+        Put back
+      </Button>
+      <IconButton ref={trigger} size="sm" icon="more-horizontal" label={`More for ${file.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+      {open && (
+        <Menu label={file.title} anchor={trigger.current} align="end" onClose={() => setOpen(false)}>
+          <MenuItem icon="delete-02" danger onClick={onPurge}>
+            Delete now
+          </MenuItem>
+        </Menu>
+      )}
+    </>
+  );
+}
+
+/** The rows while they are read, in their own shape. */
+const RowsSkeleton = () => (
+  <ul className="grid grid-cols-2 gap-x-8 gap-y-1 @max-[640px]:grid-cols-1 m-0 p-0 list-none">
+    {[72, 96, 64, 88].map((w) => (
+      <li key={w} className="flex items-center gap-3 py-1.5">
+        <Skeleton width={40} height={40} radius={10} />
+        <span className="flex flex-col gap-2">
+          <Skeleton width={w} />
+          <Skeleton width={w + 80} />
+        </span>
+      </li>
+    ))}
+  </ul>
+);

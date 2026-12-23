@@ -8,6 +8,7 @@ import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts, UpdateBar } from "./components/PwaPrompts";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
+import { useAccount } from "./lib/cloud";
 import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
@@ -78,6 +79,7 @@ export function Layout() {
   const sidebar = chat ? chatBar : { ...chatBar, open: false, panel: false, popup: false };
   // Alto's own sidebar, in a left panel at the start: where to go (NavSidebar.tsx).
   const nav = useNavSidebar(sidebar.phone);
+  const signedOut = useAccount().status === "signed-out";
   const [wide, setWide] = useState(isWide);
   useEffect(() => {
     const resize = () => setWide(isWide());
@@ -274,7 +276,8 @@ export function Layout() {
           )}
           <div className="float-end ml-auto flex-none flex items-center gap-1.5 !pointer-events-none [&>*]:pointer-events-auto">
             <UpdateBar />
-            {onHome && !nav.open && <NewAppMenu start={add.start} />}
+            {/* Signed out, Create is beside Sign in (HeaderMenus). */}
+            {onHome && !nav.open && !signedOut && <NewAppMenu start={add.start} />}
             <PinnedAgents />
             <HeaderMenus onHome={onHome} nav={nav.open} />
           </div>

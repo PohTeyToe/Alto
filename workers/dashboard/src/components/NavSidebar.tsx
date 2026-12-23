@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { Link, useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
+import { deleteChat, listChats, type Chat } from "../lib/chats";
+import { listDevApps, onDevAppsChanged, type DevAppSummary } from "../lib/dev-store";
 import { openHomeFile } from "../lib/files";
 import { setHomeView, useHomeView } from "../lib/home-view";
-import { BROWSE_TRASH, openBrowse } from "../lib/open-browse";
 import { openQuickOpen } from "../lib/sandbox";
 import { say } from "../lib/say";
 import { signIn } from "../lib/sign-in";
@@ -13,6 +14,7 @@ import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { activeAppId } from "../pages/AppView";
+import { AgentDots } from "./AgentDots";
 import { AppIcon } from "./AppIcon";
 import { Avatar } from "./Avatar";
 import { Button, IconButton } from "./Button";
@@ -20,6 +22,7 @@ import { AltoMenu, ViewMenu } from "./HeaderMenus";
 import { useHelp } from "./Help";
 import { HistoryButtons } from "./HistoryButtons";
 import { Icon } from "./Icon";
+import { FileGlyph } from "./Glyph";
 import { useAddMenu } from "./NewApp";
 import { PanelSheet, Split, useLeftPanelOnPage } from "./Panels";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
@@ -167,14 +170,27 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
   const signedOut = useAccounts().cloud.status === "signed-out";
   const start = sheet && signedOut;
   const tree = useFiles();
+  // The apps being made, and the conversations with the assistant that have a name: read again as the person moves about.
+  const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
+  useEffect(() => {
+    const read = () => void listDevApps().then(setDrafts, () => {});
+    read();
+    return onDevAppsChanged(read);
+  }, []);
+  const [chats, setChats] = useState<Chat[]>([]);
+  const readChats = () => void listChats().then(setChats, () => {});
+  useEffect(readChats, [pathname]);
   const recents = useMemo(
     () =>
-      (tree && !(tree instanceof Error) ? tree.files : [])
-        // An app's home file, as its host says or this device knew before it did.
-        .filter((file) => file.at && !file.home && !file.liveFile?.home)
-        .sort((a, b) => b.at! - a.at!)
+      [
+        ...(tree && !(tree instanceof Error) ? tree.files : [])// Not an app's home file, as its host says or this device knew before it did.
+          .flatMap((file) => (file.at && !file.home && !file.liveFile?.home ? [{ kind: "file" as const, at: file.at, file }] : [])),
+        ...drafts.map((draft) => ({ kind: "draft" as const, at: draft.updatedAt, draft })),
+        ...chats.flatMap((chat) => (chat.title ? [{ kind: "chat" as const, at: chat.at, chat }] : [])),
+      ]
+        .sort((a, b) => b.at - a.at)
         .slice(0, RECENTS),
-    [tree],
+    [tree, drafts, chats],
   );
   const tab = activeAppId(pathname);
 
@@ -206,6 +222,10 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
               Create
             </SidebarItem>
           )}
+          {/* A new conversation with the assistant, which makes apps: the agent's two dots. One already begun is a row of Recents. */}
+          <SidebarItem media={<AgentDots />} selected={pathname === "/dev/chat"} {...to("/dev/chat")}>
+            Chat
+          </SidebarItem>
           <SidebarItem media={<Icon name="robot-01" />} selected={pathname === "/agents" || pathname.startsWith("/agents/")} {...to("/agents")}>
             Agents
           </SidebarItem>
@@ -218,8 +238,7 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
         </>
       }
       last={
-        // Browse's, in a tab as any app is.
-        <SidebarItem media={<Icon name="delete-02" />} onClick={() => void openBrowse(BROWSE_TRASH).then(goFromHere(), failed)}>
+        <SidebarItem media={<Icon name="delete-02" />} selected={pathname === "/trash"} {...to("/trash")}>
           Trash
         </SidebarItem>
       }
@@ -239,13 +258,44 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
       }
     >
       <SidebarSection label="Recents">
-        {/* These are the files opened on this device: they are all in the first answer. */}
-        {tree && !(tree instanceof Error) && recents.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">No files yet.</p>}
-        {recents.map((file) => (
-          <SidebarItem key={file.key} media={<AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />} selected={!!tab && file.liveFile?.id === tab} onClick={() => void openHomeFile(file).then(goFromHere(), failed)}>
-            {file.title}
-          </SidebarItem>
-        ))}
+        {/* The files opened on this device are all in the first answer. */}
+        {tree && !(tree instanceof Error) && recents.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">Nothing yet.</p>}
+        {/* Each by its picture, as Browse draws them (Glyph.tsx): a file is a page with its app's icon on the corner, a draft its app's icon, a chat the agent's dots. */}
+        {recents.map((r) =>
+          r.kind === "file" ? (
+            <SidebarItem key={r.file.key} media={<FileGlyph app={r.file.app} size={16} />} selected={!!tab && r.file.liveFile?.id === tab} onClick={() => void openHomeFile(r.file).then(goFromHere(), failed)}>
+              {r.file.title}
+            </SidebarItem>
+          ) : r.kind === "draft" ? (
+            <SidebarItem key={r.draft.id} media={<AppIcon name={r.draft.name} icon={r.draft.icon} appKey={r.draft.id} />} selected={pathname === `/dev/${r.draft.id}`} {...to(`/dev/${r.draft.id}`)}>
+              {r.draft.name}
+            </SidebarItem>
+          ) : (
+            <SidebarItem
+              key={r.chat.id}
+              media={<AgentDots />}
+              selected={pathname === `/dev/chat/${r.chat.id}`}
+              {...to(`/dev/chat/${r.chat.id}`)}
+              end={
+                <IconButton
+                  size="sm"
+                  icon="delete-02"
+                  label={`Delete chat: ${r.chat.title}`}
+                  tip="Delete chat"
+                  onClick={() =>
+                    void deleteChat(r.chat.id).then(() => {
+                      readChats();
+                      // The one on screen is gone: a new one in its place.
+                      if (window.location.pathname === `/dev/chat/${r.chat.id}`) navigate("/dev/chat");
+                    }, failed)
+                  }
+                />
+              }
+            >
+              {r.chat.title}
+            </SidebarItem>
+          ),
+        )}
       </SidebarSection>
     </Sidebar>
   );

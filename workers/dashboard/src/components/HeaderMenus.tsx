@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { notifications, signOut, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAccounts } from "../lib/accounts";
@@ -12,7 +12,8 @@ import { useStoreAccess } from "../lib/catalog";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { applyUpdate, isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { openQuickOpen, openSettings } from "../lib/sandbox";
-import { IconButton } from "./Button";
+import { Button, IconButton } from "./Button";
+import { useAddMenu } from "./NewApp";
 import { Tooltip } from "./Tooltip";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
@@ -29,7 +30,7 @@ import { barButton, barWords, floatBar, headerMenu } from "./looks";
 
 
 /**
- * Signed out, first a bar with What is Alto? (the landing page) and Sign in. Then Search, while Home's tips are on their
+ * Signed out, first Sign in and Create (the New app dialog). Then Search, while Home's tips are on their
  * lit bulb (components/Help.tsx TipsBar), and the person: the first signed-in account's face or letters, or a guest's.
  * Under it is Alto's menu (AltoMenu), whose View opens the View menu from the same button, and whose Help lets its
  * actions out from under the account's bar (components/Help.tsx HelpGoo). With `nav`, the sidebar is open and has
@@ -37,6 +38,7 @@ import { barButton, barWords, floatBar, headerMenu } from "./looks";
  */
 export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean }) {
   const { accounts, cloud } = useAccounts();
+  const add = useAddMenu();
   const button = useRef<HTMLButtonElement>(null);
   /** The menu under the account's button: Alto's, or the View menu its View opens. */
   const [open, setOpen] = useState<"alto" | "view" | null>(null);
@@ -51,17 +53,19 @@ export function HeaderMenus({ onHome, nav }: { onHome: boolean; nav?: boolean })
   return (
     <>
       {cloud.status === "signed-out" && (
-        // Signed out: what Alto is (Explore) and Sign in, out in the header rather than in the menu.
-        <div className={floatBar}>
-          <Link className={barButton} to="/explore" aria-label={`What is ${PRODUCT_NAME}?`}>
-            <Icon name="information-circle" size={16} />
-            <span className={barWords}>What is {PRODUCT_NAME}?</span>
-          </Link>
-          <button type="button" className={barButton} aria-label="Sign in" onClick={() => void signIn()}>
-            <Icon name="login-01" size={16} />
-            <span className={barWords}>Sign in</span>
-          </button>
-        </div>
+        // Signed out: Sign in and Create, out in the header rather than in the menu, as the landing page's bar has them:
+        // Create the one filled button. What Alto is, is Explore, in the sidebar.
+        <>
+          <div className={floatBar}>
+            <button type="button" className={barButton} aria-label="Sign in" onClick={() => void signIn()}>
+              <Icon name="login-01" size={16} />
+              <span className={barWords}>Sign in</span>
+            </button>
+          </div>
+          <Button icon="add-01" className="h-8! py-0! pr-3.5! pl-2.5! font-normal! [box-shadow:var(--bar-shadow)] max-desk:w-8 max-desk:px-0!" aria-label="Create" aria-haspopup="dialog" onClick={add.start}>
+            <span className={barWords}>Create</span>
+          </Button>
+        </>
       )}
       {!nav && (
         <div className={floatBar}>
