@@ -3,8 +3,8 @@
 // changes its answer between the check and the connection (DNS rebinding) can't reach another one.
 import { Resolver } from "node:dns/promises";
 import type { IncomingMessage } from "node:http";
-import type { LookupFunction } from "node:net";
-import { request as httpsRequest } from "node:https";
+import type { LookupFunction, TcpSocketConnectOpts } from "node:net";
+import { request as httpsRequest, type RequestOptions } from "node:https";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { isIP } from "node:net";
@@ -101,7 +101,14 @@ async function send(request: Request, url: URL, addresses: string[]): Promise<Re
   const timer = setTimeout(() => waiting.abort(new Error(`no answer from ${url.host} in ${ANSWER_MS / 1000} s.`)), ANSWER_MS);
   const signal = AbortSignal.any([request.signal, waiting.signal]);
   return new Promise((resolve, reject) => {
-    const req = httpsRequest(url, { method: request.method, headers, signal, lookup: pinned, autoSelectFamilyAttemptTimeout: CONNECT_MS }, (res) => {
+    const options = {
+      method: request.method,
+      headers,
+      signal,
+      lookup: pinned,
+      autoSelectFamilyAttemptTimeout: CONNECT_MS,
+    } satisfies RequestOptions & Pick<TcpSocketConnectOpts, "autoSelectFamilyAttemptTimeout">;
+    const req = httpsRequest(url, options, (res) => {
       clearTimeout(timer);
       const out: [string, string][] = [];
       for (let i = 0; i < res.rawHeaders.length; i += 2) {
