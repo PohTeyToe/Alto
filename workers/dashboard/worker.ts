@@ -608,7 +608,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const gate = members ? null : await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request));
   const no = members ?? gate;
   // The landing page's own: for someone signed in who may not have the shell, and for what reads a text without loading a page.
-  if (atLanding && (!isPageLoad(request) || (session && no))) return withCookies(await landingPage(request, env, false), setCookies);
+  if (atLanding && (!isPageLoad(request) || (session && no))) return withCookies(await landingPage(request, env), setCookies);
   // A guest: signed out at Home or one of those pages, or fetching what they run on (scripts, styles and fonts). Any
   // other page of the shell asks a guest to sign in first, and comes back to it.
   const guest = !session && (atHome || atLanding || !isPageLoad(request));
@@ -619,7 +619,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
   // A page that is refused is the landing page saying so, in the look of the rest (landingPage); a file is the refusal itself.
   const answer = guest ? null : no;
-  const refusedPage = answer && isPageLoad(request) && !gate ? await landingPage(request, env, false, { status: answer.status, who: session?.user.email }) : answer;
+  const refusedPage = answer && isPageLoad(request) && !gate ? await landingPage(request, env, { status: answer.status, who: session?.user.email }) : answer;
   const shell = refusedPage ?? (await appFile(request, env));
   return withCookies(atLanding && isLegal(landing) && !refusedPage ? await withWords(shell, request, env, landing) : shell, [...setCookies, ...broker]);
 }
@@ -646,11 +646,10 @@ async function withWords(shell: Response, request: Request, env: Env, page: "pri
 
 /**
  * The landing page's own page, from its build at /explore/ (explore/vite.config.ts), with its own files to preload.
- * `member`: signed in and let into Home, so its button opens Home (<html data-signed-in>, explore/Explore.tsx).
  * `refused`: the page asked for is the shell's and this person may not have it: the landing page says Alto is private
  * in its own look (<html data-refused>: empty signed out, else who has no access), with the refusal's status.
  */
-async function landingPage(request: Request, env: Env, member: boolean, refused?: { status: number; who?: string | null }): Promise<Response> {
+async function landingPage(request: Request, env: Env, refused?: { status: number; who?: string | null }): Promise<Response> {
   // The privacy policy and the terms have pages of their own beside it, with their words in (explore/legal.ts).
   const page = refused ? undefined : pageAt(new URL(request.url).pathname);
   const res = await env.ASSETS.fetch(new Request(new URL(isLegal(page) ? `${EXPLORE}${page}` : EXPLORE, request.url)));
@@ -659,7 +658,6 @@ async function landingPage(request: Request, env: Env, member: boolean, refused?
   const headers = new Headers(res.headers);
   const link = extractShellLinks(html, EXPLORE);
   if (link) headers.set("Link", link);
-  if (member) html = html.replace("<html", "<html data-signed-in");
   if (refused) html = html.replace("<html", `<html data-refused="${(refused.who ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}"`);
   // One page signed in, another signed out: no cache keeps either for the other.
   headers.delete("ETag");

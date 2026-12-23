@@ -14,9 +14,6 @@ import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings"
 import { leave, signIn } from "../src/lib/sign-in";
 import { STARTERS } from "../src/lib/public-apps";
 
-/** Signed in and let into Home (worker.ts landingPage sets <html data-signed-in>); never set by the dev server. */
-const member = document.documentElement.hasAttribute("data-signed-in");
-
 /**
  * Set where Alto refused the page that was asked for (worker.ts landingPage sets <html data-refused>): "" signed out,
  * else who is signed in and has no access. This page says so there, in its own look, in place of the shell.
@@ -28,8 +25,7 @@ type Shown = Page | "private";
 const shownAt = (): Shown => pageAt(location.pathname) ?? (location.pathname === REFUSED_AT ? "private" : "explore");
 
 /** A link into the docs: #docs opens the Docs tab, #docs/<slug> that page too (the shell's Help and Build with agents, src/name.ts). */
-const DOCS_LINK = /^#docs(?:\/([\w-]+))?$/.exec(location.hash);
-const linkedDoc = DOCS_LINK?.[1] ? docs.find((d) => d.slug === DOCS_LINK[1]) : undefined;
+const docsLink = () => /^#docs(?:\/([\w-]+))?$/.exec(location.hash);
 
 /** Home. */
 const HOME = "/";
@@ -54,23 +50,24 @@ const GUEST_APPS = new Set<string>(STARTERS.map((a) => a.name));
 const FOUND = new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app }] as const), ...docs.map((doc) => [`doc-${doc.slug}`, { doc }] as const), ...demos.map((demo) => [`demo-${demo.slug}`, { demo }] as const)]);
 
 export function Explore({ shell }: { shell?: InShell }) {
-  const isMember = shell ? shell.member : member;
   const go = (path: string) => (shell ? shell.go(path) : leave(path));
   /**
-   * Home for a member, else sign-in, which comes back to Home. The sign-in drops a #fragment (a link's key), so it is
-   * kept for the shell to put back as it starts (src/lib/sign-in.ts).
+   * Home for a member (the shell's page alone has one), else sign-in, which comes back to Home. The sign-in drops a
+   * #fragment (a link's key), so it is kept for the shell to put back as it starts (src/lib/sign-in.ts).
    */
   function open(app?: { name: string }) {
-    if (isMember) return go(HOME);
+    if (shell?.member) return go(HOME);
     // Canvas and Stickies work signed out, on Home as a guest's: their Add goes there, not to sign-in.
     if (app && GUEST_APPS.has(app.name)) return go(HOME);
     signIn(HOME + location.hash);
   }
   const [lang, setLang] = useState(() => chosen() ?? detected);
   const [detail, setDetail] = useState<App>();
-  const [doc, setDoc] = useState<Doc | undefined>(linkedDoc);
+  // The link it was opened by, read as it opens: the shell's page opens again without a page load, at another address.
+  const [linked] = useState(docsLink);
+  const [doc, setDoc] = useState<Doc | undefined>(() => (linked?.[1] ? docs.find((d) => d.slug === linked[1]) : undefined));
   // Explore's tab, and the demo search picked, which its tab brings into view.
-  const [tab, setTab] = useState<Tab>(DOCS_LINK ? "docs" : "apps");
+  const [tab, setTab] = useState<Tab>(linked ? "docs" : "apps");
   const [demo, setDemo] = useState<{ slug: string }>();
   const [ownDark, setDark] = useState(() => !shell && theme() === "dark");
   const dark = shell ? shell.dark : ownDark;
@@ -99,15 +96,14 @@ export function Explore({ shell }: { shell?: InShell }) {
     },
   });
   const t = LANGUAGES.find((l) => l.code === lang)!.strings;
-  const label = isMember ? t.open : t.logIn;
-  // Log in (Home, for a member) and Create, which goes to the developer page, through sign-in first when signed out.
+  // The bar's Log in, and Create, which goes to the developer page through sign-in.
   const logIn = (
     <Button key="in" variant="outline" size="lg" onClick={() => open()}>
-      {label}
+      {t.logIn}
     </Button>
   );
   const create = (
-    <Button key="create" variant="primary" size="lg" onClick={() => (isMember ? leave("/dev") : signIn("/dev"))}>
+    <Button key="create" variant="primary" size="lg" onClick={() => signIn("/dev")}>
       {t.create}
     </Button>
   );
@@ -117,6 +113,8 @@ export function Explore({ shell }: { shell?: InShell }) {
   }, [lang, shell]);
   useEffect(() => {
     document.title = page !== "private" && isLegal(page) ? `${legal[page].title} · Alto` : "Alto";
+    // The shell's other pages don't name the tab.
+    return () => void (document.title = "Alto");
   }, [page]);
   const search = {
     label: t.searchAlto,
