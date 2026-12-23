@@ -24,7 +24,7 @@ import { DEVICE, hostLabel, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { addLocation, allFiles, BROWSE_ASKS_AGAIN, closeOpenWebOf, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
+import { addLocation, allFiles, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { say } from "./say";
 import { askOwner } from "./owner-prompts";
@@ -428,7 +428,7 @@ async function cloudRequest(
     case "alto:files-open-in": {
       // The Files app only: every file's place, never its data (src/lib/files-app.ts).
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app lists every file.");
-      if (msg.type === "alto:files-all") return { ...(await allFiles(did, isBrowseApp(did) && (current.build ?? 0) >= BROWSE_ASKS_AGAIN)) };
+      if (msg.type === "alto:files-all") return { ...(await allFiles(did, isBrowseApp(did) && (current.build ?? 0) >= BROWSE_ASKS_AGAIN, (current.build ?? 0) >= BROWSE_PARTS)) };
       // New › App in Browse.
       if (msg.key === NEW_APP) {
         window.dispatchEvent(new Event(OPEN_NEW_APP));

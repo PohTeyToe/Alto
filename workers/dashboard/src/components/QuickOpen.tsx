@@ -10,9 +10,9 @@ import { Dialog } from "./Dialog";
 import { Icon, type IconName } from "./Icon";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
-import { filesUnread, useAccount } from "../lib/cloud";
+import { useAccount } from "../lib/cloud";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
-import { folderNames, hostLabel, openApp, openHomeFile, type HomeFile } from "../lib/files";
+import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
 import { BROWSE_TRASH, openBrowse } from "../lib/open-browse";
 import { openAt, type OpenAt } from "../lib/opening";
 import { hostsThat, useFiles } from "../lib/use-files";
@@ -149,7 +149,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   const notes = [
     found.length > SHOWN && `${found.length - SHOWN} more. Type more of the name to find them.`,
     apps instanceof Error && `Couldn't list your apps: ${apps.message}`,
-    tree instanceof Error ? `Couldn't list your files: ${tree.message}` : hostsThat(loaded, "unreachable").length > 0 && `Some files aren't here: ${filesUnread(hostsThat(loaded, "unreachable")).message}`,
+    tree instanceof Error ? `Couldn't list your files: ${tree.message}` : unlisted(loaded) && `Some files aren't here: ${unlisted(loaded)}`,
     error,
   ].map((text, i) => text && (
     <p key={i} className={i ? `error [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui ${findNote}` : findNote} role={i ? "alert" : undefined}>

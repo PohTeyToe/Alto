@@ -22,8 +22,7 @@ import type { AppSummary } from "../lib/apps";
 import { chatModel, CLAUDE_MODELS, GPT_MODELS, type ChatModel } from "../lib/dev-models";
 import { someIdeas } from "../lib/dev-ideas";
 import type { DevAppSummary } from "../lib/dev-store";
-import { filesUnread } from "../lib/cloud";
-import { hostLabel, type HomeFile } from "../lib/files";
+import { hostLabel, unlisted, type HomeFile } from "../lib/files";
 import { hostsThat, useFiles } from "../lib/use-files";
 import type { StoreItem } from "../lib/use-open-app";
 import { toolWords, Why } from "./DevAsk";
@@ -343,21 +342,22 @@ const ROWS = 40;
  */
 function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement; onClose: () => void; onUpload: () => void; onFile: (file: HomeFile) => void }) {
   const tree = useFiles();
-  const missing = tree instanceof Error ? [] : hostsThat(tree, "unreachable");
+  const missing = tree instanceof Error ? undefined : unlisted(tree);
   const loading = !tree || (!(tree instanceof Error) && hostsThat(tree, "loading").length > 0);
   const files = tree && !(tree instanceof Error) ? [...tree.files].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, ROWS) : [];
   return (
     <Menu key={tree ? "in" : "wait"} label="Files" anchor={anchor} className={chatPick} onClose={onClose}>
       <MenuItem icon="upload-01" onClick={onUpload}>Upload from this device</MenuItem>
-      {loading && <MenuWait label="Loading your files" />}
       {tree instanceof Error && <MenuItem disabled>Couldn&apos;t list your files</MenuItem>}
-      {missing.length > 0 && <MenuItem disabled>{filesUnread(missing).message}</MenuItem>}
+      {missing && <MenuItem disabled>{missing}</MenuItem>}
       {files.length > 0 && <MenuLabel>Your files</MenuLabel>}
       {files.map((f) => (
         <MenuItem key={f.key} media={<AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />} description={`${f.app.name} · ${hostLabel(f.host)}`} onClick={() => onFile(f)}>
           {f.title}
         </MenuItem>
       ))}
+      {/* Under what is there already, which stays where it is as the rest comes. */}
+      {loading && <MenuWait label="Loading your files" />}
     </Menu>
   );
 }

@@ -21,7 +21,7 @@ import { launch, launchLinks, openSettings, sandboxOrigin, type AccessProblem, t
 import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame } from "../lib/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
-import { loadAccount, ownCloudTree, useAccount, type Account } from "../lib/cloud";
+import { hasFile, loadAccount, ownCloudTree, useAccount, type Account } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
@@ -817,7 +817,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   useEffect(() => {
     if (!actor || parseLiveWorkerId(actor)?.host !== CLOUD) return;
     let dead = false;
-    void ownCloudTree().then(({ files }) => {
+    void ownCloudTree(hasFile(actor)).then(({ files }) => {
       const file = files.find((f) => f.id === actor);
       // Someone else's file goes by its owner's name for it, now and after they rename it, in its tab and wherever else it shows.
       if (file?.title)
