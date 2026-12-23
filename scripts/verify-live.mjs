@@ -76,18 +76,18 @@ const problem = (page, code, detail) => {
 };
 const get = (url) => fetch(url, { headers: { "cache-control": "no-cache" }, redirect: "follow", signal: AbortSignal.timeout(8_000) });
 
-// 1. Fetches. / first, until it is this commit's build.
+// 1. Fetches. / first, until it is this commit's build; each until it answers and is of its build: one failed answer is no broken page.
 const html = {};
 for (const [page, { build: expected }] of Object.entries(PAGES)) {
   let res;
   let text = "";
-  const until = BUILD ? Math.min(SPREAD_UNTIL, DEADLINE - 5_000) : 0;
+  const until = Math.min(SPREAD_UNTIL, DEADLINE - 5_000);
   for (;;) {
     res = await get(SITE + page).catch((e) => ({ ok: false, status: 0, error: e }));
     text = res.ok ? await res.text() : "";
     const build = /<meta name="alto-build" content="([^"]*)"/.exec(text)?.[1];
     const ofAnother = res.ok && expected && buildOf(text) !== expected;
-    if ((!ofAnother && (page !== "/" || !BUILD || build === BUILD)) || Date.now() > until) {
+    if ((res.ok && !ofAnother && (page !== "/" || !BUILD || build === BUILD)) || Date.now() > until) {
       if (!res.ok) problem(page, "unreachable", res.error ? String(res.error.message ?? res.error) : `HTTP ${res.status}`);
       else if (page === "/" && BUILD && build !== BUILD) problem(page, build ? "not-everywhere-yet" : "build-mismatch", `serves ${build ?? "no alto-build"}, not ${BUILD}, after ${SPREAD_MS / 1000} s`);
       else if (ofAnother) problem(page, "wrong-build", `serves the ${buildOf(text)}'s page, not the ${expected}'s`);
