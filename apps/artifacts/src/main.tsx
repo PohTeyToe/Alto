@@ -95,15 +95,15 @@ async function fromFile(file: File): Promise<Draft> {
 }
 
 /** An artifact's HTML, asked of its file when `wanted`, and again when it is written (`version`). While a newer one comes, the one before stays. */
-function useHtml(worker: LiveWorker | undefined, version: string | undefined, wanted = true): { html?: string; failed?: string; retry: () => void } {
-  const [got, setGot] = useState<{ html?: string; failed?: string }>();
+function useHtml(worker: LiveWorker | undefined, version: string | undefined, wanted = true): { html?: string; version?: string; failed?: string; retry: () => void } {
+  const [got, setGot] = useState<{ html?: string; version?: string; failed?: string }>();
   const [again, setAgain] = useState(0);
   useEffect(() => {
     if (!worker || !wanted) return;
     let current = true;
     worker.call<Html | null>("page").then(
-      (page) => current && setGot({ html: page?.html }),
-      (e: unknown) => current && setGot((now) => ({ html: now?.html, failed: errorText(e) })),
+      (page) => current && setGot({ html: page?.html, version: page?.version }),
+      (e: unknown) => current && setGot((now) => ({ ...now, failed: errorText(e) })),
     );
     return () => void (current = false);
   }, [worker, version, wanted, again]);
@@ -132,9 +132,10 @@ function showsAnything(page: Document): boolean {
  * (public/frame.html says why there are two), and this page only writes it in there. A frame has an origin of its own but
  * not a thread: a script that never ends holds this page up too. So scripts run only in the artifact a person opened.
  * `still`: a picture of it, with no script, which takes no press and no key, and loads once it is near the screen:
- * `onNear` says that it is, and `onBlank` that nothing shows without its scripts.
+ * `onNear` says that it is, and `onBlank` that nothing shows without its scripts. `onStart`, `onLoaded`: it is about to
+ * run, and it has loaded.
  */
-function Frame({ html, title, still, onNear, onBlank }: { html: string | undefined; title: string; still?: boolean; onNear?: () => void; onBlank?: () => void }) {
+function Frame({ html, title, still, onNear, onBlank, onStart, onLoaded }: { html: string | undefined; title: string; still?: boolean; onNear?: () => void; onBlank?: () => void; onStart?: () => void; onLoaded?: () => void }) {
   const outer = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -142,10 +143,61 @@ function Frame({ html, title, still, onNear, onBlank }: { html: string | undefin
     if (!inner) return;
     // A picture is on this page's origin, so that it can be looked at. Never with allow-scripts: together they are no sandbox.
     inner.setAttribute("sandbox", still ? "allow-same-origin" : "allow-scripts allow-forms");
-    inner.onload = still ? () => inner.contentDocument && !showsAnything(inner.contentDocument) && onBlank?.() : null;
+    inner.onload = still ? () => inner.contentDocument && !showsAnything(inner.contentDocument) && onBlank?.() : () => onLoaded?.();
+    onStart?.();
     inner.srcdoc = html!;
   }, [loaded, html]);
   return <iframe ref={outer} className="frame" title={title} src="/frame.html" {...(still && { loading: "lazy", tabIndex: -1 })} onLoad={() => (setLoaded(true), onNear?.())} />;
+}
+
+/** Which text of an artifact (its version) was started here and hasn't let the page go on yet: kept on this device, so it is still known after a reload. */
+const STARTED = "artifact-started:";
+const started = {
+  has(version: string) {
+    try {
+      return localStorage.getItem(STARTED + version) !== null;
+    } catch {
+      return false;
+    }
+  },
+  set(version: string, on: boolean) {
+    try {
+      if (on) localStorage.setItem(STARTED + version, "1");
+      else localStorage.removeItem(STARTED + version);
+    } catch {
+      // No storage here: then it runs each time.
+    }
+  },
+};
+/** How long the page has to go on after an artifact loaded before it counts as running. */
+const RUNS_MS = 1000;
+
+/**
+ * The open artifact. One that held the page up when it last ran here waits for a press, so that a reload doesn't bring the
+ * same stop back: its code, its agent and Alto around it are in reach. Written again, it runs as any other.
+ */
+function Running({ html, version, title }: { html: string | undefined; version: string; title: string }) {
+  const [pressed, setPressed] = useState<string>();
+  // Asked once a version: this page's own start of it is no stop.
+  const [stopped, setStopped] = useState(() => ({ version, was: started.has(version) }));
+  if (stopped.version !== version) setStopped({ version, was: started.has(version) });
+  const run = html !== undefined && (!stopped.was || pressed === version);
+  useEffect(() => {
+    if (!run) return;
+    const runs = () => started.set(version, false);
+    addEventListener("pagehide", runs);
+    return () => (removeEventListener("pagehide", runs), runs());
+  }, [run, version]);
+  if (html !== undefined && !run)
+    return (
+      <div className="alone">
+        <p>This artifact stopped the page when it last ran.</p>
+        <button type="button" className="outline-btn" onClick={() => setPressed(version)}>
+          Run it anyway
+        </button>
+      </div>
+    );
+  return <Frame html={html} title={title} onStart={() => started.set(version, true)} onLoaded={() => setTimeout(() => started.set(version, false), RUNS_MS)} />;
 }
 
 /** Create's menu: the kinds, then a file from this device. */
@@ -675,7 +727,7 @@ function OneArtifact({ worker }: { worker: LiveWorker }) {
           </div>
         ) : (
           <SkeletonReveal loading={page.html === undefined} skeleton={<Skeleton width="100%" height="100%" radius={0} />}>
-            <Frame html={page.html} title={artifact.title} />
+            <Running html={page.html} version={page.version ?? artifact.version} title={artifact.title} />
           </SkeletonReveal>
         )}
       </Panels>
