@@ -7,7 +7,7 @@
   "dependencies": {
     "@alto-os/sdk": "workspace:*",
     "@assistant-ui/tap": "0.9.29",
-    "@modelcontextprotocol/server": "2.5.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "react": "19.3.1",
     "statewire": "0.38.1"
   },
