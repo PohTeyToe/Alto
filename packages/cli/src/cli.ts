@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 97f774fcbfadc363c1ca5bfca78eac7608db4103: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 5a71edfe4fefc997be2495d08bb5780cb75cfe3c: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -6,7 +6,7 @@ import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, typ
 import { textFromStdin } from "./stdin-text.ts";
 import { SignedOut, auth, bearer, hostOf, isLoopback, saveToken, signIn, signIns, signInAt, userName } from "./auth.ts";
 import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, sameBoardUrl, severalAttached, type Attached } from "./boards.ts";
-import { BoardClient, Refused, agentAt, refusedByCaller } from "./client.ts";
+import { BoardClient, Refused, agentAt, agentSays, refusedByCaller } from "./client.ts";
 import { boards, configDir, dropSessionState, forgetPositions, position, readJson, saveBoards, sessionState, updateSessionState, type BoardEntry } from "./config.ts";
 import { register, registerWith, runHook } from "./hooks.ts";
 import { stepForRun } from "./runs.ts";
@@ -2780,7 +2780,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       // sign-in is an agent's, that name goes under it (`nom/<agent>`), as this CLI's own requests do, or the host refuses it.
       const agent = process.env.BOARD_AGENT;
       const there = agent ? agentAt(entry, agent) : undefined;
-      io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}`, ...(there && there !== agent && { "x-board-agent": there }) }));
+      io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}`, ...(there && there !== agent && { "x-board-agent": there }), ...agentSays(agent) }));
       return 0;
     }
     case "channel":
