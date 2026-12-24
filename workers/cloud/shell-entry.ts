@@ -3,7 +3,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { appRunner, appStore, forAccount, forDevices, keptDid, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
-import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify, membershipOf } from "./auth";
+import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./auth";
 import { labelForId, labelForUrl, parseDid } from "../dashboard/src/lib/swbn/identity";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, type Deployed } from "./deploy";
@@ -729,6 +729,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // sign-in only the cloud verifies. Only the dashboard's binding reaches this entrypoint, with headers it wrote.
     const members = request.headers.get(MEMBERS_ONLY);
     if (p && members !== null && !p.member?.(members)) throw new NotAMember();
+    if (p?.confirmed === false) throw new Unconfirmed();
     // The Discord gate (discord.ts), on the same requests.
     if (p && request.headers.get(DISCORD_GATE) === "1" && (await this.#discordAccess(p.id)) !== "member") throw new NotInDiscord();
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
@@ -927,6 +928,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     } catch (e) {
       // Never a bare 500 to the shell: JSON it can read, and retry.
       if (e instanceof NotAMember) return fail("not-a-member", "Alto is private for now, and this account has no access.", 403);
+      if (e instanceof Unconfirmed) return fail("unconfirmed", UNCONFIRMED, 403);
       if (e instanceof NotInDiscord) return fail("discord-required", DISCORD_REQUIRED, 403);
       if (e instanceof SignInUnavailable) {
         log("sign-in-unavailable", { error: e.message.slice(0, 200) });

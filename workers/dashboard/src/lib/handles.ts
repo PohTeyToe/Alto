@@ -12,6 +12,9 @@ export const RESERVED = new Set(
   ).split(" "),
 );
 
+/** Names that read as Alto or its makers: only assistant-ui's own people get one, so an invite to @simon goes to no stranger. */
+export const OURS = new Set("alto alto-os altoos alto-team alto-support agentbase team official nom simon simon-farshid simonfarshid farshid harry ellie aiellie kinfe kinfe123 tierney sam okisdev yonom".split(" "));
+
 export class HandleError extends Error {
   readonly code: string;
   readonly status: number;

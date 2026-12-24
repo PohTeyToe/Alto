@@ -10,7 +10,7 @@
 // sign-in, and memberNow checks the email again against today's extra members. It is never shown, sent, or reached
 // from a handle. Pure over a Durable Object's SQL (one Directory for the host, worker.ts).
 import type { Sql } from "./drive";
-import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
+import { HANDLE_RE, HandleError, OURS, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
 import { isMember } from "../dashboard/store";
 import type { Membership } from "./auth";
 
@@ -96,6 +96,11 @@ export class Directory {
     return (this.sql.exec(`SELECT user FROM handles WHERE handle = ?`, handle).toArray()[0]?.user as string | undefined) ?? null;
   }
 
+  /** Whether `handle` reads as Alto or its makers (handles.ts OURS) and `user` isn't one of them, by their latest sign-in. */
+  #notTheirs(handle: string, user: string): boolean {
+    return OURS.has(handle) && this.memberNow(user, "") !== true;
+  }
+
   /** The person's handle, claimed the first time from `suggested` (handleFrom of their email), then "-2", "-3", …. */
   claim(user: string, suggested: string | undefined, now: number): string {
     const had = this.handleOf(user);
@@ -103,7 +108,7 @@ export class Directory {
     const base = suggested && HANDLE_RE.test(suggested) && !RESERVED.has(suggested) ? suggested : "user";
     for (let n = 1; ; n++) {
       const h = n === 1 ? base : `${base.slice(0, 32 - String(n).length - 1)}-${n}`;
-      if (this.userOf(h)) continue;
+      if (this.userOf(h) || this.#notTheirs(h, user)) continue;
       const held = this.#heldFor(h, now);
       if (held && held !== user) continue;
       this.sql.exec(`DELETE FROM released WHERE handle = ?`, h);
@@ -122,6 +127,7 @@ export class Directory {
     const holder = this.userOf(h);
     if (holder === user) return h;
     if (holder) throw new HandleError(`@${h} is taken.`, "handle-taken", 409);
+    if (this.#notTheirs(h, user)) throw new HandleError(`"${h}" is reserved.`, "reserved", 409);
     const held = this.#heldFor(h, now);
     if (held && held !== user) throw new HandleError(`@${h} was someone else's until recently, and is held for them for up to ${RELEASED_MS / (24 * 3600_000)} days.`, "handle-taken", 409);
     this.sql.exec(`DELETE FROM renames WHERE at <= ?`, now - RELEASED_MS);

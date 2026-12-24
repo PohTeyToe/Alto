@@ -62,6 +62,12 @@ export function isStoreMember(session: Session, extraMembers = ""): boolean {
 /** Someone on the team: a member without the list of extra members, who are guests of the App Store. */
 export const isTeam = (session: Session): boolean => isStoreMember(session);
 
+/**
+ * Whether accounts vouches for who this is: a confirmed email address, or its staff, who have one. Every member is; with
+ * open sign-up it is what lets someone in at all, so nobody is here under an address that isn't theirs.
+ */
+export const isConfirmed = (who: { staff: boolean; emailVerified: boolean }): boolean => who.staff || who.emailVerified;
+
 /** The same rule from a verified token's claims (the cloud checks a CLI's sign-in with it: workers/cloud/auth.ts). */
 export function isMember(who: { staff: boolean; email: string | null | undefined; emailVerified: boolean }, extraMembers = ""): boolean {
   if (who.staff) return true;

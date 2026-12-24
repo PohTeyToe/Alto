@@ -26,6 +26,8 @@ import { sanitizeReturnPath } from "aui-auth";
 import catalog from "./public/apps/catalog.json";
 import { copyOf } from "./app-moves";
 import { page, SIGN_IN_SCRIPT } from "./members-only";
+import { isConfirmed } from "./store";
+import { UNCONFIRMED } from "../cloud/auth";
 import { splitAddress } from "./src/lib/file-addresses";
 import { CLOUD, parseLiveWorkerId } from "./src/lib/live-workers/model";
 import { cookieOf } from "../cloud/cookies";
@@ -71,11 +73,28 @@ export async function discordAccessOf(cloud: DiscordCloud, user: string): Promis
 
 const userOf = (session: Session) => session.principal.sub;
 
+/** Whether someone is signed in under an email address they haven't confirmed. accounts signs nobody in like that; this is Alto's own check. */
+const unconfirmed = (session: Session) => !isConfirmed({ staff: session.staff, emailVerified: session.principal.claims.email_verified === true });
+
+/** For them: signing in again with the password has accounts send the mail. */
+function confirmPage(session: Session): Response {
+  const res = page(
+    403,
+    `<p>${escape(session.user.email ?? "Your address")} isn't confirmed yet, so nobody can tell that it is yours. Sign out and in again, and open the mail you get.</p>
+<nav><form method="post" action="/api/auth/logout"><button>Sign out</button></form></nav>`,
+    "Confirm your email address",
+  );
+  res.headers.set("Cache-Control", "no-store");
+  return res;
+}
+
 /**
  * The gate's answer for a signed-in person, or null when they pass (or the gate is off, or nobody is signed in). A page
- * load gets the gate page; anything else 403 discord-required.
+ * load gets the gate page; anything else 403 discord-required. An address that isn't confirmed passes nowhere, whether the
+ * gate is on or off.
  */
 export async function discordRefusal(request: Request, session: Session | null | undefined, env: { ALTO_DISCORD_GATE?: string }, cloud: DiscordCloud | undefined, pageLoad: boolean): Promise<Response | null> {
+  if (session && unconfirmed(session)) return pageLoad ? confirmPage(session) : Response.json({ error: "unconfirmed", message: UNCONFIRMED }, { status: 403, headers: { "Cache-Control": "no-store" } });
   if (!discordGateOn(env) || !session || !cloud) return null;
   const access = await discordAccessOf(cloud, userOf(session));
   if (access === "member") return null;
@@ -223,6 +242,7 @@ export async function discordAuthRoute(
     return res;
   };
   if (!session) return withCookies(signInFirst(url.pathname + url.search));
+  if (unconfirmed(session)) return withCookies(confirmPage(session));
   const user = userOf(session);
   const refuse = (problem: Problem, to: string) => withCookies(gatePage(to, { signedIn: true, problem }));
   if (url.pathname === DISCORD_CHECK) {
