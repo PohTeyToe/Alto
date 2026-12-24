@@ -12,6 +12,17 @@ export const SESSION_APP = "agent-session";
 export const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
 
 /**
+ * What a host gets of a start: the folder without blanks around it, and neither it nor the first message when blank. The
+ * page signs this (dashboard lib/agent-sessions.ts) and the cloud passes on this (agentbase.ts hostStartOf): a host
+ * refuses a start that isn't what was signed.
+ */
+export const startAsSent = ({ provider, folder, prompt }: { provider: string; folder?: string; prompt?: string }): { provider: string; folder?: string; prompt?: string } => ({
+  provider,
+  ...(folder?.trim() ? { folder: folder.trim() } : {}),
+  ...(prompt?.trim() ? { prompt } : {}),
+});
+
+/**
  * The id an app knows session `id` by: the same for that app and session, another in every other app, so two apps in one
  * session can't tell it is one, nor that it is one person's (people.ts). `app`: the DID its data is kept by, as the
  * session names an open file's. Nobody finds `id` from it: that is 16 random bytes no app hears.

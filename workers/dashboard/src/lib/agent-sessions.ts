@@ -5,6 +5,7 @@
 import { readRefusal } from "./cloud-refusal";
 import { hostSessionCall } from "./live-workers/saved-hosts";
 import { deviceCode, signStart } from "./device-key";
+import { startAsSent } from "../../../cloud/agent-sessions";
 
 export interface SessionFile {
   /** One of the person's connections, not a file: its id and server. */
@@ -241,8 +242,7 @@ export const PROVIDER_NAMES: Record<string, string> = { claude: "Claude Code" };
  * code to type there (on the Agents page alone). Any other host gets it as before.
  */
 export async function startOnHost({ provider = "claude", host, prompt, folder, name, open }: { host: string; prompt: string; provider?: string; folder?: string; name?: string; open?: { app: string; lw: string; role: "editor" } }): Promise<AgentSessionView> {
-  // As the cloud passes them on (hostStartOf): what is signed is what the host gets.
-  const start = { provider, ...(folder?.trim() ? { folder: folder.trim() } : {}), ...(prompt.trim() ? { prompt } : {}) };
+  const start = startAsSent({ provider, folder, prompt });
   const h = (await listHosts()).find((x) => x.id === host);
   let signed = {};
   if (h?.hello?.devices) {

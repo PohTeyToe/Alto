@@ -53,7 +53,7 @@ import { cleanText } from "../dashboard/src/lib/shown-name";
 import { log, platformKeys, type Env } from "./worker";
 import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
 import { OAUTH } from "./oauth";
-import { SESSION_APP } from "./agent-sessions";
+import { SESSION_APP, startAsSent } from "./agent-sessions";
 import { DISCORD_REQUIRED } from "./discord";
 import { AGENTBASE_CLIENT, type SessionCore } from "./session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
@@ -757,7 +757,5 @@ export function hostStartOf(body: Record<string, unknown>): { host: string; prov
   if (body.id !== undefined && (typeof body.id !== "string" || !SESSION_ID.test(body.id))) return "id is a new session's id.";
   if (body.signature !== undefined && (body.id === undefined || JSON.stringify(body.signature).length > SIGNATURE_MAX)) return "A signed start sends its session's id and one signature.";
   const signed = { ...(body.id !== undefined ? { id: body.id as string } : {}), ...(body.signature !== undefined ? { signature: body.signature } : {}) };
-  const folder = typeof body.folder === "string" && body.folder.trim() ? body.folder.trim() : undefined;
-  const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : undefined;
-  return { host: body.host, provider, ...(folder ? { folder } : {}), ...(prompt ? { prompt } : {}), ...signed };
+  return { host: body.host, ...startAsSent({ provider, folder: body.folder, prompt: body.prompt }), ...signed };
 }
