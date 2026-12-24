@@ -186,15 +186,17 @@ export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileI
 const cameOf = (index: FileIndex) => (index as { came?: ReadonlyMap<string, number> }).came;
 /** Whether some host, or an app's store, is still being asked for its files. */
 export const isComing = (index: FileIndex) => hostsThat(index, "loading").length > 0 || filesComing(index).length > 0;
+/** Whether some of its files aren't here: still being asked for, or their host or store didn't answer. */
+const isPartial = (index: FileIndex) => index.hosts.some((h) => stateOf(index, h.id)) || filesComing(index).length > 0 || silentDids(index).length > 0;
 
 /**
- * `next`, which knows what of it came late: while files are still coming, the ones with a later answer go after what is there
+ * `next`, which knows what of it came late: where what the person looks at (`was`) lacked some, the ones with a later answer go after what is there
  * already, whatever the order (inOrder), so nothing the person is looking at moves. They stay there until the list is
  * put in order again (settled).
  */
 export function joining(next: FileIndex, was: FileIndex | undefined): FileIndex {
   const had = was && cameOf(was);
-  if (!had && !isComing(next)) return next;
+  if (!had && !isComing(next) && !(was && isPartial(was))) return next;
   const idsOf = (index: FileIndex) => [...index.folders.map((d) => folderId(d.host, d.id)), ...index.files.map((f) => `file:${f.key}`)];
   const came = new Map(had ?? idsOf(was ?? next).map((id) => [id, 0]));
   const answer = Math.max(0, ...came.values()) + 1;
