@@ -38,6 +38,9 @@ export const ENTRY_RETRY = `{
       button.onclick = () => location.reload();
       box.append(text, button);
       root.replaceChildren(box);
+      // React may have drawn an empty page already, and adds to the root then: whatever it adds, this goes.
+      const seen = new MutationObserver(() => { if (drawn()) { seen.disconnect(); box.remove(); } });
+      seen.observe(root, { childList: true });
     };
     if (document.readyState === "loading") addEventListener("DOMContentLoaded", show, { once: true });
     else show();
