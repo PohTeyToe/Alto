@@ -80,7 +80,7 @@
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "unkernel": "0.3.0-261130-3ef745b",
-    "vite": "8.4.3",
+    "vite": "8.4.5",
     "wrangler": "4.172.1"
   }
 }
