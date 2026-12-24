@@ -38,7 +38,7 @@ export const RESERVED_METHODS = [
  * attaches this one and makes the call once more (app-runner.ts #withFacet). A WebSocket event reaches the facet
  * without its supervisor, so the facet asks it itself before the app's handler runs (FACET_ATTACHER). It is an answer, not a throw: a throw is
  * the app's exception in its Tail, and nothing of the app's ran. A fetch() answers 503 with FACET_UNATTACHED_HEADER;
- * every other call answers { [FACET_UNATTACHED]: true }. An app that answers the same itself is only called again twice.
+ * every other call answers { [FACET_UNATTACHED]: true }. An app that answers the same itself doesn't get through with it (ran).
  */
 const FACET_UNATTACHED = "alto: this LiveWorker's facet started again with nothing attached yet.";
 const FACET_UNATTACHED_HEADER = "x-alto-unattached";
@@ -1048,6 +1048,20 @@ const own = (o, k) => {
   const d = getOwnPropertyDescriptor(o, k);
   return hasOwn(d, "value") ? d.value : undefined;
 };
+/** What an app answered, without the mark that says none of its code ran (UNATTACHED): that is the platform's alone to say, never another server's whose answer the app passes on. */
+const ran = (answer) => {
+  if (!ATTACH_FIRST) return answer;
+  if (answer instanceof Response) {
+    if (!answer.headers.has(UNATTACHED_HEADER)) return answer;
+    const headers = new Headers(answer.headers);
+    headers.delete(UNATTACHED_HEADER);
+    if (answer.status === 101) return new Response(null, { status: 101, headers, webSocket: answer.webSocket });
+    return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers });
+  }
+  if (own(answer, UNATTACHED) !== true) return answer;
+  const { [UNATTACHED]: _, ...rest } = answer;
+  return rest;
+};
 /** A copy of array a's strings with no prototype: JSON_STRINGIFY finds no toJSON on it. */
 const copy = (a) => {
   const out = [];
@@ -1358,8 +1372,11 @@ function wrap(Base, name) {
       this.#state.attached?.();
       return true;
     }
-    fetch(request) {
+    async fetch(request) {
       if (this.#unattached()) return new Response(UNATTACHED, { status: 503, headers: { [UNATTACHED_HEADER]: "1" } });
+      return ran(await this.#fetch(request));
+    }
+    #fetch(request) {
       const app = this.#app;
       // A webhook delivery (the supervisor's own header; it strips x-alto-* from everything else): no user
       // stands behind it, so onWebhook runs with no caller and no roles, and checks the sender itself.
@@ -1419,9 +1436,11 @@ function wrap(Base, name) {
         proto = getPrototypeOf(proto);
       }
       if (!fn) return freeze({ [NO_METHOD]: "No method " + method + "." });
-      return run(
-        { user, roles: Array.isArray(roles) ? roles : [], ...(VIAS.has(via) ? { via } : {}), ...agentOf(agent), ...(typeof ticket === "string" && matches(TICKET_RE, ticket) ? { ticket } : {}) },
-        () => apply(fn, app, Array.isArray(args) ? args : []),
+      return ran(
+        await run(
+          { user, roles: Array.isArray(roles) ? roles : [], ...(VIAS.has(via) ? { via } : {}), ...agentOf(agent), ...(typeof ticket === "string" && matches(TICKET_RE, ticket) ? { ticket } : {}) },
+          () => apply(fn, app, Array.isArray(args) ? args : []),
+        ),
       );
     }
     async __altoScheduled(id, data, info) {

@@ -1046,12 +1046,20 @@ export class AppRunner extends DurableObject<Env> {
 
   async #resetOnce(app: string): Promise<void> {
     const last = this.#kv.get<number>("started-anew");
-    if (last !== undefined && Date.now() - last < RESET_EVERY_MS) return log("facet-stuck-error", { app, message: "A facet doesn't stay attached, and starting the object anew didn't help: its calls are refused." });
+    if (last !== undefined && Date.now() - last < RESET_EVERY_MS) return this.#sayStuck("facet-stuck-error", app, "A facet doesn't stay attached, and starting the object anew didn't help: its calls are refused.");
     this.#kv.put("started-anew", Date.now());
+    this.#sayStuck("facet-stuck-error", app, "A facet doesn't stay attached: the object starts anew.");
     // Before the abort, which drops what isn't written yet.
     await this.ctx.storage.sync();
-    log("facet-stuck-error", { app, message: "A facet doesn't stay attached: the object starts anew." });
     this.ctx.abort(new Error(FACET_RESTARTED));
+  }
+
+  /** Logs one of the above, each at most once in RESET_EVERY_MS: every call of a stuck file comes by here. */
+  #sayStuck(event: string, app: string, message: string) {
+    const said = this.#kv.get<Record<string, number>>("said-stuck") ?? {};
+    if (Date.now() - (said[message] ?? 0) < RESET_EVERY_MS) return;
+    this.#kv.put("said-stuck", { ...said, [message]: Date.now() });
+    log(event, { app, message });
   }
 
   /**
@@ -2122,7 +2130,7 @@ export class AppRunner extends DurableObject<Env> {
       const app = this.#meta()!.app;
       if (turn === 1 && this.#ended === ended) {
         // One call ends it for all that found it so: the others go on to the one it starts.
-        log("facet-lost-error", { app, message: "A facet answered unattached right after it was attached: it is ended, for a new one." });
+        this.#sayStuck("facet-lost-error", app, "A facet answered unattached right after it was attached: it is ended, for a new one.");
         this.#endFacet(FACET_RESTARTED);
       } else if (turn === 2) {
         await this.#startAnew(app);
@@ -2747,7 +2755,8 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Gives the app's handlers what waits, one at a time and in order, so none runs before the one it follows ended. One
-   * that throws waits for the file's next request, and what follows it too, TRIES times; then it is dropped. Called while
+   * that throws waits for the file's next request, and what follows it too, TRIES times; then it is dropped. A call that a
+   * restart of the facet cut off isn't one of them: that says nothing about the handler. Called while
    * another call delivers, it leaves all of it to that one: it can come from the handler itself.
    */
   async #deliverSessionEvents() {
@@ -2759,6 +2768,7 @@ export class AppRunner extends DurableObject<Env> {
         if (!meta) return;
         const { kind, user, tries = 0, ...event } = e;
         let failed = false;
+        let cut = false;
         // Its person may have lost their role while it waited.
         if (user === undefined || this.#roleNow(user))
           try {
@@ -2766,10 +2776,12 @@ export class AppRunner extends DurableObject<Env> {
           } catch (err) {
             if (err instanceof UpgradeFailed) throw err;
             failed = true;
+            cut = isRestart(err);
             log(kind === "turn" ? "turn-ended-error" : "session-ended-error", { app: meta.app, message: err instanceof Error ? err.message : String(err) });
           }
-        const again = failed && tries + 1 < TRIES[kind];
-        this.#keepSessionEvents(this.#sessionEvents().flatMap((x) => (!sameEvent(x, e) ? [x] : again ? [{ ...x, tries: tries + 1 }] : [])));
+        const tried = cut ? tries : tries + 1;
+        const again = failed && tried < TRIES[kind];
+        this.#keepSessionEvents(this.#sessionEvents().flatMap((x) => (!sameEvent(x, e) ? [x] : again ? [{ ...x, tries: tried }] : [])));
         if (again) return;
       }
     } finally {
