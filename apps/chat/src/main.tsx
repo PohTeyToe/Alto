@@ -315,11 +315,18 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     originalHas(worker, moved).then((messages) => current && setCovers({ of: `${moved} ${head!.original}`, messages }), () => {});
     return () => void (current = false);
   }, [worker, moved, head?.original]);
+  /** Of when this browser's copies were as they moved, and of when the account has them since. */
+  const [brought, setBrought] = useState(() => kept<Record<string, { at: number; original: number }>>("brought") ?? {});
   /** Those a delete found otherwise here than in the account, though nothing was added: a new title, a new draft. */
   const [changed, setChanged] = useState<readonly string[]>([]);
   const kind = ({ id, at }: Here): Kept => {
     const there = state.chats.find((c) => c.id === idOf(id));
-    return !there ? "here" : there.original === undefined ? "part" : there.original >= at && !changed.includes(id) ? "whole" : "older";
+    if (!there) return "here";
+    const { original } = there;
+    if (original === undefined) return "part";
+    if (original < at || changed.includes(id)) return "older";
+    // One of a later time may be another browser's, unless it is the one that this browser's own move put there.
+    return original === at || (brought[id]?.at === at && brought[id].original === original) ? "whole" : "unknown";
   };
   const toMove = old?.here.filter((c) => kind(c) !== "whole") ?? [];
   useEffect(() => {
@@ -340,7 +347,14 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     keep("old-chats", "asked");
     const tell = (done: number) => setOld((o) => o && { ...o, asked: true, moving: { done, all: chats.length } });
     tell(0);
-    const not = await moveOld(chats, { place: (chat, at, lines) => placeFor(worker, chat, at, lines, changed.some((id) => idOf(id) === chat)), bring: commands.bring, keep: (chat, at, lines) => keepOriginal(worker, chat, at, lines), whole: commands.whole }, tell);
+    const from = new Map<string, number>();
+    const now = { ...brought };
+    const not = await moveOld(chats, { place: (chat, at, lines) => (from.set(chat, at), placeFor(worker, chat, at, lines, changed.some((id) => idOf(id) === chat))), bring: commands.bring, keep: (chat, at, lines) => keepOriginal(worker, chat, at, lines), whole: async (chat, original, sums) => {
+      await commands.whole(chat, original, sums);
+      for (const { id } of chats) if (idOf(id) === chat) now[id] = { at: from.get(chat)!, original };
+    } }, tell);
+    keep("brought", now);
+    setBrought(now);
     setChanged((ids) => ids.filter((id) => !chats.some((c) => c.id === id) || not.some((n) => n.id === id)));
     if (!not.length) setToasts([{ id: Date.now(), text: `Your account has ${chats.length === 1 ? "it" : `all ${chats.length}`} now, whole.` }]);
     else {
@@ -360,9 +374,10 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     for (const c of chats) {
       const said = kind(c);
       try {
-        const now = said === "whole" ? await originalHere(c.id) : undefined;
+        const compare = said === "whole" || said === "unknown";
+        const now = compare ? await originalHere(c.id) : undefined;
         // Gone already, in another tab.
-        if (said === "whole" && !now) continue;
+        if (compare && !now) continue;
         const has = said === "here" || (now ? await accountHas(worker, idOf(c.id), now.lines) : (await readAll(worker, idOf(c.id))).length > 0);
         if (now && !has) setChanged((ids) => [...ids, c.id]);
         if (!has || !(await dropOld(now ? { id: c.id, at: now.at } : c))) missing++;
@@ -464,8 +479,8 @@ function dayOf(at: number): string {
   return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/** Where a conversation of Alto's earlier chat is, besides in this browser: nowhere, in the account with long steps cut and big pictures smaller, there but not as it is here now, or whole. */
-type Kept = "here" | "part" | "older" | "whole";
+/** Where a conversation of Alto's earlier chat is, besides in this browser: nowhere, in the account with long steps cut and big pictures smaller, there but not as it is here now, there in a later version that nobody compared with this one, or whole. */
+type Kept = "here" | "part" | "older" | "unknown" | "whole";
 
 /** What deleting these from this browser takes away for good. */
 function lost(kinds: Kept[]): string {
@@ -477,6 +492,7 @@ function lost(kinds: Kept[]): string {
     say("here", "It is nowhere else, so it is gone for good.", (which) => `${which} ${are(which)} nowhere else, and gone for good.`),
     say("part", "Your account has it with long steps cut and big pictures made smaller. What is missing there is only here, and gone for good.", (which) => `${which} ${are(which)} in your account with long steps cut and big pictures made smaller: what is missing there is gone for good.`),
     say("older", "Your account doesn't have it as it is here now. What is missing there is only here, and gone for good.", (which) => `${which} ${are(which)} in your account, but not as here now: what is missing there is gone for good.`),
+    say("unknown", "Your account has a later version of it, which wasn't compared with this one yet. If something is missing there, it isn't deleted.", (which) => `${which} ${are(which)} in your account in a later version, which wasn't compared yet: if something is missing there, it isn't deleted.`),
   ].filter(Boolean);
   return said.length ? said.join(" ") : n === 1 ? "Your account has all of it." : "Your account has all of them, whole.";
 }
@@ -492,6 +508,8 @@ function Past({ kind, busy, onMove, onOpen, onDrop }: { kind: Kept; busy: boolea
             ? "Your account has this one with long steps cut and big pictures made smaller. All of it is only here."
             : kind === "older"
               ? "Your account doesn't have this one as it is here now. What is missing there is only here."
+              : kind === "unknown"
+                ? "Your account has a later version of this one. Bring this copy over to know that nothing in it is missing there."
             : "Your account has all of this one. This is the copy in this browser."}
       </p>
       <p className="chat-ways">
@@ -545,7 +563,7 @@ function List({ old, chats, open, running, onOpen }: { old?: OldList; chats: Hea
           ) : (
             <>
               {old.chats?.map((c) => (
-                <SidebarItem key={c.id} selected={c.id === old.reading} note={{ here: undefined, part: "In part", older: "In part", whole: "Moved" }[old.kind(c)]} onClick={() => (old.onRead(c), closeSheet())}>
+                <SidebarItem key={c.id} selected={c.id === old.reading} note={{ here: undefined, part: "In part", older: "In part", unknown: "Not compared", whole: "Moved" }[old.kind(c)]} onClick={() => (old.onRead(c), closeSheet())}>
                   {c.title}
                 </SidebarItem>
               ))}
