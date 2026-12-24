@@ -1477,8 +1477,12 @@ export function launch(
           // The app asked for its newest build (alto.checkForUpdate) and it is in: this frame goes to it at once.
           if (msg.type === "alto:check-update" && body.status === "updated") onRestart?.();
         }, (e: unknown) => {
-          // It asked for a file and there is no account to have one in: the shell says so over it, with Sign in.
-          if (e instanceof CloudError && e.code === "signed-out" && WANTS_FILE.has(String(msg.type)) && keepsFilesOnHosts(app)) found("needs-account");
+          // It asked for a file and there is no account to have one in: the shell says so, with Sign in. Over the frame only
+          // when it runs none; a file the person is reading (a shared one) stays in sight, under the bar.
+          if (e instanceof CloudError && e.code === "signed-out" && WANTS_FILE.has(String(msg.type))) {
+            if (liveFile?.actor || liveFile?.actors || liveFile?.live) found("signed-out");
+            else if (keepsFilesOnHosts(app)) found("needs-account");
+          }
           reply({
             ...(e instanceof CloudError ? e.details : {}),
             ...told(e),
