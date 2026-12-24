@@ -511,7 +511,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
           {error ? "" : note}
         </p>
         {error && (
-          <p className={`${sharingStatus} [&.error]:text-danger error [.popover.tab-tools_p&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_p&]:text-danger [.popover.tab-tools_&]:bg-danger-soft [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui`} role="alert">
+          <p className={`${sharingStatus} [&.error]:text-danger error [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui`} role="alert">
             {error}
           </p>
         )}

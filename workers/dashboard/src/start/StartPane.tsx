@@ -481,13 +481,13 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               </LazyPart>
             )}
             {failed && (
-              <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft start-error text-ui [&_p]:my-2 [&_p]:mx-0`} role="alert">
+              <p className={`${errorLine} start-error text-ui [&_p]:my-2 [&_p]:mx-0`} role="alert">
                 {failed}
               </p>
             )}
             {listError && (
               <div className="start-error text-ui [&_p]:my-2 [&_p]:mx-0" role="alert">
-                <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`}>{own?.length ? "Some files aren't here: " : "Couldn't list the files: "}
+                <p className={errorLine}>{own?.length ? "Some files aren't here: " : "Couldn't list the files: "}
                   {listError}</p>
                 <button type="button" className={ghostButton} onClick={() => (askHostsAgain(), setRelist((n) => n + 1))}>
                   Try again

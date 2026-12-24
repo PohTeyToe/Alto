@@ -23,6 +23,9 @@ export const noticeLine = "notice mt-4 mx-0 mb-0 text-muted-foreground [.connect
 /** A button of words in a header bar (Create, a guest's Sign in): an icon and its words; a phone's has the icon alone. A link drawn so has no underline. */
 export const barButton = "bar-button flex items-center gap-1.5 h-7 py-0 pr-3 pl-2 border-none rounded-full bg-transparent text-foreground no-underline [font-family:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-ui [transition:background-color_80ms_ease-out] [&_svg]:flex-none [&_svg]:text-(color:--bar-icon) [&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) [&&.bar-button]:active:bg-(color:--bar-press) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center max-desk:w-7 max-desk:p-0";
 
+/** The kit's hover preview (alto-ui/hover-preview) as the shell's small panels are. */
+export const previewPanel = "w-max max-w-[min(300px,calc(100vw_-_32px))] max-h-[40dvh] wrap-anywhere rounded-lg bg-popover shadow-menu ring-0 text-foreground text-[length:var(--text-ui)] leading-(--leading-ui) motion-reduce:[--tw-animation-duration:0s] [&_strong]:font-book";
+
 export const barWords = "bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden";
 
 /**

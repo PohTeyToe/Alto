@@ -13,10 +13,10 @@ import { useAccount } from "./lib/cloud";
 import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { useGoHome } from "./lib/use-go-home";
+import { appManifest } from "./lib/hosted";
 import { HomeTab } from "./components/HomeTab";
 import { Menu, MenuItem, MenuSeparator, loadMenus } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
-import { TabTools } from "./components/TabTools";
 import { AgentItems, TabMenu, showAgent } from "./components/TabMenu";
 import { AgentDots } from "./components/AgentDots";
 import { PinnedAgents } from "./components/PinnedAgents";
@@ -45,6 +45,7 @@ import { floatBar, homeTab, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
+const TabTools = lazy(() => import("./components/TabTools").then((m) => ({ default: m.TabTools })));
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./components/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const PermissionPrompts = lazy(() => import("./components/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
@@ -617,7 +618,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
     >
       <NavLink
         to={`/apps/${id}`}
-        className="app-tab-link [transition:padding-right_200ms_cubic-bezier(0.215,0.61,0.355,1)] motion-reduce:[transition:none] [.app-tab:has(.app-tab-tools:is(:focus-visible,_.open))_&]:[mask-image:linear-gradient(to_left,transparent_calc(46px+var(--save-w,0px)),#000_calc(62px+var(--save-w,0px)))] flex-1 min-w-0 h-full flex items-center gap-1.5 py-0 px-2.5 text-inherit text-ui leading-ui no-underline rounded-[10px] outline-none focus-visible:[box-shadow:inset_0_0_0_2px_var(--muted)] can-hover:[.app-tab:hover_&]:[mask-image:linear-gradient(to_left,transparent_calc(24px+var(--save-w,0px)),#000_calc(40px+var(--save-w,0px)))] can-hover:[.app-tab:has(.app-tab-tools):hover_&]:[mask-image:linear-gradient(to_left,transparent_calc(46px+var(--save-w,0px)),#000_calc(62px+var(--save-w,0px)))] [&&.app-tab-link]:[.app-tab:has(.app-tab-close:focus-visible)_&]:[mask-image:linear-gradient(to_left,transparent_calc(24px+var(--save-w,0px)),#000_calc(40px+var(--save-w,0px)))]"
+        className="app-tab-link [transition:padding-right_200ms_cubic-bezier(0.215,0.61,0.355,1)] motion-reduce:[transition:none] [.app-tab:has(.app-tab-tools:is(:focus-visible,_[aria-describedby]))_&]:[mask-image:linear-gradient(to_left,transparent_calc(46px+var(--save-w,0px)),#000_calc(62px+var(--save-w,0px)))] flex-1 min-w-0 h-full flex items-center gap-1.5 py-0 px-2.5 text-inherit text-ui leading-ui no-underline rounded-[10px] outline-none focus-visible:[box-shadow:inset_0_0_0_2px_var(--muted)] can-hover:[.app-tab:hover_&]:[mask-image:linear-gradient(to_left,transparent_calc(24px+var(--save-w,0px)),#000_calc(40px+var(--save-w,0px)))] can-hover:[.app-tab:has(.app-tab-tools):hover_&]:[mask-image:linear-gradient(to_left,transparent_calc(46px+var(--save-w,0px)),#000_calc(62px+var(--save-w,0px)))] [&&.app-tab-link]:[.app-tab:has(.app-tab-close:focus-visible)_&]:[mask-image:linear-gradient(to_left,transparent_calc(24px+var(--save-w,0px)),#000_calc(40px+var(--save-w,0px)))]"
         draggable={false}
         onDragStart={(e) => e.preventDefault()}
         onClick={(e) => {
@@ -659,7 +660,11 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
           <AgentDots />
         </button>
       )}
-      <TabTools file={file} name={name} />
+      {file && appManifest(file.app).mcp === true && (
+        <LazyPart background>
+          <TabTools file={file} name={name} />
+        </LazyPart>
+      )}
       {/* Over the end of the tab, so it takes no room of its own: it shows while the tab is hovered or it is focused
          from the keyboard, and the name fades out under it. A touch screen has no hover: there the tab that is shown
          has it. A little more to hit than it shows. */}

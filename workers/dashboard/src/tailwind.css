@@ -19,9 +19,11 @@
 @import "alto-ui/kit/scroll-fade.css";
 @import "alto-ui/kit/shimmer-text.css";
 @import "alto-ui/kit/sidebar.css";
-/* The kit's dropdown menu, on Radix (alto-ui/dropdown-menu), which the account's menu is: its utilities are made here, on the shell's tokens. */
+/* The kit's dropdown menu and its hover preview, on Radix (alto-ui/dropdown-menu, alto-ui/hover-preview): their utilities are made here, on the shell's tokens. */
 @import "alto-ui/radix.css";
 @source "../../../packages/ui/src/dropdown-menu.tsx";
+@source "../../../packages/ui/src/hover-preview.tsx";
+@source "../../../packages/ui/src/popover.tsx";
 @source "../../../packages/ui/src/classes.ts";
 @source "./";
 @source "../../../node_modules/@assistant-ui/trajectory/dist";
@@ -628,13 +630,6 @@ select:disabled {
   user-select: none;
 }
 
-/* It opens with a short rise from its button. */
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-}
 @keyframes dialog-in {
   from {
     opacity: 0;

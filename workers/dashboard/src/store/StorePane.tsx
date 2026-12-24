@@ -296,7 +296,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
       <div className="store [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-2 [&_h1]:text-title-lg [&_h1]:font-normal [&_h1]:tracking-[-0.02em] w-full my-0 mx-auto flex-1 max-w-none min-h-0 pt-18 px-[max(16px,calc(50%_-_304px))] pb-[calc(32px_+_var(--safe-bottom))] overflow-y-auto [overscroll-behavior:contain] [mask-image:linear-gradient(transparent_16px,#000_60px)]">
         <h1>App Store</h1>
         {error && (
-          <p className={`${errorLine} [.popover.tab-tools_&]:m-1 [.popover.tab-tools_&]:rounded-sm [.popover.tab-tools_&]:text-danger [.popover.tab-tools_&]:bg-danger-soft`} role="alert">
+          <p className={errorLine} role="alert">
             {error}
           </p>
         )}
