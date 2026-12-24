@@ -1,6 +1,8 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
-import { existsSync, lstatSync, statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, lstatSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { constants } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -55,13 +57,34 @@ export interface ReportRow {
 const REPORTS_PER_APP = 200;
 const SQLITE_BUSY = 5;
 const SQLITE_FULL = 13;
+const SQLITE_CANTOPEN = 14;
 /** What opening a database again gives on a full disk: no room for its -shm. SQLite's own words are "disk I/O error". */
 const SQLITE_IOERR_SHMSIZE = 4874;
 
-/** Whether a write failed for want of room on the disk. */
+/** Whether a write failed for want of room on the disk, or in the user's quota there (Node has no code for that one). */
 export function diskFull(e: unknown): boolean {
-  const { code, errcode } = e as { code?: string; errcode?: number };
-  return code === "ENOSPC" || errcode === SQLITE_FULL || errcode === SQLITE_IOERR_SHMSIZE;
+  const { code, errno, errcode } = e as { code?: string; errno?: number; errcode?: number };
+  return code === "ENOSPC" || errno === -constants.errno.EDQUOT || errcode === SQLITE_FULL || errcode === SQLITE_IOERR_SHMSIZE;
+}
+
+/**
+ * Whether opening a database in `dataDir` failed for want of room. When the disk can't take one more file, SQLite can't
+ * make the -wal or -shm and says only "unable to open database file", as it does for a folder it may not use: writing a
+ * small file here tells them apart. Ask before closing the database, which may free the room it lacked.
+ */
+export function noRoomToOpen(e: unknown, dataDir: string): boolean {
+  if ((e as { errcode?: number }).errcode !== SQLITE_CANTOPEN) return diskFull(e);
+  const probe = join(dataDir, `probe-${randomUUID()}`);
+  try {
+    try {
+      writeFileSync(probe, "altod", { flag: "wx", mode: 0o600 });
+    } finally {
+      rmSync(probe, { force: true });
+    }
+    return false;
+  } catch (refused) {
+    return diskFull(refused);
+  }
 }
 
 export type Store = ReturnType<typeof openStore>;
@@ -149,12 +172,13 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
     if (serving) db.exec("PRAGMA busy_timeout = 0");
     return store;
   } catch (e) {
+    const full = noRoomToOpen(e, dir);
     try {
       db.close();
     } catch {
       // Keep the original setup error if closing also fails.
     }
-    throw e;
+    throw full ? new Error(`${(e as Error).message}: the disk with ${JSON.stringify(dir)} is full. Free some space there, then try again.`, { cause: e }) : e;
   }
 }
 

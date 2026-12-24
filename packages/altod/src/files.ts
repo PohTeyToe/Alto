@@ -18,7 +18,7 @@ import { codePath, keptBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
-import { diskFull, type FileRow, type Store } from "./store.ts";
+import { noRoomToOpen, type FileRow, type Store } from "./store.ts";
 import { isPlatformHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 
 /** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
@@ -206,7 +206,7 @@ export function fileObject(o: FilesOptions) {
       return await open(ctx);
     } catch (e) {
       // Answered here, in altod's words: the 500 Pinboard would give could as well be an app's own.
-      const full = diskFull(e);
+      const full = noRoomToOpen(e, o.dataDir);
       o.onLog?.(ctx.id, `Could not open this file${full ? " (the disk is full)" : ""}: ${messageOf(e)}`);
       const message = full ? "This host's disk is full, so it can't open this file. Free some space there, then try again." : "altod couldn't open this file; its log says why.";
       return {
