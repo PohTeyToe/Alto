@@ -18,6 +18,7 @@ import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { newOf, openHomeFile, type HomeFile } from "../lib/files";
 import { useAgentbaseBuild } from "../lib/agentbase-build";
+import { altoDesktop } from "../lib/alto-desktop";
 import { applyUpdate, SHOW_IOS_HINT, useInstall, usePwa } from "../lib/pwa";
 import { useGoHome } from "../lib/use-go-home";
 import { useHomeView } from "../lib/home-view";
@@ -234,7 +235,7 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
       }
       foot={
         <>
-          {/* The person, and beside them Update, while a new version waits, and Install: Alto as an app of its own, and Agentbase for Mac. */}
+          {/* The person, and beside them Update, while a new version waits, and Install: Alto as an app of its own, and Agentbase for Mac, except in Alto Desktop, which is both. */}
           <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0">
             <Person onHome={onHome} />
             <Update />
@@ -334,7 +335,7 @@ function Install() {
   const [open, setOpen] = useState(false);
   const actions = [
     install && { label: `Install ${PRODUCT_NAME}`, media: <AltoFace size={16} />, run: install },
-    build && { label: "Get Agentbase for Mac", media: <Icon name="robot-01" />, run: () => void navigate("/agents", { state: { get: true } }) },
+    build && !altoDesktop() && { label: "Get Agentbase for Mac", media: <Icon name="robot-01" />, run: () => void navigate("/agents", { state: { get: true } }) },
   ].filter((a) => !!a);
   if (!actions.length) return null;
   const only = actions.length === 1 ? actions[0]! : undefined;
