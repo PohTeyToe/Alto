@@ -851,13 +851,16 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   useEffect(() => {
     if (!actor || parseLiveWorkerId(actor)?.host !== CLOUD) return;
     let dead = false;
+    const before = getLiveFile(id);
     void ownCloudTree(hasFile(actor)).then(({ files }) => {
       const file = files.find((f) => f.id === actor);
-      // Someone else's file goes by its owner's name for it, now and after they rename it, in its tab and wherever else it shows.
+      // A file goes by its owner's name for it, now and after they rename it anywhere, in its tab and wherever else it shows.
+      // One of the person's own that was named here since the listing was asked for keeps that newer name.
       if (file?.title)
-        void getLiveFile(id).then((g) => {
+        void Promise.all([getLiveFile(id), before]).then(([g, was]) => {
           const theirs = file.role !== "owner";
-          if (g && ((theirs ? g.title !== file.title : !g.title) || !!g.theirs !== theirs)) void updateLiveFile(id, { title: theirs || !g.title ? file.title : g.title, theirs });
+          const title = theirs || !g?.title || g.title === was?.title ? file.title : g.title;
+          if (g && (g.title !== title || !!g.theirs !== theirs)) void updateLiveFile(id, { title, theirs });
         });
       const path = file?.path;
       if (dead || !path) return;
