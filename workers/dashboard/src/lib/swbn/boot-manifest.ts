@@ -41,6 +41,21 @@ export function liveHtml(page: string): string {
 }
 
 /**
+ * The words of the page's own `<title>`: the first with nothing but words in it. Tag by tag, not in one pattern: that would
+ * read to the same `>` again from every `<title` before it (468 KB took 16 s).
+ */
+export function pageTitle(page: string): string | undefined {
+  const html = liveHtml(page);
+  const words = /([^<]*)<\/title>/iy;
+  for (const tag of html.matchAll(/<title[^>]*>/gi)) {
+    words.lastIndex = tag.index + tag[0].length;
+    const found = words.exec(html);
+    if (found) return found[1];
+  }
+  return undefined;
+}
+
+/**
  * Where an app's manifest is, as the web finds it: the first `<link rel="manifest" href>` of its primary document.
  * undefined when the page links none.
  */
