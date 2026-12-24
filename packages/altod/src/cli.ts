@@ -85,8 +85,12 @@ const OLD_DATA_NAME = "apposd";
 
 async function main(argv: string[]): Promise<number> {
   const command = argv[0];
+  const args = argv.slice(1);
+  // Ids are base64url, so one can start with "-". revoke's goes after a "--", where parseArgs doesn't read it as options.
+  const isId = (arg: string, i: number) => arg.length >= DEVICE_ID && /^-[\w-]+$/.test(arg) && args[i - 1] !== "--data";
+  const ids = command === "revoke" && !args.includes("--") ? args.filter(isId) : [];
   const { values, positionals } = parseArgs({
-    args: argv.slice(1),
+    args: ids.length ? [...args.filter((arg) => !ids.includes(arg)), "--", ...ids] : args,
     options: {
       data: { type: "string" },
       name: { type: "string" },
