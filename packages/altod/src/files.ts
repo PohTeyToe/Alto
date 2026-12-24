@@ -119,13 +119,17 @@ function dataAt(path: string): string | undefined {
 const schedulesIn = (db: DatabaseSync, id: string, o: Pick<FilesOptions, "now" | "setWake">, log?: ScheduleRuntime["log"]) =>
   new Schedules({ exec: (q, ...a) => db.prepare(q).all(...a), setAlarm: (at) => o.setWake(id, at), now: o.now, ...(log ? { log } : {}) });
 
-/** Sets the wake for the next schedule a file has kept, before anything runs it: the host's start. */
-export async function armSchedules(o: Pick<FilesOptions, "dataDir" | "now" | "setWake" | "unarmed">, id: string): Promise<void> {
+/** Sets the wake for the next schedule a file has kept, before anything runs it: the host's start. Throws why it can't. */
+export async function armSchedules(o: Pick<FilesOptions, "dataDir" | "now" | "setWake" | "unarmed">, { id, ran }: FileRow): Promise<void> {
   const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
   // Until its wake is set, however that fails.
   o.unarmed.add(id);
   // As in checkData, require a nonempty regular file so SQLite can't create a new database here.
-  if (!dataAt(path)) return;
+  if (!dataAt(path)) {
+    // One that never ran has none yet.
+    if (!ran) return;
+    throw new Error(`expected a nonempty regular file at ${path}. They don't run until the file's data is restored.`);
+  }
   const db = new DatabaseSync(path, { timeout: LOCK_MS });
   try {
     await schedulesIn(db, id, o).arm();

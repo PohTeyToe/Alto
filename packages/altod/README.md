@@ -224,8 +224,9 @@ the folder's place.** Each part holds what no other does:
   copy. A schedule that was pending in the backup is pending again, and runs at the next start if it is past due.
 - `builds/`: the apps' code. Without it, a file opens again once a shell sends its build, or a newer one.
 
-If a file has run and its `liveworker.sqlite`, `host.sqlite` or `seal-key` is gone or empty, altod doesn't open it, and
-makes nothing in its place: its calls get `data-missing` (409), its schedules wait, and the log names what is missing.
+If a file has run and its `liveworker.sqlite`, `host.sqlite` or `seal-key` is gone, empty or not a regular file, altod doesn't
+open it, and makes nothing in its place: its calls get `data-missing` (409), its schedules wait, and the log names what
+is missing.
 
 **Stop altod before you restore any of this**, also for a file it doesn't open. Then replace the file's whole folders,
 `boxes/<id>/` and `host/<id>/`, not single files in them: SQLite keeps an unfinished write beside a database, in

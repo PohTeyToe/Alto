@@ -245,11 +245,11 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   });
   startup.defer(() => worker.close());
   worker.start();
-  for (const { id } of store.files()) {
+  for (const file of store.files()) {
     try {
-      await armSchedules({ dataDir, now, setWake: wakes.set, unarmed }, id);
+      await armSchedules({ dataDir, now, setWake: wakes.set, unarmed }, file);
     } catch (e) {
-      log(`${id}: could not read its schedules: ${String(e)}`);
+      log(`${file.id}: could not read its schedules: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
