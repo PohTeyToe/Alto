@@ -57,8 +57,26 @@ export const BROWSE_ENTRY = {
  * on a board kept on this device. Draw was the second until Canvas took its place: it is still in the App Store.
  */
 export const STARTERS = [STICKIES_ENTRY, CANVAS_ENTRY];
-/** Every entry here that Home shows whoever is signed in: each is held to the catalog's at build (scripts/app-icons.ts checkCatalog). */
-export const FOR_EVERYONE = [...STARTERS, BROWSE_ENTRY];
+/**
+ * Chat, the app that is everyone's assistant until they pick another (assistant.ts): added by its first open, as Browse is.
+ * The one switch between it and Alto's own chat in the shell (components/AltoChat.tsx, pages/DevChat.tsx): with undefined
+ * here, that chat is there as it was. The privacy policy says where each of the two keeps conversations
+ * (explore/legal/privacy.md), so it stays true either way. Unlisted, Chat is still offered to the App Store's members.
+ */
+export const CHAT_ENTRY: (typeof BROWSE_ENTRY & { needs: string }) | undefined = {
+  id: "did:web:alto-os.com:apps:chat",
+  name: "Chat",
+  category: "create",
+  description: "Say what you want to make, and it makes the app. Ask for a change, and it changes it.",
+  needs: "your Anthropic key, in Settings → AI & voice",
+  icon: "chat/icon.svg",
+  publisher: "alto-os.com",
+  feed: "chat/feed.json",
+  bundle: "chat/chat.wbn",
+};
+
+/** Every entry here that Home shows, or Alto opens, whoever is signed in: each is held to the catalog's at build (scripts/app-icons.ts checkCatalog). */
+export const FOR_EVERYONE = [...STARTERS, BROWSE_ENTRY, ...(CHAT_ENTRY ? [CHAT_ENTRY] : [])];
 
 /**
  * The store's apps Home has an icon for before they are here, by that icon's key, which stays the app's once it is here:
@@ -97,11 +115,3 @@ export const isBrowseApp = (did: string | undefined): boolean => isSlot("browse"
  * none of them, so removing it touches none, which its removal says.
  */
 export const mayListFiles = (did: string | undefined): boolean => isBrowseApp(did) || isSlot("files", did);
-
-/**
- * Chat, the app that is everyone's assistant until they pick another (assistant.ts): added by its first open, as Browse is.
- * The one switch between it and Alto's own chat in the shell (components/AltoChat.tsx, pages/DevChat.tsx): undefined, and
- * that chat is there as it was. Set, it is in FOR_EVERYONE and in the catalog too, and the privacy policy says where each of
- * the two keeps conversations (explore/legal/privacy.md). Unlisted, it is still offered to the App Store's members.
- */
-export const CHAT_ENTRY: (typeof BROWSE_ENTRY) | undefined = undefined;
