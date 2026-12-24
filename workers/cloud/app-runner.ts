@@ -173,8 +173,8 @@ class FileGone extends Error {
   }
 }
 
-/** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, and which agent sessions ended. */
-const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "session-ended-queue"];
+/** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, and what agent sessions told it that waits. */
+const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "session-events", "turn-ended-queue", "session-ended-queue"];
 
 /** How long a file waits, as it starts, to hear whether it is being restored (#shut). */
 const SHUT_READ_MS = 1_000;
@@ -1105,13 +1105,13 @@ export class AppRunner extends DurableObject<Env> {
     const record = await readRecord(this.env.BLOBS, id);
     if (!record.carried) throw new Error(`Restore ${id} has no rows to put back.`);
     this.ctx.storage.transactionSync(() => {
-      // Agent sessions that ended since the restore began were told to this object as it is now (sessionEnded).
-      const ended = (kv.get<SessionEndedEvent[]>("session-ended-queue") ?? []).filter((e) => e.at >= startedAt(id));
+      // What agent sessions told since the restore began was told to this object as it is now.
+      const told = this.#sessionEvents().filter((e) => (e.since ?? 0) >= startedAt(id));
       const was = this.#grants().grants;
       for (const k of [...KEPT_ROWS, ...[...kv.list({ prefix: AGENT_PREFIX })].map(([k]) => k)]) kv.delete(k);
       for (const [k, v] of record.carried!) kv.put(k, v);
-      const queued = (kv.get<SessionEndedEvent[]>("session-ended-queue") ?? []).filter((q) => !ended.some((e) => e.session === q.session));
-      if (ended.length) kv.put("session-ended-queue", [...queued, ...ended].slice(-LIMITS.sessionEndedQueue));
+      const waiting = this.#sessionEvents();
+      this.#keepSessionEvents([...waiting, ...told.filter((e) => !waiting.some((w) => sameEvent(w, e)))]);
       const now = this.#grants().grants;
       for (const user of new Set([...Object.keys(was), ...Object.keys(now)])) {
         const [had, has] = [was[user], now[user]];
@@ -2951,7 +2951,8 @@ export class AppRunner extends DurableObject<Env> {
       const waiting = this.#sessionEvents();
       const e = waiting.find((x, i) => (x.after ?? 0) <= Date.now() && !waiting.slice(0, i).some((y) => y.session === x.session));
       const meta = e && this.#deliverable();
-      if (!meta) return;
+      // While the file is restored they wait, and none of their tries is used.
+      if (!meta || (await this.#shut())) return;
       const { kind, user, tries = 0, after: _, since = Date.now(), ...event } = e;
       let failed = false;
       let cut = false;
