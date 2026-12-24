@@ -52,7 +52,7 @@ import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
-import { APP_SITE_ASSOCIATION, handoffRoute } from "./handoff";
+import { FORM_TO, APP_SITE_ASSOCIATION, handoffRoute } from "./handoff";
 import { beforeSignIn, discordAuthRoute, discordGateOn, discordRefusal, sharedFilePage, SIGN_IN_TAKES, type DiscordCloud } from "./discord-gate";
 import { DISCORD_GATE } from "../cloud/discord";
 import { HASHED_FILE } from "./built-files";
@@ -1433,13 +1433,17 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   h.set("X-Content-Type-Options", "nosniff");
   h.set("X-Frame-Options", "DENY");
   if (signInPage) return out;
-  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // The sign-in's last page posts the code to Alto Desktop on this computer (handoff.ts showCode), which takes it from
+  // this origin alone: "origin" has the browser name it there, http as that is.
+  const formTo = requestUrl.pathname === "/api/auth/callback" ? h.get(FORM_TO) : null;
+  h.delete(FORM_TO);
+  h.set("Referrer-Policy", formTo ? "origin" : "strict-origin-when-cross-origin");
   if (addressed) {
     // Served at Alto's own origin but written by an app: nothing in it runs, whatever its type says (the cloud sets
     // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
     h.set("Content-Security-Policy", "sandbox; default-src 'none'");
   } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env, request), `${requestUrl.origin}/dbat/frame`));
+    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env, request), `${requestUrl.origin}/dbat/frame`, formTo ?? undefined));
     // No other site's window keeps a handle on the shell's; the popups it opens itself (a connection's sign-in) keep theirs.
     h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     // no-transform: no proxy rewrites the page, Cloudflare's own included (it put its analytics beacon into alto-os.com's

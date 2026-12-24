@@ -31,9 +31,9 @@ if (paste && field instanceof HTMLInputElement && navigator.clipboard?.readText)
 const SHOW_MS = 4_000;
 const back = document.getElementById("back");
 const show = document.getElementById("show");
-if (back?.dataset.to && show) {
+if (back instanceof HTMLFormElement && show) {
   // named by where it goes, never by the code
-  const went = `alto:handoff-went:${new URL(back.dataset.to).pathname}`;
+  const went = `alto:handoff-went:${new URL(back.action).pathname}`;
   if (!sessionStorage.getItem(went)) {
     sessionStorage.setItem(went, "1");
     const code = (shown: boolean) => {
@@ -42,6 +42,6 @@ if (back?.dataset.to && show) {
     };
     code(false);
     setTimeout(() => code(true), SHOW_MS);
-    location.assign(back.dataset.to);
+    back.submit();
   }
 }

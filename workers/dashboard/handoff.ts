@@ -54,8 +54,9 @@
 // browser, whichever that is, so its page says "your browser", and has no Sign in here: Google refuses inside an app.
 //
 // Its /open carries `back` too: a port of this computer's own and a path nobody can guess, where the app listens for as
-// long as the hand-off lives (its src/comes-back.ts). The browser keeps it beside its secret, and its last page goes to
-// http://127.0.0.1:<port>/<path>?code=… by itself; it shows the code to copy after a few seconds, in case nothing took
+// long as the hand-off lives (its src/comes-back.ts). The browser keeps it beside its secret, and its last page posts it to
+// http://127.0.0.1:<port>/<path> by itself, as a form: an address would show it to anything that reads addresses. The
+// app takes it from this origin only. The page shows the code to copy after a few seconds, in case nothing took
 // it. The rule for `back` is the server's (BACK): only ever this computer, never an address someone names. A program on
 // the person's own computer could send them an /open link of its own with a `back` it listens at, and would be signed in
 // after their Continue, as a program that owns an alto:// scheme would: that is why /open says to continue only after
@@ -116,7 +117,9 @@ function backOf(value: string | null | undefined): string | undefined {
   const port = Number(BACK.exec(value ?? "")?.[1]);
   return port >= 1024 && port <= 65535 ? value! : undefined;
 }
-const backUrl = (back: string, code: string) => `http://127.0.0.1:${back.replace(".", "/")}?code=${code}`;
+const backUrl = (back: string) => `http://127.0.0.1:${back.replace(".", "/")}`;
+/** On the page whose form goes to the app: where, for the policy worker.ts gives the page. It leaves with the answer nowhere. */
+export const FORM_TO = "x-alto-form-to";
 
 /** What a hand-off was started with: accounts' page for the flow, its state, where the app goes after, whether the app is a native one, and whether it is Alto Desktop, whose browser may be any. */
 type Started = { authorize: string; state: string; back: string; native?: true; desktop?: true };
@@ -183,8 +186,8 @@ function askContinue(id: string, takes?: string, back?: string): Response {
   return noStore(
     page(
       200,
-      `<p>Sign in to the Alto app on this device.${takes ? ` ${escape(takes)}` : ""}</p>
-<p>Only continue if you just tapped Sign in in the Alto app. If you didn't, close this page.</p>
+      `<p>${back ? "A program on this computer wants to sign in as you." : "Sign in to the Alto app on this device."}${takes ? ` ${escape(takes)}` : ""}</p>
+<p>Only continue if you just ${back ? "pressed Log in in the Alto app" : "tapped Sign in in the Alto app"}. If you didn't, close this page.</p>
 <form method="post" action="${HANDOFF}/open?h=${id}${back ? `&amp;back=${back}` : ""}"><nav><button>Continue</button></nav></form>`,
     ),
   );
@@ -192,10 +195,10 @@ function askContinue(id: string, takes?: string, back?: string): Response {
 
 /** Safari's last page: the code to paste in the app. With `back` it goes there first (explore/handoff.ts), and shows the code when nothing took it. */
 function showCode(code: string, back?: string): Response {
-  return noStore(
+  const res = noStore(
     page(
       200,
-      `${back ? `<p id="back" data-to="${backUrl(back, code)}" hidden>Going back to Alto…</p>\n` : ""}<div id="show">
+      `${back ? `<form id="back" method="post" action="${backUrl(back)}" hidden><input type="hidden" name="code" value="${code}">Going back to Alto…</form>\n` : ""}<div id="show">
 <p>Copy this code, go back to the Alto app and paste it there.</p>
 <p id="code" style="${CODE_STYLE}">${grouped(code)}</p>
 <nav><button type="button" id="copy">Copy</button></nav>
@@ -204,6 +207,8 @@ function showCode(code: string, back?: string): Response {
 <script type="module" src="${HANDOFF_SCRIPT}"></script>`,
     ),
   );
+  if (back) res.headers.set(FORM_TO, new URL(backUrl(back)).origin);
+  return res;
 }
 
 /** The app's page: paste the code Safari shows. */
