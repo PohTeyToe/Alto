@@ -34,7 +34,6 @@ import { AppIcon } from "./AppIcon";
 import { Avatar } from "./Avatar";
 import { Button, IconButton } from "./Button";
 import { AltoMenu } from "./HeaderMenus";
-import { GooeyPlus, type GooeyAction } from "./GooeyPlus";
 import { ConfirmDialog } from "./HomeSheets";
 import { AppFileItems } from "./AppFileItems";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
@@ -45,7 +44,7 @@ import { FileGlyph } from "./Glyph";
 import { useAddMenu } from "./NewApp";
 import { PanelSheet, Split } from "./Panels";
 import { SearchButton } from "./SearchButton";
-import { barGoo, flatBar } from "./looks";
+import { flatBar } from "./looks";
 
 /** Its width when it opens, its smallest and its largest: Agentbase's, in px, as the shell's rem is 14. */
 const SIZE = ["288px", "192px", "448px"] as const;
@@ -165,8 +164,8 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
           <div
             className={navLook}
             onClick={(e) => {
-              // A pick puts the sheet away, also one of the page that shows.
-              if ((e.target as Element).closest(".sidebar-item > :is(a, button), .sidebar-foot button:not(.sidebar-account, .goo-toggle)")) setSheet(false);
+              // A pick puts the sheet away, also one of the page that shows; a button that opens a menu isn't one.
+              if ((e.target as Element).closest(".sidebar-item > :is(a, button), .sidebar-foot button:not([aria-haspopup])")) setSheet(false);
             }}
           >
             <Places onHome={onHome} sheet />
@@ -311,44 +310,49 @@ function Person({ onHome }: { onHome: boolean }) {
   );
 }
 
-/** Update available, while a new version of Alto waits: a press loads it. In a gradient, so it is seen beside the quiet buttons. */
+/** Update available, while a new version of Alto waits: a press loads it. As quiet as the buttons beside it, but in blue. */
 function Update() {
   const { updateReady } = usePwa();
   if (!updateReady) return null;
   return (
-    <IconButton
-      icon="refresh"
-      label="Update available"
-      tip={`Update available: reload ${PRODUCT_NAME}`}
-      className="size-7! text-white! [background:linear-gradient(135deg,#4a79d8,#a855f7_55%,#ec4899)]! [transition:filter_150ms_ease-in-out] hover:[filter:brightness(1.1)] [&_svg]:size-4"
-      onClick={applyUpdate}
-    />
+    <div className={`${flatBar} [&&]:[--bar-icon:var(--kit-tint-ink)] [&&_button:hover]:[--bar-icon:var(--kit-tint-ink)]`}>
+      <IconButton icon="refresh" label="Update available" tip={`Update available: reload ${PRODUCT_NAME}`} onClick={applyUpdate} />
+    </div>
   );
 }
 
 /**
- * Install: what there is to install, as a gooey plus whose droplets rise from it: Alto by its face, Agentbase by the
- * Agents page's icon. Alto (Chromium's install dialog, or on an iPhone the hint that says how), where this browser can install it and
- * hasn't; and Agentbase for Mac, once a build is published, by the Agents page's way to get it. One of the two alone is
- * a plain button that does it; neither, nothing.
+ * Install: Alto (Chromium's install dialog, or on an iPhone the hint that says how), where this browser can install it
+ * and hasn't; and Agentbase for Mac, once a build is published, by the Agents page's way to get it. One of the two alone
+ * is a plain button that does it; both are a menu over the button; neither, nothing.
  */
 function Install() {
   const navigate = useNavigate();
   const install = useInstall();
   const build = useAgentbaseBuild();
-  const alto: GooeyAction | undefined = install && { icon: "download-01", glyph: <AltoFace size={16} />, label: `Install ${PRODUCT_NAME}`, onClick: install };
-  const agentbase: GooeyAction | undefined = build ? { icon: "robot-01", label: "Get Agentbase for Mac", onClick: () => navigate("/agents", { state: { get: true } }) } : undefined;
-  const actions = [alto, agentbase].filter((a): a is GooeyAction => !!a);
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const actions = [
+    install && { label: `Install ${PRODUCT_NAME}`, media: <AltoFace size={16} />, run: install },
+    build && { label: "Get Agentbase for Mac", media: <Icon name="robot-01" />, run: () => void navigate("/agents", { state: { get: true } }) },
+  ].filter((a) => !!a);
   if (!actions.length) return null;
-  if (actions.length === 1) {
-    const [only] = actions;
-    return (
-      <div className={flatBar}>
-        <IconButton icon="download-01" label={only.label} tip={only.label} onClick={() => only.onClick(null)} />
-      </div>
-    );
-  }
-  return <GooeyPlus className={barGoo} icon="download-01" label="Install" toward="up" actions={actions} />;
+  const only = actions.length === 1 ? actions[0]! : undefined;
+  const label = only?.label ?? "Install";
+  return (
+    <div className={flatBar}>
+      <IconButton ref={button} icon="download-01" label={label} tip={label} {...(only ? { onClick: only.run } : { "aria-haspopup": "menu", "aria-expanded": open, onClick: () => setOpen(!open) })} />
+      {open && !only && (
+        <Menu label={label} anchor={button.current} side="top" align="end" onClose={() => setOpen(false)}>
+          {actions.map((a) => (
+            <MenuItem key={a.label} media={a.media} onClick={a.run}>
+              {a.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </div>
+  );
 }
 
 /** A row's More, at its end under the pointer: a menu of what can be done with the thing. */
