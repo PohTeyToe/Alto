@@ -44,6 +44,8 @@ export interface FilesOptions {
   origin: string;
   now: () => number;
   limits: BoxLimits;
+  /** The most a file's own SQLite may hold. */
+  storageBytes: number;
   lookup?: Lookup;
   onLog?: (file: string, line: string) => void;
   /**
@@ -62,8 +64,8 @@ export const REFUSAL_HEADER = "pinned-refusal";
 export const CAPACITY_REFUSAL = "instance-capacity";
 /** The LiveWorker's storage in its box's folder (box-entry.ts DATABASE). */
 const BOX_DATABASE = "liveworker.sqlite";
-/** The most a file's own SQLite may hold: the cloud's (workers/cloud/worker.ts LIMITS.storageBytes). */
-const STORAGE_BYTES = 256 * 1024 * 1024;
+/** The most a file's own SQLite may hold, in MB, unless the owner says otherwise (--storage-mb): the cloud's (workers/cloud/worker.ts LIMITS.storageBytes). */
+export const DEFAULT_STORAGE_MB = 256;
 
 /**
  * Where a box's SQLite is in its commits: its header's change counter, which SQLite bumps on each commit and never on a
@@ -278,11 +280,14 @@ export function fileObject(o: FilesOptions) {
       pending = undefined;
     };
 
-    /** How big an update to `build` may make the file: set at its first try, so one that fails and is tried again gets no more. */
+    /**
+     * How big an update to `build` may make the file: the limit and twice the file's size at the first try, so one that
+     * fails and is tried again gets no more, unless the owner raised the limit.
+     */
     const updateRoom = (build: string) => {
       const size = statSync(boxDb, { throwIfNoEntry: false })?.size ?? 0;
-      db.prepare("INSERT INTO update_room (id, build, bytes) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET build = excluded.build, bytes = excluded.bytes WHERE build <> excluded.build").run(build, 2 * size + STORAGE_BYTES);
-      return db.prepare("SELECT bytes FROM update_room").get()!.bytes as number;
+      db.prepare("INSERT INTO update_room (id, build, bytes) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET build = excluded.build, bytes = excluded.bytes WHERE build <> excluded.build").run(build, 2 * size);
+      return (db.prepare("SELECT bytes FROM update_room").get()!.bytes as number) + o.storageBytes;
     };
 
     const start = async (row: FileRow): Promise<Live> => {
@@ -299,7 +304,7 @@ export function fileObject(o: FilesOptions) {
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
       const box = await createSandbox({
-        ...boxModules(code, row.className, { storageBytes: updating ? updateRoom(row.build) : STORAGE_BYTES }),
+        ...boxModules(code, row.className, { storageBytes: updating ? updateRoom(row.build) : o.storageBytes }),
         files: boxDir(o.dataDir, id),
         bindings: { [BOX_PLATFORM]: platform },
         outbound: boxOutbound(record.network, o.lookup),
@@ -503,6 +508,7 @@ function answer(e: unknown, appCode: string, appStatus: number): Response {
   // A write over the storage quota keeps the platform's code (the cloud's storage-full), also one the app's fetch() or
   // constructor let through, which Pinboard gives as its own words and the error's stack.
   const full = /^(?:the box's fetch handler threw: Error: )?storage-full: (.*)/.exec(message);
-  if (full) return Response.json({ error: "storage-full", message: full[1] }, { status: 507 });
+  // Only the host's owner uses it, so they hear what else they can do.
+  if (full) return Response.json({ error: "storage-full", message: `${full[1]} Or start altod with a higher --storage-mb.` }, { status: 507 });
   return Response.json({ error: appCode, message }, { status: appStatus });
 }
