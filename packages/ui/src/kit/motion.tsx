@@ -7,6 +7,7 @@ import { Icon, type AnyIcon } from "./icons";
 
 export { LikeButton } from "./like-button";
 export { NumberPop } from "./number-pop";
+export { ShimmerText } from "./shimmer-text";
 
 const nth = (i: number) => ({ "--i": i }) as CSSProperties;
 
@@ -76,9 +77,6 @@ export function LearnMore({ href, className, children = "Learn more", ...props }
     </button>
   );
 }
-
-/** Muted words with a band of light passing through them, while something is on its way. */
-export const ShimmerText = ({ children }: { children: ReactNode }) => <span className="shimmer">{children}</span>;
 
 /** Lines that rise in one after another, or with `by="word"` the words of a text. A new `key` plays it again. */
 export function TextReveal({ by = "line", children }: { by?: "line" | "word"; children: ReactNode }) {

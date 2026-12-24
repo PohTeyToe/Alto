@@ -99,15 +99,6 @@
   }
 }
 
-.shimmer {
-  display: inline-block;
-  background: linear-gradient(90deg, var(--ink-3) 42%, var(--ink) 50%, var(--ink-3) 58%) 100% 0 / 300% 100% no-repeat;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: shimmer 2s linear infinite;
-}
-
 .streaming {
   white-space: pre-wrap;
 }
@@ -436,11 +427,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shimmer {
-    color: var(--ink-2);
-    -webkit-text-fill-color: currentColor;
-  }
-  .shimmer,
   .skeleton {
     animation: none !important;
   }

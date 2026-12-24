@@ -1,0 +1,11 @@
+/*
+ * ShimmerText (shimmer-text.tsx): tw-shimmer's text shimmer, our own Tailwind plugin, put in one class as CSS, so an app
+ * with no utilities of its own has it too. A module of its own, so Alto's shell loads it without the rest of kit.css.
+ */
+@import "tw-shimmer";
+
+.shimmer-text {
+  @apply shimmer;
+  display: inline-block;
+  color: var(--kit-ink-2);
+}

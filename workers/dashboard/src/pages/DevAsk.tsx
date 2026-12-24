@@ -34,7 +34,8 @@ import { chatModel, DEFAULT_CHAT_MODEL } from "../lib/dev-models";
 import { loadRoles, onRolesChanged } from "../lib/roles-account";
 import { useKept } from "../lib/use-kept";
 import { NOT_RUN } from "../../../../packages/sdk/src/tool-loop.ts";
-import { chatError, chatShimmer } from "../components/looks";
+import { ShimmerText } from "alto-ui/kit/shimmer-text";
+import { chatError } from "../components/looks";
 
 /**
  * A tool call in words, as the design system's ToolCall says one: what it does while it is on its way, once it ran
@@ -471,8 +472,8 @@ function Turn() {
         }
       </MessagePrimitive.GroupedParts>
       {thinking && (
-        <p className={chatShimmer} role="status">
-          Thinking
+        <p role="status">
+          <ShimmerText>Thinking</ShimmerText>
         </p>
       )}
       <MessagePrimitive.Error>

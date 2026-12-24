@@ -26,7 +26,8 @@ import { hostLabel, unlisted, type HomeFile } from "../lib/files";
 import { hostsThat, useFiles } from "../lib/use-files";
 import type { StoreItem } from "../lib/use-open-app";
 import { toolWords, Why } from "./DevAsk";
-import { chatShimmer, pageSkeletonLines, pageSkeletonRow } from "../components/looks";
+import { ShimmerText } from "alto-ui/kit/shimmer-text";
+import { pageSkeletonLines, pageSkeletonRow } from "../components/looks";
 
 const chatMic = "chat-mic w-7 h-7 rounded-[50%]";
 
@@ -295,8 +296,8 @@ function Answer() {
       <div className={chatMsgBody}>
         <MessagePrimitive.Parts components={{ Text: Said, tools: { Fallback: ToolRow } }} />
         {thinking && (
-          <div className="chat-thinking [&+p]:mt-2.5 flex items-center gap-2 min-w-0 h-7" role="status">
-            <span className="chat-shimmer inline-block text-ink-subtle [background:linear-gradient(90deg,var(--ink-subtle)_42%,var(--ink)_50%,var(--ink-subtle)_58%)_100%_0_/_300%_100%_no-repeat] [-webkit-background-clip:text] [background-clip:text] [-webkit-text-fill-color:transparent] [animation:chat-shimmer_2s_linear_infinite,chat-thinking-in_350ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:[animation:none]!">Thinking</span>
+          <div className="chat-thinking [&+p]:mt-2.5 flex items-center gap-2 min-w-0 h-7 [animation:chat-thinking-in_350ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:[animation:none]!" role="status">
+            <ShimmerText>Thinking</ShimmerText>
           </div>
         )}
         <MessagePrimitive.Error>
@@ -435,7 +436,7 @@ function ToolRow({ toolName, args, result, isError, status }: ToolCallMessagePar
       <button type="button" className="chat-tool-trigger [.chat_&]:flex [.chat_&]:items-center [.chat_&]:gap-2 [.chat_&]:min-w-0 [.chat_&]:h-7 [.chat_&]:w-fit [.chat_&]:max-w-full [.chat_&]:rounded-md [.chat_&]:border-0 [.chat_&]:p-0 [.chat_&]:[background:none] [.chat_&]:text-inherit [.chat_&]:[font-family:inherit] [.chat_&]:text-[length:inherit] [.chat_&]:[font-weight:inherit] [.chat_&]:[font-style:inherit] [.chat_&]:leading-[inherit] [.chat_&]:text-left [.chat_&]:[transition:color_150ms_ease-in-out] [.chat_&:hover]:text-muted-foreground focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 [.chat-tool[data-state='failed']_&]:text-danger" aria-expanded={open} onClick={() => setChosen(!open)}>
         <span className="chat-tool-state flex-none inline-flex items-center justify-center w-4 h-4 [.chat-tool[data-state='done']_&]:text-success">{state === "running" ? <span className="chat-spinner inline-block w-3.5 h-3.5 border-[1.5px] border-muted-foreground [border-right-color:transparent] rounded-[50%] [animation:chat-spin_1s_linear_infinite] motion-reduce:[animation-duration:1.6s]" role="img" aria-label="Running" /> : <Icon name={state === "done" ? "tick-02" : state === "failed" ? "alert-02" : "cancel-01"} />}</span>
         <span className="chat-tool-label min-w-0 overflow-hidden text-ellipsis whitespace-nowrap [.chat-tool[data-state='cancelled']_&]:line-through">
-          {state === "running" ? <span className={chatShimmer}>{words.doing}</span> : state === "failed" ? words.failed : state === "done" ? words.done : words.doing} <span className="chat-tool-name text-muted-foreground not-italic font-medium text-ui leading-body font-mono [.chat-tool[data-state='failed']_&]:text-danger [&.chat-tool-name]:[.chat-tool[data-state='cancelled']_&]:text-inherit">{words.what}</span>
+          {state === "running" ? <ShimmerText>{words.doing}</ShimmerText> : state === "failed" ? words.failed : state === "done" ? words.done : words.doing} <span className="chat-tool-name text-muted-foreground not-italic font-medium text-ui leading-body font-mono [.chat-tool[data-state='failed']_&]:text-danger [&.chat-tool-name]:[.chat-tool[data-state='cancelled']_&]:text-inherit">{words.what}</span>
         </span>
         <span className="chat-tool-chevron flex-none inline-flex opacity-70 [transition:transform_250ms_cubic-bezier(0.16,1,0.3,1)] [[aria-expanded='true']>&]:[transform:rotate(90deg)] motion-reduce:[transition:none]!">
           <Icon name="arrow-right-01" size={14} />
