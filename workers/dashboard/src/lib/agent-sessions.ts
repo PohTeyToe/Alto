@@ -235,6 +235,13 @@ export interface TraceRow {
 
 export const listHosts = async () => (await call<{ hosts: AgentbaseHostView[] }>(undefined, "/hosts")).hosts;
 export const removeHost = async (id: string) => void (await call(undefined, `/hosts/${encodeURIComponent(id)}`, { method: "DELETE" }));
+/** Where an agent works when no folder is picked, for an empty folder field: a new folder in the host's first, by its end when it is long. */
+export const newFolderIn = (host: AgentbaseHostView | undefined): string => {
+  const dir = host?.hello?.folders?.[0]?.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
+  if (!dir) return "A new folder on the computer";
+  return `A new folder in ${dir.length <= 32 ? dir : `…/${dir.split("/").at(-1)!.slice(-30)}`}`;
+};
+
 /** The agents a host runs, by the names people call them: the cloud starts these alone (workers/cloud/agentbase.ts PROVIDERS). */
 export const PROVIDER_NAMES: Record<string, string> = { claude: "Claude Code" };
 

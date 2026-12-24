@@ -36,6 +36,7 @@ import {
   setAgentsOpen,
   setSwitches,
   listHosts,
+  newFolderIn,
   removeHost,
   startOnHost,
   PROVIDER_NAMES,
@@ -550,7 +551,7 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
     <form className={agentsStart} onSubmit={start}>
       <textarea aria-label="First message" placeholder="What should the agent do?" value={prompt} required rows={3} onChange={(e) => setPrompt(e.target.value)} />
       <div className={agentsNew}>
-        <input aria-label="Folder" placeholder={`Folder (a new one in ${host.hello?.folders?.[0] ?? "the host's folder"})`} value={folder} onChange={(e) => setFolder(e.target.value)} />
+        <input aria-label="Folder" placeholder={newFolderIn(host)} value={folder} onChange={(e) => setFolder(e.target.value)} />
         <Button icon="add-01" type="submit" disabled={busy || !prompt.trim()}>
           Start Claude Code
         </Button>

@@ -33,7 +33,7 @@ import type { DevicePush } from "../lib/push";
 import { errorLine, noticeLine } from "./looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
 import { altoDesktop } from "../lib/alto-desktop";
-import { listHosts, PROVIDER_NAMES, type AgentbaseHostView } from "../lib/agent-sessions";
+import { listHosts, newFolderIn, PROVIDER_NAMES, type AgentbaseHostView } from "../lib/agent-sessions";
 
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto";
 
@@ -801,7 +801,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             type="text"
             className="w-full box-border"
             aria-label="Folder"
-            placeholder={`Folder (a new one in ${picked?.hello?.folders?.[0] ?? "the computer's folder"})`}
+            placeholder={newFolderIn(picked)}
             value={folder}
             disabled={busy}
             onChange={(e) => setFolder(e.target.value)}
