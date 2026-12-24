@@ -44,6 +44,8 @@ Run it as: ${ALTOD} <command>
   Use a private folder you own (mode 0700).`;
 
 class Usage extends Error {}
+/** Ctrl-C or Ctrl-D at a question: every question comes before anything is changed. */
+class Stopped extends Error {}
 
 function alreadyOwned(name: string, data: string | undefined) {
   return new Usage(
@@ -278,7 +280,7 @@ async function readPassword(fromStdin: boolean): Promise<string> {
 }
 
 function ask(question: string, hidden = false): Promise<string> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const rl = createInterface({ input: process.stdin, output: process.stderr, terminal: true });
     if (hidden) {
       // Echo nothing of what's typed after the question.
@@ -287,8 +289,8 @@ function ask(question: string, hidden = false): Promise<string> {
         if (s.includes(question)) process.stderr.write(question);
       };
     }
-    // Ctrl-D closes the prompt without calling its answer callback.
-    rl.once("close", () => resolve(""));
+    // Ctrl-C and Ctrl-D close the prompt without calling its answer callback.
+    rl.once("close", () => reject(new Stopped()));
     rl.question(question, (answer) => {
       resolve(answer);
       rl.close();
@@ -300,6 +302,10 @@ function ask(question: string, hidden = false): Promise<string> {
 main(process.argv.slice(2)).then(
   (code) => process.exit(code),
   (e: unknown) => {
+    if (e instanceof Stopped) {
+      console.error("\naltod: stopped, nothing changed.");
+      process.exit(130);
+    }
     if (
       e instanceof Usage ||
       (e instanceof TypeError && "code" in e && String(e.code).startsWith("ERR_PARSE_ARGS"))
