@@ -31,7 +31,7 @@ import { isOldStore, type AppPerson } from "./people";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
 import { AGENT_REFUSED } from "./names";
-import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, spendToday, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
+import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
 
 /**
  * A file's address, refused (AppEntry #atAddress): the one answer for an address that names nothing and for every
@@ -301,10 +301,6 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       // off), finds the file the first one made. Its key is this person's alone, so no one else's id leads to it.
       const once = url.searchParams.get("once");
       if (once !== null && !ONCE.test(once)) return fail("bad-request", "once is 16 to 128 letters, digits, - or _.", 400);
-      if (!(await spendToday(this.ctx.exports, claims.sub, "newFilesPerDay", 1))) {
-        log("over-day-limit", { what: "newFilesPerDay" });
-        return fail("quota", `At most ${LIMITS.newFilesPerDay} new files a day. Try again tomorrow.`, 507);
-      }
       const name = once === null ? randomId(16) : (await sha256B64(["once", claims.sub, app, target.className, once].join("\n"))).slice(0, 22);
       instance = { kind: "actor", className: target.className, name, call: "_create", path: "/" };
       // Its Drive entry first, named after its app or what New was told (?name=), in ?folder= (the top when absent or

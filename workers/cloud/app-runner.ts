@@ -50,7 +50,7 @@ import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub, type OwnCopierStub
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
 import { isOldStore, type AppPerson } from "./people";
-import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, inviteNoticeKey, isAgentCall, jsonBody, feedFailure, listedKey, log, readFeeds, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
+import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, inviteNoticeKey, isAgentCall, jsonBody, feedFailure, listedKey, log, overFiles, readFeeds, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
 
 /** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
 function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
@@ -545,6 +545,8 @@ export class AppRunner extends DurableObject<Env> {
       const store = this.#store(call.app);
       const record: Deployed | null = call.client.hash ? await store.get(call.client.hash) : null;
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: call.client.hash ?? "" });
+      const over = await overFiles(this.ctx.exports, user);
+      if (over) return over;
       const ok = await store.claimLiveWorker(target.className, target.name, user);
       if (!ok) return fail("quota", full(), 507);
       meta = { app: call.app, className: target.className, name: target.name, owner: user };
@@ -1428,6 +1430,8 @@ export class AppRunner extends DurableObject<Env> {
       const asKept = { backend: record.backend, did: await kept(record.did), heritage: await Promise.all((record.heritage ?? []).map(async (h) => ({ ...h, did: await kept(h.did) }))) };
       const no = forkTarget(meta.app, meta.className, asKept);
       if (no) return fail(no.code, no.message, no.status);
+      const over = await overFiles(this.ctx.exports, meta.owner);
+      if (over) return over;
       to = { app, className: meta.className, name: randomId(16) };
       const target = this.#runner(to);
       const named = await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]);

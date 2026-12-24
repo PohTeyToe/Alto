@@ -220,7 +220,7 @@ export const LIMITS = {
 } as const;
 
 /** Inbox.spend for `user`; true when it can't be counted (an Inbox a deploy behind has no such method for some minutes). */
-export const spendToday = (exports: any, user: string, what: "newFilesPerDay" | "buildBytesPerDay", n: number): Promise<boolean> =>
+const spendToday = (exports: any, user: string, what: "newFilesPerDay" | "buildBytesPerDay", n: number): Promise<boolean> =>
   Promise.resolve(exports.Inbox.getByName(user).spend(what, n)).catch(() => true);
 
 /** The refusal when `user` sent more bytes of builds today than LIMITS.buildBytesPerDay with these `bytes`; undefined when they fit, and then they are counted. */
@@ -228,6 +228,13 @@ export async function overBuilds(exports: any, user: string, bytes: number): Pro
   if (await spendToday(exports, user, "buildBytesPerDay", bytes)) return undefined;
   log("over-day-limit", { what: "buildBytesPerDay" });
   return fail("quota", `At most ${LIMITS.buildBytesPerDay / 1024 ** 3} GB of builds a day. Try again tomorrow.`, 507);
+}
+
+/** The refusal when `user` made LIMITS.newFilesPerDay files today; undefined while they may make one more, and then it is counted. */
+export async function overFiles(exports: any, user: string): Promise<Response | undefined> {
+  if (await spendToday(exports, user, "newFilesPerDay", 1)) return undefined;
+  log("over-day-limit", { what: "newFilesPerDay" });
+  return fail("quota", `At most ${LIMITS.newFilesPerDay} new files a day. Try again tomorrow.`, 507);
 }
 
 /** What every request without the platform's sign-in gets, unless it reaches a file its owner opened to the web. */
