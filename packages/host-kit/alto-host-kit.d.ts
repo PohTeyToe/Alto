@@ -210,7 +210,28 @@ export declare const BOX_PLATFORM: "ALTO_PLATFORM";
  * The box makes these calls itself. env.alto's own checks run in the box beside the app's code, which can skip them,
  * so check every argument as the cloud's InstanceApi does: a blob's key and size, a schedule's time, a notification.
  */
-export type BoxPlatform = { [call: string]: ((...args: never[]) => unknown) | undefined };
+export type BoxPlatform = { [Call in keyof BoxAnswers]?: (...args: never[]) => BoxAnswers[Call] | Promise<BoxAnswers[Call]> };
+/** What each call answers, as the cloud's does: `members` and `roles` leave the owner out. */
+type BoxAnswers = {
+  profiles: { id: string; role: Role; name?: string; image?: string }[];
+  people: { id: string; role: Role | null; name?: string; image?: string }[];
+  members: { owner: string; members: string[]; roles: Record<string, Role> };
+  webhookUrl: string;
+  signUrl: string | undefined;
+  sealKey: string | undefined;
+  oauthClient: unknown;
+  schedule: string;
+  cancelSchedule: boolean;
+  notify: boolean;
+  removeNotification: boolean;
+  connections: unknown;
+  hostCall: unknown;
+  blobPut: BlobInfo;
+  blobHead: BlobInfo | null;
+  blobPart: ArrayBuffer | Uint8Array | null;
+  blobDelete: boolean;
+  blobList: BlobInfo[];
+};
 /**
  * The binding a host gives a box as BOX_PLATFORM: it answers the box's env.alto calls with `platform`'s. The box is
  * the app's code, so every call is taken as untrusted: only env.alto's calls that `platform` has, with arguments

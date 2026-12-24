@@ -41,16 +41,13 @@ export class Community extends DurableObject {
     return (this.env as { alto: Platform }).alto;
   }
 
-  /** The file, seeded once (its owner wrote the welcome), and its Statewire host, built on the first call (env.alto is ready then). */
+  /** The file, seeded once (its owner wrote the welcome), and its Statewire host, built on the first call (env.alto is ready then). A seed that fails leaves nothing behind, and the next call tries again. */
   async #built(): Promise<(request: Request) => Promise<Response>> {
-    if (!this.#store.seeded()) {
-      this.#seeding ??= this.#alto.members().then(
-        ({ owner }) => this.#store.seed(owner, Date.now()),
-        (e: unknown) => {
-          this.#seeding = undefined;
-          throw e;
-        },
-      );
+    if (!this.#host && (!this.#store.seeded() || this.#store.halfSeeded())) {
+      this.#seeding ??= this.#alto
+        .members()
+        .then(({ owner }) => this.ctx.storage.transactionSync(() => this.#store.seed(owner, Date.now())))
+        .finally(() => (this.#seeding = undefined));
       await this.#seeding;
     }
     if (!this.#host) {
