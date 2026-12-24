@@ -29,10 +29,10 @@ const cut = (text: string, max: number) => text.slice(0, max).replace(/[\ud800-\
  */
 const UNDRAWN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800\u{1d159}]/u;
 /**
- * Where one does change what is drawn, so it stays: a selector or a joiner inside an emoji, the tags of the flags of England,
- * Scotland and Wales,
- * a non-joiner between Arabic-script letters (Persian), either joiner beside an Indic virama (as IDNA allows them, RFC 5892
- * A.1, A.2), and the selector that picks a form of a Han (Japanese names) or a Mongolian letter.
+ * Where one does change what is drawn, so it stays: a selector or a joiner inside an emoji, the tags of the flags of
+ * England, Scotland and Wales, a non-joiner between Arabic-script letters (Persian), either joiner beside an Indic virama
+ * (as IDNA allows them, RFC 5892 A.1, A.2), and the selector that picks a form of a Han (Japanese names) or a Mongolian
+ * letter.
  */
 const VIRAMA = "\\u094d\\u09cd\\u0a4d\\u0acd\\u0b4d\\u0bcd\\u0c4d\\u0ccd\\u0d4d\\u0dca";
 const DRAWS = new RegExp(
