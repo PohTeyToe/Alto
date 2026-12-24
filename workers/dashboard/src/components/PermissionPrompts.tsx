@@ -486,8 +486,7 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
 }
 
 /**
- * "Add an app from cdn.example?": an agent named a bundle's address, or a link one on this computer, or one that isn't
- * signed: nothing is read there before the yes. The address shows whole
+ * "Add an app from cdn.example?", for an address that is asked about itself (install-question.ts). It shows whole
  * in a box of its own, as text: the question's words are Alto's, never the URL's. An address Alto doesn't install
  * from (not https) gets a notice saying so instead, with the address shown the same way.
  */

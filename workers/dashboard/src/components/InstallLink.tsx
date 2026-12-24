@@ -24,8 +24,13 @@ export function InstallLink() {
     handled.current.add(installUrl);
     void (async () => {
       const at = installSource(installUrl);
-      const app = at && !isPrivateAddress(at) ? await addFromLink(at.href) : "unsigned";
-      return app === "unsigned" ? ((await askToInstallFrom(installUrl, "link")) === "yes" ? installFromUrl(installUrl) : undefined) : app;
+      const byAddress = async () => (await askToInstallFrom(installUrl, "link")) === "yes";
+      // An address Alto may not read unasked is a question of its own, before the one about the app.
+      const asked = !at || isPrivateAddress(at);
+      if (asked && !(await byAddress())) return undefined;
+      const app = await addFromLink(at!.href);
+      if (app !== "unsigned") return app;
+      return asked || (await byAddress()) ? installFromUrl(installUrl) : undefined;
     })()
       .then((app) => app && openApp(app.id))
       .then(

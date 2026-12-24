@@ -2,7 +2,7 @@
 // hands one over without a press or with a newer build of one they have (app-install.ts). It is Alto's own dialog
 // (PermissionPrompts' AddDialog), and all it says of the app is what Alto read in its signed bundle: its name and icon, who
 // made it, what it may ask for, and whether it is the app the person takes it for. Whoever asks gives none of its words but
-// their own name. An agent, or an address on this computer, is asked about by the address first (install-question.ts).
+// their own name. What is asked about by its address first: install-question.ts.
 import { appNamed, committedMoves, movedApp } from "./did-moves";
 import { fetchBundle, installBundle, listApps, verifySigned, type AppSummary, type InstalledApp } from "./apps";
 import { mine } from "./brought";
