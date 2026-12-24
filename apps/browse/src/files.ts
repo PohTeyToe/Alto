@@ -182,26 +182,40 @@ export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileI
   } as FileIndex;
 }
 
-/** What came after the rest while the person looked, by its id, and with which answer: 0 is what was there first. On the index as Browse keeps it. */
+/** What came late while the person looked, by its id, and with which answer. On the index as Browse keeps it. */
 const cameOf = (index: FileIndex) => (index as { came?: ReadonlyMap<string, number> }).came;
 /** Whether some host, or an app's store, is still being asked for its files. */
 export const isComing = (index: FileIndex) => hostsThat(index, "loading").length > 0 || filesComing(index).length > 0;
-/** Whether some of its files aren't here: still being asked for, or their host or store didn't answer. */
-const isPartial = (index: FileIndex) => index.hosts.some((h) => stateOf(index, h.id)) || filesComing(index).length > 0 || silentDids(index).length > 0;
+/** Whether what a host has, of one app in the cloud, wasn't in the index: it was still being asked for, or didn't answer. Not one asked again, whose files stayed (`kept`). */
+function lacked(index: FileIndex, host: string, did?: string): boolean {
+  const kept = partsOf(index).kept?.includes(host);
+  if (!kept && stateOf(index, host)) return true;
+  return host === "cloud" && did !== undefined && (silentDids(index).includes(did) || (!kept && filesComing(index).includes(did)));
+}
+
+/** What the person made here themselves, which is never late: by id, a copy by the name it got, and a new file by when it was opened. */
+export interface Made {
+  ids: Set<string>;
+  names: Set<string>;
+  since: number;
+}
 
 /**
- * `next`, which knows what of it came late: where what the person looks at (`was`) lacked some, the ones with a later answer go after what is there
- * already, whatever the order (inOrder), so nothing the person is looking at moves. They stay there until the list is
- * put in order again (settled).
+ * `next`, which knows what of it came late: a file or folder whose own host, or app's store, wasn't in what the person looks at
+ * (`was`). Those go after what is there already, whatever the order (inOrder), so nothing on the page moves, and stay there
+ * until the list is put in order again (settled). Anything else new goes to its place at once.
  */
-export function joining(next: FileIndex, was: FileIndex | undefined): FileIndex {
-  const had = was && cameOf(was);
-  if (!had && !isComing(next) && !(was && isPartial(was))) return next;
-  const idsOf = (index: FileIndex) => [...index.folders.map((d) => folderId(d.host, d.id)), ...index.files.map((f) => `file:${f.key}`)];
-  const came = new Map(had ?? idsOf(was ?? next).map((id) => [id, 0]));
-  const answer = Math.max(0, ...came.values()) + 1;
-  for (const id of idsOf(next)) if (!came.has(id)) came.set(id, answer);
-  return { ...next, came } as FileIndex;
+export function joining(next: FileIndex, was: FileIndex | undefined, made: Made): FileIndex {
+  if (!was) return next;
+  const seen = new Set([...was.folders.map((d) => folderId(d.host, d.id)), ...was.files.map((f) => `file:${f.key}`)]);
+  const late = [
+    ...next.folders.filter((d) => lacked(was, d.host)).map((d) => folderId(d.host, d.id)),
+    ...next.files.filter((f) => lacked(was, f.host, f.app.did) && !made.names.has(f.title) && !((f.at ?? 0) >= made.since)).map((f) => `file:${f.key}`),
+  ].filter((id) => !seen.has(id) && !made.ids.has(id));
+  const had = cameOf(was);
+  if (!had && !late.length) return next;
+  const answer = Math.max(0, ...(had?.values() ?? [])) + 1;
+  return { ...next, came: new Map([...(had ?? []), ...late.map((id) => [id, answer] as const)]) } as FileIndex;
 }
 /** `index` all in the order chosen: the person went somewhere, chose an order, or it is read again. */
 export function settled(index: FileIndex | undefined): FileIndex | undefined {

@@ -19,7 +19,7 @@ import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, placeOf, samePlace, settled, sharedTargets, silentApps, sortsOf, unlisted, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, placeOf, samePlace, settled, sharedTargets, silentApps, sortsOf, unlisted, wayTo, withFavorite, type Entry, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
@@ -574,12 +574,13 @@ function App() {
 
   /** Listings started: only the newest one's answer shows (an older one may answer after a change). */
   const reads = useRef(0);
+  const made = useRef<Made>({ ids: new Set(), names: new Set(), since: Infinity });
   const list = useCallback(async () => {
     const n = ++reads.current;
     try {
       const listed = await alto.files.all();
       if (n !== reads.current) return;
-      setListed((was) => joining(keepingWhile(listed, was), was));
+      setListed((was) => joining(keepingWhile(listed, was), was, made.current));
       setFailed(undefined);
     } catch (e) {
       if (n !== reads.current) return;
@@ -621,6 +622,8 @@ function App() {
     }
     await load();
   }
+
+  const restore = (t: TrashedFile) => (made.current.ids.add(`file:${t.key}`), alto.files.restore(t.key));
 
   /** Files that went from here: out of the list and the panel now, though their host may be a while listing the rest again. */
   function went(keys: string[]) {
@@ -872,7 +875,7 @@ function App() {
       };
       void run(gone, failing);
     },
-    putBackAll: (entries) => void run(() => each(entries, (e) => (e.kind === "trashed" ? alto.files.restore(e.file.key) : undefined)), "Couldn't put them all back."),
+    putBackAll: (entries) => void run(() => each(entries, (e) => (e.kind === "trashed" ? restore(e.file) : undefined)), "Couldn't put them all back."),
     forkApp: ({ key, name }) => void run(() => alto.files.openInApp(`fork:${key}`), `Couldn't fork ${name}.`),
     download(f) {
       say(`Preparing a copy of ${f.title}…`);
@@ -890,6 +893,7 @@ function App() {
     async fork(f, into) {
       try {
         const title = await alto.files.fork(f.key, { from: f.title, ...(into ? { into } : {}) });
+        made.current.names.add(title);
         say(into ? `${title} is in your fork of ${f.forks?.find((x) => x.did === into)?.name ?? f.app.name}.` : `Made ${title}.`);
       } catch (e) {
         if (!cancelled(e)) say(`Couldn't ${into ? "fork" : "duplicate"} ${f.title}. ${why(e)}`, true);
@@ -897,7 +901,7 @@ function App() {
       await load();
     },
     closeWeb: (f) => void run(() => alto.files.closeOpenWeb(f.key), `Couldn't close ${f.title} to the web.`),
-    putBack: (t) => void run(() => alto.files.restore(t.key), `Couldn't put ${t.title} back.`),
+    putBack: (t) => void run(() => restore(t), `Couldn't put ${t.title} back.`),
     addToHome(entry) {
       if (entry.kind !== "file" && entry.kind !== "folder") return;
       (entry.kind === "file" ? alto.files.addToHome(entry.file.key) : alto.files.folders.addToHome(entry.folder.host, entry.folder.id)).then(
@@ -952,9 +956,10 @@ function App() {
         action: "Create",
         done: async (name, look) => {
           try {
-            const made = await alto.files.folders.create(keeps.id, name, there.folder, look);
+            const { id } = await alto.files.folders.create(keeps.id, name, there.folder, look);
+            made.current.ids.add(folderId(keeps.id, id));
             await load();
-            go(here ? place : there, folderId(keeps.id, made.id));
+            go(here ? place : there, folderId(keeps.id, id));
           } catch (e) {
             return why(e);
           }
@@ -963,7 +968,12 @@ function App() {
       });
     }),
     // The shell's New dialog, there: the person picks the app, and the file opens in it.
-    newFile: takes && (() => void run(() => alto.files.newFile(takes.id, folderOn(takes)), "Couldn't make the file.")),
+    newFile:
+      takes &&
+      (() => {
+        made.current.since = Math.min(made.current.since, Date.now());
+        void run(() => alto.files.newFile(takes.id, folderOn(takes)), "Couldn't make the file.");
+      }),
     newApp: () => void alto.files.openInApp("app:new").catch((e: unknown) => say(`Couldn't start a new app. ${why(e)}`, true)),
     // The shell goes to that server's sign-in, and comes back here with it added.
     newLocation:
