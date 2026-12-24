@@ -1,5 +1,6 @@
 import { stands, type By } from "./decided";
 import type { Sql } from "./drive";
+import { CLOUD, parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 // One person's Home, the same on all their devices: small records, each about one thing of one icon (where it stands,
 // whether it is on Home, what it is), as the shell writes and reads them (workers/dashboard/src/lib/home-sync.ts). The
 // cloud knows none of what they say. Of two writes of one record the later stands, by when the person made it
@@ -35,10 +36,21 @@ export interface HomeAnswer {
   moved?: true;
 }
 
+/**
+ * Whether a record is of a file or a folder on another host than this cloud (apps.ts pinKey), whose names are its
+ * host's alone, as the privacy policy says: none is kept here, whatever a device sends.
+ */
+const elsewhere = (k: string): boolean => {
+  const pin = /^\w+\|pin:(file|folder):(.*)$/s.exec(k);
+  return !!pin && (pin[1] === "file" ? parseLiveWorkerId(pin[2])?.host !== CLOUD : !pin[2]!.startsWith(`${CLOUD}:`));
+};
+
 export class HomeRecords {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS home (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL, device TEXT NOT NULL, clock INTEGER NOT NULL, rev INTEGER NOT NULL)`);
     sql.exec(`CREATE INDEX IF NOT EXISTS home_rev ON home (rev)`);
+    // Those kept in the first hour of Dec 24, 2026.
+    for (const { k } of sql.exec(`SELECT k FROM home WHERE k LIKE '%|pin:%'`).toArray()) if (elsewhere(k as string)) sql.exec(`DELETE FROM home WHERE k = ?`, k);
   }
 
   rev(): number {
@@ -54,6 +66,7 @@ export class HomeRecords {
     if (expect !== undefined && expect !== was) return { rev: was, records: this.#since(0), moved: true };
     const rev = was + 1;
     let room = HOME_LIMITS.records - Number(this.sql.exec(`SELECT count(*) AS n FROM home`).toArray()[0]!.n);
+    writes = writes.filter((w) => !elsewhere(w.k));
     for (const w of writes) {
       const held = this.sql.exec(`SELECT at, device, clock FROM home WHERE k = ?`, w.k).toArray()[0];
       const by: By = { device, clock: w.clock };
