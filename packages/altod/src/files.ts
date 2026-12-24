@@ -205,6 +205,11 @@ function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): 
   return blobs;
 }
 
+interface DatabaseIdentities {
+  host: string | undefined;
+  box?: string | undefined;
+}
+
 /**
  * Refuses a file that has run and has lost a piece of its data (a backup without one of its folders, a disk that isn't
  * mounted): opened, it would get a new, empty one in its place, as if nothing were wrong. SQLite also takes an empty
@@ -212,7 +217,7 @@ function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): 
  * neither a crash nor a file from an older one brings this. Refuses one whose databases aren't the ones in `open` (by
  * dataAt) as well: what it has open is no longer the file's.
  */
-function checkData(o: FilesOptions, { id, ran }: FileRow, open?: { box?: string; host?: string }) {
+function checkData(o: FilesOptions, { id, ran }: FileRow, open?: DatabaseIdentities) {
   if (!ran) return;
   const own = hostDir(o.dataDir, id);
   const paths = [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE), join(own, SEAL_KEY)];
@@ -311,7 +316,7 @@ function openFile(o: FilesOptions) {
       CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL);
     `);
     /** The databases open here, by dataAt: the box's once it has started one. */
-    const inUse: { box?: string; host?: string } = { host: dataAt(join(own, HOST_DATABASE)) };
+    const inUse: DatabaseIdentities = { host: dataAt(join(own, HOST_DATABASE)) };
     let pendingAt: number | undefined;
     const persistChange = () => {
       if (pendingAt === undefined) return;
