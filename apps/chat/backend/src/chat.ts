@@ -4,7 +4,7 @@
 /** The draft a conversation is about: its id (alto.drafts), which only the browser that made it knows, and its name. */
 export type Made = { id: string; name: string };
 /** A conversation as the sidebar lists it. `at`: when it was last added to. `rev`: counts its changes, so a page knows to read it again. */
-export type Head = { id: string; title: string; at: number; rev: number; made?: Made };
+export type Head = { id: string; title: string; at: number; rev: number; made?: Made; /** It moved here from Alto's earlier chat, and its original is here whole (originals.ts): of when, in that browser. */ original?: number };
 /** Conversations, the one added to last first. */
 export type State = { chats: Head[] };
 

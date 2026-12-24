@@ -6,7 +6,7 @@
 // It runs in a tab of its own and beside another app (a narrow panel), so everything works at 320px. Drawn with the kit
 // (alto-ui/kit, .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, AiMagicIcon, ArrowDown01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, CloudUploadIcon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PencilEdit02Icon, RefreshIcon, SourceCodeIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiMagicIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, CloudUploadIcon, Copy01Icon, Delete02Icon, Download01Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PencilEdit02Icon, RefreshIcon, SourceCodeIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AssistantContext, type EmbeddedSelection, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
@@ -17,15 +17,17 @@ import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import type { ThreadMessage } from "@assistant-ui/react";
 import { useStatewire } from "statewire";
 import { someIdeas } from "../../../workers/dashboard/src/lib/dev-ideas.ts";
 import { chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "../../../workers/dashboard/src/lib/dev-models.ts";
 import type { Attached, Head, Message, Part, State, Stop } from "../backend/src/chat";
 import type { Commands } from "../backend/src/host";
-import { answer, type Progress } from "./assistant";
+import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "./dictate";
 import { ACCEPT, attach } from "./files";
-import { countOld, listOld, moveOld, readOld, type OldChat } from "./old";
+import { dropOld, hereOld, idOf, listOld, moveOld, originalHere, readOld, type Here, type OldChat } from "./old";
+import { accountHas, keepOriginal, originalFile, originalOf } from "./original";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const newId = () => crypto.randomUUID();
@@ -105,11 +107,11 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   const [left, setLeft] = useState<EmbeddedSelection | null>(null);
   useEffect(() => alto.onAssistantContext(setFront), []);
   useEffect(() => alto.onSelection(setSelection), []);
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [toasts, setToasts] = useState<(Toast & { busy?: true })[]>([]);
   const [deleting, setDeleting] = useState<Head>();
-  // Good news goes by itself; a problem stays until it is closed.
+  // Good news goes by itself; a problem stays until it is closed, and what is under way until it is done.
   useEffect(() => {
-    if (!toasts.length || toasts.some((t) => t.problem)) return;
+    if (!toasts.length || toasts.some((t) => t.problem || t.busy)) return;
     const gone = setTimeout(() => setToasts([]), 6000);
     return () => clearTimeout(gone);
   }, [toasts]);
@@ -287,6 +289,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     runs[chat.id]?.stop();
     try {
       await commands.remove(chat.id);
+      void worker.call("tidy").catch(() => {});
       setHeld(({ [chat.id]: _, ...rest }) => rest);
       if (chat.id === open) go(undefined);
     } catch (e) {
@@ -299,44 +302,63 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   useEffect(() => alto.onRestart(() => (busy ? false : undefined)), [busy]);
 
   // Conversations of Alto's own chat in this browser. Asked about once; after that they are in the list, to read, move or
-  // delete, as long as there are any: nothing else shows them.
-  const [old, setOld] = useState<{ count: number; asked: boolean; chats?: OldChat[]; moving?: { done: number; all: number } }>();
+  // delete, as long as there are any: nothing else shows them. What the account has of each is in the list's own heads.
+  const [old, setOld] = useState<{ here: Here[]; asked: boolean; chats?: OldChat[]; moving?: { done: number; all: number } }>();
   const [reading, setReading] = useState<{ chat: OldChat; messages?: Message[]; failed?: string }>();
-  const [dropping, setDropping] = useState<OldChat | "all">();
+  const [dropping, setDropping] = useState<Here[]>();
+  const kind = ({ id, at }: Here): Kept => {
+    const there = state.chats.find((c) => c.id === idOf(id));
+    return !there ? "here" : there.original === undefined ? "part" : there.original === at ? "whole" : "older";
+  };
+  const toMove = old?.here.filter((c) => kind(c) !== "whole") ?? [];
   useEffect(() => {
-    if (canEdit) void countOld().then((count) => count && setOld({ count, asked: !!kept("old-chats") }), () => {});
+    if (canEdit) void hereOld().then((here) => here.length && setOld({ here, asked: !!kept("old-chats") }), () => {});
   }, [canEdit]);
   useEffect(() => void (open && setReading(undefined)), [open]);
-  const showOld = () => void listOld().then((chats) => setOld({ count: chats.length, asked: true, chats }), problem);
+  const oldAgain = async (listed: boolean) => {
+    const chats = listed ? await listOld() : undefined;
+    const here = chats?.map(({ id, at }) => ({ id, at })) ?? (await hereOld());
+    setOld(here.length ? { here, asked: true, ...(chats && { chats }) } : undefined);
+  };
   const readOne = (chat: OldChat) => {
     go(undefined);
     setReading({ chat });
     readOld(chat.id).then((messages) => setReading((r) => (r?.chat === chat ? { chat, messages } : r)), (e: unknown) => setReading((r) => (r?.chat === chat ? { chat, failed: errorText(e) } : r)));
   };
-  /** How it is after some moved or went: what is left, listed if it was. */
-  const oldAgain = async () => {
-    const count = await countOld();
-    const chats = count && old?.chats ? await listOld() : undefined;
-    setOld(count ? { count, asked: true, ...(chats && { chats }) } : undefined);
-  };
-  async function move(only?: OldChat) {
+  async function move(chats: Here[]) {
     keep("old-chats", "asked");
-    try {
-      const ids = only ? [only.id] : (await listOld()).map((c) => c.id).reverse();
-      const tell = (done: number) => setOld((o) => o && { ...o, asked: true, moving: { done, all: ids.length } });
-      tell(0);
-      const stay = await moveOld(ids, { bring: commands.bring, read: (chat) => readAll(worker, chat) }, tell);
-      setToasts([{ id: Date.now(), text: `${conversations(ids.length)} moved to your account.${stay ? ` ${stay === 1 ? "One has" : `${stay} have`} something that couldn't come along: it is still in this browser.` : ""}` }]);
-      if (only) setReading(undefined);
-    } catch (e) {
-      problem(e);
+    const tell = (done: number) => setOld((o) => o && { ...o, asked: true, moving: { done, all: chats.length } });
+    tell(0);
+    const not = await moveOld(chats, { bring: commands.bring, keep: (chat, at, lines) => keepOriginal(worker, chat, at, lines), whole: commands.whole }, tell);
+    if (!not.length) setToasts([{ id: Date.now(), text: `Your account has ${chats.length === 1 ? "it" : `all ${chats.length}`} now, whole.` }]);
+    else {
+      const names = not.flatMap(({ title }) => (title ? [`“${title}”`] : []));
+      const which = names.length ? ` ${names.slice(0, 3).join(", ")}${not.length > Math.min(3, names.length) ? ` and ${not.length - Math.min(3, names.length)} more` : ""} ${not.length === 1 ? "isn't" : "aren't"} there whole yet:` : " Not all is there whole yet:";
+      setToasts([{ id: Date.now(), text: `Your account has ${chats.length - not.length} of ${chats.length} now, whole.${which} ${errorText(not[0]!.why).replace(/\.?$/, ".")} Nothing was deleted here.`, problem: true }]);
     }
-    await oldAgain().catch(problem);
+    await oldAgain(!!old?.chats).catch(problem);
   }
-  // Paused until the account has what moved whole: Alto deletes none of them now, and says nothing of it.
-  function drop() {
+  /** Deletes these here, one by one, as the question said. What it said the account has, the account is asked for again first. */
+  async function drop(chats: Here[]) {
     keep("old-chats", "asked");
-    setToasts([{ id: Date.now(), text: "Deleting old conversations is paused for a moment, nothing has been removed.", problem: true }]);
+    // Reading a long one takes seconds.
+    setToasts(chats.some((c) => kind(c) !== "here") ? [{ id: Date.now(), text: "Checking what your account has before anything is deleted…", busy: true }] : []);
+    let missing = 0;
+    let silent = 0;
+    for (const c of chats) {
+      const said = kind(c);
+      try {
+        const now = said === "whole" ? await originalHere(c.id) : undefined;
+        const has = said === "here" || (now ? await accountHas(worker, idOf(c.id), now.at, now.lines) : said !== "whole" && (await readAll(worker, idOf(c.id))).length > 0);
+        if (!has || !(await dropOld(now ? { id: c.id, at: now.at } : c))) missing++;
+        else if (reading?.chat.id === c.id) setReading(undefined);
+      } catch {
+        silent++;
+      }
+    }
+    const kept = missing + silent;
+    setToasts(kept ? [{ id: Date.now(), text: `${chats.length === 1 ? "It wasn't" : `${conversations(kept)} ${kept === 1 ? "wasn't" : "weren't"}`} deleted: ${silent ? "your account didn't answer, so it isn't sure what it has" : "something in this browser isn't in your account"}.`, problem: true }] : [{ id: Date.now(), text: "Deleted from this browser." }]);
+    await oldAgain(!!old?.chats).catch(problem);
   }
 
   const pick = (id: string) => {
@@ -347,8 +369,8 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     <>
       <Panels
         glassHeader
-        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} other={!!reading} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => (setReading(undefined), go(undefined))} onDelete={setDeleting} onProblem={problem} /> }}
-        left={<List old={old?.asked ? { ...old, reading: reading?.chat.id, onShow: showOld, onRead: readOne, onMove: () => void move(), onDrop: () => setDropping("all") } : undefined} chats={state.chats} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
+        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} other={!!reading} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => (setReading(undefined), go(undefined))} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} onProblem={problem} /> }}
+        left={<List old={old?.asked ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), onDrop: () => setDropping(old.here) } : undefined} chats={state.chats} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? "New conversation"}>
           {reading ? (
@@ -363,21 +385,21 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
                 onRetry={() => {}}
                 onReload={() => readOne(reading.chat)}
               />
-              <div className="chat-past">
-                <p>From Alto's earlier chat, only in this browser. Move it to your account to go on with it.</p>
-                <p className="chat-ways">
-                  <button type="button" className="outline-btn" disabled={!!old?.moving} onClick={() => void move(reading.chat)}>Move it</button>
-                  <button type="button" className="muted-btn" disabled={!!old?.moving} onClick={() => setDropping(reading.chat)}>Delete</button>
-                </p>
-              </div>
+              <Past
+                kind={kind(reading.chat)}
+                busy={!!old?.moving}
+                onMove={() => void move([reading.chat])}
+                onOpen={() => (setReading(undefined), go(idOf(reading.chat.id)))}
+                onDrop={() => setDropping([reading.chat])}
+              />
             </>
           ) : fresh ? (
             <Hello canEdit={canEdit} onPick={(text) => void ask(text, [])}>
-              {old && !old.asked && (
-                <Notice icon={Clock01Icon} title={`Move your ${conversations(old.count)} from Alto's earlier chat here?`}>
-                  <p>They are only in this browser. Moved to your account, they are on all your devices. This browser keeps its copy too.</p>
+              {old && !old.asked && toMove.length > 0 && (
+                <Notice icon={Clock01Icon} title={`Move your ${conversations(toMove.length)} from Alto's earlier chat here?`}>
+                  <p>They are only in this browser. Moved to your account, they are on all your devices, with every step and picture. This browser keeps its copy until you delete it.</p>
                   <p className="chat-ways">
-                    <button type="button" className="outline-btn" onClick={() => void move()}>Move them</button>
+                    <button type="button" className="outline-btn" onClick={() => void move(toMove)}>Move them</button>
                     <button type="button" className="muted-btn" onClick={() => (keep("old-chats", "asked"), setOld({ ...old, asked: true }))}>Not now</button>
                   </p>
                 </Notice>
@@ -388,6 +410,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
               key={open}
               chat={open!}
               held={shown}
+              original={head?.original !== undefined ? { of: (id) => originalOf(worker, open!, id), onProblem: problem } : undefined}
               running={running}
               at={head?.at ?? Date.now()}
               canEdit={canEdit}
@@ -399,16 +422,10 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
-        {deleting?.made ? `It is gone on all your devices. The draft of ${deleting.made.name} stays in your Library.` : "It is gone on all your devices."}
+        It is gone on all your devices{deleting?.original !== undefined ? ", its original too" : ""}.{deleting?.made ? ` The draft of ${deleting.made.name} stays in your Library.` : ""}{old?.here.some(({ id }) => idOf(id) === deleting?.id) ? " This browser keeps its copy from Alto's earlier chat, in the list." : ""}
       </Confirm>
-      <Confirm
-        open={!!dropping}
-        onOpenChange={(on) => !on && setDropping(undefined)}
-        title={dropping === "all" ? `Delete ${conversations(old?.count ?? 0)} from this browser?` : "Delete this conversation?"}
-        action="Delete"
-        onAction={drop}
-      >
-        This browser is the only place {dropping === "all" ? "they are, but for any you moved to your account" : "it is, unless you moved it to your account"}. Apps you made stay in your Library.
+      <Confirm open={!!dropping} onOpenChange={(on) => !on && setDropping(undefined)} title={dropping?.length === 1 ? "Delete this conversation from this browser?" : `Delete ${conversations(dropping?.length ?? 0)} from this browser?`} action="Delete" onAction={() => drop(dropping!)}>
+        {lost((dropping ?? []).map(kind))} Apps you made stay in your Library.
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
@@ -432,11 +449,57 @@ function dayOf(at: number): string {
   return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** Where a conversation of Alto's earlier chat is, besides in this browser: nowhere, in the account with long steps cut and big pictures smaller, there as it was before it went on here, or whole. */
+type Kept = "here" | "part" | "older" | "whole";
+
+/** What deleting these from this browser takes away for good. */
+function lost(kinds: Kept[]): string {
+  const n = kinds.length;
+  const of = (kind: Kept) => kinds.filter((k) => k === kind).length;
+  const say = (kind: Kept, one: string, some: (which: string, all: boolean) => string) => (of(kind) ? (n === 1 ? one : some(of(kind) === n ? "They" : of(kind) === 1 ? "One" : `${of(kind)}`, of(kind) === n)) : "");
+  const are = (which: string) => (which === "One" ? "is" : "are");
+  const said = [
+    say("here", "It is nowhere else, so it is gone for good.", (which) => `${which} ${are(which)} nowhere else, and gone for good.`),
+    say("part", "Your account has it with long steps cut and big pictures made smaller. What is missing there is only here, and gone for good.", (which) => `${which} ${are(which)} in your account with long steps cut and big pictures made smaller: what is missing there is gone for good.`),
+    say("older", "It went on in this browser after it moved. What came after is only here, and gone for good.", (which) => `${which} went on in this browser after moving: what came after is gone for good.`),
+  ].filter(Boolean);
+  return said.length ? said.join(" ") : n === 1 ? "Your account has all of it." : "Your account has all of them, whole.";
+}
+
+/** Under a conversation of Alto's earlier chat, where the box would be: where it is, and what can be done with it. */
+function Past({ kind, busy, onMove, onOpen, onDrop }: { kind: Kept; busy: boolean; onMove: () => void; onOpen: () => void; onDrop: () => void }) {
+  return (
+    <div className="chat-past">
+      <p>
+        {kind === "here"
+          ? "From Alto's earlier chat, only in this browser. Move it to your account to go on with it."
+          : kind === "part"
+            ? "Your account has this one with long steps cut and big pictures made smaller. All of it is only here."
+            : kind === "older"
+              ? "This one went on in this browser after it moved. What came after is only here."
+            : "Your account has all of this one. This is the copy in this browser."}
+      </p>
+      <p className="chat-ways">
+        {kind === "whole" ? (
+          <button type="button" className="outline-btn" onClick={onOpen}>Go on with it</button>
+        ) : (
+          <button type="button" className="outline-btn" disabled={busy} onClick={onMove}>{kind === "here" ? "Move it" : "Bring the rest over"}</button>
+        )}
+        <button type="button" className="muted-btn" disabled={busy} onClick={onDrop}>Delete here</button>
+      </p>
+    </div>
+  );
+}
+
 /** What is left in Alto's earlier chat in this browser, and what the list offers for it. */
 interface OldList {
-  count: number;
+  here: Here[];
   chats?: OldChat[];
   moving?: { done: number; all: number };
+  /** How many the account doesn't have whole; `rest`: it has a part of each of those. */
+  toMove: number;
+  rest: boolean;
+  kind: (chat: Here) => Kept;
   reading?: string;
   onShow: () => void;
   onRead: (chat: OldChat) => void;
@@ -467,13 +530,13 @@ function List({ old, chats, open, running, onOpen }: { old?: OldList; chats: Hea
           ) : (
             <>
               {old.chats?.map((c) => (
-                <SidebarItem key={c.id} selected={c.id === old.reading} onClick={() => (old.onRead(c), closeSheet())}>
+                <SidebarItem key={c.id} selected={c.id === old.reading} note={{ here: undefined, part: "In part", older: "In part", whole: "Moved" }[old.kind(c)]} onClick={() => (old.onRead(c), closeSheet())}>
                   {c.title}
                 </SidebarItem>
               ))}
-              {!old.chats && <SidebarItem icon={Clock01Icon} onClick={old.onShow}>Show {conversations(old.count)}</SidebarItem>}
-              <SidebarItem icon={CloudUploadIcon} onClick={old.onMove}>Move {old.count === 1 ? "it" : "all"} to your account</SidebarItem>
-              <SidebarItem icon={Delete02Icon} onClick={old.onDrop}>Delete {old.count === 1 ? "it" : "all"}</SidebarItem>
+              {!old.chats && <SidebarItem icon={Clock01Icon} onClick={old.onShow}>Show {conversations(old.here.length)}</SidebarItem>}
+              {old.toMove > 0 && <SidebarItem icon={CloudUploadIcon} onClick={old.onMove}>{old.rest ? `Bring the rest of ${old.toMove} over` : `Move ${old.toMove} to your account`}</SidebarItem>}
+              <SidebarItem icon={Delete02Icon} onClick={old.onDrop}>Delete {old.here.length === 1 ? "it" : `all ${old.here.length}`} here</SidebarItem>
             </>
           )}
         </SidebarGroup>
@@ -483,7 +546,7 @@ function List({ old, chats, open, running, onOpen }: { old?: OldList; chats: Hea
 }
 
 /** Over the conversation: a new one, this one's name with what can be done to it, and across from them its app. */
-function Bar({ head, other, here, canEdit, onNew, onDelete, onProblem }: { head?: Head; /** Something else shows, which a new conversation leaves. */ other: boolean; /** Its app is what Alto shows beside this. */ here: boolean; canEdit: boolean; onNew: () => void; onDelete: (head: Head) => void; onProblem: (e: unknown) => void }) {
+function Bar({ head, other, here, canEdit, onNew, onSave, onDelete, onProblem }: { /** Saves a moved conversation as it was, in a file. */ onSave: (head: Head) => void; head?: Head; /** Something else shows, which a new conversation leaves. */ other: boolean; /** Its app is what Alto shows beside this. */ here: boolean; canEdit: boolean; onNew: () => void; onDelete: (head: Head) => void; onProblem: (e: unknown) => void }) {
   const show = () => alto.drafts.open(head!.made!.id).catch((e: unknown) => onProblem(e instanceof CloudError && e.code === "no-draft" ? new Error(`${head!.made!.name} isn't in this browser: it was deleted, or made in another one.`) : e));
   return (
     <div className="chat-bar">
@@ -496,6 +559,7 @@ function Bar({ head, other, here, canEdit, onNew, onDelete, onProblem }: { head?
         {head &&
           (canEdit ? (
             <Menu label="Conversation" trigger={<button type="button" className="pill is-words chat-title"><span>{head.title}</span></button>}>
+              {head.original !== undefined && <Item icon={Download01Icon} onSelect={() => onSave(head)}>Save the original</Item>}
               <Item icon={Delete02Icon} danger onSelect={() => onDelete(head)}>Delete conversation</Item>
             </Menu>
           ) : (
@@ -536,7 +600,7 @@ function Hello({ canEdit, onPick, children }: { canEdit: boolean; onPick: (text:
   );
 }
 
-function Thread({ chat, held, running, at, past, canEdit, onRetry, onReload }: { /** It is only read: nothing is being answered in it. */ past?: boolean; chat: string; held?: Held; running?: Run; at: number; canEdit: boolean; onRetry: () => void; onReload: () => void }) {
+function Thread({ chat, held, original, running, at, past, canEdit, onRetry, onReload }: { /** It moved here, and what was cut can be had whole. */ original?: Original; /** It is only read: nothing is being answered in it. */ past?: boolean; chat: string; held?: Held; running?: Run; at: number; canEdit: boolean; onRetry: () => void; onReload: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   // The newest words stay in view until the person scrolls away from them.
   const follow = useRef(true);
@@ -582,7 +646,7 @@ function Thread({ chat, held, running, at, past, canEdit, onRetry, onReload }: {
       ) : (
         <ol className="chat-messages" aria-label="Messages">
           {held.failed && <li><Notice tone="problem" title="This conversation can't be read" action={{ label: "Try again", run: onReload }}>{held.failed}</Notice></li>}
-          {messages.map((m) => (m.from === "person" ? <Asked key={m.id} message={m} /> : running && m.id === last?.id && m.going ? null : <Answered key={m.id} parts={m.parts} model={m.model} onAgain={canEdit && !running && m.id === last?.id && !m.going && !m.stop ? onRetry : undefined} />))}
+          {messages.map((m) => (m.from === "person" ? <Asked key={m.id} message={m} original={original} /> : running && m.id === last?.id && m.going ? null : <Answered key={m.id} parts={m.parts} whole={original && (() => original.of(m.id))} model={m.model} onAgain={canEdit && !running && m.id === last?.id && !m.going && !m.stop ? onRetry : undefined} />))}
           {running && <Answered parts={running.now.parts} doing={running.now.doing} live />}
           {going && !quiet && <li><ShimmerText>{going === DEVICE ? "Answering in another window" : "Answering on another device"}</ShimmerText></li>}
           {!running && last?.from === "assistant" && last.stop && <li><Why stop={last.stop} onRetry={canEdit ? onRetry : undefined} /></li>}
@@ -593,21 +657,46 @@ function Thread({ chat, held, running, at, past, canEdit, onRetry, onReload }: {
   );
 }
 
-function Asked({ message }: { message: Extract<Message, { from: "person" }> }) {
+/** A moved conversation's messages as they were. */
+interface Original {
+  of: (message: string) => Promise<ThreadMessage>;
+  onProblem: (e: unknown) => void;
+}
+
+function Asked({ message, original }: { message: Extract<Message, { from: "person" }>; original?: Original }) {
+  /** What was attached, as it was: a picture in its full size in a page of its own, anything else saved. */
+  const open = (i: number) => {
+    const page = window.open("", "_blank");
+    original!.of(message.id).then(async (m) => {
+      const part = (m.attachments ?? []).flatMap((a) => (a.content ?? []).filter((p) => (p.type === "image" && p.image.startsWith("data:")) || (p.type === "text" && p.text)))[i];
+      const blob = part?.type === "image" ? await (await fetch(part.image)).blob() : new Blob([part?.type === "text" ? part.text : ""], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      if (page) page.location.href = url;
+      else saveFile(url, message.files![i]!.name);
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    }).catch((e: unknown) => (page?.close(), original!.onProblem(e)));
+  };
   return (
     <li className="chat-asked">
-      {message.files && <Files files={message.files} />}
+      {message.files && <Files files={message.files} onOpen={original && open} />}
       {message.text && <p>{message.text}</p>}
     </li>
   );
 }
 
-const Files = ({ files, onRemove }: { files: Attached[]; onRemove?: (i: number) => void }) => (
+/** Saves what is at `url` as `name`. */
+function saveFile(url: string, name: string) {
+  const link = Object.assign(document.createElement("a"), { href: url, download: name });
+  link.click();
+}
+
+const Files = ({ files, onRemove, onOpen }: { files: Attached[]; onRemove?: (i: number) => void; /** Shows one as it was before it moved here. */ onOpen?: (i: number) => void }) => (
   <ul className="chat-files" aria-label="Attached">
     {files.map((f, i) => (
       <li key={i}>
         {f.type === "image" ? <img src={f.data} alt="" /> : <Icon name={File01Icon} />}
         <span>{f.name}</span>
+        {onOpen && <IconButton icon={ArrowExpand01Icon} label={`Open ${f.name} as it was`} onClick={() => onOpen(i)} />}
         {onRemove && <IconButton icon={Cancel01Icon} label={`Remove ${f.name}`} onClick={() => onRemove(i)} />}
       </li>
     ))}
@@ -640,10 +729,18 @@ function detail({ name, input, output }: Step): ReactNode {
 }
 
 /** One thing the assistant did; one that failed starts open, on why. */
-function Did({ step }: { step: Step }) {
+function Did({ step: kept, whole }: { step: Step; /** The step as it was, where this one is cut. */ whole?: () => Promise<Step> }) {
+  const [all, setAll] = useState<Step>();
+  const [problem, setProblem] = useState<string>();
+  const step = all ?? kept;
+  const more = whole && !all && isCut([kept.input, kept.output, kept.error]) && (
+    <p>
+      <button type="button" className="muted-btn" onClick={() => whole().then(setAll, (e: unknown) => setProblem(errorText(e)))}>Show all of it</button> {problem}
+    </p>
+  );
   const [icon, , done, failed] = tool(step.name);
   const bad = step.error !== undefined;
-  return <TraceStep icon={icon} title={`${bad ? failed : done} ${what(step)}`.trim()} status={bad ? "failed" : undefined} defaultOpen={bad}>{(bad ? <p>{step.error}</p> : detail(step)) || undefined}</TraceStep>;
+  return <TraceStep icon={icon} title={`${bad ? failed : done} ${what(step)}`.trim()} status={bad ? "failed" : undefined} defaultOpen={bad}>{((bad ? <p>{step.error}</p> : detail(step)) || more) && <>{bad ? <p>{step.error}</p> : detail(step)}{more}</>}</TraceStep>;
 }
 
 /** Under an answer: its words copied, and the newest one written again. */
@@ -664,7 +761,14 @@ function Under({ parts, onAgain }: { parts: Part[]; onAgain?: () => void }) {
   );
 }
 
-function Answered({ parts, doing, model, live, onAgain }: { parts: Part[]; doing?: string; model?: string; live?: boolean; onAgain?: () => void }) {
+/** The step at `at` of an answer of Alto's earlier chat, all of it. */
+function stepOf(m: ThreadMessage, at: number): Step {
+  const call = m.content.filter((p) => p.type === "tool-call")[at];
+  if (!call) throw new Error("The original doesn't have this step.");
+  return { type: "step", name: call.toolName, input: call.args as Record<string, unknown>, ...(call.isError ? { error: String(call.result) } : { output: call.result }) };
+}
+
+function Answered({ parts, whole, doing, model, live, onAgain }: { parts: Part[]; /** The answer as it was, for one that moved here with something cut. */ whole?: () => Promise<ThreadMessage>; doing?: string; model?: string; live?: boolean; onAgain?: () => void }) {
   // Steps in a row are one trace.
   const groups: Part[][] = [];
   for (const p of parts) {
@@ -678,7 +782,7 @@ function Answered({ parts, doing, model, live, onAgain }: { parts: Part[]; doing
       {groups.map((group, i) => {
         const [first] = group;
         if (first!.type === "text") return <p key={i}>{first!.text}</p>;
-        const steps = (group as Step[]).map((s, j) => <Did key={j} step={s} />);
+        const steps = (group as Step[]).map((s, j) => <Did key={j} step={s} whole={whole && (async () => stepOf(await whole(), parts.filter((p) => p.type === "step").indexOf(s)))} />);
         // Several are one line once the answer went on.
         const over = !live || i < groups.length - 1;
         return <Trace key={i}>{over && steps.length > 2 ? <TraceStep icon={AiMagicIcon} title={`Took ${steps.length} steps`}><Trace>{steps}</Trace></TraceStep> : steps}</Trace>;

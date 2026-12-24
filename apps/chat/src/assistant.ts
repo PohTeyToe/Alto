@@ -137,7 +137,10 @@ function toolsOf(work: Work): LoopTool[] {
 }
 
 /** Text cut to what is kept of a step, saying so. */
-export const cut = (text: string) => (text.length > MAX_KEPT ? `${text.slice(0, MAX_KEPT)}\n[cut here: ${text.length} characters in all]` : text);
+export const cutTo = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}\n[cut here: ${text.length} characters in all]` : text);
+export const cut = (text: string) => cutTo(text, MAX_KEPT);
+/** Whether something of a step was cut. */
+export const isCut = (v: unknown): boolean => (typeof v === "string" ? /\n\[cut here: \d+ characters in all\]$/.test(v) : !!v && typeof v === "object" && Object.values(v).some(isCut));
 export const cutAll = (v: Record<string, unknown>) => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "string" ? cut(x) : x]));
 
 /** What came back from a step, as it is kept. */
