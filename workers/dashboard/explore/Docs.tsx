@@ -23,8 +23,16 @@ export const docName = (doc: Doc) => (doc.group ? `${doc.group}: ${doc.title}` :
 /** Whether a press on a link is the page's to take: one that asks for a new tab is the browser's. */
 export const plainPress = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
-/** To what an address's #part names, where the page has it drawn: a heading, or a demo's card in its carousel. */
-export const toHeading = (hash: string) => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ inline: "start" });
+/** To what an address's #part names, where the page has it drawn: a heading, or a demo's card in its carousel. One that isn't well formed ("#%") names nothing. */
+export function toHeading(hash: string) {
+  let id: string;
+  try {
+    id = decodeURIComponent(hash.slice(1));
+  } catch {
+    return;
+  }
+  document.getElementById(id)?.scrollIntoView({ inline: "start" });
+}
 
 /** Where a page of the docs is. */
 export const docPath = (doc: Doc) => `/docs/${doc.slug}`;

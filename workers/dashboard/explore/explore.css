@@ -594,6 +594,11 @@ body {
   }
 }
 
+/* What an address's #part goes to (Docs.tsx toHeading) stops under the bar over the page: the shell's header, or the landing page's own (ds NavBar). */
+:is(.ex-explore, .ex-doc) [id] {
+  scroll-margin-top: calc(var(--header-h, 60px) + var(--space-12));
+}
+
 /* A page of the docs (Docs.tsx DocPage), and the way back over it. */
 .ex-doc {
   max-width: 720px;
