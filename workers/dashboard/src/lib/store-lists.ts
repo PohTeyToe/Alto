@@ -41,7 +41,8 @@ const lists = () => Promise.all([loadCatalog().catch(() => []), loadUnpublished(
 export async function rowsFor(asker: InstalledApp): Promise<App[]> {
   await mustBeExplore(asker);
   const [catalog, unpublished] = await lists();
-  return rowsBeside(catalog, unpublished, await listApps());
+  // Not itself.
+  return rowsBeside(catalog, unpublished, await listApps()).filter((app) => !isExploreApp(app.did));
 }
 
 /** alto:store-tools: null for an app that lists none, or that isn't in the person's lists. */

@@ -124,7 +124,7 @@ export const isExploreApp = (did: string | undefined): boolean => did === EXPLOR
 
 /**
  * Explore, the app (apps/explore) that is everyone's store until they pick another (store-role.ts), for someone signed in. The
- * one switch between it and the shell's own page (pages/Explore.tsx): undefined, and that page is there for everyone. Set,
- * it is in the catalog too.
+ * one switch between it and the shell's own page (pages/Explore.tsx): undefined, and that page is there for everyone.
+ * It isn't in the catalog: a store doesn't list itself.
  */
 export const EXPLORE_ENTRY: (typeof BROWSE_ENTRY) | undefined = undefined;

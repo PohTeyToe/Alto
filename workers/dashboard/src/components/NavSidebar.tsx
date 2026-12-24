@@ -195,6 +195,8 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
   const assistant = useAssistant();
   const store = useStorePlace();
   const front = useTabInfo(activeAppId(pathname) ?? "");
+  /** Whether the tab in front is this app itself, not a file of it. */
+  const inFront = (did: string | undefined) => !!did && front?.app?.did === did && !front.file;
   const start = sheet && signedOut;
   const goHome = useGoHome();
   // A link, so it opens in a new browser tab as one does.
@@ -220,8 +222,8 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
               Create
             </SidebarItem>
           )}
-          {/* A new conversation with the assistant, which makes apps: the agent's two dots. One already begun is a row of Recents. */}
-          <SidebarItem media={<AgentDots />} selected={pathname === "/chat"} {...to("/chat")}>
+          {/* A new conversation with the assistant, which makes apps: the agent's two dots. The app itself is this row alone, not in Recents too. */}
+          <SidebarItem media={<AgentDots />} selected={pathname === "/chat" || inFront(assistant?.did)} {...to("/chat")}>
             {/* While /chat is Alto's own chat, that is what it opens, whatever app is picked. */}
             {CHAT_ENTRY && pickedApp(assistant) ? assistant!.name : "Chat"}
           </SidebarItem>
@@ -232,7 +234,7 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
             Library
           </SidebarItem>
           {/* An app that is the store is this row alone, with its own icon, and not in Recents too. */}
-          <SidebarItem media={store.did ? <AppIcon name={store.name} icon={store.icon} appKey={store.appKey} /> : <Icon name="discover-circle" />} selected={pathname === STORE_PATH || (!!store.did && front?.app?.did === store.did && !front.file)} {...to(STORE_PATH)}>
+          <SidebarItem media={store.did ? <AppIcon name={store.name} icon={store.icon} appKey={store.appKey} /> : <Icon name="discover-circle" />} selected={pathname === STORE_PATH || inFront(store.did)} {...to(STORE_PATH)}>
             {store.name}
           </SidebarItem>
         </>
@@ -461,6 +463,8 @@ function Recents() {
   const { removing } = useRemovals();
   const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);
   const opened = useOpenedApps();
+  // The apps the rows above are: the assistant's and the store's.
+  const assistant = useAssistant()?.did;
   const store = useStorePlace().did;
   useEffect(() => {
     const read = () =>
@@ -508,7 +512,7 @@ function Recents() {
       ...apps.flatMap((app): Recent[] => {
         const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity);
         const its = files.filter((f) => f.app.id === app.id && f.at);
-        if (app.bundleId === store) return [];
+        if (app.bundleId === store || app.bundleId === assistant) return [];
         const opensFile = !app.extension && its.length > 0 && !its.some(isApp);
         return at < Infinity && !opensFile && !pins.includes(appPin(app.id)) ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0), name: app.name, app }] : [];
       }),
@@ -523,7 +527,7 @@ function Recents() {
       .sort((a, b) => b.used - a.used)
       .slice(0, RECENTS)
       .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
-  }, [files, isApp, drafts, installed, chats, view, pins, apps, opened, store]);
+  }, [files, isApp, drafts, installed, chats, view, pins, apps, opened, store, assistant]);
   const groups = useMemo(() => {
     if (view.group === "none") return undefined;
     const now = Date.now();
