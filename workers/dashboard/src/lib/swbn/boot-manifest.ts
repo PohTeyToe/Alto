@@ -22,13 +22,15 @@ export interface BootManifestInfo {
  * markup example in a text/plain script), and <template> contents, templates nested in templates included. What the
  * page's <link rel="manifest"> and <title> are looked up in.
  *
- * It ends at the page's last `>`, as no tag is whole after it. That bounds the time: the page is the app's, and may be made
- * to be slow to search. A pattern that runs to a tag's `>` (`[^>]*>`, here and in manifestPath) reads to the page's end at
- * every `<link` or `<template` with none ahead (468 KB of them held a host up for 15 s); with one always ahead, it takes
- * all it has read, so the page is read once.
+ * It ends at its last `>`, as no tag is whole after it, and so does the page it reads. That bounds the time: the page is the
+ * app's, and may be made to be slow to search. A pattern that runs to a tag's `>` (`[^>]*>`, here and in what looks in
+ * this) reads to the end at every `<link` or `<template` with none ahead (468 KB of them held a host up for 15 s); with one
+ * always ahead, it takes all it has read, so each part is read once. The page's last one may be in what is left out here
+ * (a comment at its end), so what is left is cut again.
  */
 export function liveHtml(page: string): string {
-  const html = page.slice(0, page.lastIndexOf(">") + 1);
+  const toLastTag = (text: string) => text.slice(0, text.lastIndexOf(">") + 1);
+  const html = toLastTag(page);
   let live = "";
   let depth = 0;
   let at = 0;
@@ -37,7 +39,7 @@ export function liveHtml(page: string): string {
     at = m.index + m[0].length;
     if (m[2] !== undefined) depth = m[2] ? Math.max(0, depth - 1) : depth + 1;
   }
-  return depth ? live : live + html.slice(at);
+  return toLastTag(depth ? live : live + html.slice(at));
 }
 
 /**
