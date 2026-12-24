@@ -46,7 +46,7 @@ import { forkAsk, forkCaller, forkTarget } from "./fork";
 import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "./export";
 import { streamOf, zip, type ZipEntry } from "./zip";
-import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy";
+import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub, type OwnCopierStub } from "./fork-copy";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
 import { isOldStore, type AppPerson } from "./people";
@@ -185,6 +185,12 @@ type InviteRecords = Record<string, { role: GrantRole; at: number; expiresAt: nu
 
 /** What a file's grant store answers an agent's token request (AppRunner platformAgentRedeem, platformAgentRefresh). */
 type AgentTokens = { user: string; role: Role; via: OAuthVia; resource: string; refresh: string };
+
+/** The answer to a write over the storage quota (runtime.ts sealCtx) that the app didn't catch: the platform's code. Undefined for another error. */
+function storageFull(e: unknown): Response | undefined {
+  const message = e instanceof Error ? e.message : String(e);
+  return message.startsWith("storage-full: ") ? fail("storage-full", message.slice("storage-full: ".length), 507) : undefined;
+}
 
 /** Whether a path inside a file is under its MCP server's segment, /mcp, in any case or percent-encoding. */
 function isMcpPath(path: string): boolean {
@@ -495,6 +501,9 @@ export class AppRunner extends DurableObject<Env> {
         log("runner-cut", { app: call.app, message: (e as Error).message.slice(0, 200) });
         return resetAnswer(request.method);
       }
+      // The app's fetch() or its constructor let the refusal through.
+      const full = storageFull(e);
+      if (full) return full;
       log("runner-error", { app: call.app, message: e instanceof Error ? e.stack : String(e) });
       return fail(e instanceof UpgradeFailed ? "upgrade-failed" : "backend-error", e instanceof Error ? e.message : String(e), 500);
     });
@@ -724,10 +733,7 @@ export class AppRunner extends DurableObject<Env> {
         return json({ result: result === undefined ? null : result });
       } catch (e) {
         if (e instanceof UpgradeFailed || e instanceof BuildRefused || isRestart(e)) throw e;
-        const message = e instanceof Error ? e.message : String(e);
-        // A write over the storage quota (runtime.ts sealCtx) keeps the platform's code.
-        if (message.startsWith("storage-full: ")) return fail("storage-full", message.slice("storage-full: ".length), 507);
-        return fail("rpc-error", message, 400);
+        return storageFull(e) ?? fail("rpc-error", e instanceof Error ? e.message : String(e), 400);
       }
     }
     const url = new URL(request.url);
@@ -1337,11 +1343,11 @@ export class AppRunner extends DurableObject<Env> {
 
   // --- Fork: a copy of this file as a new one (fork.ts, fork-copy.ts)
 
-  /** This file's database being read for a fork or a download (#asCopier): the app's facet doesn't start meanwhile (#facet). */
+  /** This file's database being read for a fork or a download, or measured (#asCopier): the app's facet doesn't start meanwhile (#facet). */
   #copying?: Promise<unknown>;
 
   /** This file's facet as the copier: the platform's own class over the facet's storage, with no app code and no network. */
-  #copier(): CopierStub {
+  #copier(): OwnCopierStub {
     return this.ctx.facets.get("app", async () => {
       const worker = this.env.LOADER.get(`alto-copier:${configVersion({ COPIER })}`, async () => ({
         compatibilityDate: COMPATIBILITY_DATE,
@@ -1350,7 +1356,7 @@ export class AppRunner extends DurableObject<Env> {
         globalOutbound: null,
       }));
       return { class: worker.getDurableObjectClass(COPIER_CLASS) };
-    }) as unknown as CopierStub;
+    }) as unknown as OwnCopierStub;
   }
 
   /** Ends the facet, whichever class it runs. */
@@ -1367,7 +1373,7 @@ export class AppRunner extends DurableObject<Env> {
    * ends (its calls in flight fail as a restart does, and are tried again), the copier runs in its place, and the app
    * starts again on the next call once `fn` is done.
    */
-  async #asCopier<T, Stub = CopierStub>(fn: (copier: Stub) => Promise<T>, copier: () => unknown = () => this.#copier()): Promise<T> {
+  async #asCopier<T, Stub = OwnCopierStub>(fn: (copier: Stub) => Promise<T>, copier: () => unknown = () => this.#copier()): Promise<T> {
     while (this.#copying) await this.#copying.catch(() => {});
     const run = (async () => {
       this.#endFacet(FACET_RESTARTED);
@@ -1763,6 +1769,10 @@ export class AppRunner extends DurableObject<Env> {
     while (this.#copying) await this.#copying.catch(() => {});
     await this.#keysHold(this.#mayRun().running);
     const { meta, running } = this.#mayRun();
+    if (this.#updateCut(running)) {
+      if (!this.#copying) await this.#measureCut(running);
+      return this.#facet();
+    }
     const config = (code: string) => ({
       compatibilityDate: COMPATIBILITY_DATE,
       compatibilityFlags: [...COMPATIBILITY_FLAGS],
@@ -1810,8 +1820,9 @@ export class AppRunner extends DurableObject<Env> {
         }
       }
     }
-    // Again after the waits above: the file may have gone to Trash meanwhile.
+    // Again after the waits above: the file may have gone to Trash meanwhile, or the copier may have started.
     this.#mayRun();
+    if (this.#copying) return this.#facet();
     this.#facetBuild = build;
     const facet = this.ctx.facets.get("app", async () => {
       // The runtime starts the facet: on its own too, under a supervisor that attached the one before. This one has
@@ -1850,7 +1861,9 @@ export class AppRunner extends DurableObject<Env> {
           tails: [this.ctx.exports.Tail({ props: { app: running.did } })],
         };
       });
-      return { class: worker.getDurableObjectClass(meta.className) };
+      // With an update due, the constructor has its room too, for this start alone (runtime.ts ROOM_MS).
+      const room = this.#updateDue(running) ? this.#updateRoom(running) : 0;
+      return { class: worker.getDurableObjectClass(meta.className, { props: { room, at: Date.now() } }) };
     });
     if (!this.#attached) await this.#attach(facet);
     return facet;
@@ -1874,7 +1887,7 @@ export class AppRunner extends DurableObject<Env> {
       const meta = this.#meta()!;
       const run = (async () => {
         const owner = await this.#idOf(meta.owner);
-        await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), {
+        const info = {
           // The app's newest DID (did-alias.ts): its files stay under the one they were made under.
           app: await publicDid(this.ctx.exports, meta.app),
           owner,
@@ -1885,7 +1898,14 @@ export class AppRunner extends DurableObject<Env> {
           origins: shellOrigins(this.env),
           // env.alto.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
           ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
-        });
+        };
+        try {
+          await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), info);
+        } catch (e) {
+          // An update's constructor threw, and may have filled the file first.
+          if (this.#updateDue(running) && !isRestart(e)) await this.#measureUpdate(undefined, true);
+          throw e;
+        }
         this.#attached = true;
         this.#budget.reset();
       })();
@@ -1945,19 +1965,77 @@ export class AppRunner extends DurableObject<Env> {
     if (ran?.bundleHash === running.bundleHash) return;
     // A newer build's hook ran first: "ran" never goes back.
     if (ran && releaseLess(releaseOf(running), releaseOf(ran))) return;
-    if (ran && releaseLess(releaseOf(ran), releaseOf(running))) {
+    if (ran && this.#updateDue(running)) {
       let answer: unknown;
       try {
-        answer = await facet.__altoUpgrade(ran.version, running.version);
+        answer = await facet.__altoUpgrade(ran.version, running.version, this.#updateRoom(running));
       } catch (e) {
+        if (!isRestart(e)) await this.#measureUpdate(facet, true);
         const message = e instanceof Error ? e.message : String(e);
         log("upgrade-hook-failed", { app: running.did, from: ran.version, to: running.version, message });
         throw new UpgradeFailed(`The app's onUpgrade(${ran.version}, ${running.version}) failed: ${message}`);
       }
       // A facet the runtime started again answered before any app code ran: #withFacet attaches it and calls again.
       if (isUnattached(answer)) throw new FacetUnattached();
+      void this.#measureUpdate(facet, false);
     }
     this.#kv.put("ran", { bundleHash: running.bundleHash, version: running.version, ...(running.build !== undefined && { build: running.build }) } satisfies Ran);
+  }
+
+  /** Whether the file is still to be updated to `running`: the build that last ran here is an older release. */
+  #updateDue(running: Deployed): boolean {
+    const ran = this.#kv.get<Ran>("ran");
+    return !!ran && releaseLess(releaseOf(ran), releaseOf(running));
+  }
+
+  /**
+   * Whether an earlier build's update never finished here, and `running` has no room of its own yet: a restart may have
+   * cut that update off, and then nothing measured what it left.
+   */
+  #updateCut(running: Deployed): boolean {
+    const set = this.#kv.get<{ bundleHash: string }>("update-room");
+    return !!set && set.bundleHash !== running.bundleHash && set.bundleHash !== this.#kv.get<Ran>("ran")?.bundleHash && this.#updateDue(running);
+  }
+
+  /** Measures the file with no app code running, and sets `running`'s room by that before anything starts it. */
+  #measureCut(running: Deployed): Promise<void> {
+    return this.#asCopier(async (copier) => {
+      void this.#sized(await copier.size());
+      this.#updateRoom(running);
+    });
+  }
+
+  /**
+   * How big an update to `running` may make the file: LIMITS.updateBytes, or a little above what an earlier build's
+   * update left in it, so a build that fixes one that filled the file can start and clean up. Set at its first try, so
+   * one that fails and is tried again gets no more.
+   */
+  #updateRoom(running: Deployed): number {
+    const set = this.#kv.get<{ bundleHash: string; bytes: number }>("update-room");
+    if (set?.bundleHash === running.bundleHash) return set.bytes;
+    const bytes = Math.max(LIMITS.updateBytes, (this.#kv.get<number>("size") ?? 0) + LIMITS.updateSpareBytes);
+    this.#kv.put("update-room", { bundleHash: running.bundleHash, bytes });
+    return bytes;
+  }
+
+  /**
+   * Measures the file after a try at an update, which may leave it over its quota (#sized). Never through #withFacet,
+   * which waits for the update. After one that `failed` with no facet to answer (its constructor threw, or it broke), the
+   * copier reads the size.
+   */
+  async #measureUpdate(facet: FacetStub | undefined, failed: boolean): Promise<void> {
+    let size: unknown;
+    try {
+      size = await facet?.__altoSize();
+    } catch {
+      // It has ended.
+    }
+    try {
+      if (typeof size !== "number" && failed) size = await this.#asCopier((copier) => copier.size());
+      if (typeof size === "number") void this.#sized(size);
+    } catch (e) {
+      log("measure-error", { message: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   /**
@@ -2055,20 +2133,25 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Measures the file on the first write request of each wake and every 25th after (#writes is this instance's), for
-   * the Files app and the owner's warning. __altoSize runs in its facet, on a prototype app code can't change
+   * Measures the file on the first write request of each wake and every 25th after (#writes is this instance's; an
+   * update is measured as it ends, #measureUpdate). __altoSize runs in its facet, on a prototype app code can't change
    * (runtime.ts wrap). The quota itself is the facet's (runtime.ts sealCtx), which app code can't reach: over it,
    * only writes that grow the file are refused, so a full file can still be opened and cleaned up
    * (assistant-ui/alto#69).
    */
   async #measure() {
     if (this.#writes++ % 25 === 0 && this.#running()) {
-      const size = Number(await this.#withFacet((facet) => facet.__altoSize()));
-      // For the Files app: what each file holds (best effort).
-      const meta = this.#meta();
-      if (meta) await this.#store(meta.app).setSize(meta.className, meta.name, size).catch(() => {});
-      if (meta) await this.#storageWarning(meta, size).catch(() => {});
+      await this.#sized(Number(await this.#withFacet((facet) => facet.__altoSize())));
     }
+  }
+
+  /** What the file holds, just measured: kept for its next update's room (#updateRoom), and told to the Files app and, once it fills up, its owner (best effort). */
+  async #sized(size: number) {
+    const meta = this.#meta();
+    if (!meta) return;
+    this.#kv.put("size", size);
+    await this.#store(meta.app).setSize(meta.className, meta.name, size).catch(() => {});
+    await this.#storageWarning(meta, size).catch(() => {});
   }
 
   /**

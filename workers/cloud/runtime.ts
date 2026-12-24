@@ -414,15 +414,15 @@ function readCursor(cursor) {
 
 /**
  * The ctx the app's class gets: ctx with storage as a sealed, capped stand-in (seal), so the app never holds the real
- * storage, and so can't write around the quota. ctx.facets is left out: a facet's own facets would be storage of their
- * own, outside it.
+ * storage, and so can't write around the quota (quota(): its bytes now). ctx.facets is left out: a facet's own facets
+ * would be storage of their own, outside it.
  */
-function sealCtx(ctx, acceptWebSocket) {
+function sealCtx(ctx, acceptWebSocket, quota) {
   const storage = ctx.storage;
   const sql = storage.sql;
   const size = sizeReader(sql);
   const check = (before) => {
-    if (size() > STORAGE_BYTES && size() > before) throw new ERROR(STORAGE_FULL);
+    if (size() > quota() && size() > before) throw new ERROR(STORAGE_FULL);
   };
   const transactionSync = storage.transactionSync;
   const transaction = storage.transaction;
@@ -1087,6 +1087,8 @@ const CALLER_TAG = "appos.caller:";
 const TELL_CHANGED_MS = 30_000;
 /** How long an attached facet runs its WebSockets' events before it asks its supervisor again whether it may (#whenAttached). */
 const ASK_MS = 60_000;
+/** How long a facet's prop room is good for once its host gave it: less than the 10 s a facet is idle before it hibernates. */
+const ROOM_MS = 8_000;
 
 /**
  * The class the runtime makes a backend's object of. That object is the platform's: app code never holds it, so the
@@ -1149,8 +1151,16 @@ function wrap(Base, name) {
         return r;
       };
       let sealed;
-      if (STORAGE_BYTES !== null) sealed = sealCtx(ctx, accept);
-      else {
+      if (STORAGE_BYTES !== null) {
+        // An update has room of its own, its host's to say: for the new build's constructor (the prop room) and for
+        // onUpgrade (__altoUpgrade). It may copy a large table: cut off half way, it would fail at every try, and no
+        // call gets in before it is done, a delete that makes room included. The prop is for the start it was given for:
+        // a facet that hibernated and that the runtime starts again on its own, for a WebSocket's message, still has it.
+        const room = own(ctx.props, "room");
+        state.room = typeof room === "number" && DATE_NOW() - own(ctx.props, "at") < ROOM_MS ? room : 0;
+        state.upgrades = 0;
+        sealed = sealCtx(ctx, accept, () => state.room || STORAGE_BYTES);
+      } else {
         // A host without a quota (app-stub, a host-kit host that sets none) still seals storage, for its rewind alone.
         const storage = seal(read(REAL.storage, ctx, "storage"), { ...NO_REWIND, ...NO_ALARM }, forward);
         sealed = seal(ctx, { __proto__: null, storage: { get: () => storage }, acceptWebSocket: accept }, forward);
@@ -1332,6 +1342,8 @@ function wrap(Base, name) {
       return this.#whenAttached(() => run(store, () => apply(fn, app, args)));
     }
     __altoAttach(platform, info) {
+      // The first call here, so the constructor and what it blocked on are done, and its room with them.
+      if (!this.#state.upgrades) this.#state.room = 0;
       this.#state.platform = platform;
       this.#state.info = info;
       this.#state.asked = DATE_NOW();
@@ -1412,10 +1424,17 @@ function wrap(Base, name) {
       await run({ user: this.#state.info?.owner, roles: ["owner"], scheduled: id }, () => app.onSchedule(data, { id, attempt }));
       return true;
     }
-    async __altoUpgrade(from, to) {
+    async __altoUpgrade(from, to, room) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;
-      if (typeof app.onUpgrade === "function") await app.onUpgrade(from, to);
+      const state = this.#state;
+      state.upgrades++;
+      state.room = typeof room === "number" ? room : 0;
+      try {
+        if (typeof app.onUpgrade === "function") await app.onUpgrade(from, to);
+      } finally {
+        if (!--state.upgrades) state.room = 0;
+      }
       return true;
     }
     /**
@@ -1684,6 +1703,8 @@ export const CLOUD_BACKEND = { attachFirst: true, dropsKeys: true } as const;
  * host to attach it and call again; without it (a host that may call before attaching), such a call runs as it is.
  * `dropsKeys`: the host passes each of the app's requests through egress.ts withoutKeys, so its fetch() may be marked for it.
  * `storageBytes`: the facet's storage quota, past which writes that grow it throw storage-full; none without it.
+ * An update may have more: the bytes a host gives a facet it starts for one as the prop `room` (with `at`, the time it
+ * did), and __altoUpgrade.
  */
 export function backendModules(code: string, classes: string[], options: { attachFirst?: boolean; dropsKeys?: boolean; storageBytes?: number } = {}): Record<string, { js: string }> {
   const exports = classes
