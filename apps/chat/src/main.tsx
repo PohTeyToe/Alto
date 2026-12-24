@@ -6,7 +6,7 @@
 // It runs in a tab of its own and beside another app (a narrow panel), so everything works at 320px. Drawn with the kit
 // (alto-ui/kit, .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, AiMagicIcon, ArrowDown01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PencilEdit02Icon, RefreshIcon, SourceCodeIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiMagicIcon, ArrowDown01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PencilEdit02Icon, RefreshIcon, SourceCodeIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AssistantContext, type EmbeddedSelection, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
@@ -25,6 +25,7 @@ import type { Commands } from "../backend/src/host";
 import { answer, type Progress } from "./assistant";
 import { canDictate, dictate } from "./dictate";
 import { ACCEPT, attach } from "./files";
+import { countOld, moveOld } from "./old";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const newId = () => crypto.randomUUID();
@@ -262,6 +263,25 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   const busy = Object.keys(runs).length > 0;
   useEffect(() => alto.onRestart(() => (busy ? false : undefined)), [busy]);
 
+  // Conversations of Alto's own chat in this browser: asked about once, and from the list any time after a no.
+  const [old, setOld] = useState<{ count: number; asked: boolean; done?: number }>();
+  useEffect(() => {
+    const said = kept<"no" | "moved">("old-chats");
+    if (canEdit && said !== "moved") void countOld().then((count) => count && setOld({ count, asked: said === "no" }), () => {});
+  }, [canEdit]);
+  async function move() {
+    setOld((o) => o && { ...o, done: 0 });
+    try {
+      const n = await moveOld(commands.bring, (done, count) => setOld({ count, asked: true, done }));
+      keep("old-chats", "moved");
+      setOld(undefined);
+      setToasts([{ id: Date.now(), text: `${conversations(n)} moved to your account.` }]);
+    } catch (e) {
+      setOld((o) => o && { ...o, asked: true, done: undefined });
+      problem(e);
+    }
+  }
+
   const pick = (id: string) => {
     keep("model", id);
     setModel(id);
@@ -271,11 +291,21 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
       <Panels
         glassHeader
         headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => go(undefined)} onDelete={setDeleting} onProblem={problem} /> }}
-        left={<List chats={state.chats} open={open} running={{ ...others, ...runs }} onOpen={go} />}
+        left={<List old={old?.asked ? old : undefined} onMove={() => void move()} chats={state.chats} open={open} running={{ ...others, ...runs }} onOpen={go} />}
       >
         <section className="chat" aria-label={head?.title ?? "New conversation"}>
           {fresh ? (
-            <Hello canEdit={canEdit} onPick={(text) => void ask(text, [])} />
+            <Hello canEdit={canEdit} onPick={(text) => void ask(text, [])}>
+              {old && !old.asked && (
+                <Notice icon={Clock01Icon} title={`Move your ${conversations(old.count)} from Alto's earlier chat here?`}>
+                  <p>They are only in this browser. Moved to your account, they are on all your devices. They stay in this browser too.</p>
+                  <p className="chat-ways">
+                    <button type="button" className="outline-btn" onClick={() => void move()}>Move them</button>
+                    <button type="button" className="muted-btn" onClick={() => (keep("old-chats", "no"), setOld({ ...old, asked: true }))}>Not now</button>
+                  </p>
+                </Notice>
+              )}
+            </Hello>
           ) : (
             <Thread
               key={open}
@@ -305,6 +335,8 @@ const sameModel = (asked: string, answered: string) => {
   return plain(answered).startsWith(plain(asked)) || plain(asked).startsWith(plain(answered));
 };
 
+const conversations = (n: number) => `${n} ${n === 1 ? "conversation" : "conversations"}`;
+
 /** "Today", "Yesterday", or the day: how the sidebar groups conversations. */
 function dayOf(at: number): string {
   const day = new Date(at).setHours(0, 0, 0, 0);
@@ -314,13 +346,18 @@ function dayOf(at: number): string {
   return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-function List({ chats, open, running, onOpen }: { chats: Head[]; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
+function List({ old, onMove, chats, open, running, onOpen }: { /** What is left in Alto's own chat here; `done`: how many of them moved, while they move. */ old?: { count: number; done?: number }; onMove: () => void; chats: Head[]; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
   const { closeSheet } = usePanels();
   const days = new Map<string, Head[]>();
   for (const c of [...chats].sort((a, b) => b.at - a.at)) days.set(dayOf(c.at), [...(days.get(dayOf(c.at)) ?? []), c]);
   return (
     <Sidebar label="Conversations">
-      {!chats.length && <p className="chat-none">No conversations yet.</p>}
+      {!chats.length && !old && <p className="chat-none">No conversations yet.</p>}
+      {old && (
+        <SidebarGroup label="Alto's earlier chat">
+          {old.done !== undefined ? <p className="chat-none" role="status">Moving {old.done} of {old.count}</p> : <SidebarItem icon={Clock01Icon} onClick={onMove}>Move {conversations(old.count)} here</SidebarItem>}
+        </SidebarGroup>
+      )}
       {[...days].map(([day, some]) => (
         <SidebarGroup key={day} label={day}>
           {some.map((c) => (
@@ -367,14 +404,15 @@ function Bar({ head, here, canEdit, onNew, onDelete, onProblem }: { head?: Head;
   );
 }
 
-/** A new conversation: the assistant's face, and a few apps to ask for. */
-function Hello({ canEdit, onPick }: { canEdit: boolean; onPick: (text: string) => void }) {
+/** A new conversation: the assistant's face, and a few apps to ask for, or what it asks first (`children`). */
+function Hello({ canEdit, onPick, children }: { canEdit: boolean; onPick: (text: string) => void; children?: ReactNode }) {
   const [ideas] = useState(() => someIdeas(4));
   return (
     <div className="chat-hello">
       <img src="/icon.svg" alt="" width={56} height={56} />
       <h1>What do you want to make?</h1>
-      {canEdit && (
+      {children}
+      {canEdit && !children && (
         <ul>
           {ideas.map((idea) => (
             <li key={idea.label}>

@@ -137,8 +137,15 @@ function toolsOf(work: Work): LoopTool[] {
 }
 
 /** Text cut to what is kept of a step, saying so. */
-const cut = (text: string) => (text.length > MAX_KEPT ? `${text.slice(0, MAX_KEPT)}\n[cut here: ${text.length} characters in all]` : text);
-const cutAll = (v: Record<string, unknown>) => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "string" ? cut(x) : x]));
+export const cut = (text: string) => (text.length > MAX_KEPT ? `${text.slice(0, MAX_KEPT)}\n[cut here: ${text.length} characters in all]` : text);
+export const cutAll = (v: Record<string, unknown>) => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "string" ? cut(x) : x]));
+
+/** What came back from a step, as it is kept. */
+export function cutOutput(output: unknown): unknown {
+  const back = typeof output === "string" ? cut(output) : (output ?? null);
+  const text = JSON.stringify(back);
+  return text.length > 2 * MAX_KEPT ? cut(text) : back;
+}
 
 /** The most of pictures one question sends along: Alto takes 4 MB in all. */
 const MAX_PICTURES = 2_500_000;
@@ -237,8 +244,7 @@ export async function answer({ messages, model, work, front, signal, tell }: { m
     },
     onTool: ({ name, input, output, error }) => {
       doing = undefined;
-      const back = typeof output === "string" ? cut(output) : output;
-      now.push({ type: "step", name, input: cutAll((input ?? {}) as Record<string, unknown>), ...(error !== undefined ? { error: cut(error) } : { output: JSON.stringify(back ?? null).length > 2 * MAX_KEPT ? cut(JSON.stringify(back)) : (back ?? null) }) });
+      now.push({ type: "step", name, input: cutAll((input ?? {}) as Record<string, unknown>), ...(error !== undefined ? { error: cut(error) } : { output: cutOutput(output) }) });
       say(true);
     },
   });

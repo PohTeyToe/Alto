@@ -9,12 +9,17 @@ import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/state
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { ID, MAX_CHATS, MAX_MESSAGE, titleOf, type Head, type Made, type Message, type State } from "./chat";
 
+/** A conversation from elsewhere: named, and with the time it was last added to. */
+export type Brought = Pick<Head, "id" | "title" | "at" | "made">;
+
 export type Commands = {
   /** Keeps a message: a new one at the conversation's end, or in place of the one with its id. The person's own starts a conversation there is none of. */
   write(chat: string, message: Message): { rev: number };
   /** The draft the conversation is about from now on. */
   about(chat: string, made: Made): { rev: number };
   remove(chat: string): void;
+  /** Takes along a conversation from Alto's own chat, in as many calls as its messages need: it is there once `last` came. One that is there already stays as it is. */
+  bring(chat: Brought, messages: Message[], last: boolean): { had: boolean };
 };
 
 type Query = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
@@ -120,6 +125,21 @@ const ChatHost = resource((store: Store) => {
       there(chat);
       if (typeof made?.id !== "string" || typeof made.name !== "string") throw refuse("bad-draft", "A draft has an id and a name.");
       return changed(chat, (head) => (head.made = { id: made.id.slice(0, 100), name: made.name.slice(0, 200) }));
+    },
+    bring(chat: Brought, messages: Message[], last: boolean) {
+      writer(this);
+      if (!isId(chat?.id) || !Array.isArray(messages) || !messages.every((m) => isId(m?.id))) throw refuse("bad-id", "A conversation and a message have an id.");
+      if (state.chats.some((c) => c.id === chat.id)) return { had: true };
+      if (state.chats.length >= MAX_CHATS) throw refuse("full", `Chat keeps ${MAX_CHATS} conversations. Delete some to move more here.`);
+      const bodies = messages.map((m) => JSON.stringify(m));
+      if (bodies.some((b) => b.length > MAX_MESSAGE)) throw refuse("too-big", "A message is too big to keep.");
+      messages.forEach((m, i) => store.write(chat.id, m.id, bodies[i]!));
+      if (!last) return { had: false };
+      const { made } = chat;
+      const head: Head = { id: chat.id, title: titleOf(String(chat.title)), at: Math.min(Number(chat.at) || 0, Date.now()), rev: 1, ...(made && { made: { id: String(made.id).slice(0, 100), name: String(made.name).slice(0, 200) } }) };
+      store.keep(head);
+      state.chats = [...state.chats, head].sort((a, b) => b.at - a.at);
+      return { had: false };
     },
     remove(chat: string) {
       writer(this);
