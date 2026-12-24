@@ -18,7 +18,6 @@ import { AGENTBASE_ZIP, useAgentbaseBuild } from "../lib/agentbase-build";
 import { purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
 import type { HostFile } from "../lib/live-workers/hosts";
-import { filesOnHost } from "../lib/live-workers/saved-hosts";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -503,15 +502,13 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const purge = () => {
     if (confirm(`Delete "${s.name}" forever? Its transcript and its log are deleted for good. This can't be undone.`)) void act(async () => (await purgeSession(id, s.trashed), dropCloudTreeCache(), navigate("/agents")));
   };
-  /** Alto Cloud's sessions open files, and a host's that says so opens the host's own. */
-  const opensFiles = !where || s.opensFiles === true;
   const filesBlock = (
       <section className={agentsBlock} aria-labelledby="files">
         <div className="agents-block-head flex items-center justify-between gap-2 [&.agents-block-head]:[&_h2]:m-0">
-          <h2 id="files">{opensFiles ? "Files and connections" : "Connections"}</h2>
+          <h2 id="files">{where ? "Connections" : "Files and connections"}</h2>
           {!ended && (
             <div className="agents-block-actions flex gap-0.5 [&_button.ghost]:gap-1 [&_button.ghost]:text-ui">
-              {opensFiles && (
+              {!where && (
                 <button className={ghostButton} onClick={() => setOpening(opening === "file" ? false : "file")}>
                   <Icon name="add-01" size={14} /> File
                 </button>
@@ -522,13 +519,13 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             </div>
           )}
         </div>
-        {!ended && opensFiles && opening === "file" && <OpenFile where={where} onCancel={() => setOpening(false)} onOpen={(file) => openWith(() => openInSession(where, id, file))} taken={s.files.map((f) => f.alias)} />}
+        {!ended && !where && opening === "file" && <OpenFile onCancel={() => setOpening(false)} onOpen={(file) => openWith(() => openInSession(where, id, file))} taken={s.files.map((f) => f.alias)} />}
         {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(where, id, connection, alias))} />}
         {s.files.length === 0 ? (
           <p className={agentsEmpty}>
             {ended
               ? "None."
-              : !opensFiles
+              : where
                 ? `Nothing open yet. A session on ${where} opens connections only: Alto files aren't supported there yet.`
                 : s.agentsOpen
                   ? "Nothing open yet. Open a file here, or let an agent open one."
@@ -855,17 +852,15 @@ function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?:
   );
 }
 
-/** Opens one of the person's files in the session: the cloud's in a cloud session, a host's own in that host's (`where`). */
-function OpenFile({ where, onOpen, onCancel, taken }: { where: Where; onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }) => void; onCancel: () => void; taken: string[] }) {
+function OpenFile({ onOpen, onCancel, taken }: { onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }) => void; onCancel: () => void; taken: string[] }) {
   const [files, setFiles] = useState<HostFile[]>();
   const [unread, setUnread] = useState(false);
   const [pick, setPick] = useState("");
   const [alias, setAlias] = useState("");
   const [role, setRole] = useState<"own" | "viewer">("own");
   useEffect(() => {
-    if (where) void filesOnHost(where).then(setFiles, () => setUnread(true));
-    else void ownCloudTree(WHOLE).then((t) => (t.unread ? setUnread(true) : setFiles(t.files)));
-  }, [where]);
+    void ownCloudTree(WHOLE).then((t) => (t.unread ? setUnread(true) : setFiles(t.files)));
+  }, []);
   const chosen = files?.find((f) => f.id === pick);
   const name = chosen ? (chosen.title ?? chosen.name) : "";
   // The alias the session picks when none is typed: the name's, or the next free one (inbox-2), as the cloud picks it.

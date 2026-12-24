@@ -24,8 +24,7 @@
  * A personal host that runs agent sessions (its sign-in metadata says `alto_agent_sessions`, like nomOS): the same
  * calls at `/alto-host/v1/cli/agents`, on this machine's sign-in there for sessions (`alto session login --host
  * <host>`, the device grant with the sessions scope, approved in person on the host). Its grant answers its own
- * `token_endpoint`, and is kept here per host and session. The person opens its
- * connections and that host's files on its page in Alto, never from here.
+ * `token_endpoint`, and is kept here per host and session. Such a session opens connections only, never Alto files.
  */
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";

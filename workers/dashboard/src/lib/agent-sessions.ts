@@ -65,8 +65,6 @@ export interface AgentSessionView {
   /** When the person pinned it to the top bar (components/PinnedAgents.tsx, in this order); absent: not pinned. */
   pinned?: number;
   files: SessionFile[];
-  /** A host's session opens the host's own files (nomOS); without it, connections only. Alto Cloud's always opens files. */
-  opensFiles?: boolean;
   agents: SessionAgent[];
 }
 
