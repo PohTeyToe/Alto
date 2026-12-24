@@ -632,6 +632,8 @@ export async function installFromFile(file: File): Promise<{ app: AppSummary; ad
     await (await import("./first-open")).addedByPerson(here.id);
     return { app: summarize(here), added: false };
   }
+  // A file is as good as a link to it: one of an app offered to the team alone is refused the same.
+  if (!here && isSigned(input)) await offered(parseSignedBundle(input).did);
   return { app: here ? await replaceBundle(here.id, bytes, source, { installing: true }) : await installBundle(bytes, source), added: true };
 }
 
