@@ -7,6 +7,7 @@
 // Rows: "custom-row:<id>" (one per connection), "custom-states" (sign-ins in progress), "uses:<id>" and "former:<id>"
 // (who of a file's members called through one added for a file).
 import { randomId } from "./b64";
+import { SESSION_APP } from "./agent-sessions";
 import type { Kv } from "./agents";
 import {
   CONNECT_TTL_MS,
@@ -307,7 +308,7 @@ export class CustomConnections {
       const s = states[state];
       delete states[state];
       this.#kv.put("custom-states", states);
-      if (!s || Date.now() - s.at > CONNECT_TTL_MS) throw customRefusal("bad-request", "That sign-in expired or isn't this account's. Add the connection again.");
+      if (!s || Date.now() - s.at > CONNECT_TTL_MS) throw customRefusal("bad-request", "That sign-in ran out or isn't this account's. Start it again.");
       const url = s.renew ? new URL(s.url) : this.#checkInput(s).url;
       const { codeVerifier, ...kept } = JSON.parse(await this.#place.open(`custom-state:${state}`, s.secret)) as Omit<OAuthSecret, "tokens"> & { codeVerifier: string };
       const sdk = await import("@modelcontextprotocol/client");
@@ -409,7 +410,7 @@ export class CustomConnections {
     const secret = JSON.parse(plain) as OAuthSecret;
     if (!force && !needsRefresh(secret.tokens)) return secret.tokens.access;
     if (!secret.tokens.refresh) {
-      if (force) throw customRefusal("reconnect");
+      if (force) throw signInAgain(row);
       return secret.tokens.access;
     }
     let refreshing = this.#refreshing.get(row.id);
@@ -427,7 +428,7 @@ export class CustomConnections {
           });
         } catch (e) {
           if (e instanceof Refusal) throw e;
-          throw customRefusal("reconnect");
+          throw signInAgain(row);
         }
         const tokens = tokensOf(got);
         const sealed = await this.#place.seal(`${CUSTOM}:${row.id}`, JSON.stringify({ ...secret, tokens }));
@@ -517,7 +518,7 @@ export class CustomConnections {
       res = await send(await this.#customAccess(now, same));
       if (res.status === 401) {
         await res.body?.cancel().catch(() => {});
-        throw customRefusal("reconnect");
+        throw signInAgain(row);
       }
     }
     return { ok: await answerOf(req.method, res, () => true) };
@@ -531,6 +532,12 @@ export class CustomConnections {
       .map((row) => ({ id: row.id, provider: CUSTOM, label: row.label, scopes: [], url: row.url }));
   }
 }
+
+/** The server no longer takes a connection's sign-in: an agent session's is renewed in place, where it is open (renew). */
+const signInAgain = (row: CustomRow) =>
+  row.app === SESSION_APP
+    ? customRefusal("reconnect", `${row.label} no longer accepts its sign-in. Its person signs in again in Alto, on this session's page, beside the connection's tools; it then goes on where it stopped.`)
+    : customRefusal("reconnect");
 
 /** An OAuth token answer (RFC 6749) as Alto keeps tokens. */
 function tokensOf(t: { access_token: string; expires_in?: number; refresh_token?: string }): Tokens {
