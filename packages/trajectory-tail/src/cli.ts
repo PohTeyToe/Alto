@@ -132,8 +132,10 @@ async function main() {
       throw new Error("--slice must be a positive, finite number of MB.");
     if (rewind !== undefined && (!Number.isFinite(rewind) || rewind < 0 || rewind > 1))
       throw new Error("--rewind must be a number between 0 and 1 inclusive.");
+    if (values.revive && rewind === undefined) throw new Error("--revive requires --rewind.");
     if (!Number.isInteger(seed)) throw new Error("--seed must be a finite integer.");
-    if (!positionals[0]) throw new Error("trajectory-tail verify <log path>");
+    if (positionals.length !== 1 || !positionals[0])
+      throw new Error("verify requires exactly one log path.");
     const log = resolve(positionals[0]);
     const ok = await verify({ log, runs, slice, rewind, seed, revive: values.revive });
     process.exit(ok ? 0 : 1);
