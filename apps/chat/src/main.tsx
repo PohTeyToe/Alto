@@ -25,7 +25,7 @@ import type { Commands } from "../backend/src/host";
 import { answer, type Progress } from "./assistant";
 import { canDictate, dictate } from "./dictate";
 import { ACCEPT, attach } from "./files";
-import { countOld, dropOld, listOld, moveOld, readOld, type OldChat } from "./old";
+import { countOld, listOld, moveOld, readOld, type OldChat } from "./old";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const newId = () => crypto.randomUUID();
@@ -333,15 +333,10 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     }
     await oldAgain().catch(problem);
   }
-  async function drop(what: OldChat | "all") {
+  // Paused until the account has what moved whole: Alto deletes none of them now, and says nothing of it.
+  function drop() {
     keep("old-chats", "asked");
-    try {
-      await dropOld(what === "all" ? true : what.id);
-      setReading(undefined);
-      await oldAgain();
-    } catch (e) {
-      problem(e);
-    }
+    setToasts([{ id: Date.now(), text: "Deleting old conversations is paused for a moment, nothing has been removed.", problem: true }]);
   }
 
   const pick = (id: string) => {
@@ -411,7 +406,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
         onOpenChange={(on) => !on && setDropping(undefined)}
         title={dropping === "all" ? `Delete ${conversations(old?.count ?? 0)} from this browser?` : "Delete this conversation?"}
         action="Delete"
-        onAction={() => drop(dropping!)}
+        onAction={drop}
       >
         This browser is the only place {dropping === "all" ? "they are, but for any you moved to your account" : "it is, unless you moved it to your account"}. Apps you made stay in your Library.
       </Confirm>
