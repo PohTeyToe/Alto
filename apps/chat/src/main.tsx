@@ -167,15 +167,13 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     const { rev } = await commands.write(chat, message);
     // Up to date still only if this was the one change since: with another's in between, it is read again.
     setHeld((all) => (all[chat]?.rev === rev - 1 ? { ...all, [chat]: { ...all[chat], rev } } : all));
+    return rev;
   };
-  /** Everything said in `chat` as the file has it, read again unless this page has it: nothing is asked on a part of it. */
-  const whole = async (chat: string): Promise<Message[]> => {
-    const have = now.current.held[chat];
-    const rev = now.current.state.chats.find((c) => c.id === chat)?.rev;
-    if (have && !have.failed && have.rev >= (rev ?? 0)) return have.messages;
-    const messages = await readAll(worker, chat);
-    setHeld((all) => ({ ...all, [chat]: { messages, rev: rev ?? 0 } }));
-    return messages;
+  /** Everything said in `chat` as the file has it now, which has at least revision `rev`. */
+  const read = async (chat: string, rev: number): Promise<Held> => {
+    const held = { messages: await readAll(worker, chat), rev };
+    setHeld((all) => ({ ...all, [chat]: held }));
+    return held;
   };
 
   /** Asks the model about `messages`, and keeps what it answers under `id`. */
@@ -231,17 +229,21 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   async function ask(text: string, files: Attached[]): Promise<boolean> {
     const chat = !fresh && open ? open : newId();
     const message: Message = { id: newId(), from: "person", text, ...(files.length && { files }) };
-    let messages: Message[];
+    // What was said before, as far as this page knows: read again if it couldn't be, or changed since.
+    let before = fresh ? { messages: [], rev: 0 } : held[chat]!;
+    const known = head?.rev ?? 0;
     try {
-      messages = fresh ? [message] : [...(await whole(chat)), message];
+      if (before.failed || before.rev < known) before = await read(chat, known);
     } catch (e) {
       setToasts([{ id: Date.now(), text: `Not sent: what was said before can't be read now. ${errorText(e)}`, problem: true }]);
       return false;
     }
+    let messages = [...before.messages, message];
     put(chat, message);
     go(chat);
+    let rev: number;
     try {
-      await save(chat, message);
+      rev = await save(chat, message);
     } catch (e) {
       // Not kept: the words go back to the box.
       setHeld((all) => ({ ...all, [chat]: { ...all[chat]!, messages: all[chat]!.messages.filter((m) => m.id !== message.id) } }));
@@ -252,14 +254,24 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     // A new conversation beside a draft Chat may change is about that draft.
     const made = fresh && front?.draft ? { id: front.draft, name: front.app.name } : undefined;
     if (made) await commands.about(chat, made).catch(problem);
+    // This page may not have heard yet of what another device added: the file's revision tells. Never answered on a part.
+    if (rev !== before.rev + 1)
+      try {
+        ({ messages } = await read(chat, rev));
+      } catch (e) {
+        setToasts([{ id: Date.now(), text: `Kept, but not answered yet: what was said on another device can't be read now. ${errorText(e)}`, problem: true }]);
+        return true;
+      }
     void run(chat, messages, newId(), made);
     return true;
   }
   /** The last answer again, in its place; or one where a page closed before there was any. */
   const retry = async () => {
-    const all = await whole(open!).catch(problem);
-    if (!all?.length) return;
-    const last = all[all.length - 1]!;
+    const was = shown!.messages.at(-1)?.id;
+    const all = (await read(open!, head?.rev ?? 0).catch(problem))?.messages;
+    const last = all?.at(-1);
+    // Another device went on with it meanwhile: now it shows.
+    if (!all || !last || last.id !== was) return;
     const before = last.from === "assistant" ? all.slice(0, -1) : all;
     if (last.from === "assistant") setHeld((h) => ({ ...h, [open!]: { ...h[open!]!, messages: before } }));
     void run(open!, before, last.from === "assistant" ? last.id : newId());
