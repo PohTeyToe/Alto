@@ -110,11 +110,15 @@ async function putLine(worker: LiveWorker, path: string, bytes: Uint8Array<Array
  *
  * Another browser may have a copy of the same conversation, an older one or one that went on otherwise. So one here takes
  * the place of the account's only with every message that one has, each as it is there.
+ *
+ * `refused`: a delete here was, as what the account has stored isn't these lines. Then what it noted at the move isn't
+ * believed: where that is right and what is stored isn't, a picture there is damaged or gone, and all of it is sent again.
  */
-export async function placeFor(worker: LiveWorker, chat: string, at: number, lines: Line[]): Promise<number> {
+export async function placeFor(worker: LiveWorker, chat: string, at: number, lines: Line[], refused: boolean): Promise<number> {
   const had = await listed(worker, chat);
   if (had.at < 0) return at;
-  if (had.at >= at && (await sameLines(had.lines, lines))) return had.at;
+  const stored = refused ? (await listed(worker, `${chat}?check`)).lines : had.lines;
+  if (had.at >= at && (await sameLines(stored, lines))) return had.at;
   const here = new Map(lines.map((l) => [l.message, l.value]));
   for (const { message, sum } of had.lines.slice(1)) if (!here.has(message) || (await sumOf(here.get(message))) !== sum) throw new CloudError("differs", DIFFERS);
   return Math.max(at, had.at + 1);

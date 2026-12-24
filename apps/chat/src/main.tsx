@@ -340,7 +340,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     keep("old-chats", "asked");
     const tell = (done: number) => setOld((o) => o && { ...o, asked: true, moving: { done, all: chats.length } });
     tell(0);
-    const not = await moveOld(chats, { place: (chat, at, lines) => placeFor(worker, chat, at, lines), bring: commands.bring, keep: (chat, at, lines) => keepOriginal(worker, chat, at, lines), whole: commands.whole }, tell);
+    const not = await moveOld(chats, { place: (chat, at, lines) => placeFor(worker, chat, at, lines, changed.some((id) => idOf(id) === chat)), bring: commands.bring, keep: (chat, at, lines) => keepOriginal(worker, chat, at, lines), whole: commands.whole }, tell);
     setChanged((ids) => ids.filter((id) => !chats.some((c) => c.id === id) || not.some((n) => n.id === id)));
     if (!not.length) setToasts([{ id: Date.now(), text: `Your account has ${chats.length === 1 ? "it" : `all ${chats.length}`} now, whole.` }]);
     else {
