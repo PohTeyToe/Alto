@@ -441,7 +441,7 @@ export class SessionCore {
   async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string }, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return { error: "open-already", message: "This file is open in this session already.", status: 409 };
     const { suggested, ...file } = input;
-    return this.#open(user, { ...file, alias: suggested ? this.#freeAlias(file.alias) : file.alias, at: Date.now(), tools: [], events: [] }, handle, undefined, suggested);
+    return this.#open(user, { ...file, at: Date.now(), tools: [], events: [] }, handle, undefined, suggested);
   }
 
   /** `alias`, or <alias>-2, -3, … : the first no open file or connection here has. */
@@ -469,12 +469,15 @@ export class SessionCore {
 
   /**
    * `may`: why an agent's open may no longer go on ("" when it may), asked again right before the file is kept.
-   * `suggested`: nobody asked for a file's alias, so one taken meanwhile gives way to the next free one.
+   * `suggested`: nobody asked for a file's alias (it is its name's), so it opens under the first free one of it.
    */
   async #open(user: string, draft: OpenFile, handle?: string, may?: () => string, suggested = false): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     const m = this.#live();
     if (!m || m.owner !== user) return { error: "no-session", message: "No such session.", status: 404 };
     const files = this.#files();
+    // Its name's alias as it is, for the pick as the file is kept.
+    const named = draft.alias;
+    if (suggested) draft = { ...draft, alias: this.#freeAlias(named) };
     const refusal = aliasRefusal(draft.alias, new Set(files.map((f) => f.alias)));
     if (refusal) return { error: "bad-alias", message: refusal, status: 400 };
     const tooMany = { error: "too-many", message: `A session has at most ${MAX_FILES} files and connections open.`, status: 409 };
@@ -491,7 +494,7 @@ export class SessionCore {
     }
     // What held before the calls above is asked again: from here to the write nothing waits.
     const now = this.#files();
-    if (suggested && now.some((f) => f.alias === draft.alias)) draft = { ...draft, alias: this.#freeAlias(draft.alias) };
+    if (suggested) draft = { ...draft, alias: this.#freeAlias(named) };
     const no = !this.#live()
       ? { error: "no-session", message: "This session ended.", status: 404 }
       : now.some((f) => f.alias === draft.alias)
@@ -1376,7 +1379,7 @@ export class SessionCore {
       const input = await this.#place.files.toOpen(args.file, role, m.owner, m.origin);
       if (!input) return textResult("Nothing there, or it isn't the person's to open.", true);
       if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return textResult("This file is open in this session already.", true);
-      const r = await this.#open(m.owner, { ...input, alias: this.#freeAlias(input.alias), by: g.name, at: Date.now(), tools: [], events: [] }, undefined, may, true);
+      const r = await this.#open(m.owner, { ...input, by: g.name, at: Date.now(), tools: [], events: [] }, undefined, may, true);
       if ("error" in r) return textResult(r.message, true);
       return textResult({ alias: r.file.alias, name: r.file.name, role: r.file.role, tools: visible(r.file).map((t) => `${r.file.alias}.${t.name}`) });
     }
