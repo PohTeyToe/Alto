@@ -92,6 +92,8 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
    * Sets (or with null, forgets: ask again) each app's policy, as the person decided it at `at` on the device `by`:
    * only where it stands over the decision held (decided.ts), so the latest click wins whichever device sends last.
    * Answers each app's decision as it stands after, applied or not. A no or a yes without a limit keeps the app's own.
+   * A limit that comes with a grant is decided apart from it, as one sent alone (setLimits): of two made too close to
+   * tell, the lower stands, whichever request came first.
    */
   setPolicies(user: string, patch: Record<string, AiDecision | null>, at: number, by?: By): Record<string, AppPolicy | null> {
     this.#bind(user);
@@ -110,6 +112,9 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
           const limit = had ? had.limit : DEFAULT_LIMIT;
           all[did] = { allowed: p.allowed, limit: p.limit !== undefined && decide(limits, did, { at, by }, had ? stricterLimit(p.limit, limit) : 0) ? p.limit : limit };
         }
+      } else if (p?.limit !== undefined) {
+        const had = all[did];
+        if (had && decide(limits, did, { at, by }, stricterLimit(p.limit, had.limit))) all[did] = { ...had, limit: p.limit };
       }
       out[did] = all[did] ?? null;
     }
