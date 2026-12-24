@@ -5,7 +5,7 @@
 // The head is the shell's, above the frame and never under it: the app can't draw there or cover it. Its second line says
 // what the app sees of what is in front (the glance, lib/assistant.ts), always, so no page can pass one of its own for it,
 // and has the one press that lets the assistant's agent into the file in front.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { AgentDots } from "./AgentDots";
 import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
@@ -20,7 +20,7 @@ import { useAccount } from "../lib/cloud";
 import type { AppAgentSession } from "../lib/agent-start";
 import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../lib/file-agents";
 import { appManifest } from "../lib/hosted";
-import { focusFrame } from "../lib/frame-focus";
+import { focusFrame, letGo, opening } from "../lib/frame-focus";
 import { requestPermission } from "../lib/permissions";
 import { showAssistant } from "../lib/sandbox";
 import { signIn } from "../lib/sign-in";
@@ -139,7 +139,7 @@ function LetInDraft({ id, name, app, did }: { id: string; name: string; app: str
 }
 
 /** `tab`: the one in front. */
-export default function AssistantPanel({ assistant, tab, slot, open, docked, onClose, onDock }: { assistant: Assistant; tab: string | undefined; slot: HTMLElement | null; open: boolean; docked: boolean; onClose: () => void; onDock?: () => void }) {
+export default function AssistantPanel({ assistant, tab, slot, open, byPress, docked, onClose, onDock }: { assistant: Assistant; tab: string | undefined; slot: HTMLElement | null; open: boolean; /** The person opened it: it takes the keyboard. */ byPress: RefObject<boolean>; docked: boolean; onClose: () => void; onDock?: () => void }) {
   const { name, app } = assistant;
   // Its conversations are in the account, so with nobody signed in there is only the way to sign in.
   const signedOut = useAccount().status === "signed-out";
@@ -209,32 +209,37 @@ export default function AssistantPanel({ assistant, tab, slot, open, docked, onC
   // Open, it has the keyboard; closed, what had it before does: never the frame that is away, or it would hear what is typed.
   const before = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    if (!open) return;
-    before.current = document.activeElement;
-    return () => {
-      const had = before.current;
-      if (!layer.current?.contains(document.activeElement)) return;
-      (document.activeElement as HTMLElement).blur();
-      window.focus();
-      // Not where the person has gone on from: an app behind another page would hear what they type.
-      if (!(had instanceof HTMLElement) || !had.isConnected || had.closest("[inert]") || had.checkVisibility?.({ visibilityProperty: true }) === false) return;
-      if (had instanceof HTMLIFrameElement) focusFrame(had);
-      else had.focus({ preventScroll: true });
-    };
+    if (open) return void (before.current ??= document.activeElement);
+    const had = before.current;
+    before.current = null;
+    if (!layer.current?.contains(document.activeElement)) return;
+    letGo();
+    // Not where the person has gone on from: an app behind another page would hear what they type.
+    if (!(had instanceof HTMLElement) || !had.isConnected || had.closest("[inert]") || had.checkVisibility?.({ visibilityProperty: true }) === false) return;
+    if (had instanceof HTMLIFrameElement) focusFrame(had);
+    else had.focus({ preventScroll: true });
   }, [open]);
+  // Shown only once its slot is there, a render after it opens.
+  const shows = open && !!slot;
+  useEffect(() => {
+    if (!shows || !byPress.current) return;
+    opening();
+    layer.current?.focus({ preventScroll: true });
+  }, [shows, byPress]);
   useEffect(() => {
     const frame = box.current?.querySelector("iframe");
-    if (open && loaded && frame) focusFrame(frame);
-  }, [open, loaded]);
+    if (shows && loaded && frame && byPress.current) focusFrame(frame);
+  }, [shows, loaded, byPress]);
 
   return (
     <div
       ref={layer}
       // Over the floating panel, or the sidebar's pane and under the handle that sizes it, whose drag it leaves alone. Solid,
       // not the chat's glass: what an app draws under the panel must not show in Alto's own lines.
-      className={`assistant-panel absolute flex flex-col overflow-hidden bg-background text-ink text-body leading-body [.panels-split:has([data-separator='active'])~&]:pointer-events-none ${open && slot ? "" : "invisible pointer-events-none"} ${docked ? "z-1" : "z-30 rounded-[calc(var(--radius-xl)_-_1px)]"}`}
+      className={`assistant-panel outline-none absolute flex flex-col overflow-hidden bg-background text-ink text-body leading-body [.panels-split:has([data-separator='active'])~&]:pointer-events-none ${shows ? "" : "invisible pointer-events-none"} ${docked ? "z-1" : "z-30 rounded-[calc(var(--radius-xl)_-_1px)]"}`}
       role="group"
       aria-label={name}
+      tabIndex={-1}
       inert={!open}
       onKeyDown={(e) => {
         if (docked || e.key !== "Escape" || e.defaultPrevented) return;

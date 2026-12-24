@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState, type ReactNode } from "react";
+import { lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { LazyPart } from "./ErrorBoundary";
 import { Split, useIsMobile } from "./Panels";
 import { AltoFace } from "./AltoFace";
@@ -34,16 +34,24 @@ export function useSidebar(away: boolean) {
     setPopup(false);
     if (panel) set(false);
   };
-  const toggle = () => (away ? undefined : open ? close() : setPopup(true));
+  /** Whether the person opened it now, not that it was open from the start or came back with the page. */
+  const byPress = useRef(false);
+  const toggle = () => {
+    if (away) return;
+    if (open) return close();
+    byPress.current = true;
+    setPopup(true);
+  };
   useEffect(() => {
     window.addEventListener(TOGGLE_CHAT, toggle);
     return () => window.removeEventListener(TOGGLE_CHAT, toggle);
   });
   const dock = () => {
+    if (!open) byPress.current = true;
     setPopup(false);
     set(true);
   };
-  return { open, panel, popup, phone, set, close, dock, toggle };
+  return { open, panel, popup, phone, byPress, set, close, dock, toggle };
 }
 
 /**
@@ -77,7 +85,10 @@ const overFace = () => {
  * that docks it (not on a phone, which has no sidebar); Escape closes that. The chat is loaded when it first opens, and stays from then on.
  */
 export function WithSidebar({ sidebar, tab, children }: { sidebar: ReturnType<typeof useSidebar>; /** The tab in front, for the assistant. */ tab: string | undefined; children: ReactNode }) {
-  const { open, panel, popup, phone, set, close, dock } = sidebar;
+  const { open, panel, popup, phone, byPress, set, close, dock } = sidebar;
+  useEffect(() => {
+    if (!open) byPress.current = false;
+  }, [open, byPress]);
   const [ever, setEver] = useState(open);
   if (open && !ever) setEver(true);
   const assistant = useAssistant();
@@ -113,7 +124,7 @@ export function WithSidebar({ sidebar, tab, children }: { sidebar: ReturnType<ty
       {ever && (
         <LazyPart>
           {assistant ? (
-            <AssistantPanel key={assistant.did} assistant={assistant} tab={tab} slot={slot} open={open} docked={panel} onClose={close} onDock={popup && !phone ? dock : undefined} />
+            <AssistantPanel key={assistant.did} assistant={assistant} tab={tab} slot={slot} open={open} byPress={byPress} docked={panel} onClose={close} onDock={popup && !phone ? dock : undefined} />
           ) : (
             // Not before it is known that there is no assistant.
             assistant === null && <AltoChat slot={slot} open={open} onClose={close} closeIcon={panel ? "sidebar-right" : "cancel-01"} onDock={popup && !phone ? dock : undefined} />

@@ -19,7 +19,7 @@ import {
 } from "../lib/apps";
 import { launch, launchLinks, openSettings, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
 import { primeSalt, runsOn } from "../lib/origins";
-import { focusFrame } from "../lib/frame-focus";
+import { focusFrame, opening } from "../lib/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { loadAccount, useAccount, type Account } from "../lib/cloud";
 import { followEntry } from "../lib/drive-entry";
@@ -815,7 +815,10 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     if (settled) return ready(id);
   }, [id, settled, behind]);
 
-  // The app the route shows takes the keyboard once it's there.
+  // The app the route shows takes the keyboard once it's there (frame-focus.ts).
+  useEffect(() => {
+    if (routed) opening();
+  }, [routed]);
   useEffect(() => {
     if (routed && loaded && !error && !covered && frame.current) focusFrame(frame.current);
   }, [routed, loaded, error, covered]);
