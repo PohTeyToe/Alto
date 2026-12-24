@@ -86,7 +86,8 @@ export class HomeRecords {
   sync(device: string, since: number, writes: HomeWrite[], expect: number | undefined, marks: boolean): HomeAnswer {
     const was = this.rev();
     const tells = (r: HomeRecord) => marks || !r.k.startsWith("s|#");
-    if (expect !== undefined && expect !== was) return { rev: was, records: this.#since(0).filter(tells), moved: true, ...(marks && { marks }) };
+    // With no records there is nothing to join, whatever its number.
+    if (expect !== undefined && expect !== was && this.#since(0).length) return { rev: was, records: this.#since(0).filter(tells), moved: true, ...(marks && { marks }) };
     writes = writes.filter((w) => !elsewhere(w.k));
     // Ahead of the account: its numbers went back once, and it may have missed any since. It reads the whole.
     if (since > was) since = 0;
