@@ -13,6 +13,7 @@ import { dropCloudTreeCache } from "../lib/cloud";
 import { loadTrash, SESSIONS_UNREAD, onTrashChanged, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
 import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
 import { say } from "../lib/say";
+import { endedWhy } from "../lib/agent-sessions";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How often a Trash that shows is read again: a file may be put back on another device. */
@@ -107,7 +108,7 @@ export function Trash() {
                       <FileGlyph app={t.app} size={40} />
                       <span className="flex-1 min-w-0 flex flex-col [&>span]:truncate">
                         <span className="text-body leading-body font-medium">{t.session ? <Link className="text-inherit no-underline hover:underline" to={`/agents/${t.key}`}>{t.title}</Link> : t.title}</span>
-                        <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>
+                        <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name}${t.why ? ` · Ended: ${endedWhy(t.why)}` : ""} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>
                       </span>
                       <More file={t} onRestore={() => void restoreFile(t).then(changed, failed)} onPurge={() => setAsking({ files: [t], all: false })} />
                     </li>

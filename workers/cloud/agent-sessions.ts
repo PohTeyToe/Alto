@@ -52,6 +52,9 @@ export const cantStart = (host: { name: string; hello?: HostSays }, { provider, 
   return undefined;
 };
 
+/** Why a session ended, when nobody ended it: its computer restarted, and its agent with it. */
+export type EndedWhy = "restarted";
+
 /** Whether `word` can name a model or an effort, as hosts check it (harness-launcher's isChoice): the agent knows which there are. */
 export const isChoice = (word: string) => word.length <= 64 && /^[\w.:/[\]][\w.:/[\]-]*$/.test(word);
 

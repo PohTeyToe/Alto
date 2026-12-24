@@ -33,7 +33,7 @@
 // A host's session ends in Alto when the host says its agent ended.
 //
 // The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms?, devices?, choices?, runs? },
-// session.state { id, state, conversation?, error?, waitsUntil? }, and the ping `{"t":"ping"}`, which the runtime answers
+// session.state { id, state, conversation?, error?, waitsUntil?, why? }, and the ping `{"t":"ping"}`, which the runtime answers
 // `{"t":"pong"}` without waking the object; and session.turn { id, turn, at, status }, a turn its agent ended, which the
 // file that started the session hears (AgentSession.turnEnded), answered turn.ack { id, turn } once that file's runner has
 // it, or nobody is to: until then the host says it again on each connect. To the host: session.start { id, provider, folder?, prompt?,
@@ -55,7 +55,7 @@ import { cleanText } from "../dashboard/src/lib/shown-name";
 import { log, platformKeys, type Env } from "./worker";
 import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
 import { OAUTH } from "./oauth";
-import { PROVIDER_NAMES, SESSION_APP, cantStart, isChoice, isProvider, startAsSent, type HostStart } from "./agent-sessions";
+import { PROVIDER_NAMES, SESSION_APP, cantStart, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "./agent-sessions";
 import { DISCORD_REQUIRED } from "./discord";
 import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
@@ -432,7 +432,8 @@ export class AgentbaseHost extends DurableObject<Env> {
       const owner = this.#host()?.owner;
       // Its watchers hear it once Alto ended it, so a page that reads the sessions again finds it gone.
       // Turns it ended before are told first: an ended session tells no more.
-      if (owner) this.ctx.waitUntil((this.#turns.get(id) ?? Promise.resolve()).then(() => this.#end(id, owner, true)).then(() => this.#changed()));
+      const why = m.why === "restarted" ? m.why : undefined;
+      if (owner) this.ctx.waitUntil((this.#turns.get(id) ?? Promise.resolve()).then(() => this.#end(id, owner, true, why)).then(() => this.#changed()));
     } else {
       const conversation = str(m.conversation, 64);
       const error = str(m.error, 300);
@@ -444,9 +445,9 @@ export class AgentbaseHost extends DurableObject<Env> {
   }
 
   /** Ends a session in Alto, then (`forget`) it is no longer this host's. One that couldn't be is logged, and goes on there, where its person can end it. */
-  async #end(id: string, owner: string, forget = false): Promise<void> {
+  async #end(id: string, owner: string, forget = false, why?: EndedWhy): Promise<void> {
     try {
-      await twice(() => this.ctx.exports.AgentSession.getByName(id).end(owner));
+      await twice(() => this.ctx.exports.AgentSession.getByName(id).end(owner, why));
     } catch (e) {
       return log("session-end-failed", { error: errorKind(e) });
     }

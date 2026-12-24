@@ -23,7 +23,7 @@ import { loggedAlarm } from "./alarm-error";
 import { log, type Call, type Env } from "./worker";
 import { errorKind } from "./agentbase";
 import { fileToOpen } from "./agent-sessions-routes";
-import { SESSION_APP, sessionIdIn } from "./agent-sessions";
+import { SESSION_APP, sessionIdIn, type EndedWhy } from "./agent-sessions";
 import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPlace, type SwitchesInput, type Turn } from "./session-core";
 
 export type { CallRow, OpenFile } from "./session-core";
@@ -107,10 +107,10 @@ export class AgentSession extends DurableObject<Env> {
     return this.#core.turnEnded(user, turn);
   }
 
-  /** Ends the session, whoever ends it, and moves it to its person's Trash. Again on an ended one: false, and nothing changes. */
-  end(user: string): Promise<boolean> {
+  /** Ends the session, whoever ends it (`why`: nobody did), and moves it to its person's Trash. Again on an ended one: false, and nothing changes. */
+  end(user: string, why?: EndedWhy): Promise<boolean> {
     return this.#inTurn(async () => {
-      if (!(await this.#core.end(user, true))) return false;
+      if (!(await this.#core.end(user, true, why))) return false;
       // Not listed there now: its Workspace still notes it as going on, and the next read of the list moves it (liveSessions).
       await this.#toTrash().catch((e: unknown) => log("session-trash-failed", { error: errorKind(e) }));
       return true;
@@ -126,10 +126,10 @@ export class AgentSession extends DurableObject<Env> {
     });
   }
   async #toTrash() {
-    const { id, owner, name } = this.#core.ended()!;
+    const { id, owner, name, why } = this.#core.ended()!;
     const deleted = this.#core.trash();
     await this.ctx.storage.setAlarm(purgeAt(deleted));
-    await this.ctx.exports.Workspace.getByName(owner).trashSession({ id, name, deleted });
+    await this.ctx.exports.Workspace.getByName(owner).trashSession({ id, name, deleted, ...(why ? { why } : {}) });
   }
   /** Out of Trash: it goes on, with what was open in it. "full": its person has as many sessions as Alto keeps. */
   restore(user: string): Promise<boolean | "full"> {

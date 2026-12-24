@@ -16,6 +16,7 @@ import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerE
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { pressedInAlto } from "./first-open";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
+import type { EndedWhy } from "../../../cloud/agent-sessions";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "./agent-sessions";
 import { appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, loadAccount, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
@@ -525,8 +526,9 @@ export interface TrashFile {
   deleted: number;
   /** Its app isn't on this device: `app` is a stand-in, and Restore installs it from here first (Delete now needs no app). */
   install?: AppRef;
-  /** An agent session, by its id: `app` is a stand-in, and its page in Agents shows it. */
+  /** An agent session, by its id: `app` is a stand-in, and its page in Agents shows it. `why`: it ended, though nobody ended it. */
   session?: true;
+  why?: EndedWhy;
 }
 
 /** What an app not on this device is called in Trash: the cloud keeps no app names. */
@@ -545,7 +547,7 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
   }
   for (const s of sessions) {
     const app = { id: "", key: SESSION_APP, bundleId: SESSION_APP, name: "Agent session", icon: "/icons/agents.svg", size: 0, addedAt: 0 } as AppSummary;
-    out.push({ key: s.id, app, title: s.name, deleted: s.deleted, session: true });
+    out.push({ key: s.id, app, title: s.name, deleted: s.deleted, session: true, ...(s.why ? { why: s.why } : {}) });
   }
   return out.sort((a, b) => b.deleted - a.deleted);
 }

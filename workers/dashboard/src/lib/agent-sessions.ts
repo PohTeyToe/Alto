@@ -5,7 +5,7 @@
 import { readRefusal } from "./cloud-refusal";
 import { hostSessionCall } from "./live-workers/saved-hosts";
 import { deviceCode, signStart } from "./device-key";
-import { startAsSent, type HostStart } from "../../../cloud/agent-sessions";
+import { startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
 
 export interface SessionFile {
   /** One of the person's connections, not a file: its id and server. */
@@ -59,6 +59,8 @@ export interface AgentSessionView {
   at: number;
   url: string;
   ended?: number;
+  /** Why it ended, when nobody ended it (endedWhy). */
+  why?: EndedWhy;
   /** Since when it is in Trash; one that ended before Trash took sessions goes there as its person's sessions are next read. */
   trashed?: number;
   /** Its agent's log is kept (readTrace): it ran on a host, whether it does now or not. getSession alone says so. */
@@ -83,6 +85,9 @@ export interface AgentSessionView {
   /** On a personal host: the CLI sign-ins that may use this session. Absent from one that keeps no such list. */
   logins?: SessionLogin[];
 }
+
+/** Why a session ended, in words, when nobody ended it. */
+export const endedWhy = (why: EndedWhy | undefined) => (why === "restarted" ? "the computer restarted" : undefined);
 
 /** One relayed call, in the session's log. */
 export interface SessionCall {

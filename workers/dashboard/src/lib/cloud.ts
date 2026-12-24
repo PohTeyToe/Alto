@@ -6,6 +6,7 @@
 // /api/auth/* (aui-auth, host-only cookies the page never reads) and
 // /api/cloud/* (forwarded to the cloud with the access token). The Vite dev
 // server passes both to that worker and a local cloud (scripts/dev-backend.ts).
+import type { EndedWhy } from "../../../cloud/agent-sessions";
 import { bundleHash } from "./swbn/verify";
 import { uploadParts } from "./swbn/parts";
 import { startWork } from "./work";
@@ -462,7 +463,7 @@ export interface CloudTrashed {
 }
 
 /** An agent session in the person's Trash (GET /actors' `trashedSessions`): it is no app's. */
-export type TrashedSession = { id: string; name: string; deleted: number };
+export type TrashedSession = { id: string; name: string; deleted: number; why?: EndedWhy };
 
 type CloudTree = { files: HostFile[]; folders: CloudFolder[]; trash: CloudTrashed[]; /** Null: they couldn't be read. */ sessions: TrashedSession[] | null };
 

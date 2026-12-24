@@ -41,6 +41,7 @@ import {
   startOnHost,
   sendMessage,
   setChannel,
+  endedWhy,
   channelOf,
   type AgentbaseHostView,
   type HostSessionView,
@@ -664,7 +665,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   /** Its agent ran on a host, or does: its transcript is here. */
   const traced = !!onHost || (!where && s.trace === true);
   const status = inTrash
-    ? `Ended ${when(s.ended!)}. In Trash until ${when(purgeAt(s.trashed ?? Date.now()))}, then deleted for good.`
+    ? `Ended ${when(s.ended!)}${s.why ? `: ${endedWhy(s.why)}` : ""}. In Trash until ${when(purgeAt(s.trashed ?? Date.now()))}, then deleted for good.`
     : ended
       ? `Ended ${when(s.ended!)}. Start a new session to connect again.`
       : `${connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started ${when(s.at)}${where ? ` · on ${where}` : ""}`;

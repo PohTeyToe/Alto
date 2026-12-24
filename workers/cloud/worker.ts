@@ -31,6 +31,7 @@
 //   AgentbaseHost   one per Agentbase host, a person's machine that runs agents for them: its socket and its
 //                   sessions' state (agentbase.ts)
 //   AgentTrace      one per agent session on an Agentbase host: its agent's log as raw chunks (agentbase.ts)
+import type { EndedWhy } from "./agent-sessions";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { type Membership } from "./auth";
 import { fetchDidDocument, readCapped } from "../dashboard/src/lib/swbn/did-fetch";
@@ -882,10 +883,10 @@ export class Workspace extends DurableObject<Env> {
     if (this.ctx.storage.kv.get(`session:${v.id}`) !== undefined) this.ctx.storage.kv.put(`kept:${v.id}`, v);
   }
   /** One of them ended: it is in Trash (AgentSession), and no longer counts. */
-  trashSession(s: { id: string; name: string; deleted: number }): void {
+  trashSession(s: { id: string; name: string; deleted: number; why?: EndedWhy }): void {
     const kv = this.ctx.storage.kv;
     const at = kv.get<number>(`session:${s.id}`) ?? kv.get<{ at: number }>(`trashed:${s.id}`)?.at ?? Date.now();
-    kv.put(`trashed:${s.id}`, { name: s.name, deleted: s.deleted, at });
+    kv.put(`trashed:${s.id}`, { name: s.name, deleted: s.deleted, ...(s.why ? { why: s.why } : {}), at });
     kv.delete(`session:${s.id}`);
     kv.delete(`kept:${s.id}`);
   }
@@ -899,8 +900,8 @@ export class Workspace extends DurableObject<Env> {
     return true;
   }
   /** This person's agent sessions in Trash, the last to go there first. */
-  trashedSessions(): { id: string; name: string; deleted: number }[] {
-    return [...this.ctx.storage.kv.list<{ name: string; deleted: number }>({ prefix: "trashed:" })].map(([k, s]) => ({ id: k.slice("trashed:".length), name: s.name, deleted: s.deleted })).sort((a, b) => b.deleted - a.deleted);
+  trashedSessions(): { id: string; name: string; deleted: number; why?: EndedWhy }[] {
+    return [...this.ctx.storage.kv.list<{ name: string; deleted: number; why?: EndedWhy }>({ prefix: "trashed:" })].map(([k, s]) => ({ id: k.slice("trashed:".length), name: s.name, deleted: s.deleted, ...(s.why ? { why: s.why } : {}) })).sort((a, b) => b.deleted - a.deleted);
   }
   /** It was deleted for good. */
   forgetSession(id: string) {

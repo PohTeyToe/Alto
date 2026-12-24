@@ -33,7 +33,7 @@ import { sha256B64, newSecret, type ClientKind, type Via } from "./oauth";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import type { ConnectionAnswer } from "./connections";
 import { AGENT_REFUSED } from "./names";
-import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, logDetail, occurrenceFor, rpcAnswerOf, seqOf, splitTool, type LaneRow } from "./agent-sessions";
+import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, logDetail, occurrenceFor, rpcAnswerOf, seqOf, splitTool, type EndedWhy, type LaneRow } from "./agent-sessions";
 
 /** A Durable Object's SQLite as the session uses it (ctx.storage.sql; on Node, the host kit's durable-sql.ts). */
 export interface SessionSql {
@@ -181,6 +181,8 @@ interface Meta {
   url: string;
   origin: string;
   ended?: number;
+  /** Why it ended, when nobody ended it. */
+  why?: EndedWhy;
   /** When an ended one went to its person's Trash, which its days there count from. Absent: it isn't there (yet). */
   trashed?: number;
   /**
@@ -396,7 +398,7 @@ export class SessionCore {
       name: m.name,
       at: m.at,
       url: m.url,
-      ...(m.ended !== undefined ? { ended: m.ended } : {}),
+      ...(m.ended !== undefined ? { ended: m.ended, ...(m.why ? { why: m.why } : {}) } : {}),
       ...(m.trashed !== undefined ? { trashed: m.trashed } : {}),
       // A place without files (a host's session opens connections only): agents never open any.
       agentsOpen: m.agentsOpen === true && !!this.#place.files,
@@ -736,13 +738,13 @@ export class SessionCore {
    * Ends the session: session.ended first, then every grant revoked and every file closed, and each file that was open
    * told (files.ended). `keep`: it goes to Trash, and what was open is kept aside with its switches, for restore().
    */
-  async end(user: string, keep = false): Promise<boolean> {
+  async end(user: string, keep = false, why?: EndedWhy): Promise<boolean> {
     const m = this.#live();
     if (!m || m.owner !== user) return false;
     const open = this.#files().filter((f) => !f.kind);
     this.#publish("session.ended", {});
     const now = Date.now();
-    this.#kv.put("meta", { ...m, ended: now, ...(keep ? { trashed: now } : {}) } satisfies Meta);
+    this.#kv.put("meta", { ...m, ended: now, ...(why ? { why } : {}), ...(keep ? { trashed: now } : {}) } satisfies Meta);
     for (const f of this.#files()) {
       if (keep) this.#kv.put(`kept:${f.alias}`, f);
       this.#kv.delete(`file:${f.alias}`);
@@ -777,9 +779,9 @@ export class SessionCore {
   }
 
   /** Whose ended session this is, and since when it is in Trash; undefined while it goes on, or when there is none. */
-  ended(): { id: string; owner: string; name: string; trashed?: number } | undefined {
+  ended(): { id: string; owner: string; name: string; trashed?: number; why?: EndedWhy } | undefined {
     const m = this.#meta();
-    return m?.ended === undefined ? undefined : { id: m.id, owner: m.owner, name: m.name, trashed: m.trashed };
+    return m?.ended === undefined ? undefined : { id: m.id, owner: m.owner, name: m.name, trashed: m.trashed, why: m.why };
   }
 
   /** An ended session is in Trash from now, unless it is already: since when. */
@@ -797,7 +799,7 @@ export class SessionCore {
   restore(user: string): boolean {
     const m = this.#meta();
     if (!m || m.owner !== user || m.ended === undefined) return false;
-    const { ended: _, trashed: _t, hostGrant: _g, ...rest } = m;
+    const { ended: _, trashed: _t, why: _w, hostGrant: _g, ...rest } = m;
     this.#kv.put("meta", rest satisfies Meta);
     for (const [k, f] of [...this.#kv.list<OpenFile>({ prefix: "kept:" })]) {
       this.#kv.put(`file:${f.alias}`, f.kind ? f : { ...f, unasked: true as const });
