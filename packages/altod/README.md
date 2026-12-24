@@ -358,6 +358,9 @@ Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the comman
   `$XDG_DATA_HOME/altod` (`~/.local/share/altod`) on Linux. One data folder per host, used in place and never
   renamed: a host made before the rename keeps its `apposd` folder. A database in `altod` takes precedence; if only
   `apposd` has one, altod uses that folder.
+  Only one altod runs on a folder: a second `start` on it, on any port, exits with code `1` before it touches a file
+  or a box. The other commands work beside a running host. The running host holds `lock.sqlite` in the folder, and the
+  system lets go of it when the host ends, even in a crash. Leave that file there: left over, it never stops a start.
   `init` creates the folder with mode `0700`.
   If it already exists, the account running altod must own it and its permissions must be `0700`. altod refuses
   to open the host otherwise and leaves permissions alone. For a folder dedicated to altod that you own, run

@@ -100,6 +100,26 @@ export function checkPlace(path: string, ifMissing?: Error): void {
 }
 
 /**
+ * Holds the data folder for one running host until closed: two would each run a box on the same file. The hold is an
+ * open transaction on a database of its own, so the system drops it with the process, however that ends, and a file
+ * left behind holds nothing. A start waits up to a second, so that one of several at once gets it.
+ */
+export function holdFolder(dataDir: string): DatabaseSync {
+  const hold = new DatabaseSync(pathToFileURL(join(dataDir, "lock.sqlite")), { timeout: 1_000 });
+  try {
+    // The transaction never writes, so its journal needn't be a file beside it.
+    hold.exec("PRAGMA journal_mode = MEMORY; BEGIN EXCLUSIVE");
+    return hold;
+  } catch (e) {
+    hold.close();
+    if ((e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
+    throw new Error(
+      `Another altod is running on ${JSON.stringify(dataDir)}, or still stopping. Stop it before you start this one, or give this one a --data folder of its own.`,
+    );
+  }
+}
+
+/**
  * Only init may create a database, and only as altod.sqlite: apposd.sqlite opens only where it exists. Other callers
  * pass their error for a missing host. A command waits up to a second for another process's write. The running host
  * (`serving`) doesn't, once it is open: DatabaseSync would hold up every request.

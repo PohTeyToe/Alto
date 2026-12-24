@@ -38,7 +38,7 @@ import { createSessions } from "./session.ts";
 import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 import { releaseLabel } from "../../../workers/dashboard/src/lib/swbn/release.ts";
-import { fileMinute, openStore, storePath, type FileRow, type Store } from "./store.ts";
+import { checkPlace, fileMinute, holdFolder, openStore, storePath, type FileRow, type Store } from "./store.ts";
 
 export interface AltodOptions {
   /** Where altod keeps everything: its records, the builds, each file's box folder and the host's folder for it. */
@@ -128,7 +128,12 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const noOwner = new Error(
     `altod has no owner in ${dataDir}. Run: ${altodCommand("init", dataDir)}`,
   );
-  const store = openStore(storePath(dataDir), noOwner, true);
+  const path = storePath(dataDir);
+  // Held before anything there is opened; a folder without a host gets no lock file.
+  checkPlace(path, noOwner);
+  const hold = holdFolder(dataDir);
+  startup.defer(() => hold.close());
+  const store = openStore(path, noOwner, true);
   startup.defer(() => store.close());
   if (!store.owner()) throw noOwner;
   const activeFiles = new Map<string, ActiveFile>();
@@ -616,9 +621,11 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         await worker.close();
       } catch (e) {
         await closeAfterFailure(() => store.close());
+        await closeAfterFailure(() => hold.close());
         throw e;
       }
       store.close();
+      hold.close();
     },
   };
 }
