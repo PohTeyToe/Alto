@@ -25,8 +25,8 @@
 // Alto (the "clipboard" permission); the browser still asks the user on the
 // first such request.
 // "alto.apis" lists the Alto APIs the app may use (APIS): a ceiling, not a
-// grant. A manifest without it is from before it, and every API stays open
-// to the app.
+// grant. A manifest without it is from before it, and leaves the app every API
+// but the few it has only by listing them (LISTED_ONLY).
 // "alto.roles" names the OS roles the app can fill, "ai-gateway" or "assistant" (src/lib/roles.ts): the person may pick
 // it for one in Settings. It grants nothing by itself.
 // "alto.startPage": true says a file-based app draws its own start page (src/start): opened without a file, it runs.
@@ -85,7 +85,7 @@ export interface ManifestInfo extends BootManifestInfo {
   placement?: "server";
   /**
    * alto.apis: the Alto APIs the app may use (APIS), in a manifest that declares them; undefined for one from before
-   * alto.apis, which every API stays open to.
+   * alto.apis, which may use every API but LISTED_ONLY's (declares).
    */
   apis?: Api[];
   /** alto.permissions: browser features the app's frame gets (FRAME_PERMISSIONS). */

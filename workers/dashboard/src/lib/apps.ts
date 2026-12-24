@@ -74,7 +74,7 @@ export interface InstalledApp {
   home?: true;
   /** The signed manifest's alto.permissions: what its frame is delegated (swbn/manifest.ts). */
   permissions?: FramePermission[];
-  /** The signed manifest's alto.apis: the Alto APIs it may use. Undefined for a manifest from before it: all of them. */
+  /** The signed manifest's alto.apis: the Alto APIs it may use. Undefined for a manifest from before it (swbn/manifest.ts declares). */
   apis?: Api[];
   /** The signed manifest's alto.network: what its backend may fetch, shown in App info (workers/cloud/egress.ts). */
   network?: "public" | string[];
