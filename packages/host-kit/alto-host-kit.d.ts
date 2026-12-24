@@ -949,7 +949,7 @@ export interface FileToOpen {
   viewing?: true;
   aud: string;
 }
-/** Where a session runs: its storage, alarm, log, its owner's connections and (Cloud only so far) Alto files. */
+/** Where a session runs: its storage, alarm, log, its owner's connections and, where it has them, Alto files. */
 export interface SessionPlace {
   kv: Kv;
   sql: SessionSql;
@@ -989,7 +989,8 @@ type TokenAnswer = { user: string; role: Role; via: "mcp" | "cli" | "git"; resou
 /** One agent session, as Alto Cloud runs it: its methods are the Durable Object's, its MCP server is serve(). */
 export declare class SessionCore {
   constructor(place: SessionPlace);
-  create(input: { id: string; owner: string; name: string; origin: string; url: string }): boolean;
+  /** agentsOpen false: agents open no files until the person turns it on. */
+  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean }): boolean;
   view(user: string): {
     id: string;
     name: string;
