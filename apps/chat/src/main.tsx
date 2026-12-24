@@ -464,7 +464,7 @@ function dayOf(at: number): string {
   return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/** Where a conversation of Alto's earlier chat is, besides in this browser: nowhere, in the account with long steps cut and big pictures smaller, there as it was before it went on here, or whole. */
+/** Where a conversation of Alto's earlier chat is, besides in this browser: nowhere, in the account with long steps cut and big pictures smaller, there but not as it is here now, or whole. */
 type Kept = "here" | "part" | "older" | "whole";
 
 /** What deleting these from this browser takes away for good. */
@@ -476,7 +476,7 @@ function lost(kinds: Kept[]): string {
   const said = [
     say("here", "It is nowhere else, so it is gone for good.", (which) => `${which} ${are(which)} nowhere else, and gone for good.`),
     say("part", "Your account has it with long steps cut and big pictures made smaller. What is missing there is only here, and gone for good.", (which) => `${which} ${are(which)} in your account with long steps cut and big pictures made smaller: what is missing there is gone for good.`),
-    say("older", "It changed in this browser after it moved. What changed is only here, and gone for good.", (which) => `${which} changed in this browser after moving: what changed is gone for good.`),
+    say("older", "Your account doesn't have it as it is here now. What is missing there is only here, and gone for good.", (which) => `${which} ${are(which)} in your account, but not as here now: what is missing there is gone for good.`),
   ].filter(Boolean);
   return said.length ? said.join(" ") : n === 1 ? "Your account has all of it." : "Your account has all of them, whole.";
 }
@@ -491,7 +491,7 @@ function Past({ kind, busy, onMove, onOpen, onDrop }: { kind: Kept; busy: boolea
           : kind === "part"
             ? "Your account has this one with long steps cut and big pictures made smaller. All of it is only here."
             : kind === "older"
-              ? "This one changed in this browser after it moved. What changed is only here."
+              ? "Your account doesn't have this one as it is here now. What is missing there is only here."
             : "Your account has all of this one. This is the copy in this browser."}
       </p>
       <p className="chat-ways">
