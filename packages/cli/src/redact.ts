@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/redact.ts at b439f3df2e9d3a7f84ba4c329bf111e4c7c7e1a0: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/redact.ts at b3d3f3596639d4fe89de7bc11bbc51b017ede776: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board redact <message id> --text-file <path | ->` (AUI-374): a secret pasted into a message by mistake, out of every
  * copy the board (or the workspace, for a session's message) keeps. The secret is read from a file or stdin, never the
