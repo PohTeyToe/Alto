@@ -17,8 +17,9 @@
 // names these apps (publisher.ts), as they may change it after a yes.
 import { appDids } from "./agent-start";
 import { assistantNow, isAssistant } from "./assistant";
-import { listApps, movedFromOf, type InstalledApp } from "./apps";
+import { type InstalledApp } from "./apps";
 import { CloudError } from "./cloud";
+import { movedApp } from "./did-moves";
 import { createDevApp, getDevApp, MAX_FILE_CHARS, writeFiles } from "./dev-apps";
 import { listDevApps, type DevApp } from "./dev-store";
 import { getLogs, runningApps } from "./logs";
@@ -114,6 +115,6 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
 }
 /** What Alto calls an app that may change a draft; one removed since has no name left. */
 export async function makerOf(did: string): Promise<string> {
-  const maker = (await listApps()).find((a) => a.bundleId === did || movedFromOf(a).includes(did));
+  const maker = (await movedApp(did)).app;
   return maker ? shownName(maker.name, maker.bundleId) : "an app you removed";
 }

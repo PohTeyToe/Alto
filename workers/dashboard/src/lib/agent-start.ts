@@ -142,10 +142,6 @@ export function appDids(app: Pick<InstalledApp, "bundleId" | "movedFrom" | "form
   return [...new Set([app.bundleId, ...movedFromOf(app), ...(moved !== undefined ? [oldDid(moved)] : [])])];
 }
 
-/** The app among `apps` that `did` names: the one that runs as it, else the one that ran as it before a move. */
-export const appByDid = <T extends Pick<InstalledApp, "bundleId" | "movedFrom" | "formerOrigins">>(apps: readonly T[], did: string): T | undefined =>
-  apps.find((a) => a.bundleId === did) ?? apps.find((a) => appDids(a).includes(did));
-
 /** Whether a session's file is `file`. */
 export const isFile = (f: SessionBrief["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || file.app.includes(f.app));
 

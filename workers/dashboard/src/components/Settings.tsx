@@ -38,7 +38,7 @@ import {
   type SharedConnection,
 } from "../lib/connections-account";
 import { stopVoice } from "../lib/capabilities/voice";
-import { appByDid } from "../lib/agent-start";
+import { appNamed, committedMoves } from "../lib/did-moves";
 import { CHAT_ENTRY } from "../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
@@ -493,6 +493,12 @@ function RolesSection() {
     load();
     return onAppsChanged(load);
   }, []);
+  // An app here that hasn't followed its move yet is found by the committed moves alone.
+  const [moves, setMoves] = useState<Awaited<ReturnType<typeof committedMoves>>>();
+  const unknown = !moves && apps.length > 0 && Object.values(state?.holders ?? {}).some((did) => !appNamed(apps, did));
+  useEffect(() => {
+    if (unknown) void committedMoves().then(setMoves, () => {});
+  }, [unknown]);
   const done = (p: Promise<void>) => void p.then(() => setError(undefined), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   return (
     <section aria-labelledby="roles">
@@ -508,8 +514,8 @@ function RolesSection() {
           const holder = state.holders[role];
           // Chat is the one that comes with Alto: not twice.
           const offered = apps.filter((a) => canHoldRole(role, a) && !(role === "assistant" && a.bundleId === CHAT_ENTRY?.id));
-          // The account has the DID it was picked under; it may have moved since.
-          const held = holder && appByDid(apps, holder);
+          // The account has the DID it was picked under, here or on another device.
+          const held = holder && appNamed(apps, holder, moves);
           const value = held ? held.bundleId : (holder ?? "");
           const shown = value && !offered.some((a) => a.bundleId === value) ? (held ? held.name : "An app not installed here") : undefined;
           return (

@@ -4,10 +4,11 @@
 // that is switched off, Alto's own chat in the shell is there instead, and nothing else differs.
 import { useMemo, useSyncExternalStore } from "react";
 import { copyOf } from "../../app-moves";
-import { getApp, listApps, onAppsChanged, type AppSummary } from "./apps";
+import { getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "./apps";
 import { catalogEntry, storeApp } from "./catalog";
 import { loadAccount, onAccount } from "./cloud";
-import { appByDid, appDids } from "./agent-start";
+import { appDids } from "./agent-start";
+import { appNamed, committedMoves } from "./did-moves";
 import type { EmbeddedSelection } from "./embeds";
 import { ROLES, canHoldRole } from "./roles";
 import { CHAT_ENTRY } from "./public-apps";
@@ -41,14 +42,16 @@ export interface Assistant {
 let user: string | null | undefined;
 let holder: string | null | undefined;
 let apps: AppSummary[] | undefined;
+/** The committed moves, read only for a holder no app here is named by. */
+let moves: Awaited<ReturnType<typeof committedMoves>> | undefined;
 let current: Assistant | null | undefined;
 const listeners = new Set<() => void>();
 
 /** Who it is now: undefined until the account and the apps say, null for Alto's own chat in the shell. */
 function who(): Assistant | null | undefined {
   if (holder === undefined || ((holder || CHAT_ENTRY) && !apps)) return undefined;
-  // The account has the DID the app was picked under; it may have moved since.
-  const picked = holder ? appByDid(apps!.filter((a) => canHoldRole("assistant", a)), holder) : undefined;
+  // The account has the DID the app was picked under, here or on another device.
+  const picked = holder ? appNamed(apps!.filter((a) => canHoldRole("assistant", a)), holder, moves) : undefined;
   if (picked) return { did: picked.bundleId, app: picked, name: shownName(picked.name, picked.bundleId) };
   if (!CHAT_ENTRY) return null;
   const app = copyOf(apps!, CHAT_ENTRY.id);
@@ -93,6 +96,11 @@ async function readHolder(again = false): Promise<void> {
   if (asked !== user) return;
   holder = roles ? (roles.holders.assistant ?? null) : (holder ?? null);
   settle();
+  // It may be an app here that hasn't followed its move yet, picked on a device where it has.
+  if (holder && !appNamed(apps ?? (await listApps()), holder, moves)) {
+    moves = await committedMoves().catch(() => moves);
+    settle();
+  }
 }
 
 let started = false;
@@ -145,8 +153,8 @@ export const askName = (assistant: Assistant | null | undefined) => `Ask ${picke
 export const recheckAssistant = () => void (current && readHolder(true));
 
 /** This app was removed here: were it the assistant they picked, under any DID it had, none is again, on every device. */
-export async function removedAssistant(app: Parameters<typeof appDids>[0]): Promise<void> {
-  if (holder && appDids(app).includes(holder)) await setRoleHolder("assistant", null);
+export async function removedAssistant(app: AppSummary | InstalledApp): Promise<void> {
+  if (holder && appNamed([app], holder, moves)) await setRoleHolder("assistant", null);
 }
 
 // --- The glance: what the assistant sees of what the person has in front, while its panel is open. This is all of it.
