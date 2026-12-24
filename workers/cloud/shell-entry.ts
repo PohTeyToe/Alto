@@ -1238,7 +1238,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // Their Home, the same on all their devices (workers/cloud/home-layout.ts), for the shell alone: POST /home sends a
     // device's changes and answers what changed since it read last; GET /home/watch hears {"t":"home"} as it changes.
     if (path === "/home" && request.method === "POST") {
-      const sent = homeWrites(await jsonBody(request), Date.now(), DECIDED_AGE_MAX_MS);
+      const sent = homeWrites(await jsonBody(request), Date.now());
       if (!sent) return fail("bad-request", "Send { device, since, now, writes: [{ k, v, at }] }.", 400);
       // The page's sign-in may have changed since it wrote this down: another person's Home is never written.
       if (new URL(request.url).searchParams.get("as") !== user) return fail("other-user", "Someone else is signed in now.", 409);

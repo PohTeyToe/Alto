@@ -27,6 +27,8 @@ export const HOME_LIMITS = {
 export interface HomeRecord {
   k: string;
   v: unknown;
+  /** A mark's: when the icon was removed, which a device that puts it back says (homeWrites `after`). */
+  at?: number;
 }
 /** One as a device writes it: `at` on the cloud's clock (shell-entry.ts), `clock` on the device's. */
 export interface HomeWrite extends HomeRecord {
@@ -150,21 +152,21 @@ export class HomeRecords {
     return this.sql.exec(`SELECT k, v, at, device, clock FROM home WHERE k = ?`, k).toArray()[0];
   }
   #since(rev: number): HomeRecord[] {
-    return this.sql.exec(`SELECT k, v FROM home WHERE rev > ? AND k != ? ORDER BY k`, rev, REV).toArray().map(read);
+    return this.sql.exec(`SELECT k, v, at FROM home WHERE rev > ? AND k != ? ORDER BY k`, rev, REV).toArray().map(read);
   }
 }
-const read = (r: Record<string, unknown>): HomeRecord => ({ k: r.k as string, v: JSON.parse(r.v as string) });
+const read = (r: Record<string, unknown>): HomeRecord => ({ k: r.k as string, v: JSON.parse(r.v as string), ...((r.k as string).startsWith("s|#") && { at: Number(r.at) }) });
 
-/** What a device sends to POST /home, checked: `now` and each write's `at` on its own clock, taken as ages from the cloud's (never in the future). */
-export function homeWrites(body: unknown, now: number, maxAge: number): { device: string; since: number; writes: HomeWrite[]; expect?: number; marks: boolean } | undefined {
+/** What a device sends to POST /home, checked: `now` and each write's `at` on its own clock, taken as ages from the cloud's (never in the future). `after`: the removal it puts an icon back from, by the cloud's clock, so it is later however long the request was on its way. */
+export function homeWrites(body: unknown, now: number): { device: string; since: number; writes: HomeWrite[]; expect?: number; marks: boolean } | undefined {
   const b = body as { device?: unknown; since?: unknown; now?: unknown; writes?: unknown; expect?: unknown; marks?: unknown } | null;
   const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
   if (!b || typeof b.device !== "string" || !/^[\w-]{8,64}$/.test(b.device) || !whole(b.since) || !whole(b.now) || !Array.isArray(b.writes) || b.writes.length > HOME_LIMITS.writes) return undefined;
   if (b.expect !== undefined && !whole(b.expect)) return undefined;
   const writes: HomeWrite[] = [];
-  for (const w of b.writes as { k?: unknown; v?: unknown; at?: unknown }[]) {
+  for (const w of b.writes as { k?: unknown; v?: unknown; at?: unknown; after?: unknown }[]) {
     if (typeof w?.k !== "string" || !w.k || w.k === REV || w.k.startsWith("s|#") || w.k.length > HOME_LIMITS.key || w.v === undefined || !whole(w.at) || JSON.stringify(w.v).length > HOME_LIMITS.value) return undefined;
-    writes.push({ k: w.k, v: w.v, clock: w.at, at: now - Math.min(Math.max(b.now - w.at, 0), maxAge) });
+    writes.push({ k: w.k, v: w.v, clock: w.at, at: Math.max(now - Math.max(b.now - w.at, 0), whole(w.after) && w.after < now ? w.after + 1 : 0) });
   }
   return { device: b.device, since: b.since, writes, marks: b.marks === true, ...(b.expect !== undefined && { expect: b.expect as number }) };
 }

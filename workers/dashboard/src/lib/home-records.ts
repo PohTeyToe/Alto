@@ -272,11 +272,11 @@ export function project(r: Records, local: LocalHome): SavedHome & { pins: HomeP
 }
 
 /** The account's records as this browser knows them, the marks of removed icons as those icons: one it never heard of is left out, as there is nothing here to remove. */
-export function unmarked(records: readonly { k: string; v: unknown }[], known: Records, local: LocalHome): { k: string; v: unknown }[] {
+export function unmarked(records: readonly { k: string; v: unknown; at?: number }[], known: Records, local: LocalHome): { k: string; v: unknown; at?: number }[] {
   if (!records.some((r) => r.k.startsWith("s|#"))) return [...records];
   const icons = new Set([...Object.keys(known).filter((k) => /^[spa]\|/.test(k)).map(iconOf), ...appsBy(local.apps).keys(), ...local.pins.map(pinIcon), ...SLOT_ICONS.values(), ...STARTER_ICONS.values(), "store", "chat"]);
   const marks = new Map([...icons].map((i) => [`s|${goneMark(i)}`, `s|${i}`]));
-  return records.flatMap((r) => (!r.k.startsWith("s|#") ? [r] : marks.has(r.k) ? [{ k: marks.get(r.k)!, v: r.v }] : []));
+  return records.flatMap((r) => (!r.k.startsWith("s|#") ? [r] : marks.has(r.k) ? [{ ...r, k: marks.get(r.k)! }] : []));
 }
 
 /** Whether two Homes are the same to this browser. */

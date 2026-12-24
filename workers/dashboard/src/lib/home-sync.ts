@@ -29,6 +29,8 @@ interface Kept {
   records: Records;
   /** The records the account doesn't have yet, by when the person made each, on this device's clock. */
   pending: Record<string, number>;
+  /** When the icons this browser knows as removed were, by the cloud's clock: one put back says so, and is later. */
+  removed?: Record<string, number>;
   /** The latest time given to one, so none is older than one made before it, wherever the clock went. */
   clock: number;
   /** The cloud's clock less this one's. */
@@ -191,7 +193,7 @@ export async function leaveHome(): Promise<void> {
 
 interface Answer {
   rev: number;
-  records: { k: string; v: unknown }[];
+  records: { k: string; v: unknown; at?: number }[];
   moved?: true;
   refused?: string[];
   marks?: true;
@@ -285,13 +287,13 @@ async function sync(user: string, pull: number): Promise<void> {
     const kept = await read();
     if (!kept) return;
     // A request's worth: the cloud takes 1 MB, and an app's record has its icon.
-    const writes: { k: string; v: unknown; at: number }[] = [];
+    const writes: { k: string; v: unknown; at: number; after?: number }[] = [];
     let size = 0;
     for (const [k, at] of Object.entries(kept.pending)) {
       if (refused.has(k)) continue;
       size += k.length + JSON.stringify(kept.records[k]).length + 40;
       if (writes.length && (size > 400_000 || writes.length >= 400)) break;
-      writes.push({ k, v: kept.records[k], at });
+      writes.push({ k, v: kept.records[k], at, ...(kept.records[k] !== "gone" && kept.removed?.[k] && { after: kept.removed[k] }) });
     }
     if (!writes.length && kept.marks && pull <= kept.rev!) return;
     pull = 0;
@@ -311,8 +313,12 @@ async function sync(user: string, pull: number): Promise<void> {
       if (!sent.has("joined") && answer.records.some((r) => r.k === "joined" && JSON.stringify(r.v) !== JSON.stringify(now.records.joined))) await keepEarlier(tx, user, await local(tx, now));
       const home = await local(tx, now);
       for (const k of answer.refused ?? []) refused.add(k);
-      for (const { k, v } of unmarked(answer.records, now.records, home)) {
-        if (refused.has(k)) continue;
+      for (const { k, v, at: removed } of unmarked(answer.records, now.records, home)) {
+        // Its own removal, maybe put back while that was on its way, or another's: but not one that a change waiting here hadn't heard of.
+        if (now.pending[k] === undefined || sent.has(k)) {
+          if (removed) (now.removed ??= {})[k] = removed;
+          else delete now.removed?.[k];
+        }
         if (now.pending[k] !== undefined && now.pending[k] !== sent.get(k)) continue;
         if (k.startsWith("s|") && v === "gone" && now.records[k] !== "gone") for (const twin of twins(home, iconOf(k))) now.records[`s|${twin}`] = "off";
         now.records[k] = v;
