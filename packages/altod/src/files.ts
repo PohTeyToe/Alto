@@ -290,7 +290,8 @@ function openFile(o: FilesOptions) {
     const schedules = schedulesIn(db, id, o, (_, { attempt, attempts, retryInMs, message }) => {
       // A handler cut off by a delete or by altod stopping didn't fail.
       if (stopped) return;
-      o.onLog?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
+      // The app wrote the message: it counts to what the app may log.
+      o.onAppLog?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
     });
     const platform = boxPlatform({
       profiles: () => people,

@@ -73,7 +73,7 @@ const RPC_BYTES = 1024 * 1024;
 /** The most of a request the host reads for a file's own fetch(). */
 const FETCH_BYTES = 16 * 1024 * 1024;
 const REPORTS_BYTES = 256 * 1024;
-/** What this log takes of the lines each file's app prints, and of each app's page errors, in LOG_MS from the first. */
+/** What this log takes of the lines each file's app prints and the errors it throws, and of each app's page errors, in LOG_MS from the first. */
 const LOG_BYTES = 256 * 1024;
 const LOG_MS = 5 * 60_000;
 /** The most files woken at once for their schedules. One box slot is left to people's calls. */
@@ -282,7 +282,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     void res.body.pipeTo(writable).then(ended, (e: unknown) => {
       ended();
       // A box altod stopped (its file deleted or moved to a new build) is no fault.
-      if (e instanceof SandboxError && e.code !== "stopped") log(`${id}: an answer was cut short: ${e.message}`);
+      if (e instanceof SandboxError && e.code !== "stopped") appLog.line(id, `an answer was cut short: ${e.message}`);
     });
     return new Response(readable, res);
   }
