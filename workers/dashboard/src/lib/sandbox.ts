@@ -739,14 +739,8 @@ interface LaunchHandlers {
    * sign-in not readable just now, not a member of its LiveWorker, or (null) an answer that clears what the last one
    * found. A refusal from another LiveWorker than the file's says nothing about the file. `unread`: the file never
    * opened here, and won't as things are, so whatever the app draws isn't it.
-   * `null` says only that the notice can go, not that the file can be read (onReadable).
    */
   onAccess?: (problem: AccessProblem | null, unread: boolean) => void;
-  /**
-   * The file couldn't be read (`unread` above), and now it may be: the person signed in since, from another tab, or the
-   * file itself answered. For a frame whose app gave up on it: launch it anew. Without this, a sign-in calls onRestart.
-   */
-  onReadable?: () => void;
   /**
    * The frame is shown outside a tab (Developer's preview): a file of its own the app opens or makes
    * (alto.files.open(address), newLiveFile(), openLiveFile()) comes here, by its live file's id, not to a tab.
@@ -978,10 +972,9 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
  * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
  * to a host, and without the clipboard. Home is Alto's own page, so it asks the file's app nothing: alto.embeddableFiles
  * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame
- * alone, kept nowhere, so showing a file doesn't open it. `again`: a file that couldn't be read can be now (signed in from another
- * tab, say), so it is to be shown anew. Answers what takes the frame away.
+ * alone, kept nowhere, so showing a file doesn't open it. Answers what takes the frame away.
  */
-export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void; again(): void }): Promise<() => void> {
+export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void }): Promise<() => void> {
   const app = await appForLaunch(appId);
   if (!app) {
     on.fail("Its app is gone.");
@@ -1002,7 +995,7 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
       // The app may have moved to another DID while the frame was away: its file is that DID's now.
       // A file that can't be read here (signed out, say): Home's card says so, not what its app draws without it.
       const onAccess = (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.");
-      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), onAccess, onReadable: on.again }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false }) };
+      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), onAccess }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false }) };
     },
     { shows: true, onPause: () => on.loaded(false) },
   );
@@ -1027,7 +1020,7 @@ const movesGoing = new Map<string, Promise<boolean>>();
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onReadable, onOpenFile }: LaunchHandlers,
+  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile }: LaunchHandlers,
   { startPath, persist = true, liveFile, embed, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
@@ -1161,7 +1154,7 @@ export function launch(
     signedIn = accountNow().status === "signed-in";
     if (!signedIn || was) return;
     // The app gave up on a file it couldn't read: it starts over.
-    if (problem === "signed-out" && unread()) (onReadable ?? onRestart)?.();
+    if (problem === "signed-out" && unread()) onRestart?.();
     else if (problem === "signed-out" || problem === "sign-in-required") found(null);
   });
   // The person's role in each LiveWorker this frame's calls reached, as the last answer said (null: not on it). The
@@ -1623,11 +1616,7 @@ export function launch(
                 return;
               }
               const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
-              if (own && access.state === "ok") {
-                const was = unread();
-                read = true;
-                if (was) onReadable?.();
-              }
+              if (own && access.state === "ok") read = true;
               if (access.state !== "ok") {
                 // Once it is read, its app has its own words for a lost connection and a file deleted meanwhile.
                 if (read && (access.state === "missing" || access.state === "no-answer")) return;

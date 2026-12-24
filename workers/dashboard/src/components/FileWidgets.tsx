@@ -6,6 +6,7 @@
 // one takes a press: the widget under it opens the file, and a drag moves it. While icons are in hand the frames are
 // out of the way, and each is back over its card once they have settled.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { accountNow, onAccount } from "../lib/cloud";
 import type { LiveFile } from "../lib/live-files";
 import { showFileIn } from "../lib/sandbox";
 
@@ -27,16 +28,26 @@ export interface FileWidget {
 function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolean; onState: (key: string, state: WidgetState | undefined) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
-  /** Counts up as a file that couldn't be read can be: its frame starts anew. */
+  /** Counts up as its frame starts anew. */
   const [tries, setTries] = useState(0);
   const latest = useRef({ widget, onState });
   latest.current = { widget, onState };
 
-  // The frame: started for the widget, again once a file that couldn't be read can be, and taken away with it.
+  // The frame: started for the widget, and taken away with it. One that failed starts anew, once, when the person has
+  // signed in since it started (from another tab: in this one the page loads again). Whatever failed it doesn't matter,
+  // and one started signed in never does, so it can't go on starting.
   useEffect(() => {
     let gone = false;
     let failed = false;
     let stop: (() => void) | undefined;
+    const signedIn = () => accountNow().status === "signed-in";
+    let anew = !signedIn();
+    const retry = () => {
+      if (gone || !failed || !anew || !signedIn()) return;
+      anew = false;
+      setTries((n) => n + 1);
+    };
+    const offAccount = onAccount(retry);
     // Once it has failed it stays so: a frame that can't run its app still "shows" its page, which says why in the
     // sandbox's own words, on white, and the card under it says it better.
     const say = (state: WidgetState | undefined) => {
@@ -44,16 +55,18 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
       failed = state === "failed";
       setShown(state === "shown");
       latest.current.onState(latest.current.widget.key, state);
+      retry();
     };
     void latest.current.widget
       .show()
-      .then(({ appId, liveFile }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: () => say("failed"), again: () => gone || setTries((n) => n + 1) }))
+      .then(({ appId, liveFile }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: () => say("failed") }))
       .then(
         (off) => (gone ? off() : (stop = off)),
         () => say("failed"),
       );
     return () => {
       gone = true;
+      offAccount();
       stop?.();
       latest.current.onState(latest.current.widget.key, undefined);
     };
