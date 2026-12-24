@@ -24,8 +24,8 @@ import { communityHost, Heard, Store, type AccessEvent, type Person } from "./ho
 const HEARD_WAIT_MS = 10_000;
 
 /** Who is on the file. An altod from before Dec 24, 2026 answers a list instead, and is updated only when its person does. */
-type Members = { owner?: string } | { id: string; role: string }[];
-const ownerOf = (m: Members): string | undefined => (Array.isArray(m) ? m.find((p) => p.role === "owner")?.id : m.owner);
+type Members = { owner: string } | { id: string; role: string }[];
+const ownerOf = (m: Members): string => (Array.isArray(m) ? m.find((p) => p.role === "owner")!.id : m.owner);
 
 /** The part of env.alto this file calls. */
 type Platform = { members(): Promise<Members>; people(): Promise<Person[]>; blobs?: Blobs; caller(): { user?: string; roles: string[]; via?: string } | undefined };
