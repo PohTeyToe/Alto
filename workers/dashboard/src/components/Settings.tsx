@@ -569,12 +569,16 @@ function RolesSection() {
 }
 
 /** What picking `app` as the assistant asks: what it gets by it, and what it doesn't. */
-function assistantQuestion(app: AppSummary): { title: string; text: string; action: string } {
+function assistantQuestion(app: AppSummary): { title: string; text: string[]; action: string } {
   const name = shownName(app.name, app.bundleId);
   const role = ROLES.assistant.title.toLowerCase();
   return {
     title: `Make ${name} your ${role}?`,
-    text: `${name} opens from the dock, the top bar and a key, in place of ${CHAT_ENTRY ? CHAT_ENTRY.name : "Alto's chat"}. While it is open, it sees which app and file you have in front, and what you select where the app says it, and it can send that to its own servers. It can't read or change a file until you let it in. It can make apps for you and change the ones it made: they are drafts, which run apart from your other apps and files, and none is on Home until you add it.`,
+    text: [
+      "While open, it sees which app and file you are in and what you select. It can send that to its servers.",
+      "It can make apps for you, as drafts.",
+      "It can't open your files until you let it in.",
+    ],
     action: `Make ${role}`,
   };
 }

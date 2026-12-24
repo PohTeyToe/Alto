@@ -406,7 +406,7 @@ function openHandlers(a: AppsItem, longPress: ReturnType<typeof useLongPress>) {
  * Are you sure? For deleting data, its action in red; `harmless` for one that takes nothing away, in the plain primary
  * (a fork). `decline`: what the way out says. An onConfirm that answers a promise keeps the dialog up while it runs, its action
  * saying `busy` (else its own name) and nothing else to press, so a slow delete never reads as one that did nothing;
- * the caller closes it when that settles.
+ * the caller closes it when that settles. `text`: a paragraph, or a list of short points.
  */
 export function ConfirmDialog({
   title,
@@ -419,7 +419,7 @@ export function ConfirmDialog({
   onConfirm,
 }: {
   title: string;
-  text: string;
+  text: string | readonly string[];
   action: string;
   busy?: string;
   harmless?: boolean;
@@ -436,7 +436,7 @@ export function ConfirmDialog({
       onCancel={(e) => running && e.preventDefault()}
       onClose={onClose}
       heading={title}
-      description={<p>{text}</p>}
+      description={typeof text === "string" ? <p>{text}</p> : <ul className="m-0 pl-4 flex flex-col gap-1.5 list-disc">{text.map((point) => <li key={point}>{point}</li>)}</ul>}
       actions={
         <>
           <button className={ghostButton} autoFocus disabled={running}>
