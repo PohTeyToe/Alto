@@ -175,6 +175,9 @@ class FileGone extends Error {
 /** The facet answered __altoUpgrade with nothing attached (runtime.ts FACET_UNATTACHED): #withFacet attaches it and calls again. */
 class FacetUnattached extends Error {}
 
+/** How often a file's object may start anew because its facet doesn't stay attached (AppRunner #startAnew). */
+const RESET_EVERY_MS = 60_000;
+
 /** The build that last ran a LiveWorker's facet (its onUpgrade done): the supervisor's "ran". */
 type Ran = { bundleHash: string; version: string; build?: number };
 
@@ -819,8 +822,8 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * A body to stream into the facet, cut at `limit` (workers/cloud/bodies.ts), for #fetchIn; "over" when its
-   * Content-Length already is. A streamed body goes once: the facet is attached first, so #withFacet's one retry never
-   * needs it again.
+   * Content-Length already is. A streamed body goes once: the facet is attached first, so #withFacet's retries never
+   * need it again.
    */
   async #streamIn(request: Request, limit: number): Promise<ReturnType<typeof cappedStream> | null | "over"> {
     if (Number(request.headers.get("content-length")) > limit) return "over";
@@ -1014,13 +1017,41 @@ export class AppRunner extends DurableObject<Env> {
 
   /** Ends the running facet, and the streams it answered (#cutStreams). */
   #endFacet(reason: string) {
+    this.#ended++;
     try {
       this.ctx.facets.abort("app", new Error(reason));
     } catch {
       // Not running.
     }
     this.#attached = false;
+    // An attach still under way is the ended one's: the next facet gets its own.
+    this.#attaching = undefined;
     this.#cutStreams();
+  }
+
+  /** How often this runner ended its facet: a call sees whether another one did meanwhile (#withFacet). */
+  #ended = 0;
+
+  /**
+   * The last resort for a facet that never stays attached (#withFacet): this whole object starts anew, as a deploy makes
+   * it, which ends its open streams. What it keeps is in its storage, queued events and schedules too; an alarm it cuts
+   * off is run again by the platform. Once in RESET_EVERY_MS at most, which its storage remembers: if that didn't help,
+   * the calls are refused, and the log says so. Calls that find it so meanwhile wait for the same one, so each is cut off
+   * by it, and its next try reaches the new object.
+   */
+  #startAnew(app: string): Promise<void> {
+    return (this.#startingAnew ??= this.#resetOnce(app).finally(() => (this.#startingAnew = undefined)));
+  }
+  #startingAnew?: Promise<void>;
+
+  async #resetOnce(app: string): Promise<void> {
+    const last = this.#kv.get<number>("started-anew");
+    if (last !== undefined && Date.now() - last < RESET_EVERY_MS) return log("facet-stuck-error", { app, message: "A facet doesn't stay attached, and starting the object anew didn't help: its calls are refused." });
+    this.#kv.put("started-anew", Date.now());
+    // Before the abort, which drops what isn't written yet.
+    await this.ctx.storage.sync();
+    log("facet-stuck-error", { app, message: "A facet doesn't stay attached: the object starts anew." });
+    this.ctx.abort(new Error(FACET_RESTARTED));
   }
 
   /**
@@ -1889,6 +1920,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!this.#attaching) {
       const running = this.#running()!;
       const meta = this.#meta()!;
+      const ended = this.#ended;
       const run = (async () => {
         const owner = await this.#idOf(meta.owner);
         const info = {
@@ -1910,6 +1942,7 @@ export class AppRunner extends DurableObject<Env> {
           if (this.#updateDue(running) && !isRestart(e)) await this.#measureUpdate(undefined, true);
           throw e;
         }
+        if (this.#ended !== ended) return;
         this.#attached = true;
         this.#budget.reset();
       })();
@@ -2050,9 +2083,14 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * One call into the facet, after the running build's onUpgrade (#upgraded). The facet restarts only between such
    * calls (unless it is over its cap), and a call that failed on the cap restarts it before the next one.
+   *
+   * A facet that answers unattached ran none of the app's code (runtime.ts), so the call is made again: once it is
+   * attached; then on one this runner ended and started itself. On Dec 24 the runtime gave every call to a file a facet
+   * of its own from the moment an update had ended the one before, with no word to this runner, until the object was
+   * reset 5 minutes later. If the one started here answers unattached too, the object starts anew (#startAnew).
    */
   async #withFacet<T>(fn: (facet: FacetStub) => Promise<T>): Promise<T> {
-    for (let again = false; ; again = true) {
+    for (let turn = 0; ; turn++) {
       // The build #facet starts or keeps. One switched to while it started (#upgradeTo) gets a facet of its own on the
       // next turn: the new build's onUpgrade must run on its code, never on the facet of the build before it.
       let running: Deployed;
@@ -2062,6 +2100,7 @@ export class AppRunner extends DurableObject<Env> {
         facet = await this.#facet();
       } while (this.#mayRun().running.bundleHash !== running.bundleHash);
       const which = this.#budget.facet;
+      const ended = this.#ended;
       this.#busy++;
       try {
         await this.#upgraded(facet, running);
@@ -2080,7 +2119,15 @@ export class AppRunner extends DurableObject<Env> {
       // FACET_UNATTACHED): it is attached, and the call made once more. Its streams went with the facet before it.
       this.#attached = false;
       this.#cutStreams();
-      if (again) throw new Error(FACET_RESTARTED);
+      const app = this.#meta()!.app;
+      if (turn === 1 && this.#ended === ended) {
+        // One call ends it for all that found it so: the others go on to the one it starts.
+        log("facet-lost-error", { app, message: "A facet answered unattached right after it was attached: it is ended, for a new one." });
+        this.#endFacet(FACET_RESTARTED);
+      } else if (turn === 2) {
+        await this.#startAnew(app);
+        throw new Error(FACET_RESTARTED);
+      }
     }
   }
 

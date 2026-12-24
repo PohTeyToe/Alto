@@ -38,7 +38,7 @@ export const RESERVED_METHODS = [
  * attaches this one and makes the call once more (app-runner.ts #withFacet). A WebSocket event reaches the facet
  * without its supervisor, so the facet asks it itself before the app's handler runs (FACET_ATTACHER). It is an answer, not a throw: a throw is
  * the app's exception in its Tail, and nothing of the app's ran. A fetch() answers 503 with FACET_UNATTACHED_HEADER;
- * every other call answers { [FACET_UNATTACHED]: true }. An app that answers the same itself is only called again once.
+ * every other call answers { [FACET_UNATTACHED]: true }. An app that answers the same itself is only called again twice.
  */
 const FACET_UNATTACHED = "alto: this LiveWorker's facet started again with nothing attached yet.";
 const FACET_UNATTACHED_HEADER = "x-alto-unattached";

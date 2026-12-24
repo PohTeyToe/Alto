@@ -19,6 +19,8 @@ declare module "cloudflare:workers" {
     deleteAlarm(): Promise<void>;
     deleteAll(): Promise<void>;
     getAlarm(): Promise<number | null>;
+    /** Once everything written so far is kept: what isn't yet, an abort drops. */
+    sync(): Promise<void>;
   }
   export interface FacetStub {
     fetch(request: Request): Promise<Response>;
@@ -29,6 +31,8 @@ declare module "cloudflare:workers" {
     id: { toString(): string };
     storage: DurableObjectStorage;
     exports: any;
+    /** Resets this object: its calls end with `reason`, and the next one makes it anew. */
+    abort(reason?: unknown): void;
     facets: {
       get(name: string, startup: () => Promise<{ class: unknown; id?: unknown }> | { class: unknown; id?: unknown }): FacetStub;
       abort(name: string, reason: unknown): void;
