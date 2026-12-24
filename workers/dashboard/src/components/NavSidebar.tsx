@@ -558,7 +558,9 @@ function Recents() {
   const openOf = (app: AppSummary) => (app.extension ? goFromHere()(startId(app.id)) : void launch(app.id));
   // An app's menu, as Home's has it for one: Pin, App info, and Download and Fork for an app with a build to save.
   const add = useAddMenu();
-  const [info, setInfo] = useState<AppSummary>();
+  /** The app App info is open for, looked up as it is now: what is changed there shows there. */
+  const [infoOf, setInfo] = useState<string>();
+  const info = apps.find((a) => a.id === infoOf);
   const appRow = (app: AppSummary) => {
     const pin = appPin(app.id);
     return (
@@ -577,7 +579,7 @@ function Recents() {
               {pins.includes(pin) ? "Unpin" : "Pin"}
             </MenuItem>
             <MenuSeparator />
-            <MenuItem icon="information-circle" onClick={() => setInfo(app)}>
+            <MenuItem icon="information-circle" onClick={() => setInfo(app.id)}>
               App info
             </MenuItem>
             {/* An app from a website has no file to save or fork. */}
