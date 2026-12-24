@@ -96,7 +96,7 @@ Handled by Alto's shell.
 | `alto:files-open-address` | `app ↔ shell` (`ask`) | `{ address: string }` → `{}` | Opens one of this app's own files by address. |
 | `alto:files-all` | `app ↔ shell` (`ask`) | `{}` → `FileIndex` | Privileged (Files app only): lists indexed files and folders across all apps and hosts. |
 | `alto:files-open-in` | `app ↔ shell` (`ask`) | `{ key: string }` → `{}` | Privileged (Files app only): opens an indexed file in its owning app. |
-| `alto:files-do` | `app ↔ shell` (`ask`) | `{ op, key?, host?, folder?, name?, parent?, id?, from?, into?, files? }` → op-specific result | Performs file/folder operations (`rename`, `move`, `delete`, `share` for own files; plus `fork`, `trash`, `restore`, `purge`, `new`, `empty`, `mkdir`, `folder`, `rmdir` for the Files app). |
+| `alto:files-do` | `app ↔ shell` (`ask`) | `{ op, key?, host?, folder?, name?, parent?, id?, from?, into?, files? }` → op-specific result | Performs file/folder operations (`rename`, `move`, `delete`, `share` for own files; plus `fork`, `trash`, `restore`, `new`, `empty`, `mkdir`, `folder`, `rmdir` for the Files app). |
 | `alto:files-close-open-web` | `app ↔ shell` (`ask`) | `{ key: string }` → `{}` | Privileged (Files app only): closes a file's open-web access. |
 | `alto:open-web` | `app ↔ shell` (`ask`) | `{}` → `{ url?: string, ... }` | Prompts the user to open the current cloud file to the open web. |
 | `alto:storage` | `app ↔ shell` (`ask`) | `{ bytes: number }` → `{ ... }` | Prompts the file's owner to grant additional blob storage quota on its host. |

@@ -590,12 +590,6 @@ async function purge(t: TrashFile): Promise<void> {
   }
 }
 
-/** Delete now, for an app that hears the cloud's refusal itself (alto.files.purge). */
-export async function purgeFile(t: TrashFile): Promise<void> {
-  await purge(t);
-  trashWords?.postMessage(null);
-}
-
 /**
  * Delete now and Empty Trash: deletes each of these for good, the ones the person was asked about. One put back
  * elsewhere since stays, one deleted already is nothing to do, and the rest go on. Says so when some stayed.

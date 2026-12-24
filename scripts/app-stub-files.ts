@@ -187,10 +187,6 @@ alto.files.restore = async (key) => {
   trash = trash.filter((x) => x !== t);
   index.files.push({ key, title: t.title, app: t.app, ...cloud, role: "owner", at: Date.now() });
 };
-alto.files.purge = async (key) => {
-  const t = trashed(key);
-  trash = trash.filter((x) => x !== t);
-};
 alto.files.emptyTrash = async (shown) => {
   if (shown?.some((s) => !trash.some((t) => t.key === s.key && t.deleted === s.deleted))) throw new CloudError("changed", "Trash changed since it was listed. Nothing was deleted.");
   trash = shown ? trash.filter((t) => !shown.some((s) => s.key === t.key)) : [];

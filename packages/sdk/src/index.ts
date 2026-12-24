@@ -2098,10 +2098,6 @@ export const alto = {
     async restore(key: string): Promise<void> {
       await ask("alto:files-do", { op: "restore", key }, 60_000);
     },
-    /** The Files app only: deletes a file in Trash for good, for everyone. */
-    async purge(key: string): Promise<void> {
-      await ask("alto:files-do", { op: "purge", key }, 60_000);
-    },
     /** The Files app only: the shell's New dialog at a host and folder; the user picks the app. The file opens in it. */
     async newFile(host: string, folder = ""): Promise<boolean> {
       try {
@@ -2113,8 +2109,8 @@ export const alto = {
       }
     },
     /**
-     * The Files app only: deletes every file in Trash for good. `files`: the ones the caller showed (trash() entries);
-     * only those go, and none when one of them changed since (CloudError "changed").
+     * The Files app only: deletes every file in Trash for good, for everyone. `files`: the ones the caller showed (trash()
+     * entries), one or more; only those go, and none when one of them changed since (CloudError "changed").
      */
     async emptyTrash(files?: Pick<TrashedFile, "key" | "deleted">[]): Promise<void> {
       await ask("alto:files-do", { op: "empty", ...(files ? { files: files.map(({ key, deleted }) => ({ key, deleted })) } : {}) }, 300_000);

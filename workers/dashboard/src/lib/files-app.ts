@@ -19,7 +19,7 @@ import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
-import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
+import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
 import { notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
@@ -351,19 +351,15 @@ function owned(f: HomeFile, what: string): string {
 }
 
 /**
- * When each file in Trash was deleted, as this page told each app (alto.files.trash()), by the app and the file; NaN once
- * it told two times. purge() names a file by its key alone, so this is how it is known which deletion the person saw.
- */
-const toldDeleted = new Map<string, number>();
-
-/**
- * alto.files.rename / move / delete / share / fork / trash / restore / purge / addToHome, and folders (mkdir, folder,
+ * alto.files.rename / move / delete / share / fork / trash / restore / emptyTrash / addToHome, and folders (mkdir, folder,
  * rmdir), for the Files app only. A file is named by the key alto.files.all() gave it. Throws a CloudError the app shows.
  * `own`: any other app, on one of its own files (src/lib/sandbox.ts gives its key): rename, move, delete and share alone.
  */
 export async function filesChange(self: string, msg: Record<string, unknown>, ops: FilesOps, own = false): Promise<Record<string, unknown>> {
   const op = str(msg.op);
-  if (op === "trash" || op === "restore" || op === "purge" || op === "empty") {
+  // alto.files.purge, in SDKs up to 0.0.5: it named a file by its key alone, so not which deletion the person had seen.
+  if (op === "purge") throw new CloudError("unsupported", "This version of the app can't delete from Trash any more. Nothing was deleted. Update the app, or use Trash in Alto's sidebar.");
+  if (op === "trash" || op === "restore" || op === "empty") {
     // What changes Trash reads it afresh.
     const now = op === "trash" ? undefined : await loadFileTree([]);
     if (now?.states.has(CLOUD)) throw filesUnread();
@@ -383,10 +379,6 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
           deleted: t.deleted,
           purgeAt: purgeAt(t.deleted),
         }));
-      for (const t of list) {
-        const told = toldDeleted.get(`${self} ${t.key}`);
-        toldDeleted.set(`${self} ${t.key}`, told === undefined || told === t.deleted ? t.deleted : NaN);
-      }
       // Said with the list (alto.files.trash() gives the app this very array), in no SDK type yet: Browse and Files read it.
       return { files: sessionsUnread ? Object.assign(list, { sessionsUnread: SESSIONS_UNREAD }) : list };
     }
@@ -405,10 +397,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     }
     const t = trash.find((x) => x.key === msg.key);
     if (!t) throw sessionsUnread ? unread() : gone();
-    if (op === "restore") await restoreFile(t);
-    // Put back and deleted again since the app listed it, or never listed: which deletion the person saw isn't known.
-    else if (toldDeleted.get(`${self} ${t.key}`) !== t.deleted) throw new CloudError("changed", "Trash changed since it was listed. Nothing was deleted. Reload Alto to try again.");
-    else await purgeFile(t);
+    await restoreFile(t);
     return {};
   }
   if (op === "mkdir" || op === "folder" || op === "rmdir") {
