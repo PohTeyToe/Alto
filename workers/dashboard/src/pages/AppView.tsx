@@ -903,7 +903,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       data-app-id={id}
       inert={!active}
     >
-      {brought && !brought.brought!.quiet && <OpenedBar app={brought} />}
+      {brought && !brought.brought!.quiet && <OpenedBar app={brought} verifiedId={identity?.id} />}
       {app === null ? (
         <div className={appMessage}>
           <p>This file is no longer here.</p>

@@ -45,9 +45,9 @@ export function useBrought(id: string | undefined): AppSummary | undefined {
   return app;
 }
 
-/** Its name in Alto's words, and who handed it over and who made it, each as Alto checked it. */
+/** Its name in Alto's words, and who handed it over and who made it, each as Alto checked it (`verifiedId`: the DID its sandbox just did). */
 export const broughtName = (app: AppSummary) => shownName(app.name, app.bundleId);
-export const broughtFrom = (app: AppSummary) => `${app.brought?.by ? `From ${shownName(app.brought.by.name, app.brought.by.did)}` : "From a link"}. ${authorLine(app)}`;
+export const broughtFrom = (app: AppSummary, verifiedId?: string) => `${app.brought?.by ? `From ${shownName(app.brought.by.name, app.brought.by.did)}` : "From a link"}. ${authorLine({ ...app, verifiedId })}`;
 
 /** Add: it is the person's from now on, and on Home. */
 export async function addBrought(app: AppSummary): Promise<void> {
