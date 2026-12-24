@@ -49,7 +49,8 @@ export const FACET_RESTARTED = "The LiveWorker restarted; try again.";
 
 /**
  * A reset, a dropped connection, or the runner's own replacement of its facet, cut this request off. The one question
- * callers ask: which of them it was changes nothing.
+ * callers ask: which of them it was changes nothing. An app's own fetch that lost its connection matches too, so whoever
+ * tries again on it needs a bound of its own.
  */
 export const isRestart = (e: unknown): boolean =>
   isCodeReset(e) || isDropped(e) || (e instanceof Error && (e.message === FACET_UPGRADED || e.message === FACET_RESTARTED));
