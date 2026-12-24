@@ -20,7 +20,7 @@ const SLOW_MS = 8_000;
 //   startup.ts's stand-in, which a reload empties) nothing counts them, so there are none.
 // - Its stylesheet: the page draws without it, so the sheet alone is asked for again, never the page.
 // - Its script takes long, or ran and drew nothing: after some seconds the page says so, with Reload, unless it says something
-//   already. React draws over it.
+//   already. It stays until the page draws.
 // Only what the page's HTML names, until the page has loaded: a lazy chunk is asked for again on its own
 // (src/lib/chunk-retry.ts).
 export const ENTRY_RETRY = `{
@@ -37,15 +37,16 @@ export const ENTRY_RETRY = `{
       button.textContent = "Reload";
       button.onclick = () => location.reload();
       box.append(text, button);
-      root.replaceChildren(box);
-      // React may have drawn an empty page already, and adds to the root then: whatever it adds, this goes.
+      // Beside the root, not in it: React empties the root as it starts, and the page may still be long in coming.
+      document.querySelector("body > [data-waits]")?.remove();
+      root.before(box);
       const seen = new MutationObserver(() => { if (drawn()) { seen.disconnect(); box.remove(); } });
       seen.observe(root, { childList: true });
     };
     if (document.readyState === "loading") addEventListener("DOMContentLoaded", show, { once: true });
     else show();
   };
-  const drawn = () => !!document.querySelector("#root > :not([data-waits])");
+  const drawn = () => !!document.querySelector("#root > *");
   const sheet = (link, tries) => {
     if (tries >= PAUSES.length) return;
     setTimeout(() => {
@@ -75,6 +76,6 @@ export const ENTRY_RETRY = `{
   };
   addEventListener("error", failed, true);
   window.altoSay = say;
-  setTimeout(() => { if (!window.altoRetrying && !document.getElementById("root")?.hasChildNodes()) say("Alto is taking long to load."); }, ${SLOW_MS});
+  setTimeout(() => { if (!window.altoRetrying && !document.querySelector("[data-waits]")) say("Alto is taking long to load."); }, ${SLOW_MS});
   addEventListener("load", () => removeEventListener("error", failed, true), { once: true });
 }`;
