@@ -5,7 +5,7 @@ import { PRODUCT_NAME } from "../name";
 import { Icon } from "./Icon";
 import { IconButton, ghostButton } from "./Button";
 import { Tooltip } from "./Tooltip";
-import { barButton, headerBar } from "./looks";
+import { barButton, barWords, headerBar } from "./looks";
 
 const pwaBanner = "pwa-banner fixed left-0 right-0 bottom-[calc(16px_+_var(--safe-bottom))] z-26 w-max max-w-[calc(100vw_-_24px)] my-0 mx-auto flex items-center gap-2 py-1 pr-1 pl-3.5 border border-border rounded-full bg-background [box-shadow:0_4px_16px_rgb(0_0_0_/_0.1)] text-ui [&>span]:min-w-0 [&_button.ghost]:flex-none [&_button.ghost]:rounded-full [&_span_svg]:[vertical-align:-2px]";
 
@@ -24,13 +24,13 @@ export function UpdateBar() {
         <Tooltip
           side="bottom"
           trigger={
-            <button type="button" className={barButton} onClick={restart}>
+            <button type="button" className={barButton} aria-label="Restart to update" onClick={restart}>
               <Icon name="refresh" size={16} />
-              Restart to update
+              <span className={barWords}>Restart to update</span>
             </button>
           }
         >
-          Running agents go on
+          Restart Alto to update. Running agents go on
         </Tooltip>
       </div>
     );
