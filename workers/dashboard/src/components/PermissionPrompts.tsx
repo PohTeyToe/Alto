@@ -17,7 +17,7 @@ import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
 import { hostInSentence } from "../lib/files";
 import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../lib/home-question";
-import { answerInstallPrompt, type InstallPrompt } from "../lib/app-install";
+import { answerAddPrompt, type AddPrompt } from "../lib/add-question";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../lib/install-question";
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../lib/network-question";
 import { onAnyPrompt, shownPrompt, shownValue, type PromptKind } from "../lib/prompt-kinds";
@@ -80,9 +80,9 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
       const p = value as HomePrompt;
       return p.other === undefined ? <WithoutHostDialog key={p.id} prompt={p} /> : <OtherFileDialog key={p.id} prompt={p} />;
     }
-    case "install": {
-      const p = value as InstallPrompt;
-      return <InstallDialog key={p.id} prompt={p} />;
+    case "add": {
+      const p = value as AddPrompt;
+      return <AddDialog key={p.id} prompt={p} />;
     }
     case "url-install": {
       const p = value as UrlInstallPrompt;
@@ -486,7 +486,8 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
 }
 
 /**
- * "Install an app from cdn.example?": an install link, or an agent, named a bundle's address. The address shows whole
+ * "Add an app from cdn.example?": an agent named a bundle's address, or a link one on this computer, or one that isn't
+ * signed: nothing is read there before the yes. The address shows whole
  * in a box of its own, as text: the question's words are Alto's, never the URL's. An address Alto doesn't install
  * from (not https) gets a notice saying so instead, with the address shown the same way.
  */
@@ -505,12 +506,12 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
     return (
       <Dialog
         onClose={() => answer(false)}
-        heading="Alto didn't install this app"
+        heading="Alto didn't add this app"
       >
-        <p className={noticeLine}>{who} asked Alto to install an app from this address:</p>
+        <p className={noticeLine}>{who} asked Alto to add an app from this address:</p>
         {/* An install's address (UrlInstallDialog): whole, as text, apart from the question's words. */}
         <code className={installAddress}>{shown}</code>
-        <p className={noticeLine}>Alto installs apps only from https addresses, so it didn't ask you.</p>
+        <p className={noticeLine}>Alto adds apps only from https addresses, so it didn't ask you.</p>
         <div className={dialogActions}>
           <button type="button" autoFocus onClick={() => answer(false)}>
             OK
@@ -522,17 +523,17 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
   return (
     <Dialog
       onClose={() => answer(false)}
-      heading={`Install an app from ${prompt.url.host}?`}
+      heading={`Add an app from ${prompt.url.host}?`}
     >
-      <p className={noticeLine}>{who} asked Alto to install the app at this address:</p>
+      <p className={noticeLine}>{who} asked Alto to add the app at this address:</p>
       <code className={installAddress}>{prompt.url.href}</code>
-      <p className={noticeLine}>Install apps only from publishers you trust. It runs in its own sandbox, apart from your other apps and their data.</p>
+      <p className={noticeLine}>Add apps only from people you trust. It runs in its own sandbox, apart from your other apps and their data.</p>
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
         </button>
         <button type="button" disabled={!armed} onClick={() => answer(true)}>
-          Install and open
+          Add
         </button>
       </div>
     </Dialog>
@@ -540,65 +541,37 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
 }
 
 /**
- * "Install <name> from <app>?", or when that app is installed "Update <name> to <release>, from <app>?", "Open <name>
- * from <app>?" for the very bundle installed, or "<name> is already on <release> or newer" for one that isn't newer: an
- * app hands Alto a bundle (alto.install); Alto asks, never the app. Escape, Cancel or OK on that notice: nothing is
- * installed.
+ * "Add Docs?", under the app's own icon and who made it: what it may ask for, who asks, and a word when another app the
+ * person has goes by the same name (add-question.ts). "Update Docs to 1.2?" for a newer build of one they have, and "You
+ * have Docs already", with Open, for the rest. Escape or Cancel: nothing changes.
  */
-function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
-  const { installed } = prompt;
+function AddDialog({ prompt }: { prompt: AddPrompt }) {
+  const { name, have, twin } = prompt;
   const answered = useRef(false);
   const armed = useArmed();
-  const answer = (install: boolean) => {
+  const answer = (yes: boolean) => {
     if (answered.current) return;
     answered.current = true;
-    answerInstallPrompt(prompt.id, install);
+    answerAddPrompt(prompt.id, yes);
   };
+  const update = have?.kind === "update" ? have : undefined;
   return (
     <Dialog
       onClose={() => answer(false)}
-      heading={
-        installed?.kind === "current"
-          ? `${installed.name} is already on ${installed.to} or newer`
-          : installed?.kind === "moving"
-            ? `${installed.name} is here already`
-          : installed?.kind === "open"
-            ? `Open ${installed.name} from ${prompt.appName}?`
-            : installed
-              ? `Update ${installed.name} to ${installed.to}, from ${prompt.appName}?`
-              : `Install ${prompt.name} from ${prompt.appName}?`
-      }
-      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
-      description={<p>{prompt.publisher}</p>}
+      heading={update ? `Update ${name} to ${update.to}?` : have ? `You have ${name} already` : `Add ${name}?`}
+      icon={<AppIcon name={name} icon={prompt.icon} appKey={prompt.did} />}
+      description={<p>{prompt.by}</p>}
     >
-      <p className={noticeLine}>
-        {installed?.kind === "current" ? (
-          `${prompt.appName} offered ${installed.name} ${installed.to}; ${installed.from} is installed, so nothing changes.`
-        ) : installed?.kind === "moving" ? (
-          `${prompt.appName} offered ${installed.name} ${installed.to}, under another address of the same app. Yours gets its updates by itself, so nothing changes.`
-        ) : installed?.kind === "open" ? (
-          `${installed.name} ${installed.from} is installed already, from this same bundle; nothing changes.`
-        ) : (
-          installed
-            ? `${prompt.appName} holds this build, signed by ${installed.name}'s publisher; Alto hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data.`
-            : `${prompt.appName} made or holds this app; Alto hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data.`
-        )}
-      </p>
+      {twin && <p className={`${noticeLine} text-foreground!`} role="alert">{`This isn't the ${name} you know. That one is ${twin.charAt(0).toLowerCase()}${twin.slice(1)}.`}</p>}
+      {update ? <p className={noticeLine}>{`It replaces ${update.from} and keeps what ${name} has.`}</p> : !have && prompt.uses.map((line) => <p key={line} className={noticeLine}>{line}</p>)}
+      <p className={noticeLine}>{prompt.asker ? `${prompt.asker} asked for this.` : "A link asked for this."}</p>
       <div className={dialogActions}>
-        {installed?.kind === "current" || installed?.kind === "moving" ? (
-          <button type="button" autoFocus onClick={() => answer(false)}>
-            OK
-          </button>
-        ) : (
-          <>
-            <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
-              Cancel
-            </button>
-            <button type="button" disabled={!armed} onClick={() => answer(true)}>
-              {installed?.kind === "open" ? "Open" : installed ? "Update and open" : "Install and open"}
-            </button>
-          </>
-        )}
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
+          {have && !update ? "Close" : "Cancel"}
+        </button>
+        <button type="button" disabled={!armed} onClick={() => answer(true)}>
+          {update ? "Update" : have ? "Open" : "Add"}
+        </button>
       </div>
     </Dialog>
   );

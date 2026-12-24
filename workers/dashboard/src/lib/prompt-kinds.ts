@@ -5,7 +5,7 @@ import { currentLimitNotice, currentPrompt, currentSetupNotice, onPrompts } from
 import { currentOwnerPrompt, onOwnerPrompts } from "./owner-prompts";
 import { currentDeletePrompt, onDeletePrompts } from "./delete-question";
 import { currentHomePrompt, onHomePrompts } from "./home-question";
-import { currentInstallPrompt, onInstallPrompts } from "./app-install";
+import { currentAddPrompt, onAddPrompts } from "./add-question";
 import { currentUrlInstallPrompt, onUrlInstallPrompts } from "./install-question";
 import { currentConnectionPrompt, onConnectionPrompts } from "./connections-account";
 import { currentLeavePrompt, onLeavePrompts } from "./dbcr";
@@ -20,7 +20,7 @@ export const PROMPT_KINDS = [
   { kind: "owner", current: currentOwnerPrompt, on: onOwnerPrompts },
   { kind: "delete", current: currentDeletePrompt, on: onDeletePrompts },
   { kind: "home", current: currentHomePrompt, on: onHomePrompts },
-  { kind: "install", current: currentInstallPrompt, on: onInstallPrompts },
+  { kind: "add", current: currentAddPrompt, on: onAddPrompts },
   { kind: "url-install", current: currentUrlInstallPrompt, on: onUrlInstallPrompts },
   { kind: "connection", current: currentConnectionPrompt, on: onConnectionPrompts },
   { kind: "leave", current: currentLeavePrompt, on: onLeavePrompts },

@@ -57,6 +57,11 @@ function readsAsAlto(name: string): boolean {
   return /^[^a-z0-9]*(alto|a[^a-z0-9]l[^a-z0-9]t[^a-z0-9]o)(?![a-z0-9])/.test(folded);
 }
 
+/** A name as an eye reads it, for looksLike: its letters and digits alone, in one case, without marks. */
+const read = (name: string) => [...oneLine(name).normalize("NFKD").replace(/\p{M}/gu, "")].map((c) => ALIKE.get(c) ?? ALIKE.get(c.toLowerCase()) ?? c.toLowerCase()).join("").replace(/[^\p{L}\p{N}]/gu, "");
+/** Whether two apps' names read as the same one ("Docs", "DOCS", "D\u043ecs"). */
+export const looksLike = (a: string, b: string): boolean => read(a) !== "" && read(a) === read(b);
+
 /**
  * Text a person or a client typed, as Alto keeps it (a name in a token, a client's or device's name, a name in a
  * shared frame): one line, no characters that draw nothing (drawn), at most `max` characters.
