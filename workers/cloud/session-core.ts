@@ -111,6 +111,12 @@ const KEPT_OWN = 200;
 const FROM_FILES = `name IN ('file.event', 'session.called')`;
 /** The largest event of a file that is relayed: a bigger one is left out (an event says what changed, a tool gives it). */
 const MAX_EVENT = 256 * 1024;
+const SESSION_KEY = "mcp-session:";
+/**
+ * Where a connection's MCP session id is kept: by the connection, never its alias, which another one with the same name
+ * may be opening under. A server may run a call as whoever began the session it names, whatever sign-in it carries.
+ */
+const sessionKey = (f: { connection?: string }): string => `${SESSION_KEY}${f.connection}`;
 /** Tools and events of one file or connection that are relayed, as it lists them. */
 const MAX_TOOLS = 300;
 const MAX_EVENTS = 50;
@@ -463,13 +469,13 @@ export class SessionCore {
     const c = listed.find((x) => x.id === input.connection);
     if (!c?.url) return { error: "not-found", message: "No such connection for your agent sessions. Add it first.", status: 404 };
     if (this.#files().some((f) => f.connection === c.id)) return { error: "open-already", message: "This connection is open in this session already.", status: 409 };
-    const alias = input.alias || this.#freeAlias(aliasFrom(c.label));
-    return this.#open(user, { kind: "connection", connection: c.id, url: c.url, alias, app: new URL(c.url).hostname, lw: "", name: c.label, role: "owner", aud: c.url, at: Date.now(), tools: [], events: [] });
+    const draft: OpenFile = { kind: "connection", connection: c.id, url: c.url, alias: input.alias || aliasFrom(c.label), app: new URL(c.url).hostname, lw: "", name: c.label, role: "owner", aud: c.url, at: Date.now(), tools: [], events: [] };
+    return this.#open(user, draft, undefined, undefined, !input.alias);
   }
 
   /**
    * `may`: why an agent's open may no longer go on ("" when it may), asked again right before the file is kept.
-   * `suggested`: nobody asked for a file's alias (it is its name's), so it opens under the first free one of it.
+   * `suggested`: nobody asked for its alias (it is its name's), so it opens under the first free one of it.
    */
   async #open(user: string, draft: OpenFile, handle?: string, may?: () => string, suggested = false): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     const m = this.#live();
@@ -489,7 +495,7 @@ export class SessionCore {
       events = await this.#askEvents(draft);
     } catch (e) {
       // A connection's MCP session made while listing goes with the open that failed.
-      if (!this.#file(draft.alias)) this.#kv.delete(`mcpsid:${draft.alias}`);
+      this.#dropSession(draft);
       return { error: "no-mcp", message: noTools(draft, e), status: 409 };
     }
     // What held before the calls above is asked again: from here to the write nothing waits.
@@ -507,7 +513,7 @@ export class SessionCore {
               ? { error: "forbidden", message: may(), status: 403 }
               : undefined;
     if (no) {
-      if (!this.#file(draft.alias)) this.#kv.delete(`mcpsid:${draft.alias}`);
+      this.#dropSession(draft);
       return no;
     }
     const file: OpenFile = { ...draft, tools, events: events.map((e) => ({ name: e.name, ...(e.description ? { description: e.description } : {}), ...(e.payloadSchema ? { payloadSchema: e.payloadSchema } : {}) })) };
@@ -547,7 +553,7 @@ export class SessionCore {
     const f = this.#file(alias);
     if (!f) return false;
     this.#kv.delete(`file:${alias}`);
-    this.#kv.delete(`mcpsid:${alias}`);
+    this.#dropSession(f);
     // Its channel carried this file: not any more, and once it carries none, the session's own and every file's again.
     const heard = channelOf(m);
     if (heard?.includes(alias)) {
@@ -747,7 +753,7 @@ export class SessionCore {
     await new Promise((r) => setTimeout(r, 50));
     for (const l of [...this.#listeners]) l.close();
     for (const n of [...this.#notifiers]) n.close();
-    for (const [k] of this.#kv.list({ prefix: "mcpsid:" })) this.#kv.delete(k);
+    for (const prefix of [SESSION_KEY, "mcpsid:"]) for (const [k] of this.#kv.list({ prefix })) this.#kv.delete(k);
     // The call log stays readable for LOG_AFTER_END_MS, then goes.
     await this.#place.alarm.set(Date.now() + LOG_AFTER_END_MS);
     const ended = this.#place.files?.ended;
@@ -1032,24 +1038,31 @@ export class SessionCore {
     return r.ok;
   }
 
+  /** Forgets a connection's MCP session, unless the connection is open here (by another open than the one that failed). */
+  #dropSession(f: OpenFile) {
+    if (f.connection !== undefined && !this.#files().some((x) => x.connection === f.connection)) this.#kv.delete(sessionKey(f));
+  }
+
   /** The connection's MCP session: initialize once, and its Mcp-Session-Id ("" when the server keeps none) kept here. */
   async #connInit(f: OpenFile): Promise<string> {
     const a = await this.#connPost(f, { jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "alto-session", version: "1.0.0" } } });
     if (a.status >= 400) throw new UpstreamError(`${f.app} answered ${a.status} to initialize.`);
     const sid = a.headers["mcp-session-id"] ?? "";
     await this.#connPost(f, { jsonrpc: "2.0", method: "notifications/initialized" }, sid || undefined).catch(() => {});
-    this.#kv.put(`mcpsid:${f.alias}`, sid);
+    this.#kv.put(sessionKey(f), sid);
+    // Those kept by alias until Dec 24 may be another connection's: none is used, and none stays.
+    for (const [k] of this.#kv.list({ prefix: "mcpsid:" })) this.#kv.delete(k);
     return sid;
   }
 
   async #connRpc(f: OpenFile, method: string, params: unknown): Promise<unknown> {
     for (let attempt = 0; ; attempt++) {
-      const kept = this.#kv.get<string>(`mcpsid:${f.alias}`);
+      const kept = this.#kv.get<string>(sessionKey(f));
       const sid = kept ?? (await this.#connInit(f));
       const a = await this.#connPost(f, { jsonrpc: "2.0", id: 1, method, params }, sid || undefined);
       // A session the server forgot: initialize again, once.
       if (sid && (a.status === 404 || a.status === 400) && attempt === 0) {
-        this.#kv.delete(`mcpsid:${f.alias}`);
+        this.#kv.delete(sessionKey(f));
         continue;
       }
       const answer = rpcAnswerOf(a.body, a.headers["content-type"] ?? null, 1);
