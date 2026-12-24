@@ -25,7 +25,7 @@ export type {
   SharedSummary as SharedConnection,
   ConnectionsSummary as CloudConnections,
 } from "../../../cloud/connections";
-import type { ConnectionPolicy, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../cloud/connections";
+import type { ConnectionPolicy, CustomSummary as CustomConnection, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../cloud/connections";
 import { promptQueue } from "./prompt-queue";
 import { answerAddPrompt } from "./shell-actions";
 import { standing } from "./ai-account";
@@ -54,8 +54,8 @@ const askHost = <T>(host: string, again: Again, method: string, path: string, bo
   );
 
 /** A host's custom connections for its agent sessions (`host`: as post's). */
-export async function hostConnections(host: string): Promise<{ id: string; label: string; url: string }[]> {
-  return (await askHost<{ custom: { id: string; label: string; url: string }[] }>(host, "repeatable", "GET", "/custom")).custom;
+export async function hostConnections(host: string): Promise<Pick<CustomConnection, "id" | "label" | "url" | "auth">[]> {
+  return (await askHost<{ custom: Pick<CustomConnection, "id" | "label" | "url" | "auth">[] }>(host, "repeatable", "GET", "/custom")).custom;
 }
 
 export const onCloudConnectionsChanged = connections.onChanged;
@@ -212,11 +212,17 @@ const SIGN_IN_HOST = "alto-connection-sign-in-host:";
  * sends it back to /settings/connections, where finishSignIn() adds the connection and tells this window. Answers
  * the connection, or throws: the window was closed, the server refused, ten minutes passed.
  */
-export async function addWithSignIn(target: AddTarget, popup: Window, signIn?: string, host?: string): Promise<{ id: string }> {
+export const addWithSignIn = (target: AddTarget, popup: Window, signIn?: string, host?: string) =>
+  // The sign-in host the dialog named: the cloud refuses a server that now sends the person elsewhere.
+  throughSignIn({ ...target, ...(signIn ? { signIn } : {}) }, popup, host);
+
+/** Sign in again, for a connection of the person's agent sessions: the new sign-in takes the old one's place, and it goes on where it was. */
+export const renewSignIn = (id: string, popup: Window, host?: string) => throughSignIn({ renew: id }, popup, host);
+
+async function throughSignIn(ask: Record<string, unknown>, popup: Window, host?: string): Promise<{ id: string }> {
   let url: URL;
   try {
-    // The sign-in host the dialog named: the cloud refuses a server that now sends the person elsewhere.
-    url = new URL((await post<{ url: string }>("/custom/oauth", "repeatable", { ...target, ...(signIn ? { signIn } : {}) }, host)).url);
+    url = new URL((await post<{ url: string }>("/custom/oauth", "repeatable", ask, host)).url);
   } catch (e) {
     popup.close();
     throw e;

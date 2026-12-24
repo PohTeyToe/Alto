@@ -22,7 +22,7 @@ import type { HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { hostLogins } from "../lib/live-workers/saved-hosts";
 import { sessionIdIn } from "../../../cloud/agent-sessions";
-import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
+import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection, renewSignIn } from "../lib/connections-account";
 import {
   SESSION_APP,
   aliasFrom,
@@ -1140,12 +1140,27 @@ function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { se
   const [tools, setTools] = useState(false);
   /** The host's other connections to the same address: each has limits of its own. */
   const [twins, setTwins] = useState<{ id: string; label: string }[]>([]);
+  /** Whether the connection signs in at its server, so its person can sign in again here. */
+  const [signsIn, setSignsIn] = useState(false);
+  /** Signing in again: under way, done, or why not. */
+  const [again, setAgain] = useState<{ busy?: true; done?: true; error?: string }>({});
   useEffect(() => {
-    if (!tools || !everywhere) return;
+    if (!tools || !f.kind) return;
     let dead = false;
-    void hostConnections(everywhere).then((cs) => !dead && setTwins(cs.filter((c) => c.id !== f.connection && c.url === f.url)), () => {});
+    void (everywhere ? hostConnections(everywhere) : loadCloudConnections().then((c) => c?.custom ?? [])).then((cs) => {
+      if (dead) return;
+      if (everywhere) setTwins(cs.filter((c) => c.id !== f.connection && c.url === f.url));
+      setSignsIn(cs.find((c) => c.id === f.connection)?.auth === "oauth");
+    }, () => {});
     return () => void (dead = true);
-  }, [tools, everywhere, f.connection, f.url]);
+  }, [tools, everywhere, f.kind, f.connection, f.url]);
+  const signInAgain = () => {
+    const popup = window.open("about:blank", "_blank", "popup,width=520,height=720");
+    if (!popup) return setAgain({ error: "Your browser blocked the sign-in window." });
+    setAgain({ busy: true });
+    // Its tools are read with the new sign-in at once: that says whether it works.
+    void renewSignIn(f.connection!, popup, everywhere).then(() => (setAgain({ done: true }), onSwitch({ refresh: true })), (e: Error) => setAgain({ error: e.message }));
+  };
   /** The session as the file's app knows it: an app that asks which session is which shows its last characters too. */
   const [known, setKnown] = useState<string>();
   useEffect(() => {
@@ -1192,6 +1207,15 @@ function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { se
               Read tools again
             </button>
           </p>
+          {signsIn && (
+            <p className={agentsEmpty}>
+              {again.done ? "Signed in again. It goes on where it stopped." : "If its sign-in stopped working, sign in again as the same person. It stays open and goes on where it stopped."}{" "}
+              <button className={ghostButton} disabled={again.busy} onClick={signInAgain}>
+                Sign in again
+              </button>
+              {again.error && <span className={agentsError} role="alert">{again.error}</span>}
+            </p>
+          )}
           {everywhere && (
             <p className={agentsEmpty}>
               Applies to this connection in every session.

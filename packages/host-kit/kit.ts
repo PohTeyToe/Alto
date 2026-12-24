@@ -126,6 +126,8 @@ export { fileBlobObjects } from "./file-blobs";
 // isPrivateAddress is its address rule alone, for the host's own fetches (a shell's client document, a did:web
 // document), which may reach Alto's hosts as a box may not.
 export { checkEgress, isPrivateAddress, withoutKeys, type EgressVerdict, type Network } from "../../workers/cloud/egress";
+// An app's server secrets as its publisher uploads them (workers/cloud/secrets.ts), checked against its DID document.
+export { MAX_UPLOAD_BYTES, SecretsError, verifySecrets } from "../../workers/cloud/secrets";
 // How verifyDeploy's `fetcher` answers a `/__alto/did?id=<did>` request (no redirects, 64 KB, JSON, the DID's own
 // document), over the network fetch a host passes: on Node, one that keeps off private addresses.
 export { fetchDidDocument } from "../../workers/dashboard/src/lib/swbn/did-fetch";
@@ -198,7 +200,7 @@ export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInf
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 49;
+export const KIT_VERSION = 50;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host

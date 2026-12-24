@@ -343,7 +343,7 @@ async function rolesRoute(request: Request, user: string, exports: any): Promise
  * - Custom ones, for Alto's own Add connection dialog: POST /connections/custom/probe { app, liveWorker?, url } (does the server sign
  *   people in itself?), POST /connections/custom { app, liveWorker?, url, label?, key? } (with the key the person
  *   typed there, or none), POST /connections/custom/oauth { app, liveWorker?, url, label? } (the server's sign-in
- *   URL) and { code, state, iss? } (finish it), DELETE /connections/custom/<id> (remove; with ?app= only that app's).
+ *   URL; { renew: <id> } for a new sign-in in the old one's place) and { code, state, iss? } (finish it), DELETE /connections/custom/<id> (remove; with ?app= only that app's).
  * - An app frame's calls, which the shell relays with what the app's signed manifest declares: POST
  *   /connections/call { app, declared, id, request } and POST /connections/list { app, declared }.
  */
@@ -449,6 +449,12 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       const b = await body();
       if (b.code === undefined && b.state === undefined) {
         if (!fromShell()) return fail("bad-origin", "Add connections from Alto's own page.", 403);
+        // Signing in again, for a connection of the person's agent sessions.
+        if (b.renew !== undefined) {
+          if (typeof b.renew !== "string" || !CUSTOM_ID.test(b.renew)) return fail("not-found", "No such connection.", 404);
+          const r: { url: string } | { refused: RefusalCode; message: string } = await account.renewCustom(user, b.renew, SESSION_APP, `${origin}/settings/connections`);
+          return "refused" in r ? refused(r) : json(r);
+        }
         const input = await customInput(b);
         if (input instanceof Response) return input;
         const r: { url: string } | { refused: RefusalCode; message: string } = await account.startCustom(user, input, `${origin}/settings/connections`, typeof b.signIn === "string" ? b.signIn.slice(0, 253) : undefined);

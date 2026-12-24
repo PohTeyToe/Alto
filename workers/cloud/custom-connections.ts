@@ -93,6 +93,8 @@ const CUSTOM_ROW = "custom-row:";
 interface CustomRow extends CustomSummary {
   /** auth "key": the key. auth "oauth": an OAuthSecret as JSON. */
   secret?: Sealed;
+  /** When its person signed in again (renew). A refresh begun before that keeps nothing. */
+  renewed?: number;
 }
 
 /** A custom connection's sign-in: its tokens, and what refreshing them takes. */
@@ -106,6 +108,8 @@ interface OAuthSecret {
 }
 
 interface CustomState extends CustomInput {
+  /** The connection this sign-in is for, when it renews one. */
+  renew?: string;
   at: number;
   redirectUri: string;
   /** An OAuthSecret without tokens, and the PKCE verifier, as JSON. */
@@ -216,59 +220,87 @@ export class CustomConnections {
    */
   async start(input: CustomInput, redirectUri: string, signIn?: string): Promise<{ url: string } | Refused> {
     try {
-      const { url } = this.#checkInput(input);
-      const sdk = await import("@modelcontextprotocol/client");
-      const fetchFn = this.#sdkFetch;
-      let info;
-      try {
-        info = await sdk.discoverOAuthServerInfo(url, { fetchFn });
-      } catch (e) {
-        if (e instanceof Refusal) throw e;
-        throw customRefusal("unavailable", `${url.hostname} doesn't say how to sign in. Use a key instead.`);
-      }
-      const metadata = info.authorizationServerMetadata;
-      if (!metadata?.authorization_endpoint) throw customRefusal("bad-request", `${url.hostname} offers no sign-in. Use a key instead.`);
-      // The resource the token is for, always (RFC 8707): the server's own name for itself when it is this server, else
-      // its address. An authorization server the app's server names may be another service's: without it, that
-      // service's token for its own API would go to the app's server.
-      const named = info.resourceMetadata?.resource;
-      const resource = typeof named === "string" && URL.canParse(named) && new URL(named).origin === url.origin ? named : url.href;
-      let client;
-      try {
-        client = await sdk.registerClient(info.authorizationServerUrl, {
-          metadata,
-          clientMetadata: { client_name: "Alto", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" },
-          fetchFn,
-        });
-      } catch (e) {
-        if (e instanceof Refusal) throw e;
-        throw customRefusal("unavailable", `${url.hostname} didn't register Alto for a sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}. Use a key instead.`);
-      }
-      const state = randomId(24);
-      const { authorizationUrl, codeVerifier } = await sdk.startAuthorization(info.authorizationServerUrl, { metadata, clientInformation: client, redirectUrl: redirectUri, state, resource });
-      if (authorizationUrl.protocol !== "https:") throw customRefusal("bad-request", `${url.hostname}'s sign-in page isn't https.`);
-      // The person agreed to sign in where the dialog said (probe): a server that now names another is refused.
-      if (signIn !== undefined && authorizationUrl.hostname !== signIn) throw customRefusal("bad-request", `${url.hostname} now signs people in at ${authorizationUrl.hostname}, not ${signIn}. Add the connection again.`);
-      const now = Date.now();
-      const states = Object.fromEntries(Object.entries(this.#kv.get<Record<string, CustomState>>("custom-states") ?? {}).filter(([, s]) => now - s.at < CONNECT_TTL_MS));
-      const pending = { issuer: info.authorizationServerUrl, metadata, client, resource, codeVerifier };
-      states[state] = {
-        app: input.app,
-        ...(input.liveWorker ? { liveWorker: input.liveWorker } : {}),
-        url: url.href,
-        ...(input.label ? { label: input.label } : {}),
-        at: now,
-        redirectUri,
-        secret: await this.#place.seal(`custom-state:${state}`, JSON.stringify(pending)),
-      };
-      this.#kv.put("custom-states", states);
-      return { url: authorizationUrl.href };
+      return await this.#start(input, this.#checkInput(input).url, redirectUri, { signIn });
     } catch (e) {
       return asRefused(e);
     }
   }
 
-  /** Finishes that sign-in with the code and state the server sent the browser back with: the connection, added. */
+  /**
+   * Starts a new sign-in for connection `id` of `app`, at the server that signed it in before. finish() puts it in the
+   * old one's place: the connection keeps its id, and with it its limits and whatever a session keeps of it (its alias,
+   * the position of its events). Until then, and if it is never finished, the old one stays.
+   */
+  async renew(id: string, app: string, redirectUri: string): Promise<{ url: string } | Refused> {
+    try {
+      const row = this.#customRow(id);
+      if (!row || row.app !== app) throw customRefusal("not-found");
+      if (row.auth !== "oauth" || !row.secret) throw customRefusal("bad-request", `${row.label} has no sign-in to renew.`);
+      const { issuer, metadata } = JSON.parse(await this.#place.open(`${CUSTOM}:${id}`, row.secret)) as OAuthSecret;
+      // The page the person signed in at (start took none without): the same host again, or it is added anew.
+      const signIn = new URL(String(metadata?.authorization_endpoint ?? issuer)).hostname;
+      const { url, label, liveWorker } = row;
+      return await this.#start({ app, url, label, ...(liveWorker ? { liveWorker } : {}) }, new URL(url), redirectUri, { renew: id, issuer, signIn });
+    } catch (e) {
+      return asRefused(e);
+    }
+  }
+
+  async #start(input: CustomInput, url: URL, redirectUri: string, expect: { signIn?: string; issuer?: string; renew?: string }): Promise<{ url: string }> {
+    const sdk = await import("@modelcontextprotocol/client");
+    const fetchFn = this.#sdkFetch;
+    let info;
+    try {
+      info = await sdk.discoverOAuthServerInfo(url, { fetchFn });
+    } catch (e) {
+      if (e instanceof Refusal) throw e;
+      throw customRefusal("unavailable", `${url.hostname} doesn't say how to sign in. Use a key instead.`);
+    }
+    // A renewal goes where the person signed in before: a server that now names another place is added anew, on purpose.
+    if (expect.issuer !== undefined && info.authorizationServerUrl !== expect.issuer) {
+      throw customRefusal("bad-request", `${url.hostname} now signs people in at ${new URL(info.authorizationServerUrl).hostname}, not where this connection was signed in. Add the connection again.`);
+    }
+    const metadata = info.authorizationServerMetadata;
+    if (!metadata?.authorization_endpoint) throw customRefusal("bad-request", `${url.hostname} offers no sign-in. Use a key instead.`);
+    // The resource the token is for, always (RFC 8707): the server's own name for itself when it is this server, else
+    // its address. An authorization server the app's server names may be another service's: without it, that
+    // service's token for its own API would go to the app's server.
+    const named = info.resourceMetadata?.resource;
+    const resource = typeof named === "string" && URL.canParse(named) && new URL(named).origin === url.origin ? named : url.href;
+    let client;
+    try {
+      client = await sdk.registerClient(info.authorizationServerUrl, {
+        metadata,
+        clientMetadata: { client_name: "Alto", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" },
+        fetchFn,
+      });
+    } catch (e) {
+      if (e instanceof Refusal) throw e;
+      throw customRefusal("unavailable", `${url.hostname} didn't register Alto for a sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}. Use a key instead.`);
+    }
+    const state = randomId(24);
+    const { authorizationUrl, codeVerifier } = await sdk.startAuthorization(info.authorizationServerUrl, { metadata, clientInformation: client, redirectUrl: redirectUri, state, resource });
+    if (authorizationUrl.protocol !== "https:") throw customRefusal("bad-request", `${url.hostname}'s sign-in page isn't https.`);
+    // The person agreed to sign in where the dialog said (probe), or did before (renew): a server that now names another is refused.
+    if (expect.signIn !== undefined && authorizationUrl.hostname !== expect.signIn) throw customRefusal("bad-request", `${url.hostname} now signs people in at ${authorizationUrl.hostname}, not ${expect.signIn}. Add the connection again.`);
+    const now = Date.now();
+    const states = Object.fromEntries(Object.entries(this.#kv.get<Record<string, CustomState>>("custom-states") ?? {}).filter(([, s]) => now - s.at < CONNECT_TTL_MS));
+    const pending = { issuer: info.authorizationServerUrl, metadata, client, resource, codeVerifier };
+    states[state] = {
+      app: input.app,
+      ...(input.liveWorker ? { liveWorker: input.liveWorker } : {}),
+      url: url.href,
+      ...(input.label ? { label: input.label } : {}),
+      ...(expect.renew ? { renew: expect.renew } : {}),
+      at: now,
+      redirectUri,
+      secret: await this.#place.seal(`custom-state:${state}`, JSON.stringify(pending)),
+    };
+    this.#kv.put("custom-states", states);
+    return { url: authorizationUrl.href };
+  }
+
+  /** Finishes that sign-in with the code and state the server sent the browser back with: the connection, added or renewed. */
   async finish(code: string, state: string, iss?: string): Promise<CustomSummary | Refused> {
     try {
       const states = this.#kv.get<Record<string, CustomState>>("custom-states") ?? {};
@@ -276,7 +308,7 @@ export class CustomConnections {
       delete states[state];
       this.#kv.put("custom-states", states);
       if (!s || Date.now() - s.at > CONNECT_TTL_MS) throw customRefusal("bad-request", "That sign-in expired or isn't this account's. Add the connection again.");
-      const { url } = this.#checkInput(s);
+      const url = s.renew ? new URL(s.url) : this.#checkInput(s).url;
       const { codeVerifier, ...kept } = JSON.parse(await this.#place.open(`custom-state:${state}`, s.secret)) as Omit<OAuthSecret, "tokens"> & { codeVerifier: string };
       const sdk = await import("@modelcontextprotocol/client");
       let got;
@@ -296,10 +328,27 @@ export class CustomConnections {
         throw customRefusal("unavailable", `${url.hostname} refused the sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}.`);
       }
       const secret: OAuthSecret = { ...kept, tokens: tokensOf(got) };
-      return await this.#add(s, url, "oauth", JSON.stringify(secret));
+      return s.renew ? await this.#renewed(s.renew, secret) : await this.#add(s, url, "oauth", JSON.stringify(secret));
     } catch (e) {
       return asRefused(e);
     }
+  }
+
+  /** Connection `id` with its new sign-in, and the old one's tokens ended where they were issued. */
+  async #renewed(id: string, secret: OAuthSecret): Promise<CustomSummary> {
+    const sealed = await this.#place.seal(`${CUSTOM}:${id}`, JSON.stringify(secret));
+    const row = this.#customRow(id);
+    if (!row) {
+      // Removed meanwhile: the new sign-in is kept nowhere.
+      await this.#revoke(secret, secret.tokens);
+      throw customRefusal("not-found");
+    }
+    const { secret: old, ...shown } = row;
+    this.#putCustom(id, { ...row, secret: sealed, renewed: Date.now() });
+    // The new one is in place: a refresh of the old one under way ends its own tokens (#customAccess).
+    const was = old && (await this.#place.open(`${CUSTOM}:${id}`, old).then((plain) => JSON.parse(plain) as OAuthSecret, () => undefined));
+    if (was) await this.#revoke(was, was.tokens);
+    return shown;
   }
 
   /**
@@ -314,10 +363,10 @@ export class CustomConnections {
     this.#kv.delete(`uses:${id}`);
     this.#kv.delete(`former:${id}`);
     if (row.auth === "oauth" && row.secret) {
-      // A refresh under way finishes first, so the tokens it gets are ended too (it finds the row gone).
-      const late = await this.#refreshing.get(id)?.catch(() => undefined);
+      // A refresh under way finishes first: it finds the row gone and ends the tokens it got (#customAccess).
+      await this.#refreshing.get(id)?.catch(() => undefined);
       const secret = await this.#place.open(`${CUSTOM}:${id}`, row.secret).then((plain) => JSON.parse(plain) as OAuthSecret, () => undefined);
-      if (secret) await this.#revoke(secret, late ?? secret.tokens);
+      if (secret) await this.#revoke(secret, secret.tokens);
     }
     return { removed: true, app: row.app, ...(row.liveWorker ? { liveWorker: row.liveWorker } : {}) };
   }
@@ -382,9 +431,10 @@ export class CustomConnections {
         }
         const tokens = tokensOf(got);
         const sealed = await this.#place.seal(`${CUSTOM}:${row.id}`, JSON.stringify({ ...secret, tokens }));
-        // Removed meanwhile: its new tokens are kept nowhere, and remove, which waits for this, ends them.
         const now = this.#customRow(row.id);
-        if (now) this.#putCustom(row.id, { ...now, secret: sealed });
+        if (now && now.renewed === row.renewed) this.#putCustom(row.id, { ...now, secret: sealed });
+        // Removed or signed in again meanwhile: what this got is kept nowhere, and ends with the sign-in it is of.
+        else await this.#revoke(secret, tokens);
         return tokens;
       })().finally(() => this.#refreshing.delete(row.id));
       this.#refreshing.set(row.id, refreshing);

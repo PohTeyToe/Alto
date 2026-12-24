@@ -239,6 +239,15 @@ export declare function checkEgress(url: URL, network: Network, lookup?: (host: 
  * and the like; before kit 49, without a fixed list of six key headers).
  */
 export declare function withoutKeys(headers: Headers, url: URL): Headers;
+/** Kit 50: the largest upload verifySecrets takes, in bytes as sent. */
+export declare const MAX_UPLOAD_BYTES: number;
+/** Kit 50: why an upload was refused, with the status to answer. */
+export declare class SecretsError extends Error {
+  readonly status: number;
+  constructor(message: string, status?: number);
+}
+/** Kit 50: an app's server secrets as its publisher sent them for `did` (a Cloud upload's body), checked against a key its DID document lists now. */
+export declare function verifySecrets(body: unknown, did: string, options?: { fetcher?: (url: string) => Promise<Response> }): Promise<{ secrets: Record<string, string>; iat: number }>;
 /**
  * True for an address that isn't on the public internet (or isn't an address at all): loopback, private, link-local,
  * CGNAT and Tailscale, multicast, reserved, and IPv6 forms of them. checkEgress's address rule, for a host's own
@@ -1123,6 +1132,8 @@ export declare class CustomConnections {
   probe(url: string): Promise<{ oauth: boolean; signIn?: string } | CustomRefused>;
   add(input: CustomInput, key?: string): Promise<CustomSummary | CustomRefused>;
   start(input: CustomInput, redirectUri: string, signIn?: string): Promise<{ url: string } | CustomRefused>;
+  /** Kit 50: a new sign-in for connection `id` of `app`, where it was signed in before; finish puts it in the old one's place, and the connection keeps its id. */
+  renew(id: string, app: string, redirectUri: string): Promise<{ url: string } | CustomRefused>;
   finish(code: string, state: string, iss?: string): Promise<CustomSummary | CustomRefused>;
   remove(id: string, app?: string, liveWorker?: string): Promise<{ removed: boolean; app?: string; liveWorker?: string }>;
   memberLeft(id: string, user: string): void;

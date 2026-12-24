@@ -300,7 +300,13 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     return this.#customs.start(input, redirectUri, signIn);
   }
 
-  /** Finishes that sign-in with the code and state the server sent the browser back with: the connection, added. */
+  /** Starts a new sign-in for one of this user's connections of `app`, which finishCustom() puts in the old one's place. */
+  renewCustom(user: string, id: string, app: string, redirectUri: string): Promise<{ url: string } | Refused> {
+    this.#bind(user);
+    return this.#customs.renew(id, app, redirectUri);
+  }
+
+  /** Finishes that sign-in with the code and state the server sent the browser back with: the connection, added or renewed. */
   finishCustom(user: string, code: string, state: string, iss?: string): Promise<CustomSummary | Refused> {
     this.#bind(user);
     return this.#customs.finish(code, state, iss);
