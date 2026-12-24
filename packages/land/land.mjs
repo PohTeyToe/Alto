@@ -242,7 +242,8 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
       const text = readFileSync(join(ROOT, ".github/CODEOWNERS"), "utf8");
       const files = await changedFiles(base, sha, ROOT);
       const who = await run("gh", ["api", "user", "--jq", ".login"]);
-      const login = who.code === 0 ? who.stdout.trim() : "";
+      const login = who.code === 0 && who.stdout.trim();
+      if (!login) return; // whose land it is isn't known, so neither is which files are someone else's
       for (const [owners, list] of ownedByOthers(text, files, login)) {
         const shown = list.slice(0, 5).join(", ") + (list.length > 5 ? ` and ${list.length - 5} more` : "");
         console.log(`land: note: ${owners} own${owners.includes(" ") ? "" : "s"} ${shown}. It lands all the same; tell them if they should know.`);
