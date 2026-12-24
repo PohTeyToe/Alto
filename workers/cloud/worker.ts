@@ -314,7 +314,7 @@ export async function getPublicWith(env: Env, raw: string, max: number, timeoutM
 }
 
 /**
- * The BUNDLES object a URL names: a build's address (bundleUrl), or its old one on a store origin
+ * The BUNDLES object a URL names: a build's address (bundleUrl), or its old one on a shell origin
  * (/api/cloud/bundles/<DID>/<hash>, which redirects there).
  */
 function keptBundle(env: Env, url: URL): string | undefined {
