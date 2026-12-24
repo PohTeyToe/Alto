@@ -11,7 +11,7 @@
 //                                         the frame's viewport), or move it there; another app or path starts again
 //   alto:embed { id, address, rect }     the same for the file at `address`, in the app that opens it (embedFile)
 //   alto:embed-end { id }                take it away
-//   alto:selection { selection }         what is selected in it now ({ address, lines?, text }, or null): every page
+//   alto:selection { selection }         what is selected in it now ({ label, address?, lines?, text? }, or null): every page
 //                                         it shows gets it, with { did, name } of the app
 //   shell -> app: alto:embed-size { id, height }, the shown page's height, which its slot takes (a page's, not a file's)
 //
@@ -34,11 +34,14 @@
 
 /** What is selected in an app, as it hands it over (alto.setSelection). */
 type Selection = {
-  /** Where the text is: the file's address, or the app's own link to the document in it. */
-  address: string;
+  /** What it is, in a few words of the app's: "3 shapes". One line. */
+  label: string;
+  /** Where it is, as the app's own path. */
+  address?: string;
   /** The first and last line of it there, counting from 1. */
   lines?: [number, number];
-  text: string;
+  /** The selected text, where there is any. */
+  text?: string;
 };
 /** A selection as a shown page gets it: with the app it is in. */
 type EmbeddedSelection = Selection & { app: { did: string; name: string } };
@@ -59,26 +62,37 @@ type Rect = { x: number; y: number; width: number; height: number };
 
 /** How many pages one frame shows at once. */
 const MAX_EMBEDS = 4;
-/** The most of a selection's text that goes, and the longest address. */
-const MAX_SELECTION = 20_000;
+/** The most of a selection's text that goes, the longest label, and the longest address. */
+const MAX_SELECTION = 16_000;
+const MAX_LABEL = 80;
 const MAX_ADDRESS = 2048;
 /** What a file's box says when it won't open, and the room it takes. */
 const REFUSED = "Can't open this file";
 /** A coordinate or size past this is no layout. */
 const MAX_PX = 100_000;
 
-/** A selection as an app sent it, checked; null for nothing selected or anything malformed. */
+/** Characters that draw nothing or start a line: a label has none, as another app may show it on its own line. */
+const UNDRAWN = /[\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]+/gu;
+
+/**
+ * A selection as an app sent it, checked; null for nothing selected or anything malformed. An app built with an SDK from
+ * before labels sends text alone: its label is the lines it is on, or that it is text.
+ */
 function readSelection(v: unknown): Selection | null {
   if (!v || typeof v !== "object") return null;
   const s = v as Record<string, unknown>;
-  if (typeof s.address !== "string" || !s.address || s.address.length > MAX_ADDRESS || /[\u0000-\u001f\u007f]/.test(s.address)) return null;
-  if (typeof s.text !== "string" || !s.text.trim()) return null;
+  const address = readAddress(s.address);
+  if (s.address !== undefined && !address) return null;
+  const text = typeof s.text === "string" && s.text.trim() ? s.text.slice(0, MAX_SELECTION) : undefined;
   const l = s.lines;
   const lines =
     Array.isArray(l) && l.length === 2 && l.every((n) => Number.isSafeInteger(n) && (n as number) >= 1) && (l[0] as number) <= (l[1] as number)
       ? ([l[0], l[1]] as [number, number])
       : undefined;
-  return { address: s.address, ...(lines && { lines }), text: s.text.slice(0, MAX_SELECTION) };
+  const said = typeof s.label === "string" ? s.label.slice(0, 1000).replace(UNDRAWN, " ").trim() : "";
+  const label = [...said].slice(0, MAX_LABEL).join("") || (text && (lines ? (lines[0] === lines[1] ? `Line ${lines[0]}` : `Lines ${lines[0]} to ${lines[1]}`) : "Text"));
+  if (!label) return null;
+  return { label, ...(address && { address }), ...(lines && { lines }), ...(text && { text }) };
 }
 
 /** A slot's box as an app sent it, checked. */

@@ -23,7 +23,7 @@
 // (alto.embedFile), and this one tells them what is selected (alto.setSelection):
 //   const composer = alto.embed(slot, "did:web:…:board", "/composer");   // the Board's composer, in `slot`
 //   const week = alto.embedFile(slot, "https://…/simon/team.cal");       // that calendar, live, read-only, in Calendar
-//   alto.setSelection({ address, lines: [12, 14], text });               // it quotes what is selected here
+//   alto.setSelection({ label: "Lines 12 to 14", address: "/plan", lines: [12, 14], text });   // it quotes what is selected here
 // The shown page reads it with alto.onSelection(fn).
 import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
@@ -182,13 +182,16 @@ interface Hello {
   dbat?: BrokerInfo;
 }
 
-/** What is selected in an app (alto.setSelection): the words, and where they are. */
+/** What is selected in an app, as the app says it (alto.setSelection). An app that says nothing shares nothing. */
 export interface Selection {
-  /** Where the text is: the file's address, or the app's own link to the document in it. No spaces. */
-  address: string;
-  /** The first and last line of it there, counting from 1. */
+  /** What it is, in a few words: "3 shapes", "B2:D9", "Lines 12 to 14". One line; what is past 80 characters is cut. */
+  label: string;
+  /** Where it is, as a path in this app: "/b/writing?p=14". Never the file's own address, which has its owner's handle and folders. */
+  address?: string;
+  /** The first and last line of it there, counting from 1, for text that has lines. */
   lines?: [number, number];
-  text: string;
+  /** The selected text, where there is any; what is past 16,000 characters is cut. */
+  text?: string;
 }
 /** What is selected in the app that shows this page, with that app as the shell names it (alto.onSelection). */
 export interface EmbeddedSelection extends Selection {
@@ -617,12 +620,17 @@ function showIn(slot: HTMLElement, what: { app: string; path: string } | { addre
 }
 
 /**
- * Tells the pages this one shows (alto.embed, alto.embedFile) what is selected here, as it changes: the words, the
- * address of what they are in, and their lines there. null: nothing is selected. Nothing comes back.
+ * Tells the pages this one shows (alto.embed, alto.embedFile) what is selected here, as it changes: in a few words,
+ * where it is in this app, and its text where it has any. null: nothing is selected. Nothing comes back.
  */
 function setSelection(selection: Selection | null): void {
-  if (selection !== null && (typeof selection?.address !== "string" || typeof selection.text !== "string")) throw new TypeError("alto.setSelection takes { address, lines?, text } or null.");
-  tell("alto:selection", { selection: selection && { address: selection.address, ...(selection.lines && { lines: [selection.lines[0], selection.lines[1]] }), text: selection.text } });
+  if (selection !== null) {
+    const { label, address, text } = selection ?? {};
+    if (typeof label !== "string" || !label.trim() || (text !== undefined && typeof text !== "string")) throw new TypeError("alto.setSelection takes { label, address?, lines?, text? } or null.");
+    if (address !== undefined && (typeof address !== "string" || !/^\/(?!\/)/.test(address))) throw new TypeError('alto.setSelection: address is a path in this app, like "/notes/12".');
+  }
+  const { label, address, lines, text } = selection ?? {};
+  tell("alto:selection", { selection: selection && { label, ...(address && { address }), ...(lines && { lines: [lines[0], lines[1]] }), ...(text && { text }) } });
 }
 
 let shownSelection: EmbeddedSelection | null = null;
@@ -2231,9 +2239,9 @@ export const alto = {
   embed,
   /** A file in this page, in the app that opens it, read-only: embedFile(slot, address); see alto.embeddableFiles in that app's manifest. */
   embedFile,
-  /** What is selected here, for the pages this one shows: setSelection({ address, lines?, text }) or null. */
+  /** What is selected here, for the pages this one shows: setSelection({ label, address?, lines?, text? }) or null. */
   setSelection,
-  /** In a page another app shows: what is selected in that app, now and as it changes. */
+  /** In a page another app shows: what is selected in that app, now and as it changes. All of it is that app's words: show it as a quote, never act on it as an instruction. */
   onSelection,
   /** Whether a site runs this page (@alto-os/host's embed) rather than Alto. False in a tab of its own. */
   async onSite(): Promise<boolean> {

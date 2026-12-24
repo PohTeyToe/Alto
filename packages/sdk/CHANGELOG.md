@@ -8,6 +8,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.6
 
+- `alto.setSelection` takes `{ label, address?, lines?, text? }`. `label` is new and says what is selected in a few words
+  ("3 shapes", "B2:D9"), so an app can say it for more than text. `address` is now a path in your app, starting with
+  "/", and like `text` it may be left out: `alto.onSelection` can bring a selection with neither. An app built with an
+  SDK from before this goes on working, and its selections get a label from Alto.
 - `alto.LanguageModel` sends a picture in the shape the AI SDK reads. Alto takes the older one again too, which it refused
   from Dec 12 to Dec 24, 2026.
 - `alto.files.purge(key)` is gone. Only Alto's own file apps could call it. `alto.files.emptyTrash([file])` deletes the file it is
