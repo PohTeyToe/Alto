@@ -206,8 +206,18 @@ next read. If you replace or delete the attachment while the stream still needs 
 If a part is missing or the byte count differs from `size`, the stream fails even if it has already returned
 some bytes. The remaining parts stay on disk. Restore the missing or damaged parts and call `blobs.get(key)` again.
 
-**Back up and restore each file's `host.sqlite` and `blobs/` together with altod stopped.** `host.sqlite` also holds
-the file's schedules: one that was pending in the backup is pending again, and runs at the next start if it is past due.
+**To back up a host, stop altod and copy its whole data folder (`--data`). To restore it, stop altod and put the copy in
+the folder's place.** Each part holds what no other does:
+
+- `altod.sqlite` (`apposd.sqlite` in an older folder): the owner, the sign-ins, the list of files and the builds' records.
+- `boxes/<id>/`: what the app saved in the file, in `liveworker.sqlite`.
+- `host/<id>/`: `host.sqlite` (the file's schedules and its attachments' index), `blobs/` (the attachments' bytes) and
+  `seal-key`, without which the app can't read what it sealed. Restore `host.sqlite` and `blobs/` together, from the same
+  copy. A schedule that was pending in the backup is pending again, and runs at the next start if it is past due.
+- `builds/`: the apps' code. Without it, a file opens again once a shell sends its build, or a newer one.
+
+If a file has run and its `liveworker.sqlite` is gone or empty, altod doesn't open it: its calls get `data-missing` (409),
+its schedules wait, and the log names the path. Put its `boxes/<id>/` back, and the next call opens it without a restart.
 
 When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
 Restore the missing parts to their original folder and restart altod. The next attachment read migrates the recovered bytes.

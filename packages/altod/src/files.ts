@@ -189,6 +189,18 @@ function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): 
   return blobs;
 }
 
+/**
+ * Refuses a file that has run and whose database is gone (a backup without boxes/, a disk that isn't mounted): its box
+ * would start on a new, empty one, as if nothing were wrong. SQLite also takes an empty file, as a cut-off copy can
+ * leave, for a new database. `ran` is recorded only once the box has made its database, so a crash never brings this.
+ */
+function checkData(o: FilesOptions, { id, ran }: FileRow) {
+  const path = join(boxDir(o.dataDir, id), BOX_DATABASE);
+  if (!ran || statSync(path, { throwIfNoEntry: false })?.size) return;
+  o.onLog?.(id, `Did not open this file, because its data is missing: ${path} is gone or empty. Restore it from a backup.`);
+  throw new FileError("data-missing", "This file's data is missing on this host, so it can't open. Restore it from a backup; altod's log says where it goes.", 409);
+}
+
 interface Live {
   box: Sandbox.Instance;
   worker: BoxedLiveWorker;
@@ -207,6 +219,15 @@ export function fileObject(o: FilesOptions) {
     try {
       return await open(ctx);
     } catch (e) {
+      // checkData's, which has logged why.
+      if (e instanceof FileError) {
+        return {
+          fetch() {
+            ctx.abort();
+            return answer(e, "host-error", 500);
+          },
+        };
+      }
       // Answered here, in altod's words: the 500 Pinboard would give could as well be an app's own.
       const full = noRoomToOpen(e, o.dataDir);
       o.onLog?.(ctx.id, `Could not open this file${full ? " (the disk is full)" : ""}: ${messageOf(e)}`);
@@ -225,8 +246,9 @@ export function fileObject(o: FilesOptions) {
 function openFile(o: FilesOptions) {
   return async (ctx: Pinboard.Context) => {
     const id = ctx.id;
+    const opened = o.store.file(id);
     // A request already reading its body can reach Pinboard after the file was deleted.
-    if (!o.store.file(id)) {
+    if (!opened) {
       return {
         fetch() {
           ctx.abort();
@@ -237,6 +259,8 @@ function openFile(o: FilesOptions) {
     const owner = o.store.owner();
     if (!owner) throw new Error(`altod has no owner in ${o.dataDir}. Run: ${altodCommand("init", o.dataDir)}`);
     const own = hostDir(o.dataDir, id);
+    // With this folder gone too, it isn't made anew either: a restore would mix with what was written there.
+    if (!existsSync(own)) checkData(o, opened);
     mkdirSync(own, { recursive: true, mode: 0o700 });
     const db = new DatabaseSync(join(own, HOST_DATABASE));
     const closeDb = () => {
@@ -347,6 +371,7 @@ function openFile(o: FilesOptions) {
     };
 
     const start = async (row: FileRow): Promise<Live> => {
+      checkData(o, row);
       const build = await keptBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
       const { record } = build;
