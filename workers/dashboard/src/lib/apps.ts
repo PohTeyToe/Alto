@@ -1,3 +1,4 @@
+import { copyOf } from "../../app-moves";
 import { equal, sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
 import { APPS, committed, done, KEYS, LIVE_FILES, META, REMOVED_PREFIX, req, store, transaction } from "./db";
@@ -56,6 +57,12 @@ export interface InstalledApp {
    * "pressed". Missing on an app they added themselves, and on every app from before Dec 23, 2026.
    */
   fromLink?: "new" | "pressed";
+  /**
+   * It is only opened, not added: a link or another app brought it, and the person hasn't pressed Add (brought.ts). It has
+   * its tab and is in Recents, but isn't on Home or among their apps. Missing once they add it, and on one a link
+   * brought before Dec 24, 2026, which is on Home.
+   */
+  brought?: Brought;
   /** The signed bundle (.wbn). */
   bundle: ArrayBuffer;
   /** SHA-256 of the bundle, hex. */
@@ -248,6 +255,16 @@ export interface AppSource {
   of?: string;
 }
 
+/** How an app that is only opened came here (InstalledApp.brought). `by`: the app that handed it over (app-install.ts); none for a link. */
+export interface Brought {
+  at: number;
+  by?: { name: string; did: string };
+  /** The person closed its bar. */
+  quiet?: true;
+  /** They were told, as its tab closed, how long it stays. */
+  told?: true;
+}
+
 export type AppSummary = Omit<InstalledApp, "bundle" | "pendingBundle"> & {
   /** Its manifest's description: what the app is, in a line. Read from the bundle for the list, never stored. */
   description?: string;
@@ -394,12 +411,18 @@ function summarize(app: InstalledApp): AppSummary {
   return description ? { ...summary, description } : summary;
 }
 
+/** The marks of an app that something else than the person brings (first-open.ts, brought.ts). One that is on their Home already, from another device, is theirs. */
+export async function broughtMarks(did: string, by?: Brought["by"]): Promise<Pick<InstalledApp, "fromLink" | "brought">> {
+  const theirs = ((await getHomeLayout()).away ?? []).some(({ app }) => copyOf([{ bundleId: app.did }], did));
+  return { fromLink: "new", ...(theirs ? {} : { brought: { at: Date.now(), ...(by && { by }) } }) };
+}
+
 /**
  * Brings an app's code in. A signed bundle whose id is already here updates
  * that app instead, so its origin and data stay.
  * It makes no file: opening the app does (src/lib/files.ts).
  */
-export async function installBundle(bytes: ArrayBuffer, source: AppSource, { fromLink = false }: { fromLink?: boolean } = {}): Promise<AppSummary> {
+export async function installBundle(bytes: ArrayBuffer, source: AppSource, { fromLink = false, by }: { fromLink?: boolean; by?: Brought["by"] } = {}): Promise<AppSummary> {
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
     const id = parseSignedBundle(input).did;
@@ -428,7 +451,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { fro
     size: ready.bundle.byteLength,
     addedAt: Date.now(),
     install: crypto.randomUUID(),
-    ...(fromLink ? { fromLink: "new" as const } : {}),
+    ...(fromLink ? await broughtMarks(ready.bundleId, by) : {}),
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
     ...manifestFields(ready.manifest),
@@ -546,7 +569,7 @@ export async function replaceBundle(
     icon: ready.meta.icon,
     source: source ? (ready.signedHere ? source : keepPin(base.source, didSource(source, ready.bundleId, ready.manifest.update))) : base.source,
     size: ready.bundle.byteLength,
-    ...(installing ? { install: crypto.randomUUID(), ...(fromLink ? {} : { fromLink: undefined }) } : {}),
+    ...(installing ? { install: crypto.randomUUID(), ...(fromLink ? {} : { fromLink: undefined, brought: undefined }) } : {}),
     bundle: ready.bundle,
     hash,
     sandbox: undefined,
@@ -1044,6 +1067,7 @@ export async function updateApp(
       | "moving"
       | "movedFrom"
       | "fromLink"
+      | "brought"
     >
   > & { updates?: Partial<UpdateState> },
   { notify = false, when }: { notify?: boolean; when?: (app: InstalledApp) => boolean } = {},

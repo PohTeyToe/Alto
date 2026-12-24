@@ -2457,11 +2457,11 @@ export const alto = {
     await ask("alto:open-external", { url });
   },
   /**
-   * Hands Alto a signed app bundle (.wbn bytes) to install: Alto asks the person in its own prompt, then installs
-   * the app and opens it in a tab. Rejects with code "declined" when they say no. The app it installs is like any
-   * other: its own sandbox, its own data, and its manifest's alto.network. A bundle of an installed app updates it, and
-   * only with a newer release; the very bundle installed only opens it. For one that isn't newer, Alto tells the
-   * person, and it rejects with "declined" once they close that, as after a no.
+   * Hands Alto a signed app bundle (.wbn bytes), such as an app this one made. Called on the person's press, one at a
+   * press, it opens in a tab at once, only opened: a bar over it says that this app handed it over and who made it, and
+   * has Add. One the person has already opens as it is, and Alto asks before a newer release replaces it. Without a press,
+   * Alto asks first, and this rejects with "declined" when they say no. It runs as any app does: its own sandbox, its own
+   * data, and its manifest's alto.network. The answer is the same whether the person had the app or not.
    */
   async install(bundle: ArrayBuffer): Promise<{ name: string; did: string }> {
     return (await ask<{ app: { name: string; did: string } }>("alto:install", { bundle }, PERSON_MS, [bundle])).app;

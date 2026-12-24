@@ -14,6 +14,7 @@ import { resumeRemovals } from "./lib/remove-app";
 import { db, storageBlocked } from "./lib/db";
 import { notice } from "./lib/stale-chunks";
 import { listApps } from "./lib/apps";
+import { watchBrought } from "./lib/brought";
 import { CHAT_ENTRY } from "./lib/public-apps";
 import { keepDecisions } from "./lib/decisions";
 import { tellUnsaved } from "./lib/unsaved";
@@ -66,6 +67,7 @@ function start() {
   restoreReturnHash();
   // An installed app back from signing in through Safari, which iOS started over here, goes back to paste its code (handoff.ts).
   resumeHandoff();
+  watchBrought();
   watchShellErrors();
   ensureShellStyles(fileShellError);
   pinViewport();

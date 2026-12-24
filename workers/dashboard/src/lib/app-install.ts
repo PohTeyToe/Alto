@@ -1,7 +1,8 @@
-// alto.install(bundle): an app hands Alto a signed bundle it made or holds (Bakeoff's Play: an app an agent built), and
-// Alto asks the person, in its own prompt, whether to install and open it. The bytes come from the frame, so no URL is
-// needed: nothing in a file can be fetched by a browser, so
-// an install link (?install=<url>) can't name a bundle a LiveWorker keeps.
+// alto.install(bundle): an app hands Alto a signed bundle it made or holds (Bakeoff's Play: an app an agent built). On the
+// person's press in the asking app it opens at once in a tab, only opened, not added (brought.ts): its bar says who handed
+// it over and who made it, and has Add. Without a press, Alto asks in its own prompt first. The bytes come from the
+// frame, so no URL is needed: nothing in a file can be fetched by a browser, so an install link (?install=<url>) can't name
+// a bundle a LiveWorker keeps.
 //
 // The installed app is any other app: its own sandbox origin from its DID, its manifest's alto.network for its
 // backend. Only signed bundles, by a key their DID lists (checked as the sandbox checks it, before anything else): the
@@ -9,13 +10,15 @@
 // read, with the same answer whether its DID is installed or not. A bundle whose DID is installed already updates
 // that app, as a drop does, which only its publisher's key can sign; unlike a drop, where
 // the person chose the file, it must be newer than the installed release, and the prompt says it is an update. The very
-// bundle installed (Play pressed again) only opens the app. One that isn't newer installs nothing: Alto tells the
-// person, and the asking app hears "declined" once they close that, as after a no, so it can't learn from the answer
-// or its timing whether an app is installed or on which release.
+// bundle installed (Play pressed again), or one that isn't newer, only opens the app. The asking app hears the same
+// whether the app was here or not, and on which release.
 import { authorLine } from "./publisher";
 import { shownName } from "./shown-name";
 import { sha256Hex } from "./swbn/digest";
-import { installBundle, listApps, verifySigned, type AppSummary, type InstalledApp } from "./apps";
+import { installBundle, verifySigned, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { openApp } from "./files";
+import { findOrCreateLiveFile } from "./live-files";
+import { say } from "./say";
 import { readBundleMeta } from "./bundle-meta";
 import { CloudError } from "./cloud";
 import { addedByPerson } from "./first-open";
@@ -56,7 +59,7 @@ export const answerInstallPrompt = prompts.answer;
  * What a bundle says it is, and what it would do to the app installed with its DID, read before anything is installed.
  * Throws CloudError for anything that isn't a bundle signed by a key its DID lists.
  */
-async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" | "appName" | "icon" | "appKey" | "publisher" | "answer">> {
+async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" | "appName" | "icon" | "appKey" | "publisher" | "answer"> & { here?: InstalledApp }> {
   if (!(bytes instanceof ArrayBuffer)) throw new CloudError("bad-request", "install(bundle) takes the bundle's bytes (an ArrayBuffer).");
   if (bytes.byteLength > BUNDLE_MAX_BYTES) throw new CloudError("too-big", "Bundles are at most 32 MB.");
   const input = new Uint8Array(bytes);
@@ -82,19 +85,42 @@ async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" 
   const installed = (await movedApp(did, moves)).app;
   if (!installed) return { name, did };
   const kind = installed.bundleId !== did ? "moving" : installed.hash === hash ? "open" : compareReleases(manifest, installed) > 0 ? "update" : "current";
-  return { name, did, installed: { name: installed.name, from: releaseLabel(installed), to: releaseLabel(manifest), kind } };
+  return { name, did, here: installed, installed: { name: installed.name, from: releaseLabel(installed), to: releaseLabel(manifest), kind } };
 }
 
+/** Opens tab `id`, beside the app that asked or in its place (Layout.tsx). */
+type Open = (id: string) => void;
+
 /**
- * alto.install(bundle) from `asker`'s frame: Alto's prompt, then the install (or the update of the app installed with
- * that DID). Resolves with the app installed, or rejects with describeBundle's errors, or with "declined" once the
- * person says no or closes the notice that there is nothing newer to install: the same answer either way.
+ * alto.install(bundle) from `asker`'s frame, on the person's press there (`pressed`): the app opens at once, only opened,
+ * not added (brought.ts), with who handed it over on its record. One the person has opens as it is; a newer build of it is
+ * asked about beside that, as it replaces theirs. The asking app hears the same in each case, so it can't learn which.
+ * With no press: Alto's prompt first, and a yes adds the app; "declined" once the person says no or closes the notice that
+ * there is nothing newer to install. Throws describeBundle's errors.
  */
-export async function requestInstall(asker: InstalledApp, bytes: unknown): Promise<AppSummary> {
-  const what = await describeBundle(bytes);
-  const [install] = await prompts.ask({ appName: shownName(asker.name, asker.bundleId), icon: asker.icon, appKey: asker.key, publisher: authorLine(asker), ...what, name: shownName(what.name, what.did), ...(what.installed ? { installed: { ...what.installed, name: shownName(what.installed.name, what.did) } } : {}) });
-  if (!install || what.installed?.kind === "current" || what.installed?.kind === "moving") throw new CloudError("declined", `${what.name} wasn't installed.`);
-  const same = what.installed?.kind === "open" && (await listApps()).find((a) => a.bundleId === what.did);
-  if (same) await addedByPerson(same.id);
-  return same || installBundle(bytes as ArrayBuffer, { kind: "file", value: `${what.name}.wbn` });
+export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: boolean, open: Open): Promise<{ name: string; did: string }> {
+  const { here, ...what } = await describeBundle(bytes);
+  const source: AppSource = { kind: "file", value: `${what.name}.wbn` };
+  const show = (app: AppSummary) => openApp(app.id).then((id) => id && open(id), (e: unknown) => say(e instanceof Error ? e.message : String(e), true));
+  const ask = async () => {
+    const [yes] = await prompts.ask({ appName: shownName(asker.name, asker.bundleId), icon: asker.icon, appKey: asker.key, publisher: authorLine(asker), ...what, name: shownName(what.name, what.did), ...(what.installed ? { installed: { ...what.installed, name: shownName(what.installed.name, what.did) } } : {}) });
+    return yes && what.installed?.kind !== "current" && what.installed?.kind !== "moving";
+  };
+  const newer = what.installed?.kind === "update";
+  if (pressed && (!here || here.brought)) {
+    const app = !here || newer ? await installBundle(bytes as ArrayBuffer, source, { fromLink: true, by: { name: asker.name, did: asker.bundleId } }) : here;
+    // Its file as a link's is (ShareOpen.tsx): the press was in the app that asked, so it waits for one of its own.
+    open((await findOrCreateLiveFile(app, (files) => files[0], { from: "link" })).id);
+  } else if (pressed) {
+    void (async () => {
+      await show(newer && (await ask()) ? await installBundle(bytes as ArrayBuffer, source) : here!);
+    })().catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true));
+  } else {
+    if (!(await ask())) throw new CloudError("declined", `${what.name} wasn't installed.`);
+    const same = what.installed?.kind === "open" ? here : undefined;
+    if (same) await addedByPerson(same.id);
+    // It is installed, whether it opens now or not.
+    await show(same ?? (await installBundle(bytes as ArrayBuffer, source)));
+  }
+  return { name: what.name, did: what.did };
 }

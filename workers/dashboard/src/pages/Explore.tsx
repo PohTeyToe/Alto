@@ -18,6 +18,8 @@ import type { App, Tool } from "../../explore/AppDetails";
 import { listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
 import { loadCatalog, loadUnpublished, storeApp, storeTools, type CatalogApp } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
+import { mine as added } from "../lib/brought";
+import { addedByPerson } from "../lib/first-open";
 import { standInKeys } from "../lib/public-apps";
 import { say } from "../lib/say";
 import { signIn } from "../lib/sign-in";
@@ -50,7 +52,7 @@ function useStore(): InShell["store"] {
     // Neither is told of here: a + that needs the catalog reads it again, and says why it can't.
     void loadCatalog().then((list) => !stale && setCatalog(list), () => {});
     void loadUnpublished().then((list) => !stale && setUnpublished(list), () => {});
-    const read = () => void listApps().then((list) => !stale && setMine(list), () => {});
+    const read = () => void listApps().then((list) => !stale && setMine(added(list)), () => {});
     read();
     const off = onAppsChanged(read);
     return () => {
@@ -78,7 +80,8 @@ function useStore(): InShell["store"] {
     try {
       const c = entry(catalog ?? (await loadCatalog()), did);
       if (!c) throw new Error(`${name} isn't open to your account yet.`);
-      await storeApp(c);
+      // Theirs from now on, also when a link had brought it here.
+      await addedByPerson((await storeApp(c)).id);
       say(`${name} added`);
     } catch (e) {
       failed(e);

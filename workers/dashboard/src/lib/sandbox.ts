@@ -33,7 +33,7 @@ import { say } from "./say";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
-import { requestInstall } from "./app-install";
+import { takeBundle } from "./app-install";
 import { openApp } from "./files";
 import { startWork } from "./work";
 import { assistantNow, toggleChat, type Front } from "./assistant";
@@ -377,14 +377,8 @@ async function cloudRequest(
       return { ...(await requestOpenWeb(current, actor, title)) };
     }
     case "alto:install": {
-      // alto.install(bundle): Alto's own prompt, then the app installs and opens in a tab (src/lib/app-install.ts).
-      const installed = await requestInstall(current, msg.bundle);
-      // It is installed, whether it opens now or not.
-      await openApp(installed.id).then(
-        (id) => id && window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
-        (e: unknown) => say(e instanceof Error ? e.message : String(e), true),
-      );
-      return { app: { name: installed.name, did: installed.bundleId } };
+      // alto.install(bundle): the app opens in a tab, or Alto asks first (src/lib/app-install.ts).
+      return { app: await takeBundle(current, msg.bundle, msg.pressed === true, open) };
     }
     case "alto:agents-start":
     case "alto:agents-list":
@@ -1086,6 +1080,8 @@ export function launch(
   const abort = new AbortController();
   // An app a link brought waits for the person's first press in it for whatever needs one (first-open.ts).
   const waiting = unpressed(app);
+  /** The person's last press here has opened an app this one handed over (alto:install). */
+  let handed = false;
   const pressed = waiting ? firstPress(iframe, app, abort.signal) : Promise.resolve();
   pressed.catch(() => {});
   let stopMove: (() => void) | undefined;
@@ -1558,6 +1554,16 @@ export function launch(
       if (msg.type === "alto:drafts-open" && !clickedIn(iframe)) {
         reply({ error: "needs-user-gesture", message: NEEDS_DRAFT_GESTURE });
         return;
+      }
+      // Whether the person pressed in it, which the browser says only now: the shell's word, over any of the page's.
+      // One press opens one app: until the next, another is asked about first.
+      if (msg.type === "alto:install") {
+        const pressed = clickedIn(iframe) && !handed;
+        (msg as { pressed?: boolean }).pressed = pressed;
+        if (pressed) {
+          handed = true;
+          void nextPress(iframe, abort.signal).then(() => (handed = false), () => {});
+        }
       }
       if (waitsForPress(app, msg, liveFile?.actor)) {
         try {

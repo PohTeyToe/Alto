@@ -17,7 +17,7 @@ import { appManifest } from "./lib/hosted";
 import { HomeTab } from "./components/HomeTab";
 import { Menu, MenuItem, MenuSeparator, loadMenus } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
-import { AgentItems, TabMenu, showAgent } from "./components/TabMenu";
+import { AddItem, AgentItems, TabMenu, showAgent } from "./components/TabMenu";
 import { AgentDots } from "./components/AgentDots";
 import { PinnedAgents } from "./components/PinnedAgents";
 import { useFileAgents, useTabFile } from "./lib/file-agents";
@@ -42,6 +42,7 @@ import { saveTab } from "./lib/drafts";
 import { SaveDraft } from "./components/SaveDraft";
 import { Said } from "./components/Said";
 import { STORE_ID, STORE_PATH, isBuiltinId } from "./lib/tab-ids";
+import { useBrought } from "./lib/brought";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandon, abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
@@ -469,6 +470,7 @@ function PhoneTabs() {
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const count = useTabBadge(...tabs);
+  const brought = useBrought(active);
   if (!tabs.length) return null;
   const name = active ? (info?.name ?? "…") : "Home";
   // As a tab's press does: one that is asleep paints behind what shows first, so switching never flashes a blank pane.
@@ -503,6 +505,7 @@ function PhoneTabs() {
           {active && (
             <>
               <MenuSeparator />
+              <AddItem app={brought} />
               {file && agents && (
                 <>
                   <AgentItems file={file} agents={agents} name={name} />
@@ -601,7 +604,8 @@ function AppTabMenu({ id, active, x, y, onClose }: { id: string; active: boolean
   const file = useTabFile(id);
   const agents = useFileAgents(file);
   const closeIt = useCloseTab();
-  return <TabMenu name={name} file={file} agents={agents} x={x} y={y} onClose={onClose} onCloseTab={() => closeIt(id, active)} />;
+  const brought = useBrought(id);
+  return <TabMenu name={name} brought={brought} file={file} agents={agents} x={x} y={y} onClose={onClose} onCloseTab={() => closeIt(id, active)} />;
 }
 
 function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; reorder: Reorder; onMenu: (x: number, y: number) => void }) {

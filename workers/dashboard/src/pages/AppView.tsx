@@ -71,6 +71,8 @@ import { Button, ghostButton } from "../components/Button";
 import { accountNeeded } from "../lib/picker";
 import { Icon } from "../components/Icon";
 import { background } from "../lib/stale-chunks";
+import { OpenedBar } from "../components/OpenedBar";
+import { useBrought } from "../lib/brought";
 import { appLoading, appMessage, activeLook, appFrame, appPane } from "../components/looks";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
@@ -473,7 +475,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   // An app that lists "notifications" in alto.apis is asked, as it comes into view, whether its notices may reach the
   // person's devices (src/lib/push.ts): signed in only, and only while there's no answer (requestPermission). It runs
   // meanwhile.
-  const notifies = !!app?.apis?.includes("notifications");
+  // One only opened, not added, sends none, so it isn't asked about.
+  const brought = useBrought(id);
+  const notifies = !!app && !app.brought && !!app.apis?.includes("notifications");
   useEffect(() => {
     if (inSight && notifies && app) void background(requestPermission(app, "notifications"));
     // Per signer and each time it comes into view.
@@ -899,6 +903,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       data-app-id={id}
       inert={!active}
     >
+      {brought && !brought.brought!.quiet && <OpenedBar app={brought} />}
       {app === null ? (
         <div className={appMessage}>
           <p>This file is no longer here.</p>

@@ -11,6 +11,7 @@ import { FileGlyph } from "./Glyph";
 import { Icon, type IconName } from "./Icon";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
+import { mine } from "../lib/brought";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
 import { openAt, type OpenAt } from "../lib/opening";
@@ -70,7 +71,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     let stale = false;
     // Apps are on this device and come first.
     listApps().then(
-      (a) => !stale && setApps(a),
+      (a) => !stale && setApps(mine(a)),
       (e: unknown) => !stale && setApps(e instanceof Error ? e : new Error(String(e))),
     );
     listDevApps().then((d) => !stale && setDrafts(d), () => {});

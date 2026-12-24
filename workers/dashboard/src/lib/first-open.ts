@@ -5,7 +5,8 @@
 // file, runs its server with its network, puts a question to the person or shows another app inside it waits, silently,
 // for their first press in its frame (sandbox.ts launch, backend.ts serveBackend). The press is kept on the record
 // ("pressed"), so it is asked of nobody again. An app the person added themselves (the App Store, an install question,
-// their own files, a build made here) has no mark, and waits for nothing.
+// their own files, a build made here) has no mark, and waits for nothing. One a link or another app brought is only opened
+// until they add it (brought.ts).
 //
 // Who the person is waits for more than a press: their name, picture and handle reach an app's backend only after
 // their yes for that app, which the cloud keeps (workers/cloud/people.ts). Adding the app is one, told from here
@@ -16,9 +17,7 @@ import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 export const unpressed = (app: Pick<InstalledApp, "fromLink"> | undefined): boolean => app?.fromLink === "new";
 
 /** The person adds the app themselves, whatever brought it here first: no mark, as for any app they add. */
-export async function addedByPerson(appId: string): Promise<void> {
-  if ((await getApp(appId))?.fromLink) await updateApp(appId, { fromLink: undefined });
-}
+export const addedByPerson = (appId: string): Promise<void> => updateApp(appId, { fromLink: undefined, brought: undefined }, { notify: true, when: (app) => !!(app.fromLink || app.brought) });
 
 /** The person pressed in Alto for the app: opened it from Alto's own pages, joined one of its files or accepted an invite to one. As good as a press in it. */
 export const pressedInAlto = (appId: string): Promise<void> => updateApp(appId, { fromLink: "pressed" }, { when: unpressed });

@@ -59,11 +59,11 @@ export function mayHoldRole(role: RoleName, did: string): boolean {
 export const lacksHome = (role: RoleName, app: { home?: true }): boolean => role === "assistant" && !app.home;
 
 /**
- * Whether this device offers `app` for `role` in Settings, and runs it as the assistant: it says it can, it may, and,
- * for the assistant, it has a home file and the person added it themselves (a link didn't bring it, first-open.ts).
+ * Whether this device offers `app` for `role` in Settings, and runs it as the assistant: it says it can, it may, the
+ * person added it themselves (nothing else brought it, first-open.ts), and, for the assistant, it has a home file.
  */
 export function canHoldRole(role: RoleName, app: { bundleId: string; roles?: RoleName[]; home?: true; fromLink?: string }): boolean {
-  return app.bundleId.startsWith("did:") && !!app.roles?.includes(role) && mayHoldRole(role, app.bundleId) && !lacksHome(role, app) && !(role === "assistant" && app.fromLink);
+  return app.bundleId.startsWith("did:") && !!app.roles?.includes(role) && mayHoldRole(role, app.bundleId) && !lacksHome(role, app) && !app.fromLink;
 }
 
 /** The holders as stored, but only the ones that may hold their role: any other reads as unset (Alto's own). */

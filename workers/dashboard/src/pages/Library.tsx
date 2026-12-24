@@ -18,6 +18,7 @@ import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { Tabs } from "../components/Tabs";
 import { alone, errorLine } from "../components/looks";
 import { getHomeLayout, listApps, onAppsChanged, setHomeHidden, type AppSummary, type SavedHome } from "../lib/apps";
+import { mine } from "../lib/brought";
 import { awayEntry } from "../lib/catalog";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { SKILLS, type Skill } from "../lib/dev-skills";
@@ -190,7 +191,7 @@ function useAway(): ReactNode[] {
 
 /** The person's apps, as they change, without the ones being removed: undefined while they are read. */
 function useApps(): AppSummary[] | Error | undefined {
-  const apps = useList<AppSummary>(listApps, onAppsChanged);
+  const apps = useList<AppSummary>(myApps, onAppsChanged);
   const { removing } = useRemovals();
   return Array.isArray(apps) ? apps.filter((a) => !removing.has(a.id)).sort(byName) : apps;
 }
@@ -357,6 +358,9 @@ function Place({ host, folder }: { host: string; folder: string }) {
     </>
   );
 }
+
+/** The apps the person has here: not one only opened (lib/brought.ts), which is in Recents. */
+const myApps = async () => mine(await listApps());
 
 /** What `list` has, read again on each change `on` tells of: undefined while it is read, an Error when it couldn't be. */
 function useList<T>(list: () => Promise<T[]>, on?: (changed: () => void) => () => void): T[] | Error | undefined {

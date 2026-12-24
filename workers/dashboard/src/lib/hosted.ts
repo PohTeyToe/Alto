@@ -181,7 +181,7 @@ export async function saveHosted(
       ...(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), size: 0 }),
       ...(prev && !installing ? {} : { install: crypto.randomUUID() }),
       // Brought by a link, or added by the person, who then has it as any app they added (first-open.ts).
-      ...(fromLink ? (prev ? {} : { fromLink: "new" as const }) : installing ? { fromLink: undefined } : {}),
+      ...(fromLink ? (prev ? {} : await broughtMarks(read.did)) : installing ? { fromLink: undefined, brought: undefined } : {}),
       // Nothing stored: an app installed here from its bundle gives its copy up (its sandbox drops its own as it
       // loads this build by range, and keeps the app's data).
       bundle: new ArrayBuffer(0),

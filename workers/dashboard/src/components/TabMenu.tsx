@@ -4,6 +4,8 @@ import { Menu, MenuItem, MenuSeparator, MenuSub } from "./Menu";
 import { AgentDots } from "./AgentDots";
 import { altoDesktop } from "../lib/alto-desktop";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../lib/file-agents";
+import type { AppSummary } from "../lib/apps";
+import { addBrought, broughtFrom } from "../lib/brought";
 import { OPEN_AGENT_SESSION, type AppAgentSession } from "../lib/agent-start";
 
 /** Where a session runs, under its name: "Claude Code on Mac mini". */
@@ -64,10 +66,25 @@ export function AgentItems({ file, agents, name }: { file: TabFile; agents: File
   );
 }
 
+/** Add, for a tab whose app is only opened (lib/brought.ts), then a line. */
+export function AddItem({ app }: { app?: AppSummary }) {
+  return (
+    app && (
+      <>
+        <MenuItem icon="add-01" description={broughtFrom(app)} onClick={() => run(addBrought(app), `Couldn't add ${app.name}`)}>
+          Add to Home
+        </MenuItem>
+        <MenuSeparator />
+      </>
+    )
+  );
+}
+
 /** A tab's menu at the point it was asked for: its file's agents when it is a file in the Alto cloud, then Close. */
-export function TabMenu({ name, file, agents, x, y, onClose, onCloseTab }: { name: string; file: TabFile | null; agents: FileAgents | null; x: number; y: number; onClose: () => void; onCloseTab: () => void }) {
+export function TabMenu({ name, brought, file, agents, x, y, onClose, onCloseTab }: { name: string; brought?: AppSummary; file: TabFile | null; agents: FileAgents | null; x: number; y: number; onClose: () => void; onCloseTab: () => void }) {
   return (
     <Menu label={name} x={x} y={y} onClose={onClose}>
+      <AddItem app={brought} />
       {file && agents && (
         <>
           <AgentItems file={file} agents={agents} name={name} />

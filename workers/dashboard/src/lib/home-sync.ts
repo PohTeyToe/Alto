@@ -106,12 +106,12 @@ async function local(tx: Tx, kept: Kept): Promise<LocalHome> {
   const home = await readHome(tx);
   // The app the Welcome board brought by being on a signed-out Home (Dashboard.tsx pinShown), until the person makes or
   // opens a file of it, or docks it: nobody asked for it, so it goes on no other device. Nor does one a link brought
-  // that they haven't pressed in (first-open.ts) or docked, or one another account's person added.
+  // that they haven't pressed in (first-open.ts) or docked, or haven't added (brought.ts), or one another account's person added.
   const welcome = (await req(tx.objectStore(LIVE_FILES).get(WELCOME_FILE))) as LiveFile | undefined;
   const all = welcome ? ((await req(tx.objectStore(LIVE_FILES).getAll())) as LiveFile[]) : [];
   const brought = all.some((f) => f.app === welcome?.app && f.id !== WELCOME_FILE) ? undefined : welcome?.app;
   // One of these that is on the account's Home is that app there.
-  const own = (a: AppSummary) => ((a.id === brought || unpressed(a)) && !home.dock?.includes(a.id)) || kept.foreign.includes(a.id);
+  const own = (a: AppSummary) => ((a.id === brought || unpressed(a) || !!a.brought) && !home.dock?.includes(a.id)) || kept.foreign.includes(a.id);
   const apps = tx.apps.map((a) => ({ ...a, moved: movedFromOf(a) }));
   return {
     ...home,

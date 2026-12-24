@@ -129,7 +129,7 @@ Handled by Alto's shell.
 | `alto:set-title` | `app ↔ shell` (`ask`) | `{ title: string }` → `{}` | Sets the current tab or file title shown by the shell. |
 | `alto:badge` | `app → shell` (`tell`) | `{ count: number }` | Shows a count on this frame's tab (a whole number, 0 or more; `0` clears it; past 99 it reads "99+"). Kept only while the tab is open, so the page sends it again at each load. |
 | `alto:check-update` | `app ↔ shell` (`ask`) | `{}` → `{ status: string, version?: string, build?: number, error?: string }` | Checks for and reports available app updates. |
-| `alto:install` | `app ↔ shell` (`ask`, `[bundle]`) | `{ bundle: ArrayBuffer }` → `{ app: { name: string, did: string } }` | Prompts the user to install a signed `.wbn` bundle (requires `"install"` API) and opens it. |
+| `alto:install` | `app ↔ shell` (`ask`, `[bundle]`) | `{ bundle: ArrayBuffer }` → `{ app: { name: string, did: string } }` | Opens a signed `.wbn` bundle in a tab on the user's press, only opened until they add it, or prompts first without one (requires `"install"` API). |
 | `alto:drafts-create` | `app ↔ shell` (`ask`) | `{ name: string, files: Record<string, string> }` → `{ draft: string }` | Makes a draft (`alto.drafts.create`, requires `"drafts"` API) for the person's assistant alone, for now: any other app gets `"not-assistant"`, here and below. Alto shows it while they look at the app. |
 | `alto:drafts-read` | `app ↔ shell` (`ask`) | `{ draft: string }` → `{ files: Record<string, string> }` | The files of a draft this app made or the person let it into. `"no-draft"` for any other, here and below. |
 | `alto:drafts-write` | `app ↔ shell` (`ask`) | `{ draft: string, files: Record<string, string \| null> }` → `{}` | Writes files in one go; `null` deletes one. |

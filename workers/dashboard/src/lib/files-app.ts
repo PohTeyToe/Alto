@@ -31,6 +31,7 @@ import { storeOpen } from "./catalog";
 import { say, sayWhile } from "./say";
 import { fileName } from "./shown-name";
 import { STORE_ID } from "./tab-ids";
+import { mine } from "./brought";
 
 /**
  * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as
@@ -129,7 +130,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     ...(first ? { account: { name: first.label, host: first.host, ...(first.image ? { image: first.image } : {}) } } : account.status === "signed-out" ? { account: null } : {}),
     files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}), ...(drops.get(f.key) ? { drop: drops.get(f.key) } : {}), ...(was.has(f.key) ? { was: was.get(f.key) } : {}) })),
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
-    apps: apps
+    apps: mine(apps)
       .filter((a) => !mayListFiles(a.bundleId) && !removalOf(a.id))
       .map((a) => ({
         key: APP + a.id,
