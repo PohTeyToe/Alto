@@ -510,7 +510,8 @@ export class SessionCore {
    * Trash with it, before anything it is asked for an agent: its app may start anew with the session then (the Board
    * takes back the name its person gave the session). So a file that wasn't reached isn't open: it throws, and the open
    * or the call is tried again. An app without events answers that it has no such method (JSON-RPC -32601), and opens;
-   * any other answer is none. Alto's own refusal (the file was deleted, the person lost access) is passed on as it is.
+   * any other answer is none. A refusal in words, Alto's (the file was deleted) or the app's (its owner let
+   * nobody in yet), is passed on as it is.
    */
   async #askEvents(f: OpenFile, so = "it isn't open in this session"): Promise<UpEvent[]> {
     let answer: { events?: UpEvent[] };
