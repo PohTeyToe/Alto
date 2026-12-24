@@ -563,7 +563,7 @@ export class SessionCore {
       const left = heard.filter((a) => a !== alias);
       this.#kv.put("meta", (left.length ? { ...rest, channel: keptChannel(left) } : rest) satisfies Meta);
     }
-    for (const [k, ac] of this.#readers) if (k.startsWith(`${alias}\n`)) ac.abort();
+    this.#stopReading(`${alias}\n`);
     if (f.kind) for (const e of f.events) this.#polling.delete(`${alias}\n${e.name}`);
     for (const [k] of this.#kv.list({ prefix: `cursor:${alias}\n` })) this.#kv.delete(k);
     this.#publish("session.file.closed", { file: alias });
@@ -751,7 +751,7 @@ export class SessionCore {
     }
     for (const [k] of this.#kv.list({ prefix: "cursor:" })) this.#kv.delete(k);
     this.#polling.clear();
-    for (const ac of this.#readers.values()) ac.abort();
+    this.#stopReading();
     for (const g of this.#agents().revokeUser(m.owner)) this.#gone(g.id);
     // What ended is delivered before the streams close.
     await new Promise((r) => setTimeout(r, 50));
@@ -1146,11 +1146,23 @@ export class SessionCore {
       return;
     }
     if (!this.#live() || !this.#files().length || !this.#agentNear()) {
-      for (const ac of this.#readers.values()) ac.abort();
+      this.#stopReading();
       return;
     }
     this.#keep();
     await this.#place.alarm.set(this.#nextKeep(this.#files()));
+  }
+
+  /**
+   * Stops the upstream streams under `prefix` (all of them, without). Each is let go at once, not once it has ended: a
+   * file opened under a closed one's alias, or read again, starts its own without waiting for it.
+   */
+  #stopReading(prefix = "") {
+    for (const [k, ac] of this.#readers)
+      if (k.startsWith(prefix)) {
+        this.#readers.delete(k);
+        ac.abort();
+      }
   }
 
   /** One upstream events/stream for one event of an open file, from the cursor kept here; its occurrences go in the lane. */
