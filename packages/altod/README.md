@@ -438,8 +438,9 @@ lost laptop's apps get no new token. Your other devices stay signed in; their ap
 you out of its pages.
 
 `SIGTERM` (what `systemctl --user stop` and `launchctl bootout` send) stops accepting connections and gives active
-responses up to `--call-ms`, at most 10 seconds, to finish. It then disconnects any streams still open, stops every box
-and keeps every file.
+responses up to `--call-ms`, at most 5 seconds, to finish. It then disconnects any streams and uploads still open, stops
+every box and keeps every file. A stop takes at most 8 seconds: what still runs then, such as a long `onUpgrade`, is cut
+off as in a crash.
 
 The shell lists file changes to the minute. The host owns each box's folder and may read it: when a box call ends,
 altod reads the change counter in the header of the box's SQLite (`boxes/<id>/liveworker.sqlite`), which SQLite
