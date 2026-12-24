@@ -21,13 +21,12 @@ import { newOf, openHomeFile, type HomeFile } from "../lib/files";
 import { useAgentbaseBuild } from "../lib/agentbase-build";
 import { applyUpdate, SHOW_IOS_HINT, useInstall, usePwa } from "../lib/pwa";
 import { setHomeView, useHomeView } from "../lib/home-view";
-import { openQuickOpen } from "../lib/sandbox";
 import { say } from "../lib/say";
 import { signIn } from "../lib/sign-in";
 import { useFiles } from "../lib/use-files";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
-import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
+import { PRODUCT_NAME } from "../name";
 import { activeAppId } from "../pages/AppView";
 import { AgentDots } from "./AgentDots";
 import { AltoFace } from "./AltoFace";
@@ -45,6 +44,7 @@ import { Icon } from "./Icon";
 import { FileGlyph } from "./Glyph";
 import { useAddMenu } from "./NewApp";
 import { PanelSheet, Split } from "./Panels";
+import { SearchButton } from "./SearchButton";
 import { barGoo, flatBar, headerMenu } from "./looks";
 
 /** Its width when it opens, its smallest and its largest: Agentbase's, in px, as the shell's rem is 14. */
@@ -102,11 +102,11 @@ export function NavToggle({ nav: { open, press } }: { nav: ReturnType<typeof use
 }
 
 // The kit's sidebar (alto-ui/kit/sidebar.css) in the shell: its type, its hairline, and the shell's own icons and faces at the kit's sizes. A section's button that has its blue dot (a filter is set) shows without the pointer, so the dot is seen.
-const navLook = "nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-name>span]:overflow-visible! [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]";
+const navLook = "nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]";
 
 /**
  * The header and the page (`children`) with the sidebar in a left panel beside them (Panels.tsx Split). While it is open
- * its top has what the header's start has while it is closed: Back and Forward, and its toggle.
+ * its top has what the header's start has while it is closed: Back and Forward, Alto's name, Search, and its toggle.
  */
 export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<typeof useNavSidebar>; onHome: boolean; children: ReactNode }) {
   const { phone, open, sheet, set, setSheet } = nav;
@@ -129,8 +129,12 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
             {there && (
               <>
                 <div className="flex-none flex items-center justify-between h-10 px-2">
-                  <HistoryButtons flat />
+                  <div className="flex items-center gap-1">
+                    <HistoryButtons flat />
+                    <HomeLink small />
+                  </div>
                   <div className={flatBar}>
+                    <SearchButton />
                     <NavToggle nav={nav} />
                   </div>
                 </div>
@@ -149,7 +153,9 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
           header={<HomeLink onPick={() => setSheet(false)} />}
           close={
             <>
-              <SearchButton onPick={() => setSheet(false)} />
+              <div className={flatBar}>
+                <SearchButton onPick={() => setSheet(false)} />
+              </div>
               <IconButton icon="cancel-01" label="Hide sidebar" onClick={() => setSheet(false)} />
             </>
           }
@@ -172,7 +178,7 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
 }
 
 /**
- * What is in it, laid out as Agentbase's: Alto's name and version, which open Home, with Search; Create and the pages;
+ * What is in it, laid out as Agentbase's: Home, Create and the pages;
  * under them Recents, the files the person had open last, the newest first; then Trash; and at its foot the person, over
  * Alto's menu. In a phone's `sheet`, whose header has the name and Search; signed out, Create and Log in are under the
  * person there, each as wide as the sheet, as the landing page's menu has them.
@@ -184,27 +190,25 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
   const signedOut = useAccounts().cloud.status === "signed-out";
   const start = sheet && signedOut;
   // A link, so it opens in a new browser tab as one does.
-  const to = (href: string) => ({
+  const to = (href: string, replace = false) => ({
     href,
     onClick: (e: MouseEvent) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      navigate(href);
+      navigate(href, { replace });
     },
   });
+  // Home already: no second step of history for it.
+  const home = to("/", pathname === "/");
   return (
     <Sidebar
       label={PRODUCT_NAME}
-      name={
-        !sheet && (
-          <HomeLink>
-            <span className="self-start -ml-0.5 pt-0.5 text-[length:9px] leading-[9px] font-normal text-kit-ink-2">V{PRODUCT_VERSION}</span>
-          </HomeLink>
-        )
-      }
-      end={!sheet && <SearchButton />}
       nav={
         <>
+          {/* Home itself, not a set from its View menu in its place. */}
+          <SidebarItem media={<Icon name="home-01" />} selected={onHome} href={home.href} onClick={(e) => (setHomeView({ sets: [] }), home.onClick(e))}>
+            Home
+          </SidebarItem>
           {/* The New app dialog, as the header's Create opens it. Not over the foot's own Create. */}
           {!start && (
             <SidebarItem media={<Icon name="add-01" />} onClick={add.start}>
@@ -261,8 +265,8 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
 /** A button as wide as the sheet and 44px high: the foot's Create and Log in. */
 const wide = "w-full h-11! text-body! font-medium!";
 
-/** Alto's name, which is the way Home: Home itself, not a set from its View menu in its place. Its words start where the rows' icons do. `children`: after it. `onPick`: also puts a phone's sheet away. */
-function HomeLink({ onPick, children }: { onPick?: () => void; children?: ReactNode }) {
+/** Alto's name, which is a way Home, as Home's row is: at the top of a phone's sheet, which `onPick` puts away, and `small` in the sidebar's top bar. */
+function HomeLink({ small, onPick }: { small?: boolean; onPick?: () => void }) {
   const home = useLocation().pathname === "/";
   return (
     <Link
@@ -270,24 +274,16 @@ function HomeLink({ onPick, children }: { onPick?: () => void; children?: ReactN
       // Home already: no second step of history for it.
       replace={home}
       aria-label={`${PRODUCT_NAME}: Home`}
-      className="home-link inline-flex items-center gap-1.5 [.sidebar-name_&]:-ml-2.5 py-1 px-2.5 rounded-[14px] text-inherit text-[length:16px] font-book no-underline leading-6 [transition:background-color_80ms_ease-out] hover:bg-[color-mix(in_srgb,var(--kit-hover)_70%,transparent)] focus-visible:[outline:2px_solid_var(--ring)]"
+      className={`home-link inline-flex items-center rounded-[14px] text-inherit font-book no-underline ${small ? "h-7 px-2 text-ui leading-ui" : "py-1 px-2.5 text-[length:16px] leading-6"} [transition:background-color_80ms_ease-out] hover:bg-[color-mix(in_srgb,var(--kit-hover)_70%,transparent)] focus-visible:[outline:2px_solid_var(--ring)]`}
       onClick={() => {
         setHomeView({ sets: [] });
         onPick?.();
       }}
     >
       {PRODUCT_NAME}
-      {children}
     </Link>
   );
 }
-
-/** Search, as the header's. `onPick`: also puts a phone's sheet away. */
-const SearchButton = ({ onPick }: { onPick?: () => void }) => (
-  <div className={flatBar}>
-    <IconButton label="Search" tip="Search" shortcut="mod+k" icon="search-01" onClick={() => (onPick?.(), openQuickOpen())} />
-  </div>
-);
 
 const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 

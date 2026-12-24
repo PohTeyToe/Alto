@@ -26,9 +26,10 @@ import { useStoreAccess } from "../lib/catalog";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { applyUpdate, useInstall, usePwa } from "../lib/pwa";
-import { openQuickOpen, openSettings } from "../lib/sandbox";
-import { Button, IconButton } from "./Button";
+import { openSettings } from "../lib/sandbox";
+import { Button } from "./Button";
 import { NewAppMenu, useAddMenu } from "./NewApp";
+import { SearchButton } from "./SearchButton";
 import { Tooltip } from "./Tooltip";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
@@ -47,12 +48,12 @@ import { barButton, floatBar, headerMenu } from "./looks";
 const pairButton = "py-0! px-3.5! font-normal!";
 
 /**
- * Signed out, first Log in and Create (the New app dialog). Then Search, while Home's tips are on their
+ * Signed out, first Log in and Create (the New app dialog). Then, while Home's tips are on, their
  * lit bulb (components/Help.tsx TipsBar), and the person: the first signed-in account's face or letters, or a guest's.
  * Under it is Alto's menu (AltoMenu), whose Help lets its
  * actions out from under the account's bar (components/Help.tsx HelpGoo). With `nav`, the sidebar is open and has
- * Search and the person (NavSidebar.tsx): neither is here. On a `phone` the person is in the sidebar's sheet, and the
- * header's buttons are flat, a row of icons as Agentbase's phone has.
+ * the person (NavSidebar.tsx). Search is beside the sidebar's toggle; on a `phone` it is here, the person is in the
+ * sidebar's sheet, and the header's buttons are flat, a row of icons as Agentbase's phone has.
  */
 export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boolean; phone?: boolean }) {
   // On a phone the person is in the sidebar's sheet, with Alto's menu: the header keeps Search.
@@ -98,11 +99,9 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
           )}
         </>
       )}
-      {!nav && (
+      {phone && (
         <div className={floatBar}>
-          <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
-            Search
-          </Tooltip>
+          <SearchButton />
         </div>
       )}
       {onHome && <TipsBar />}

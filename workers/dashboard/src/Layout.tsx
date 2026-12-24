@@ -21,6 +21,7 @@ import { AgentDots } from "./components/AgentDots";
 import { PinnedAgents } from "./components/PinnedAgents";
 import { useFileAgents, useTabFile } from "./lib/file-agents";
 import { WithSidebar, useSidebar } from "./components/Sidebar";
+import { SearchButton } from "./components/SearchButton";
 import { NavToggle, WithNavSidebar, useNavSidebar } from "./components/NavSidebar";
 import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
@@ -260,15 +261,16 @@ export function Layout() {
         <WithNavSidebar nav={nav} onHome={onHome}>
         {onHome && <Wallpaper />}
         {/* The header has no ground of its own, and a line only over what fills the page under it (`filled`): its bars float over the page, Home and then the open apps'
-           tabs at its start, New app, the pinned agents, Search and the account at its end. Home and Developer scroll under them
+           tabs at its start, New app, the pinned agents and the account at its end. Home and Developer scroll under them
            (.main's padding keeps their start clear), and an app's pane starts below (.app-host). The bars are 32px
            with 8px around them. --header-h is the header's height, with the status bar's inset. On a phone its icons are flat, with no
            bar of their own: a page that scrolls under them fades out there (phoneGround), as its words ran through them. */}
         {!NATIVE_BAR && <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 max-desk:gap-0.5 max-desk:[--bar-surface:transparent] max-desk:[--bar-shadow:none] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto ${filled ? "[box-shadow:inset_0_-1px_var(--border)]" : chat && !onHome ? phoneGround : ""}`}>
-          {/* Bars that float over the page: the sidebar's toggle, Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), Search and the person, whose menu has Agents and Home's View and Help (HeaderMenus). While the sidebar is open it has its toggle, Back and Forward, Home, Create, Search and the person, and the header has the rest. A phone has fewer: no Back and Forward (its own back does that), and Home and the open apps under one button (PhoneTabs). */}
+          {/* Bars that float over the page: the sidebar's toggle and Search, Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), and the person, whose menu has Agents and Home's View and Help (HeaderMenus). While the sidebar is open it has its toggle, Search, Back and Forward, Home, Create and the person, and the header has the rest. A phone has fewer: no Back and Forward (its own back does that), Search at the end, and Home and the open apps under one button (PhoneTabs). */}
           {!nav.open && (
             <div className={floatBar}>
               <NavToggle nav={nav} />
+              {!sidebar.phone && <SearchButton />}
             </div>
           )}
           {!sidebar.phone && !nav.open && <HistoryButtons />}
