@@ -96,7 +96,7 @@ Anything else is refused at `start`, before altod serves.
   - It has no sockets, and its `fetch()` goes through altod, which sends only https to hosts the app's
     `alto.network` lists. Every address must be public, and altod connects only to
     addresses it checked. It asks the machine's DNS servers for them and doesn't read `/etc/hosts`. A redirect to
-    another origin loses the request's cookies and keys, as in the cloud (`packages/sdk/README.md` lists the headers).
+    another origin keeps only harmless headers, no cookies or keys, as in the cloud (`packages/sdk/README.md` lists them).
     For `Content-Encoding: gzip` or `Content-Encoding: br`, the box reads the decoded body and sees the original
     headers. The box's response limit applies to the decoded bytes.
   - It has memory and time limits. A box that crashes or passes a limit is started again on the next call.

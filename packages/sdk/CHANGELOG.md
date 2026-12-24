@@ -6,6 +6,12 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.8
+
+- For every app, whatever version it is built with: when a server's or a LiveWorker's `fetch()` is redirected to another
+  origin, only headers that can't carry a key go along (`accept`, `content-type`, `range` and the like; the README says
+  which). Before, a key in a header Alto didn't know by name (`x-auth-token`, `apikey`) went to the other origin too.
+
 ## 0.0.7
 
 - An app with `"roles": ["assistant"]` and a home file can be the person's assistant, once they pick it in Alto's Settings:

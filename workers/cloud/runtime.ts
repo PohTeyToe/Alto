@@ -6,7 +6,7 @@
 // handed to anyone else).
 import { AGENT_NAME } from "./auth";
 import { BLOB_LIMITS } from "./blobs";
-import { FIRST_ORIGIN, KEY_HEADERS } from "./egress";
+import { FIRST_ORIGIN, KEPT_HEADERS } from "./egress";
 import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./oauth-signin";
 
 export const COMPATIBILITY_DATE = "2026-12-01";
@@ -1649,7 +1649,7 @@ export const FILE_STORAGE_BYTES = 256 * 1024 * 1024;
 
 /**
  * Source of alto-fetch.js, which runs before the app's code: its fetch() names the origin it was called for on a request
- * with a cookie or a key, so the host can take those off once a redirect leaves that origin (egress.ts withoutKeys).
+ * with a header that may carry a key, so the host can take it off once a redirect leaves that origin (egress.ts withoutKeys).
  * The runtime still follows the redirects. It drops authorization there itself, so that alone needs no mark.
  */
 const FETCH = String.raw`
@@ -1657,20 +1657,20 @@ const { apply } = Reflect;
 const FETCH = globalThis.fetch;
 const REQUEST = Request;
 const LOCATION = URL;
-const KEYS = __KEYS__;
+const KEPT = __KEPT__;
 globalThis.fetch = function fetch(input, init) {
   let request;
   try {
     // What fetch() itself does first. Its arguments are read here once and never again: a body or headers may be an
     // iterator or a stream, which only the first reader gets.
     request = new REQUEST(input, init);
-    if (KEYS.some((name) => request.headers.has(name))) request.headers.set("__FIRST_ORIGIN__", new LOCATION(request.url).origin);
+    if ([...request.headers.keys()].some((name) => !KEPT.includes(name))) request.headers.set("__FIRST_ORIGIN__", new LOCATION(request.url).origin);
   } catch (e) {
     return Promise.reject(e);
   }
   return apply(FETCH, globalThis, [request]);
 };
-`.replace("__FIRST_ORIGIN__", FIRST_ORIGIN).replace("__KEYS__", JSON.stringify(KEY_HEADERS.filter((name) => name !== "authorization")));
+`.replace("__FIRST_ORIGIN__", FIRST_ORIGIN).replace("__KEPT__", JSON.stringify([...KEPT_HEADERS, "authorization"]));
 
 /** An app server's modules: alto-server.js, the main one, answers as the app's own (server.js) once alto-fetch.js ran. */
 export const serverModules = (code: string): Record<string, { js: string }> => ({

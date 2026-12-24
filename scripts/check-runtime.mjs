@@ -6,14 +6,14 @@
 // provide an export named …", as 35858664 shipped), a module that throws while it loads, or one that does what Workers
 // refuses at load (a fetch, a timer) fails the deploy instead of every app backend. Then alto.js must export the app's
 // class, wrapped. The modules an app's server loads (serverModules) are checked the same way, and in both the app's
-// fetch(), the platform's (alto-fetch.js), must send what the runtime's own would, and name where a request with a key
-// was sent.
+// fetch(), the platform's (alto-fetch.js), must send what the runtime's own would, and name where a request with a
+// header that may carry a key was sent.
 import { createRequire } from "node:module";
 import { build } from "esbuild-wasm";
 
 const bundled = (
   await build({
-    stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEY_HEADERS } from "./workers/cloud/egress.ts";`, resolveDir: process.cwd() },
+    stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } from "./workers/cloud/egress.ts";`, resolveDir: process.cwd() },
     bundle: true,
     write: false,
     format: "esm",
@@ -22,7 +22,7 @@ const bundled = (
     logLevel: "error",
   })
 ).outputFiles[0].text;
-const { backendModules, serverModules, CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FIRST_ORIGIN, KEY_HEADERS } = await import(`data:text/javascript;base64,${Buffer.from(bundled).toString("base64")}`);
+const { backendModules, serverModules, CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } = await import(`data:text/javascript;base64,${Buffer.from(bundled).toString("base64")}`);
 
 // An app as a deploy stores it: one Durable Object class, which alto.js wraps and re-exports.
 const app = `import { DurableObject } from "cloudflare:workers";\nexport class App extends DurableObject {}\n`;
@@ -35,7 +35,7 @@ const recorder = `export const plain = async (input, init) => {
 };
 globalThis.fetch = plain;`;
 // The ways an app may call fetch(), each through the platform's (alto-fetch.js) and without it: both must send the same,
-// but for the mark on a request with a key. Runs in workerd and, for altod's boxes, in Node. In Dec 2026 a wrapper that
+// but for the mark on a request with a header to lose. Runs in workerd and, for altod's boxes, in Node. In Dec 2026 a wrapper that
 // read its arguments twice lost headers given as an iterator, and threw on a Request given as init.
 const calls = `async (send, plain) => {
   const URL_ = "https://api.example/a?b=c";
@@ -43,8 +43,8 @@ const calls = `async (send, plain) => {
   const used = () => { const r = new Request(URL_, { method: "POST", body: "x" }); r.text(); return r; };
   const post = (headers) => new Request(URL_, { method: "POST", body: "from the request", headers });
   const cases = {};
-  const kinds = { "no key": { "x-other": "o" } };
-  for (const name of ${JSON.stringify(KEY_HEADERS)}) kinds[name] = { "x-other": "o", [name]: "key" };
+  const kinds = { "nothing to lose": { accept: "a/b", range: "bytes=0-1" }, "an app's own header": { "x-other": "o" } };
+  for (const name of ["authorization", "cookie", "x-api-key"]) kinds[name] = { accept: "a/b", [name]: "key" };
   for (const [kind, h] of Object.entries(kinds)) Object.assign(cases, {
     ["an object of headers, " + kind]: () => [URL_, { headers: h }],
     ["Headers, " + kind]: () => [new URL(URL_), { headers: new Headers(h) }],
@@ -73,8 +73,8 @@ const calls = `async (send, plain) => {
     const want = await said(plain, args());
     const got = await said(send, args());
     if (typeof want === "object") {
-      const keyed = ${JSON.stringify(KEY_HEADERS)}.some((name) => name !== "authorization" && name in want.headers);
-      if (keyed) want.headers[${JSON.stringify(FIRST_ORIGIN)}] = "https://api.example";
+      const kept = ${JSON.stringify([...KEPT_HEADERS, "authorization"])};
+      if (Object.keys(want.headers).some((name) => !kept.includes(name))) want.headers[${JSON.stringify(FIRST_ORIGIN)}] = "https://api.example";
       want.headers = Object.entries(want.headers).sort().join();
       if (typeof got === "object") got.headers = Object.entries(got.headers).sort().join();
     }
@@ -106,6 +106,17 @@ export default {
     return Response.json({ failures, exports: Object.keys(platform) });
   },
 };`;
+
+// What goes on after a redirect (withoutKeys): all of it on the origin that was called, only harmless headers past it.
+{
+  const sent = { accept: "a/b", "content-type": "text/plain", range: "bytes=0-1", cookie: "c", "x-api-key": "k", "x-auth-token": "t", [FIRST_ORIGIN]: "https://api.example" };
+  const after = (url) => Object.keys(Object.fromEntries(withoutKeys(new Headers(sent), new URL(url)))).sort().join();
+  const [stayed, left] = [after("https://api.example/b"), after("https://other.example/")];
+  if (stayed !== "accept,content-type,cookie,range,x-api-key,x-auth-token" || left !== "accept,content-type,range") {
+    console.error(`A redirect takes the wrong headers along: ${stayed} on the same origin, ${left} on another.`);
+    process.exit(1);
+  }
+}
 
 // In Node, which altod's boxes run (host-kit box.ts): the same calls.
 {

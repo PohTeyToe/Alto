@@ -235,8 +235,8 @@ export type EgressVerdict =
 export declare function checkEgress(url: URL, network: Network, lookup?: (host: string) => Promise<string[]>): Promise<EgressVerdict>;
 /**
  * Kit 48: the headers of a request from an app run with `dropsKeys`, as they go out to `url`: without the platform's mark
- * and, once a redirect has left the origin the app called, without cookie, authorization, proxy-authorization, x-api-key,
- * x-goog-api-key and api-key.
+ * and, once a redirect has left the origin the app called, with only what can't carry a key (accept, content-type, range
+ * and the like; before kit 49, without a fixed list of six key headers).
  */
 export declare function withoutKeys(headers: Headers, url: URL): Headers;
 /**

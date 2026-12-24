@@ -56,7 +56,7 @@ const HOP = new Set([
 /**
  * A box's `outbound`: the request, if `network` allows it, sent to a checked address; else the refusal the cloud
  * gives (403 or 502, with its message). Redirects come back to the box as they are, so each hop is checked again, and one
- * that left the origin the app called loses its keys (the kit's withoutKeys), as in the cloud.
+ * that left the origin the app called keeps only harmless headers (the kit's withoutKeys), as in the cloud.
  */
 export function boxOutbound(network: Network, lookup: Lookup = systemLookup) {
   return async (request: Request): Promise<Response> => {

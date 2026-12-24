@@ -211,9 +211,11 @@ sharing their files), `alto.server`, `alto.connections`, `alto.storage`, `alto.r
 `onAssistantContext`.
 
 When an API redirects a server's or a LiveWorker's `fetch()` to another origin (`https://example.com` to
-`https://www.example.com` counts), these headers don't go along: `cookie`, `authorization`, `proxy-authorization`,
-`x-api-key`, `x-goog-api-key` and `api-key`. If an API redirects between two addresses of its own, call the final one,
-or fetch with `redirect: "manual"` and send the key to the `location` you expect.
+`https://www.example.com` counts), only the headers that can't carry a key go along: the standard ones that
+describe the body (`content-type`), what you accept (`accept`), a range or a version (`range`, `if-none-match`), caching
+and `user-agent`. Cookies, `authorization` and any other header don't, whatever it is called. If an API redirects between
+two addresses of its own, call the final one, or fetch with `redirect: "manual"` and send them to the `location` you
+expect.
 
 A manifest without `alto.apis` is from before it: Alto leaves every API open
 to it except `"notifications"`, `"agents"` and `"drafts"`, which an app gets only by listing them. `alto()` and `withAlto` fill the list in the built manifest: they add
