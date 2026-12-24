@@ -7,10 +7,10 @@
 // Signed (@statewire/signature, event `session.start`): the session's id, made here, the provider, the folder and the
 // first message, for that one host. What opens in the session, its name and later messages aren't.
 // So a host that asks for this runs no start that no browser of its person's made. That isn't proof against the cloud,
-// which serves this page: one taken over could have it sign. The question in Alto's app on the computer stops that one.
-// Nor does it cover an agent that runs: what the person
-// writes to it, and what its files say, reach it through the cloud unsigned. A start with no first message is signed as
-// such, and that agent hears everything it is told that way.
+// which serves this page: one taken over could have it sign. On a computer with Alto's app, the question it asks before
+// each start stops that one; an Agentbase host has no question, and runs every start whose signature checks out. Nor does
+// a signature cover an agent that runs: what the person writes to it, and what its files say, reach it through the cloud
+// unsigned. A start with no first message is signed as such, and that agent hears everything it is told that way.
 import { formatCode, pairingCode, sign } from "@statewire/signature";
 import { randomId } from "../../../cloud/b64";
 import { loadAccount } from "./cloud";
