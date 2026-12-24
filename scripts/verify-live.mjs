@@ -36,17 +36,17 @@ import { join } from "node:path";
 const SITE = (process.argv[2] ?? "https://alto-os.com").replace(/\/$/, "");
 const BUILD = (process.env.ALTO_DEPLOY_SHA ?? "").slice(0, 12);
 /**
- * Each page's address, by address: what it draws, and the build it is of ("shell", or "landing": its files are in
- * /explore/assets/). What it draws is the element marked with that name, data-deploy-check="…", an attribute that is
+ * Each page's address, by address: what it draws, and the build a plain fetch gets there ("shell", or "landing": its
+ * files are in /explore/assets/), which is held against that fetch alone. What it draws is the element marked with that name, data-deploy-check="…", an attribute that is
  * for this check alone: whoever redraws a page keeps it on what says the page is there (scripts/pre-push.sh looks).
- * `program`: asked for as a program does, not as a page load, which gets the landing page's own whoever else has the
+ * `program`: the browser asks as a program does too, not as a page load, which gets the landing page's own whoever else has the
  * shell there (worker.ts shellFile). `next`: then this page of it, without a page load, which draws `then`.
  */
 const PAGES = {
   "/": { build: "shell", draws: ["home"] },
   "/explore": { build: "shell", draws: ["explore"] },
-  // A text, as the privacy policy is: asked for by a program, it is the landing page's build with the words in it.
-  "/docs/what-is-alto": { build: "landing", program: true, draws: ["docs"] },
+  // A text too, but the browser loads what people get: the shell's page with the words put in (worker.ts withWords).
+  "/docs/what-is-alto": { build: "landing", draws: ["docs"] },
   // The landing page's build: the text, then its Explore.
   "/privacy": { build: "landing", program: true, draws: ["legal"], next: "/explore", then: ["explore"] },
   // Where a stranger is refused, at a link to a file in someone's account: the refusal's plain page (members-only.ts page).
