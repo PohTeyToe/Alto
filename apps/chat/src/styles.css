@@ -20,21 +20,8 @@
   gap: 6px;
   min-width: 0;
 }
-.chat-bar > .bar-side {
-  min-width: 0;
-}
 .chat-bar > .bar-side:last-child {
-  flex: none;
   max-width: 55%;
-}
-.chat-bar .pill.is-words {
-  min-width: 0;
-  max-width: 100%;
-}
-.chat-bar .pill.is-words > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* The conversation: one column that scrolls and fades out under the bar, and the composer at its foot. */

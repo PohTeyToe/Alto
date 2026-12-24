@@ -738,11 +738,13 @@ button.field:is(:hover, :focus-visible, [data-open]) {
 }
 /* A pill with words in it. A long name is cut short before it meets what is across from it. */
 .pill.is-words {
-  flex: 0 1 auto;
   gap: 8px;
   min-width: 0;
   padding: 0 14px 0 12px;
   white-space: nowrap;
+}
+.bar-side > .pill.is-words {
+  flex: 0 1 auto;
 }
 .bar-side:first-child:has(> .is-words) {
   flex: 0 1 auto;
@@ -752,6 +754,9 @@ button.field:is(:hover, :focus-visible, [data-open]) {
 .is-words > span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.pill.is-words > svg {
+  flex: none;
 }
 
 /* Things in a list, on the page: 6px in, so a row's corner is its own less that. */

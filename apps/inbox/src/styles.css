@@ -21,23 +21,6 @@
   gap: 6px;
   min-width: 0;
 }
-.inbox-bar > .bar-side:first-child {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.inbox-bar > .bar-side:last-child {
-  flex: none;
-}
-/* The thread's name gives way first: it ends in an ellipsis before it meets its session. */
-.inbox-bar .pill.is-words {
-  min-width: 0;
-  max-width: 100%;
-}
-.inbox-bar .pill.is-words > span:not(.inbox-dot) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* On a phone the session keeps its dot and drops its words. */
 @media (max-width: 720px) {
   .inbox-session > span:not(.inbox-dot) {
