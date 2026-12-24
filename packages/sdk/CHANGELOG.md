@@ -17,6 +17,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - An `alto.agents` session's `state` can be `"offline"`: Alto can't reach the computer its agent runs on, asleep or
   disconnected. Before, it went on saying what the computer said last, such as `"working"`. Apps built with an older SDK
   hear it too, so one with a fixed list of states needs the new one.
+- `alto.agents.start` takes `model` and `effort`, in the agent's own words ("opus", "high"). Alto's sheet shows them, and
+  the person may change or clear them. Left out, the agent runs on its own choice, as before.
 
 ## 0.0.7
 

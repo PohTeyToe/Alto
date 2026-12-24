@@ -3,8 +3,8 @@
 // host's id, a folder, a token or what the agent did: only each session's id, name, where it runs and how it is doing.
 //
 //   start   Alto's own sheet (PermissionPrompts' AgentStartDialog): the person picks the agent (the app's `provider`
-//           first, Claude Code when none), one of their online hosts and a folder there, and sees the session's name and
-//           its brief, the agent's first words. A provider no host runs yet (not in PROVIDER_NAMES) is refused before the
+//           first, Claude Code when none), one of their online hosts, a folder there, and the model and effort (the app's
+//           first), and sees the session's name and its brief, the agent's first words. A provider no host runs yet (not in PROVIDER_NAMES) is refused before the
 //           sheet ("unsupported"), so the app can do without. Start is POST /agents
 //           with the file to open (workers/cloud/agent-sessions-routes.ts): it opens as editor at most, the agent hears
 //           that file (its channel), and the session is the file's (startedBy). Cancel answers null.
@@ -34,7 +34,7 @@ import { promptQueue } from "./prompt-queue";
 import { newApp, oldDid } from "../../app-moves";
 import { shownName } from "./shown-name";
 import type { Asker } from "./delete-question";
-import { sessionIdIn } from "../../../cloud/agent-sessions";
+import { isChoice, sessionIdIn } from "../../../cloud/agent-sessions";
 
 /** A session as an app sees it (@alto-os/sdk's AgentSession). */
 export interface AppAgentSession {
@@ -62,8 +62,11 @@ export interface AgentStartPrompt extends Asker {
   brief?: string;
   /** The agent the app asked for (a key of PROVIDER_NAMES), offered first. */
   provider: string;
-  /** Starts the session with the agent, host and folder picked; throws what went wrong, which the sheet shows. */
-  start: (pick: { host: string; provider: string; folder?: string }) => Promise<AppAgentSession>;
+  /** The model and effort the app asked for, for its agent: the person may change or clear them. */
+  model?: string;
+  effort?: string;
+  /** Starts the session with what was picked; throws what went wrong, which the sheet shows. */
+  start: (pick: { host: string; provider: string; folder?: string; model?: string; effort?: string }) => Promise<AppAgentSession>;
   /** The sheet's answer: the session it started, or null when the person cancelled. */
   answer: (session: AppAgentSession | null) => void;
 }
@@ -205,14 +208,14 @@ async function attach(app: InstalledApp, file: AgentsFile, id: string | undefine
 }
 
 /** Alto's sheet for a new session from `file`: the session the person started there, or null. */
-async function askToStart(app: InstalledApp, file: AgentsFile, name: string, brief: string | undefined, provider: string): Promise<AppAgentSession | null> {
-  const start = async ({ provider, ...pick }: { host: string; provider: string; folder?: string }) => {
-    const made = await startOnHost({ host: pick.host, provider, prompt: brief ?? "", name, ...(pick.folder ? { folder: pick.folder } : {}), open: { app: app.bundleId, lw: file.lw, role: "editor" } });
-    keepPick(pick);
+async function askToStart(app: InstalledApp, file: AgentsFile, name: string, brief: string | undefined, wants: Pick<AgentStartPrompt, "provider" | "model" | "effort">): Promise<AppAgentSession | null> {
+  const start: AgentStartPrompt["start"] = async ({ host, folder, ...agent }) => {
+    const made = await startOnHost({ host, ...agent, prompt: brief ?? "", name, ...(folder ? { folder } : {}), open: { app: app.bundleId, lw: file.lw, role: "editor" } });
+    keepPick({ host, ...(folder ? { folder } : {}) });
     // Its host and state as the person's hosts say them now: just asked to start, it is starting.
     return asApp(made, seen(made, await listHosts().catch(() => []), file), file);
   };
-  const [session] = await prompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), name, ...(brief ? { brief } : {}), provider, start });
+  const [session] = await prompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), name, ...(brief ? { brief } : {}), ...wants, start });
   return session;
 }
 
@@ -311,7 +314,13 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
     const provider = msg.provider ?? "claude";
     if (typeof provider !== "string" || !(AGENT_PROVIDERS as readonly string[]).includes(provider)) throw new CloudError("bad-request", `alto.agents.start: provider is one of ${AGENT_PROVIDERS.join(", ")}.`);
     if (!(provider in PROVIDER_NAMES)) throw new CloudError("unsupported", `Agentbase hosts don't run ${provider} yet, only ${Object.values(PROVIDER_NAMES).join(", ")}.`);
-    return { session: await askToStart(app, file, name, brief, provider) };
+    const choice = (what: "model" | "effort") => {
+      const word = msg[what];
+      if (word === undefined) return {};
+      if (typeof word !== "string" || !isChoice(word)) throw new CloudError("bad-request", `alto.agents.start: ${what} is its name as the agent knows it, such as "${what === "model" ? "opus" : "high"}".`);
+      return { [what]: word };
+    };
+    return { session: await askToStart(app, file, name, brief, { provider, ...choice("model"), ...choice("effort") }) };
   } catch (e) {
     throw asCloudError(e);
   }

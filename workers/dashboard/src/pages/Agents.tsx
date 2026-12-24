@@ -796,7 +796,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
               <Link className="agents-host-link text-inherit" to={`/agents/hosts/${onHost.host.id}`}>
                 {onHost.host.name}
               </Link>
-              {`${onHost.host.online ? "" : " (offline)"}: ${stateOn(onHost.host, onHost.session)} · started ${when(s.at)}`}
+              {`${onHost.host.online ? "" : " (offline)"}${[onHost.session.model, onHost.session.effort && `${onHost.session.effort} effort`].filter(Boolean).map((x) => `, ${x}`).join("")}: ${stateOn(onHost.host, onHost.session)} · started ${when(s.at)}`}
             </span>
           </p>
         ) : (

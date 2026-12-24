@@ -29,7 +29,7 @@
 //   DELETE /agents/hosts/<id>               removes one (its daemon stops dialing)
 //   GET    /agents/hosts/<id>/watch         a WebSocket that hears {"t":"changed"} each time one of its sessions' state
 //                                           changes (agentbase.ts): the shell's alto.agents.watch reads the sessions then
-//   POST   /agents { host, provider?, folder?, prompt?, name?, open?, id?, signature? }   a new session whose agent the
+//   POST   /agents { host, provider?, folder?, prompt?, model?, effort?, name?, open?, id?, signature? }   a new session whose agent the
 //                                           host starts (online only). id: the session's, made by who asks, so that
 //                                           what they sign (signature, device-key.ts) or allow on the computer names it.
 //                                           open { app, lw, role? }: an app's start (alto.agents.start, through the
@@ -51,7 +51,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
-import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath } from "./agent-sessions";
+import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath, startAsSent } from "./agent-sessions";
 import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
@@ -136,7 +136,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       }
       if (placed) {
         await exports.AgentTrace.getByName(id).place({ owner: user, host: placed.host, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}) });
-        const started: { ok: true } | { error: string; message: string; status: number } = await onHost.start(user, { id, provider: placed.provider, ...(placed.folder ? { folder: placed.folder } : {}), ...(placed.prompt ? { prompt: placed.prompt } : {}), ...(placed.signature !== undefined ? { signature: placed.signature } : {}) });
+        const started: { ok: true } | { error: string; message: string; status: number } = await onHost.start(user, { id, ...startAsSent(placed), ...(placed.signature !== undefined ? { signature: placed.signature } : {}) });
         if ("error" in started) {
           await unstarted();
           return fail(started.error, started.message, started.status);

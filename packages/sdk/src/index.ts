@@ -1992,12 +1992,14 @@ const agents = {
    * Starts an agent session with this file open in it (as editor at most), its agent hearing this file's MCP events,
    * and `brief` its first words. Alto asks first: once per app for "agents", then in its own sheet each time, where the
    * person picks the computer, the agent and the folder and sees `name` and `brief`. `provider`: the agent the sheet
-   * offers first (Claude Code when none), which the person may change there. Resolves to the session, or null when they
+   * offers first (Claude Code when none). `model` and `effort`: what it runs on, in that agent's own words ("opus", "high"),
+   * its own choice when left out. The person may change or clear all three there, and a computer whose Agentbase is from
+   * before Dec 24, 2026 takes neither. Resolves to the session, or null when they
    * cancel. Rejects with CloudError "unsupported" for a provider no Agentbase host runs yet (only Claude Code today).
    * The app's agent hears it through the file's own MCP events, and answers through its tools (alto.mcp).
    */
-  async start(opts: { name?: string; brief?: string; provider?: "claude" | "codex" | "antigravity" } = {}): Promise<AgentSession | null> {
-    return (await ask<{ session: AgentSession | null }>("alto:agents-start", { ...pageFile(), ...(opts.name !== undefined ? { name: opts.name } : {}), ...(opts.brief !== undefined ? { brief: opts.brief } : {}), ...(opts.provider !== undefined ? { provider: opts.provider } : {}) }, PERSON_MS)).session;
+  async start(opts: { name?: string; brief?: string; provider?: "claude" | "codex" | "antigravity"; model?: string; effort?: string } = {}): Promise<AgentSession | null> {
+    return (await ask<{ session: AgentSession | null }>("alto:agents-start", { ...pageFile(), ...(opts.name !== undefined ? { name: opts.name } : {}), ...(opts.brief !== undefined ? { brief: opts.brief } : {}), ...(opts.provider !== undefined ? { provider: opts.provider } : {}), ...(opts.model !== undefined ? { model: opts.model } : {}), ...(opts.effort !== undefined ? { effort: opts.effort } : {}) }, PERSON_MS)).session;
   },
   /**
    * Opens this file in one of the person's live sessions (as editor at most), and its agent hears this file's MCP

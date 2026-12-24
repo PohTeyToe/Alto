@@ -4,14 +4,15 @@
 // and browser, and can't be read out; no app gets it or has anything signed with it but through Alto's start sheet. The
 // host knows it by its code, which the person types there.
 //
-// Signed (@statewire/signature, event `session.start`): the session's id, made here, the provider, the folder and the
-// first message, for that one host. What opens in the session, its name and later messages aren't.
+// Signed (@statewire/signature, event `session.start`): the session's id, made here, the provider, the folder, the
+// first message, the model and the effort, for that one host. What opens in the session, its name and later messages aren't.
 // So a host that asks for this runs no start that no browser of its person's made. That isn't proof against the cloud,
 // which serves this page: one taken over could have it sign. On a computer with Alto's app, the question it asks before
 // each start stops that one; an Agentbase host has no question, and runs every start whose signature checks out. Nor does
 // a signature cover an agent that runs: what the person writes to it, and what its files say, reach it through the cloud
 // unsigned. A start with no first message is signed as such, and that agent hears everything it is told that way.
 import { formatCode, pairingCode, sign } from "@statewire/signature";
+import type { HostStart } from "../../../cloud/agent-sessions";
 import { randomId } from "../../../cloud/b64";
 import { loadAccount } from "./cloud";
 import { shellKey } from "./kept";
@@ -33,7 +34,7 @@ export async function deviceCode(): Promise<{ kid: string; shown: string }> {
 }
 
 /** A start for `host`, signed: the new session's id and the signature POST /agents takes with it. */
-export async function signStart(host: string, start: { provider: string; folder?: string; prompt?: string }): Promise<{ id: string; signature: unknown }> {
+export async function signStart(host: string, start: HostStart): Promise<{ id: string; signature: unknown }> {
   const id = `as_${randomId(16)}`;
   // `aud` is a name the host writes the same (devices.ts), whichever address Alto is open at: nothing is fetched there.
   const signature = await sign(await key(), { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: "session.start", to: { host }, data: { id, ...start } });

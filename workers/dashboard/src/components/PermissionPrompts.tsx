@@ -699,10 +699,15 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
   );
 }
 
+/** Models and efforts to offer for each agent, by the lists' ids. Any other the agent knows can be typed. */
+const CHOICES: Record<string, Record<"agent-models" | "agent-efforts", string[]>> = {
+  claude: { "agent-models": ["fable", "opus", "sonnet", "haiku"], "agent-efforts": ["low", "medium", "high", "xhigh", "max"] },
+};
+
 /**
  * "Inbox wants to start an agent": an app's alto.agents.start (src/lib/agent-start.ts). The person picks the agent
- * (the app's provider first), one of their online hosts and a folder there (the last ones picked come first), and sees
- * the session's name and the agent's first words, the app's brief. Start makes the session with the app's file open in it; what goes wrong (a host gone
+ * (the app's provider first), one of their online hosts, a folder there (the last ones picked come first), and the model
+ * and effort (what the app asked for; empty is the agent's own choice), and sees the session's name and the agent's first words, the app's brief. Start makes the session with the app's file open in it; what goes wrong (a host gone
  * offline) shows here, to try again. Escape or Cancel: the app's call answers null.
  */
 function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
@@ -712,6 +717,8 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
   const [host, setHost] = useState<string>();
   const [folder, setFolder] = useState(() => lastPick().folder ?? "");
   const [provider, setProvider] = useState(prompt.provider);
+  const [model, setModel] = useState(prompt.model ?? "");
+  const [effort, setEffort] = useState(prompt.effort ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -734,11 +741,13 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
   };
   const online = hosts?.filter((h) => h.online) ?? [];
   const picked = online.find((h) => h.id === host);
+  /** An older one would start the agent on another model than this sheet says: it gets none, and the sheet says so. */
+  const chooses = picked?.hello?.choices === true;
   const start = () => {
     if (!picked) return;
     setBusy(true);
     setError(undefined);
-    prompt.start({ host: picked.id, provider, ...(folder.trim() ? { folder: folder.trim() } : {}) }).then(
+    prompt.start({ host: picked.id, provider, ...(folder.trim() ? { folder: folder.trim() } : {}), ...(chooses && model.trim() ? { model: model.trim() } : {}), ...(chooses && effort.trim() ? { effort: effort.trim() } : {}) }).then(
       (session) => answer(prompt.id, session),
       (e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));
@@ -776,7 +785,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             <legend className="mb-1.5 text-muted-foreground">Agent</legend>
             {Object.entries(PROVIDER_NAMES).map(([kind, label]) => (
               <label key={kind}>
-                <input type="radio" name="agent-provider" checked={kind === provider} onChange={() => setProvider(kind)} /> {label}
+                <input type="radio" name="agent-provider" checked={kind === provider} onChange={() => (setProvider(kind), setModel(""), setEffort(""))} /> {label}
               </label>
             ))}
           </fieldset>
@@ -797,6 +806,31 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             disabled={busy}
             onChange={(e) => setFolder(e.target.value)}
           />
+          <div className="flex gap-3 [&_label]:flex-1 [&_label]:min-w-0 [&_label]:flex-col [&_label]:items-stretch [&_label]:gap-1.5 [&_input]:w-full [&_input]:box-border">
+            {(
+              [
+                ["Model", "agent-models", chooses ? model : "", setModel],
+                ["Effort", "agent-efforts", chooses ? effort : "", setEffort],
+              ] as const
+            ).map(([label, list, value, set]) => (
+              <label key={label}>
+                <span className="text-muted-foreground">{label}</span>
+                <input type="text" list={list} placeholder="The agent’s own" autoComplete="off" spellCheck={false} value={value} disabled={busy || !chooses} onChange={(e) => set(e.target.value)} />
+              </label>
+            ))}
+          </div>
+          {Object.entries(CHOICES[provider] ?? {}).map(([list, words]) => (
+            <datalist key={list} id={list}>
+              {words.map((w) => (
+                <option key={w} value={w} />
+              ))}
+            </datalist>
+          ))}
+          {picked && !chooses && (
+            <p className={noticeLine}>
+              {picked.name} can’t take a model or effort yet{prompt.model || prompt.effort ? `, so ${[prompt.model, prompt.effort && `${prompt.effort} effort`].filter(Boolean).join(" and ")} from ${prompt.appName} ${prompt.model && prompt.effort ? "are" : "is"} left out` : ""}. Update {picked.hello?.confirms ? "Alto" : "Agentbase"} on it to pick them.
+            </p>
+          )}
           {error && (
             <p className={errorLine} role="alert">
               {error}

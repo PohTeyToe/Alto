@@ -16,11 +16,24 @@ export const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
  * page signs this (dashboard lib/agent-sessions.ts) and the cloud passes on this (agentbase.ts hostStartOf): a host
  * refuses a start that isn't what was signed.
  */
-export const startAsSent = ({ provider, folder, prompt }: { provider: string; folder?: string; prompt?: string }): { provider: string; folder?: string; prompt?: string } => ({
+export const startAsSent = ({ provider, folder, prompt, model, effort }: HostStart): HostStart => ({
   provider,
   ...(folder?.trim() ? { folder: folder.trim() } : {}),
   ...(prompt?.trim() ? { prompt } : {}),
+  ...(model?.trim() ? { model: model.trim() } : {}),
+  ...(effort?.trim() ? { effort: effort.trim() } : {}),
 });
+/** What a host is asked to start: `model` and `effort` in the agent's own words for them, none for its own choice. */
+export interface HostStart {
+  provider: string;
+  folder?: string;
+  prompt?: string;
+  model?: string;
+  effort?: string;
+}
+
+/** Whether `word` can name a model or an effort, as hosts check it (harness-launcher's isChoice): the agent knows which there are. */
+export const isChoice = (word: string) => word.length <= 64 && /^[\w.:/[\]][\w.:/[\]-]*$/.test(word);
 
 /**
  * The id an app knows session `id` by: the same for that app and session, another in every other app, so two apps in one

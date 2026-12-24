@@ -32,12 +32,12 @@
 //
 // A host's session ends in Alto when the host says its agent ended.
 //
-// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms?, devices? },
+// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms?, devices?, choices? },
 // session.state { id, state, conversation?, error? }, and the ping `{"t":"ping"}`, which the runtime answers
 // `{"t":"pong"}` without waking the object; and session.turn { id, turn, at, status }, a turn its agent ended, which the
 // file that started the session hears (AgentSession.turnEnded), answered turn.ack { id, turn } once that file's runner has
 // it, or nobody is to: until then the host says it again on each connect. To the host: session.start { id, provider, folder?, prompt?,
-// signature? } and session.stop { id }. The signature is the person's device's, over the rest of the start (the
+// model?, effort?, signature? } and session.stop { id }. The signature is the person's device's, over the rest of the start (the
 // dashboard's device-key.ts): it goes on as it came, and the host alone checks it, against the devices trusted there
 // (hello's `devices`, their codes; none from a host that takes unsigned starts). A start or stop waits in `pending`
 // until the host says the session's state, and goes again on its next hello: a socket can die without either side
@@ -55,7 +55,7 @@ import { cleanText } from "../dashboard/src/lib/shown-name";
 import { log, platformKeys, type Env } from "./worker";
 import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
 import { OAUTH } from "./oauth";
-import { SESSION_APP, startAsSent } from "./agent-sessions";
+import { SESSION_APP, isChoice, startAsSent, type HostStart } from "./agent-sessions";
 import { DISCORD_REQUIRED } from "./discord";
 import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
@@ -95,6 +95,9 @@ export interface HostSession {
   id: string;
   provider: string;
   folder?: string;
+  /** What it was started on; none: the agent's own choice. */
+  model?: string;
+  effort?: string;
   state: HostState;
   conversation?: string;
   error?: string;
@@ -109,6 +112,8 @@ export interface Hello {
   confirms?: true;
   /** The codes of the devices it starts agents for; none: it takes unsigned starts. */
   devices?: string[];
+  /** It starts an agent on the model and effort asked for. One from before would leave them out unsaid, so it is never sent any. */
+  choices?: true;
 }
 /** `waits`: its start waits there for the person's yes: the host asks for one, and hasn't said a state yet. */
 export type HostSessionView = HostSession & { waits?: true };
@@ -124,7 +129,7 @@ export interface HostView {
 }
 /** `previousHash`: the token the last rotation replaced, good until the next. `tokenAt`: that rotation (else `at`). */
 type HostRecord = { id: string; owner: string; name: string; platform: string; tokenHash: string; previousHash?: string; tokenAt?: number; at: number };
-type Pending = { t: "session.start"; id: string; provider: string; folder?: string; prompt?: string; signature?: unknown } | { t: "session.stop"; id: string };
+type Pending = ({ t: "session.start"; id: string; signature?: unknown } & HostStart) | { t: "session.stop"; id: string };
 
 /** A host token: `<host id>.<secret>`; the host keeps the secret's hash. */
 const parseToken = (request: Request) => {
@@ -223,12 +228,13 @@ export class AgentbaseHost extends DurableObject<Env> {
   }
 
   /** Starts a session's agent on this host: only its owner's, only while it is online. */
-  start(owner: string, s: { id: string; provider: string; folder?: string; prompt?: string; signature?: unknown }): { ok: true } | { error: string; message: string; status: number } {
+  start(owner: string, s: { id: string; signature?: unknown } & HostStart): { ok: true } | { error: string; message: string; status: number } {
     const h = this.#host();
     if (!h || h.owner !== owner) return { error: "no-host", message: "No such host.", status: 404 };
     if (!this.#online()) return { error: "host-offline", message: `${h.name} is offline: open Agentbase on it.`, status: 409 };
+    if ((s.model || s.effort) && !this.#kv.get<Hello>("hello")?.choices) return { error: "no-choices", message: `${h.name} can't start an agent on a model or effort you pick yet: update Agentbase or Alto on it, or leave both empty.`, status: 409 };
     const sessions = this.#sessions();
-    sessions[s.id] = { id: s.id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), state: "starting", at: Date.now() };
+    sessions[s.id] = { id: s.id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state: "starting", at: Date.now() };
     this.#keepSessions(sessions);
     this.#ask({ t: "session.start", ...s });
     return { ok: true };
@@ -326,7 +332,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       const providers = Array.isArray(m.providers) ? m.providers.slice(0, 8).map((p: Record<string, unknown>) => ({ kind: str(p?.kind, 32) ?? "?", installed: p?.installed === true, ...(str(p?.version, 32) ? { version: str(p.version, 32) } : {}) })) : [];
       const folders = Array.isArray(m.folders) ? m.folders.slice(0, 16).flatMap((f) => (typeof f === "string" ? [f.slice(0, 512)] : [])) : [];
       const devices = Array.isArray(m.devices) ? m.devices.slice(0, 256).flatMap((d) => (typeof d === "string" ? [d.slice(0, 32)] : [])) : undefined;
-      this.#kv.put("hello", { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}) } satisfies Hello);
+      this.#kv.put("hello", { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(m.choices === true ? { choices: true as const } : {}) } satisfies Hello);
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
       this.#changed();
       // What the host may have missed: each in order, on this socket.
@@ -392,7 +398,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     } else {
       const conversation = str(m.conversation, 64);
       const error = str(m.error, 300);
-      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), at: s.at };
+      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), at: s.at };
     }
     this.#keepSessions(sessions);
     return state !== "ended";
@@ -787,14 +793,18 @@ async function notMember(membership: (user: string) => Promise<MembershipNow>, o
 const forgetHostOf = (exports: any, user: string, id: string) => exports.Workspace.getByName(user).forgetAgentbaseHost(id).catch(() => {});
 
 /** What POST /agents takes to start a session on a host, checked; a string says what is wrong. */
-export function hostStartOf(body: Record<string, unknown>): { host: string; provider: string; folder?: string; prompt?: string; id?: string; signature?: unknown } | string {
+export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?: string; signature?: unknown } & HostStart) | string {
   if (typeof body.host !== "string" || !HOST_ID.test(body.host)) return "Name the host by its id.";
   const provider = body.provider ?? "claude";
   if (typeof provider !== "string" || !(PROVIDERS as readonly string[]).includes(provider)) return "A host runs Claude Code (provider claude).";
   if (body.folder !== undefined && (typeof body.folder !== "string" || body.folder.length > 1024)) return "folder is a path on the host.";
   if (body.prompt !== undefined && (typeof body.prompt !== "string" || body.prompt.length > PROMPT_MAX)) return `prompt is text, at most ${PROMPT_MAX} characters.`;
+  const choice = (what: "model" | "effort") => (typeof body[what] === "string" ? body[what].trim() : body[what] === undefined ? "" : undefined);
+  const [model, effort] = [choice("model"), choice("effort")];
+  if (model === undefined || (model && !isChoice(model))) return "model is a model's name, as the agent knows it.";
+  if (effort === undefined || (effort && !isChoice(effort))) return "effort is a level's name, as the agent knows it.";
   if (body.id !== undefined && (typeof body.id !== "string" || !SESSION_ID.test(body.id))) return "id is a new session's id.";
   if (body.signature !== undefined && (body.id === undefined || JSON.stringify(body.signature).length > SIGNATURE_MAX)) return "A signed start sends its session's id and one signature.";
   const signed = { ...(body.id !== undefined ? { id: body.id as string } : {}), ...(body.signature !== undefined ? { signature: body.signature } : {}) };
-  return { host: body.host, ...startAsSent({ provider, folder: body.folder, prompt: body.prompt }), ...signed };
+  return { host: body.host, ...startAsSent({ provider, folder: body.folder, prompt: body.prompt, model, effort }), ...signed };
 }

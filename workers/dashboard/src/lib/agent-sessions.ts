@@ -5,7 +5,7 @@
 import { readRefusal } from "./cloud-refusal";
 import { hostSessionCall } from "./live-workers/saved-hosts";
 import { deviceCode, signStart } from "./device-key";
-import { startAsSent } from "../../../cloud/agent-sessions";
+import { startAsSent, type HostStart } from "../../../cloud/agent-sessions";
 
 export interface SessionFile {
   /** One of the person's connections, not a file: its id and server. */
@@ -201,6 +201,9 @@ export interface HostSessionView {
   id: string;
   provider: string;
   folder?: string;
+  /** What it was started on; none: the agent's own choice. */
+  model?: string;
+  effort?: string;
   state: "starting" | "working" | "idle" | "stopped" | "ended" | "error";
   conversation?: string;
   error?: string;
@@ -216,7 +219,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; devices?: string[] };
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; devices?: string[]; choices?: true };
   sessions: HostSessionView[];
   at: number;
 }
@@ -236,15 +239,15 @@ export const removeHost = async (id: string) => void (await call(undefined, `/ho
 export const PROVIDER_NAMES: Record<string, string> = { claude: "Claude Code" };
 
 /**
- * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message.
+ * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.
  * `open`: an app's start (src/lib/agent-start.ts): that file opens in it first, and its agent hears that file.
  *
  * A host that starts agents only for devices trusted there (its hello's `devices`) gets the start signed by this
  * browser's key, under a session id made here; a browser it doesn't trust is refused before anything is made, with the
  * code to type there (on the Agents page alone). Any other host gets it as before.
  */
-export async function startOnHost({ provider = "claude", host, prompt, folder, name, open }: { host: string; prompt: string; provider?: string; folder?: string; name?: string; open?: { app: string; lw: string; role: "editor" } }): Promise<AgentSessionView> {
-  const start = startAsSent({ provider, folder, prompt });
+export async function startOnHost({ host, name, open, provider = "claude", ...asked }: { host: string; name?: string; open?: { app: string; lw: string; role: "editor" } } & Partial<HostStart>): Promise<AgentSessionView> {
+  const start = startAsSent({ provider, ...asked });
   const h = (await listHosts()).find((x) => x.id === host);
   let signed = {};
   if (h?.hello?.devices) {
