@@ -22,7 +22,7 @@ import { loadFileTree } from "../lib/files";
 import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { filesOnHost, hostLogins } from "../lib/live-workers/saved-hosts";
-import { cantStart, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
+import { appOn, cantStart, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection, renewSignIn } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -125,7 +125,7 @@ const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Start
 const timeOf = (at: number) => new Date(at).toLocaleString(undefined, { hour: "numeric", minute: "2-digit", ...(new Date(at).toDateString() !== new Date().toDateString() ? { month: "short", day: "numeric" } : {}) });
 /** A session's agent's state, as its host says it: a start nobody there has said yes to yet says so, and so does one at its usage limit. */
 const stateOn = (h: AgentbaseHostView, s: HostSessionView) =>
-  s.waits && h.online ? `Waiting for a yes in Alto on ${h.name}` : s.waitsUntil && s.waitsUntil > Date.now() && s.state !== "error" ? `Usage limit reached, waits until ${timeOf(s.waitsUntil)}` : AGENT_STATE[s.state];
+  s.waits && h.online ? (h.hello?.asks === "terminal" ? `Waiting for your yes: run agentbase starts on ${h.name}` : `Waiting for a yes in ${appOn(h.hello)} on ${h.name}`) : s.waitsUntil && s.waitsUntil > Date.now() && s.state !== "error" ? `Usage limit reached, waits until ${timeOf(s.waitsUntil)}` : AGENT_STATE[s.state];
 /** A host session's page: its agent's transcript (with the composer), or what is open in its session. */
 const SESSION_TABS = [
   { value: "transcript", label: "Transcript" },

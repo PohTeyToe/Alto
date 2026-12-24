@@ -5,7 +5,7 @@
 import { readRefusal } from "./cloud-refusal";
 import { hostSessionCall } from "./live-workers/saved-hosts";
 import { deviceCode, signStart } from "./device-key";
-import { startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
+import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
 
 export interface SessionFile {
   /** One of the person's connections, not a file: its id and server. */
@@ -226,7 +226,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; devices?: string[]; choices?: true; runs?: string[] };
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; choices?: true; runs?: string[] };
   sessions: HostSessionView[];
   at: number;
 }
@@ -267,7 +267,8 @@ export async function startOnHost({ host, name, open, provider = "claude", ...as
       // The computer's name is anyone's words: in quotes, and never next to the code. An app's sheet shows no code, so that this page is the one place that does.
       const where = `“${h.name.replace(/[“”"]/g, "")}”`;
       if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page first: it shows how to allow this browser.`);
-      const at = h.hello.confirms ? "In Alto's app on that computer, open Agents and find Devices" : "In Agentbase on that computer, open Settings, Devices";
+      const at =
+        h.hello.asks === "terminal" ? "In a terminal on that computer, run agentbase devices add" : appOn(h.hello) === "Alto" ? "In Alto's app on that computer, open Agents and find Devices" : "In Agentbase on that computer, open Settings, Devices";
       throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. ${at}, and type this browser's code:\n\n${shown}\n\nOnly Alto's Agents page ever shows such a code. Never type one that an app, a message or somebody else gives you: it would let them start agents on your computer. Then start it again here.`);
     }
     signed = await signStart(host, start);

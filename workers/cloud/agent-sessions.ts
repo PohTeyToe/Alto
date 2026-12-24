@@ -37,7 +37,9 @@ export const PROVIDER_NAMES: Readonly<Record<string, string>> = { claude: "Claud
 export const isProvider = (name: unknown): name is string => typeof name === "string" && Object.hasOwn(PROVIDER_NAMES, name);
 
 /** What a host said of itself in its last hello, as far as it decides what it starts (agentbase.ts Hello). */
-type HostSays = { providers?: { kind: string; installed: boolean }[]; confirms?: true; choices?: true; runs?: string[] };
+type HostSays = { providers?: { kind: string; installed: boolean }[]; confirms?: true; asks?: "terminal" | "agentbase"; choices?: true; runs?: string[] };
+/** The program on a host that runs its agents, by the name its person knows. */
+export const appOn = (hello: HostSays | undefined) => (hello?.confirms && !hello.asks ? "Alto" : "Agentbase");
 /**
  * Why a host wouldn't start this agent, or not as asked; undefined: it does. An older one would start another agent, or
  * on another model, and say nothing.
@@ -45,7 +47,7 @@ type HostSays = { providers?: { kind: string; installed: boolean }[]; confirms?:
 export const cantStart = (host: { name: string; hello?: HostSays }, { provider, model, effort }: Pick<HostStart, "provider" | "model" | "effort">): string | undefined => {
   const { name, hello } = host;
   const agent = isProvider(provider) ? PROVIDER_NAMES[provider] : provider;
-  const app = hello?.confirms ? "Alto" : "Agentbase";
+  const app = appOn(hello);
   if (provider !== "claude" && !hello?.runs?.includes(provider)) return `${name} can’t run ${agent} yet. Update ${app} on it.`;
   if (hello?.providers?.some((p) => p.kind === provider && !p.installed)) return `${agent} isn’t installed on ${name}. Install it in ${app} there.`;
   if ((model || effort) && !hello?.choices) return `${name} can’t start an agent on a model or effort you pick yet. Update ${app} on it, or leave both empty.`;
