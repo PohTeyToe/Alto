@@ -82,6 +82,8 @@ async function serveCommand(args: string[]) {
 
 async function watch(args: string[]) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { port: { type: "string", default: "4417" }, subagents: { type: "boolean", default: false } } });
+  if (positionals.length > 1 || positionals[0]?.trim() === "")
+    throw new Error("watch accepts at most one nonempty session ID or log path.");
   let port = Number(values.port);
   buildViewer();
   const follow = positionals[0] === undefined;
