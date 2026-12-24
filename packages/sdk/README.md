@@ -47,6 +47,11 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 const { state, commands } = useStatewire({ transport: cloudTransport(await alto.liveWorkers.open(id)) });
 ```
 
+An `onMcp` that refuses a caller before MCP answers JSON with a `message`
+string and a 4xx status: an agent session with the file open shows that message
+as it is. A method the server doesn't have is JSON-RPC's `-32601`, as Statewire
+answers it; any other answer to `events/list` keeps the file from opening.
+
 A manifest with `"mcp": true` can add `"mcpListing": "mcp.json"`: a file in the
 bundle with the server's tools and events as `tools/list` and `events/list`
 answer them (`{ "tools": [...], "events": [...] }`), so App info shows them
