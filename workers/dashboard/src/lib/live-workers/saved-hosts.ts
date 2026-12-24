@@ -68,7 +68,8 @@ function keyOf({ url: host, key }: Pick<SavedHost, "url" | "key">): HostKey {
   return {
     async prove(method, url, token) {
       const proof = await altoDesktop()?.hostProof?.({ host, method, url, ...(token && { tokenHash: await tokenHash(token) }) });
-      if (!proof) throw new HostError("signed-out", `Alto on this computer has no key for ${new URL(host).host} any more. Sign in to it again.`, 401);
+      // As the host itself refuses a sign-in it no longer takes: "signed-out" is the Alto cloud's word, with its own way back.
+      if (!proof) throw new HostError("invalid_token", `Alto on this computer has no key for ${new URL(host).host} any more. Sign in to it again.`, 401);
       return proof;
     },
   };
