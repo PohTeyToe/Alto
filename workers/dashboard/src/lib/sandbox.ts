@@ -29,7 +29,6 @@ import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
 import { addLocation, allFiles, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
-import { say } from "./say";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
 import { requestOpenWeb } from "./open-web";

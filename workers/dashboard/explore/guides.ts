@@ -148,6 +148,9 @@ function llms(all: Page[]): string {
   ].join("\n");
 }
 
+/** A page as the module gives it: without its Markdown, and with its first paragraph and how long it takes. */
+type Listed = Omit<Page, "text"> & { summary: string; minutes: number };
+
 /** The docs' list, as words (words.ts): each section's pages, as links. */
 const listed = (all: Listed[]) =>
   `<article class="ex-prose"><h1>Docs</h1>${[["Concepts", "concepts"], ["API reference", "api"], ["Examples", "examples"]].map(([name, category]) => `<h2>${name}</h2><ul>${all.filter((p) => p.category === category).map((p) => `<li><a href="/docs/${p.slug}">${p.group ? `${p.group}: ` : ""}${p.title}</a>${p.summary ? `: ${escape(p.summary)}` : ""}</li>`).join("")}</ul>`).join("")}</article>`;
