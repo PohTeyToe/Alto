@@ -554,7 +554,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         ) : (
           <ul className={agentsRows}>
             {s.files.map((f) => (
-              <OpenRow key={f.alias} f={f} app={apps.get(f.app)} ended={ended} everywhere={!!where && f.kind === "connection"} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} />
+              <OpenRow key={f.alias} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} />
             ))}
           </ul>
         )}
@@ -763,18 +763,20 @@ const loginOf = (l: SessionLogin) => [l.device, l.at && `signed in ${when(l.at)}
 function SessionLogins({ where, s, logins, act }: { where: string; s: AgentSessionView; logins: SessionLogin[]; act: (f: () => Promise<AgentSessionView>) => Promise<void> }) {
   const [adding, setAdding] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  /** The host's sign-ins for agent sessions. */
-  const [all, setAll] = useState<HostLogin[]>();
+  /** The host's sign-ins for agent sessions, and which were on the session's list as they were asked for. */
+  const [read, setRead] = useState<{ all: HostLogin[]; listed: string }>();
+  const all = read?.all;
   const [error, setError] = useState<string>();
+  const listed = logins.map((l) => l.id).join(" ");
   useEffect(() => {
     let dead = false;
     setError(undefined);
     void hostLogins(where).then(
-      (ls) => !dead && setAll(ls.filter((l) => l.scopes?.includes("sessions:use"))),
+      (ls) => !dead && setRead({ all: ls.filter((l) => l.scopes?.includes("sessions:use")), listed }),
       (e: Error) => !dead && setError(e.message),
     );
     return () => void (dead = true);
-  }, [where, adding]);
+  }, [where, adding, listed]);
   const others = all?.filter((l) => !logins.some((x) => x.id === l.id)) ?? [];
   const remove = (l: SessionLogin) => {
     if (confirm(`Take ${l.agent} off "${s.name}"? Its agents here are disconnected.`)) void act(() => setSessionLogin(where, s.id, l.id, false));
@@ -796,7 +798,7 @@ function SessionLogins({ where, s, logins, act }: { where: string; s: AgentSessi
               </MenuItem>
             ))}
             {others.length === 0 && (
-              <MenuWords>{all ? `No other sign-in on ${where}. Sign in on the agent's computer first: alto session login --host ${where}` : "Loading…"}</MenuWords>
+              <MenuWords>{all ? `No other sign-in on ${where}. Sign in on the agent's computer first: alto session login --host ${where}` : error ? `Alto couldn't read the sign-ins on ${where}. Open this again to retry.` : "Loading…"}</MenuWords>
             )}
           </Menu>
         )}
@@ -815,7 +817,7 @@ function SessionLogins({ where, s, logins, act }: { where: string; s: AgentSessi
                   <span className={agentsItemName}>{l.agent}</span>
                   <span className={agentsItemMeta}>
                     {loginOf({ ...l, at: l.at ?? now?.at })}
-                    {all && !now && " · expired, its agents stay connected"}
+                    {read?.listed.split(" ").includes(l.id) && !now && " · expired, its agents stay connected"}
                   </span>
                   <button className={`${ghostButton} ${agentsItemAction}`} aria-label={`Remove ${l.agent}`} onClick={() => remove(l)}>
                     Remove
@@ -1012,9 +1014,17 @@ const hostOf = (u: string) => {
 };
 
 /** An open file or connection: its app, role, who opened it, its tools (switches behind the chevron) and Close. */
-/** `everywhere`: a connection on a personal host, whose limits are its own, in every session. */
-function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; everywhere: boolean; onClose: () => void; onSwitch: (sw: { readOnly?: boolean; off?: string[]; refresh?: true }) => void }) {
+/** `everywhere`: the personal host a connection is on, where its limits are its own, in every session. */
+function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; onClose: () => void; onSwitch: (sw: { readOnly?: boolean; off?: string[]; was?: string[]; refresh?: true }) => void }) {
   const [tools, setTools] = useState(false);
+  /** The host's other connections to the same address: each has limits of its own. */
+  const [twins, setTwins] = useState<{ id: string; label: string }[]>([]);
+  useEffect(() => {
+    if (!tools || !everywhere) return;
+    let dead = false;
+    void hostConnections(everywhere).then((cs) => !dead && setTwins(cs.filter((c) => c.id !== f.connection && c.url === f.url)), () => {});
+    return () => void (dead = true);
+  }, [tools, everywhere, f.connection, f.url]);
   // As the session relays them (workers/cloud/session-core.ts visible).
   const reads = f.readOnly || f.viewing === true;
   const on = f.tools.filter((t) => !f.off.includes(t) && (!reads || f.readOnlyTools.includes(t))).length;
@@ -1048,7 +1058,12 @@ function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionF
               Read tools again
             </button>
           </p>
-          {everywhere && <p className={agentsEmpty}>Applies to this connection in every session.</p>}
+          {everywhere && (
+            <p className={agentsEmpty}>
+              Applies to this connection in every session.
+              {twins.length > 0 && ` Not to ${twins.map((c) => `"${c.label}"`).join(", ")}, which ${twins.length === 1 ? "goes" : "go"} to the same address.`}
+            </p>
+          )}
           <label>
             <input type="checkbox" checked={reads} disabled={f.viewing} onChange={(e) => onSwitch({ readOnly: e.target.checked })} /> Read-only tools only
             {f.viewing && <span className="agents-tool-writes text-muted-foreground text-[length:11px]">opened to view</span>}
@@ -1061,7 +1076,7 @@ function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionF
                   type="checkbox"
                   checked={!f.off.includes(t) && !(f.viewing && writes)}
                   disabled={reads && writes}
-                  onChange={(e) => onSwitch({ off: e.target.checked ? f.off.filter((x) => x !== t) : [...f.off, t] })}
+                  onChange={(e) => onSwitch({ off: e.target.checked ? f.off.filter((x) => x !== t) : [...f.off, t], was: f.off })}
                 />{" "}
                 <code>{t}</code>
                 {writes ? <span className="agents-tool-writes text-muted-foreground text-[length:11px]">writes</span> : null}

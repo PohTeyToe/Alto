@@ -165,7 +165,8 @@ export const attachInSession = async (id: string, file: { app: string; lw: strin
 export const closeInSession = async (where: Where, id: string, alias: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { method: "DELETE" })).session;
 export const openConnection = async (where: Where, id: string, connection: string, alias?: string) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/connections`, { method: "POST", body: { connection, ...(alias ? { alias } : {}) } })).session;
-export const setSwitches = async (where: Where, id: string, alias: string, switches: { readOnly?: boolean; off?: string[]; refresh?: true }) =>
+/** `was`: `off` as the page had it, so on a personal host two pages don't undo each other. */
+export const setSwitches = async (where: Where, id: string, alias: string, switches: { readOnly?: boolean; off?: string[]; was?: string[]; refresh?: true }) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { method: "PATCH", body: switches })).session;
 /**
  * The call log, newest first, 200 at a time: `before`, the oldest id shown, for the page before it; `after`, the newest
