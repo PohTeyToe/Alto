@@ -18,7 +18,7 @@ import { codePath, keptBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
-import { noRoomToOpen, type FileRow, type Store } from "./store.ts";
+import { noRoomToOpen, transaction, type FileRow, type Store } from "./store.ts";
 import { isPlatformHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 
 /** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
@@ -181,16 +181,7 @@ export class FileError extends Error {
  * Blobs' own record once (a staged part not yet copied is the blob's first part, the rest is trash).
  */
 function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): Blobs {
-  const atomic = (fn: () => void) => {
-    db.exec("BEGIN");
-    try {
-      fn();
-      db.exec("COMMIT");
-    } catch (e) {
-      if (db.isTransaction) db.exec("ROLLBACK");
-      throw e;
-    }
-  };
+  const atomic = (fn: () => void) => transaction(db, fn);
   // Without `most`, Blobs caps even a stored grant at the base room. That lets _info report it without starting this instance.
   const blobs = new Blobs({
     exec: (q, ...a) => db.prepare(q).all(...a),

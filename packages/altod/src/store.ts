@@ -127,6 +127,21 @@ export function checkPlace(path: string, ifMissing?: Error): void {
 }
 
 /**
+ * Runs `fn` in a transaction: all of what it writes, or nothing. SQLite may have rolled it back itself (a full disk): the
+ * error is then that one, not a second rollback's.
+ */
+export function transaction(db: DatabaseSync, fn: () => void, begin: "BEGIN" | "BEGIN IMMEDIATE" = "BEGIN"): void {
+  db.exec(begin);
+  try {
+    fn();
+    db.exec("COMMIT");
+  } catch (e) {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/**
  * Holds the data folder for one running host until closed: two would each run a box on the same file. The hold is an
  * open transaction on a database of its own, so the system drops it with the process, however that ends, and a file
  * left behind holds nothing. A start waits up to a second, so that one of several at once gets it.
@@ -202,20 +217,13 @@ const MIGRATIONS: string[] = [];
 function migrate(db: DatabaseSync) {
   const version = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
   for (let n = version; n < MIGRATIONS.length; n++) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
+    const run = () => {
       // Another host's process may have run it meanwhile.
-      if ((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version > n) {
-        db.exec("COMMIT");
-        continue;
-      }
+      if ((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version > n) return;
       db.exec(MIGRATIONS[n]!);
       db.exec(`PRAGMA user_version = ${n + 1}`);
-      db.exec("COMMIT");
-    } catch (e) {
-      if (db.isTransaction) db.exec("ROLLBACK");
-      throw e;
-    }
+    };
+    transaction(db, run, "BEGIN IMMEDIATE");
   }
 }
 
@@ -337,16 +345,12 @@ function initializeStore(db: DatabaseSync) {
      * pages and every app token's cookie ends: all of it, or nothing changes.
      */
     changePassword(owner: Owner) {
-      db.exec("BEGIN IMMEDIATE");
-      try {
+      const write = () => {
         db.prepare("UPDATE meta SET v = ? WHERE k = 'owner'").run(JSON.stringify(owner));
         db.exec("DELETE FROM tokens; DELETE FROM sessions; DELETE FROM brokers; DELETE FROM families; DELETE FROM spent; DELETE FROM shells");
         db.exec("DELETE FROM meta WHERE k IN ('auth:logins', 'auth:devices')");
-        db.exec("COMMIT");
-      } catch (e) {
-        if (db.isTransaction) db.exec("ROLLBACK");
-        throw e;
-      }
+      };
+      transaction(db, write, "BEGIN IMMEDIATE");
     },
 
     token(hash: string): TokenRow | undefined {
@@ -374,18 +378,13 @@ function initializeStore(db: DatabaseSync) {
       const row = db.prepare("SELECT client_origin FROM tokens WHERE hash = ?").get(hash);
       if (!row) return false;
       const origin = row.client_origin as string;
-      db.exec("BEGIN");
-      try {
+      transaction(db, () => {
         db.prepare("DELETE FROM tokens WHERE hash = ?").run(hash);
         db.exec("DELETE FROM sessions; DELETE FROM brokers; DELETE FROM families; DELETE FROM spent");
         if (!db.prepare("SELECT 1 FROM tokens WHERE client_origin = ? LIMIT 1").get(origin)) {
           db.prepare("DELETE FROM shells WHERE origin = ?").run(origin);
         }
-        db.exec("COMMIT");
-      } catch (e) {
-        if (db.isTransaction) db.exec("ROLLBACK");
-        throw e;
-      }
+      });
       return true;
     },
     /** Every sign-in: its hash (whose start names it to the owner), whom it's for, and when it was made and last used. */
@@ -409,16 +408,12 @@ function initializeStore(db: DatabaseSync) {
      * runs in another process, and may end a login between the sign-in's read and this write.
      */
     keepAgentRecord(password: string, k: string, v: Record<string, unknown>, known: ReadonlySet<string>) {
-      db.exec("BEGIN IMMEDIATE");
-      try {
+      const write = () => {
         const now = agentRecord<Record<string, unknown>>(password, k) ?? {};
         const kept = Object.fromEntries(Object.entries(v).filter(([id]) => id in now || !known.has(id)));
         db.prepare(`INSERT INTO meta (k, v) SELECT ?, ? WHERE ${OWNER_PASSWORD} = ? ON CONFLICT (k) DO UPDATE SET v = excluded.v`).run(k, JSON.stringify(kept), password);
-        db.exec("COMMIT");
-      } catch (e) {
-        if (db.isTransaction) db.exec("ROLLBACK");
-        throw e;
-      }
+      };
+      transaction(db, write, "BEGIN IMMEDIATE");
     },
     /** The agents signed in at `now`, oldest first, each with its refresh token's hash. */
     logins(now: number): (Login & { refresh: string })[] {
@@ -510,16 +505,11 @@ function initializeStore(db: DatabaseSync) {
     },
 
     addReports(did: string, at: number, reports: ReportRow[]) {
-      db.exec("BEGIN");
-      try {
+      transaction(db, () => {
         const insert = db.prepare("INSERT INTO reports (did, at, code, message, route, count) VALUES (?, ?, ?, ?, ?, ?)");
         for (const r of reports) insert.run(did, at, r.code, r.message, r.route ?? null, r.count);
         db.prepare("DELETE FROM reports WHERE did = ? AND n NOT IN (SELECT n FROM reports WHERE did = ? ORDER BY n DESC LIMIT ?)").run(did, did, REPORTS_PER_APP);
-        db.exec("COMMIT");
-      } catch (e) {
-        if (db.isTransaction) db.exec("ROLLBACK");
-        throw e;
-      }
+      });
     },
     reports(did: string): (ReportRow & { at: number })[] {
       return db
