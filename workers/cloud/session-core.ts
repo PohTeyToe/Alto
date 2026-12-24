@@ -236,6 +236,8 @@ export interface OpenFile {
   own?: true;
   /** The agent that opened it (files.open), by its name; none: the person did. */
   by?: string;
+  /** Back from Trash with its session (restore), and not asked its events since: nothing else reaches it before that (#askEvents). */
+  unasked?: true;
   /** The person set its switches (setSwitches), whatever they are now: it is theirs to close from then on. */
   touched?: true;
   /** The file's stable MCP URL (its CLI URL + /mcp): what its signed events name as aud. */
@@ -300,6 +302,11 @@ function sseStream(onGone: () => void) {
     },
   };
 }
+
+/** The statuses of an app that has no such method, where it answers no JSON-RPC. */
+const NO_METHOD = new Set([400, 404, 405, 501]);
+/** The codes a file's runner answers with itself on a way to /mcp that ends before the app (app-runner.ts). */
+const RUNNER_REFUSALS = new Set(["no-actor", "no-class", "bad-call"]);
 
 /** What setSwitches takes, unchecked: off never without was. */
 export type SwitchesInput = { readOnly?: unknown; refresh?: unknown } & ({ off: unknown; was: unknown } | { off?: undefined; was?: undefined });
@@ -466,9 +473,7 @@ export class SessionCore {
     let events: UpEvent[];
     try {
       tools = await this.#listTools(draft);
-      events = (((await this.#rpc(draft, "events/list", {}).catch(() => ({ events: [] }))) as { events?: UpEvent[] }).events ?? []).filter(
-        (e) => typeof e?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(e.name),
-      ).slice(0, MAX_EVENTS);
+      events = await this.#askEvents(draft);
     } catch (e) {
       // A connection's MCP session made while listing goes with the open that failed.
       if (!this.#file(draft.alias)) this.#kv.delete(`mcpsid:${draft.alias}`);
@@ -500,6 +505,23 @@ export class SessionCore {
     this.#keep();
     this.#place.log("session-file-opened", { tools: tools.length, events: events.length });
     return { file };
+  }
+
+  /**
+   * The events a file or connection offers. A file is asked each time it comes to the session, opened in it or back from
+   * Trash with it, before anything it is asked for an agent: its app may start anew with the session then (the Board
+   * takes back the name its person gave the session). So a file that wasn't reached isn't open: it throws, and the open
+   * or the call is tried again. An app that answers that it has no such method has no events.
+   */
+  async #askEvents(f: OpenFile): Promise<UpEvent[]> {
+    let answer: { events?: UpEvent[] };
+    try {
+      answer = (await this.#rpc(f, "events/list", {})) as { events?: UpEvent[] };
+    } catch (e) {
+      if (!f.kind && !(e instanceof UpstreamError && (e.code !== undefined || NO_METHOD.has(e.status ?? 0)))) throw new UpstreamError(`${f.name} didn't answer, so it isn't open in this session. Try again.`);
+      return [];
+    }
+    return (answer?.events ?? []).filter((e) => typeof e?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(e.name)).slice(0, MAX_EVENTS);
   }
 
   /** Closes a file: its streams end, its tools go, and no call or event of it follows. */
@@ -742,7 +764,7 @@ export class SessionCore {
     const { ended: _, trashed: _t, hostGrant: _g, ...rest } = m;
     this.#kv.put("meta", rest satisfies Meta);
     for (const [k, f] of [...this.#kv.list<OpenFile>({ prefix: "kept:" })]) {
-      this.#kv.put(`file:${f.alias}`, f);
+      this.#kv.put(`file:${f.alias}`, f.kind ? f : { ...f, unasked: true as const });
       this.#kv.delete(k);
     }
     // An agent that connects and reads back must not hear that the session ended. The row stays, so no cursor's place moves.
@@ -934,6 +956,11 @@ export class SessionCore {
   async #upstream(f: OpenFile, message: unknown, signal?: AbortSignal, by?: { grant: string; client: string; name: string }): Promise<Response> {
     const files = this.#place.files;
     if (!files) throw new UpstreamError("This session opens connections only.");
+    if ((message as Rpc).method !== "events/list" && this.#file(f.alias)?.unasked) {
+      await this.#askEvents(f);
+      const { unasked: _, ...asked } = this.#file(f.alias) ?? f;
+      if (this.#file(f.alias)?.at === f.at) this.#kv.put(`file:${f.alias}`, asked satisfies OpenFile);
+    }
     const m = this.#meta()!;
     return files.upstream(f, message, { id: m.id, owner: m.owner, ...(by ? { by } : {}) }, signal);
   }
@@ -957,7 +984,7 @@ export class SessionCore {
       if (refusal.error === "no-mcp") throw new UpstreamError(`${f.name}'s app serves no agent tools (it doesn't declare alto.mcp), so it can't be opened in a session.`);
       if (refusal.error === "not-member") throw new UpstreamError(`You no longer have access to ${f.name}.`);
       if (refusal.error === "not-started") throw new UpstreamError(`Open ${f.name} in Alto once first, so its app starts in the cloud.`);
-      throw new UpstreamError(refusal.message ?? `${f.name} answered ${res.status}.`);
+      throw new UpstreamError(refusal.message ?? `${f.name} answered ${res.status}.`, undefined, RUNNER_REFUSALS.has(refusal.error ?? "") ? undefined : res.status);
     }
     if (answer.error) throw new UpstreamError(answer.error.message ?? "The file refused the call.", answer.error.code);
     return answer.result;
@@ -1567,7 +1594,10 @@ class RpcError extends Error {
 export class UpstreamError extends Error {
   constructor(
     message: string,
+    /** The JSON-RPC error's, when the server answered with one. */
     readonly code?: number,
+    /** The HTTP status of an answer that was no JSON-RPC: the app's own, never a refusal of Alto's on the way to it. */
+    readonly status?: number,
   ) {
     super(message);
   }

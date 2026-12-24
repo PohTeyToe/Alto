@@ -934,6 +934,7 @@ export interface OpenFile {
   viewing?: true;
   own?: true;
   by?: string;
+  unasked?: true;
   touched?: true;
   aud: string;
   at: number;
@@ -1055,7 +1056,8 @@ export declare class SessionCore {
 /** What a place's files.upstream throws when a file can't be reached: its message goes to the agent or the person. */
 export declare class SessionUpstreamError extends Error {
   readonly code?: number;
-  constructor(message: string, code?: number);
+  readonly status?: number;
+  constructor(message: string, code?: number, status?: number);
 }
 
 // Custom connections
