@@ -113,11 +113,14 @@ const schedulesIn = (db: DatabaseSync, id: string, o: Pick<FilesOptions, "now" |
 /** Sets the wake for the next schedule a file has kept, before anything runs it: the host's start. */
 export async function armSchedules(o: Pick<FilesOptions, "dataDir" | "now" | "setWake" | "unarmed">, id: string): Promise<void> {
   const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
+  // Until its wake is set, however that fails.
+  o.unarmed.add(id);
   // The file was never opened, or this is gone or empty (checkData): nothing may be made in its place.
-  if (!statSync(path, { throwIfNoEntry: false })?.size) return void o.unarmed.add(id);
+  if (!statSync(path, { throwIfNoEntry: false })?.size) return;
   const db = new DatabaseSync(path);
   try {
     await schedulesIn(db, id, o).arm();
+    o.unarmed.delete(id);
   } finally {
     db.close();
   }
@@ -227,7 +230,7 @@ export function fileObject(o: FilesOptions) {
     try {
       return await open(ctx);
     } catch (e) {
-      // checkData's, which has logged why.
+      // checkData's, which has logged why. Ended by the call: Pinboard makes an instance that ends as it opens again at once.
       if (e instanceof FileError) {
         return {
           fetch() {
@@ -315,7 +318,8 @@ function openFile(o: FilesOptions) {
     let seenCommits = commitsOf(boxDb);
     const sawCommits = () => {
       const commits = commitsOf(boxDb);
-      if (commits !== seenCommits) {
+      // Its loss isn't a change (checkData).
+      if (commits !== seenCommits && existsSync(boxDb)) {
         seenCommits = commits;
         pendingAt = o.now();
       }
@@ -326,7 +330,10 @@ function openFile(o: FilesOptions) {
       if (stopped) return;
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
     });
-    if (o.unarmed.delete(id)) await schedules.arm();
+    if (o.unarmed.has(id)) {
+      await schedules.arm();
+      o.unarmed.delete(id);
+    }
     const platform = boxPlatform({
       profiles: () => people,
       // As the cloud's platformMembers: members and roles leave the owner out, and this host has nobody else.
@@ -382,7 +389,6 @@ function openFile(o: FilesOptions) {
     };
 
     const start = async (row: FileRow): Promise<Live> => {
-      checkData(o, row);
       const build = await keptBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
       const { record } = build;
@@ -482,6 +488,14 @@ function openFile(o: FilesOptions) {
             current = undefined;
           }
           row = file();
+        }
+        try {
+          checkData(o, row);
+        } catch (e) {
+          // This instance and its box still have what is gone open, and would write there once it is back: the next call
+          // opens the file anew.
+          ctx.abort();
+          throw e;
         }
         if (!current) {
           // Own the box before recording the upgrade so a failed write leaves it available for retry and shutdown.

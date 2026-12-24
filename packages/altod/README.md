@@ -219,7 +219,8 @@ the folder's place.** Each part holds what no other does:
 If a file has run and its `liveworker.sqlite`, `host.sqlite` or `seal-key` is gone or empty, altod doesn't open it, and
 makes nothing in its place: its calls get `data-missing` (409), its schedules wait, and the log names what is missing. Put
 it back, and the next call opens the file without a restart, with its schedules set again. The restore itself isn't
-listed as a change to the file.
+listed as a change to the file. A file that is open looks for all three at each call. Anything else you restore with altod
+stopped: a file swapped under a running box keeps writing to the old one.
 
 When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
 Restore the missing parts to their original folder and restart altod. The next attachment read migrates the recovered bytes.
