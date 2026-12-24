@@ -28,7 +28,7 @@ import { barButton, floatBar, headerMenu } from "./looks";
 
 
 
-/** One of the header's pair while signed out (Log in, Create), on a wide screen: Button, a bar's 32px high. */
+/** Create beside Log in in the header while signed out, on a wide screen: as wide and as light as the outlined one. */
 const pairButton = "py-0! px-3.5! font-normal!";
 
 /**
@@ -73,7 +73,7 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
             </>
           ) : (
             <>
-              <Button outlined className={`${pairButton} [--button-ground:var(--bar-surface)]`} onClick={() => void signIn()}>
+              <Button outlined className="[--button-ground:var(--bar-surface)]" onClick={() => void signIn()}>
                 Log in
               </Button>
               <Button className={pairButton} aria-haspopup="dialog" onClick={add.start}>

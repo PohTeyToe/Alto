@@ -70,7 +70,7 @@ import { appGrid, dockGrid, homeGrid, homeGridCells, homeLook } from "../compone
 
 
 
-const emptyButton = "h-9! px-3.5! font-normal! text-inherit!";
+const emptyButton = "min-h-9 text-inherit!";
 
 const homeSwap = "home-swap [animation:home-swap_250ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!";
 
