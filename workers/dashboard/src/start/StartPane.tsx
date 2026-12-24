@@ -393,8 +393,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           onClick={(e) => setMenu(menu?.file === o ? null : { anchor: e.currentTarget, file: o })}
         />
         <span className="start-card-name block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-[20px]">{o.entry.name}</span>
-        {/* Where it is, as a small picture (the cloud, this device, another host: its name is the picture's label),
-           then its folder and when it was opened here. */}
+        {/* Where it is, as a small picture (the cloud, this device, another host: its name is the picture's label, and in
+           words too for another host, as all of those have one picture), then its folder and when it was opened here. */}
         <span className="start-card-meta flex items-center justify-center gap-1 min-w-0 py-0 px-1 text-caption text-muted-foreground [&_svg]:flex-none">
           {!o.file.draft && (
             <span className="flex-none grid" role="img" aria-label={o.entry.host} title={o.entry.host}>
@@ -402,7 +402,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
             </span>
           )}
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-            {[o.file.draft && "Draft", !o.file.draft && o.entry.folder, o.entry.shared && "Shared", o.entry.openedAt !== undefined && ago(o.entry.openedAt)].filter(Boolean).join(" · ")}
+            {[o.file.draft && "Draft", !o.file.draft && o.file.host !== CLOUD && o.file.host !== DEVICE && o.entry.host, !o.file.draft && o.entry.folder, o.entry.shared && "Shared", o.entry.openedAt !== undefined && ago(o.entry.openedAt)].filter(Boolean).join(" · ")}
           </span>
         </span>
       </li>
