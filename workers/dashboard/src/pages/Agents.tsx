@@ -15,7 +15,7 @@ import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
 import { AGENTBASE_ZIP, useAgentbaseBuild } from "../lib/agentbase-build";
-import { altoDesktop } from "../lib/alto-desktop";
+import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
 import type { HostFile } from "../lib/live-workers/hosts";
@@ -276,6 +276,11 @@ function DesktopAgents({ host }: { host: string | undefined }) {
   const [onNone, setOnNone] = useState(false);
   const some = loose.length + looseUnread.length > 0;
   const at = host !== undefined && host !== now?.own ? host : onNone && some ? NO_HOST : THIS_MAC;
+  // This Mac by its own address, which its sessions link to: the app draws its part at the tab's alone.
+  const isOwn = host !== undefined && host === now?.own;
+  useEffect(() => {
+    if (isOwn) navigate(THIS_MAC_PATH, { replace: true });
+  }, [isOwn, navigate]);
   const tab = (name: string, online: boolean) => (
     <span className="inline-flex items-center gap-2">
       <span className={online ? `${agentsDot} on [&.agents-dot]:bg-[#22a06b]` : agentsDot} aria-label={online ? "Online" : "Offline"} />
@@ -296,12 +301,12 @@ function DesktopAgents({ host }: { host: string | undefined }) {
         value={at}
         onChange={(next) => {
           setOnNone(next === NO_HOST);
-          navigate(next === THIS_MAC || next === NO_HOST ? "/agents" : `/agents/hosts/${next}`);
+          navigate(next === THIS_MAC || next === NO_HOST ? THIS_MAC_PATH : `/agents/hosts/${next}`);
         }}
         panelClass="flex-1 min-h-0 flex flex-col"
       >
         {at === THIS_MAC ? (
-          <ThisMacPlace />
+          !isOwn && <ThisMacPlace />
         ) : (
           <div className={`${homeLook} flex-1 overflow-y-auto [&_.agents-crumbs]:hidden`}>{at === NO_HOST ? <LooseSessions loose={loose} unread={looseUnread} /> : <HostPage key={at} id={at} />}</div>
         )}

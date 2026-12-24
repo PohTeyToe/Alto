@@ -2,6 +2,8 @@ declare global {
   interface Window {
     /** Set while the page is about to load itself again because one of its files wasn't there (ENTRY_RETRY). */
     altoRetrying?: boolean;
+    /** Says `text` with Reload in a page that drew nothing (ENTRY_RETRY). */
+    altoSay?: (text: string) => void;
   }
 }
 
@@ -17,7 +19,8 @@ const SLOW_MS = 8_000;
 //   files are there. Never once something is drawn. Tries over a minute old don't count; without sessionStorage (or with
 //   startup.ts's stand-in, which a reload empties) nothing counts them, so there are none.
 // - Its stylesheet: the page draws without it, so the sheet alone is asked for again, never the page.
-// - Its script takes long, or ran and drew nothing: after some seconds the page says so, with Reload. React draws over it.
+// - Its script takes long, or ran and drew nothing: after some seconds the page says so, with Reload, unless it says something
+//   already. React draws over it.
 // Only what the page's HTML names, until the page has loaded: a lazy chunk is asked for again on its own
 // (src/lib/chunk-retry.ts).
 export const ENTRY_RETRY = `{
@@ -68,6 +71,7 @@ export const ENTRY_RETRY = `{
     setTimeout(() => { if (!drawn()) location.reload(); }, PAUSES[tries]);
   };
   addEventListener("error", failed, true);
-  setTimeout(() => { if (!window.altoRetrying) say("Alto is taking long to load."); }, ${SLOW_MS});
+  window.altoSay = say;
+  setTimeout(() => { if (!window.altoRetrying && !document.getElementById("root")?.hasChildNodes()) say("Alto is taking long to load."); }, ${SLOW_MS});
   addEventListener("load", () => removeEventListener("error", failed, true), { once: true });
 }`;

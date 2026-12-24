@@ -36,7 +36,7 @@ import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { CHAT_ENTRY } from "./lib/public-apps";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { toggleTheme } from "./lib/theme";
-import { DRAGS, altoDesktop, windowBar } from "./lib/alto-desktop";
+import { DRAGS, altoDesktop, onThisMac, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./lib/picker";
 import { saveTab } from "./lib/drafts";
 import { SaveDraft } from "./components/SaveDraft";
@@ -87,7 +87,7 @@ export function Layout() {
   // An open app, a draft's workspace (pages/DevWorkspace.tsx) or one alto dev runs fills what is under the header, and a
   // line parts them.
   // Alto Desktop's own part is over this tab (pages/Agents.tsx), the corner Alto's face is in too: it is in the header there.
-  const onThisMac = location.pathname === "/agents" && !!altoDesktop()?.placeThisMac;
+  const thisMac = onThisMac(location.pathname);
   const filled = inApp || /^\/dev\/[^/]/.test(location.pathname);
   // Home is the page, or behind Settings at one of its addresses: its wallpaper is behind the header and the page.
   const onHome = location.pathname.replace(/\/+$/, "") === "" || paneAt(location.pathname) !== undefined;
@@ -342,7 +342,7 @@ export function Layout() {
               </div>
             )}
             <PinnedAgents />
-            {chat && (inApp || onThisMac) && <AssistantButton open={sidebar.open} always={onThisMac} />}
+            {chat && (inApp || thisMac) && <AssistantButton open={sidebar.open} always={thisMac} />}
             <HeaderMenus onHome={onHome} nav={nav.open} phone={sidebar.phone} />
           </div>
         </header>}
@@ -373,7 +373,7 @@ export function Layout() {
         </WithNavSidebar>
       </WithSidebar>
       {/* The assistant in the bottom right corner of the shell's own pages, Alto's face or the app's icon, but Home, whose dock has it, and Chat, which is Alto's chat as a page: it opens the chat, or the app, in its small panel over it (Sidebar.tsx). Not over an open app, nor while the chat is docked. */}
-      {chat && !onHome && !inApp && !onThisMac && !sidebar.panel && (
+      {chat && !onHome && !inApp && !thisMac && !sidebar.panel && (
         <button
           type="button"
           className="chat-face fixed right-4 bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 [--icon:40px] [&_.icon-tile]:rounded-full p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2"

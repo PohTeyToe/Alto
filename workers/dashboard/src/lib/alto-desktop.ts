@@ -39,6 +39,10 @@ export function useAppUpdate(): (() => void) | undefined {
   return ready ? () => void altoDesktop()?.restartToUpdate?.() : undefined;
 }
 
+/** Where the app draws its own part about this Mac: the Agents tab itself (its src/rules.ts isAgents), in a copy that has one. */
+export const THIS_MAC_PATH = "/agents";
+export const onThisMac = (pathname: string) => pathname === THIS_MAC_PATH && !!altoDesktop()?.placeThisMac;
+
 const inDesktop = typeof window !== "undefined" && !!altoDesktop();
 /** What drags the app's window by its ground: all but what is there to press. */
 export const DRAGS = inDesktop ? "[-webkit-app-region:drag] [&_:is(button,a,input,[role=tab],[draggable=true])]:[-webkit-app-region:no-drag]" : "";
