@@ -51,7 +51,7 @@ import { SESSION_APP } from "./agent-sessions";
 import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidErrorCode, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import { STORE_CATALOG } from "./names";
 import { NOT_OFFERED, isOffered } from "./offers";
-import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, overBuilds, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
+import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, overBuilds, platformKeys, safeDecode, shellOrigins } from "./worker";
 import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
 import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
@@ -1192,7 +1192,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
             return "";
           }
         };
-        return isPlatformHost(h) || shellOrigins(this.env).some((o) => hostOf(o) === h) || storeOrigins(this.env).some((o) => hostOf(o) === h);
+        return isPlatformHost(h) || shellOrigins(this.env).some((o) => hostOf(o) === h);
       },
       person: async () => {
         const p = await this.#person(request);

@@ -105,11 +105,9 @@ export interface Env {
   /** Alto's GitHub App's slug, for Settings' install link: a Worker secret, so a deploy's vars block leaves it. */
   GITHUB_APP_SLUG?: string;
   /**
-   * The hosted dashboard's origins whose folders builds name, space separated (appos). Their
-   * store-only app folders (workers/dashboard/store.ts) answer 401 to the public, so feeds and bundles there, and the builds
-   * those feeds list by hash, are read through STORE_FILES, the dashboard's StoreFiles entrypoint.
+   * The dashboard's StoreFiles entrypoint: store-only app folders (workers/dashboard/store.ts) on a shell origin answer 401
+   * to the public, so feeds and bundles there, and the builds those feeds list by hash, are read through it.
    */
-  ALTO_STORE_ORIGIN?: string;
   STORE_FILES: { fetch(request: Request): Promise<Response> };
   /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.alto.host.call("mint", …). */
   MINT_APP?: string;
@@ -158,7 +156,6 @@ export const bundleKey = (did: string, hash: string) => `bundles/${did}/${hash}`
 export const BUNDLE_HTTP = { contentType: "application/octet-stream", contentDisposition: "attachment", cacheControl: "public, max-age=31536000, immutable" };
 
 export const shellOrigins = (env: Env) => (env.ALTO_SHELL_ORIGINS ?? "").split(/\s+/).filter(Boolean);
-export const storeOrigins = (env: Env) => (env.ALTO_STORE_ORIGIN ?? "").split(/\s+/).filter(Boolean);
 
 // --- Limits
 export const LIMITS = {
@@ -301,7 +298,7 @@ export async function getPublicWith(env: Env, raw: string, max: number, timeoutM
   const kept = internal ? keptBundle(env, url) : undefined;
   if (kept) return readKept(env, kept, url, max);
   // The dashboard's store-only folders: through its internal entrypoint, never a public request.
-  const store = internal && storeOrigins(env).includes(url.origin) && isStorePath(url.pathname);
+  const store = internal && shellOrigins(env).includes(url.origin) && isStorePath(url.pathname);
   const res = store ? await env.STORE_FILES.fetch(new Request(url.href, init)) : await fetch(url.href, init);
   if (res.status >= 300 && res.status < 400) {
     // A store app's bundle (/apps/<app>/<app>.wbn) is its newest build's address.
@@ -324,7 +321,7 @@ function keptBundle(env: Env, url: URL): string | undefined {
   const m =
     url.origin === BUNDLES_ORIGIN
       ? /^\/([^/]+)\/((?:[0-9a-f]{64}){1,2})$/.exec(url.pathname)
-      : storeOrigins(env).includes(url.origin)
+      : shellOrigins(env).includes(url.origin)
         ? BUNDLE_BY_HASH.exec(url.pathname)
         : null;
   if (!m) return undefined;
