@@ -38,7 +38,7 @@ const random = (seed: number) => () => {
 };
 
 function checkSize(size: number) {
-  if (size >= 400e6) throw new Error("verify reads at most 400 MB whole: give --slice");
+  if (size > 400e6) throw new Error("verify reads at most 400 MB whole: give --slice");
 }
 
 function readLog(path: string, slice: number | undefined): Buffer {
