@@ -43,7 +43,8 @@ on every release must be signed with a key old installs trust: the old backup.
 
 1. If it leaked, find out how first, and make the deploy runner clean. A key put on a machine someone else controls is lost
    too. Whoever has the first key still needs to change what alto-os.com serves before a CLI takes anything from
-   them, so check what the site serves (`curl 'https://alto-os.com/alto-cli.json?names=alto-cli'`) and who can deploy to it.
+   them, so check who can deploy to it, and both releases it serves: `curl 'https://alto-os.com/alto-cli.json?names=alto-cli'`,
+   and `curl https://alto-os.com/appos-cli.json`, the one CLIs before 0.1.5 take. The same key signs both.
 2. Make a new backup key (above, steps 1 and 5, with another title).
 3. In `src/release.ts`, in one commit: `FIRST_KEY` is the old backup's public half, `BACKUP_KEY` the new one's. The old
    first key goes. Fix the comments. Don't land it yet.
