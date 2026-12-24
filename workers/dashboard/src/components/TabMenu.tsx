@@ -38,7 +38,7 @@ export function AgentItems({ file, agents, name }: { file: TabFile; agents: File
           </MenuItem>
         ))}
         {!others.length && !hosts.length && (
-          <MenuItem disabled description={altoDesktop() ? "Set up this Mac on the Agents page" : "Start Agentbase on a computer of yours"}>
+          <MenuItem disabled description={`Set up ${altoDesktop() ? "this Mac" : "a Mac"} on the Agents page`}>
             No sessions or computers online
           </MenuItem>
         )}

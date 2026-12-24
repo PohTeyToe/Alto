@@ -38,7 +38,8 @@
   ],
   // OAuth dynamic client registration and device authorization (POST /oauth/register, /oauth/device_authorization), one
   // count per client IP: before the cloud's own per-hour count.
-  // DOWNLOADS: what the site hands out under /agentbase/ (worker.ts agentbaseDownload): Agentbase.app's zips and manifest,
+  // DOWNLOADS: what the site hands out under /desktop/ and /agentbase/ (worker.ts macDownload): Alto's and Agentbase's zips and
+  // manifests for Mac,
   // which harness-sdk's apps/agentbase-desktop/scripts/publish.mjs uploads.
   // BUILT_FILES: every deploy's hashed files, which a version serves when it lacks one (worker.ts keptFile). The deploy
   // puts them there (scripts/built-files.mjs), and stops without its token.

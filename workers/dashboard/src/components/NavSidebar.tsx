@@ -19,7 +19,7 @@ import { isUnread } from "../lib/cloud";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { newOf, openHomeFile, type HomeFile } from "../lib/files";
-import { useAgentbaseBuild } from "../lib/agentbase-build";
+import { useMacApp } from "../lib/mac-app";
 import { altoDesktop, windowBar } from "../lib/alto-desktop";
 import { applyUpdate, SHOW_IOS_HINT, useInstall, usePwa } from "../lib/pwa";
 import { useGoHome } from "../lib/use-go-home";
@@ -239,7 +239,7 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
       }
       foot={
         <>
-          {/* The person, and beside them Update, while a new version waits, and Install: Alto as an app of its own, and Agentbase for Mac, except in Alto Desktop, which is both. */}
+          {/* The person, and beside them Update, while a new version waits, and Install: Alto as an app of its own, and the Mac app, except in it. */}
           <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0">
             <Person onHome={onHome} />
             <Update />
@@ -328,18 +328,18 @@ function Update() {
 
 /**
  * Install: Alto (Chromium's install dialog, or on an iPhone the hint that says how), where this browser can install it
- * and hasn't; and Agentbase for Mac, once a build is published, by the Agents page's way to get it, but not in Alto Desktop, which takes its place. One of the two alone
+ * and hasn't; and the Mac app that runs agents, once a build is published (lib/mac-app.ts), by the Agents page's way to get it, but not in Alto Desktop itself. One of the two alone
  * is a plain button that does it; both are a menu over the button; neither, nothing. `onPick`: a pick from the menu puts a phone's sheet away.
  */
 function Install({ onPick }: { onPick?: () => void }) {
   const navigate = useNavigate();
   const install = useInstall();
-  const build = useAgentbaseBuild();
+  const mac = useMacApp();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const actions = [
     install && { label: `Install ${PRODUCT_NAME}`, media: <AltoFace size={16} />, run: install },
-    build && !altoDesktop() && { label: "Get Agentbase for Mac", media: <Icon name="robot-01" />, run: () => void navigate("/agents", { state: { get: true } }) },
+    mac && !altoDesktop() && { label: `Get ${mac.name} for Mac`, media: <Icon name="robot-01" />, run: () => void navigate("/agents", { state: { get: true } }) },
   ].filter((a) => !!a);
   if (!actions.length) return null;
   const only = actions.length === 1 ? actions[0]! : undefined;

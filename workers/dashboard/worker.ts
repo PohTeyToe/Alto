@@ -102,7 +102,7 @@ interface Env {
   ALTO_SANDBOXES?: string;
   /** The bucket alto-built-files: every deploy's hashed files (keptFile). */
   BUILT_FILES?: Pick<NonNullable<Env["DOWNLOADS"]>, "get">;
-  /** The bucket alto-downloads: Agentbase.app's download under agentbase/ (agentbaseDownload). */
+  /** The bucket alto-downloads: the Mac apps' downloads, under desktop/ and agentbase/ (macDownload). */
   DOWNLOADS?: {
     get(key: string): Promise<{ body: ReadableStream; size: number; httpEtag: string; httpMetadata?: { contentType?: string }; json<T>(): Promise<T> } | null>;
     head(key: string): Promise<{ size: number; httpEtag: string; httpMetadata?: { contentType?: string } } | null>;
@@ -1196,26 +1196,28 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
   };
 }
 
-/** A published Agentbase.app zip (its build's), or the manifest that names the newest (harness-sdk's apps/agentbase-desktop/src/release.ts). */
-const AGENTBASE_FILE = /^\/agentbase\/(Agentbase-mac(?:-[0-9a-f]{16})?\.zip|Agentbase-mac\.json)$/;
+/** The Mac apps people download, by their folder in the site and in the bucket: Alto (harness-sdk's apps/alto-desktop) and Agentbase, whose place it takes (apps/agentbase-desktop); installed copies of it still update from here. */
+const MAC_APPS: Record<string, string> = { desktop: "Alto", agentbase: "Agentbase" };
+/** /<folder>/<name>-mac.zip, a build's own zip, or the manifest that names the newest (each app's src/release.ts). */
+const MAC_FILE = /^\/(desktop|agentbase)\/((Alto|Agentbase)-mac(-[0-9a-f]{16})?\.(?:zip|json))$/;
 
 /**
- * GET or HEAD /agentbase/<file>, for anyone: Agentbase.app for Mac (the Agents page's download, and installed apps'
- * updates). Agentbase-mac.zip is the newest build's zip, the one Agentbase-mac.json names; each build's own zip keeps.
+ * GET or HEAD of those, for anyone: the Agents page's download, and installed apps' updates. <name>-mac.zip is the newest
+ * build's zip, the one <name>-mac.json names; each build's own zip keeps.
  */
-async function agentbaseDownload(request: Request, env: Env, pathname: string): Promise<Response> {
+async function macDownload(request: Request, env: Env, pathname: string): Promise<Response> {
   const notFound = () => Response.json({ error: "not-found" }, { status: 404 });
-  const name = AGENTBASE_FILE.exec(pathname)?.[1];
-  if (!name || !env.DOWNLOADS) return notFound();
+  const [, folder, name, app, build] = MAC_FILE.exec(pathname) ?? [];
+  if (!folder || !name || MAC_APPS[folder] !== app || (build && name.endsWith(".json")) || !env.DOWNLOADS) return notFound();
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   let file = name;
-  if (name === "Agentbase-mac.zip") {
-    const manifest = await env.DOWNLOADS.get("agentbase/Agentbase-mac.json");
+  if (name === `${app}-mac.zip`) {
+    const manifest = await env.DOWNLOADS.get(`${folder}/${app}-mac.json`);
     const named = manifest && (await manifest.json<{ file?: unknown }>()).file;
-    if (typeof named !== "string" || !AGENTBASE_FILE.test(`/agentbase/${named}`) || !named.endsWith(".zip")) return notFound();
+    if (typeof named !== "string" || !named.endsWith(".zip") || MAC_FILE.exec(`/${folder}/${named}`)?.[3] !== app) return notFound();
     file = named;
   }
-  const key = `agentbase/${file}`;
+  const key = `${folder}/${file}`;
   const download = request.method === "GET" ? await env.DOWNLOADS.get(key) : null;
   const object = request.method === "HEAD" ? await env.DOWNLOADS.head(key) : download;
   if (!object) return notFound();
@@ -1227,7 +1229,7 @@ async function agentbaseDownload(request: Request, env: Env, pathname: string): 
     "Cache-Control": file === name && file.endsWith(".zip") ? "public, max-age=31536000, immutable" : "no-cache",
     "X-Content-Type-Options": "nosniff",
   });
-  if (file.endsWith(".zip")) headers.set("Content-Disposition", 'attachment; filename="Agentbase.zip"');
+  if (file.endsWith(".zip")) headers.set("Content-Disposition", `attachment; filename="${app}.zip"`);
   return new Response(download?.body ?? null, { headers });
 }
 
@@ -1278,7 +1280,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     return new Response(null, { status: read ? 301 : 308, headers: { Location: `${ALTO_ORIGIN}${requestUrl.pathname}${requestUrl.search}` } });
   }
   const { pathname } = requestUrl;
-  if (pathname.startsWith("/agentbase/")) return agentbaseDownload(request, env, pathname);
+  if (pathname.startsWith("/desktop/") || pathname.startsWith("/agentbase/")) return macDownload(request, env, pathname);
   // A CLI before 0.1.5 asks /alto-cli.json first but takes only a package named appos-cli: 404 sends it on to
   // /appos-cli.json, the same CLI under that name (packages/cli/scripts/site.mjs). Newer ones ask with ?names=alto-cli.
   if (pathname === "/alto-cli.json" && !requestUrl.searchParams.has("names")) return Response.json({ error: "not-found" }, { status: 404 });

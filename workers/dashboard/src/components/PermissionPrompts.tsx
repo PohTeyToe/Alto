@@ -773,7 +773,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
           <blockquote className={installAddress}>{prompt.brief}</blockquote>
         </>
       )}
-      {hosts && !hosts.length && <p className={noticeLine}>{altoDesktop() ? "No computers yet. Set up this Mac on the Agents page, then try again." : "No computers yet. Get Agentbase for Mac on the Agents page and sign in to it with Alto, then try again."}</p>}
+      {hosts && !hosts.length && <p className={noticeLine}>No computers yet. Set up {altoDesktop() ? "this Mac" : "a Mac"} on the Agents page, then try again.</p>}
       {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your computers is online. Open {altoDesktop() ? "Alto or Agentbase" : "Agentbase"} on one, then try again.</p>}
       {online.length > 0 && (
         <form

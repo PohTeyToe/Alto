@@ -3,7 +3,7 @@
 // agent's tools and events. Or a session whose agent runs on one of their Agentbase hosts (workers/cloud/agentbase.ts):
 // the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
 // person's messages and the channel the agent hears (the session's events, or some open files'). A host is a Mac running
-// Agentbase (harness-sdk's apps/agentbase-desktop), which GetAgentbase offers for download.
+// Agentbase (harness-sdk's apps/agentbase-desktop), which GetMacApp offers for download.
 import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
@@ -14,7 +14,7 @@ import { Menu, MenuItem, MenuWords } from "../components/Menu";
 import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
-import { AGENTBASE_ZIP, useAgentbaseBuild } from "../lib/agentbase-build";
+import { useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
@@ -178,7 +178,7 @@ export function Agents() {
             {isUnread(account) ? UNREAD_WORDS : <>Sign in to start one. <button className={linkButton} onClick={() => signIn()}>Sign in</button>. Alto is private for now: a new account has no access yet.</>}
           </p>
         </AgentsHead>
-        <GetAgentbase />
+        <GetMacApp />
       </div>
     );
   }
@@ -215,50 +215,65 @@ function ThisComputer({ onOpen }: { onOpen: () => void }) {
 }
 
 /**
- * How a Mac becomes a host: download Agentbase, open it, sign in with Alto. The download shows only once a build is
- * published (its manifest answers); Gatekeeper's Open Anyway step, while the published build isn't notarized.
- * Anywhere else than on a Mac, it says to come back on one.
+ * How a Mac becomes a host: download the Mac app (lib/mac-app.ts), open it, sign in. The download shows only once a build
+ * is published; Gatekeeper's Open Anyway step, while the published build isn't notarized. Anywhere else than on a Mac, it
+ * says to come back on one.
  */
-function GetAgentbase() {
-  const published = useAgentbaseBuild();
+function GetMacApp() {
+  const app = useMacApp();
   const desktop = altoDesktop();
   // A copy with its own part in this tab shows it once the person is signed in.
   if (desktop) return desktop.openThisComputer ? <ThisComputer onOpen={() => void desktop.openThisComputer?.()} /> : null;
-  if (published === undefined) return null;
-  if (published === null) {
+  if (app === undefined) return null;
+  const plain = "agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground";
+  if (app === null) {
     return (
-      <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground" aria-label="Agentbase for Mac">
-        Agentbase for Mac, which runs coding agents on your Mac for you to start and follow here, is coming soon.
+      <section className={plain} aria-label="Alto for Mac">
+        Alto for Mac, which runs coding agents on your Mac for you to start and follow here, is coming soon.
       </section>
     );
   }
+  const { name } = app;
   if (!onMac()) {
     return (
-      <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground" aria-label="Agentbase for Mac">
-        Agentbase runs coding agents like Claude Code and Codex on a Mac, and you start, follow and message them here. To get it, open this page on your Mac.
+      <section className={plain} aria-label={`${name} for Mac`}>
+        {name} for Mac runs coding agents like Claude Code on a Mac, and you start, follow and message them here. To get it, open this page on your Mac.
       </section>
     );
   }
   return (
-    <section className="agents-get flex flex-col gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="get-agentbase">
-      <h2 id="get-agentbase">Get Agentbase for Mac</h2>
-      <p className="text-muted-foreground">Agentbase runs coding agents like Claude Code and Codex on your Mac, and you start, follow and message them here.</p>
+    <section className="agents-get flex flex-col gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="get-mac-app">
+      <h2 id="get-mac-app">Get {name} for Mac</h2>
+      <p className="text-muted-foreground">
+        {name === "Alto"
+          ? "Alto in a window of its own, and coding agents like Claude Code on your Mac: you start, follow and message them here. It asks you there before an agent starts from anywhere else."
+          : "Agentbase runs coding agents like Claude Code and Codex on your Mac, and you start, follow and message them here."}
+      </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <a className="inline-flex items-center gap-1.5 min-h-8 py-1.5 px-4 rounded-full bg-solid text-background font-book no-underline whitespace-nowrap [transition:background-color_150ms_ease-in-out] hover:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!" href={AGENTBASE_ZIP} download>
+        <a className="inline-flex items-center gap-1.5 min-h-8 py-1.5 px-4 rounded-full bg-solid text-background font-book no-underline whitespace-nowrap [transition:background-color_150ms_ease-in-out] hover:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!" href={app.zip} download>
           <Icon name="download-01" />
           Download for Mac
         </a>
-        <span className="text-muted-foreground">Apple silicon, macOS 13 or later · {Math.round(published.size / 1e6)} MB</span>
+        <span className="text-muted-foreground">Apple silicon, macOS 13 or later · {Math.round(app.size / 1e6)} MB</span>
       </div>
-      <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
-        <li>Unzip it, move Agentbase to Applications and open it. It needs <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">Node.js</a> 22.18 or later.</li>
-        {!published.notarized && (
-          <li>The first time, macOS says it can't check Agentbase for malware. Choose Done, then open System Settings, Privacy & Security, and choose Open Anyway.</li>
-        )}
-        <li>In Agentbase, choose Sign in with Alto.</li>
-        <li>In its Settings, install Claude Code or Codex under Providers, and sign in to it under Accounts.</li>
-        <li>Your Mac appears here. Open it to start an agent.</li>
-      </ol>
+      {name === "Alto" ? (
+        <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
+          <li>Unzip it, move Alto to Applications and open it.</li>
+          <li>Choose Log in: your browser opens and brings you back signed in.</li>
+          <li>Open Agents and choose Use this Mac. It says what is still missing, such as Claude Code, and installs it.</li>
+        </ol>
+      ) : (
+        <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
+          <li>Unzip it, move Agentbase to Applications and open it. It needs <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">Node.js</a> 22.18 or later.</li>
+          {!app.notarized && (
+            <li>The first time, macOS says it can't check Agentbase for malware. Choose Done, then open System Settings, Privacy & Security, and choose Open Anyway.</li>
+          )}
+          <li>In Agentbase, choose Sign in with Alto.</li>
+          <li>In its Settings, install Claude Code or Codex under Providers, and sign in to it under Accounts.</li>
+          <li>Your Mac appears here. Open it to start an agent.</li>
+        </ol>
+      )}
+      {name === "Alto" && <p className="text-muted-foreground">It takes the place of Agentbase: your agents, accounts and folders there stay as they are.</p>}
     </section>
   );
 }
@@ -385,7 +400,7 @@ function HostList() {
   const placed = placements(hosts);
   const loose = now ? now.sessions.filter((v) => !placed.has(v.id)) : [];
   const looseUnread = now ? now.unread.filter((u) => !placed.has(u)) : [];
-  // How to get Agentbase, under the hosts: asked for here, or by the sidebar's Install (NavSidebar.tsx Install).
+  // How to get the Mac app, under the hosts: asked for here, or by the sidebar's Install (NavSidebar.tsx Install).
   const [asked, setAdding] = useState(false);
   const adding = asked || (useLocation().state as { get?: boolean } | null)?.get === true;
   return (
@@ -398,13 +413,13 @@ function HostList() {
             <>
               {" "}
               <button className={linkButton} onClick={() => setAdding(true)}>
-                {altoDesktop() ? "Set up this Mac" : "Get Agentbase for Mac"}
+                {altoDesktop() ? "Set up this Mac" : "Set up a Mac"}
               </button>
             </>
           )}
         </p>
       </AgentsHead>
-      {hosts && (hosts.length === 0 || adding) && <GetAgentbase />}
+      {hosts && (hosts.length === 0 || adding) && <GetMacApp />}
       {hosts && hosts.length > 0 && (
         <ul className={agentsList}>
           {hosts.map((h) => {
