@@ -412,7 +412,7 @@ const GROUPS: { value: RecentsView["group"]; label: string }[] = [
   { value: "kind", label: "Kind" },
 ];
 const SORTS: { value: RecentsView["sort"]; label: string }[] = [
-  { value: "recent", label: "Last activity" },
+  { value: "recent", label: "Last changed" },
   { value: "name", label: "Name" },
 ];
 const label = <T extends string>(of: { value: T; label: string }[], value: T) => of.find((o) => o.value === value)!.label;
@@ -776,7 +776,7 @@ function Recents() {
               </MenuItem>
             ))}
           </MenuSub>
-          <MenuSub label="Last activity" value={label(SINCE, view.since)}>
+          <MenuSub label="Last used" value={label(SINCE, view.since)}>
             {choices(SINCE, view.since, (since) => setView({ ...view, since }))}
           </MenuSub>
           <MenuSeparator />
