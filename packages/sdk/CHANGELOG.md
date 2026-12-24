@@ -23,6 +23,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   hear it too, so one with a fixed list of states needs the new one.
 - `alto.agents.start` takes `model` and `effort`, in the agent's own words ("opus", "high"). Alto's sheet shows them, and
   the person may change or clear them. Left out, the agent runs on its own choice, as before.
+- `alto.agents.start({ provider: "codex" })` offers Codex first in Alto's sheet. Before, it rejected with `"unsupported"`, as
+  `"antigravity"` still does. In every app, too, on a computer whose Alto or Agentbase is new enough: the sheet says so.
+- `alto.install(bundle)`, for any app, opens the app in a tab at once on the person's press, not added, with a bar that says
+  who handed it over and has Add. Without a press, Alto asks first, as before.
 
 ## 0.0.7
 
