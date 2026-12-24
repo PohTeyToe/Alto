@@ -11,7 +11,7 @@
     "viewer:build": "vite build -c viewer/vite.config.ts"
   },
   "dependencies": {
-    "@assistant-ui/tap": "0.9.28",
+    "@assistant-ui/tap": "0.9.29",
     "@assistant-ui/trajectory": "0.1.4",
     "alto-ui": "workspace:*",
     "react": "19.3.1",
