@@ -2171,7 +2171,7 @@ export const alto = {
     },
     /** The Files app only: opens a file all() listed in its own app, in a tab. */
     openInApp(key: string): Promise<void> {
-      return ask<void>("alto:files-open-in", { key }, 60_000);
+      return ask<void>("alto:files-open-in", { key }, PERSON_MS);
     },
     /** The Files app only: closes a file all() listed as openWeb to the web. */
     closeOpenWeb(key: string): Promise<void> {
@@ -2246,7 +2246,7 @@ export const alto = {
     },
     /**
      * The Files app only: puts a file on Home, as an icon among the apps' that opens it. Home keeps its name and where
-     * it is, never its data; taking it off Home is Home's own. False when it was there already.
+     * it is, never its data. False when it was there already.
      */
     async addToHome(key: string): Promise<boolean> {
       return (await ask<{ added: boolean }>("alto:files-do", { op: "home", key }, 60_000)).added;
