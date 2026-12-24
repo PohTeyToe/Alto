@@ -67,16 +67,24 @@ function tokenCookies(header: string | null, names: TokenNames) {
   return { at, rt };
 }
 
-/** When an access token says it expires, read unverified: by itself it never makes a token fresh (fresh() verifies it too). */
-function expiresAt(jwt: string): number | undefined {
+/** A token's claims, read unverified. */
+function claimsOf(jwt: string): { exp?: unknown; email_verified?: unknown } {
   try {
     const payload = jwt.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
-    const exp = (JSON.parse(atob(payload + "=".repeat((4 - (payload.length % 4)) % 4))) as { exp?: unknown }).exp;
-    return typeof exp === "number" ? exp * 1000 : undefined;
+    return JSON.parse(atob(payload + "=".repeat((4 - (payload.length % 4)) % 4)));
   } catch {
-    return undefined;
+    return {};
   }
 }
+
+/** When an access token says it expires: by itself it never makes a token fresh (fresh() verifies it too). */
+function expiresAt(jwt: string): number | undefined {
+  const { exp } = claimsOf(jwt);
+  return typeof exp === "number" ? exp * 1000 : undefined;
+}
+
+/** Whether an access token says its person's address is confirmed: for a token the caller knows was verified. */
+export const emailVerifiedIn = (jwt: string): boolean => claimsOf(jwt).email_verified === true;
 
 /**
  * The request as a session is resolved from: its URL, method and headers, without its body. A renewal goes on with a

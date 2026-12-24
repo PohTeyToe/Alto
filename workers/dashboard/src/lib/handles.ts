@@ -12,8 +12,10 @@ export const RESERVED = new Set(
   ).split(" "),
 );
 
-/** Names that read as Alto or its makers: only assistant-ui's own people get one, so an invite to @simon goes to no stranger. */
-export const OURS = new Set("alto alto-os altoos alto-team alto-support agentbase team official nom simon simon-farshid simonfarshid farshid harry ellie aiellie kinfe kinfe123 tierney sam okisdev yonom".split(" "));
+/** Alto itself, or it with something official behind it. Not every name that starts so: Alton is one. */
+export const ALTO_NAME = /^alto(?:$|[-_\d]|(?:os|team|official|support|help|admin)$)/;
+/** Names that read as Alto's makers. These and ALTO_NAME go to assistant-ui's own people alone (workers/cloud/handles.ts), so an invite to @simon goes to no stranger. */
+export const OURS = new Set("agentbase team official nom simon simon-farshid simonfarshid farshid harry ellie aiellie kinfe kinfe123 tierney sam okisdev yonom".split(" "));
 
 export class HandleError extends Error {
   readonly code: string;

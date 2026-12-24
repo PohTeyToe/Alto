@@ -40,7 +40,7 @@ import { withoutCookies } from "../cloud/cookies";
 import { cutAnswer, isRestart } from "../cloud/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
 import { hex } from "./src/lib/swbn/digest";
-import { dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
+import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
 import { signInUnread, signInUnsure } from "./sign-in-state";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
@@ -262,13 +262,29 @@ async function sessionUnread(request: Request, env: Env, res: Response, setCooki
   return signInUnread({ signedIn: !!user, stale, dropped: dropsToken(setCookies, n), hasTokenCookie: hasTokenCookie(request, n) });
 }
 
+/**
+ * aui-auth's answer to /api/auth/session, with whether accounts has confirmed the person's address (`user.emailConfirmed`):
+ * whoever shows the address as theirs reads it. From the access token the answer was made of, the renewed one if there is one.
+ */
+async function withConfirmed(request: Request, env: Env, res: Response, setCookies: string[]): Promise<Response> {
+  if (new URL(request.url).pathname !== "/api/auth/session" || !res.ok) return res;
+  const said = (await res.clone().json()) as { user?: object | null };
+  if (!said.user) return res;
+  const name = names(request, env).accessToken;
+  const token = setCookies.find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1).split(";")[0] ?? cookieOf(request.headers.get("cookie"), name);
+  const emailConfirmed = !!token && emailVerifiedIn(token);
+  const headers = new Headers(res.headers);
+  headers.delete("Content-Length");
+  return Response.json({ ...said, user: { ...said.user, emailConfirmed } }, { status: res.status, headers });
+}
+
 /** aui-auth's own routes (/api/auth/*), with renewals handled as for every other request. */
 async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response | null> {
   const handling = renewOnce(request, renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).handle(r), (res) => res?.headers.getSetCookie() ?? []);
   ctx.waitUntil(handling.catch(() => {}));
   const { result, setCookies, stale } = await handling;
   if (!result) return null;
-  const res = (await sessionUnread(request, env, result, setCookies, stale)) ? unread() : result;
+  const res = (await sessionUnread(request, env, result, setCookies, stale)) ? unread() : await withConfirmed(request, env, result, setCookies);
   // Signed out (aui-auth answered its redirect): the broker cookie's sign-in ends too, its refresh cookies with it.
   if (env.CLOUD && request.method === "POST" && new URL(request.url).pathname === "/api/auth/logout" && res.status === 303) {
     setCookies.push(...(await endBrokerCookie(request, env.CLOUD)));
@@ -629,7 +645,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const atLanding = landing !== undefined && read && (isPageLoad(request) || words !== undefined);
   // An address nothing can be at: the shell says so (src/pages/PathOpen.tsx), to a guest too.
   const nowhere = read && isPageLoad(request) && isNowhere(pathname);
-  if (!membersOnly(env) && !discordGateOn(env) && !atLanding) return notFound(await appFile(request, env), nowhere);
+  // With both gates off anyone may have the shell, but a page load still says so to whoever signed in under an address that
+  // isn't confirmed (discordRefusal).
+  if (!membersOnly(env) && !discordGateOn(env) && !atLanding && !isPageLoad(request)) return notFound(await appFile(request, env), nowhere);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {
     const res = await appFile(request, env);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;

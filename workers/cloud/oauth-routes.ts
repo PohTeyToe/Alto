@@ -63,7 +63,7 @@ import {
   type VerifyingKey,
 } from "./token";
 import { json } from "./answers";
-import { MEMBERS_ONLY } from "./auth";
+import { MEMBERS_ONLY, UNCONFIRMED_OWNER } from "./auth";
 import { DISCORD_GATE, DISCORD_REQUIRED, type DiscordAccess } from "./discord";
 import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "./agent-sessions";
 import { membershipFrom, type AccountsAnswer } from "./accounts-membership";
@@ -578,29 +578,35 @@ async function decideDevice(r: Record<string, unknown>, runner: { stub: any; cla
 }
 
 const NOT_A_MEMBER = "You are no longer an Alto member, so this agent's access ended.";
+const CLOSED = "This person's Alto account is closed, so this agent's access ended.";
 
 /** A kept membership older than this is asked about again at accounts, when the cloud can ask. */
 const MEMBERSHIP_FRESH_MS = 60 * 60 * 1000;
 
 /**
- * While Alto is for members only (the dashboard names the extra members, auth.ts MEMBERS_ONLY): whether `user` is
- * no longer one, by their latest sign-in (handles.ts memberNow) and today's list. A refresh has no sign-in of its own,
- * so this is what stops an ex-member's agent. When what's kept is over an hour old (or nothing is), accounts is asked
- * again and its answer kept: a disabled or deleted account is no member. Accounts out of reach (no key yet, a failed
- * call, an answer of the wrong shape): what's kept decides, and with nothing kept it is "unknown", which refuses this
- * refresh and keeps the grant (an outage at accounts never ends anyone's agents). While the Discord gate is on (DISCORD_GATE),
- * a member who isn't in Alto's Discord now is "not-in-discord": refused, the grant kept.
+ * What membershipNow answers. "closed": accounts says the account is deleted or disabled, which ends the grant, as
+ * "not-member" does (no longer a member while Alto is for members only). The others refuse for now and keep it.
  */
-export async function membershipNow(request: Request, user: string, deps: Pick<OAuthDeps, "exports" | "accounts" | "discord" | "log">): Promise<"member" | "not-member" | "unknown" | "not-in-discord"> {
-  const members = request.headers.get(MEMBERS_ONLY);
-  const now = members === null ? "member" : await keptMembership(user, members, deps);
-  // The Discord gate (discord.ts), for whoever passes members-only: by their link, never "unknown" (a Discord outage keeps
+export type MembershipNow = "member" | "not-member" | "closed" | "unconfirmed" | "unknown" | "not-in-discord";
+
+/**
+ * Whether `user` may still use Alto. A refresh has no sign-in of its own, so this is what stops the agent of someone who
+ * left. By their latest sign-in, kept in the Directory: accounts is asked again, and its answer kept, when that is over an
+ * hour old (or nothing is). An account that is gone is "closed"; one whose address isn't confirmed now (it may have just
+ * been changed) "unconfirmed"; and while Alto is for members only (the dashboard names the extra members, auth.ts
+ * MEMBERS_ONLY), one that isn't a member by today's list "not-member". Accounts out of reach (no key yet, a failed call, an
+ * answer of the wrong shape): what's kept decides, and with nothing kept it is "unknown" (an outage at accounts never ends
+ * anyone's agents). While the Discord gate is on (DISCORD_GATE), someone who isn't in Alto's Discord now is "not-in-discord".
+ */
+export async function membershipNow(request: Request, user: string, deps: Pick<OAuthDeps, "exports" | "accounts" | "discord" | "log">): Promise<MembershipNow> {
+  const now = await keptMembership(user, request.headers.get(MEMBERS_ONLY), deps);
+  // The Discord gate (discord.ts), for whoever passes that: by their link, never "unknown" (a Discord outage keeps
   // what was kept).
   if (now !== "member" || request.headers.get(DISCORD_GATE) !== "1" || !deps.discord) return now;
   return (await deps.discord(user)) === "member" ? "member" : "not-in-discord";
 }
 
-async function keptMembership(user: string, members: string, deps: Pick<OAuthDeps, "exports" | "accounts" | "log">): Promise<"member" | "not-member" | "unknown"> {
+async function keptMembership(user: string, members: string | null, deps: Pick<OAuthDeps, "exports" | "accounts" | "log">): Promise<Exclude<MembershipNow, "not-in-discord">> {
   const dir = deps.exports.Directory.getByName("all");
   if (deps.accounts) {
     const at: number | null = await dir.membershipAt(user);
@@ -609,9 +615,14 @@ async function keptMembership(user: string, members: string, deps: Pick<OAuthDep
       if (answer) {
         await dir.noteMembership(user, membershipFrom(answer));
         deps.log("oauth-refresh-membership-asked", { status: answer.status });
+        if (answer.status !== "active") return "closed";
       }
     }
   }
+  // A Directory a deploy behind has no confirmedNow for some minutes: the members' rule asks for the same.
+  const confirmed: boolean | undefined = await dir.confirmedNow(user).catch(() => (members === null ? undefined : true));
+  if (!confirmed) return confirmed === undefined ? "unknown" : "unconfirmed";
+  if (members === null) return "member";
   const now: boolean | undefined = await dir.memberNow(user, members);
   return now === undefined ? "unknown" : now ? "member" : "not-member";
 }
@@ -675,16 +686,21 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     // Membership first, before the refresh token rotates: a refusal for not knowing leaves the client's token good.
     const user: string | undefined = await runner.stub.platformAgentUser({ app: rt.app, className: runner.className, grant: rt.grant, secret: rt.secret, client });
     const membership = user === undefined ? "member" : await membershipNow(request, user, deps);
-    if (membership === "not-member") {
+    if (membership === "not-member" || membership === "closed") {
       await runner.stub.platformAgentRevoke(rt.grant, client, { verified: true });
-      deps.log("oauth-refresh-not-member", {});
-      return oauthError("invalid_grant", NOT_A_MEMBER);
+      deps.log("oauth-refresh-not-member", { closed: membership === "closed" });
+      return oauthError("invalid_grant", membership === "closed" ? CLOSED : NOT_A_MEMBER);
     }
     // The Discord gate: refused while they aren't in Alto's Discord, and the grant kept, so it works again once they
     // are. As "try later": on invalid_grant a client drops its refresh token.
     if (membership === "not-in-discord") {
       deps.log("oauth-refresh-not-in-discord", {});
       return oauthError("temporarily_unavailable", DISCORD_REQUIRED, 503);
+    }
+    // The same for an address not confirmed now: they may have just changed it.
+    if (membership === "unconfirmed") {
+      deps.log("oauth-refresh-unconfirmed", {});
+      return oauthError("temporarily_unavailable", UNCONFIRMED_OWNER, 503);
     }
     if (membership === "unknown") {
       deps.log("oauth-refresh-membership-unknown", {});

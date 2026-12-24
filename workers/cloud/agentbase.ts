@@ -57,6 +57,8 @@ import { SESSION_APP, startAsSent } from "./agent-sessions";
 import { DISCORD_REQUIRED } from "./discord";
 import { AGENTBASE_CLIENT, type SessionCore } from "./session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
+import { UNCONFIRMED_OWNER } from "./auth";
+import type { MembershipNow } from "./oauth-routes";
 
 export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
 /** A page's watch of a host: the tag of its socket, the URL only agent-sessions-routes.ts asks for, and the header naming its owner. */
@@ -520,7 +522,7 @@ export class AgentTrace extends DurableObject<Env> {
 }
 
 /** The host's own routes (see the top of this file): before any sign-in, on the host's token. Null for any other path. */
-export async function agentbaseHostRoute(request: Request, path: string, exports: any, membership: (user: string) => Promise<Membership>): Promise<Response | null> {
+export async function agentbaseHostRoute(request: Request, path: string, exports: any, membership: (user: string) => Promise<MembershipNow>): Promise<Response | null> {
   if (!path.startsWith("/agentbase/")) return null;
   const token = parseToken(request);
   const connect = /^\/agentbase\/hosts\/([^/]+)\/connect$/.exec(path);
@@ -733,14 +735,14 @@ export async function removeHost(exports: any, user: string, id: string): Promis
   return true;
 }
 
-type Membership = "member" | "not-member" | "unknown" | "not-in-discord";
-
 /** A refusal when the host's owner is no longer a member (or that can't be told now); undefined when they are. */
-async function notMember(membership: (user: string) => Promise<Membership>, owner: string): Promise<Response | undefined> {
+async function notMember(membership: (user: string) => Promise<MembershipNow>, owner: string): Promise<Response | undefined> {
   const m = await membership(owner);
   if (m === "member") return undefined;
   log("agentbase-host-membership", { membership: m });
   if (m === "not-in-discord") return fail("discord-required", DISCORD_REQUIRED, 403);
+  if (m === "unconfirmed") return fail("unconfirmed", UNCONFIRMED_OWNER, 403);
+  if (m === "closed") return fail("not-a-member", "This host's owner closed their Alto account, or it was closed.", 403);
   return m === "not-member" ? fail("not-a-member", "This host's owner isn't a member of Alto now.", 403) : fail("try-again", "Alto couldn't check membership just now: try again in a minute.", 503);
 }
 

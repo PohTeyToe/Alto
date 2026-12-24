@@ -63,6 +63,8 @@ export const MEMBERS_ONLY = "x-alto-members-only";
 export class NotAMember extends Error {}
 /** A sign-in under an email address its person hasn't confirmed: nobody is let in under one. */
 export class Unconfirmed extends Error {}
+/** The same, told to an agent or a computer of theirs. */
+export const UNCONFIRMED_OWNER = "This person's email address isn't confirmed. It works again once they open the mail from assistant-ui accounts.";
 export const UNCONFIRMED = "Confirm your email address first. Sign in again at https://alto-os.com and open the mail you get.";
 
 export interface AuthAdapter {

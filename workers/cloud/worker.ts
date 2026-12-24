@@ -754,6 +754,10 @@ export class Directory extends DurableObject<Env> {
   noteMembership(user: string, m: Membership): void {
     this.#dir.noteMembership(user, m, Date.now());
   }
+  confirmedNow(user: string): boolean | undefined {
+    return this.#dir.confirmedNow(user);
+  }
+
   memberNow(user: string, extraMembers: string): boolean | undefined {
     return this.#dir.memberNow(user, extraMembers);
   }

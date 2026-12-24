@@ -10,8 +10,8 @@
 // sign-in, and memberNow checks the email again against today's extra members. It is never shown, sent, or reached
 // from a handle. Pure over a Durable Object's SQL (one Directory for the host, worker.ts).
 import type { Sql } from "./drive";
-import { HANDLE_RE, HandleError, OURS, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
-import { isMember } from "../dashboard/store";
+import { ALTO_NAME, HANDLE_RE, HandleError, OURS, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
+import { isConfirmed, isMember } from "../dashboard/store";
 import type { Membership } from "./auth";
 
 /**
@@ -77,6 +77,12 @@ export class Directory {
     return isMember({ staff: r.staff === 1, email: (r.email as string | null) ?? null, emailVerified: r.verified === 1 }, extraMembers);
   }
 
+  /** Whether accounts vouches for who they are (store.ts isConfirmed), by the same: false for an account that is gone or disabled. */
+  confirmedNow(user: string): boolean | undefined {
+    const r = this.sql.exec(`SELECT staff, verified FROM membership WHERE user = ?`, user).toArray()[0];
+    return r && isConfirmed({ staff: r.staff === 1, emailVerified: r.verified === 1 });
+  }
+
   /** Everyone with a handle, by id, past `after`. */
   people(after: string, limit: number): string[] {
     return this.sql.exec(`SELECT user FROM handles WHERE user > ? ORDER BY user LIMIT ?`, after, limit).toArray().map((r) => r.user as string);
@@ -98,14 +104,16 @@ export class Directory {
 
   /** Whether `handle` reads as Alto or its makers (handles.ts OURS) and `user` isn't one of them, by their latest sign-in. */
   #notTheirs(handle: string, user: string): boolean {
-    return OURS.has(handle) && this.memberNow(user, "") !== true;
+    return (OURS.has(handle) || ALTO_NAME.test(handle)) && this.memberNow(user, "") !== true;
   }
 
   /** The person's handle, claimed the first time from `suggested` (handleFrom of their email), then "-2", "-3", …. */
   claim(user: string, suggested: string | undefined, now: number): string {
     const had = this.handleOf(user);
     if (had) return had;
-    const base = suggested && HANDLE_RE.test(suggested) && !RESERVED.has(suggested) ? suggested : "user";
+    // Alto's has no next free one: alto-2 is Alto's too.
+    const usable = suggested && HANDLE_RE.test(suggested) && !RESERVED.has(suggested) && !(ALTO_NAME.test(suggested) && this.#notTheirs(suggested, user));
+    const base = usable ? suggested : "user";
     for (let n = 1; ; n++) {
       const h = n === 1 ? base : `${base.slice(0, 32 - String(n).length - 1)}-${n}`;
       if (this.userOf(h) || this.#notTheirs(h, user)) continue;
