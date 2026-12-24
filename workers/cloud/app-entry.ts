@@ -279,6 +279,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       return json({ allowed: true });
     }
     let instance: InstanceTarget;
+    /** This create made the file's Drive entry, so it may take it away again (unmake): never one that was there. */
+    let added = false;
     if (target.kind === "create") {
       // A new LiveWorker in the cloud with a fresh key, owned by the caller.
       if (request.method !== "POST") return fail("method", "POST.", 405);
@@ -309,7 +311,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       const id = liveWorkerId({ host: "cloud", name: instance.className, key: instance.name });
       const draft = url.searchParams.has("draft") && !url.searchParams.has("home");
       try {
-        await this.ctx.exports.Drive.getByName(claims.sub).add(app, id, baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT, draft ? { draft: true } : undefined);
+        ({ added } = await this.ctx.exports.Drive.getByName(claims.sub).add(app, id, baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT, draft ? { draft: true } : undefined));
       } catch {
         log("drive-add-failed", { app: claims.aud });
         return fail("drive-unavailable", "Couldn't make the file. Try again.", 503);
@@ -336,7 +338,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     headers.set("x-alto-call", JSON.stringify(call));
     // No file after all (the runner wrote no room): its Drive entry goes, so the name is free again.
     const unmake = async () => {
-      if (target.kind !== "create") return;
+      if (!added) return;
       const made: Role | null = await appStore(this.ctx.exports, app).roleOf(instance.className, instance.name, claims.sub).catch(() => "owner" as const);
       if (made) return;
       await this.ctx.exports.Drive.getByName(claims.sub)
