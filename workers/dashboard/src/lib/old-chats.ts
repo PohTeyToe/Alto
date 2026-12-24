@@ -19,12 +19,17 @@ export const mayTakeChats = (did: string) => did === CHAT;
 const real = (c: Chat) => c.messages.length > 0;
 const count = async () => ({ count: (await listChats()).filter(real).length });
 
+/** Those Chat took to move in this window: their copy here isn't deleted along with it, as a move may cut something. */
+const moved = new Set<string>();
+
 export async function oldChatsCall(did: string, { take, drop, move }: Record<string, unknown>, allowed: boolean): Promise<Record<string, unknown>> {
   if (take === undefined && drop === undefined) return count();
   if (!allowed) throw new CloudError("needs-user-gesture", "Conversations are read, moved or deleted only from your press.");
   if (drop !== undefined) {
-    if (typeof drop === "string") await deleteChat(drop);
-    else if (drop === true) for (const c of await listChats()) await deleteChat(c.id);
+    if (typeof drop === "string") {
+      if (moved.has(drop)) throw new CloudError("keeps-copy", "This browser keeps its copy of a conversation that moved. Close Chat and open it again to delete it.");
+      await deleteChat(drop);
+    } else if (drop === true) for (const c of await listChats()) await deleteChat(c.id);
     return count();
   }
   if (take === true) {
@@ -35,6 +40,7 @@ export async function oldChatsCall(did: string, { take, drop, move }: Record<str
   const chat = typeof take === "string" ? await getChat(take) : undefined;
   if (!chat) return {};
   const draft = typeof chat.custom?.app === "string" ? await getDevApp(chat.custom.app) : undefined;
+  if (move === true) moved.add(chat.id);
   if (draft && move === true) await letIntoDraft(draft.id, did);
   return { chat: { id: chat.id, title: chat.title, at: chat.at, messages: chat.messages, ...(draft && { made: { id: draft.id, name: draft.name } }) } };
 }

@@ -1,7 +1,7 @@
 // The conversations of Alto's own chat, from before this app: they are in this browser, in Alto's database. Alto gives
 // them to this app alone, once the person pressed (workers/dashboard/src/lib/old-chats.ts). Here they can be read as they
 // are, moved into the person's account, each under the id it had, so moving one again adds nothing twice, or deleted.
-// This browser's copy of a moved one goes too, but only once the account has it whole.
+// This browser's copy of a moved one stays, until the person deletes it.
 import type { ThreadMessage } from "@assistant-ui/react";
 import { CloudError } from "@alto-os/sdk";
 import { MAX_MESSAGE, type Attached, type Made, type Message, type Part } from "../backend/src/chat";
@@ -126,8 +126,7 @@ const BATCH = 700_000;
 
 /**
  * Moves these; `tell` hears how many are done. Throws at the first that can't be moved: those before it are there. `read`:
- * what the account has of one, read back before this browser's copy goes. Answers how many copies stay, as something in
- * them couldn't come along.
+ * what the account has of one, read back to compare. Answers how many didn't come along whole.
  */
 export async function moveOld(ids: string[], to: { bring: (chat: Brought, messages: Message[], last: boolean) => Promise<{ had: boolean }>; read: (chat: string) => Promise<Message[]> }, tell: (done: number) => void): Promise<number> {
   let stay = 0;
@@ -152,8 +151,8 @@ export async function moveOld(ids: string[], to: { bring: (chat: Brought, messag
       const there = new Map((await to.read(head.id)).map((m) => [m.id, JSON.stringify(m)]));
       // One that was there before may have gone on since; it has each of these.
       const arrived = messages.every((m) => (had ? there.has(m.id) : there.get(m.id) === JSON.stringify(m)));
-      if (old.whole && arrived) await dropOld(id);
-      else stay++;
+      // Long steps are cut and big pictures made smaller on the way, so this browser's copy always stays.
+      if (!old.whole || !arrived) stay++;
     }
     tell(i + 1);
   }

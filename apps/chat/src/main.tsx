@@ -326,7 +326,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
       const tell = (done: number) => setOld((o) => o && { ...o, asked: true, moving: { done, all: ids.length } });
       tell(0);
       const stay = await moveOld(ids, { bring: commands.bring, read: (chat) => readAll(worker, chat) }, tell);
-      setToasts([{ id: Date.now(), text: `${conversations(ids.length)} moved to your account.${stay ? ` ${stay === 1 ? "One has" : `${stay} have`} something that couldn't come along whole, so this browser keeps ${stay === 1 ? "it" : "them"} too.` : ""}` }]);
+      setToasts([{ id: Date.now(), text: `${conversations(ids.length)} moved to your account.${stay ? ` ${stay === 1 ? "One has" : `${stay} have`} something that couldn't come along: it is still in this browser.` : ""}` }]);
       if (only) setReading(undefined);
     } catch (e) {
       problem(e);
@@ -380,7 +380,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
             <Hello canEdit={canEdit} onPick={(text) => void ask(text, [])}>
               {old && !old.asked && (
                 <Notice icon={Clock01Icon} title={`Move your ${conversations(old.count)} from Alto's earlier chat here?`}>
-                  <p>They are only in this browser. Moved to your account, they are on all your devices, and leave this browser once they are there.</p>
+                  <p>They are only in this browser. Moved to your account, they are on all your devices. This browser keeps its copy too.</p>
                   <p className="chat-ways">
                     <button type="button" className="outline-btn" onClick={() => void move()}>Move them</button>
                     <button type="button" className="muted-btn" onClick={() => (keep("old-chats", "asked"), setOld({ ...old, asked: true }))}>Not now</button>
