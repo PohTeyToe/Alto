@@ -22,7 +22,7 @@ import { AntigravityError, CodexError, migrateConfig, setup, setupDone, setupHar
 import { CLI_VERSION } from "./update.ts";
 import { HOST_HELP, Refused, hostCommand, refusedByCaller, type Out } from "./host.ts";
 import { DRIVE_HELP, driveCommand } from "./drive.ts";
-import { startUpdate, updateNews } from "./self-update.ts";
+import { markInUse, startUpdate, updateNews } from "./self-update.ts";
 import { sessionCommand } from "./agent-session.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
 import { callToolsWith, followLanesWith } from "./client.ts";
@@ -160,6 +160,7 @@ function besideCommand(argv: readonly string[], io: Out): void {
 }
 
 export async function alto(given: string[], io: Out = std): Promise<number> {
+  markInUse();
   const copied = migrateConfig();
   let argv = given;
   try {
