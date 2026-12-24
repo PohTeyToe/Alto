@@ -11,10 +11,11 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 /* The kit's tokens the header's bars and menus share with apps (--kit-*, packages/ui/src/kit/shared.css), and the
-   kit's toasts, which Home shows (Dashboard.tsx), its ScrollFade, which Settings' backgrounds scroll in, and its Sidebar (NavSidebar.tsx). The kit
+   kit's toasts, which Home shows (Dashboard.tsx), its ScrollFade, which Settings' backgrounds scroll in, its Sidebar (NavSidebar.tsx), and its LikeButton, which is Pin (PinButton.tsx). The kit
    is apps' CSS (their own builds don't make utilities), so these stay its stylesheets. */
 @import "alto-ui/kit/shared.css";
 @import "alto-ui/kit/toasts.css";
+@import "alto-ui/kit/like-button.css";
 @import "alto-ui/kit/scroll-fade.css";
 @import "alto-ui/kit/sidebar.css";
 @source "./";
@@ -596,25 +597,6 @@ select:disabled {
 @keyframes tip-picked {
   from {
     outline-color: transparent;
-  }
-}
-/* Pin (components/PinButton.tsx): the kit's like button's pop and rays (alto-ui/kit motion.css). */
-@keyframes like-pop {
-  from {
-    transform: scale(0.4);
-  }
-}
-@keyframes like-ray {
-  0% {
-    opacity: 0;
-    transform: rotate(var(--a)) translateY(-5px);
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(var(--a)) translateY(calc(var(--d) * -1 - 5px)) scale(0.3);
   }
 }
 @keyframes select-bar {

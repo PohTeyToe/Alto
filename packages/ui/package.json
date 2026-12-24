@@ -25,6 +25,8 @@
     "./kit/bg": "./src/kit/bg.tsx",
     "./kit/bg-colors": "./src/kit/bg-colors.ts",
     "./kit/fold": "./src/kit/fold.tsx",
+    "./kit/like-button": "./src/kit/like-button.tsx",
+    "./kit/like-button.css": "./src/kit/like-button.css",
     "./kit/orb": "./src/kit/orb.tsx",
     "./kit/panels": "./src/kit/panels.tsx",
     "./kit/sidebar": "./src/kit/sidebar.tsx",
