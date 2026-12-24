@@ -61,11 +61,14 @@
     "ALTO_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev",
     // Mint (workers/cloud/mint.ts): the one app that may call it from a LiveWorker. Its files and DIDs are on the
     // first shell origin.
-    "MINT_APP": "did:web:appos.assistant-ui.workers.dev:apps:mint"
+    "MINT_APP": "did:web:appos.assistant-ui.workers.dev:apps:mint",
+    // Alto's Discord application (discord.ts), which nothing else uses.
+    "ALTO_DISCORD_CLIENT_ID": "1585694217852952608"
   },
   // Web push (push.ts) signs with ALTO_VAPID_KEY (APPOS_VAPID_KEY until that is set), a secret: node scripts/vapid-key.mjs makes one and says how to set it.
   // Without it, notices stay in the Inbox and nothing is pushed.
-  // The Discord gate (discord.ts): DISCORD_CLIENT_SECRET (the "nom" application's) and DISCORD_BOT_TOKEN, secrets.
+  // The Discord gate (discord.ts): ALTO_DISCORD_CLIENT_SECRET and ALTO_DISCORD_BOT_TOKEN, secrets of the Discord application
+  // ALTO_DISCORD_CLIENT_ID names.
   // The cleanup, hourly (worker.ts scheduled).
   "triggers": { "crons": ["23 * * * *"] },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.

@@ -6,7 +6,7 @@
 //
 // Each Alto account links one Discord account, by Discord's OAuth (scopes identify and guilds.join): the dashboard's
 // Connect Discord (/api/auth/discord/start) and its callback, with this file doing the parts that need the secrets
-// (DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, Worker secrets of this Worker). Joining is one click: the callback adds the
+// (DiscordEnv). Joining is one click: the callback adds the
 // person to the server with their token (PUT /guilds/{guild}/members/{user}) when they aren't in it yet. A Discord account
 // links one Alto account: linking it to another moves it there, and the first gates again. It lets in ACCOUNTS of them in
 // ACCOUNTS_MS at most, so one Discord account is no way in for any number of Alto accounts, one after another.
@@ -31,8 +31,6 @@ import type { Sql } from "./drive";
 export const DISCORD_GATE = "x-alto-discord-gate";
 /** Alto's Discord server. */
 export const DISCORD_GUILD = "1584485721329106996";
-/** The Discord application people connect: "nom". */
-export const DISCORD_CLIENT_ID = "1584486043778814098";
 /** The server's own invite, which never runs out: for whoever Discord didn't let the bot add. */
 export const DISCORD_INVITE = "https://discord.gg/PwNX3X4AeE";
 const API = "https://discord.com/api/v10";
@@ -61,7 +59,12 @@ export type DiscordAccess = "member" | "unlinked" | "left";
 
 /** What a refused CLI, agent or host is told. */
 export const DISCORD_REQUIRED = "Alto is new, and joining its Discord is the way in. Open https://alto-os.com, join there, then try again.";
-export type DiscordEnv = { DISCORD_CLIENT_SECRET?: string; DISCORD_BOT_TOKEN?: string };
+/**
+ * Alto's own Discord application, which people connect and whose bot adds them: its id (a var in wrangler.jsonc), its OAuth
+ * client secret and its bot's token (Worker secrets). The bot may do one thing in the server, Create Invite, which adding
+ * someone takes. Never another application's: a token here with more rights would be the server's keys.
+ */
+export type DiscordEnv = { ALTO_DISCORD_CLIENT_ID?: string; ALTO_DISCORD_CLIENT_SECRET?: string; ALTO_DISCORD_BOT_TOKEN?: string };
 type Log = (event: string, fields: Record<string, unknown>) => void;
 
 /** The Directory's part of it (workers/cloud/worker.ts Directory): links, their last check, and flows under way. */
@@ -152,10 +155,10 @@ export async function discordAccess(store: DiscordStore, env: DiscordEnv, user: 
 
 /** Whether a Discord account is in Alto's server, by the bot; undefined when Discord didn't say. */
 async function guildMember(env: DiscordEnv, discord: string, log: Log, fetchImpl: typeof fetch): Promise<boolean | undefined> {
-  if (!env.DISCORD_BOT_TOKEN) return undefined;
+  if (!env.ALTO_DISCORD_BOT_TOKEN) return undefined;
   try {
     const res = await fetchImpl(`${API}/guilds/${DISCORD_GUILD}/members/${discord}`, {
-      headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` },
+      headers: { Authorization: `Bot ${env.ALTO_DISCORD_BOT_TOKEN}` },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     await res.body?.cancel();
@@ -181,13 +184,14 @@ async function patiently(fetchImpl: typeof fetch, url: string, init: () => Reque
   return send();
 }
 
-/** Where Connect Discord sends the person: Discord's consent page, with a new flow's state and PKCE challenge. `ask`: shown even to someone who approved before, to pick another Discord account. */
-export async function discordBegin(store: DiscordStore, user: string, back: string, redirect: string, ask = false): Promise<string> {
+/** Where Connect Discord sends the person: Discord's consent page, with a new flow's state and PKCE challenge. `ask`: shown even to someone who approved before, to pick another Discord account. Null while this Alto has no Discord application. */
+export async function discordBegin(store: DiscordStore, env: DiscordEnv, user: string, back: string, redirect: string, ask = false): Promise<string | null> {
+  if (!env.ALTO_DISCORD_CLIENT_ID) return null;
   const { state, verifier } = await store.discordBegin(user, back);
   const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   const q = new URLSearchParams({
     response_type: "code",
-    client_id: DISCORD_CLIENT_ID,
+    client_id: env.ALTO_DISCORD_CLIENT_ID,
     scope: SCOPES,
     redirect_uri: redirect,
     state,
@@ -245,8 +249,8 @@ export async function discordFinish(
   }
   const { back } = flow;
   if (!code) return { error: "declined", back };
-  if (!env.DISCORD_CLIENT_SECRET || !env.DISCORD_BOT_TOKEN) return { error: "not-configured", back };
-  const basic = `Basic ${btoa(`${DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`)}`;
+  if (!env.ALTO_DISCORD_CLIENT_ID || !env.ALTO_DISCORD_CLIENT_SECRET || !env.ALTO_DISCORD_BOT_TOKEN) return { error: "not-configured", back };
+  const basic = `Basic ${btoa(`${env.ALTO_DISCORD_CLIENT_ID}:${env.ALTO_DISCORD_CLIENT_SECRET}`)}`;
   let token: string;
   try {
     const res = await patiently(fetchImpl, `${API}/oauth2/token`, () => ({
@@ -285,7 +289,7 @@ export async function discordFinish(
     // 201: added; 204: already in it.
     const join = await patiently(fetchImpl, `${API}/guilds/${DISCORD_GUILD}/members/${id}`, () => ({
       method: "PUT",
-      headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bot ${env.ALTO_DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({ access_token: token }),
     })).catch(() => undefined);
     const added = join?.status === 201;

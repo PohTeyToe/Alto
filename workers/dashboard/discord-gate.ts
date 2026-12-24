@@ -35,13 +35,13 @@ import { DISCORD_INVITE, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinis
 export const DISCORD_START = "/api/auth/discord/start";
 export const DISCORD_CALLBACK = "/api/auth/discord/callback";
 export const DISCORD_CHECK = "/api/auth/discord/check";
-/** Where Discord sends people back: registered in the "nom" application's OAuth2 redirects. Only alto-os.com's. */
+/** Where Discord sends people back: registered in Alto's Discord application, OAuth2 redirects. Only alto-os.com's. */
 const REDIRECT_ORIGIN = "https://alto-os.com";
 
 /** The cloud's side (workers/cloud/shell-entry.ts). */
 export interface DiscordCloud {
   discordAccess(user: string, pressed?: boolean): Promise<DiscordAccess>;
-  discordBegin(user: string, back: string, redirect: string, ask?: boolean): Promise<string>;
+  discordBegin(user: string, back: string, redirect: string, ask?: boolean): Promise<string | null>;
   discordFinish(user: string, state: string, code: string, redirect: string): Promise<DiscordFinish>;
 }
 
@@ -232,7 +232,8 @@ export async function discordAuthRoute(
   if (url.pathname === DISCORD_START) {
     const other = url.searchParams.has("other");
     if (!other && (await deps.cloud.discordAccess(user)) === "member") return withCookies(go(back));
-    return withCookies(go(await deps.cloud.discordBegin(user, back, redirect, other)));
+    const consent = await deps.cloud.discordBegin(user, back, redirect, other);
+    return consent ? withCookies(go(consent)) : refuse(PROBLEMS["not-configured"], back);
   }
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");

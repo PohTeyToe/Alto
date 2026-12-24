@@ -630,8 +630,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /** Connect Discord: the Discord page to send `user` to, coming back to `redirect`, then to `back`. */
-  discordBegin(user: string, back: string, redirect: string, ask = false): Promise<string> {
-    return discordBegin(this.#discordStore(), user, back, redirect, ask);
+  discordBegin(user: string, back: string, redirect: string, ask = false): Promise<string | null> {
+    return discordBegin(this.#discordStore(), this.env, user, back, redirect, ask);
   }
 
   /** Discord's callback, for `user` signed in on the browser that brought it. */
