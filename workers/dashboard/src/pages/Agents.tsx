@@ -184,9 +184,13 @@ function AgentsHead({ children }: { children?: ReactNode }) {
   );
 }
 
+/** Whether this is a Mac, which Agentbase runs on: an iPad says it is one too, but has a touch screen. */
+const onMac = () => /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
+
 /**
  * How a Mac becomes a host: download Agentbase, open it, sign in with Alto. The download shows only once a build is
  * published (its manifest answers); Gatekeeper's Open Anyway step, while the published build isn't notarized.
+ * Anywhere else than on a Mac, it says to come back on one.
  */
 function GetAgentbase() {
   const published = useAgentbaseBuild();
@@ -195,6 +199,13 @@ function GetAgentbase() {
     return (
       <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground" aria-label="Agentbase for Mac">
         Agentbase for Mac, which runs coding agents on your Mac for you to start and follow here, is coming soon.
+      </section>
+    );
+  }
+  if (!onMac()) {
+    return (
+      <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground" aria-label="Agentbase for Mac">
+        Agentbase runs coding agents like Claude Code and Codex on a Mac, and you start, follow and message them here. To get it, open this page on your Mac.
       </section>
     );
   }
@@ -210,11 +221,12 @@ function GetAgentbase() {
         <span className="text-muted-foreground">Apple silicon, macOS 13 or later · {Math.round(published.size / 1e6)} MB</span>
       </div>
       <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
-        <li>Unzip it, move Agentbase to Applications and open it. It needs Node.js 22.18 or later.</li>
+        <li>Unzip it, move Agentbase to Applications and open it. It needs <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">Node.js</a> 22.18 or later.</li>
         {!published.notarized && (
           <li>The first time, macOS says it can't check Agentbase for malware. Choose Done, then open System Settings, Privacy & Security, and choose Open Anyway.</li>
         )}
         <li>In Agentbase, choose Sign in with Alto.</li>
+        <li>In its Settings, install Claude Code or Codex under Providers, and sign in to it under Accounts.</li>
         <li>Your Mac appears here. Open it to start an agent.</li>
       </ol>
     </section>

@@ -26,7 +26,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, refusal } from "./members-only";
 import { isLegal, pageAt } from "./explore/pages";
-import { SHELL_PAGES, isNowhere } from "./src/lib/shell-paths";
+import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/lib/shell-paths";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
@@ -600,7 +600,8 @@ function slice(body: ReadableStream<Uint8Array>, start: number, end: number): Re
 
 /**
  * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts), and for
- * a guest, someone signed out, at Home, Explore, the privacy policy and the terms: the shell as it is with no account,
+ * a guest, someone signed out, at Home, Explore, the privacy policy, the terms and the pages of what is on the device
+ * (src/lib/shell-paths.ts GUEST_PAGES): the shell as it is with no account,
  * and its code is served to run it. Signing in is still a member's, and so are the cloud's routes (cloudRoute). A file
  * programs fetch is served to anyone.
  */
@@ -629,10 +630,11 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const no = members ?? gate;
   // The landing page's own: for someone signed in who may not have the shell, and for what reads a text without loading a page.
   if (atLanding && (!isPageLoad(request) || (session && no))) return withCookies(await landingPage(request, env), setCookies);
-  // A guest: signed out at Home or one of those pages, or fetching what they run on (scripts, styles and fonts). Any
-  // other page of the shell asks a guest to sign in first, and comes back to it. Someone whose sign-in couldn't be read
+  // A guest: signed out at Home, one of those pages or one that shows what is on the device (shell-paths.ts
+  // GUEST_PAGES: a board of theirs opens again on a reload), or fetching what they run on (scripts, styles and fonts).
+  // Any other page of the shell asks a guest to sign in first, and comes back to it. Someone whose sign-in couldn't be read
   // just now gets the shell too, which says so and reads it again.
-  const guest = !session && (atHome || atLanding || nowhere || unknown || !isPageLoad(request));
+  const guest = !session && (atHome || atLanding || (read && isGuestPage(pathname)) || nowhere || unknown || !isPageLoad(request));
   if (members && session) noteRefusedSignIn(request, session, env, ctx);
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
