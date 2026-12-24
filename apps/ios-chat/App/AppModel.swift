@@ -72,6 +72,8 @@ final class AppModel {
     } catch {
       switch error.trouble {
       case .signedOut: access = .signedOut
+      // Nothing here is for this account, so its reason is all there is to show.
+      case .noAccess(let why): access = .unreachable(.noAccess(why))
       // Asked from a view that has gone: no answer to show.
       case let trouble: if !Task.isCancelled { self.trouble = trouble }
       }
@@ -129,8 +131,13 @@ final class AppModel {
     } catch { signInError = error.isOffline ? "Can't reach Alto. Check your internet connection, then try again." : error.localizedDescription }
   }
 
-  func signOut() async {
-    _ = try? await server.form("/api/auth/logout", [:])
+  /// Signs out here. With `sheet`, of accounts too, in the browser whose cookies hold that sign-in: without it the next
+  /// sign-in goes straight through to the same account.
+  func signOut(with sheet: WebAuthenticationSession? = nil) async {
+    let answer = try? await server.form("/api/auth/logout", [:])
+    if let sheet, let accounts = answer?.value(forHTTPHeaderField: "Location").flatMap(URL.init(string:)), accounts.host() != server.origin.host() {
+      _ = try? await sheet.authenticate(using: accounts, callback: AltoServer.signedOut, additionalHeaderFields: [:])
+    }
     await server.forget()
     chats = [:]
     sessions = []

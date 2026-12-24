@@ -34,7 +34,7 @@ struct ChatView: View {
     }
     .defaultScrollAnchor(.bottom)
     .scrollDismissesKeyboard(.interactively)
-    .overlay { if !chat.loaded { if let trouble = model.trouble { OfflineView(trouble: trouble) { await read() } } else { ProgressView() } } }
+    .overlay { if !chat.loaded { if let trouble = model.trouble { TroubleView(trouble: trouble) { await read() } } else { ProgressView() } } }
     .safeAreaInset(edge: .bottom) { composer }
     .sheet(isPresented: $adding) { AddFileView(session: session) }
     // As often as Alto's own Agents page asks, and only while this chat is in front.

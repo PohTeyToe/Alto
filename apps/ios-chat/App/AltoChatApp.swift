@@ -19,7 +19,7 @@ struct RootView: View {
       switch model.access {
       case .loading: Color(.systemBackground).ignoresSafeArea()
       case .signedOut: SignInView()
-      case .unreachable(let trouble): OfflineView(trouble: trouble) { await model.start() }
+      case .unreachable(let trouble): TroubleView(trouble: trouble) { await model.start() }
       case .signedIn: MainView()
       }
     }
@@ -88,26 +88,43 @@ struct SignInView: View {
   }
 }
 
-struct OfflineView: View {
+/// Why there is nothing to show, and what the person can do about it.
+struct TroubleView: View {
+  @Environment(AppModel.self) private var model
+  @Environment(\.webAuthenticationSession) private var sheet
   var trouble = Trouble.offline
   let retry: () async -> Void
   @State private var busy = false
 
+  private var words: (title: String, icon: String, detail: String) {
+    switch trouble {
+    case .offline: ("Can't reach Alto", "wifi.slash", "Check your internet connection, then try again.")
+    case .noAccess(let why): ("No access", "lock", why)
+    case .refused(let why): ("That didn't work", "exclamationmark.triangle", why)
+    case .signedOut, .unanswered: ("Alto isn't answering", "exclamationmark.triangle", "Try again in a moment.")
+    }
+  }
+
   var body: some View {
     ContentUnavailableView {
-      if trouble == .offline { Label("Can't reach Alto", systemImage: "wifi.slash") } else { Label("Alto isn't answering", systemImage: "exclamationmark.triangle") }
+      Label(words.title, systemImage: words.icon)
     } description: {
-      Text(trouble == .offline ? "Check your internet connection, then try again." : "Try again in a moment.")
+      Text(words.detail)
     } actions: {
-      Button("Try again") {
-        busy = true
-        Task {
-          await retry()
-          busy = false
-        }
+      Group {
+        Button("Try again") { run(retry) }
+        if case .noAccess = trouble { Button("Use another account") { run { await model.signOut(with: sheet) } } }
       }
       .buttonStyle(.bordered)
       .disabled(busy)
+    }
+  }
+
+  private func run(_ work: @escaping () async -> Void) {
+    busy = true
+    Task {
+      await work()
+      busy = false
     }
   }
 }

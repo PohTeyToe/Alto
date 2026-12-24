@@ -20,7 +20,7 @@ struct AppsTab: View {
             .refreshable { await files.load() }
           }
         } else if let error = files.error {
-          if files.offline { OfflineView { await files.load() } } else { ContentUnavailableView("Can't show your files", systemImage: "exclamationmark.triangle", description: Text(error)) }
+          if files.offline { TroubleView { await files.load() } } else { ContentUnavailableView("Can't show your files", systemImage: "exclamationmark.triangle", description: Text(error)) }
         } else { ProgressView() }
       }
       .navigationTitle("Apps")

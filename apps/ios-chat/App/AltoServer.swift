@@ -9,6 +9,8 @@ final class AltoServer: NSObject, WKHTTPCookieStoreObserver {
   /// Where a sign-in ends (workers/dashboard/handoff.ts NATIVE_END). iOS hands it to this app because alto-os.com names
   /// the app and the app names alto-os.com (project.yml, associated-domains). Never a scheme of ours: any app can claim one.
   static let signedIn = ASWebAuthenticationSession.Callback.https(host: "alto-os.com", path: "/api/auth/handoff/app")
+  /// Where accounts comes back to once its own sign-in has ended, handed over in the same way.
+  static let signedOut = ASWebAuthenticationSession.Callback.https(host: "alto-os.com", path: "/api/auth/logout-complete")
 
   let origin: URL
   private let session: URLSession
@@ -18,6 +20,8 @@ final class AltoServer: NSObject, WKHTTPCookieStoreObserver {
   private var pages = 0
 
   struct Failure: LocalizedError {
+    /// The HTTP status of Alto's answer; none for a failure this app found itself.
+    var status: Int?
     let code: String
     let message: String
     var errorDescription: String? { message }
@@ -99,7 +103,7 @@ final class AltoServer: NSObject, WKHTTPCookieStoreObserver {
     let (data, response) = answer
     guard (200..<300).contains(response.statusCode) else {
       let said = try? JSONDecoder().decode(Said.self, from: data)
-      throw Failure(code: said?.error ?? "\(response.statusCode)", message: said?.message ?? "Alto answered \(response.statusCode). Try again.")
+      throw Failure(status: response.statusCode, code: said?.error ?? "\(response.statusCode)", message: said?.message ?? "Alto answered \(response.statusCode). Try again.")
     }
     return try JSONDecoder().decode(T.self, from: data)
   }
@@ -146,13 +150,20 @@ extension URL {
   var originText: String { "\(scheme ?? "https")://\(host() ?? "")\(port.map { ":\($0)" } ?? "")" }
 }
 
-/// Why Alto gave nothing to show. Only its own word that nobody is signed in is a sign-out: a server error isn't.
-enum Trouble { case signedOut, offline, unanswered }
+/// Why Alto gave nothing to show. Only its own word that nobody is signed in is a sign-out: a server error isn't. What it
+/// refused comes with its reason, in its words.
+enum Trouble: Equatable { case signedOut, noAccess(String), refused(String), offline, unanswered }
 
 extension Error {
   var trouble: Trouble {
     if self is URLError { return .offline }
-    return (self as? AltoServer.Failure)?.code == "sign-in-required" ? .signedOut : .unanswered
+    guard let failure = self as? AltoServer.Failure, let status = failure.status else { return .unanswered }
+    return switch status {
+    case _ where failure.code == "sign-in-required": .signedOut
+    case 403: .noAccess(failure.message)
+    case 400..<500: .refused(failure.message)
+    default: .unanswered
+    }
   }
   /// No way to Alto from here, as opposed to an answer it gave.
   var isOffline: Bool { trouble == .offline }

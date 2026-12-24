@@ -17,7 +17,7 @@ struct FileView: View {
         case .shown: EmptyView()
         case .failed(let offline, let message):
           Group {
-            if offline { OfflineView { page.open(file) } } else {
+            if offline { TroubleView { page.open(file) } } else {
               ContentUnavailableView { Label("Can't open this file", systemImage: "exclamationmark.triangle") } description: { Text(message) } actions: { Button("Try again") { page.open(file) }.buttonStyle(.bordered) }
             }
           }
