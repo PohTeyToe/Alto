@@ -313,21 +313,28 @@ function DesktopAgents({ host }: { host: string | undefined }) {
 const THIS_MAC = "this";
 const NO_HOST = "none";
 
-/** Where a menu, a dialog or the chat may lie over the app's part: a grid of points of it. */
-const GRID = [0.04, 0.27, 0.5, 0.73, 0.96];
-const POINTS = GRID.flatMap((x) => GRID.map((y) => [x, y] as const));
-
-/** The least width the part keeps beside something, and the gap to it. */
-const ROOM = 380;
+/** What lies over a page: menus, dialogs, the chat, notices, tooltips. */
+const OVER = ':popover-open, dialog[open], [role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"], [role="status"], [role="alert"], [aria-label="Chat"]';
+/** The least room the part keeps beside something, and the gap to it. */
+const ROOM = { width: 380, height: 240 };
 const GAP = 12;
-/** Where what `top` is in begins: the outermost box around it that isn't around the part too. */
-function leftOf(top: Element, el: Element): number {
-  let left = Infinity;
-  for (let e: Element | null = top; e && !e.contains(el); e = e.parentElement) {
-    const box = e.getBoundingClientRect();
-    if (box.width > 0) left = Math.min(left, box.left);
+
+/** The part's place up to what lies over it, at the side that leaves more; null for nowhere: too little is left, or a dialog has the window. */
+function clearOf(el: Element) {
+  if (document.querySelector("dialog:modal")) return null;
+  const { x, y, width, height } = el.getBoundingClientRect();
+  const place = { x, y, width, height };
+  for (const over of document.querySelectorAll(OVER)) {
+    const box = over.getBoundingClientRect();
+    if (over.contains(el) || box.width < 8 || box.height < 8 || !over.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    if (box.right <= x || box.bottom <= y || box.left >= x + place.width || box.top >= y + place.height) continue;
+    const beside = box.left - GAP - x;
+    const above = box.top - GAP - y;
+    if (beside * place.height > above * place.width) place.width = beside;
+    else place.height = above;
+    if (place.width < ROOM.width || place.height < ROOM.height) return null;
   }
-  return left;
+  return width > 0 && height > 0 ? place : null;
 }
 
 /** The room for Alto Desktop's own part about this Mac. The app draws over this page there, so it steps aside while something of Alto's is over it. */
@@ -346,17 +353,7 @@ function ThisMacPlace() {
     // The sidebar's drag, the window's size, a menu that opens: each frame, as nothing else says all of them.
     const look = () => {
       frame = requestAnimationFrame(look);
-      const el = ref.current;
-      if (!el) return;
-      const { x, y, width, height } = el.getBoundingClientRect();
-      // Up to what lies over it (the chat at the right, say), or nowhere when that leaves too little.
-      let end = x + width;
-      for (const [px, py] of POINTS) {
-        const top = document.elementFromPoint(x + width * px, y + height * py);
-        if (top && top !== el && !top.contains(el)) end = Math.min(end, leftOf(top, el) - GAP);
-      }
-      const room = end - x;
-      say(height > 0 && (room === width ? width > 0 : room >= ROOM) ? { x, y, width: room, height } : null);
+      if (ref.current) say(clearOf(ref.current));
     };
     look();
     return () => {
