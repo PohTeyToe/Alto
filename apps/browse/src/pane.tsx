@@ -54,7 +54,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, downloadsFiles, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, unlisted, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, downloadsFiles, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, trashUnread, unlisted, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
 import { sheetPicture } from "alto-ui/sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
@@ -1518,7 +1518,7 @@ function Nothing() {
   const b = useBrowse();
   const place = b.place;
   const index = b.index!;
-  const missing = unlisted(index, place, b.query) ?? (place.at === "trash" && !b.query && b.trashFailed ? `Couldn't list the files on ${hostLabel(index, "cloud")}.` : undefined);
+  const missing = unlisted(index, place, b.query) ?? (place.at === "trash" && !b.query ? (b.trashFailed ? `Couldn't list the files on ${hostLabel(index, "cloud")}.` : trashUnread(b.trash)) : undefined);
   if (b.total)
     return (
       <>
@@ -1655,6 +1655,14 @@ export function Pane() {
                 onClick={(e: MouseEvent) => void ((e.target as Element).closest("[data-id], button, a") || b.select(""))}
                 {...(here && b.view !== "columns" ? b.dropOn("pane", here.host, here.folder) : {})}
               >
+                {b.entries.length > 0 && b.place.at === "trash" && !b.query && trashUnread(b.trash) && (
+                  <p className="pane-note" role="status">
+                    {trashUnread(b.trash)}{" "}
+                    <button type="button" className="outline-btn" onClick={b.load}>
+                      Try again
+                    </button>
+                  </p>
+                )}
                 {!b.entries.length && (b.total > 0 || !(here && b.view === "columns")) ? (
                   <div className="alone">
                     <Nothing />

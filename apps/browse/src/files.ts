@@ -142,6 +142,9 @@ export function isCounted(index: FileIndex, host: string): boolean {
   return !awaited(index, place, "").length && !unlisted(index, place, "");
 }
 
+/** What the shell says with what is in Trash when some of it couldn't be read (on the array itself, in no SDK type yet). */
+export const trashUnread = (trash: TrashedFile[]) => (trash as { sessionsUnread?: string }).sessionsUnread;
+
 /** What to say of the files that couldn't be listed of what a place, or a search, shows. Undefined when none. */
 export function unlisted(index: FileIndex, place: Place, query: string): string | undefined {
   const hosts = missingFrom(index, place, query, "unreachable").map((h) => h.label);

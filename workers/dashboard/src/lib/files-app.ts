@@ -19,7 +19,7 @@ import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
-import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, sessionsUnread, mustAnswer, openApp, openHomeFile, purgeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
+import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
 import { notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
@@ -367,8 +367,8 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     // What changes Trash reads it afresh.
     const now = op === "trash" ? undefined : await loadFileTree([]);
     if (now?.states.has(CLOUD)) throw filesUnread();
-    if (now?.sessionsUnread) throw sessionsUnread();
-    const trash = now ? now.trash : await loadTrash();
+    const { trash, sessionsUnread } = now ?? (await loadTrash());
+    const unread = () => new CloudError("unreachable", SESSIONS_UNREAD);
     if (op === "trash") {
       const agents = trash.some((t) => t.session) ? await sessionIcon() : undefined;
       // `opens`: an agent session is read in Trash too, on its page in Agents. Read by Browse alone, in no SDK type yet.
@@ -387,7 +387,8 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
         const told = toldDeleted.get(`${self} ${t.key}`);
         toldDeleted.set(`${self} ${t.key}`, told === undefined || told === t.deleted ? t.deleted : NaN);
       }
-      return { files: list };
+      // Said with the list (alto.files.trash() gives the app this very array), in no SDK type yet: Browse and Files read it.
+      return { files: sessionsUnread ? Object.assign(list, { sessionsUnread: SESSIONS_UNREAD }) : list };
     }
     if (op === "empty") {
       // Empty Trash: every file in it, for good. `files`: the ones the person was shown (key and when deleted); only
@@ -397,11 +398,13 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       if (shown && shown.some((s) => !all.some((t) => t.key === s?.key && t.deleted === s?.deleted))) {
         throw new CloudError("changed", "Trash changed since it was listed. Nothing was deleted.");
       }
+      // All of it, by an app that doesn't say what it showed: not while some of it is unread.
+      if (!shown && sessionsUnread) throw unread();
       await purgeFiles(shown ? all.filter((t) => shown.some((s) => s.key === t.key)) : all);
       return {};
     }
     const t = trash.find((x) => x.key === msg.key);
-    if (!t) throw gone();
+    if (!t) throw sessionsUnread ? unread() : gone();
     if (op === "restore") await restoreFile(t);
     // Put back and deleted again since the app listed it, or never listed: which deletion the person saw isn't known.
     else if (toldDeleted.get(`${self} ${t.key}`) !== t.deleted) throw new CloudError("changed", "Trash changed since it was listed. Nothing was deleted. Reload Alto to try again.");

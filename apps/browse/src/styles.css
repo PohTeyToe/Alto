@@ -154,6 +154,15 @@
 .columns {
   flex: 1;
 }
+/* What the pane says above its things: Trash without the agent sessions that couldn't be read. */
+.pane-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 16px;
+  color: var(--ink-2);
+}
 
 /* One thing: gray under the pointer and the keyboard, the selected one on the pick ground. */
 .tile,

@@ -465,7 +465,9 @@ async function cloudRequest(
       }
       if (typeof msg.key === "string" && msg.key.startsWith(IN_TRASH)) {
         const id = msg.key.slice(IN_TRASH.length);
-        if (!(await loadTrash()).some((t) => t.session && t.key === id)) throw new CloudError("no-file", "That isn't in Trash any more.");
+        const { trash, sessionsUnread } = await loadTrash();
+        // Unread, it may be there: its page says what it can.
+        if (!sessionsUnread && !trash.some((t) => t.session && t.key === id)) throw new CloudError("no-file", "That isn't in Trash any more.");
         window.dispatchEvent(new CustomEvent(OPEN_AGENT_SESSION, { detail: id }));
         return {};
       }

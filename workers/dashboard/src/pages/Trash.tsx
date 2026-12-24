@@ -10,7 +10,7 @@ import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { alone, errorLine } from "../components/looks";
 import { dropCloudTreeCache } from "../lib/cloud";
-import { loadTrash, onTrashChanged, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
+import { loadTrash, SESSIONS_UNREAD, onTrashChanged, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
 import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
 import { say } from "../lib/say";
 
@@ -22,6 +22,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Trash() {
   const [files, setFiles] = useState<TrashFile[] | Error>();
+  /** The agent sessions in Trash couldn't be read: what shows is the files alone. */
+  const [unread, setUnread] = useState(false);
   const [again, setAgain] = useState(0);
   /** What Delete now, or Empty Trash (`all`), asks about first: the files listed as it was pressed, and only those go. */
   const [asking, setAsking] = useState<{ files: TrashFile[]; all: boolean } | null>(null);
@@ -34,8 +36,9 @@ export function Trash() {
     const read = (quiet: boolean) => {
       const mine = ++turn;
       void loadTrash().then(
-        (list) => {
+        ({ trash: list, sessionsUnread }) => {
           if (stale || mine !== turn) return;
+          setUnread(!!sessionsUnread);
           setFiles(list.sort((a, b) => b.deleted - a.deleted));
           // All it asks about were put back, or deleted, elsewhere: there is nothing to ask any more. Else it stays as asked.
           setAsking((a) => (a?.files.some((f) => list.some((t) => t.key === f.key && t.deleted === f.deleted)) ? a : null));
@@ -85,8 +88,17 @@ export function Trash() {
             </button>
           </p>
         ) : (
+          <>
+          {unread && (
+            <p className={`${errorLine} mt-0 mb-4`} role="alert">
+              {SESSIONS_UNREAD}{" "}
+              <button type="button" className={ghostButton} onClick={changed}>
+                Try again
+              </button>
+            </p>
+          )}
           <SkeletonReveal loading={!files} skeleton={<RowsSkeleton />}>
-            {!files ? null : list.length ? (
+            {!files || (unread && !list.length) ? null : list.length ? (
               <ul className="grid grid-cols-2 gap-x-8 gap-y-1 @max-[640px]:grid-cols-1 m-0 p-0 list-none [&>li]:min-w-0" aria-label="In Trash">
                 {list.map((t) => {
                   const left = Math.max(1, Math.ceil((purgeAt(t.deleted) - now) / DAY));
@@ -108,13 +120,14 @@ export function Trash() {
               </div>
             )}
           </SkeletonReveal>
+          </>
         )}
       </div>
       {asking && (
         <ConfirmDialog
           key={asking.all ? "all" : asking.files[0]!.key}
           title={asking.all ? "Empty Trash?" : `Delete ${asking.files[0]!.title} now?`}
-          text={asking.all ? `${asking.files.length === 1 ? "The item in it is" : `All ${asking.files.length} items in it are`} deleted for good, for everyone who had access. This can't be undone.` : asking.files[0]!.session ? "Its transcript and its log are deleted for good. This can't be undone." : "It's deleted for good, for everyone who had access. This can't be undone."}
+          text={asking.all ? `${asking.files.length === 1 ? "The item shown is" : `The ${asking.files.length} items shown are`} deleted for good, for everyone who had access. This can't be undone.` : asking.files[0]!.session ? "Its transcript and its log are deleted for good. This can't be undone." : "It's deleted for good, for everyone who had access. This can't be undone."}
           action={asking.all ? "Empty Trash" : "Delete now"}
           busy="Deleting"
           onClose={() => setAsking(null)}

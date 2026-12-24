@@ -1211,20 +1211,20 @@ export function unlisted(tree: Missing | undefined, did?: string): string | unde
   return [hosts.length && filesUnread(hosts).message, apps && `Alto couldn't list the files of ${apps}.`].filter(Boolean).join(" ") || undefined;
 }
 
-/** Trash isn't said to be without the agent sessions that couldn't be read. */
-export const sessionsUnread = () => new CloudError("unreachable", "Alto couldn't read your agent sessions in Trash. Try again in a moment.");
+/** Said with what is in Trash when the agent sessions there couldn't be read. */
+export const SESSIONS_UNREAD = "Alto couldn't read your agent sessions in Trash. Try again in a moment.";
 
-/** The cloud's Trash, from the round filesSoFar has going, else from the cloud alone: no other host keeps one. */
-export async function loadTrash(): Promise<TrashFile[]> {
+/**
+ * The cloud's Trash, from the round filesSoFar has going, else from the cloud alone: no other host keeps one.
+ * `sessionsUnread`: the agent sessions in it couldn't be read, and only its files are here.
+ */
+export async function loadTrash(): Promise<Pick<FileTree, "trash" | "sessionsUnread">> {
   const apps = await listApps();
   const { trash, trashElsewhere, sessions, unread } = await (goingRound(roundOf(apps))?.cloud ?? askCloud(apps)).answer;
   if (unread) throw filesUnread();
-  if (!sessions) {
-    // Try again reads them, not the listing kept for a moment.
-    dropCloudTreeCache();
-    throw sessionsUnread();
-  }
-  return trashFiles(apps, new Map(trash), trashElsewhere, sessions);
+  // The next read asks for them again, and isn't the listing kept for a moment.
+  if (!sessions) dropCloudTreeCache();
+  return { trash: trashFiles(apps, new Map(trash), trashElsewhere, sessions ?? []), ...(sessions ? {} : { sessionsUnread: true as const }) };
 }
 
 /**
