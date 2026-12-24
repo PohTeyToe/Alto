@@ -37,6 +37,10 @@ export const barWords = "bar-words overflow-hidden text-ellipsis whitespace-nowr
  */
 export const floatBar = "float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)]";
 
+/** One in the header: what it holds fills it, so under the pointer the bar itself lights up, and never a pill in it. */
+export const headerBar =
+  "float-bar flex-none h-8 flex items-center rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] [&&>:is(button,a)]:h-8 [&&>:is(button,a):first-of-type]:rounded-l-full [&&>:is(button,a):not(:first-of-type)]:rounded-l-none [&&>:is(button,a):last-of-type]:rounded-r-full [&&>:is(button,a):not(:last-of-type)]:rounded-r-none [&&>:is(.icon-button,.header-avatar)]:w-8 max-desk:[&&>.bar-button]:w-8 desk:[&&>.bar-button]:pl-2.5 desk:[&&>.bar-button]:pr-3.5 desk:[&&>.home-tab]:pl-1.5 desk:[&&>.home-tab]:pr-3";
+
 /** What one of those bars holds, flat in a panel (the sidebar's top): no surface or edge, its icons as quiet as the panel's rows until the pointer is on one. */
 export const flatBar = "float-bar flex-none flex items-center gap-0.5 [--bar-icon:var(--kit-ink-2)] [&_button:hover]:[--bar-icon:var(--kit-ink)]";
 

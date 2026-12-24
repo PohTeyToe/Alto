@@ -26,7 +26,7 @@ import { HelpGoo, TipsBar } from "./Help";
 import { LEGAL } from "./LegalLinks";
 import { Icon } from "./Icon";
 import { waited } from "../lib/stale-chunks";
-import { barButton, floatBar } from "./looks";
+import { barButton, headerBar } from "./looks";
 
 
 
@@ -66,7 +66,7 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
         <>
           {phone ? (
             <>
-              <div className={floatBar}>
+              <div className={headerBar}>
                 <button type="button" className={barButton} aria-label="Log in" onClick={() => void signIn()}>
                   <Icon name="login-01" size={16} />
                 </button>
@@ -86,7 +86,7 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
         </>
       )}
       {phone && (
-        <div className={floatBar}>
+        <div className={headerBar}>
           <SearchButton />
         </div>
       )}
@@ -96,7 +96,7 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
          after the goo runs them together. It has no plus: it lies under the account's bar, at the end its face is at,
          until the menu's Help lets the actions out from under it. */}
       {person && (
-        <div className={`${floatBar} account-bar relative`}>
+        <div className={`${headerBar} account-bar relative`}>
           {onHome && (
             <HelpGoo
               open={help}

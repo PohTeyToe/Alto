@@ -41,7 +41,7 @@ import { isBuiltinId } from "./lib/tab-ids";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandon, abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
-import { floatBar, homeTab, appMessage, pageWait } from "./components/looks";
+import { floatBar, headerBar, homeTab, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
@@ -276,7 +276,7 @@ export function Layout() {
         {!NATIVE_BAR && <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 max-desk:gap-0.5 max-desk:[--bar-surface:transparent] max-desk:[--bar-shadow:none] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto ${filled ? "[box-shadow:inset_0_-1px_var(--border)]" : chat && !onHome ? phoneGround : ""}`}>
           {/* Bars that float over the page: the sidebar's toggle and Search, Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), and the person, whose menu has Agents and Home's View and Help (HeaderMenus). While the sidebar is open it has its toggle, Search, Back and Forward, Home, Create and the person, and the header has the rest. A phone has fewer: no Back and Forward (its own back does that), Search at the end, and Home and the open apps under one button (PhoneTabs). */}
           {!nav.open && (
-            <div className={floatBar}>
+            <div className={headerBar}>
               <NavToggle nav={nav} />
               {!sidebar.phone && <SearchButton />}
             </div>
@@ -287,7 +287,7 @@ export function Layout() {
           ) : (
             <>
               {!nav.open && (
-                <div className={floatBar}>
+                <div className={headerBar}>
                   <HomeTab />
                 </div>
               )}
@@ -297,7 +297,12 @@ export function Layout() {
           <div className="float-end ml-auto flex-none flex items-center gap-1.5 !pointer-events-none [&>*]:pointer-events-auto">
             <UpdateBar />
             {/* Signed out, Create is beside Sign in (HeaderMenus). */}
-            {onHome && !nav.open && !signedOut && <NewAppMenu start={add.start} />}
+            {/* Elsewhere on a wide screen its place is kept, so many tabs are as wide as on Home. */}
+            {!nav.open && !signedOut && (onHome || !sidebar.phone) && (
+              <div className={onHome ? undefined : "invisible"}>
+                <NewAppMenu start={add.start} />
+              </div>
+            )}
             <PinnedAgents />
             <HeaderMenus onHome={onHome} nav={nav.open} phone={sidebar.phone} />
           </div>
@@ -516,9 +521,11 @@ function AppTabs() {
   return (
     <>
     {/* Open apps: the strip after Home's, as wide as its tabs up to the room there is. Its tabs get narrower as there
-       are more, then it scrolls sideways. On Home it is a bar of its own; over an app it lies on the header. */}
+       are more, then it scrolls sideways. It has no ground: each tab has its own over a page, and over an app lies on
+       the header, which is a matter of colour alone (--tab-ground, --tab-shade): a tab is in the same place in both.
+       Its padding, which its margin takes back, is the room for a tab's shade, as a strip that scrolls cuts it off. */}
     <ul
-      className="float-bar h-8 flex items-center gap-1 py-0 px-0.5 rounded-[12px] bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] app-tabs flex-initial min-w-0 m-0 list-none overflow-x-auto [overscroll-behavior-x:contain] [scroll-padding:0_2px] desk:[.shell.in-app_&]:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&[hidden]]:hidden desk:[.shell.in-app_&]:border-none desk:[.shell.in-app_&]:bg-transparent desk:[.shell.in-app_&]:[-webkit-backdrop-filter:none] desk:[.shell.in-app_&]:[backdrop-filter:none] desk:[.shell.in-app_&]:shadow-none"
+      className="app-tabs flex items-center gap-1 flex-initial min-w-0 -m-2 p-2 list-none overflow-x-auto [overscroll-behavior-x:contain] [scroll-padding:0_8px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&[hidden]]:hidden [--tab-ground:var(--bar-surface)] [--tab-shade:var(--bar-shadow)] [.shell.in-app_&]:[--tab-ground:transparent] [.shell.in-app_&]:[--tab-shade:0_0_#0000,0_0_#0000]"
       ref={reorder.gridRef}
       role="tablist"
       aria-label="Open apps"
@@ -581,14 +588,14 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
     closeIt(id, active);
   };
   return (
-    // A tab, as the Base design system's TabStrip has one (alto-ui/kit TabStrip, pieces.css .doctab), sizes and all:
-    // 28px high with 10px corners, 238px wide, narrower as there are more down to 88px, and then the strip scrolls. A
+    // A tab, as the Base design system's TabStrip has one (alto-ui/kit TabStrip, pieces.css .doctab), but
+    // as high as the header's bars (32px, 12px corners), 238px wide, narrower as there are more down to 88px, and then the strip scrolls. A
     // draft stays wider, by what its Save (and its agent) takes, so its name has as much room.
     // It is quiet until it is the one shown, which is filled. Close and its tools are over its end while the pointer
     // is on it, and its name fades out under them; a touch screen has no hover, so there the shown tab has them.
     <li
       ref={ref}
-      className={`app-tab hover:bg-(color:--bar-hover) [.app-tabs.reordering>&.is-dragging]:z-2 [.app-tabs.reordering>&.is-dragging]:bg-background [.app-tabs.reordering>&.is-dragging]:[box-shadow:0_0_0_1px_var(--border)] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-settling]:bg-background [&.is-settling]:[box-shadow:0_0_0_1px_var(--border)] [&.is-lifted]:bg-selected h-7 rounded-[10px] [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1)] relative [-webkit-touch-callout:none] select-none [&:has(.app-tab-agent)]:[--agent-w:22px] [&:has(.save-draft)]:[--save-w:48px] [&:has(.save-draft)]:[--agent-w:48px] [&:has(.save-draft):has(.app-tab-agent)]:[--agent-w:70px] [&:has(.save-draft)_.app-tab-link]:pr-14.5! no-hover:[&.active:has(.save-draft)_.app-tab-link]:pr-20.5! [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [--icon:16px] w-[238px] min-w-22 shrink grow-0 inline-flex items-center text-ink-subtle [&_.icon-tile]:rounded-xs [&:has(.dev-tag)]:min-w-31 [&&.app-tab]:[&:has(.app-tab-tools)]:min-w-30 [&&&.app-tab]:[&:has(.save-draft)]:min-w-34 [&&&.app-tab]:[&:has(.save-draft):has(.app-tab-agent)]:min-w-40 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.app-tab]:text-ink no-hover:[&_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 no-hover:[&_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto no-hover:[&_.app-tab-link]:pr-7 no-hover:[&:has(.app-tab-tools)_.app-tab-link]:pr-12.5" : ""}${info?.error ? " has-error" : ""}`}
+      className={`app-tab bg-(color:--tab-ground) [box-shadow:var(--tab-shade),inset_0_0_0_100vmax_transparent] [.app-tabs.reordering>&.is-dragging]:z-2 [.app-tabs.reordering>&.is-dragging]:bg-background [.app-tabs.reordering>&.is-dragging]:[box-shadow:0_0_0_1px_var(--border)] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-settling]:bg-background [&.is-settling]:[box-shadow:0_0_0_1px_var(--border)] [&.is-lifted]:bg-selected h-8 rounded-[12px] [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1),box-shadow_150ms_cubic-bezier(0.215,0.61,0.355,1)] relative [-webkit-touch-callout:none] select-none [&:has(.app-tab-agent)]:[--agent-w:22px] [&:has(.save-draft)]:[--save-w:48px] [&:has(.save-draft)]:[--agent-w:48px] [&:has(.save-draft):has(.app-tab-agent)]:[--agent-w:70px] [&:has(.save-draft)_.app-tab-link]:pr-14.5! no-hover:[&.active:has(.save-draft)_.app-tab-link]:pr-20.5! [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [--icon:16px] w-[238px] min-w-22 shrink grow-0 inline-flex items-center text-ink-subtle [&_.icon-tile]:rounded-xs [&:has(.dev-tag)]:min-w-31 [&&.app-tab]:[&:has(.app-tab-tools)]:min-w-30 [&&&.app-tab]:[&:has(.save-draft)]:min-w-34 [&&&.app-tab]:[&:has(.save-draft):has(.app-tab-agent)]:min-w-40 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 can-hover:[&:hover_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.app-tab]:text-ink no-hover:[&_:is(.app-tab-close,_.app-tab-tools)]:opacity-100 no-hover:[&_:is(.app-tab-close,_.app-tab-tools)]:pointer-events-auto no-hover:[&_.app-tab-link]:pr-7 no-hover:[&:has(.app-tab-tools)_.app-tab-link]:pr-12.5" : " hover:[box-shadow:var(--tab-shade),inset_0_0_0_100vmax_var(--bar-hover)]"}${info?.error ? " has-error" : ""}`}
       role="tab"
       aria-selected={active}
       data-id={id}
@@ -618,7 +625,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
     >
       <NavLink
         to={`/apps/${id}`}
-        className="app-tab-link [transition:padding-right_200ms_cubic-bezier(0.215,0.61,0.355,1)] motion-reduce:[transition:none] [.app-tab:has(.app-tab-tools:is(:focus-visible,_[aria-describedby]))_&]:[mask-image:linear-gradient(to_left,transparent_calc(46px+var(--save-w,0px)),#000_calc(62px+var(--save-w,0px)))] flex-1 min-w-0 h-full flex items-center gap-1.5 py-0 px-2.5 text-inherit text-ui leading-ui no-underline rounded-[10px] outline-none focus-visible:[box-shadow:inset_0_0_0_2px_var(--muted)] can-hover:[.app-tab:hover_&]:[mask-image:linear-gradient(to_left,transparent_calc(24px+var(--save-w,0px)),#000_calc(40px+var(--save-w,0px)))] can-hover:[.app-tab:has(.app-tab-tools):hover_&]:[mask-image:linear-gradient(to_left,transparent_calc(46px+var(--save-w,0px)),#000_calc(62px+var(--save-w,0px)))] [&&.app-tab-link]:[.app-tab:has(.app-tab-close:focus-visible)_&]:[mask-image:linear-gradient(to_left,transparent_calc(24px+var(--save-w,0px)),#000_calc(40px+var(--save-w,0px)))]"
+        className="app-tab-link [transition:padding-right_200ms_cubic-bezier(0.215,0.61,0.355,1)] motion-reduce:[transition:none] [.app-tab:has(.app-tab-tools:is(:focus-visible,_[aria-describedby]))_&]:[mask-image:linear-gradient(to_left,transparent_calc(46px+var(--save-w,0px)),#000_calc(62px+var(--save-w,0px)))] flex-1 min-w-0 h-full flex items-center gap-1.5 py-0 px-2.5 text-inherit text-ui leading-ui no-underline rounded-[12px] outline-none focus-visible:[box-shadow:inset_0_0_0_2px_var(--muted)] can-hover:[.app-tab:hover_&]:[mask-image:linear-gradient(to_left,transparent_calc(24px+var(--save-w,0px)),#000_calc(40px+var(--save-w,0px)))] can-hover:[.app-tab:has(.app-tab-tools):hover_&]:[mask-image:linear-gradient(to_left,transparent_calc(46px+var(--save-w,0px)),#000_calc(62px+var(--save-w,0px)))] [&&.app-tab-link]:[.app-tab:has(.app-tab-close:focus-visible)_&]:[mask-image:linear-gradient(to_left,transparent_calc(24px+var(--save-w,0px)),#000_calc(40px+var(--save-w,0px)))]"
         draggable={false}
         onDragStart={(e) => e.preventDefault()}
         onClick={(e) => {
@@ -646,7 +653,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
         <TabBadge count={count} />
       </NavLink>
       {/* A draft's Save, at the tab's end as its agent is, and as level with its name. */}
-      <SaveDraft id={id} file={file} name={name} className="absolute top-1 right-2.5 [.app-tab:has(.app-tab-agent)_&]:right-8" />
+      <SaveDraft id={id} file={file} name={name} className="absolute top-1.5 right-2.5 [.app-tab:has(.app-tab-agent)_&]:right-8" />
       {agent && (
         // The tab's agent: its mark, at the tab's end, before where Close and the tools show (--agent-w moves them).
         <button
@@ -669,7 +676,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
          from the keyboard, and the name fades out under it. A touch screen has no hover: there the tab that is shown
          has it. A little more to hit than it shows. */}
       <button
-        className="app-tab-close focus-visible:opacity-100 focus-visible:pointer-events-auto absolute top-1 right-[calc(4px+var(--agent-w,0px))] w-5 h-5 opacity-0 pointer-events-none p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent text-muted-foreground text-[length:15px] leading-none font-normal [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1),color_150ms_cubic-bezier(0.215,0.61,0.355,1),opacity_150ms_cubic-bezier(0.215,0.61,0.355,1)] after:content-[''] after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:[translate:-50%_-50%] hover:bg-hover hover:text-ink"
+        className="app-tab-close focus-visible:opacity-100 focus-visible:pointer-events-auto absolute top-1.5 right-[calc(6px+var(--agent-w,0px))] w-5 h-5 opacity-0 pointer-events-none p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent text-muted-foreground text-[length:15px] leading-none font-normal [transition:background-color_150ms_cubic-bezier(0.215,0.61,0.355,1),color_150ms_cubic-bezier(0.215,0.61,0.355,1),opacity_150ms_cubic-bezier(0.215,0.61,0.355,1)] after:content-[''] after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:[translate:-50%_-50%] hover:bg-hover hover:text-ink"
         aria-label={`Close ${name}`}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={close}
