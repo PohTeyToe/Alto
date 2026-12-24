@@ -1,11 +1,11 @@
 // The shell's menus: the kit's dropdown menu (alto-ui/dropdown-menu, on Radix) in the shell's look, from MenuParts.tsx.
 // Its code isn't in the shell's first download: it comes once the shell is idle (loadMenus), or as the first menu opens.
-import { createElement, use, type ComponentProps } from "react";
+import { createElement, lazy, type ComponentProps } from "react";
 import { LazyPart } from "./ErrorBoundary";
 
 type Parts = typeof import("./MenuParts");
 let parts: Parts | undefined;
-let loading: Promise<unknown> | undefined;
+let loading: Promise<Parts> | undefined;
 
 /** Loads the menus' code, once: again after a load that failed. */
 export const loadMenus = () =>
@@ -17,10 +17,8 @@ export const loadMenus = () =>
     },
   ));
 
-function Loaded(props: ComponentProps<Parts["Menu"]>) {
-  if (!parts) use(loadMenus());
-  return createElement(parts!.Menu, props);
-}
+// lazy, which keeps a failed load: LazyPart offers the reload. A promise of our own to `use` would be a new one, and a new request, at every render.
+const Loaded = lazy(() => loadMenus().then((m) => ({ default: m.Menu })));
 
 /**
  * A menu, there while it is open: under its `anchor`, the button that opened it, or at a point. What each prop is, and
