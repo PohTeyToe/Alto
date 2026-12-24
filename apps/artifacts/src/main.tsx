@@ -635,14 +635,6 @@ function Start() {
 
 // --- A file: one artifact
 
-/** Names an artifact's file, where it isn't named so yet, for its owner. */
-async function renameFile(actor: string, title: string) {
-  const file = (await alto.files.list()).find((f) => f.actor === actor);
-  const name = title.replace(/[/\\]/g, "-");
-  if (!file) throw new Error("Not among their files.");
-  if (file.name !== name) await alto.files.rename(file.address, name, { from: file.name });
-}
-
 function OneArtifact({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
@@ -653,18 +645,12 @@ function OneArtifact({ worker }: { worker: LiveWorker }) {
   const sending = useRef(false);
   const artifact = state?.artifact ?? undefined;
   const page = useHtml(worker, artifact?.version, !!artifact);
-  // The file is named as its artifact is titled: when it is made, and when an agent gives it another title. Alto takes that
-  // as the app's word, which a name the person gave stands over: so a title changed since the file was named is given as theirs.
+  // The file is named as its artifact is titled, also when an agent gives it another title. Alto takes that as the app's
+  // word: a name the person gave the file stands, wherever they gave it and whatever the artifact is titled since.
   const title = artifact?.title;
-  const unfiled = state?.unfiled;
   useEffect(() => {
-    if (!title) return;
-    void alto
-      .setTitle(title)
-      .then(() => (unfiled ? renameFile(worker.id, title).then(() => commands.filed(title)) : undefined))
-      // Not its owner, or another file there has the name.
-      .catch(() => {});
-  }, [worker, title, unfiled]);
+    if (title) void alto.setTitle(title).catch(() => {});
+  }, [title]);
 
   if (!state) return <Waiting connection={connection} worker={worker} what="artifact" />;
   // The file runs a build that keeps it another way than this page knows: a tab left open over an update.
