@@ -738,9 +738,15 @@ interface LaunchHandlers {
    * What the app's backend calls found about the person's access to the file this frame runs: signed out, the
    * sign-in not readable just now, not a member of its LiveWorker, or (null) an answer that clears what the last one
    * found. A refusal from another LiveWorker than the file's says nothing about the file. `unread`: the file never
-   * opened here, and won't as things are, so whatever the app draws isn't it. With no `onRestart`, null after that says to launch it anew.
+   * opened here, and won't as things are, so whatever the app draws isn't it.
+   * `null` says only that the notice can go, not that the file can be read (onReadable).
    */
   onAccess?: (problem: AccessProblem | null, unread: boolean) => void;
+  /**
+   * The file couldn't be read (`unread` above), and now it may be: the person signed in since, from another tab, or the
+   * file itself answered. For a frame whose app gave up on it: launch it anew. Without this, a sign-in calls onRestart.
+   */
+  onReadable?: () => void;
   /**
    * The frame is shown outside a tab (Developer's preview): a file of its own the app opens or makes
    * (alto.files.open(address), newLiveFile(), openLiveFile()) comes here, by its live file's id, not to a tab.
@@ -995,14 +1001,8 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
       box.append(frame);
       // The app may have moved to another DID while the frame was away: its file is that DID's now.
       // A file that can't be read here (signed out, say): Home's card says so, not what its app draws without it.
-      let failed = false;
-      const onAccess = (problem: AccessProblem | null, unread: boolean) => {
-        if (unread) {
-          failed = true;
-          on.fail("Alto can't open this file here.");
-        } else if (failed && !problem) on.again();
-      };
-      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), onAccess }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false }) };
+      const onAccess = (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.");
+      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), onAccess, onReadable: on.again }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false }) };
     },
     { shows: true, onPause: () => on.loaded(false) },
   );
@@ -1027,7 +1027,7 @@ const movesGoing = new Map<string, Promise<boolean>>();
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile }: LaunchHandlers,
+  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onReadable, onOpenFile }: LaunchHandlers,
   { startPath, persist = true, liveFile, embed, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
@@ -1161,7 +1161,7 @@ export function launch(
     signedIn = accountNow().status === "signed-in";
     if (!signedIn || was) return;
     // The app gave up on a file it couldn't read: it starts over.
-    if (problem === "signed-out" && unread() && onRestart) onRestart();
+    if (problem === "signed-out" && unread()) (onReadable ?? onRestart)?.();
     else if (problem === "signed-out" || problem === "sign-in-required") found(null);
   });
   // The person's role in each LiveWorker this frame's calls reached, as the last answer said (null: not on it). The
@@ -1613,7 +1613,8 @@ export function launch(
               if (access.liveWorker && (access.role || access.state === "not-member")) heard(access.liveWorker, access.role ?? null);
               // And the shell says what's wrong over the frame (AppView): signed out, the wrong account, no answer.
               // Only about the file's own LiveWorkers and one it would make (an app that only lists files signed out says nothing); any
-              // answer clears signed out and unreachable, and only one from the file's clears not a member and missing.
+              // answer clears signed out and unreachable, and only one from the file's clears not a member and missing, or
+              // anything found while the file never opened (unread): a list that answers signed out says nothing of it.
               // The app's server (route handlers) isn't the file: it sets and clears only its own sign-in-required,
               // never the file's access (not a member, unreachable), which only the file's own calls decide.
               if (access.server) {
@@ -1622,12 +1623,16 @@ export function launch(
                 return;
               }
               const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
-              if (own && access.state === "ok") read = true;
+              if (own && access.state === "ok") {
+                const was = unread();
+                read = true;
+                if (was) onReadable?.();
+              }
               if (access.state !== "ok") {
                 // Once it is read, its app has its own words for a lost connection and a file deleted meanwhile.
                 if (read && (access.state === "missing" || access.state === "no-answer")) return;
                 if (own || (access.making && access.state === "signed-out")) found(access.state);
-              } else if ((problem !== "not-member" && problem !== "missing") || own) found(null);
+              } else if (own || (!unread() && problem !== "not-member" && problem !== "missing")) found(null);
             },
             // The app asked to change who a file is shared with: the Share sheet opens for the person instead, through
             // alto.share()'s own gate (the person's click in this frame, one of this app's files), never around it.
