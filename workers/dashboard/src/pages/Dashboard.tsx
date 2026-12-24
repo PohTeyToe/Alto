@@ -64,6 +64,7 @@ import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { useHomeView } from "../lib/home-view";
 import { STORE, STORE_ID, STORE_PATH } from "../lib/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
+import { fileShellTiming } from "../lib/error-filing";
 import { releaseLabel } from "../lib/swbn/release";
 import { askName, pickedApp, toggleChat, useAssistant } from "../lib/assistant";
 import { Tips, type TipShows } from "../components/Tips";
@@ -426,6 +427,9 @@ export function Dashboard() {
       ...ask,
       run: async () => {
         setPicked((was) => was.filter((id) => !list.some((a) => a.id === (icons.get(id)?.appId ?? id))));
+        // From the press itself (its event's time) to the paint that has the apps gone: a frame, and what comes after it.
+        const pressed = window.event?.timeStamp ?? performance.now();
+        requestAnimationFrame(() => setTimeout(() => fileShellTiming("remove app: off Home", performance.now() - pressed, "tap")));
         void removeApps(list.map((a, i) => ({ id: a.id, local: local[i], install: a.install })));
         await also?.();
       },
