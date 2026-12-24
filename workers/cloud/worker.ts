@@ -130,7 +130,7 @@ export interface Env {
 
 /** The little of R2 the blob store and the bundles sent in parts use. */
 export interface R2BucketLike {
-  put(key: string, value: ArrayBuffer | Uint8Array | ReadableStream, options?: { httpMetadata?: Record<string, string> }): Promise<unknown>;
+  put(key: string, value: ArrayBuffer | Uint8Array | ReadableStream, options?: { httpMetadata?: Record<string, string>; onlyIf?: Headers }): Promise<unknown>;
   get(key: string, options?: { range: { offset: number; length?: number } }): Promise<{ size: number; body: ReadableStream<Uint8Array>; arrayBuffer(): Promise<ArrayBuffer> } | null>;
   head(key: string): Promise<{ size: number } | null>;
   delete(keys: string | string[]): Promise<void>;
@@ -146,7 +146,7 @@ interface R2UploadLike {
 
 /**
  * Where a bundle sent in parts is kept in the bucket. LiveWorkers' blobs sit under 64-hex prefixes (r2Objects), so
- * nothing of theirs is under "bundles/".
+ * nothing of theirs is under "bundles/" or "restores/" (restore.ts).
  */
 export const bundleKey = (did: string, hash: string) => `bundles/${did}/${hash}`;
 
@@ -683,6 +683,10 @@ export class Drive extends DurableObject<Env> {
   }
   restore(app: string, id: string) {
     return this.#tree.restore(app, id) ?? null;
+  }
+  /** When a file was made (ms), or null when it isn't here. */
+  made(app: string, id: string): number | null {
+    return this.#tree.made(app, id);
   }
   forget(app: string, id: string) {
     this.#tree.forget(app, id);
@@ -1259,6 +1263,7 @@ export { AgentSession } from "./agent-session";
 export { AgentbaseHost, AgentTrace } from "./agentbase";
 export { DidMoves } from "./did-moves";
 export { RecoveryLog } from "./recovery-log";
+export { RestoreEntry } from "./restore";
 
 /**
  * `search` without the parameters `names` holds (by name as URLSearchParams reads it), the rest byte for byte and in

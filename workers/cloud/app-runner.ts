@@ -17,7 +17,7 @@ import { addedHosts, hostsText } from "../dashboard/src/lib/swbn/network";
 import { instanceName, type InstanceTarget } from "./routing";
 import { declares, notDeclared } from "../dashboard/src/lib/swbn/manifest";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, trashExpired, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
-import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
+import { AgentGrants, PREFIX as AGENT_PREFIX, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
@@ -47,6 +47,7 @@ import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "./export";
 import { streamOf, zip, type ZipEntry } from "./zip";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub, type OwnCopierStub } from "./fork-copy";
+import { isShut, readRecord, readShut, writeRecord } from "./restore";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
 import { isOldStore, type AppPerson } from "./people";
@@ -169,6 +170,16 @@ class BuildRefused extends Error {
 class FileGone extends Error {
   constructor() {
     super("This file was deleted.");
+  }
+}
+
+/** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, and which agent sessions ended. */
+const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "session-ended-queue"];
+
+/** The file is being taken back to an earlier moment (restore.ts). */
+class FileRestoring extends Error {
+  constructor() {
+    super("Alto is restoring this file to an earlier version. Try again in a few minutes.");
   }
 }
 
@@ -365,6 +376,7 @@ export class AppRunner extends DurableObject<Env> {
     }
     // A download cut off with the instance before this one.
     this.#dropSpool(this.#kv.get<string>("exporting"));
+    void this.#shut();
   }
 
   // --- People's ids (people.ts): the account's on this side, the app's own on the app's. What goes into the facet, and
@@ -483,8 +495,10 @@ export class AppRunner extends DurableObject<Env> {
 
   async #answer(request: Request): Promise<Response> {
     const started = Date.now();
+    const shut = this.#shut();
+    const restoring = () => fail("restoring", new FileRestoring().message, 503);
     const hook = request.headers.get("x-alto-hook");
-    if (hook !== null) return this.#webhook(request, hook);
+    if (hook !== null) return (await shut) ? restoring() : this.#webhook(request, hook);
     let asked: Call;
     try {
       asked = JSON.parse(request.headers.get("x-alto-call") ?? "");
@@ -495,9 +509,14 @@ export class AppRunner extends DurableObject<Env> {
     // The DID this file's data is kept under (did-alias.ts): an app that moved to another DID still names its files by
     // the one they were made under, whichever its caller named.
     const call: KeptCall = { ...asked, app: await storageDid(this.ctx.exports, asked.app) };
+    // The platform's own calls that change something wait for it. The rest goes ahead: the app itself is reached only
+    // once it is known (#withFacet), and what a read found out is answered only then.
+    const waits = request.method !== "GET" && request.method !== "HEAD" && call.target?.call !== undefined && call.target.call !== "_rpc";
+    if (waits && (await shut)) return restoring();
     const res = await this.#handle(request, call).catch((e) => {
       if (e instanceof BuildRefused) return fail(e.refusal.error, e.refusal.message, e.refusal.status);
       if (e instanceof FileGone) return fail("no-actor", e.message, 404);
+      if (e instanceof FileRestoring) return fail("restoring", e.message, 503);
       // A deploy reset this object, Cloudflare dropped its connection, or its facet was replaced for a new build,
       // mid-request: the edge tries a read again (workers/cloud/runner-reset.ts). Not an error of the code's.
       if (isRestart(e) || isOldStore(e)) {
@@ -510,6 +529,10 @@ export class AppRunner extends DurableObject<Env> {
       log("runner-error", { app: call.app, message: e instanceof Error ? e.stack : String(e) });
       return fail(e instanceof UpgradeFailed ? "upgrade-failed" : "backend-error", e instanceof Error ? e.message : String(e), 500);
     });
+    if (await shut) {
+      drop(res);
+      return restoring();
+    }
     // A person's call hears their role now (none: not on it), whatever the app's answer says: the shell tells the app's
     // page when it changed (alto.onAccess). An agent's, the open web's and a signed URL's don't.
     const now = call.open || call.signed || call.agent ? null : this.#roleNow(call.user);
@@ -1008,6 +1031,119 @@ export class AppRunner extends DurableObject<Env> {
     this.#dropSpool(this.#kv.get<string>("exporting"));
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
+  }
+
+  // --- Taking the file back to an earlier moment, by whoever runs the cloud: restore.ts's RestoreEntry alone calls these
+
+  /** `error`: why Cloudflare gives no bookmark for `at`. */
+  async platformRestoreLook(at: number) {
+    const meta = this.#meta();
+    if (!meta || meta.purging || meta.forking) throw new Error("There is no such file. One deleted for good can't be taken back.");
+    return {
+      owner: meta.owner,
+      people: Object.keys(this.#grants().grants).length,
+      ...(meta.deleted !== undefined ? { inTrash: true } : {}),
+      attachments: await sha256Hex(new TextEncoder().encode(this.#name())),
+      ...(await this.ctx.storage.getBookmarkForTime(at).then((bookmark) => ({ bookmark }), (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }))),
+    };
+  }
+
+  /**
+   * Restore `id`'s rewind: this object starts next as it was at the record's bookmark, and ends, so a call that worked
+   * never answers; one that couldn't begin answers why. Nothing else reaches the object meanwhile, so nobody's access
+   * changes between the copy of it in the record and the end. Again after that, it does nothing: a second copy would
+   * take the rewound rows for today's.
+   */
+  platformRewind(id: string): Promise<string | undefined> {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const kv = this.#kv;
+      const bucket = this.env.BLOBS;
+      try {
+        const record = await readRecord(bucket, id);
+        if (record.done || record.carried) return undefined;
+        if ((await readShut(bucket))?.id !== id) return "It isn't this restore's turn.";
+        if (!this.#meta()) return "The file is gone.";
+        this.#endFacet(FACET_RESTARTED);
+        const before = await this.ctx.storage.getCurrentBookmark();
+        // Gone once the object is rewound: platformRestored tells by it.
+        kv.put("restore", { id });
+        const carried = [...KEPT_ROWS.map((k): [string, unknown] => [k, kv.get(k)]).filter(([, v]) => v !== undefined), ...kv.list({ prefix: AGENT_PREFIX })];
+        await writeRecord(bucket, { ...record, before, carried, running: this.#running() });
+        // Failing here, it may be set all the same: the object ends either way, and platformRestored sees which.
+        await this.ctx.storage.onNextSessionRestoreBookmark(record.bookmark).catch((e: unknown) => log("restore-rewind-error", { id, message: e instanceof Error ? e.message : String(e) }));
+      } catch (e) {
+        // The record may have been written all the same: then finish goes on with it.
+        if (await readRecord(bucket, id).then((r) => r.carried, () => true)) throw e;
+        kv.delete("restore");
+        return e instanceof Error ? e.message : String(e);
+      }
+      return this.ctx.abort("Restoring this file.");
+    });
+  }
+
+  /**
+   * The object is at its moment: whose the file is and who may open it goes back to what it was just before (whoever was
+   * removed since stays out, whoever came since stays in, an agent's or a link's end holds), and the app hears of
+   * each change its data doesn't know. Then the object ends once more, and with it whatever connected since the rewind;
+   * the next call answers "restored". "unchanged": the object isn't rewound, though it ended `tries` times for it.
+   */
+  async platformRestored(id: string, tries: number): Promise<"restored" | "unchanged"> {
+    const kv = this.#kv;
+    const under = kv.get<{ id: string; done?: true }>("restore");
+    if (under?.id === id && under.done) return "restored";
+    if (under?.id === id) {
+      if (tries <= 3) this.ctx.abort("Restoring this file.");
+      kv.delete("restore");
+      return "unchanged";
+    }
+    log("restore-rewound", { id });
+    const record = await readRecord(this.env.BLOBS, id);
+    if (!record.carried) throw new Error(`Restore ${id} has no rows to put back.`);
+    this.ctx.storage.transactionSync(() => {
+      const was = this.#grants().grants;
+      for (const k of [...KEPT_ROWS, ...[...kv.list({ prefix: AGENT_PREFIX })].map(([k]) => k)]) kv.delete(k);
+      for (const [k, v] of record.carried!) kv.put(k, v);
+      const now = this.#grants().grants;
+      for (const user of new Set([...Object.keys(was), ...Object.keys(now)])) {
+        const [had, has] = [was[user], now[user]];
+        if (had !== has) this.#queueAccess({ type: !has ? "revoked" : had ? "role" : "granted", user, ...(has ? { role: has } : {}), ...(had ? { was: had } : {}), rev: this.#bump(), at: Date.now() });
+      }
+    });
+    log("restore-access-back", { id });
+    // The build it ran then may have been pruned since: the one it ran last takes over, and its onUpgrade runs from "ran".
+    const running = this.#running();
+    if (record.running && !(running && (await this.#store(record.file.app).get(running.bundleHash)))) kv.put("running", record.running);
+    // The alarm is from then, or none: what its schedules missed runs next.
+    this.#schedules.forget();
+    if (this.#meta()?.deleted === undefined) await this.#schedules.arm();
+    kv.put("restore", { id, done: true });
+    await this.ctx.storage.sync();
+    this.#endFacet(FACET_RESTARTED);
+    return this.ctx.abort("Restoring this file.");
+  }
+
+  /** Whether the file is being restored; undefined until the bucket said so. */
+  #shutKnown?: boolean;
+  #shutRead?: Promise<void>;
+  /** The bucket didn't answer: nobody waits for it again. */
+  #shutUnread = false;
+
+  /**
+   * Whether the file is being restored (restore.ts): it answers nobody and runs nothing until that is done. Read as the
+   * object starts (constructor), and once that says no, never again: a restore ends the object. Only a file that is
+   * shut reads it again at each call, and so opens as soon as the restore is done. A bucket that doesn't answer shuts no
+   * file: the calls go ahead, each read after goes on beside them, and one that says yes after all ends what they opened.
+   */
+  async #shut(): Promise<boolean> {
+    if (this.#shutKnown === false || !this.#meta()) return false;
+    this.#shutRead ??= isShut(this.env.BLOBS, this.#name()).then((shut) => {
+      this.#shutRead = undefined;
+      if (shut && this.#shutUnread) this.#endFacet(FACET_RESTARTED);
+      this.#shutUnread = shut === undefined;
+      this.#shutKnown = shut;
+    });
+    if (!this.#shutUnread) await this.#shutRead;
+    return this.#shutKnown === true;
   }
 
   #stopFacet() {
@@ -1974,7 +2110,7 @@ export class AppRunner extends DurableObject<Env> {
       await this.#withFacet((facet) => facet.__altoSize());
       return true;
     } catch (e) {
-      if (!(e instanceof FileGone || e instanceof BuildRefused)) throw e;
+      if (!(e instanceof FileGone || e instanceof BuildRefused || e instanceof FileRestoring)) throw e;
       this.#endFacet(e.message);
       return false;
     }
@@ -2098,6 +2234,7 @@ export class AppRunner extends DurableObject<Env> {
    * reset 5 minutes later. If the one started here answers unattached too, the object starts anew (#startAnew).
    */
   async #withFacet<T>(fn: (facet: FacetStub) => Promise<T>): Promise<T> {
+    const shut = this.#shut();
     for (let turn = 0; ; turn++) {
       // The build #facet starts or keeps. One switched to while it started (#upgradeTo) gets a facet of its own on the
       // next turn: the new build's onUpgrade must run on its code, never on the facet of the build before it.
@@ -2106,6 +2243,11 @@ export class AppRunner extends DurableObject<Env> {
       do {
         running = this.#mayRun().running;
         facet = await this.#facet();
+        // Asked beside the facet's start, before anything reaches it.
+        if (await shut) {
+          this.#endFacet(FACET_RESTARTED);
+          throw new FileRestoring();
+        }
       } while (this.#mayRun().running.bundleHash !== running.bundleHash);
       const which = this.#budget.facet;
       const ended = this.#ended;
@@ -2436,6 +2578,7 @@ export class AppRunner extends DurableObject<Env> {
    * picked, as an owner's grant gives it; declined, it is gone for both sides. An invite past INVITE_MS answers no-invite.
    */
   async platformAnswerInvite(user: string, accept: boolean): Promise<{ ok: true } | { error: string; message: string; status: number }> {
+    if (await this.#shut()) return { error: "restoring", message: new FileRestoring().message, status: 503 };
     const meta = this.#meta();
     const invite = meta && meta.deleted === undefined ? this.#invites()[user] : undefined;
     if (!meta || !invite) {
@@ -3878,6 +4021,11 @@ export class AppRunner extends DurableObject<Env> {
    * without a wake until it is restored (#trashCall) or purged.
    */
   async alarm() {
+    // The restore's end sets the wake its schedules need.
+    if (await this.#shut()) {
+      this.#schedules.forget();
+      return void (await this.ctx.storage.setAlarm(Date.now() + 60_000));
+    }
     // A fork that was never finished (#forkCall): deleted after a day, nothing else runs for it.
     const forking = this.#meta()?.forking;
     if (forking) {

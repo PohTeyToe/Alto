@@ -21,6 +21,10 @@ declare module "cloudflare:workers" {
     getAlarm(): Promise<number | null>;
     /** Once everything written so far is kept: what isn't yet, an abort drops. */
     sync(): Promise<void>;
+    // Point-in-time recovery: 30 days back, not in local development.
+    getCurrentBookmark(): Promise<string>;
+    getBookmarkForTime(at: number | Date): Promise<string>;
+    onNextSessionRestoreBookmark(bookmark: string): Promise<string>;
   }
   export interface FacetStub {
     fetch(request: Request): Promise<Response>;
@@ -44,6 +48,8 @@ declare module "cloudflare:workers" {
     setWebSocketAutoResponse(pair?: WebSocketRequestResponsePair): void;
     getWebSocketAutoResponseTimestamp(ws: WebSocket): Date | null;
     waitUntil(p: Promise<unknown>): void;
+    blockConcurrencyWhile<T>(fn: () => Promise<T>): Promise<T>;
+    abort(reason?: string): never;
   }
   export class DurableObject<Env = unknown> {
     ctx: DurableObjectState;

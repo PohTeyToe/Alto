@@ -154,6 +154,11 @@ export class Tree {
     return r && this.#file(r);
   }
 
+  /** When a file was made here (ms). */
+  made(app: string, id: string): number | null {
+    return (this.sql.exec(`SELECT created FROM files WHERE app = ? AND id = ?`, app, id).toArray()[0]?.created as number | undefined) ?? null;
+  }
+
   #folder(id: string): Folder | undefined {
     const r = this.sql.exec(`SELECT id, parent, name, color, icon FROM folders WHERE id = ?`, id).toArray()[0];
     return r && this.#placed(r);
