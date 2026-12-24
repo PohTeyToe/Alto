@@ -15,6 +15,7 @@
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
 import type { InstalledApp } from "./apps";
 import { CloudError, dropCloudTreeCache, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, noAnswer, type LazyBundle } from "./cloud";
+import { readRefusal } from "./cloud-refusal";
 import { unpressed } from "./first-open";
 import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
@@ -804,7 +805,7 @@ async function accessOf(res: Response, path: string): Promise<Access | undefined
   if (res.status === 503 && err?.error === "unreachable") return at("unreachable");
   // Any other failure of the host's, or no answer from it ("no-answer"): but for one not added here ("no-host"), which
   // trying again doesn't change.
-  if (res.status >= 500 && err?.error !== "no-host" && liveWorker) return at("no-answer");
+  if (res.status >= 500 && !readRefusal(res.status, err).answered && err?.error !== "no-host" && liveWorker) return at("no-answer");
   if (res.status === 403 && err?.error === "not-member" && liveWorker) return at("not-member");
   if (res.status === 404 && err?.error === "no-actor" && liveWorker) return at("missing");
   return undefined;

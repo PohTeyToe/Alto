@@ -128,7 +128,7 @@ export class Directory {
     const recent = this.sql.exec(`SELECT at FROM renames WHERE user = ? ORDER BY at`, user).toArray().map((r) => r.at as number);
     if (recent.length >= RENAMES) {
       const next = new Date(Math.ceil((recent[recent.length - RENAMES]! + RELEASED_MS) / 60_000) * 60_000).toISOString().slice(0, 16).replace("T", " ");
-      throw new HandleError(`At most ${RENAMES} handle changes in 30 days: the next can be made from ${next} UTC.`, "handle-renames", 429);
+      throw new HandleError(`At most ${RENAMES} handle changes in 30 days: the next can be made from ${next} UTC.`, "handle-renames", 409);
     }
     const old = this.handleOf(user);
     this.sql.exec(`INSERT INTO renames (user, at) VALUES (?, ?)`, user, now);

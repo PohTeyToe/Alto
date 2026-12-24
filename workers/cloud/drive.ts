@@ -306,7 +306,7 @@ export class Tree {
     this.#needFolder(parent);
     this.#needRoom(parent, 1);
     const n = this.sql.exec(`SELECT count(*) AS n FROM folders`).toArray()[0]!.n as number;
-    if (n >= DRIVE_LIMITS.folders) throw new DriveError(`You can have at most ${DRIVE_LIMITS.folders} folders here.`, "too-many", 429);
+    if (n >= DRIVE_LIMITS.folders) throw new DriveError(`You can have at most ${DRIVE_LIMITS.folders} folders here.`, "too-many", 507);
     const id = newId();
     this.sql.exec(`INSERT INTO folders (id, parent, name, created, color, icon) VALUES (?, ?, ?, ?, ?, ?)`, id, parent, freeName(base, this.#taken(parent)), now, color, icon);
     return this.#folder(id)!;

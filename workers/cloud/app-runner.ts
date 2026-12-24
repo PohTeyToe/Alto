@@ -536,7 +536,7 @@ export class AppRunner extends DurableObject<Env> {
       const record: Deployed | null = call.client.hash ? await store.get(call.client.hash) : null;
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: call.client.hash ?? "" });
       const ok = await store.claimLiveWorker(target.className, target.name, user);
-      if (!ok) return fail("quota", full(), 429);
+      if (!ok) return fail("quota", full(), 507);
       meta = { app: call.app, className: target.className, name: target.name, owner: user };
       this.#kv.put("old-people", []);
       this.#kv.put("meta", meta);
@@ -1568,7 +1568,7 @@ export class AppRunner extends DurableObject<Env> {
     const store = this.#store(meta.app);
     if (!(await store.claimLiveWorker(meta.className, meta.name, meta.owner))) {
       await this.#purge(meta);
-      return { error: "quota", message: full(), status: 429 };
+      return { error: "quota", message: full(), status: 507 };
     }
     const id = this.#id(meta);
     let named: DriveFile;
@@ -2220,7 +2220,7 @@ export class AppRunner extends DurableObject<Env> {
   async #sendInvite(meta: Meta, who: string, role: GrantRole): Promise<Response | undefined> {
     const all = this.#invites();
     const had = all[who];
-    if (!had && Object.keys(this.#grants().grants).length + Object.keys(all).length >= LIMITS.membersPerLiveWorker) return fail("quota", `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, 429);
+    if (!had && Object.keys(this.#grants().grants).length + Object.keys(all).length >= LIMITS.membersPerLiveWorker) return fail("quota", `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, 507);
     if (!(await this.ctx.exports.Inbox.getByName(meta.owner).sendInvite())) return fail("rate-limited", `At most ${LIMITS.invitesPerHour} invites an hour.`, 429);
     const id = this.#id(meta);
     const directory = this.ctx.exports.Directory.getByName("all");
@@ -2254,7 +2254,7 @@ export class AppRunner extends DurableObject<Env> {
       for (const i of stale) await inbox.removeInvite(i.app, i.id);
       if (stale.length) put = await inbox.addInvite(invite);
     }
-    if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 429);
+    if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 409);
     this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
     if (!had) await inbox.add({ app: meta.app, key: inviteNoticeKey(meta.app, id), title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${fileName(title) ? `“${fileName(title)}”` : "a file"}`, body: "Accept or decline it in Alto Home.", path: "/", at: now } satisfies Notice);
     return undefined;
@@ -2296,7 +2296,7 @@ export class AppRunner extends DurableObject<Env> {
     }
     await this.#endInvite(meta, user);
     if (!accept) return { ok: true };
-    if (Object.keys(this.#grants().grants).length >= LIMITS.membersPerLiveWorker) return { error: "quota", message: `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, status: 429 };
+    if (Object.keys(this.#grants().grants).length >= LIMITS.membersPerLiveWorker) return { error: "quota", message: `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, status: 507 };
     // As the owner's grant does (#membersCall): an editor role lifts a cap they had from before.
     const caps = this.#joinCaps();
     if (invite.role === "editor") delete caps[user];
@@ -2431,7 +2431,7 @@ export class AppRunner extends DurableObject<Env> {
     if (unsaved) return unsaved;
     const role = body?.role ?? "editor";
     if (!isGrantRole(role)) return fail("bad-role", 'role is "editor" or "viewer".', 400);
-    if (liveLinks(links, now).length >= LIMITS_ACL.liveLinks) return fail("quota", `A file has at most ${LIMITS_ACL.liveLinks} live links; revoke one first.`, 429);
+    if (liveLinks(links, now).length >= LIMITS_ACL.liveLinks) return fail("quota", `A file has at most ${LIMITS_ACL.liveLinks} live links; revoke one first.`, 507);
     // expiresIn (ms, up to a year): a shorter or longer life than the 7 days.
     const ttl = typeof body?.expiresIn === "number" && body.expiresIn >= 1000 && body.expiresIn <= 365 * 86400_000 ? body.expiresIn : undefined;
     const made = await makeLink(this.#linkSecret(), role, user, now, undefined, ttl);
@@ -2467,7 +2467,7 @@ export class AppRunner extends DurableObject<Env> {
     const role = cap ?? link.role;
     const meta = this.#meta()!;
     const g = this.#grants();
-    if (Object.keys(g.grants).length >= LIMITS.membersPerLiveWorker) return fail("quota", `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, 429);
+    if (Object.keys(g.grants).length >= LIMITS.membersPerLiveWorker) return fail("quota", `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, 507);
     await this.#agree(user);
     await this.#setRole(meta, user, role, { via: link.id });
     log("joined", { app: meta.app, role });
