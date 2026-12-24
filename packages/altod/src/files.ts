@@ -72,6 +72,9 @@ export const boxDir = (dataDir: string, id: string) => join(dataDir, "boxes", id
 export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id);
 /** What the host keeps for a file, in the host's folder for it. */
 const HOST_DATABASE = "host.sqlite";
+/** How long a write there waits while something else, such as a backup tool, reads it. */
+const LOCK_MS = 1_000;
+const SQLITE_BUSY = 5;
 /** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
 const SEAL_KEY = "seal-key";
 /** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here. */
@@ -123,7 +126,7 @@ export async function armSchedules(o: Pick<FilesOptions, "dataDir" | "now" | "se
   o.unarmed.add(id);
   // The file was never opened, or this is gone or empty (checkData): nothing may be made in its place.
   if (!dataAt(path)) return;
-  const db = new DatabaseSync(path);
+  const db = new DatabaseSync(path, { timeout: LOCK_MS });
   try {
     await schedulesIn(db, id, o).arm();
     o.unarmed.delete(id);
@@ -206,18 +209,22 @@ function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): 
  * Refuses a file that has run and has lost a piece of its data (a backup without one of its folders, a disk that isn't
  * mounted): opened, it would get a new, empty one in its place, as if nothing were wrong. SQLite also takes an empty
  * file, as a cut-off copy can leave, for a new database. Every altod has made all three before it recorded `ran`, so
- * neither a crash nor a file from an older one brings this. Answers which databases are there (dataAt).
+ * neither a crash nor a file from an older one brings this. Refuses one whose databases aren't the ones in `open` (by
+ * dataAt) as well: what it has open is no longer the file's.
  */
-function checkData(o: FilesOptions, { id, ran }: FileRow): { box: string; host: string } | undefined {
+function checkData(o: FilesOptions, { id, ran }: FileRow, open?: { box?: string; host?: string }) {
   if (!ran) return;
   const own = hostDir(o.dataDir, id);
   const paths = [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE), join(own, SEAL_KEY)];
   const [box, host, seal] = paths.map(dataAt);
-  if (box && host && seal) return { box, host };
   const missing = paths.filter((_, i) => ![box, host, seal][i]);
+  const replaced = open && (host !== open.host || (open.box && box !== open.box));
+  if (!missing.length && !replaced) return;
+  // Once it opens again its schedules may be others.
   o.unarmed.add(id);
-  o.onLog?.(id, `Did not open this file, because its data is missing. Gone or empty: ${missing.join(", ")}. Restore the file from a backup.`);
-  throw new FileError("data-missing", "This file's data is missing on this host, so it can't open. Restore it from a backup; altod's log says where it goes.", 409);
+  if (!missing.length) throw new FileError("box-stopped", "This file's data was replaced on this host. Call it again to open what is there now.", 503);
+  o.onLog?.(id, `Did not open this file, because its data is missing. Gone or empty: ${missing.join(", ")}. Stop altod first, then replace the file's whole boxes/${id} and host/${id} folders from a backup (README, "Attachment storage and backups").`);
+  throw new FileError("data-missing", "This file's data is missing on this host, so it can't open. Stop altod first, then replace the file's boxes/<id> and host/<id> folders from a backup; altod's log says what is missing.", 409);
 }
 
 interface Live {
@@ -285,21 +292,26 @@ function openFile(o: FilesOptions) {
       mkdirSync(own, { recursive: true, mode: 0o700 });
       if (!existsSync(sealPath)) writeFileSync(sealPath, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx", flush: true });
     }
-    const db = new DatabaseSync(join(own, HOST_DATABASE));
+    const db = new DatabaseSync(join(own, HOST_DATABASE), { timeout: LOCK_MS });
     const closeDb = () => {
       if (db.isOpen) db.close();
     };
     // Pinboard runs stop handlers in reverse order, including when setup fails during a migration.
     ctx.onStop(closeDb);
+    // No WAL, as it had until Dec 24, 2026: its log stays beside the database when that is removed while it is open or
+    // altod is killed, and SQLite would write it into a copy restored there. So too, a write to a removed one is refused.
+    try {
+      db.exec("PRAGMA journal_mode = DELETE");
+    } catch (e) {
+      // Something else has an old one open: it leaves WAL when it is next opened.
+      if ((e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
+    }
     db.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA synchronous = NORMAL;
       CREATE TABLE IF NOT EXISTS pending_upgrade (id INTEGER PRIMARY KEY CHECK (id = 1), previous TEXT NOT NULL, build TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL);
     `);
     /** The databases open here, by dataAt: the box's once it has started one. */
-    const openHost = dataAt(join(own, HOST_DATABASE));
-    let openBox: string | undefined;
+    const inUse: { box?: string; host?: string } = { host: dataAt(join(own, HOST_DATABASE)) };
     let pendingAt: number | undefined;
     const persistChange = () => {
       if (pendingAt === undefined) return;
@@ -326,12 +338,12 @@ function openFile(o: FilesOptions) {
     const people = [{ id: owner.id, role: "owner" as const, name: owner.name }];
     // The box's own SQLite, in its folder, which the host owns and reads: a commit there is a change to the file.
     const boxDb = join(boxDir(o.dataDir, id), BOX_DATABASE);
-    openBox = dataAt(boxDb);
+    inUse.box = dataAt(boxDb);
     let seenCommits = commitsOf(boxDb);
     const sawCommits = () => {
       const commits = commitsOf(boxDb);
       // Its loss isn't a change, nor another in its place (checkData).
-      if (commits !== seenCommits && dataAt(boxDb) === openBox) {
+      if (commits !== seenCommits && dataAt(boxDb) === inUse.box) {
         seenCommits = commits;
         pendingAt = o.now();
       }
@@ -502,10 +514,7 @@ function openFile(o: FilesOptions) {
           row = file();
         }
         try {
-          const now = checkData(o, row);
-          if (now && (now.host !== openHost || (openBox && now.box !== openBox))) {
-            throw new FileError("box-stopped", "This file's data was replaced on this host. Call it again to open what is there now.", 503);
-          }
+          checkData(o, row, inUse);
         } catch (e) {
           // This instance and its box still have what was there open, and would write to that: the next call opens the file
           // anew.
@@ -521,7 +530,7 @@ function openFile(o: FilesOptions) {
             current = undefined;
             current = await start(row);
           }
-          openBox = dataAt(boxDb);
+          inUse.box = dataAt(boxDb);
           o.onStarted?.(id);
         }
         calls++;

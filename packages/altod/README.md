@@ -220,8 +220,13 @@ If a file has run and its `liveworker.sqlite`, `host.sqlite` or `seal-key` is go
 makes nothing in its place: its calls get `data-missing` (409), its schedules wait, and the log names what is missing.
 
 **Stop altod before you restore any of this**, also for a file it doesn't open. Then replace the file's whole folders,
-`boxes/<id>/` and `host/<id>/`, not single files in them: SQLite keeps recent writes beside a database, in `-wal` and
-`-shm`, and an old one left there is written into the restored database and can damage it.
+`boxes/<id>/` and `host/<id>/`, not single files in them: SQLite keeps an unfinished write beside a database, in
+`-journal`, or recent writes in `-wal` and `-shm`, and an old one left there is written into the restored database and can
+damage it.
+
+Restore a file's folders alone only from a copy made after its app's last update. Which build the file's data was last
+updated by is in `altod.sqlite`, so with older folders the app's newer code would run on data it never updated. From an
+older copy, restore the whole data folder.
 
 When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
 Restore the missing parts to their original folder and restart altod. The next attachment read migrates the recovered bytes.
