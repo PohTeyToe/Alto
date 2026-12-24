@@ -53,6 +53,8 @@ interface Sending {
   acked?: number;
   /** The last log opened at this path, even if it had no new lines. */
   logId?: { dev: bigint; ino: bigint };
+  /** A log's size at the last look. */
+  size?: number;
   prefix?: LogPrefix;
   restart?: boolean;
   busy: boolean;
@@ -118,7 +120,6 @@ export function tail(options: TailerOptions): { close(): void } {
       const res = await fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`);
       return ((await res.json()) as { acked: number }).acked;
     });
-    let replayed = false;
     while (!closed) {
       const fd = openSync(abs, "r");
       let at = s.acked!;
@@ -131,7 +132,9 @@ export function tail(options: TailerOptions): { close(): void } {
         const replaced = s.logId && (s.logId.dev !== dev || s.logId.ino !== ino);
         if (!s.logId || replaced) s.logId = { dev, ino };
         // Keep the restart even if the log grows back before we retry a failed send.
-        if (replaced || size < at) s.restart = true;
+        // During a replay the host's offset trails what it holds, so the size at the last look counts too.
+        if (replaced || size < Math.max(at, s.size ?? 0)) s.restart = true;
+        s.size = size;
         if (s.restart) at = 0;
         const last = !s.restart && s.prefix?.at === at ? s.prefix : undefined;
         if (last?.through === size && last.mtimeNs === mtimeNs && last.ctimeNs === ctimeNs) return;
@@ -175,11 +178,6 @@ export function tail(options: TailerOptions): { close(): void } {
       s.prefix = s.acked === next.at ? next : undefined;
       // A replay request also means the host took the restart. Sending it again would reset the fold.
       s.restart = false;
-      // Branch changes can require many replays. Do one immediately and leave the rest for later looks.
-      if (s.acked === 0 && chunk.length > 0) {
-        if (replayed) return;
-        replayed = true;
-      }
     }
   };
 
