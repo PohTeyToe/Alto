@@ -41,11 +41,17 @@ export function createWakes(o: {
   function tick() {
     clearTimeout(timer);
     if (!on) return;
-    for (const [id, at] of [...next].sort((a, b) => a[1] - b[1])) {
+    // Keep the requested time in `next` so starting the box can lift just the retry delay.
+    const queue = Array.from(next, ([id, at]) => ({
+      id,
+      at,
+      due: Math.max(at, failing.get(id)?.until ?? 0),
+    }));
+    for (const { id, at, due } of queue.sort((a, b) => a.due - b.due)) {
       // The wake that ends next looks again.
       if (waking.size >= o.atOnce) return;
       if (waking.has(id)) continue;
-      const wait = at - o.now();
+      const wait = due - o.now();
       if (wait > 0) return void (timer = setTimeout(tick, Math.min(wait, CHECK_MS)).unref());
       next.delete(id);
       const ended = Promise.resolve(id)
@@ -54,7 +60,7 @@ export function createWakes(o: {
         .then((failed) => {
           const { asked } = waking.get(id)!;
           waking.delete(id);
-          if (on) after(id, failed, asked);
+          if (on) after(id, at, failed, asked);
           tick();
         });
       waking.set(id, { ended });
@@ -62,7 +68,12 @@ export function createWakes(o: {
   }
 
   /** When a file wakes next, now that its wake ended: a failed one is tried again later each time, never before the time asked for since. */
-  function after(id: string, failed: NotWoken | undefined, asked: number | "none" | "gone" | undefined) {
+  function after(
+    id: string,
+    at: number,
+    failed: NotWoken | undefined,
+    asked: number | "none" | "gone" | undefined,
+  ) {
     if (!failed || asked === "gone") {
       failing.delete(id);
       if (typeof asked === "number") next.set(id, asked);
@@ -76,9 +87,13 @@ export function createWakes(o: {
       if (failed.busy) o.log(`${id}: ${line}`);
       else o.scheduleError(id, line);
     }
-    const until = o.now() + (failed.busy ? BUSY_MS : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs));
+    const until =
+      o.now() +
+      (failed.busy
+        ? BUSY_MS
+        : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs));
     failing.set(id, { why: failed.why, tries: failed.busy ? tries : tries + 1, until });
-    if (asked !== "none") next.set(id, Math.max(asked ?? 0, until));
+    if (asked !== "none") next.set(id, asked ?? at);
   }
 
   return {
@@ -93,13 +108,12 @@ export function createWakes(o: {
         return;
       }
       if (at === null) next.delete(id);
-      else next.set(id, Math.max(at, failing.get(id)?.until ?? 0));
+      else next.set(id, at);
       tick();
     },
     /** `id`'s box started, for a call say: if its wakes failed, what kept it from starting is over, and what is due wakes it now. */
     started(id: string) {
       if (waking.has(id) || !failing.delete(id) || !next.has(id)) return;
-      next.set(id, o.now());
       tick();
     },
     /** `id` was deleted: nothing of it is kept, and it isn't woken again. */
