@@ -75,8 +75,10 @@ export const CHAT_ENTRY: (typeof BROWSE_ENTRY & { needs: string }) | undefined =
   bundle: "chat/chat.wbn",
 };
 
+/** The apps that work with nobody signed in, on Home as a guest's (explore/Explore.tsx). Chat needs an account. */
+export const FOR_GUESTS = [...STARTERS, BROWSE_ENTRY];
 /** Every entry here that Home shows, or Alto opens, whoever is signed in: each is held to the catalog's at build (scripts/app-icons.ts checkCatalog). */
-export const FOR_EVERYONE = [...STARTERS, BROWSE_ENTRY, ...(CHAT_ENTRY ? [CHAT_ENTRY] : [])];
+export const FOR_EVERYONE = [...FOR_GUESTS, ...(CHAT_ENTRY ? [CHAT_ENTRY] : [])];
 
 /**
  * The store's apps Home has an icon for before they are here, by that icon's key, which stays the app's once it is here:

@@ -12,7 +12,7 @@ import { SearchPreview, type Found } from "./SearchPreview";
 import { docAt, isLegal, pageAt, type PAGES } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 import { leave, signIn } from "../src/lib/sign-in";
-import { FOR_EVERYONE } from "../src/lib/public-apps";
+import { FOR_GUESTS } from "../src/lib/public-apps";
 import { SOURCE, SOURCE_OPEN, STORE_NAME } from "../src/name";
 
 /** The docs were Explore's until Dec 2026, at #docs and #docs/<slug>: links to them go on to their own pages. */
@@ -45,8 +45,8 @@ export interface InShell {
   store?: { more: App[]; catalog?: string; has: (app: App) => boolean; /** It is being added now: its button waits. */ adding: (app: App) => boolean; add: (app: App) => void; open: (app: App) => void; tools: (app: App) => Promise<Tool[] | null> };
 }
 
-/** The apps Home has for whoever is there, signed in or not (src/lib/public-apps.ts). */
-const GUEST_APPS = new Set<string>(FOR_EVERYONE.map((a) => a.id));
+/** The apps that work signed out (src/lib/public-apps.ts). */
+const GUEST_APPS = new Set<string>(FOR_GUESTS.map((a) => a.id));
 
 export function Explore({ shell }: { shell?: InShell }) {
   const more = shell?.store?.more;
