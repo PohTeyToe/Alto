@@ -388,13 +388,14 @@ export class AgentbaseHost extends DurableObject<Env> {
     const sessions = this.#sessions();
     if (!Object.hasOwn(sessions, id)) return false;
     const s = sessions[id]!;
-    // Its agent ended here, so the session ends in Alto and goes to Trash. The host forgets it.
+    // Its agent ended here, so the session ends in Alto and goes to Trash. It is this host's until that is done: one cut
+    // off in between ends when the daemon says so again, on its next connect.
     if (state === "ended") {
-      delete sessions[id];
+      sessions[id] = { ...s, state };
       const owner = this.#host()?.owner;
       // Its watchers hear it once Alto ended it, so a page that reads the sessions again finds it gone.
       // Turns it ended before are told first: an ended session tells no more.
-      if (owner) this.ctx.waitUntil((this.#turns.get(id) ?? Promise.resolve()).then(() => this.#end(id, owner)).then(() => this.#changed()));
+      if (owner) this.ctx.waitUntil((this.#turns.get(id) ?? Promise.resolve()).then(() => this.#end(id, owner, true)).then(() => this.#changed()));
     } else {
       const conversation = str(m.conversation, 64);
       const error = str(m.error, 300);
@@ -404,9 +405,19 @@ export class AgentbaseHost extends DurableObject<Env> {
     return state !== "ended";
   }
 
-  /** Ends a session in Alto. One that couldn't be is logged, and goes on there: the Agents page lists it, on no host, where its person can end it. */
-  async #end(id: string, owner: string): Promise<void> {
-    await twice(() => this.ctx.exports.AgentSession.getByName(id).end(owner)).catch((e: unknown) => log("session-end-failed", { error: errorKind(e) }));
+  /** Ends a session in Alto, then (`forget`) it is no longer this host's. One that couldn't be is logged, and goes on there, where its person can end it. */
+  async #end(id: string, owner: string, forget = false): Promise<void> {
+    try {
+      await twice(() => this.ctx.exports.AgentSession.getByName(id).end(owner));
+    } catch (e) {
+      return log("session-end-failed", { error: errorKind(e) });
+    }
+    if (!forget) return;
+    const sessions = this.#sessions();
+    // Put back from Trash meanwhile, it runs on no host: only what ended here goes.
+    if (sessions[id]?.state !== "ended") return;
+    delete sessions[id];
+    this.#keepSessions(sessions);
   }
 
   #ask(p: Pending) {

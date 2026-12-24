@@ -2662,7 +2662,7 @@ export class AppRunner extends DurableObject<Env> {
    * is; a turn of someone with no role here now, or past the minute's limit, is dropped.
    */
   async turnEnded(user: string, event: TurnEndedEvent): Promise<void> {
-    if (!this.#meta() || !this.#roleNow(user) || this.#over("turn-rate", 60_000, LIMITS.turnsPerMinute)) return;
+    if (!this.#meta() || !this.#roleNow(user) || this.#over(`turn-rate:${user}`, 60_000, LIMITS.turnsPerMinute)) return;
     await this.#tell("turn-ended", { ...event, user });
   }
 
