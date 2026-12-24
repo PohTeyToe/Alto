@@ -793,7 +793,8 @@ async function accessOf(res: Response, path: string): Promise<Access | undefined
   const err = (await res.clone().json().catch(() => null)) as { error?: string } | null;
   if (res.status === 401 && err?.error === "signed-out") return at("signed-out");
   if (res.status === 503 && err?.error === "unreachable") return at("unreachable");
-  // Any other failure of the host's: but for one not added here, which trying again doesn't change.
+  // Any other failure of the host's, or no answer from it ("no-answer"): but for one not added here ("no-host"), which
+  // trying again doesn't change.
   if (res.status >= 500 && err?.error !== "no-host" && liveWorker) return at("no-answer");
   if (res.status === 403 && err?.error === "not-member" && liveWorker) return at("not-member");
   if (res.status === 404 && err?.error === "no-actor" && liveWorker) return at("missing");

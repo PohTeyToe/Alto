@@ -201,7 +201,7 @@ const READ_ONLY = "This file is shown inside another app, read-only. Open it to 
  */
 function told(e: unknown): { error: string; message: string } {
   const error = (e as { code?: string })?.code ?? "error";
-  if (error === "unreachable" || error === "no-host") return { error, message: NO_ANSWER };
+  if (error === "unreachable" || error === "no-host" || error === "no-answer") return { error, message: NO_ANSWER };
   if (e instanceof TypeError) return { error, message: "Alto couldn't do that. Try again in a moment." };
   return { error, message: e instanceof Error ? e.message : String(e) };
 }

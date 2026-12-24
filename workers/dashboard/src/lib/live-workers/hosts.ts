@@ -245,7 +245,7 @@ export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest
     const res = await createLiveWorker(app, create[1], cloud, { headers: req.headers, signal: req.signal });
     // Nor which host it is that didn't answer.
     const { error } = res.ok ? {} : ((await res.clone().json().catch(() => null)) as { error?: unknown } | null) ?? {};
-    return error === "no-host" ? json({ error, message: NO_ANSWER }, res.status) : res;
+    return error === "no-host" || error === "no-answer" ? json({ error, message: NO_ANSWER }, res.status) : res;
   }
 
   const one = /^\/actor\/([^/?]+)(\/.*)?$/.exec(pathname);
@@ -301,7 +301,7 @@ export async function createLiveWorker(
       const message = e instanceof Error ? e.message : String(e);
       return typeof code === "string" && typeof status === "number" && status >= 400 && status < 600
         ? json({ error: code, message }, status)
-        : json({ error: "no-host", message: `${host.id} didn't answer: ${message}` }, 503);
+        : json({ error: "no-answer", message: `${host.id} didn't answer: ${message}` }, 503);
     }
     return json({ id, name, role: "owner", host: host.id, ...(home === true && { home: true }), url: await cloud.link(id) }, 201);
   }

@@ -982,7 +982,7 @@ export async function newFile(app: InstalledApp, host?: string): Promise<string>
 }
 
 /** A host that can't take a new file now: signed out, no cloud here, or it doesn't answer. */
-const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host"]);
+const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host", "no-answer"]);
 
 /** The class a file on this device becomes on a host, for an app whose files move there once the person is signed in; undefined for one whose files stay. */
 export const classMovedTo = (app: InstalledApp): string | undefined => (app.remote || !app.movesIn ? undefined : firstClass(app));

@@ -667,7 +667,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
       return new Response(JSON.stringify({ ...info, id: liveWorkerId(ref), host: this.id }), { status: res.status, headers: { "content-type": "application/json" } });
     } catch (e) {
       if (req.signal?.aborted) throw e;
-      return e instanceof HostError ? jsonError(e.status, e.code, e.message) : jsonError(503, "no-host", `${this.id} didn't answer: ${String(e)}`, { "retry-after": "1" });
+      return e instanceof HostError ? jsonError(e.status, e.code, e.message) : jsonError(503, "no-answer", `${this.id} didn't answer: ${String(e)}`, { "retry-after": "1" });
     }
   }
 
