@@ -1,7 +1,7 @@
-// Removing an installed app as the person asked, from Home's Remove or an app that can no longer open: one path for
-// both. The shell's perf reports get, in fixed words and times only, the erase behind it, as work nobody waits for:
-// whole ("erase removed app") and step by step ("erase removed app: load"). Home times its own Remove, from the tap
-// until the app is off it (pages/Dashboard.tsx). A failed one is filed as remove-failed.
+// Removing an installed app as the person asked: one path for every Remove. The shell's perf reports get, in fixed words
+// and times only, the erase behind it, as work nobody waits for: whole ("erase removed app") and step by step ("erase
+// removed app: load"). Home times its own Remove, from the tap until the app is off it (pages/Dashboard.tsx). A failed
+// one is filed as remove-failed.
 //
 // Remove answers at the tap and erases after (removeApps), so that work outlives the page that asked: which
 // apps are being removed, and a failure not shown yet, live here, below any page, and Home reads them as it mounts

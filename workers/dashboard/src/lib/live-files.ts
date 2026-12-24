@@ -277,8 +277,8 @@ export async function deleteLiveFile(id: string, erase: Eraser, created?: number
 }
 
 /**
- * The one confirm before removeAppWithFiles (Home's Remove, an app that can no longer open): its data on this device
- * always goes, with any files here; files on hosts stay, and so does the cloud copy of a file shared by link.
+ * The one confirm before removeAppWithFiles: its data on this device always goes, with any files here; files on hosts
+ * stay, and so does the cloud copy of a file shared by link.
  */
 export async function removeAppConfirm(app: { id: string; name: string; bundleId?: string }): Promise<{ title: string; text: string; action: string; local: string[] }> {
   const { local, ...ask } = await removeAppsConfirm([app]);
