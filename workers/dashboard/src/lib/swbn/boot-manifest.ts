@@ -21,8 +21,14 @@ export interface BootManifestInfo {
  * `html` without what a browser never reads as the page's own elements: comments, <script> and <style> text (a
  * markup example in a text/plain script), and <template> contents, templates nested in templates included. What the
  * page's <link rel="manifest"> and <title> are looked up in.
+ *
+ * It ends at the page's last `>`, as no tag is whole after it. That bounds the time: the page is the app's, and may be made
+ * to be slow to search. A pattern that runs to a tag's `>` (`[^>]*>`, here and in manifestPath) reads to the page's end at
+ * every `<link` or `<template` with none ahead (468 KB of them held a host up for 15 s); with one always ahead, it takes
+ * all it has read, so the page is read once.
  */
-export function liveHtml(html: string): string {
+export function liveHtml(page: string): string {
+  const html = page.slice(0, page.lastIndexOf(">") + 1);
   let live = "";
   let depth = 0;
   let at = 0;
