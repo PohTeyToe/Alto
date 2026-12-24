@@ -475,6 +475,8 @@ export interface Person {
   handle?: string;
   /** Whether they are an App Store member, given the extra members' emails. Only accounts' sign-ins say. */
   member?(extraMembers: string): boolean;
+  /** Whether accounts vouches for who they are: a confirmed email address. Only accounts' sign-ins say. */
+  confirmed?: boolean;
   /** A browser's sign-in (accounts' token names its web session); a device login's (a CLI's) isn't. Only accounts' sign-ins say. */
   web?: boolean;
 }
