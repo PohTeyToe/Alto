@@ -17,6 +17,7 @@ import {
   signInPage,
 } from "./cloud";
 import { fileHost } from "../../../../packages/sdk/src/dbat.ts";
+import { cleanText } from "./shown-name";
 import { signIn } from "./sign-in";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "./live-workers/hosts";
@@ -969,6 +970,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
       const liveFile: LiveFile = kept ?? { id: crypto.randomUUID(), app: target.id, did: target.bundleId, kind: "cloud", actor: file.actor, from: "file", createdAt: Date.now() };
       return frameIn(box, target, embed, on, { liveFile });
     },
+    cleanText,
     report: (text) => pushLog(app.id, { level: "error", text, time: Date.now() }),
   };
 }

@@ -29,15 +29,17 @@
 // and with its frame.
 //
 // It imports nothing: `pnpm host:kit --web-out` ships this file as it is to a shell outside Alto (nomOS's dashboard),
-// which passes in what differs (EmbedShell): how it finds an app, how it starts a page's frame, and where a page that
-// didn't show is reported.
+// which passes in what differs (EmbedShell): how it finds an app, how it starts a page's frame, how it cleans words that
+// are shown to people, and where a page that didn't show is reported.
 
+/** A path in an app: one leading "/" (isPath). */
+type Path = `/${string}`;
 /** What is selected in an app, as it hands it over (alto.setSelection). */
 type Selection = {
   /** What it is, in a few words of the app's: "3 shapes". One line. */
   label: string;
-  /** Where it is, as the app's own path. */
-  address?: string;
+  /** Where it is, as the app's own path: never a whole address, which could be the file's, with its owner's handle and folders. */
+  address?: Path;
   /** The first and last line of it there, counting from 1. */
   lines?: [number, number];
   /** The selected text, where there is any. */
@@ -71,29 +73,29 @@ const REFUSED = "Can't open this file";
 /** A coordinate or size past this is no layout. */
 const MAX_PX = 100_000;
 
-/** Characters that draw nothing or start a line: a label has none, as another app may show it on its own line. */
-const UNDRAWN = /[\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]+/gu;
-
 /**
- * A selection as an app sent it, checked; null for nothing selected or anything malformed. An app built with an SDK from
- * before labels sends text alone: its label is the lines it is on, or that it is text.
+ * A selection as an app sent it, checked; null for nothing selected. An app can send what it likes, so an address that
+ * isn't a path in it is left out here, and the rest stays. An app built with an SDK from before labels sends text alone:
+ * its label is the lines it is on, or that it is text.
  */
-function readSelection(v: unknown): Selection | null {
+function readSelection(v: unknown, cleanText: EmbedShell<never>["cleanText"]): Selection | null {
   if (!v || typeof v !== "object") return null;
   const s = v as Record<string, unknown>;
-  const address = readAddress(s.address);
-  if (s.address !== undefined && !address) return null;
+  const said = readAddress(s.address);
+  const address = said !== undefined && isPath(said) ? said : undefined;
   const text = typeof s.text === "string" && s.text.trim() ? s.text.slice(0, MAX_SELECTION) : undefined;
   const l = s.lines;
   const lines =
     Array.isArray(l) && l.length === 2 && l.every((n) => Number.isSafeInteger(n) && (n as number) >= 1) && (l[0] as number) <= (l[1] as number)
       ? ([l[0], l[1]] as [number, number])
       : undefined;
-  const said = typeof s.label === "string" ? s.label.slice(0, 1000).replace(UNDRAWN, " ").trim() : "";
-  const label = [...said].slice(0, MAX_LABEL).join("") || (text && (lines ? (lines[0] === lines[1] ? `Line ${lines[0]}` : `Lines ${lines[0]} to ${lines[1]}`) : "Text"));
+  const label = (typeof s.label === "string" && cleanText(s.label.slice(0, 1000), MAX_LABEL)) || (text && (lines ? (lines[0] === lines[1] ? `Line ${lines[0]}` : `Lines ${lines[0]} to ${lines[1]}`) : "Text"));
   if (!label) return null;
   return { label, ...(address && { address }), ...(lines && { lines }), ...(text && { text }) };
 }
+
+/** Whether `address` is a path in an app: not a whole URL, nor "//host", which a browser reads as one. */
+const isPath = (address: string): address is Path => /^\/(?![/\\])/.test(address);
 
 /** A slot's box as an app sent it, checked. */
 function readRect(v: unknown): Rect | null {
@@ -109,7 +111,7 @@ function readRect(v: unknown): Rect | null {
  * undefined. What is checked is what is shown: the frame gets this, never `path` as the app spelled it.
  */
 function embeddable(app: { embeddable?: string[] }, path: string): string | undefined {
-  if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\") || path.length > 2048) return undefined;
+  if (!isPath(path) || path.length > 2048) return undefined;
   let url: URL;
   try {
     url = new URL(path, "https://app.invalid");
@@ -147,6 +149,8 @@ export type EmbedShell<App extends { embeddable?: string[] }> = {
     embed: EmbedOf,
     on: { loaded(on: boolean): void; fail(why: string): void; refuse(why: string): void },
   ): Promise<() => void> | (() => void);
+  /** `text` on one line, without characters that draw nothing, at most `max` long; undefined when nothing is left. */
+  cleanText(text: string, max: number): string | undefined;
   /** A page that didn't show, in a line. */
   report(text: string): void;
 };
@@ -258,7 +262,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
   return {
     handle(data: Record<string, unknown>) {
       if (data.type === "alto:selection") {
-        const s = readSelection(data.selection);
+        const s = readSelection(data.selection, shell.cleanText);
         selection = s && { ...s, app: by };
         for (const fn of [...heard]) fn();
         return;
