@@ -14,7 +14,7 @@
 //           alone: the app learns only the one they pick (with an id, that one is picked first). Cancel answers null.
 //   list    the person's live sessions with the file open, each with its agent's state on its host.
 //   detach  the file closed in that session, nothing else (a session without it open: nothing to do).
-//   end     only a session started from this file (startedBy), which Alto then deletes: "no-session" for one that
+//   end     only a session started from this file (startedBy), which goes to Trash: "no-session" for one that
 //           isn't among list's (it ended, or isn't the person's), "forbidden" for one of list's it didn't start.
 //   watch   list's sessions as they change: the frame hears `alto:agents` with them all each time they differ, while it
 //           watches (watchAgents): as a host says a session's state changed (agent-sessions.ts onSessionsChanged).
