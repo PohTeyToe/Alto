@@ -162,6 +162,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   startup.defer(() => store.close());
   if (!store.owner()) throw noOwner;
   const activeFiles = new Map<string, ActiveFile>();
+  const unarmed = new Set<string>();
   const wakes = createWakes({
     now,
     atOnce: Math.max(1, Math.min(WAKES_AT_ONCE, maxBoxes - 1)),
@@ -223,6 +224,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           onAppLog: options.onLog ?? appLog.line,
           onScheduleError: options.onLog ?? scheduleError,
           setWake: wakes.set,
+          unarmed,
           onStarted: wakes.started,
           appOrigins: (did) => [...(appOrigins.get(did) ?? [])].sort(),
         }),
@@ -245,7 +247,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   worker.start();
   for (const { id } of store.files()) {
     try {
-      await armSchedules({ dataDir, now, setWake: wakes.set }, id);
+      await armSchedules({ dataDir, now, setWake: wakes.set, unarmed }, id);
     } catch (e) {
       log(`${id}: could not read its schedules: ${String(e)}`);
     }

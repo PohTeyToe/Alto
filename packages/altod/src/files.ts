@@ -56,6 +56,8 @@ export interface FilesOptions {
   onScheduleError?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
+  /** The files whose schedules couldn't be read, so no wake is set for them: opening one sets it. */
+  unarmed: Set<string>;
   /** The file's box started and is up to date. */
   onStarted?: (file: string) => void;
   /**
@@ -70,6 +72,8 @@ export const boxDir = (dataDir: string, id: string) => join(dataDir, "boxes", id
 export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id);
 /** What the host keeps for a file, in the host's folder for it. */
 const HOST_DATABASE = "host.sqlite";
+/** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
+const SEAL_KEY = "seal-key";
 /** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here. */
 export const REFUSAL_HEADER = "pinned-refusal";
 /** Pinboard's reason when every box slot is taken. */
@@ -107,10 +111,10 @@ const schedulesIn = (db: DatabaseSync, id: string, o: Pick<FilesOptions, "now" |
   new Schedules({ exec: (q, ...a) => db.prepare(q).all(...a), setAlarm: (at) => o.setWake(id, at), now: o.now, ...(log ? { log } : {}) });
 
 /** Sets the wake for the next schedule a file has kept, before anything runs it: the host's start. */
-export async function armSchedules(o: Pick<FilesOptions, "dataDir" | "now" | "setWake">, id: string): Promise<void> {
+export async function armSchedules(o: Pick<FilesOptions, "dataDir" | "now" | "setWake" | "unarmed">, id: string): Promise<void> {
   const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
-  // None yet: the file was never opened.
-  if (!existsSync(path)) return;
+  // The file was never opened, or this is gone or empty (checkData): nothing may be made in its place.
+  if (!statSync(path, { throwIfNoEntry: false })?.size) return void o.unarmed.add(id);
   const db = new DatabaseSync(path);
   try {
     await schedulesIn(db, id, o).arm();
@@ -190,14 +194,18 @@ function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): 
 }
 
 /**
- * Refuses a file that has run and whose database is gone (a backup without boxes/, a disk that isn't mounted): its box
- * would start on a new, empty one, as if nothing were wrong. SQLite also takes an empty file, as a cut-off copy can
- * leave, for a new database. `ran` is recorded only once the box has made its database, so a crash never brings this.
+ * Refuses a file that has run and has lost a piece of its data (a backup without one of its folders, a disk that isn't
+ * mounted): opened, it would get a new, empty one in its place, as if nothing were wrong. SQLite also takes an empty
+ * file, as a cut-off copy can leave, for a new database. Every altod has made all three before it recorded `ran`, so
+ * neither a crash nor a file from an older one brings this.
  */
 function checkData(o: FilesOptions, { id, ran }: FileRow) {
-  const path = join(boxDir(o.dataDir, id), BOX_DATABASE);
-  if (!ran || statSync(path, { throwIfNoEntry: false })?.size) return;
-  o.onLog?.(id, `Did not open this file, because its data is missing: ${path} is gone or empty. Restore it from a backup.`);
+  if (!ran) return;
+  const own = hostDir(o.dataDir, id);
+  const missing = [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE), join(own, SEAL_KEY)].filter((path) => !statSync(path, { throwIfNoEntry: false })?.size);
+  if (!missing.length) return;
+  o.unarmed.add(id);
+  o.onLog?.(id, `Did not open this file, because its data is missing. Gone or empty: ${missing.join(", ")}. Restore the file from a backup.`);
   throw new FileError("data-missing", "This file's data is missing on this host, so it can't open. Restore it from a backup; altod's log says where it goes.", 409);
 }
 
@@ -259,9 +267,13 @@ function openFile(o: FilesOptions) {
     const owner = o.store.owner();
     if (!owner) throw new Error(`altod has no owner in ${o.dataDir}. Run: ${altodCommand("init", o.dataDir)}`);
     const own = hostDir(o.dataDir, id);
-    // With this folder gone too, it isn't made anew either: a restore would mix with what was written there.
-    if (!existsSync(own)) checkData(o, opened);
-    mkdirSync(own, { recursive: true, mode: 0o700 });
+    // Before anything here is made or read: what a restore puts back must neither mix with it nor pass for a change.
+    checkData(o, opened);
+    const sealPath = join(own, SEAL_KEY);
+    if (!opened.ran) {
+      mkdirSync(own, { recursive: true, mode: 0o700 });
+      if (!existsSync(sealPath)) writeFileSync(sealPath, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx", flush: true });
+    }
     const db = new DatabaseSync(join(own, HOST_DATABASE));
     const closeDb = () => {
       if (db.isOpen) db.close();
@@ -297,8 +309,6 @@ function openFile(o: FilesOptions) {
       }
       return result;
     }
-    const sealPath = join(own, "seal-key");
-    if (!existsSync(sealPath)) writeFileSync(sealPath, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx" });
     const people = [{ id: owner.id, role: "owner" as const, name: owner.name }];
     // The box's own SQLite, in its folder, which the host owns and reads: a commit there is a change to the file.
     const boxDb = join(boxDir(o.dataDir, id), BOX_DATABASE);
@@ -316,6 +326,7 @@ function openFile(o: FilesOptions) {
       if (stopped) return;
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
     });
+    if (o.unarmed.delete(id)) await schedules.arm();
     const platform = boxPlatform({
       profiles: () => people,
       // As the cloud's platformMembers: members and roles leave the owner out, and this host has nobody else.
