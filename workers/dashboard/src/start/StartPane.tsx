@@ -101,7 +101,8 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * tab into the file, in its place. Under the pointer a card has a box to select it and More: Share, Rename, Move to
  * folder and Delete (which asks first), as the Files app does them; selected cards are moved or deleted together, from the bar that shows
  * then. `onPick`: the page is shown outside a tab (Developer's preview), which gets the
- * file picked instead. An app that draws its own start page (alto.startPage) runs here instead, without a file.
+ * file picked instead. An app that draws its own start page (alto.startPage) runs here instead, without a file, unless it
+ * has nowhere for one signed out.
  */
 export function StartPane({ id, active, side, onPick }: { id: string; active: boolean; side?: boolean; onPick?: (file: string) => void }) {
   const appId = startAppId(id);
@@ -272,7 +273,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, onPick, app, own, waiting, busy, needsAccount]);
 
-  const settled = !app?.startPage && (stays || !!own?.length || !!listError || app === null);
+  const settled = (!app?.startPage || needsAccount) && (stays || !!own?.length || !!listError || app === null);
   useEffect(() => {
     if (settled) return ready(id);
   }, [id, settled]);
@@ -431,7 +432,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
             Close tab
           </Link>
         </div>
-      ) : app?.startPage ? (
+      ) : app?.startPage && !needsAccount ? (
         <OwnStart id={id} app={app} />
       ) : (
         app && (

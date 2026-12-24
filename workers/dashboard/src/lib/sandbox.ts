@@ -1574,7 +1574,7 @@ export function launch(
               // it (revoked, or they left elsewhere): the page hears each change (alto.onAccess).
               if (access.liveWorker && (access.role || access.state === "not-member")) heard(access.liveWorker, access.role ?? null);
               // And the shell says what's wrong over the frame (AppView): signed out, the wrong account, no answer.
-              // Only about the file's own LiveWorkers (an app that only lists files signed out says nothing); any
+              // Only about the file's own LiveWorkers and one it would make (an app that only lists files signed out says nothing); any
               // answer clears signed out and unreachable, and only one from the file's clears not a member.
               // The app's server (route handlers) isn't the file: it sets and clears only its own sign-in-required,
               // never the file's access (not a member, unreachable), which only the file's own calls decide.
@@ -1585,7 +1585,7 @@ export function launch(
               }
               const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
               if (access.state !== "ok") {
-                if (own) found(access.state);
+                if (own || (access.making && access.state === "signed-out")) found(access.state);
               } else if (problem !== "not-member" || own) found(null);
             },
             // The app asked to change who a file is shared with: the Share sheet opens for the person instead, through
