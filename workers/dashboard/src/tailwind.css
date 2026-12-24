@@ -611,28 +611,6 @@ select:disabled {
     transform: translateY(8px);
   }
 }
-@keyframes agent-blink {
-  0%,
-  100% {
-    opacity: 0.5;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-@keyframes agent-wink {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-  12% {
-    transform: scaleY(0.15);
-  }
-  24% {
-    transform: scaleY(1);
-  }
-}
 @keyframes home-empty-in {
   from {
     opacity: 0;

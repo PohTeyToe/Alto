@@ -318,7 +318,7 @@ export function Layout() {
       {chat && !onHome && !inApp && !sidebar.panel && (
         <button
           type="button"
-          className="chat-face fixed right-4 bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] [transition:transform_150ms_ease-in-out] hover:[transform:scale(1.06)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 motion-reduce:[transition:none]"
+          className="chat-face fixed right-4 bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2"
           aria-label="Ask Alto"
           aria-expanded={sidebar.popup}
           onClick={sidebar.toggle}

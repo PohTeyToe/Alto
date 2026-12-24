@@ -123,10 +123,10 @@ export function AskAI({ title, name, greeting, suggestions = [], thread, busy, o
           {thread ? (
             thread
           ) : docked ? (
-            <ChatHello face={<AltoFace size={56} />} greeting={greeting} pills={suggestions.map((s) => ({ label: s, onPick: () => send(s) }))} />
+            <ChatHello face={<AltoFace size={56} alive />} greeting={greeting} pills={suggestions.map((s) => ({ label: s, onPick: () => send(s) }))} />
           ) : (
             <div className="ask-ai-empty flex-1 flex flex-col justify-end gap-3">
-              <AltoFace size={56} />
+              <AltoFace size={56} alive />
               <p className="ask-ai-greeting m-0 text-[length:20px] leading-[26px] font-book">{greeting}</p>
               <div className="ask-ai-suggestions flex flex-col gap-1.5 [&>button]:py-2 [&>button]:px-3 [&>button]:border-0 [&>button]:rounded-md [&>button]:bg-muted [&>button]:text-ink-secondary [&>button]:[font-family:inherit] [&>button]:text-[length:inherit] [&>button]:[font-weight:inherit] [&>button]:[font-style:inherit] [&>button]:leading-[inherit] [&>button]:text-left [&>button:hover]:bg-accent [&>button:hover]:text-ink [&>button:focus-visible]:[outline:2px_solid_var(--ring)] [&>button:focus-visible]:outline-offset-2">
                 {suggestions.map((s) => (
