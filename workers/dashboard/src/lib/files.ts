@@ -1058,6 +1058,9 @@ export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: stri
   return `${origin}${f.path}${ext && !f.path.toLowerCase().endsWith(`.${ext}`) ? `.${ext}` : ""}`;
 }
 
+/** Whether anyone but the person can open a file: people on it, a link that works, or it is someone else's. Another host's word on links isn't taken. */
+export const isShared = (f: HomeFile): boolean => !!(f.liveFile?.live || f.shared || (f.host === CLOUD && f.link) || (f.role && f.role !== "owner"));
+
 /**
  * What alto.files.all() answers: every file, read-only, and every host, this device first. `states`: the hosts whose
  * files aren't all in it, which only Browse reads (`state` on the host; apps/browse/src/files.ts), so it is in no SDK type;
@@ -1090,7 +1093,7 @@ export function fileIndex(
       ...(f.draft ? { draft: true } : {}),
       ...(f.size !== undefined ? { size: f.size } : {}),
       ...(f.at !== undefined ? { at: f.at } : {}),
-      ...(f.liveFile?.live || f.shared || (f.host === CLOUD && f.link) || (f.role && f.role !== "owner") ? { shared: true as const } : {}),
+      ...(isShared(f) ? { shared: true as const } : {}),
       // Read by Browse (apps/browse/src/files.ts peopleIn, hasLink), in no SDK type yet. The cloud's word alone, not another host's.
       ...(f.host === CLOUD && f.shared ? people[f.key] : {}),
       ...(f.host === CLOUD && f.link ? { link: true } : {}),
@@ -1232,7 +1235,9 @@ export async function loadTrash(): Promise<Pick<FileTree, "trash" | "sessionsUnr
  * The file with this key, asking only the cloud and the host the key names: another that is slow or off isn't waited for.
  * Throws filesUnread when it isn't found and its host didn't answer.
  */
-export async function findFile(key: unknown): Promise<HomeFile | undefined> {
+export async function findFile(named: unknown): Promise<HomeFile | undefined> {
+  // One that was on this device alone when it was listed may have moved to a host since: its live file here says where.
+  const key = (typeof named === "string" && !parseLiveWorkerId(named) && (await getLiveFile(named))?.actor) || named;
   const tree = await loadFileTree(hostsOf(key), typeof key === "string" ? [key] : undefined);
   const file = tree.files.find((f) => f.key === key);
   if (!file) mustAnswer(tree, key);
