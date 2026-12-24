@@ -137,6 +137,8 @@ const parseToken = (request: Request) => {
   return m ? { host: m[1]!, secret: m[2]! } : undefined;
 };
 
+const noChoices = (host: string) => `${host} can't start an agent on a model or effort you pick yet: update Agentbase or Alto on it, or leave both empty.`;
+
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
 
 export class AgentbaseHost extends DurableObject<Env> {
@@ -227,12 +229,17 @@ export class AgentbaseHost extends DurableObject<Env> {
     };
   }
 
+  /** Whether the host starts `s` as asked, by its last hello. */
+  #starts(s: HostStart) {
+    return !(s.model || s.effort) || this.#kv.get<Hello>("hello")?.choices === true;
+  }
+
   /** Starts a session's agent on this host: only its owner's, only while it is online. */
   start(owner: string, s: { id: string; signature?: unknown } & HostStart): { ok: true } | { error: string; message: string; status: number } {
     const h = this.#host();
     if (!h || h.owner !== owner) return { error: "no-host", message: "No such host.", status: 404 };
     if (!this.#online()) return { error: "host-offline", message: `${h.name} is offline: open Agentbase on it.`, status: 409 };
-    if ((s.model || s.effort) && !this.#kv.get<Hello>("hello")?.choices) return { error: "no-choices", message: `${h.name} can't start an agent on a model or effort you pick yet: update Agentbase or Alto on it, or leave both empty.`, status: 409 };
+    if (!this.#starts(s)) return { error: "no-choices", message: noChoices(h.name), status: 409 };
     const sessions = this.#sessions();
     sessions[s.id] = { id: s.id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state: "starting", at: Date.now() };
     this.#keepSessions(sessions);
@@ -334,9 +341,13 @@ export class AgentbaseHost extends DurableObject<Env> {
       const devices = Array.isArray(m.devices) ? m.devices.slice(0, 256).flatMap((d) => (typeof d === "string" ? [d.slice(0, 32)] : [])) : undefined;
       this.#kv.put("hello", { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(m.choices === true ? { choices: true as const } : {}) } satisfies Hello);
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
-      this.#changed();
       // What the host may have missed: each in order, on this socket.
-      for (const p of this.#pending()) this.#send(ws, p);
+      for (const p of this.#pending()) {
+        // It went back to an older version since: that one would start the agent on another model, and say nothing.
+        if (p.t === "session.start" && !this.#starts(p)) this.#state({ id: p.id, state: "error", error: noChoices(this.#host()?.name ?? "This computer") });
+        else this.#send(ws, p);
+      }
+      this.#changed();
       return;
     }
     if (m.t === "session.state" && this.#state(m)) this.#changed();
