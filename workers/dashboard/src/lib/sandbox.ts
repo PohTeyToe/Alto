@@ -1516,7 +1516,7 @@ export function launch(
    * token may wait for the Allow sheet, whose tap moves the focus away. It counts within TAP_MS, once.
    */
   let tappedAt = 0;
-  /** The person pressed Chat's question to take their old conversations along (old-chats.ts), in this launch. */
+  /** The person pressed what Chat offers for their old conversations (old-chats.ts), in this launch. */
   let takesChats = false;
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
@@ -1546,8 +1546,8 @@ export function launch(
       if (msg.type === "alto:old-chats") {
         const { mayTakeChats, oldChatsCall } = await import("./old-chats");
         if (embed || !mayTakeChats(app.bundleId) || !liveFile || !(await getLiveFile(liveFile.id))?.home) return reply({ error: "forbidden", message: "Only Chat takes Alto's conversations along." });
-        if (msg.take === true) takesChats = clickedIn(iframe);
-        return oldChatsCall(app.bundleId, msg.take, takesChats).then(reply, (e: unknown) => reply(told(e)));
+        takesChats ||= (msg.take !== undefined || msg.drop !== undefined) && clickedIn(iframe);
+        return oldChatsCall(app.bundleId, msg, takesChats).then(reply, (e: unknown) => reply(told(e)));
       }
       // And a draft's page. A new one shows by itself as it is made (app-drafts.ts).
       if (msg.type === "alto:drafts-open" && !clickedIn(iframe)) {

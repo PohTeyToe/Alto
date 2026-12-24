@@ -116,6 +116,16 @@
   align-items: center;
 }
 
+/* Under a conversation of Alto's earlier chat, where the box would be. */
+.chat-past {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.chat-past > p {
+  margin: 0;
+}
+
 /* What is attached: a picture small or a file's mark, and its name. */
 .chat-files {
   display: flex;

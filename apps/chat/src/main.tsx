@@ -6,7 +6,7 @@
 // It runs in a tab of its own and beside another app (a narrow panel), so everything works at 320px. Drawn with the kit
 // (alto-ui/kit, .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, AiMagicIcon, ArrowDown01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PencilEdit02Icon, RefreshIcon, SourceCodeIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiMagicIcon, ArrowDown01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, CloudUploadIcon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PencilEdit02Icon, RefreshIcon, SourceCodeIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AssistantContext, type EmbeddedSelection, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
@@ -25,7 +25,7 @@ import type { Commands } from "../backend/src/host";
 import { answer, type Progress } from "./assistant";
 import { canDictate, dictate } from "./dictate";
 import { ACCEPT, attach } from "./files";
-import { countOld, moveOld } from "./old";
+import { countOld, dropOld, listOld, moveOld, readOld, type OldChat } from "./old";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const newId = () => crypto.randomUUID();
@@ -107,6 +107,12 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   useEffect(() => alto.onSelection(setSelection), []);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [deleting, setDeleting] = useState<Head>();
+  // Good news goes by itself; a problem stays until it is closed.
+  useEffect(() => {
+    if (!toasts.length || toasts.some((t) => t.problem)) return;
+    const gone = setTimeout(() => setToasts([]), 6000);
+    return () => clearTimeout(gone);
+  }, [toasts]);
   const [model, setModel] = useState(() => chatModel(kept<string>("model") ?? DEFAULT_CHAT_MODEL).id);
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
   // As they are now, for what goes on after a render.
@@ -292,21 +298,48 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   const busy = Object.keys(runs).length > 0;
   useEffect(() => alto.onRestart(() => (busy ? false : undefined)), [busy]);
 
-  // Conversations of Alto's own chat in this browser: asked about once, and from the list any time after a no.
-  const [old, setOld] = useState<{ count: number; asked: boolean; done?: number }>();
+  // Conversations of Alto's own chat in this browser. Asked about once; after that they are in the list, to read, move or
+  // delete, as long as there are any: nothing else shows them.
+  const [old, setOld] = useState<{ count: number; asked: boolean; chats?: OldChat[]; moving?: { done: number; all: number } }>();
+  const [reading, setReading] = useState<{ chat: OldChat; messages?: Message[]; failed?: string }>();
+  const [dropping, setDropping] = useState<OldChat | "all">();
   useEffect(() => {
-    const said = kept<"no" | "moved">("old-chats");
-    if (canEdit && said !== "moved") void countOld().then((count) => count && setOld({ count, asked: said === "no" }), () => {});
+    if (canEdit) void countOld().then((count) => count && setOld({ count, asked: !!kept("old-chats") }), () => {});
   }, [canEdit]);
-  async function move() {
-    setOld((o) => o && { ...o, done: 0 });
+  useEffect(() => void (open && setReading(undefined)), [open]);
+  const showOld = () => void listOld().then((chats) => setOld({ count: chats.length, asked: true, chats }), problem);
+  const readOne = (chat: OldChat) => {
+    go(undefined);
+    setReading({ chat });
+    readOld(chat.id).then((messages) => setReading((r) => (r?.chat === chat ? { chat, messages } : r)), (e: unknown) => setReading((r) => (r?.chat === chat ? { chat, failed: errorText(e) } : r)));
+  };
+  /** How it is after some moved or went: what is left, listed if it was. */
+  const oldAgain = async () => {
+    const count = await countOld();
+    const chats = count && old?.chats ? await listOld() : undefined;
+    setOld(count ? { count, asked: true, ...(chats && { chats }) } : undefined);
+  };
+  async function move(only?: OldChat) {
+    keep("old-chats", "asked");
     try {
-      const n = await moveOld(commands.bring, (done, count) => setOld({ count, asked: true, done }));
-      keep("old-chats", "moved");
-      setOld(undefined);
-      setToasts([{ id: Date.now(), text: `${conversations(n)} moved to your account.` }]);
+      const ids = only ? [only.id] : (await listOld()).map((c) => c.id).reverse();
+      const tell = (done: number) => setOld((o) => o && { ...o, asked: true, moving: { done, all: ids.length } });
+      tell(0);
+      const stay = await moveOld(ids, { bring: commands.bring, read: (chat) => readAll(worker, chat) }, tell);
+      setToasts([{ id: Date.now(), text: `${conversations(ids.length)} moved to your account.${stay ? ` ${stay === 1 ? "One has" : `${stay} have`} something that couldn't come along whole, so this browser keeps ${stay === 1 ? "it" : "them"} too.` : ""}` }]);
+      if (only) setReading(undefined);
     } catch (e) {
-      setOld((o) => o && { ...o, asked: true, done: undefined });
+      problem(e);
+    }
+    await oldAgain().catch(problem);
+  }
+  async function drop(what: OldChat | "all") {
+    keep("old-chats", "asked");
+    try {
+      await dropOld(what === "all" ? true : what.id);
+      setReading(undefined);
+      await oldAgain();
+    } catch (e) {
       problem(e);
     }
   }
@@ -319,18 +352,38 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     <>
       <Panels
         glassHeader
-        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => go(undefined)} onDelete={setDeleting} onProblem={problem} /> }}
-        left={<List old={old?.asked ? old : undefined} onMove={() => void move()} chats={state.chats} open={open} running={{ ...others, ...runs }} onOpen={go} />}
+        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} other={!!reading} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => (setReading(undefined), go(undefined))} onDelete={setDeleting} onProblem={problem} /> }}
+        left={<List old={old?.asked ? { ...old, reading: reading?.chat.id, onShow: showOld, onRead: readOne, onMove: () => void move(), onDrop: () => setDropping("all") } : undefined} chats={state.chats} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
       >
-        <section className="chat" aria-label={head?.title ?? "New conversation"}>
-          {fresh ? (
+        <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? "New conversation"}>
+          {reading ? (
+            <>
+              <Thread
+                key={reading.chat.id}
+                chat={reading.chat.id}
+                held={reading.messages || reading.failed ? { messages: reading.messages ?? [], rev: 0, failed: reading.failed } : undefined}
+                at={reading.chat.at}
+                past
+                canEdit={false}
+                onRetry={() => {}}
+                onReload={() => readOne(reading.chat)}
+              />
+              <div className="chat-past">
+                <p>From Alto's earlier chat, only in this browser. Move it to your account to go on with it.</p>
+                <p className="chat-ways">
+                  <button type="button" className="outline-btn" disabled={!!old?.moving} onClick={() => void move(reading.chat)}>Move it</button>
+                  <button type="button" className="muted-btn" disabled={!!old?.moving} onClick={() => setDropping(reading.chat)}>Delete</button>
+                </p>
+              </div>
+            </>
+          ) : fresh ? (
             <Hello canEdit={canEdit} onPick={(text) => void ask(text, [])}>
               {old && !old.asked && (
                 <Notice icon={Clock01Icon} title={`Move your ${conversations(old.count)} from Alto's earlier chat here?`}>
-                  <p>They are only in this browser. Moved to your account, they are on all your devices. They stay in this browser too.</p>
+                  <p>They are only in this browser. Moved to your account, they are on all your devices, and leave this browser once they are there.</p>
                   <p className="chat-ways">
                     <button type="button" className="outline-btn" onClick={() => void move()}>Move them</button>
-                    <button type="button" className="muted-btn" onClick={() => (keep("old-chats", "no"), setOld({ ...old, asked: true }))}>Not now</button>
+                    <button type="button" className="muted-btn" onClick={() => (keep("old-chats", "asked"), setOld({ ...old, asked: true }))}>Not now</button>
                   </p>
                 </Notice>
               )}
@@ -347,11 +400,20 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
               onReload={() => (setHeld((all) => ({ ...all, [open!]: { ...all[open!]!, rev: -1, failed: undefined } })), setAgain((n) => n + 1))}
             />
           )}
-          {canEdit && <Composer key={fresh ? "to-new" : `to-${open}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && !shown} model={model} onModel={pick} onSend={ask} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
+          {canEdit && !reading && <Composer key={fresh ? "to-new" : `to-${open}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && !shown} model={model} onModel={pick} onSend={ask} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
         {deleting?.made ? `It is gone on all your devices. The draft of ${deleting.made.name} stays in your Library.` : "It is gone on all your devices."}
+      </Confirm>
+      <Confirm
+        open={!!dropping}
+        onOpenChange={(on) => !on && setDropping(undefined)}
+        title={dropping === "all" ? `Delete ${conversations(old?.count ?? 0)} from this browser?` : "Delete this conversation?"}
+        action="Delete"
+        onAction={() => drop(dropping!)}
+      >
+        This browser is the only place {dropping === "all" ? "they are, but for any you moved to your account" : "it is, unless you moved it to your account"}. Apps you made stay in your Library.
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
@@ -375,18 +437,25 @@ function dayOf(at: number): string {
   return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-function List({ old, onMove, chats, open, running, onOpen }: { /** What is left in Alto's own chat here; `done`: how many of them moved, while they move. */ old?: { count: number; done?: number }; onMove: () => void; chats: Head[]; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
+/** What is left in Alto's earlier chat in this browser, and what the list offers for it. */
+interface OldList {
+  count: number;
+  chats?: OldChat[];
+  moving?: { done: number; all: number };
+  reading?: string;
+  onShow: () => void;
+  onRead: (chat: OldChat) => void;
+  onMove: () => void;
+  onDrop: () => void;
+}
+
+function List({ old, chats, open, running, onOpen }: { old?: OldList; chats: Head[]; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
   const { closeSheet } = usePanels();
   const days = new Map<string, Head[]>();
   for (const c of [...chats].sort((a, b) => b.at - a.at)) days.set(dayOf(c.at), [...(days.get(dayOf(c.at)) ?? []), c]);
   return (
     <Sidebar label="Conversations">
       {!chats.length && !old && <p className="chat-none">No conversations yet.</p>}
-      {old && (
-        <SidebarGroup label="Alto's earlier chat">
-          {old.done !== undefined ? <p className="chat-none" role="status">Moving {old.done} of {old.count}</p> : <SidebarItem icon={Clock01Icon} onClick={onMove}>Move {conversations(old.count)} here</SidebarItem>}
-        </SidebarGroup>
-      )}
       {[...days].map(([day, some]) => (
         <SidebarGroup key={day} label={day}>
           {some.map((c) => (
@@ -396,17 +465,35 @@ function List({ old, onMove, chats, open, running, onOpen }: { /** What is left 
           ))}
         </SidebarGroup>
       ))}
+      {old && (
+        <SidebarGroup label="Alto's earlier chat, in this browser">
+          {old.moving ? (
+            <p className="chat-none" role="status">Moving {old.moving.done} of {old.moving.all}</p>
+          ) : (
+            <>
+              {old.chats?.map((c) => (
+                <SidebarItem key={c.id} selected={c.id === old.reading} onClick={() => (old.onRead(c), closeSheet())}>
+                  {c.title}
+                </SidebarItem>
+              ))}
+              {!old.chats && <SidebarItem icon={Clock01Icon} onClick={old.onShow}>Show {conversations(old.count)}</SidebarItem>}
+              <SidebarItem icon={CloudUploadIcon} onClick={old.onMove}>Move {old.count === 1 ? "it" : "all"} to your account</SidebarItem>
+              <SidebarItem icon={Delete02Icon} onClick={old.onDrop}>Delete {old.count === 1 ? "it" : "all"}</SidebarItem>
+            </>
+          )}
+        </SidebarGroup>
+      )}
     </Sidebar>
   );
 }
 
 /** Over the conversation: a new one, this one's name with what can be done to it, and across from them its app. */
-function Bar({ head, here, canEdit, onNew, onDelete, onProblem }: { head?: Head; /** Its app is what Alto shows beside this. */ here: boolean; canEdit: boolean; onNew: () => void; onDelete: (head: Head) => void; onProblem: (e: unknown) => void }) {
+function Bar({ head, other, here, canEdit, onNew, onDelete, onProblem }: { head?: Head; /** Something else shows, which a new conversation leaves. */ other: boolean; /** Its app is what Alto shows beside this. */ here: boolean; canEdit: boolean; onNew: () => void; onDelete: (head: Head) => void; onProblem: (e: unknown) => void }) {
   const show = () => alto.drafts.open(head!.made!.id).catch((e: unknown) => onProblem(e instanceof CloudError && e.code === "no-draft" ? new Error(`${head!.made!.name} isn't in this browser: it was deleted, or made in another one.`) : e));
   return (
     <div className="chat-bar">
       <div className="bar-side">
-        {canEdit && head && (
+        {canEdit && (head || other) && (
           <div className="pill">
             <IconButton icon={Add01Icon} label="New conversation" onClick={onNew} />
           </div>
@@ -454,7 +541,7 @@ function Hello({ canEdit, onPick, children }: { canEdit: boolean; onPick: (text:
   );
 }
 
-function Thread({ chat, held, running, at, canEdit, onRetry, onReload }: { chat: string; held?: Held; running?: Run; at: number; canEdit: boolean; onRetry: () => void; onReload: () => void }) {
+function Thread({ chat, held, running, at, past, canEdit, onRetry, onReload }: { /** It is only read: nothing is being answered in it. */ past?: boolean; chat: string; held?: Held; running?: Run; at: number; canEdit: boolean; onRetry: () => void; onReload: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   // The newest words stay in view until the person scrolls away from them.
   const follow = useRef(true);
@@ -504,7 +591,7 @@ function Thread({ chat, held, running, at, canEdit, onRetry, onReload }: { chat:
           {running && <Answered parts={running.now.parts} doing={running.now.doing} live />}
           {going && !quiet && <li><ShimmerText>{going === DEVICE ? "Answering in another window" : "Answering on another device"}</ShimmerText></li>}
           {!running && last?.from === "assistant" && last.stop && <li><Why stop={last.stop} onRetry={canEdit ? onRetry : undefined} /></li>}
-          {!running && (going ? quiet : last?.from === "person") && <li><Why stop={{ code: "closed", message: "Chat closed before this was answered." }} onRetry={canEdit ? onRetry : undefined} /></li>}
+          {!running && !past && (going ? quiet : last?.from === "person") && <li><Why stop={{ code: "closed", message: "Chat closed before this was answered." }} onRetry={canEdit ? onRetry : undefined} /></li>}
         </ol>
       )}
     </div>
