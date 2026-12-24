@@ -1893,7 +1893,7 @@ export interface AgentSession {
   id: string;
   /** Its name, as Agents shows it. */
   name: string;
-  /** The computer its agent runs on and the agent, as people call them ("Mac mini", "Claude Code"); "" for neither. */
+  /** The computer its agent runs on and the agent, as people call them ("Mac mini", "Claude Code", "Codex"); "" for neither. */
   host: string;
   provider: string;
   /** "offline": Alto hasn't reached its computer for half a minute or more, where the agent may go on. What it does comes back with the computer. */
@@ -1995,7 +1995,7 @@ const agents = {
    * offers first (Claude Code when none). `model` and `effort`: what it runs on, in that agent's own words ("opus", "high"),
    * its own choice when left out. The person may change or clear all three there, and a computer whose Agentbase is from
    * before Dec 24, 2026 takes neither. Resolves to the session, or null when they
-   * cancel. Rejects with CloudError "unsupported" for a provider no Agentbase host runs yet (only Claude Code today).
+   * cancel. Rejects with CloudError "unsupported" for a provider no Agentbase host runs yet (Claude Code and Codex today).
    * The app's agent hears it through the file's own MCP events, and answers through its tools (alto.mcp).
    */
   async start(opts: { name?: string; brief?: string; provider?: "claude" | "codex" | "antigravity"; model?: string; effort?: string } = {}): Promise<AgentSession | null> {

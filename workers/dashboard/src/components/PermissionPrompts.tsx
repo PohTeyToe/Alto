@@ -33,7 +33,7 @@ import type { DevicePush } from "../lib/push";
 import { errorLine, noticeLine } from "./looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
 import { altoDesktop } from "../lib/alto-desktop";
-import { listHosts, newFolderIn, PROVIDER_NAMES, type AgentbaseHostView } from "../lib/agent-sessions";
+import { cantRun, listHosts, newFolderIn, PROVIDER_NAMES, type AgentbaseHostView } from "../lib/agent-sessions";
 
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto";
 
@@ -702,6 +702,7 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
 /** Models and efforts to offer for each agent, by the lists' ids. Any other the agent knows can be typed. */
 const CHOICES: Record<string, Record<"agent-models" | "agent-efforts", string[]>> = {
   claude: { "agent-models": ["fable", "opus", "sonnet", "haiku"], "agent-efforts": ["low", "medium", "high", "xhigh", "max"] },
+  codex: { "agent-models": ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra"], "agent-efforts": ["low", "medium", "high", "xhigh", "max"] },
 };
 
 /**
@@ -743,8 +744,9 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
   const picked = online.find((h) => h.id === host);
   /** An older one would start the agent on another model than this sheet says: it gets none, and the sheet says so. */
   const chooses = picked?.hello?.choices === true;
+  const cant = picked && cantRun(picked, provider);
   const start = () => {
-    if (!picked) return;
+    if (!picked || cant) return;
     setBusy(true);
     setError(undefined);
     prompt.start({ host: picked.id, provider, ...(folder.trim() ? { folder: folder.trim() } : {}), ...(chooses && model.trim() ? { model: model.trim() } : {}), ...(chooses && effort.trim() ? { effort: effort.trim() } : {}) }).then(
@@ -826,7 +828,8 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
               ))}
             </datalist>
           ))}
-          {picked && !chooses && (
+          {cant && <p className={noticeLine}>{cant}</p>}
+          {picked && !cant && !chooses && (
             <p className={noticeLine}>
               {picked.name} can’t take a model or effort yet{prompt.model || prompt.effort ? `, so ${[prompt.model, prompt.effort && `${prompt.effort} effort`].filter(Boolean).join(" and ")} from ${prompt.appName} ${prompt.model && prompt.effort ? "are" : "is"} left out` : ""}. Update {picked.hello?.confirms ? "Alto" : "Agentbase"} on it to pick them.
             </p>
@@ -840,7 +843,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             <button type="button" className="ghost" onClick={() => answer(prompt.id, null)}>
               Cancel
             </button>
-            <button type="submit" disabled={!armed || busy || !picked}>
+            <button type="submit" disabled={!armed || busy || !picked || !!cant}>
               Start
             </button>
           </div>

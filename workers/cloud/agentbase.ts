@@ -32,8 +32,8 @@
 //
 // A host's session ends in Alto when the host says its agent ended.
 //
-// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms?, devices?, choices? },
-// session.state { id, state, conversation?, error? }, and the ping `{"t":"ping"}`, which the runtime answers
+// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms?, devices?, choices?, runs? },
+// session.state { id, state, conversation?, error?, waitsUntil? }, and the ping `{"t":"ping"}`, which the runtime answers
 // `{"t":"pong"}` without waking the object; and session.turn { id, turn, at, status }, a turn its agent ended, which the
 // file that started the session hears (AgentSession.turnEnded), answered turn.ack { id, turn } once that file's runner has
 // it, or nobody is to: until then the host says it again on each connect. To the host: session.start { id, provider, folder?, prompt?,
@@ -82,7 +82,8 @@ const TRACE_MAX_BYTES = 64 * 1024 * 1024;
 const CHUNK_MAX_BYTES = 8 * 1024 * 1024;
 /** What one read of a trace returns, at most (it says `more`). */
 const READ_MAX_BYTES = 2 * 1024 * 1024;
-const PROVIDERS = ["claude"] as const;
+const PROVIDERS = { claude: "Claude Code", codex: "Codex" } as const;
+const isProvider = (name: unknown): name is keyof typeof PROVIDERS => typeof name === "string" && Object.hasOwn(PROVIDERS, name);
 /** A prompt, at most (characters). */
 const PROMPT_MAX = 32_000;
 /** A start's signature, at most (characters of JSON): one is about 600. */
@@ -103,6 +104,8 @@ export interface HostSession {
   state: HostState;
   conversation?: string;
   error?: string;
+  /** Its agent's usage limit stopped it: until when its messages wait there (ms). */
+  waitsUntil?: number;
   at: number;
 }
 export interface Hello {
@@ -116,6 +119,8 @@ export interface Hello {
   devices?: string[];
   /** It starts an agent on the model and effort asked for. One from before would leave them out unsaid, so it is never sent any. */
   choices?: true;
+  /** The agents it starts, by provider; none: Claude Code alone. */
+  runs?: string[];
 }
 /** `waits`: its start waits there for the person's yes: the host asks for one, and hasn't said a state yet. */
 export type HostSessionView = HostSession & { waits?: true };
@@ -139,7 +144,13 @@ const parseToken = (request: Request) => {
   return m ? { host: m[1]!, secret: m[2]! } : undefined;
 };
 
-const noChoices = (host: string) => `${host} can't start an agent on a model or effort you pick yet: update Agentbase or Alto on it, or leave both empty.`;
+/** Why a host, by its last hello, wouldn't start `s` as asked; undefined: it does. An older one would start another agent, or on another model, and say nothing. */
+const cantStart = (host: string, hello: Hello | undefined, s: HostStart) =>
+  s.provider !== "claude" && !hello?.runs?.includes(s.provider)
+    ? `${host} can't run ${isProvider(s.provider) ? PROVIDERS[s.provider] : s.provider} yet: update Agentbase or Alto on it.`
+    : (s.model || s.effort) && hello?.choices !== true
+      ? `${host} can't start an agent on a model or effort you pick yet: update Agentbase or Alto on it, or leave both empty.`
+      : undefined;
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
 
@@ -238,17 +249,13 @@ export class AgentbaseHost extends DurableObject<Env> {
     };
   }
 
-  /** Whether the host starts `s` as asked, by its last hello. */
-  #starts(s: HostStart) {
-    return !(s.model || s.effort) || this.#kv.get<Hello>("hello")?.choices === true;
-  }
-
   /** Starts a session's agent on this host: only its owner's, only while it is online. */
   start(owner: string, s: { id: string; signature?: unknown } & HostStart): { ok: true } | { error: string; message: string; status: number } {
     const h = this.#host();
     if (!h || h.owner !== owner) return { error: "no-host", message: "No such host.", status: 404 };
     if (!this.#connected()) return { error: "host-offline", message: `${h.name} isn't connected right now. Try again in a moment, or open Agentbase on it.`, status: 409 };
-    if (!this.#starts(s)) return { error: "no-choices", message: noChoices(h.name), status: 409 };
+    const why = cantStart(h.name, this.#kv.get<Hello>("hello"), s);
+    if (why) return { error: "host-too-old", message: why, status: 409 };
     const sessions = this.#sessions();
     sessions[s.id] = { id: s.id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state: "starting", at: Date.now() };
     this.#keepSessions(sessions);
@@ -349,12 +356,15 @@ export class AgentbaseHost extends DurableObject<Env> {
       const providers = Array.isArray(m.providers) ? m.providers.slice(0, 8).map((p: Record<string, unknown>) => ({ kind: str(p?.kind, 32) ?? "?", installed: p?.installed === true, ...(str(p?.version, 32) ? { version: str(p.version, 32) } : {}) })) : [];
       const folders = Array.isArray(m.folders) ? m.folders.slice(0, 16).flatMap((f) => (typeof f === "string" ? [f.slice(0, 512)] : [])) : [];
       const devices = Array.isArray(m.devices) ? m.devices.slice(0, 256).flatMap((d) => (typeof d === "string" ? [d.slice(0, 32)] : [])) : undefined;
-      this.#kv.put("hello", { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(m.choices === true ? { choices: true as const } : {}) } satisfies Hello);
+      const runs = Array.isArray(m.runs) ? m.runs.slice(0, 8).filter(isProvider) : undefined;
+      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}) } satisfies Hello;
+      this.#kv.put("hello", hello);
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
       // What the host may have missed: each in order, on this socket.
       for (const p of this.#pending()) {
-        // It went back to an older version since: that one would start the agent on another model, and say nothing.
-        if (p.t === "session.start" && !this.#starts(p)) this.#state({ id: p.id, state: "error", error: noChoices(this.#host()?.name ?? "This computer") });
+        // It may have gone back to an older version since.
+        const why = p.t === "session.start" ? cantStart(this.#host()?.name ?? "This computer", hello, p) : undefined;
+        if (why) this.#state({ id: p.id, state: "error", error: why });
         else this.#send(ws, p);
       }
       this.#changed();
@@ -434,7 +444,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     } else {
       const conversation = str(m.conversation, 64);
       const error = str(m.error, 300);
-      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), at: s.at };
+      const waitsUntil = Date.parse(str(m.waitsUntil, 32) ?? "");
+      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), ...(waitsUntil > Date.now() ? { waitsUntil } : {}), at: s.at };
     }
     this.#keepSessions(sessions);
     return state !== "ended";
@@ -481,8 +492,12 @@ export class AgentbaseHost extends DurableObject<Env> {
 
 type Answer = { status: 200; acked: number } | { status: 409; expected: number; reason?: "prefix" } | { status: 413 | 507; error: string };
 
-/** A Claude Code session's file, by its path in ~/.claude/projects: its log, or a tool's output beside it. */
-const TRACE_PATH = /^[^/\\]{1,255}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\.jsonl|\/tool-results\/[^/\\]{1,255}\.txt)$/;
+/**
+ * A session's file, by its path in its agent's home: Claude Code's log in projects/, or a tool's output beside it; or
+ * Codex's rollout, which holds its tools' output.
+ */
+const TRACE_PATH =
+  /^(?:[^/\\]{1,255}\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\.jsonl|\/tool-results\/[^/\\]{1,255}\.txt)|sessions\/\d{4}\/\d\d\/\d\d\/rollout-[\dT-]{19}-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jsonl)$/;
 
 const PREFIX = 4096;
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -842,7 +857,7 @@ const forgetHostOf = (exports: any, user: string, id: string) => exports.Workspa
 export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?: string; signature?: unknown } & HostStart) | string {
   if (typeof body.host !== "string" || !HOST_ID.test(body.host)) return "Name the host by its id.";
   const provider = body.provider ?? "claude";
-  if (typeof provider !== "string" || !(PROVIDERS as readonly string[]).includes(provider)) return "A host runs Claude Code (provider claude).";
+  if (!isProvider(provider)) return `provider is one of ${Object.keys(PROVIDERS).join(", ")}.`;
   if (body.folder !== undefined && (typeof body.folder !== "string" || body.folder.length > 1024)) return "folder is a path on the host.";
   if (body.prompt !== undefined && (typeof body.prompt !== "string" || body.prompt.length > PROMPT_MAX)) return `prompt is text, at most ${PROMPT_MAX} characters.`;
   const choice = (what: "model" | "effort") => (typeof body[what] === "string" ? body[what].trim() : body[what] === undefined ? "" : undefined);

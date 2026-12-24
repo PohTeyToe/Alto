@@ -40,6 +40,7 @@ import {
   removeHost,
   startOnHost,
   PROVIDER_NAMES,
+  cantRun,
   sendMessage,
   setChannel,
   channelOf,
@@ -121,8 +122,11 @@ const AgentTranscript = lazy(() => import("../components/AgentTranscript"));
 
 /** What the Agents page calls a session's agent state on a host. */
 const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", stopped: "Stopped", ended: "Ended", error: "Couldn't start" };
-/** A session's agent's state, as its host says it: a start nobody there has said yes to yet says so. */
-const stateOn = (h: AgentbaseHostView, s: HostSessionView) => (s.waits && h.online ? `Waiting for a yes in Alto on ${h.name}` : AGENT_STATE[s.state]);
+/** "3:40 PM", with its day when that isn't today. */
+const timeOf = (at: number) => new Date(at).toLocaleString(undefined, { hour: "numeric", minute: "2-digit", ...(new Date(at).toDateString() !== new Date().toDateString() ? { month: "short", day: "numeric" } : {}) });
+/** A session's agent's state, as its host says it: a start nobody there has said yes to yet says so, and so does one at its usage limit. */
+const stateOn = (h: AgentbaseHostView, s: HostSessionView) =>
+  s.waits && h.online ? `Waiting for a yes in Alto on ${h.name}` : s.waitsUntil && s.waitsUntil > Date.now() && s.state !== "error" ? `Usage limit reached, waits until ${timeOf(s.waitsUntil)}` : AGENT_STATE[s.state];
 /** A host session's page: its agent's transcript (with the composer), or what is open in its session. */
 const SESSION_TABS = [
   { value: "transcript", label: "Transcript" },
@@ -472,7 +476,7 @@ function HostPage({ id }: { id: string }) {
   const h = hosts?.find((x) => x.id === id);
   if (!hosts) return <AgentsHead>{error ? <p className={agentsError} role="alert">{error}</p> : null}</AgentsHead>;
   if (!h) return <AgentsHead><p className={agentsPageEmpty}>No such host. It may have been removed.</p></AgentsHead>;
-  const claude = h.hello?.providers?.find((p) => p.kind === "claude");
+  const agents = h.hello?.providers?.filter((p) => p.kind === "claude" || (p.installed && !cantRun(h, p.kind))) ?? [];
   // Its sessions that run, as the cloud lists them, and those it couldn't read.
   const here = h.sessions.flatMap((hs) => {
     const v = sessions?.find((x) => x.id === hs.id);
@@ -499,7 +503,7 @@ function HostPage({ id }: { id: string }) {
         <p className={agentsStatus}>
           <span className={h.online ? `${agentsDot} on [&.agents-dot]:bg-[#22a06b]` : agentsDot} aria-hidden />
           {h.online ? "Online" : h.lastSeen ? `Offline since ${when(h.lastSeen)}` : "Offline"}
-          {claude ? ` · Claude Code ${claude.installed ? (claude.version ?? "") : "not installed"}` : ""}
+          {agents.map((p) => ` · ${PROVIDER_NAMES[p.kind] ?? p.kind} ${p.installed ? (p.version ?? "") : "not installed"}`).join("")}
         </p>
       </AgentsHead>
       {error && <p className={agentsError} role="alert">{error}</p>}
@@ -529,19 +533,22 @@ function HostPage({ id }: { id: string }) {
   );
 }
 
-/** Starts Claude Code on the host, in a folder of its own there unless one is named, with a first message. */
+/** Starts an agent on the host (Claude Code, or another it runs, picked here), in a folder of its own there unless one is named, with a first message. */
 function StartOnHost({ host }: { host: AgentbaseHostView }) {
   const [prompt, setPrompt] = useState("");
   const [folder, setFolder] = useState("");
+  const [picked, setPicked] = useState("claude");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const navigate = useNavigate();
+  const runs = Object.keys(PROVIDER_NAMES).filter((kind) => !cantRun(host, kind));
+  const provider = runs.includes(picked) ? picked : (runs[0] ?? "claude");
   const start = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
     try {
-      const s = await startOnHost({ host: host.id, prompt, ...(folder.trim() ? { folder: folder.trim() } : {}) });
+      const s = await startOnHost({ host: host.id, provider, prompt, ...(folder.trim() ? { folder: folder.trim() } : {}) });
       navigate(`/agents/${s.id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -553,8 +560,17 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
       <textarea aria-label="First message" placeholder="What should the agent do?" value={prompt} required rows={3} onChange={(e) => setPrompt(e.target.value)} />
       <div className={agentsNew}>
         <input aria-label="Folder" placeholder={newFolderIn(host)} value={folder} onChange={(e) => setFolder(e.target.value)} />
+        {runs.length > 1 && (
+          <select aria-label="Agent" className="flex-none w-auto pr-8!" value={provider} onChange={(e) => setPicked(e.target.value)}>
+            {runs.map((kind) => (
+              <option key={kind} value={kind}>
+                {PROVIDER_NAMES[kind]}
+              </option>
+            ))}
+          </select>
+        )}
         <Button icon="add-01" type="submit" disabled={busy || !prompt.trim()}>
-          Start Claude Code
+          Start {PROVIDER_NAMES[provider]}
         </Button>
       </div>
       {error && <p className={`${agentsError} whitespace-pre-line`} role="alert">{error}</p>}

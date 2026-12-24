@@ -207,6 +207,8 @@ export interface HostSessionView {
   state: "starting" | "working" | "idle" | "stopped" | "ended" | "error";
   conversation?: string;
   error?: string;
+  /** Its agent's usage limit stopped it: until when its messages wait there (ms). */
+  waitsUntil?: number;
   at: number;
   /** Its start waits for the person's yes on that computer. */
   waits?: true;
@@ -219,7 +221,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; devices?: string[]; choices?: true };
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; devices?: string[]; choices?: true; runs?: string[] };
   sessions: HostSessionView[];
   at: number;
 }
@@ -243,7 +245,15 @@ export const newFolderIn = (host: AgentbaseHostView | undefined): string => {
 };
 
 /** The agents a host runs, by the names people call them: the cloud starts these alone (workers/cloud/agentbase.ts PROVIDERS). */
-export const PROVIDER_NAMES: Record<string, string> = { claude: "Claude Code" };
+export const PROVIDER_NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex" };
+/** Why `host` can't start this agent now, as its last hello says; undefined: it can. */
+export const cantRun = (host: AgentbaseHostView, provider: string): string | undefined => {
+  const name = PROVIDER_NAMES[provider] ?? provider;
+  const app = host.hello?.confirms ? "Alto" : "Agentbase";
+  if (provider !== "claude" && !host.hello?.runs?.includes(provider)) return `${host.name} can’t run ${name} yet. Update ${app} on it.`;
+  if (host.hello?.providers?.some((p) => p.kind === provider && !p.installed)) return `${name} isn’t installed on ${host.name}. Install it in ${app} there.`;
+  return undefined;
+};
 
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.
