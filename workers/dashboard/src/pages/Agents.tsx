@@ -18,9 +18,10 @@ import { AGENTBASE_ZIP, useAgentbaseBuild } from "../lib/agentbase-build";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
-import type { HostFile } from "../lib/live-workers/hosts";
+import { loadFileTree } from "../lib/files";
+import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
-import { hostLogins } from "../lib/live-workers/saved-hosts";
+import { filesOnHost, hostLogins } from "../lib/live-workers/saved-hosts";
 import { sessionIdIn } from "../../../cloud/agent-sessions";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection, renewSignIn } from "../lib/connections-account";
 import {
@@ -625,6 +626,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   if (!s) return <AgentsHead>{error ? <p className={agentsError} role="alert">{error}</p> : null}</AgentsHead>;
   const ended = s.ended !== undefined;
   const connected = s.agents.filter((a) => a.connected).length;
+  /** Alto Cloud's sessions open files, and a host's that says so opens the host's own. */
+  const opensFiles = !where || s.opensFiles === true;
   /** An ended session of Alto's cloud is in Trash. A personal host keeps its own, which don't come back. */
   const inTrash = ended && !where;
   /** Its agent ran on a host, or does: its transcript is here. */
@@ -646,10 +649,10 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const filesBlock = (
       <section className={agentsBlock} aria-labelledby="files">
         <div className="agents-block-head flex items-center justify-between gap-2 [&.agents-block-head]:[&_h2]:m-0">
-          <h2 id="files">{where ? "Connections" : "Files and connections"}</h2>
+          <h2 id="files">{opensFiles ? "Files and connections" : "Connections"}</h2>
           {!ended && (
             <div className="agents-block-actions flex gap-0.5 [&_button.ghost]:gap-1 [&_button.ghost]:text-ui">
-              {!where && (
+              {opensFiles && (
                 <button className={ghostButton} onClick={() => setOpening(opening === "file" ? false : "file")}>
                   <Icon name="add-01" size={14} /> File
                 </button>
@@ -660,13 +663,13 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             </div>
           )}
         </div>
-        {!ended && !where && opening === "file" && <OpenFile onCancel={() => setOpening(false)} onOpen={(file) => openWith(() => openInSession(where, id, file))} taken={s.files.map((f) => f.alias)} />}
+        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file) => openWith(() => openInSession(where, id, file))} taken={s.files.map((f) => f.alias)} />}
         {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(where, id, connection, alias))} />}
         {s.files.length === 0 ? (
           <p className={agentsEmpty}>
             {ended
               ? "None."
-              : where
+              : !opensFiles
                 ? `Nothing open yet. A session on ${where} opens connections only: Alto files aren't supported there yet.`
                 : s.agentsOpen
                   ? "Nothing open yet. Open a file here, or let an agent open one."
@@ -913,6 +916,7 @@ function SessionLogins({ where, s, logins, act }: { where: string; s: AgentSessi
         </div>
         {adding && (
           <Menu label="Add a sign-in" anchor={button.current} align="end" onClose={() => setAdding(false)}>
+            {others.length > 0 && <MenuWords>Everyone in this session acts under the name you gave it on your boards.</MenuWords>}
             {others.map((l) => (
               <MenuItem key={l.id} onClick={() => (setAdding(false), void act(() => setSessionLogin(where, s.id, l.id, true)))}>
                 {l.agent} · {loginOf(l)}
@@ -925,7 +929,7 @@ function SessionLogins({ where, s, logins, act }: { where: string; s: AgentSessi
         )}
       </div>
       <p className={agentsEmpty}>
-        These sign-ins on {where} can connect agents to this session, and open and close connections in it.
+        These sign-ins on {where} can connect agents to this session, open and close connections in it, and read its log.{s.opensFiles && " They use the files you open here, and can close one you set no limits on."}
       </p>
       {error && <p className={agentsError} role="alert">{error}</p>}
       {logins.length > 0 && (
@@ -1070,15 +1074,30 @@ function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?:
   );
 }
 
-function OpenFile({ onOpen, onCancel, taken }: { onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }) => void; onCancel: () => void; taken: string[] }) {
+/** A host's files by the names Alto shows them by here: the host itself keeps none. */
+async function namedFilesOn(host: string): Promise<HostFile[]> {
+  const [files, here] = await Promise.all([filesOnHost(host), loadFileTree(liveWorkerHosts().filter((h) => h.id === host)).catch(() => undefined)]);
+  return files.map((f) => {
+    const known = here?.files.find((x) => x.liveWorker === f.id);
+    return known ? { ...f, title: known.title, app: { ...f.app, name: known.app.name } } : f;
+  });
+}
+const labelOf = (f: HostFile) => (fileName(f.title) ?? f.name) + (f.app.name ? ` (${f.app.name})` : "");
+
+/**
+ * Opens one of the person's files in the session: the cloud's in a cloud session, a host's own in that host's (`where`),
+ * which says who can use it then (`logins`).
+ */
+function OpenFile({ where, logins, onOpen, onCancel, taken }: { where: Where; logins?: SessionLogin[]; onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }) => void; onCancel: () => void; taken: string[] }) {
   const [files, setFiles] = useState<HostFile[]>();
   const [unread, setUnread] = useState(false);
   const [pick, setPick] = useState("");
   const [alias, setAlias] = useState("");
   const [role, setRole] = useState<"own" | "viewer">("own");
   useEffect(() => {
-    void ownCloudTree(WHOLE).then((t) => (t.unread ? setUnread(true) : setFiles(t.files)));
-  }, []);
+    if (where) void namedFilesOn(where).then(setFiles, () => setUnread(true));
+    else void ownCloudTree(WHOLE).then((t) => (t.unread ? setUnread(true) : setFiles(t.files)));
+  }, [where]);
   const chosen = files?.find((f) => f.id === pick);
   const name = chosen ? (chosen.title ?? chosen.name) : "";
   // The alias the session picks when none is typed: the name's, or the next free one (inbox-2), as the cloud picks it.
@@ -1097,7 +1116,7 @@ function OpenFile({ onOpen, onCancel, taken }: { onOpen: (f: { app: string; lw: 
         <option value="">{files ? "Choose a file" : unread ? "Can't reach your files right now" : "Loading your files…"}</option>
         {files?.map((f) => (
           <option key={f.id} value={f.id}>
-            {(fileName(f.title) ?? f.name) + (f.app.name ? ` (${f.app.name})` : "")}
+            {labelOf(f) + (files.some((x) => x.id !== f.id && labelOf(x) === labelOf(f)) ? ` · ${f.id.slice(-6)}` : "")}
           </option>
         ))}
       </select>
@@ -1113,6 +1132,22 @@ function OpenFile({ onOpen, onCancel, taken }: { onOpen: (f: { app: string; lw: 
       <button type="button" className={ghostButton} onClick={onCancel}>
         Cancel
       </button>
+      {where && (
+        <div className={agentsHint} data-who>
+          {logins?.length ? "These sign-ins can use the file here:" : "No sign-in can use this session yet. One you add can use the file here."}
+          {logins && logins.length > 0 && (
+            <ul className="my-1 mx-0 pl-4 list-disc">
+              {logins.map((l) => (
+                <li key={l.id}>
+                  <strong className="font-medium text-foreground">{l.agent}</strong>
+                  {loginOf(l) && ` · ${loginOf(l)}`}
+                </li>
+              ))}
+            </ul>
+          )}
+          They, and any you add later, can also read what agents here sent to it (the session's log) and up to 1,000 of its latest events.
+        </div>
+      )}
     </form>
   );
 }
@@ -1142,8 +1177,6 @@ function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { se
   const [twins, setTwins] = useState<{ id: string; label: string }[]>([]);
   /** Whether the connection signs in at its server, so its person can sign in again here. */
   const [signsIn, setSignsIn] = useState(false);
-  /** Signing in again: under way, done, or why not. */
-  const [again, setAgain] = useState<{ busy?: true; done?: true; error?: string }>({});
   useEffect(() => {
     if (!tools || !f.kind) return;
     let dead = false;
@@ -1154,13 +1187,6 @@ function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { se
     }, () => {});
     return () => void (dead = true);
   }, [tools, everywhere, f.kind, f.connection, f.url]);
-  const signInAgain = () => {
-    const popup = window.open("about:blank", "_blank", "popup,width=520,height=720");
-    if (!popup) return setAgain({ error: "Your browser blocked the sign-in window." });
-    setAgain({ busy: true });
-    // Its tools are read with the new sign-in at once: that says whether it works.
-    void renewSignIn(f.connection!, popup, everywhere).then(() => (setAgain({ done: true }), onSwitch({ refresh: true })), (e: Error) => setAgain({ error: e.message }));
-  };
   /** The session as the file's app knows it: an app that asks which session is which shows its last characters too. */
   const [known, setKnown] = useState<string>();
   useEffect(() => {
@@ -1209,11 +1235,8 @@ function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { se
           </p>
           {signsIn && (
             <p className={agentsEmpty}>
-              {again.done ? "Signed in again. It goes on where it stopped." : "If its sign-in stopped working, sign in again as the same person. It stays open and goes on where it stopped."}{" "}
-              <button className={ghostButton} disabled={again.busy} onClick={signInAgain}>
-                Sign in again
-              </button>
-              {again.error && <span className={agentsError} role="alert">{again.error}</span>}
+              {/* Its tools are read with the new sign-in at once: that says whether it works. */}
+              <SignInAgain connection={f.connection!} where={everywhere} before="If its sign-in stopped working, sign in again as the same person. It stays open and goes on where it stopped." after="Signed in again. It goes on where it stopped." onDone={() => onSwitch({ refresh: true })} />
             </p>
           )}
           {everywhere && (
@@ -1247,12 +1270,32 @@ function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { se
   );
 }
 
+/** Sign in again for a connection whose sign-in stopped working: the new one takes the old one's place (renewSignIn). */
+function SignInAgain({ connection, where, before, after, onDone }: { connection: string; where: Where; before: string; after: string; onDone?: () => void }) {
+  const [state, setState] = useState<{ busy?: true; done?: true; error?: string }>({});
+  const start = () => {
+    const popup = window.open("about:blank", "_blank", "popup,width=520,height=720");
+    if (!popup) return setState({ error: "Your browser blocked the sign-in window." });
+    setState({ busy: true });
+    void renewSignIn(connection, popup, where).then(() => (setState({ done: true }), onDone?.()), (e: Error) => setState({ error: e.message }));
+  };
+  return (
+    <>
+      {state.done ? after : before}{" "}
+      <button type="button" className={ghostButton} disabled={state.busy} onClick={start}>
+        Sign in again
+      </button>
+      {state.error && <span className={agentsError} role="alert">{state.error}</span>}
+    </>
+  );
+}
+
 /**
  * Open a connection: one of the person's connections for their agent sessions (Settings lists them), or a new one, added
  * here with the server's own sign-in or a key, in Alto: neither ever passes through an agent.
  */
 function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (connection: string, alias?: string) => void; onCancel: () => void }) {
-  const [mine, setMine] = useState<{ id: string; label: string; url: string }[]>();
+  const [mine, setMine] = useState<{ id: string; label: string; url: string; auth: string }[]>();
   const [pick, setPick] = useState("");
   const [alias, setAlias] = useState("");
   const [adding, setAdding] = useState(false);
@@ -1264,8 +1307,8 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
   const [error, setError] = useState<string>();
   useEffect(() => {
     // A host session opens the host's own connections; a cloud session, the Alto account's for agent sessions.
-    if (where) void hostConnections(where).then((c) => setMine(c.map((x) => ({ id: x.id, label: x.label, url: x.url }))), (e: Error) => (setMine([]), setError(e.message)));
-    else void loadCloudConnections(true).then((c) => setMine((c?.custom ?? []).filter((x) => x.app === SESSION_APP).map((x) => ({ id: x.id, label: x.label, url: x.url }))));
+    if (where) void hostConnections(where).then((c) => setMine(c), (e: Error) => (setMine([]), setError(e.message)));
+    else void loadCloudConnections(true).then((c) => setMine((c?.custom ?? []).filter((x) => x.app === SESSION_APP)));
   }, [where]);
   const target = () => ({ app: SESSION_APP, url: url.trim(), ...(label.trim() ? { label: label.trim() } : {}) });
   const run = async (f: () => Promise<void>) => {
@@ -1349,6 +1392,11 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
       <button type="button" className={ghostButton} onClick={onCancel}>
         Cancel
       </button>
+      {mine?.find((c) => c.id === pick)?.auth === "oauth" && (
+        <span className={agentsHint}>
+          <SignInAgain key={pick} connection={pick} where={where} before="If it doesn't open because its sign-in stopped working:" after="Signed in again. Open it now." />
+        </span>
+      )}
     </form>
   );
 }

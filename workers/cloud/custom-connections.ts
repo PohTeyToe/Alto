@@ -428,7 +428,9 @@ export class CustomConnections {
           });
         } catch (e) {
           if (e instanceof Refusal) throw e;
-          throw signInAgain(row);
+          // Only the server's own word ends a sign-in: one it couldn't answer about is asked again at the next call.
+          if (sdk.OAuthError.isInstance(e) && SIGN_IN_OVER.has(e.code)) throw signInAgain(row);
+          throw customRefusal("unavailable", `${row.label}'s sign-in couldn't be refreshed just now. Try again.`);
         }
         const tokens = tokensOf(got);
         const sealed = await this.#place.seal(`${CUSTOM}:${row.id}`, JSON.stringify({ ...secret, tokens }));
@@ -533,10 +535,13 @@ export class CustomConnections {
   }
 }
 
-/** The server no longer takes a connection's sign-in: an agent session's is renewed in place, where it is open (renew). */
+/** What a server answers to a refresh of a sign-in that is over (RFC 6749, 5.2). */
+const SIGN_IN_OVER = new Set<string>(["invalid_grant", "invalid_client", "unauthorized_client"]);
+
+/** The server no longer takes a connection's sign-in: an agent session's is renewed in place, on the session's page (renew). */
 const signInAgain = (row: CustomRow) =>
   row.app === SESSION_APP
-    ? customRefusal("reconnect", `${row.label} no longer accepts its sign-in. Its person signs in again in Alto, on this session's page, beside the connection's tools; it then goes on where it stopped.`)
+    ? customRefusal("reconnect", `${row.label} no longer accepts its sign-in. Its person renews it in Alto, on this session's page, with Sign in again; an open connection then goes on where it stopped.`)
     : customRefusal("reconnect");
 
 /** An OAuth token answer (RFC 6749) as Alto keeps tokens. */

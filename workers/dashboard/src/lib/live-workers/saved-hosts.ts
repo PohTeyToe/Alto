@@ -20,7 +20,7 @@
 // code, and finishAddHost() trades it for the token. This shell's client_id is
 // its metadata document (/oauth-client.json, served by the dashboard worker).
 import { META, SAVED_HOSTS, committed, req, store } from "../db";
-import { onLocalNetwork, registerLiveWorkerHost, setDefaultLiveWorkerHost } from "./hosts";
+import { onLocalNetwork, registerLiveWorkerHost, setDefaultLiveWorkerHost, type HostFile } from "./hosts";
 import {
   HostError,
   LiveWorkerHostClient,
@@ -270,6 +270,14 @@ export async function endHostLogin(id: string, login: string): Promise<void> {
 export async function sessionHosts(): Promise<string[]> {
   await hostsRead();
   return [...clients.values()].filter((c) => c.agentSessions).map((c) => c.id);
+}
+
+/** The person's files on a saved host (its GET /files). Throws when it isn't connected or doesn't answer. */
+export async function filesOnHost(id: string): Promise<HostFile[]> {
+  if (!clients.has(id)) await hostsRead();
+  const client = clients.get(id);
+  if (!client) throw new Error(`Alto isn't connected to ${id}.`);
+  return client.files();
 }
 
 /** One of the shell's own agent session calls to a saved host that runs them (host-client.ts shellCall). */

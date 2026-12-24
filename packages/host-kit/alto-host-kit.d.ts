@@ -963,7 +963,7 @@ export interface FileToOpen {
   viewing?: true;
   aud: string;
 }
-/** Where a session runs: its storage, alarm, log, its owner's connections and (Cloud only so far) Alto files. */
+/** Where a session runs: its storage, alarm, log, its owner's connections and, where it has them, Alto files. */
 export interface SessionPlace {
   kv: Kv;
   sql: SessionSql;
@@ -978,6 +978,8 @@ export interface SessionPlace {
     upstream(f: OpenFile, message: unknown, session: { id: string; owner: string; by?: { grant: string; client: string; name: string } }, signal?: AbortSignal): Promise<Response>;
     available(owner: string, max: number): Promise<{ file: string; name: string }[]>;
     toOpen(path: string, role: Role, owner: string, origin: string): Promise<FileToOpen | undefined>;
+    /** Tells a file the session had open that it ended (its app's onSessionEnded). Absent: nothing is told. */
+    ended?(f: OpenFile, session: { id: string; owner: string }): Promise<void>;
   };
 }
 /** Who calls the session's MCP server: the token's person, grant, client and expiry (s), as the host checked it. */
@@ -1005,7 +1007,8 @@ export type SwitchesInput = { readOnly?: unknown; refresh?: unknown } & ({ off: 
 /** One agent session, as Alto Cloud runs it: its methods are the Durable Object's, its MCP server is serve(). */
 export declare class SessionCore {
   constructor(place: SessionPlace);
-  create(input: { id: string; owner: string; name: string; origin: string; url: string }): boolean;
+  /** agentsOpen false: agents open no files until the person turns it on. Absent, a place with files lets them. */
+  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean }): boolean;
   view(user: string): {
     id: string;
     name: string;

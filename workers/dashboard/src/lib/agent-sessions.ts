@@ -78,6 +78,8 @@ export interface AgentSessionView {
   pinned?: number;
   files: SessionFile[];
   agents: SessionAgent[];
+  /** On a personal host: it opens the host's own files; without it, connections only. Alto Cloud's always opens files. */
+  opensFiles?: boolean;
   /** On a personal host: the CLI sign-ins that may use this session. Absent from one that keeps no such list. */
   logins?: SessionLogin[];
 }
