@@ -213,7 +213,7 @@ function migrate(db: DatabaseSync) {
       db.exec(`PRAGMA user_version = ${n + 1}`);
       db.exec("COMMIT");
     } catch (e) {
-      db.exec("ROLLBACK");
+      if (db.isTransaction) db.exec("ROLLBACK");
       throw e;
     }
   }
@@ -383,7 +383,7 @@ function initializeStore(db: DatabaseSync) {
         }
         db.exec("COMMIT");
       } catch (e) {
-        db.exec("ROLLBACK");
+        if (db.isTransaction) db.exec("ROLLBACK");
         throw e;
       }
       return true;

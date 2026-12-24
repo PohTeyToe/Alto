@@ -187,7 +187,7 @@ function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): 
       fn();
       db.exec("COMMIT");
     } catch (e) {
-      db.exec("ROLLBACK");
+      if (db.isTransaction) db.exec("ROLLBACK");
       throw e;
     }
   };
