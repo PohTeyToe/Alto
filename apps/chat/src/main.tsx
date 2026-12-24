@@ -385,7 +385,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
       <Panels
         glassHeader
         headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} other={!!reading} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => (setReading(undefined), go(undefined))} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} onProblem={problem} /> }}
-        left={<List old={old?.asked ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), onDrop: () => setDropping(old.here) } : undefined} chats={state.chats} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
+        left={<List old={old && (old.asked || !toMove.length) ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), onDrop: () => setDropping(old.here) } : undefined} chats={state.chats} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? "New conversation"}>
           {reading ? (
