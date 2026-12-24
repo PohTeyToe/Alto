@@ -6,6 +6,7 @@ import { Button } from "../components/Button";
 import { useAppFilePicker } from "../components/DropToInstall";
 import { GooeyPlus, type GooeyAction } from "../components/GooeyPlus";
 import { ConfirmDialog } from "../components/HomeSheets";
+import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { Panels } from "../components/Panels";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
@@ -356,8 +357,7 @@ export function Dev() {
           <Menu label={menuHome.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
             <MenuItem icon="arrow-up-right-01" onClick={() => void launch(menuHome.id)}>Open</MenuItem>
             <MenuItem icon="information-circle" onClick={() => setInfo(menuHome.id)}>App info</MenuItem>
-            <MenuItem icon="download-01" onClick={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))}>Download</MenuItem>
-            {!menuHome.remote && <MenuItem icon="git-fork" onClick={() => homeFork(menuHome)}>Fork to Drafts</MenuItem>}
+            <AppFileItems app={menuHome} fork="Fork to Drafts" onDownload={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))} onFork={() => homeFork(menuHome)} />
           </Menu>
         )}
         {infoApp && (

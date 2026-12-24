@@ -2,6 +2,7 @@ import { lazy, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import { Link, useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
+import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { HostIcon } from "../components/Glyph";
 import { Icon } from "../components/Icon";
@@ -465,20 +466,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                 <MenuItem icon="information-circle" onClick={() => setInfo(true)}>
                   App info
                 </MenuItem>
-                {/* An app from a website has no file to save or fork. */}
-                {!app.remote && (
-                  <>
-                    <MenuSeparator />
-                    <MenuItem icon="download-01" onClick={() => void downloadApp(app.id).catch((e: unknown) => setFailed(why(e)))}>
-                      Download
-                    </MenuItem>
-                    {!forkRefusal(app) && (
-                      <MenuItem icon="git-fork" onClick={() => void add.fork(app).catch((e: unknown) => setFailed(why(e)))}>
-                        Fork…
-                      </MenuItem>
-                    )}
-                  </>
-                )}
+                {!app.remote && <MenuSeparator />}
+                <AppFileItems app={app} onDownload={() => void downloadApp(app.id).catch((e: unknown) => setFailed(why(e)))} onFork={() => void add.fork(app).catch((e: unknown) => setFailed(why(e)))} />
               </Menu>
             )}
             {info && (

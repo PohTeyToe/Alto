@@ -12,6 +12,7 @@ import {
   type AppsItem,
 } from "../components/HomeSheets";
 import { ViewMenu, ViewRows } from "../components/HeaderMenus";
+import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { FileWidgets, type FileWidget, type WidgetState } from "../components/FileWidgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
@@ -1026,19 +1027,13 @@ export function Dashboard() {
                   {selected.includes(menuKey) ? "Deselect" : "Select"}
                 </MenuItem>
               )}
-              {/* An app from a website has no file to save or fork; one that isn't here yet is the store's, which has. */}
               {menuIsApp && !menuApp?.remote && (
                 <>
                   <MenuSeparator />
-                  <MenuItem
-                    icon="download-01"
-                    onClick={() => void appHere(menuKey).then((a) => downloadApp(a.id)).catch((e: Error) => setError({ title: `Could not save ${menuIcon.name}`, detail: e.message }))}
-                  >
-                    Download
-                  </MenuItem>
-                  <MenuItem icon="git-fork" onClick={() => void appHere(menuKey).then((a) => add.fork(a)).catch(fail)}>
-                    Fork…
-                  </MenuItem>
+                  <AppFileItems
+                    onDownload={() => void appHere(menuKey).then((a) => downloadApp(a.id)).catch((e: Error) => setError({ title: `Could not save ${menuIcon.name}`, detail: e.message }))}
+                    onFork={() => void appHere(menuKey).then((a) => add.fork(a)).catch(fail)}
+                  />
                 </>
               )}
               {/* A file or a folder keeps nothing here: off Home it is where it was, and Browse puts it back. */}

@@ -35,6 +35,7 @@ import { Button, IconButton } from "./Button";
 import { AltoMenu } from "./HeaderMenus";
 import { GooeyPlus, type GooeyAction } from "./GooeyPlus";
 import { ConfirmDialog } from "./HomeSheets";
+import { AppFileItems } from "./AppFileItems";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { useHelp } from "./Help";
 import { HistoryButtons } from "./HistoryButtons";
@@ -582,19 +583,7 @@ function Recents() {
             <MenuItem icon="information-circle" onClick={() => setInfo(app.id)}>
               App info
             </MenuItem>
-            {/* An app from a website has no file to save or fork. */}
-            {!app.remote && (
-              <>
-                <MenuItem icon="download-01" onClick={() => void downloadApp(app.id).catch(failed)}>
-                  Download
-                </MenuItem>
-                {!forkRefusal(app) && (
-                  <MenuItem icon="git-fork" onClick={() => void add.fork(app).catch(failed)}>
-                    Fork…
-                  </MenuItem>
-                )}
-              </>
-            )}
+            <AppFileItems app={app} onDownload={() => void downloadApp(app.id).catch(failed)} onFork={() => void add.fork(app).catch(failed)} />
           </More>
         }
       >
