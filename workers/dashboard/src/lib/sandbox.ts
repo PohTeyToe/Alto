@@ -65,6 +65,7 @@ import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
+import { Presses, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "./embeds";
 import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "./dbcr";
@@ -177,6 +178,7 @@ const API_OF: Record<string, Api> = {
   "alto:agents-watch": "agents",
   "alto:agents-unwatch": "agents",
   "alto:agents-show": "agents",
+  "alto:sign": "agents",
   "alto:drafts-create": "drafts",
   "alto:drafts-read": "drafts",
   "alto:drafts-write": "drafts",
@@ -191,6 +193,9 @@ function mustDeclare<E extends Error>(app: Pick<InstalledApp, "apis">, api: Api 
 
 /** The most listeners alto.onInstalled keeps for one frame. */
 const WATCHES_MAX = 8;
+/** Whether `liveWorker` is a file of this app's: the one it runs (`liveFile`), or another of its files the person has. */
+const ownFile = async (appId: string, liveFile: LiveFile | undefined, liveWorker: string): Promise<boolean> =>
+  liveFile?.actor === liveWorker || !!liveFile?.actors?.includes(liveWorker) || (await liveFilesOf(appId)).some((g) => g.actor === liveWorker);
 
 /** How long an app's hello waits for its file to move to a host; the SDK gives the whole hello 20 s. */
 const MOVE_WAIT_MS = 10_000;
@@ -534,9 +539,7 @@ async function cloudRequest(
         return {};
       }
       if (parseLiveWorkerId(liveWorker)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the Alto cloud are shared here.");
-      // Only a file of this app's: the one it runs, or another of its files the person has.
-      const own = liveFile?.actor === liveWorker || !!liveFile?.actors?.includes(liveWorker) || (await liveFilesOf(app.id)).some((g) => g.actor === liveWorker);
-      if (!own) throw new CloudError("no-file", "That isn't one of this app's files.");
+      if (!(await ownFile(app.id, liveFile, liveWorker))) throw new CloudError("no-file", "That isn't one of this app's files.");
       await openShare(app.id, liveWorker, (await findLiveWorkerLiveFile(app.id, liveWorker))?.title);
       return {};
     }
@@ -1532,6 +1535,10 @@ export function launch(
   /** The person pressed what Chat offers for their old conversations (old-chats.ts), in this launch. */
   let takesChats = false;
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
+  /** The person's presses in an app that may have their words signed (sign-words.ts). */
+  const presses = declares(app.apis, "agents") && !embed ? new Presses() : undefined;
+  // A browser that can't tell a press has nothing signed.
+  const pressWatch = presses && "userActivation" in navigator ? setInterval(() => presses.see(clickedIn(iframe), Date.now()), 250) : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
     if (SDK_REQUESTS.has(type)) {
       // The @alto-os/sdk SDK in the frame (packages/sdk). Answers go
@@ -1554,6 +1561,15 @@ export function launch(
       if (msg.type === "alto:agents-show" && !clickedIn(iframe)) {
         reply({ error: "needs-user-gesture", message: NEEDS_SHOW_GESTURE });
         return;
+      }
+      // The person's words, signed for the file they are in: the one the app names, of its own, else the one it runs.
+      if (msg.type === "alto:sign") {
+        if (embed) return reply({ error: "read-only", message: READ_ONLY });
+        if (!presses) return reply({ error: "not-declared", message: notDeclared("agents") });
+        presses.see(clickedIn(iframe) && pressWatch !== undefined, Date.now());
+        const file = typeof msg.file === "string" ? msg.file : (liveFile?.actor ?? "");
+        if (!file || !(await ownFile(app.id, liveFile, file))) return reply({ error: "no-file", message: "That isn't one of this app's files." });
+        return signWords({ event: msg.event, to: msg.to, data: msg.data }, file, presses).then(reply, (e: unknown) => reply(told(e)));
       }
       // Chat's alone, on the person's own home file: in one shared with them it would be giving their conversations away.
       if (msg.type === "alto:old-chats") {
@@ -2215,6 +2231,7 @@ export function launch(
     for (const off of watches.values()) off();
     embeds?.dispose();
     clearInterval(tapWatch);
+    clearInterval(pressWatch);
     clearTimeout(badgeTimer);
     stopCapPorts();
     clearTimeout(timer);
