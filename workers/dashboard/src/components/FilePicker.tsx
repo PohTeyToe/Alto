@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog, dialogActions } from "./Dialog";
+import { folderPicture } from "alto-ui/folder";
 import { composing, radioKeys } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
 import { HostIcon } from "./Glyph";
@@ -397,7 +398,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
           aria-label={`Folder ${r.folder.name}`}
           onClick={() => go({ host: place!.host, folder: r.folder.id })}
         >
-          <Icon name="folder-01" />
+          <img className="flex-none" src={folderPicture({ color: r.folder.color })} alt="" width={16} height={16} draggable={false} />
           <span className={pickerRowName}>{r.folder.name}</span>
           <Icon name="arrow-right-01" size={14} />
         </button>
