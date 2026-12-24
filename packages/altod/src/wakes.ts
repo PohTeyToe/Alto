@@ -26,8 +26,10 @@ export function createWakes(o: {
   scheduleError: (id: string, line: string) => void;
 }) {
   const next = new Map<string, number>();
-  const waking = new Map<string, Promise<void>>();
-  const waiting = new Map<string, { why?: string; tries: number }>();
+  /** The files being woken. `asked`: what set() asked for since that wake began: "none" (cancelled), or a new time. */
+  const waking = new Map<string, { asked?: "none" | number; ended: Promise<void> }>();
+  /** The files whose last wake failed: why, and how many tries in a row did. */
+  const failing = new Map<string, { why?: string; tries: number }>();
   let timer: NodeJS.Timeout | undefined;
   let on = false;
 
@@ -42,45 +44,45 @@ export function createWakes(o: {
       const wait = at - o.now();
       if (wait > 0) return void (timer = setTimeout(tick, Math.min(wait, CHECK_MS)).unref());
       next.delete(id);
-      // A set during the wake drops this entry so a late failure can't schedule a retry.
-      if (!waiting.has(id)) waiting.set(id, { tries: 0 });
-      waking.set(
-        id,
-        Promise.resolve(id)
-          .then(wake)
-          .finally(() => {
-            waking.delete(id);
-            tick();
-          }),
-      );
+      const ended = Promise.resolve(id)
+        .then(o.wake)
+        .catch((e: unknown): NotWoken => ({ why: String(e), busy: false }))
+        .then((failed) => {
+          const { asked } = waking.get(id)!;
+          waking.delete(id);
+          if (on) after(id, failed, asked);
+          tick();
+        });
+      waking.set(id, { ended });
     }
   }
 
-  async function wake(id: string) {
-    if (!waiting.has(id)) return;
-    const failed = await o
-      .wake(id)
-      .catch((e: unknown): NotWoken => ({ why: String(e), busy: false }));
-    if (!failed || !on) return void waiting.delete(id);
-    const retry = waiting.get(id);
-    if (!retry) return;
-    if (!failed.busy) retry.tries++;
-    const delay = failed.busy
-      ? BUSY_MS
-      : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** (retry.tries - 1), SCHEDULE_LIMITS.retryMaxMs);
-    next.set(id, o.now() + delay);
+  /** When a file wakes next, now that its wake ended: a failed one is tried again later each time, never before the time asked for since. */
+  function after(id: string, failed: NotWoken | undefined, asked: "none" | number | undefined) {
+    if (!failed) {
+      failing.delete(id);
+      if (typeof asked === "number") next.set(id, asked);
+      return;
+    }
+    const { why, tries } = failing.get(id) ?? { tries: 0 };
     // Once for each reason, however often it is tried again.
-    if (failed.why === retry.why) return;
-    retry.why = failed.why;
-    const line = `its due schedules wait: ${failed.why}`;
-    if (failed.busy) o.log(`${id}: ${line}`);
-    else o.scheduleError(id, line);
+    if (failed.why !== why) {
+      const line = `its due schedules wait: ${failed.why}`;
+      if (failed.busy) o.log(`${id}: ${line}`);
+      else o.scheduleError(id, line);
+    }
+    if (asked === "none") return void failing.delete(id);
+    failing.set(id, { why: failed.why, tries: failed.busy ? tries : tries + 1 });
+    const delay = failed.busy ? BUSY_MS : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs);
+    next.set(id, Math.max(asked ?? 0, o.now() + delay));
   }
 
   return {
-    /** Wakes `id` at `at`, in place of any earlier time; null: not at all. */
+    /** Wakes `id` at `at`, in place of any earlier time; null: not at all. While it is being woken, that wake's end decides (after). */
     set(id: string, at: number | null) {
-      waiting.delete(id);
+      const running = waking.get(id);
+      if (running) return void (running.asked = at ?? "none");
+      failing.delete(id);
       if (at === null) next.delete(id);
       else next.set(id, at);
       tick();
@@ -93,7 +95,7 @@ export function createWakes(o: {
     async stop() {
       on = false;
       clearTimeout(timer);
-      await Promise.all(waking.values());
+      await Promise.all([...waking.values()].map((w) => w.ended));
     },
   };
 }
