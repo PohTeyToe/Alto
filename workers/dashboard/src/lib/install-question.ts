@@ -1,6 +1,6 @@
 // What Alto asks before it reads anything at a URL someone else named: an agent's tool call (what tricked it could send
-// data out in an address), a link to this computer or a private network, or a bundle nobody signed. Any other link's app is read first, and
-// asked about by its name (add-question.ts). The
+// data out in an address), or a link to this computer or a private network. A signed app there is then asked about by its name too, as any
+// other link's is, which is read first (add-question.ts). An unsigned bundle Alto had to download is asked about by its address alone. The
 // question is Alto's own dialog (PermissionPrompts' UrlInstallDialog), and the address shows whole, as text in a box
 // of its own, so the URL can't write the question's words or hide its query.
 

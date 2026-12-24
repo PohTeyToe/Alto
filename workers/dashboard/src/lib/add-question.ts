@@ -100,17 +100,17 @@ export async function foundIn(bytes: ArrayBuffer): Promise<Found> {
 
 /**
  * An install link's app: read at its address, asked about, then added, the very build that was read. Answers the app to
- * open, or undefined for a no. "unsigned": nothing says who made it, so it is asked about by its address instead.
+ * open, or undefined for a no. "unsigned": downloaded whole (its host isn't one an app is read from), and
+ * nothing says who made it, so it is asked about by its address instead.
  */
 export async function addFromLink(url: string): Promise<AppSummary | undefined | "unsigned"> {
   let found: Found;
   let add: () => Promise<AppSummary>;
   if (servedFrom(url)) {
+    // One nobody signed is refused here, before any question: read from its host, it could never be added.
     const read = await readHosted(url).catch((e: unknown) => {
-      if ((e as { code?: string }).code === "unsigned") return undefined;
-      throw e;
+      throw (e as { code?: string }).code === "unsigned" ? new Error("its maker hasn't signed it, and Alto adds only signed apps from the web.") : e;
     });
-    if (!read) return "unsigned";
     found = { did: read.did, name: read.name ?? "An app", icon: read.icon, manifest: read.manifest };
     add = () => installFrom(url, { allowed: offered, did: read.did, hash: read.hash });
   } else {
