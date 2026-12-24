@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAppUpdate } from "../lib/alto-desktop";
 import { applyUpdate, dismissIosHint, dismissUpdate, SHOW_IOS_HINT, shouldShowIosHint, usePwa } from "../lib/pwa";
 import { PRODUCT_NAME } from "../name";
 import { Icon } from "./Icon";
@@ -15,6 +16,25 @@ const pwaBanner = "pwa-banner fixed left-0 right-0 bottom-[calc(16px_+_var(--saf
  */
 export function UpdateBar() {
   const { updateReady, updateDismissed } = usePwa();
+  const restart = useAppUpdate();
+  // Alto Desktop's own update goes first: it brings the page's with it.
+  if (restart) {
+    return (
+      <div className={headerBar} role="region" aria-label="Update">
+        <Tooltip
+          side="bottom"
+          trigger={
+            <button type="button" className={barButton} onClick={restart}>
+              <Icon name="refresh" size={16} />
+              Restart to update
+            </button>
+          }
+        >
+          Running agents go on
+        </Tooltip>
+      </div>
+    );
+  }
   if (!updateReady || updateDismissed) return null;
   return (
     <div className={`${headerBar} max-desk:hidden`} role="region" aria-label="Update">
