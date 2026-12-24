@@ -42,7 +42,7 @@ export interface HomeFile {
   app: AppSummary;
   /** Its name as it shows (fileName), else its app's. */
   title: string;
-  /** Its name as it is, when it has one: what saves it uses this, not `title`. */
+  /** Its name as it is, when it has one: what saves it or sends it to its host uses this (savedName), not `title`. */
   saved?: string;
   host: FileHost;
   /** The LiveWorker it is, if it is one. */
@@ -77,6 +77,9 @@ export interface HomeFile {
   /** When it last changed, when its host says. */
   updated?: number;
 }
+
+/** A file's name as its host keeps it: for whatever saves it, or has its host compare it. `title` may leave letters out. */
+export const savedName = (f: Pick<HomeFile, "title" | "saved">) => f.saved ?? f.title;
 
 /** What a host says of a file besides its entry: its name there, its folder, its address, whether it is a draft, and whether a link to it works. */
 export type HostName = Pick<HostFile, "title" | "folder" | "path" | "draft" | "link">;
@@ -477,7 +480,7 @@ export async function deleteFile(f: HomeFile, erase: Eraser): Promise<void> {
   const app = await getApp(f.app.id);
   if (!app) throw new Error("That app is gone.");
   try {
-    await liveWorkerCall(backendApp(app), f.liveWorker, "_delete", { title: f.saved ?? f.title });
+    await liveWorkerCall(backendApp(app), f.liveWorker, "_delete", { title: savedName(f) });
   } catch (e) {
     // Gone from its host already: only this device remembered it.
     if (!(e instanceof CloudError && e.code === "no-actor")) throw e;

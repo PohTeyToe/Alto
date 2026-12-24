@@ -12,7 +12,7 @@ import { asQueued, downloadApp, getApp, isDevBuild, onAppsChanged, type Installe
 import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../lib/app-files";
 import { canRename, changeFile } from "../lib/change-file";
 import { filesUnread, useAccount } from "../lib/cloud";
-import { DEVICE, hostInSentence, keepsFilesOnHosts, liveFileForLiveWorker, newOf, newPlace, openApp, openHomeFile, openMakesFile } from "../lib/files";
+import { DEVICE, hostInSentence, keepsFilesOnHosts, liveFileForLiveWorker, newOf, newPlace, openApp, openHomeFile, openMakesFile, savedName } from "../lib/files";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { RenameDialog } from "../components/RenameDialog";
@@ -563,7 +563,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                         icon="folder-01"
                         onClick={() => {
                           const target = menu.file!;
-                          act(saveFile(app, target.file.liveWorker!, { name: target.entry.name !== "Untitled" ? target.entry.name : app.name }));
+                          act(saveFile(app, target.file.liveWorker!, { name: target.entry.name !== "Untitled" ? savedName(target.file) : app.name }));
                         }}
                       >
                         Save to Drive…

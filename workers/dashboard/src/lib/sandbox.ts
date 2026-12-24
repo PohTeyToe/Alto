@@ -1501,7 +1501,7 @@ export function launch(
         const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
         const actor = shares ? await moveIn() : undefined;
         if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch);
-        await openShare(app.id, actor, liveFile && liveFileTitle(liveFile, app));
+        await openShare(app.id, actor, liveFile && (liveFile.title || app.name));
         if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");
         return {};
       };

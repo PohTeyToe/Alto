@@ -19,7 +19,7 @@ import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
-import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openApp, openHomeFile, purgeFile, purgeFiles, restoreFile, type HomeFile } from "./files";
+import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openApp, openHomeFile, purgeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
 import { notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
@@ -28,6 +28,7 @@ import { removalOf, removeApps } from "./remove-app";
 import { isBrowseApp, mayListFiles, slotKeys } from "./public-apps";
 import { publisherLabel } from "./publisher";
 import { storeOpen } from "./catalog";
+import { fileName } from "./shown-name";
 import { STORE_ID } from "./tab-ids";
 
 /**
@@ -393,7 +394,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     }
     const f = await findFile(msg.key);
     if (!f || f.app.bundleId === self) throw gone();
-    return { added: await addHomePin({ kind: "file", id: f.key, name: f.title, app: f.app.bundleId }) };
+    return { added: await addHomePin({ kind: "file", id: f.key, name: savedName(f), app: f.app.bundleId }) };
   }
   if (op === "new") {
     // The shell's New dialog, at the Files app's host and folder; the user picks the app. Opens it in that app.
@@ -419,14 +420,14 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
         // This device keeps no folders: a name unique among its files.
         const name = str(msg.name)?.replace(/\s+/g, " ").trim().slice(0, 120) ?? "";
         if (!name || /[/\\]/.test(name)) throw new CloudError("bad-name", 'Give it a name, without "/" or "\\".');
-        const taken = all.some((x) => x.host === DEVICE && x.key !== f.key && x.title.toLowerCase() === name.toLowerCase());
+        const taken = all.some((x) => x.host === DEVICE && x.key !== f.key && x.title.toLowerCase() === (fileName(name) ?? name).toLowerCase());
         if (taken) throw new CloudError("name-taken", `There's already "${name}" on this device.`);
         await updateLiveFile(f.liveFile.id, { title: name });
         return { title: name };
       }
       const id = owned(f, "renamed");
-      // The Drive checks the name again as it writes: another change may have landed since the read above.
-      const r = await driveChange({ op, app: f.app.bundleId, id, name: msg.name, ...(typeof msg.from === "string" ? { from: msg.from } : {}) });
+      // The Drive checks the name again as it writes, the saved one: another change may have landed since the read above.
+      const r = await driveChange({ op, app: f.app.bundleId, id, name: msg.name, ...(typeof msg.from === "string" ? { from: savedName(f) } : {}) });
       // Its tab and Home show the new name too, and every list is read again: one never opened here has only those.
       if (f.liveFile && r.file) await updateLiveFile(f.liveFile.id, { title: r.file.name });
       else notifyLiveFilesChanged();
@@ -434,7 +435,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     }
     case "move": {
       const id = owned(f, "moved");
-      const r = await driveChange({ op, app: f.app.bundleId, id, folder: str(msg.folder) ?? "", ...(typeof msg.from === "string" ? { from: msg.from } : {}) });
+      const r = await driveChange({ op, app: f.app.bundleId, id, folder: str(msg.folder) ?? "", ...(typeof msg.from === "string" ? { from: savedName(f) } : {}) });
       // A draft is saved there, maybe under the next free name.
       if (f.draft && f.liveFile && r.file) await updateLiveFile(f.liveFile.id, { title: r.file.name });
       return {};
@@ -453,7 +454,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       if (f.host !== CLOUD || !f.liveWorker || f.workspace || f.install) throw new CloudError("unsupported", "Only files in the Alto cloud are shared with people yet.");
       // Throws while the cloud can't say whether it is a draft. What then opens isn't waited for: the person takes their time.
       await isCloudDraft(f.liveWorker);
-      void ops.share(f.app.id, f.liveWorker, f.title);
+      void ops.share(f.app.id, f.liveWorker, savedName(f));
       return {};
     }
     case "fork": {
