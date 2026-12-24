@@ -146,7 +146,7 @@ function start() {
                 <Route path="docs/:slug?" element={<DocsMoved />} />
                 {/* Chat: the person's assistant in a tab (src/pages/ChatOpen.tsx), or while that app is switched off, Alto's own chat, and /chat/<thread> one already begun (src/pages/Dev.tsx). The same page as a draft's, so the assistant stays as it is across them. Reserved, as "agents" is. */}
                 <Route path="chat/:thread?" element={CHAT_ENTRY ? <ChatOpen /> : <Dev />} />
-                {/* Where Chat was: Developer's home, and /dev/chat. The drafts and the unpublished apps Developer listed are in Library. */}
+                {/* Where Chat was: Developer's home, and /dev/chat. The drafts Developer listed are in Library, the unpublished apps in Explore. */}
                 <Route path="dev" element={<Navigate to="/chat" replace />} />
                 <Route path="dev/chat/:thread?" element={<ChatMoved />} />
                 {/* The assistant's skills were a page of Developer: they are in Library. */}

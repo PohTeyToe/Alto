@@ -779,8 +779,8 @@ export interface SavedHome {
   dock?: string[];
   /**
    * The icons the person took off Home, by their keys: hidden (Hide from Home, which the library undoes), or removed:
-   * an app Home has an icon for by itself (lib/public-apps.ts standInKeys), or the App Store, which the App Store
-   * undoes. Ask Alto's is "chat". No update, catalog or sign-in takes one out again: only the person does.
+   * an app Home has an icon for by itself (lib/public-apps.ts standInKeys), or the store's own, which Home's
+   * menu puts back. Ask Alto's is "chat". No update, catalog or sign-in takes one out again: only the person does.
    */
   hidden?: string[];
   /** The apps on the person's Home that aren't here, by their icons' keys (home-sync.ts): the first open adds each. `off`: hidden, so only the library (pages/Library.tsx) has it. */

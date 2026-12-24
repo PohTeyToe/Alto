@@ -66,7 +66,7 @@ export function checkCatalog(publicDir: string) {
 /**
  * The apps in apps/ that the catalog doesn't list yet, as catalog entries: each one this dashboard is the DID host of,
  * from its manifest, at the feed and bundle it has once a build is uploaded (workers/dashboard/store-uploads.ts OWN_APP).
- * Developer lists them for members (/apps/unpublished.json, a store path: workers/dashboard/store.ts). An app leaves
+ * Explore lists them for members (/apps/unpublished.json, a store path: workers/dashboard/store.ts). An app leaves
  * when the catalog lists it.
  */
 function unpublished(publicDir: string) {
