@@ -70,6 +70,8 @@ export const WATCH_OWNER = "x-alto-watch-owner";
 const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
 /** A host is online while its socket is open and it was heard from within this long (its pings come every 30 s). */
 const ONLINE_MS = 60_000;
+/** A host whose connection closed is offline once it stayed away this long. */
+const AWAY_MS = 30_000;
 /** The socket close code that tells the daemon the host is gone: it stops dialing. */
 const REVOKED = 4401;
 /** Sessions a host keeps; the oldest ended ones go first. */
@@ -172,8 +174,16 @@ export class AgentbaseHost extends DurableObject<Env> {
     const pong = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
     return Math.max(pong, this.#kv.get<number>("seen") ?? 0);
   }
-  #online() {
+  /** Its daemon can be told something now. */
+  #connected() {
     return !!this.#socket() && (this.#lastSeen() ?? 0) > Date.now() - ONLINE_MS;
+  }
+  /** As people and apps are told: a connection that dropped a moment ago doesn't count as away. */
+  #online() {
+    if (this.#socket()) return this.#connected();
+    // A deploy cuts the connection and says nothing here: then it is away from the first look on.
+    const away = this.#kv.get<number>("away") ?? (this.#kv.get("seen") === undefined ? 0 : this.#left());
+    return away > Date.now() - AWAY_MS;
   }
 
   /** A new host (ShellEntry, on the owner's device login). False when the id is taken. */
@@ -238,7 +248,7 @@ export class AgentbaseHost extends DurableObject<Env> {
   start(owner: string, s: { id: string; signature?: unknown } & HostStart): { ok: true } | { error: string; message: string; status: number } {
     const h = this.#host();
     if (!h || h.owner !== owner) return { error: "no-host", message: "No such host.", status: 404 };
-    if (!this.#online()) return { error: "host-offline", message: `${h.name} is offline: open Agentbase on it.`, status: 409 };
+    if (!this.#connected()) return { error: "host-offline", message: `${h.name} isn't connected right now. Try again in a moment, or open Agentbase on it.`, status: 409 };
     if (!this.#starts(s)) return { error: "no-choices", message: noChoices(h.name), status: 409 };
     const sessions = this.#sessions();
     sessions[s.id] = { id: s.id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state: "starting", at: Date.now() };
@@ -322,6 +332,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
     this.#kv.put("seen", Date.now());
+    this.#kv.delete("away");
     return new Response(null, { status: 101, webSocket: client } as ResponseInit);
   }
 
@@ -361,9 +372,18 @@ export class AgentbaseHost extends DurableObject<Env> {
     }
   }
 
-  /** The daemon went away, so its sessions read as offline (HostView.online): the pages that watch read again. A connection that dies unheard shows once ONLINE_MS passed without a ping. */
+  /** The daemon went away. It dials again within seconds after a dropped connection or a deploy here, so its computer reads as offline, and the pages that watch hear so, only once it stays away (alarm). */
   webSocketClose(ws: WebSocket) {
-    if (!this.ctx.getTags(ws).includes(WATCH)) this.#changed();
+    if (!this.ctx.getTags(ws).includes(WATCH) && !this.#daemons().some((d) => d !== ws)) this.#left();
+  }
+  #left(): number {
+    const at = Date.now();
+    this.#kv.put("away", at);
+    void this.ctx.storage.setAlarm(at + AWAY_MS + 500);
+    return at;
+  }
+  alarm() {
+    if (!this.#online()) this.#changed();
   }
   webSocketError(ws: WebSocket) {
     this.webSocketClose(ws);
