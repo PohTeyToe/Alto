@@ -420,8 +420,9 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
         // This device keeps no folders: a name unique among its files.
         const name = str(msg.name)?.replace(/\s+/g, " ").trim().slice(0, 120) ?? "";
         if (!name || /[/\\]/.test(name)) throw new CloudError("bad-name", 'Give it a name, without "/" or "\\".');
-        const taken = all.some((x) => x.host === DEVICE && x.key !== f.key && x.title.toLowerCase() === (fileName(name) ?? name).toLowerCase());
-        if (taken) throw new CloudError("name-taken", `There's already "${name}" on this device.`);
+        const shown = fileName(name) ?? name;
+        const taken = all.some((x) => x.host === DEVICE && x.key !== f.key && x.title.toLowerCase() === shown.toLowerCase());
+        if (taken) throw new CloudError("name-taken", `There's already "${shown}" on this device.`);
         await updateLiveFile(f.liveFile.id, { title: name });
         return { title: name };
       }

@@ -553,6 +553,8 @@ export function Dashboard() {
   // app's under the file's name, a folder's is a folder. Shown as a widget (its menu's View as), one says more: where a
   // file is and when it was opened, or what a folder holds (HomeSheets.tsx AppGrid).
   const pinOf = (key: string) => (key.startsWith(PIN) ? pins.find((p) => p.key === key) : undefined);
+  /** A pin's name as it shows: a file's may be someone else's words. */
+  const pinName = (pin: Pick<HomePin, "name">) => fileName(pin.name) ?? "File";
   const isPinned = (pin: HomePin) => (f: HomeFile) => f.key === pin.id || f.liveFile?.id === pin.id;
   /**
    * What a file or a folder on Home opens: a file's tab, or for a folder Browse at a path (openBrowse). A file's is its own, in its app; Welcome isn't made until its first open,
@@ -570,7 +572,7 @@ export function Dashboard() {
   const pinnedFile = async (pin: HomePin) => files.find(isPinned(pin)) ?? (await findFile(pin.id));
   /** Welcome's file, made when it isn't yet: only Welcome is on Home before its file is. Any other pin whose file is gone says so. */
   async function welcomeFile(pin: HomePin): Promise<LiveFile> {
-    if (pin.id !== WELCOME_FILE) throw new Error(`${pin.name} is gone. Its menu takes it off Home.`);
+    if (pin.id !== WELCOME_FILE) throw new Error(`${pinName(pin)} is gone. Its menu takes it off Home.`);
     return findOrCreateLiveFile(await appFor(CANVAS_ENTRY), (all) => all.find((g) => g.id === WELCOME_FILE), { id: WELCOME_FILE, from: "new", title: pin.name });
   }
   /**
@@ -587,7 +589,7 @@ export function Dashboard() {
       const liveFile = await welcomeFile(pin);
       return { appId: liveFile.app, liveFile };
     }
-    if (f.install) throw new Error(`${pin.name}'s app isn't here.`);
+    if (f.install) throw new Error(`${pinName(pin)}'s app isn't here.`);
     return { appId: f.app.id, liveFile: f.liveFile ?? { id: crypto.randomUUID(), app: f.app.id, did: f.app.bundleId, kind: "cloud", actor: f.liveWorker!, from: "file", createdAt: Date.now() } };
   }
   const openPin = (pin: HomePin) => void pinTab(pin).then(goFromHere(), fail);
@@ -624,7 +626,7 @@ export function Dashboard() {
     const what = app ? `${app.name} file` : "File";
     icons.set(pin.key, {
       key: pin.key,
-      name: f?.title ?? fileName(pin.name) ?? what,
+      name: f?.title ?? pinName(pin),
       icon: app?.icon,
       appKey: pin.app ?? pin.key,
       file: true,
@@ -697,7 +699,7 @@ export function Dashboard() {
   const unpin = ({ key, ...pin }: HomePin) => {
     setPicked((was) => was.filter((id) => id !== key));
     void removeHomePins([key]).catch(fail);
-    setAlert({ id: Date.now(), text: `${icons.get(key)?.name ?? pin.name} removed from Home`, action: { label: "Undo", run: () => void addHomePin(pin).catch(fail) } });
+    setAlert({ id: Date.now(), text: `${icons.get(key)?.name ?? pinName(pin)} removed from Home`, action: { label: "Undo", run: () => void addHomePin(pin).catch(fail) } });
   };
   // The App Store's apps, for its members (the View menu's Store): a press opens the one here, or adds it first.
   const inStore: AppsItem[] =
