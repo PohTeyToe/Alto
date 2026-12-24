@@ -16,8 +16,11 @@ export type Part = { type: "text"; text: string } | { type: "step"; name: string
 export type Stop = { code: string; message: string };
 export type Message =
   | { id: string; from: "person"; text: string; files?: Attached[] }
-  /** `going`: it was still being written when this was kept, on the device with this id. `model`: the one that answered, where it isn't the one asked for. */
-  | { id: string; from: "assistant"; parts: Part[]; going?: string; stop?: Stop; model?: string };
+  /** `going`: it was still being written when this was kept, on the device with this id. `model`: the one that answered, where it isn't the one asked for. `again`: it took the place of an earlier answer, with its id. */
+  | { id: string; from: "assistant"; parts: Part[]; going?: string; stop?: Stop; model?: string; again?: true };
+
+/** Why another original isn't put in the place of the one here. */
+export const DIFFERS = "Your account has a different version of this conversation, so it was left as it is.";
 
 export const MAX_CHATS = 1000;
 /** The longest message, as JSON: a request to a file takes 1 MB. */

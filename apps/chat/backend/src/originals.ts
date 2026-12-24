@@ -3,8 +3,9 @@
 // one is lost by moving it, down to an answer that was written again.
 //
 // An original is of one moment: `at`, when the conversation was last added to in that browser (a little later, where only
-// its title or draft changed since). One that went on there
-// comes again with a later `at`, as an original of its own, and takes the older one's place only once it is here whole.
+// its title or draft changed since). One that went on there comes again with a later `at`, as an original of its own, and
+// takes the older one's place only once it is here whole, and only if it has every message the older one has, as it is
+// there: another browser's copy may have gone on otherwise.
 //
 //   PUT /old/<chat>/<n>?at&message&size&sum&part   the owner, editors: line n of the original of `at`, in parts of PART
 //                      bytes. 0 says what the conversation was, the others are its messages. A part that is here already
@@ -67,6 +68,8 @@ export class Originals {
     sql(`CREATE TABLE IF NOT EXISTS original_whole (chat TEXT PRIMARY KEY, at INTEGER NOT NULL)`);
     // A long line on its way: the blob its parts go to.
     sql(`CREATE TABLE IF NOT EXISTS original_uploads (chat TEXT NOT NULL, at INTEGER NOT NULL, n INTEGER NOT NULL, sum TEXT NOT NULL, blob TEXT NOT NULL UNIQUE, used INTEGER NOT NULL, PRIMARY KEY (chat, at, n))`);
+    // When something of each original came last.
+    sql(`CREATE TABLE IF NOT EXISTS original_moves (chat TEXT NOT NULL, at INTEGER NOT NULL, used INTEGER NOT NULL, PRIMARY KEY (chat, at))`);
     // Blobs to delete, that nothing names any more.
     sql(`CREATE TABLE IF NOT EXISTS original_trash (blob TEXT PRIMARY KEY)`);
   }
@@ -81,38 +84,68 @@ export class Originals {
   }
   /**
    * The original of `at` is whole if these lines, by their sums, are all here and nothing else: it is the conversation's
-   * from then on, and an older one goes. False if not, or when a later one is here already.
+   * from then on, and an older one goes. "missing" if not all are; "differs" when a later one is here already, or one with
+   * a message that this one doesn't have, or not as it is there.
    */
-  keep(chat: string, at: number, sums: readonly unknown[]): boolean {
+  keep(chat: string, at: number, sums: readonly unknown[]): "whole" | "missing" | "differs" {
     const had = this.whole(chat);
     const lines = this.lines(chat, at);
-    if ((had !== undefined && had > at) || !lines.length || lines.length !== sums.length || !lines.every((l, i) => l.n === i && l.sum === sums[i])) return false;
+    if (!lines.length || lines.length !== sums.length || !lines.every((l, i) => l.n === i && l.sum === sums[i])) return "missing";
+    const messages = new Map(lines.map((l) => [l.message, l.sum]));
+    if (had !== undefined && (had > at || this.lines(chat, had).some((l) => l.n > 0 && messages.get(l.message) !== l.sum))) return "differs";
     this.#sql(`INSERT OR REPLACE INTO original_whole (chat, at) VALUES (?, ?)`, chat, at);
-    this.#drop(chat, at);
-    return true;
+    // Only that one: another on its way is another browser's, which may have more.
+    if (had !== undefined && had !== at) this.#drop(chat, had);
+    this.#tidy();
+    return "whole";
   }
-  /** Goes with its conversation; sweep deletes the bytes. */
+  /** Goes with its conversation. */
   remove(chat: string): void {
+    this.#forget(chat);
+    this.#tidy();
+  }
+  #forget(chat: string): void {
     this.#sql(`DELETE FROM original_whole WHERE chat = ?`, chat);
     this.#drop(chat);
   }
-  /** Lets go of a conversation's originals and uploads, but for those of `but` and later. */
-  #drop(chat: string, but = Number.MAX_SAFE_INTEGER): void {
-    this.#sql(`INSERT OR IGNORE INTO original_trash (blob) SELECT blob FROM original_lines WHERE chat = ? AND at < ? AND blob IS NOT NULL`, chat, but);
-    this.#sql(`INSERT OR IGNORE INTO original_trash (blob) SELECT blob FROM original_uploads WHERE chat = ? AND at < ?`, chat, but);
-    this.#sql(`DELETE FROM original_lines WHERE chat = ? AND at < ?`, chat, but);
-    this.#sql(`DELETE FROM original_uploads WHERE chat = ? AND at < ?`, chat, but);
+  /** Lets go of a conversation's original of `at`, whole or on its way; without `at`, of all it has. */
+  #drop(chat: string, at: number | null = null): void {
+    for (const table of ["original_lines", "original_uploads"]) {
+      this.#sql(`INSERT OR IGNORE INTO original_trash (blob) SELECT blob FROM ${table} WHERE chat = ? AND at = COALESCE(?, at) AND blob IS NOT NULL`, chat, at);
+      this.#sql(`DELETE FROM ${table} WHERE chat = ? AND at = COALESCE(?, at)`, chat, at);
+    }
+    this.#sql(`DELETE FROM original_moves WHERE chat = ? AND at = COALESCE(?, at)`, chat, at);
   }
+  /** Lets go of a blob, unless a line names it. */
+  #trash(blob: unknown): void {
+    if (this.#sql(`SELECT 1 FROM original_lines WHERE blob = ?`, blob).length) return;
+    this.#sql(`INSERT OR IGNORE INTO original_trash (blob) VALUES (?)`, blob);
+    this.#tidy();
+  }
+  /** Sweeps soon, once: whatever lets go of something asks for it itself. What a sweep doesn't get to, the next one does. */
+  #tidy(): void {
+    this.#sweeping ??= Promise.resolve()
+      .then(() => ((this.#sweeping = undefined), this.sweep()))
+      .catch(() => {});
+  }
+  #sweeping: Promise<void> | undefined;
+  #awake = false;
+  /** Deletes what nothing names any more, and what nobody went on with for a day. */
   async sweep(): Promise<void> {
     // What still came in for a conversation while it was deleted.
-    for (const { chat } of this.#sql(`SELECT chat FROM original_lines UNION SELECT chat FROM original_uploads EXCEPT SELECT id FROM chats`)) this.remove(String(chat));
+    for (const { chat } of this.#sql(`SELECT chat FROM original_lines UNION SELECT chat FROM original_uploads EXCEPT SELECT id FROM chats`)) this.#forget(String(chat));
     const blobs = this.#blobs();
     if (!blobs) return;
     // An upload nobody went on with: forgotten first, so that whoever comes back to it starts another.
     const old = Date.now() - UNFINISHED_MS;
     this.#sql(`INSERT OR IGNORE INTO original_trash (blob) SELECT blob FROM original_uploads WHERE used < ?`, old);
     this.#sql(`DELETE FROM original_uploads WHERE used < ?`, old);
-    for (const { blob } of this.#sql(`SELECT blob FROM original_trash`)) {
+    // And a move nobody went on with, of a conversation that has another original whole.
+    for (const { chat, at } of this.#sql(
+      `SELECT chat, at FROM (SELECT chat, at FROM original_lines UNION SELECT chat, at FROM original_uploads) JOIN (SELECT chat, at AS whole FROM original_whole) USING (chat) LEFT JOIN original_moves USING (chat, at) WHERE at <> whole AND COALESCE(used, 0) < ?`,
+      old,
+    )) this.#drop(String(chat), Number(at));
+    for (const { blob } of this.#sql(`SELECT blob FROM original_trash WHERE blob NOT IN (SELECT blob FROM original_uploads) AND blob NOT IN (SELECT blob FROM original_lines WHERE blob IS NOT NULL)`)) {
       await blobs.delete(String(blob));
       this.#sql(`DELETE FROM original_trash WHERE blob = ?`, blob);
     }
@@ -123,6 +156,9 @@ export class Originals {
     const url = new URL(request.url);
     const [chat = "", at, message] = url.pathname.slice("/old/".length).split("/");
     if (!ID.test(chat)) return refuse(400, "bad-id", "A conversation has an id.");
+    // What was left when this file last went to sleep.
+    if (!this.#awake) this.#tidy();
+    this.#awake = true;
     const q = url.searchParams;
     if (request.method === "GET") {
       const of = q.has("at") ? count(q.get("at")) : (this.whole(chat) ?? -1);
@@ -142,6 +178,7 @@ export class Originals {
     // Its messages came before its original, so one that isn't here was deleted while it moved.
     if (!this.#sql(`SELECT 1 FROM chats WHERE id = ?`, chat).length) return refuse(404, "gone", "This conversation was deleted while it moved.");
     if (bytes.length !== Math.min(PART, line.size - part * PART)) return refuse(400, "cut-short", "A part didn't arrive whole. Send it again.");
+    this.#sql(`INSERT OR REPLACE INTO original_moves (chat, at, used) VALUES (?, ?, ?)`, chat, line.at, Date.now());
     const key = `${chat}/${line.at}/${line.n}`;
     const run = (this.#writing.get(key) ?? Promise.resolve()).catch(() => {}).then(() => this.#put(line, part, bytes));
     this.#writing.set(key, run);
@@ -189,8 +226,7 @@ export class Originals {
     // Let go of meanwhile, as its conversation was deleted or nobody went on with it: this line starts over.
     const gone = () => {
       if (this.#sql(`SELECT 1 FROM original_uploads WHERE blob = ?`, blob).length) return false;
-      // Never what a line names, whoever wrote that.
-      if (!this.#sql(`SELECT 1 FROM original_lines WHERE blob = ?`, blob).length) this.#sql(`INSERT OR IGNORE INTO original_trash (blob) VALUES (?)`, blob);
+      this.#trash(blob);
       return true;
     };
     const again = () => refuse(409, "changed", "This changed on its way. Send it again.");
@@ -201,7 +237,7 @@ export class Originals {
     if (gone()) return again();
     this.#sql(`DELETE FROM original_uploads WHERE blob = ?`, blob);
     if (!right) {
-      this.#sql(`INSERT OR IGNORE INTO original_trash (blob) VALUES (?)`, blob);
+      this.#trash(blob);
       return again();
     }
     this.#sql(`INSERT INTO original_lines (chat, at, n, message, size, sum, blob) VALUES (?, ?, ?, ?, ?, ?, ?)`, chat, at, n, message, size, sum, blob);
@@ -211,9 +247,9 @@ export class Originals {
   /** The blob this line's parts go to: the one it was on its way to, else a new one. */
   #upload({ chat, at, n, sum }: { chat: string; at: number; n: number; sum: string }): string {
     const [was] = this.#sql(`SELECT sum, blob FROM original_uploads WHERE chat = ? AND at = ? AND n = ?`, chat, at, n);
-    if (was && was.sum !== sum) this.#sql(`INSERT OR IGNORE INTO original_trash (blob) VALUES (?)`, was.blob);
     const blob = was?.sum === sum ? String(was.blob) : `old-${crypto.randomUUID()}`;
     this.#sql(`INSERT OR REPLACE INTO original_uploads (chat, at, n, sum, blob, used) VALUES (?, ?, ?, ?, ?, ?)`, chat, at, n, sum, blob, Date.now());
+    if (was && was.blob !== blob) this.#trash(was.blob);
     return blob;
   }
 }

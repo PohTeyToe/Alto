@@ -8,7 +8,7 @@ import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import type { Originals } from "./originals";
-import { ID, MAX_CHATS, MAX_MESSAGE, titleOf, type Head, type Made, type Message, type State } from "./chat";
+import { DIFFERS, ID, MAX_CHATS, MAX_MESSAGE, titleOf, type Head, type Made, type Message, type State } from "./chat";
 
 /** A conversation from elsewhere: named, and with the time it was last added to. */
 export type Brought = Pick<Head, "id" | "title" | "at" | "made">;
@@ -165,7 +165,10 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
     whole(chat: string, at: number, sums: string[]) {
       writer(this);
       there(chat);
-      if (!Number.isSafeInteger(at) || !Array.isArray(sums) || !originals.keep(chat, at, sums)) throw refuse("not-whole", "The original of this conversation isn't here whole.");
+      if (!Number.isSafeInteger(at) || !Array.isArray(sums)) throw refuse("bad-line", "An original has a time and its sums.");
+      const kept = originals.keep(chat, at, sums);
+      if (kept === "missing") throw refuse("not-whole", "The original of this conversation isn't here whole.");
+      if (kept === "differs") throw refuse("differs", DIFFERS);
       // Neither read again nor newer for it.
       const head: Head = { ...state.chats.find((c) => c.id === chat)!, original: at };
       store.keep(head);

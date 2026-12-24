@@ -2,6 +2,7 @@
 // how a message is written down so that nothing of it is lost, sent, and read again.
 import { CloudError, type LiveWorker } from "@alto-os/sdk";
 import type { ThreadMessage } from "@assistant-ui/react";
+import { DIFFERS } from "../backend/src/chat";
 import { PART } from "../backend/src/originals";
 
 /** One line: the conversation itself (its message is ""), or one of its messages. */
@@ -103,16 +104,24 @@ async function putLine(worker: LiveWorker, path: string, bytes: Uint8Array<Array
 }
 
 /**
- * Sends a conversation's lines as they were at `at`, and answers their sums, and of when the account has them: each is
- * there whole then, as it worked out itself. That is later than `at` where the account has another original of that time
- * already: a new title or draft doesn't count as adding to a conversation, so its time stayed.
+ * Of when the account is to have these lines, which this browser has of `at`; nothing is sent yet. Later than `at` where
+ * the account has an original of that time or a later one: a new title or draft doesn't count as adding to a
+ * conversation, so its time stayed.
+ *
+ * Another browser may have a copy of the same conversation, an older one or one that went on otherwise. So one here takes
+ * the place of the account's only with every message that one has, each as it is there.
  */
-export async function keepOriginal(worker: LiveWorker, chat: string, at: number, lines: Line[]): Promise<{ at: number; sums: string[] }> {
+export async function placeFor(worker: LiveWorker, chat: string, at: number, lines: Line[]): Promise<number> {
   const had = await listed(worker, chat);
-  if (had.at >= at) {
-    if (await sameLines(had.lines, lines)) return { at: had.at, sums: had.lines.map((l) => l.sum) };
-    at = had.at + 1;
-  }
+  if (had.at < 0) return at;
+  if (had.at >= at && (await sameLines(had.lines, lines))) return had.at;
+  const here = new Map(lines.map((l) => [l.message, l.value]));
+  for (const { message, sum } of had.lines.slice(1)) if (!here.has(message) || (await sumOf(here.get(message))) !== sum) throw new CloudError("differs", DIFFERS);
+  return Math.max(at, had.at + 1);
+}
+
+/** Sends the lines, and answers their sums and of when they are: the account has each whole then, as it worked out itself. */
+export async function keepOriginal(worker: LiveWorker, chat: string, at: number, lines: Line[]): Promise<{ at: number; sums: string[] }> {
   for (;; at++) {
     try {
       return { at, sums: await keepLines(worker, chat, at, lines) };
@@ -148,10 +157,12 @@ async function keepLines(worker: LiveWorker, chat: string, at: number, lines: Li
 /** Whether the account has each of these lines whole and no other, as it works out now from what it has stored. Throws when it doesn't answer. */
 export const accountHas = async (worker: LiveWorker, chat: string, lines: Line[]): Promise<boolean> => sameLines((await listed(worker, `${chat}?check`)).lines, lines);
 
+const sumOf = async (value: unknown) => hex(await crypto.subtle.digest("SHA-256", await written(value)));
+
 /** Whether these are the lines the account named. The first says when the conversation was last added to, so that is compared too. */
 async function sameLines(there: Listed["lines"], lines: Line[]): Promise<boolean> {
   if (!lines.length || there.length !== lines.length) return false;
-  for (const [n, { message, value }] of lines.entries()) if (there[n]!.message !== message || there[n]!.sum !== hex(await crypto.subtle.digest("SHA-256", await written(value)))) return false;
+  for (const [n, { message, value }] of lines.entries()) if (there[n]!.message !== message || there[n]!.sum !== (await sumOf(value))) return false;
   return true;
 }
 
@@ -165,6 +176,8 @@ async function get(worker: LiveWorker, path: string): Promise<Response> {
 type Listed = { at: number; lines: { n: number; message: string; size: number; sum: string }[] };
 const listed = async (worker: LiveWorker, chat: string) => (await get(worker, `/old/${chat}`)).json() as Promise<Listed>;
 
+/** The messages the original of a conversation has. */
+export const originalHas = async (worker: LiveWorker, chat: string): Promise<ReadonlySet<string>> => new Set((await listed(worker, chat)).lines.slice(1).map((l) => l.message));
 /** One message as it was. */
 export const originalOf = async (worker: LiveWorker, chat: string, message: string): Promise<ThreadMessage> => (untag(await (await get(worker, `/old/${chat}/m/${message}`)).json()) as { message: ThreadMessage }).message;
 

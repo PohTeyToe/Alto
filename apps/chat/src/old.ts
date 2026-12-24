@@ -138,7 +138,7 @@ export type NotMoved = { id: string; title: string; why: unknown };
  * the account has whole before `whole` says so. One that can't be moved doesn't keep the others back, but where nothing
  * gets through any more the rest isn't tried. Answers those that aren't there whole.
  */
-export async function moveOld(chats: Here[], to: { bring: (chat: Brought, messages: Message[], last: boolean) => Promise<{ had: boolean }>; keep: (chat: string, at: number, lines: Line[]) => Promise<{ at: number; sums: string[] }>; whole: (chat: string, at: number, sums: string[]) => Promise<void> }, tell: (done: number) => void): Promise<NotMoved[]> {
+export async function moveOld(chats: Here[], to: { place: (chat: string, at: number, lines: Line[]) => Promise<number>; bring: (chat: Brought, messages: Message[], last: boolean) => Promise<{ had: boolean }>; keep: (chat: string, at: number, lines: Line[]) => Promise<{ at: number; sums: string[] }>; whole: (chat: string, at: number, sums: string[]) => Promise<void> }, tell: (done: number) => void): Promise<NotMoved[]> {
   const not: NotMoved[] = [];
   for (const [i, { id }] of chats.entries()) {
     let title = "";
@@ -162,6 +162,7 @@ export async function moveOld(chats: Here[], to: { bring: (chat: Brought, messag
 const unreached = (e: unknown) => e instanceof NotReached || (e instanceof StatewireSendError && ["lost", "aborted", "expired"].includes(e.failure.fate));
 
 async function moveOne({ head, messages, lines }: NonNullable<Awaited<ReturnType<typeof chatOf>>>, to: Parameters<typeof moveOld>[1]): Promise<void> {
+  const place = await to.place(head.id, head.at, lines);
   let some: Message[] = [];
   let size = 0;
   for (const m of messages) {
@@ -174,6 +175,6 @@ async function moveOne({ head, messages, lines }: NonNullable<Awaited<ReturnType
     size += n;
   }
   await to.bring(head, some, true);
-  const { at, sums } = await to.keep(head.id, head.at, lines);
+  const { at, sums } = await to.keep(head.id, place, lines);
   await to.whole(head.id, at, sums);
 }

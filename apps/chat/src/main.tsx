@@ -27,7 +27,7 @@ import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "./dictate";
 import { ACCEPT, attach } from "./files";
 import { dropOld, hereOld, idOf, listOld, moveOld, originalHere, readOld, type Here, type OldChat } from "./old";
-import { accountHas, keepOriginal, originalFile, originalOf } from "./original";
+import { accountHas, keepOriginal, originalFile, originalHas, originalOf, placeFor } from "./original";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const newId = () => crypto.randomUUID();
@@ -185,7 +185,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   };
 
   /** Asks the model about `messages`, and keeps what it answers under `id`. */
-  async function run(chat: string, messages: Message[], id: string, about?: Head["made"]) {
+  async function run(chat: string, messages: Message[], id: string, about?: Head["made"], again?: true) {
     if (now.current.runs[chat]) return;
     const stop = new AbortController();
     let progress: Progress = { parts: [] };
@@ -193,7 +193,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
       setRuns((all) => ({ ...all, [chat]: { stop: () => stop.abort(), now: progress } }));
       tellPages({ chat, now: progress });
     };
-    const message = (extra: Partial<Answer>): Answer => ({ id, from: "assistant", parts: progress.parts, ...(progress.model && !sameModel(model, progress.model) && { model: progress.model }), ...extra });
+    const message = (extra: Partial<Answer>): Answer => ({ id, from: "assistant", parts: progress.parts, ...(again && { again }), ...(progress.model && !sameModel(model, progress.model) && { model: progress.model }), ...extra });
     // One write at a time, the newest last; a failed one is made up for by the next, and the last one says so.
     let writing: Promise<unknown> = Promise.resolve();
     const write = (extra: Partial<Answer>) => (writing = writing.catch(() => {}).then(() => save(chat, message(extra))));
@@ -282,14 +282,14 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     if (!all || !last || JSON.stringify(last) !== was) return;
     const before = last.from === "assistant" ? all.slice(0, -1) : all;
     if (last.from === "assistant") setHeld((h) => ({ ...h, [open!]: { ...h[open!]!, messages: before } }));
-    void run(open!, before, last.from === "assistant" ? last.id : newId());
+    if (last.from === "assistant") void run(open!, before, last.id, undefined, true);
+    else void run(open!, before, newId());
   };
 
   async function remove(chat: Head) {
     runs[chat.id]?.stop();
     try {
       await commands.remove(chat.id);
-      void worker.call("tidy").catch(() => {});
       setHeld(({ [chat.id]: _, ...rest }) => rest);
       if (chat.id === open) go(undefined);
     } catch (e) {
@@ -306,6 +306,15 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   const [old, setOld] = useState<{ here: Here[]; asked: boolean; chats?: OldChat[]; moving?: { done: number; all: number } }>();
   const [reading, setReading] = useState<{ chat: OldChat; messages?: Message[]; failed?: string }>();
   const [dropping, setDropping] = useState<Here[]>();
+  /** Which messages the open one's original has, once it is known. */
+  const [covers, setCovers] = useState<{ of: string; messages: ReadonlySet<string> }>();
+  const moved = head?.original !== undefined ? head.id : undefined;
+  useEffect(() => {
+    if (!moved) return;
+    let current = true;
+    originalHas(worker, moved).then((messages) => current && setCovers({ of: `${moved} ${head!.original}`, messages }), () => {});
+    return () => void (current = false);
+  }, [worker, moved, head?.original]);
   /** Those a delete found otherwise here than in the account, though nothing was added: a new title, a new draft. */
   const [changed, setChanged] = useState<readonly string[]>([]);
   const kind = ({ id, at }: Here): Kept => {
@@ -331,7 +340,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     keep("old-chats", "asked");
     const tell = (done: number) => setOld((o) => o && { ...o, asked: true, moving: { done, all: chats.length } });
     tell(0);
-    const not = await moveOld(chats, { bring: commands.bring, keep: (chat, at, lines) => keepOriginal(worker, chat, at, lines), whole: commands.whole }, tell);
+    const not = await moveOld(chats, { place: (chat, at, lines) => placeFor(worker, chat, at, lines), bring: commands.bring, keep: (chat, at, lines) => keepOriginal(worker, chat, at, lines), whole: commands.whole }, tell);
     setChanged((ids) => ids.filter((id) => !chats.some((c) => c.id === id) || not.some((n) => n.id === id)));
     if (!not.length) setToasts([{ id: Date.now(), text: `Your account has ${chats.length === 1 ? "it" : `all ${chats.length}`} now, whole.` }]);
     else {
@@ -416,7 +425,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
               key={open}
               chat={open!}
               held={shown}
-              original={head?.original !== undefined ? { of: (id) => originalOf(worker, open!, id), onProblem: problem } : undefined}
+              original={head?.original !== undefined && covers?.of === `${head.id} ${head.original}` ? { has: covers.messages, of: (id) => originalOf(worker, open!, id), onProblem: problem } : undefined}
               running={running}
               at={head?.at ?? Date.now()}
               canEdit={canEdit}
@@ -652,7 +661,7 @@ function Thread({ chat, held, original, running, at, past, canEdit, onRetry, onR
       ) : (
         <ol className="chat-messages" aria-label="Messages">
           {held.failed && <li><Notice tone="problem" title="This conversation can't be read" action={{ label: "Try again", run: onReload }}>{held.failed}</Notice></li>}
-          {messages.map((m) => (m.from === "person" ? <Asked key={m.id} message={m} original={original} /> : running && m.id === last?.id && m.going ? null : <Answered key={m.id} parts={m.parts} whole={original && (() => original.of(m.id))} model={m.model} onAgain={canEdit && !running && m.id === last?.id && !m.going && !m.stop ? onRetry : undefined} />))}
+          {messages.map((m) => (m.from === "person" ? <Asked key={m.id} message={m} original={original?.has.has(m.id) ? original : undefined} /> : running && m.id === last?.id && m.going ? null : <Answered key={m.id} parts={m.parts} whole={original?.has.has(m.id) && !m.again ? () => original.of(m.id) : undefined} model={m.model} onAgain={canEdit && !running && m.id === last?.id && !m.going && !m.stop ? onRetry : undefined} />))}
           {running && <Answered parts={running.now.parts} doing={running.now.doing} live />}
           {going && !quiet && <li><ShimmerText>{going === DEVICE ? "Answering in another window" : "Answering on another device"}</ShimmerText></li>}
           {!running && last?.from === "assistant" && last.stop && <li><Why stop={last.stop} onRetry={canEdit ? onRetry : undefined} /></li>}
@@ -665,6 +674,8 @@ function Thread({ chat, held, original, running, at, past, canEdit, onRetry, onR
 
 /** A moved conversation's messages as they were. */
 interface Original {
+  /** The messages it has: what was said since the move has no other form than the one shown. */
+  has: ReadonlySet<string>;
   of: (message: string) => Promise<ThreadMessage>;
   onProblem: (e: unknown) => void;
 }
