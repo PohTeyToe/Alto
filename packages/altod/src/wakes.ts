@@ -27,7 +27,7 @@ export function createWakes(o: {
 }) {
   const next = new Map<string, number>();
   const waking = new Map<string, Promise<void>>();
-  const waiting = new Map<string, { why: string; tries: number }>();
+  const waiting = new Map<string, { why?: string; tries: number }>();
   let timer: NodeJS.Timeout | undefined;
   let on = false;
 
@@ -42,25 +42,36 @@ export function createWakes(o: {
       const wait = at - o.now();
       if (wait > 0) return void (timer = setTimeout(tick, Math.min(wait, CHECK_MS)).unref());
       next.delete(id);
+      // A set during the wake drops this entry so a late failure can't schedule a retry.
+      if (!waiting.has(id)) waiting.set(id, { tries: 0 });
       waking.set(
         id,
-        Promise.resolve(id).then(wake).finally(() => {
-          waking.delete(id);
-          tick();
-        }),
+        Promise.resolve(id)
+          .then(wake)
+          .finally(() => {
+            waking.delete(id);
+            tick();
+          }),
       );
     }
   }
 
   async function wake(id: string) {
-    const failed = await o.wake(id).catch((e: unknown): NotWoken => ({ why: String(e), busy: false }));
+    if (!waiting.has(id)) return;
+    const failed = await o
+      .wake(id)
+      .catch((e: unknown): NotWoken => ({ why: String(e), busy: false }));
     if (!failed || !on) return void waiting.delete(id);
-    const before = waiting.get(id);
-    const tries = (before?.tries ?? 0) + (failed.busy ? 0 : 1);
-    waiting.set(id, { why: failed.why, tries });
-    next.set(id, o.now() + (failed.busy ? BUSY_MS : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** (tries - 1), SCHEDULE_LIMITS.retryMaxMs)));
+    const retry = waiting.get(id);
+    if (!retry) return;
+    if (!failed.busy) retry.tries++;
+    const delay = failed.busy
+      ? BUSY_MS
+      : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** (retry.tries - 1), SCHEDULE_LIMITS.retryMaxMs);
+    next.set(id, o.now() + delay);
     // Once for each reason, however often it is tried again.
-    if (failed.why === before?.why) return;
+    if (failed.why === retry.why) return;
+    retry.why = failed.why;
     const line = `its due schedules wait: ${failed.why}`;
     if (failed.busy) o.log(`${id}: ${line}`);
     else o.scheduleError(id, line);
@@ -69,6 +80,7 @@ export function createWakes(o: {
   return {
     /** Wakes `id` at `at`, in place of any earlier time; null: not at all. */
     set(id: string, at: number | null) {
+      waiting.delete(id);
       if (at === null) next.delete(id);
       else next.set(id, at);
       tick();
