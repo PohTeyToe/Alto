@@ -2,7 +2,7 @@
 // process (@assistant-ui/pinboard/sandbox) running the file's build of the app's class, unchanged, through the kit's
 // boxModules. The box can touch only its own folder; what the host keeps for the file (its blobs' index and bytes, its
 // sealing key, its schedules) sits in a folder of the host's beside it, which the box never reaches. Pinboard stops an
-// idle file's box, sooner when another file needs its slot (server.ts callFile), and the next request, or the next
+// idle file's box, sooner when another file needs its slot (server.ts closeIdleAtCapacity), and the next request, or the next
 // schedule due (wakes.ts), starts it again on the same folder. A deleted file's row is gone before its instance is
 // evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
 import { randomBytes } from "node:crypto";
