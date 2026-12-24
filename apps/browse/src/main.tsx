@@ -849,16 +849,20 @@ function App() {
       const folders = entries.flatMap((e) => (e.kind === "folder" ? [e.folder] : [])).sort((a, c) => pathTo(index, c.host, c.id).length - pathTo(index, a.host, a.id).length);
       const gone = async () => {
         // Alto asks once for them all; folders go only when they are empty, so after what may be in them.
+        let still: unknown[] = [];
         if (keys.length)
           await alto.files.openInApp(`drop:${JSON.stringify(keys)}`).catch((e: unknown) => {
-            // Some couldn't be: the others went all the same.
-            const still = e instanceof CloudError ? e.details.still : undefined;
-            if (Array.isArray(still)) went(keys.filter((key) => !still.includes(key)));
-            throw e;
+            // Some couldn't be: the others went all the same, and the folders are still to go.
+            const left = e instanceof CloudError ? e.details.still : undefined;
+            if (!Array.isArray(left)) throw e;
+            still = left;
           });
-        went(keys);
+        went(keys.filter((key) => !still.includes(key)));
         setBeside((was) => without(was, (t) => entries.some((e) => e.kind === "app" && e.app.did === t.file.app.did)));
-        await each(folders, (d) => alto.files.folders.delete(d.host, d.id));
+        if (!still.length) return each(folders, (d) => alto.files.folders.delete(d.host, d.id));
+        const stay = entries.flatMap((e) => (e.kind === "file" && still.includes(e.file.key) ? [e.name] : []));
+        for (const d of folders) await alto.files.folders.delete(d.host, d.id).catch(() => stay.push(d.name));
+        throw new Error(`Still there: ${stay.join(", ")}.`);
       };
       void run(gone, failing);
     },
