@@ -15,6 +15,8 @@ export interface GooeyAction {
   label: string;
   /** Given the plus, for a menu to open from: the action's own droplet is on its way back by then. Null opened from elsewhere, with no plus. */
   onClick: (plus: HTMLButtonElement | null) => void;
+  /** It takes the focus in the page (a dialog): as a menu's row it waits for the menu to be gone (HeaderMenus.tsx AltoMenu). */
+  takesFocus?: true;
 }
 
 export function GooeyPlus({ actions, label, icon, onOpen, toward = "left", className = "", open: held, onClose }: {

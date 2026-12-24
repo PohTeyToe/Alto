@@ -183,8 +183,9 @@ export function AltoMenu({ side, sideOffset, align, container, onHome, onClose, 
   // An open file is one page, whatever its address: its own, once the cloud names it, or its app's next step.
   const page = tabAt(pathname)?.id ?? pathname;
   useEffect(() => close.current(), [page]);
-  // What a pick does waits for the menu to be gone: until then the page under it takes no focus, and then its button has
-  // it back, so what opens (Settings, Help's actions, the video) takes it from there.
+  // A pick acts in its own tap: only there does the browser open a tab, Safari from the installed app or an install
+  // dialog. One that takes the focus in the page (Settings, Help's actions, the video) waits for the menu to be gone:
+  // until then the page under it takes none, and then its button has it back.
   const next = useRef<() => void>(undefined);
   const then = (fn: () => void) => () => void (next.current = fn);
   return (
@@ -219,13 +220,13 @@ export function AltoMenu({ side, sideOffset, align, container, onHome, onClose, 
         Manage accounts
       </DropdownMenuItem>
       {cloud.status === "signed-out" && (
-        <DropdownMenuItem className={row} onSelect={then(() => void signIn())}>
+        <DropdownMenuItem className={row} onSelect={() => void signIn()}>
           <Icon name="login-01" />
           Sign in
         </DropdownMenuItem>
       )}
       {cloud.status === "signed-in" && (
-        <DropdownMenuItem className={row} onSelect={then(() => void signOut())}>
+        <DropdownMenuItem className={row} onSelect={() => void signOut()}>
           <Icon name="logout-01" />
           {/* Of several, it signs out of the Alto Cloud's alone. */}
           <span className="truncate">{accounts.length > 1 ? `Sign out of ${accounts.find((a) => a.host === CLOUD)?.label}` : "Sign out"}</span>
@@ -233,7 +234,7 @@ export function AltoMenu({ side, sideOffset, align, container, onHome, onClose, 
       )}
       <DropdownMenuSeparator className={line} />
       {updateReady && (
-        <DropdownMenuItem className={row} onSelect={then(applyUpdate)}>
+        <DropdownMenuItem className={row} onSelect={applyUpdate}>
           <Icon name="refresh" />
           Reload to update
         </DropdownMenuItem>
@@ -243,7 +244,7 @@ export function AltoMenu({ side, sideOffset, align, container, onHome, onClose, 
         Settings
       </DropdownMenuItem>
       {cloud.status === "signed-in" && onHelp && (
-        <DropdownMenuItem className={row} onSelect={then(() => navigate("/agents"))}>
+        <DropdownMenuItem className={row} onSelect={() => navigate("/agents")}>
           <Icon name="robot-01" />
           Agents
         </DropdownMenuItem>
@@ -262,17 +263,17 @@ export function AltoMenu({ side, sideOffset, align, container, onHome, onClose, 
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className={subPanel}>
             {help.map((a) => (
-              <DropdownMenuItem key={a.label} className={row} onSelect={then(() => a.onClick(null))}>
+              <DropdownMenuItem key={a.label} className={row} onSelect={a.takesFocus ? then(() => a.onClick(null)) : () => a.onClick(null)}>
                 <Icon name={a.icon} />
                 {a.label}
               </DropdownMenuItem>
             ))}
             {help.length > 0 && <DropdownMenuSeparator className={line} />}
-            <DropdownMenuItem className={row} onSelect={then(() => navigate("/privacy"))}>
+            <DropdownMenuItem className={row} onSelect={() => navigate("/privacy")}>
               <Icon name="square-lock-02" />
               Privacy policy
             </DropdownMenuItem>
-            <DropdownMenuItem className={row} onSelect={then(() => navigate("/terms"))}>
+            <DropdownMenuItem className={row} onSelect={() => navigate("/terms")}>
               <Icon name="file-01" />
               Terms
             </DropdownMenuItem>
@@ -280,7 +281,7 @@ export function AltoMenu({ side, sideOffset, align, container, onHome, onClose, 
         </DropdownMenuSub>
       )}
       {install && onHelp && (
-        <DropdownMenuItem className={row} onSelect={then(install)}>
+        <DropdownMenuItem className={row} onSelect={install}>
           <Icon name="download-01" />
           Install {PRODUCT_NAME}
         </DropdownMenuItem>
@@ -445,7 +446,7 @@ function Notifications({ open, then }: { open: (path: string) => void; then: (fn
               <li key={`${n.at}-${n.title}`}>
                 {n.path ? (
                   // A notice that opens its file: the whole notice is the button.
-                  <DropdownMenuItem className={`account-note-open ${words} grid gap-0 cursor-pointer focus:[&_strong]:underline`} onSelect={then(() => open(n.path!))}>
+                  <DropdownMenuItem className={`account-note-open ${words} grid gap-0 cursor-pointer focus:[&_strong]:underline`} onSelect={() => open(n.path!)}>
                     {text}
                   </DropdownMenuItem>
                 ) : (
