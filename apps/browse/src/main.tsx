@@ -19,12 +19,12 @@ import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, placeOf, samePlace, settled, sharedTargets, silentApps, sortsOf, unlisted, wayTo, withFavorite, type Entry, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, samePlace, settled, sharedTargets, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
-import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Glyph, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
+import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Glyph, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, useViews, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -266,6 +266,7 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
   const b = useBrowse();
   const { isOpen } = usePanels();
   const narrow = useNarrow();
+  const views = useViews();
   // With both panels open the bar may be short of room on a wide page too: what it holds goes by its own width.
   const first = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState<"words" | "icons" | "pill">(narrow ? "pill" : "words");
@@ -360,8 +361,8 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
         <>
           {tight ? <div className="pill">{add}</div> : add}
           <div className="pill">
-            <div className="views" role="radiogroup" aria-label="View" onKeyDown={(e) => radioKeys(e, (i) => b.setView(VIEWS[i]!.value))}>
-              {VIEWS.map((v) => (
+            <div className="views" role="radiogroup" aria-label="View" onKeyDown={(e) => radioKeys(e, (i) => b.setView(views[i]!.value))}>
+              {views.map((v) => (
                 <IconButton key={v.value} icon={v.icon} label={v.label} role="radio" aria-checked={b.view === v.value} tabIndex={b.view === v.value ? 0 : -1} className={cx(b.view === v.value && "is-on")} onClick={() => b.setView(v.value)} />
               ))}
             </div>
@@ -392,8 +393,8 @@ function PathBar() {
   const b = useBrowse();
   const index = b.index;
   if (!index) return <footer className="path" />;
-  const found = b.gathered && b.picked?.kind === "file" ? b.picked.file : undefined;
-  const place = found ? placeOf(index, found) : b.place;
+  const found = b.gathered && b.picked ? holderOf(index, b.picked) : undefined;
+  const place = found ?? b.place;
   const crumbs: { label: string; to?: Place; drop?: string }[] = [];
   if (b.query && !found) crumbs.push({ label: "Search" });
   else if (place.at !== "folder") crumbs.push({ label: placeName(index, place) });
@@ -430,8 +431,8 @@ function PathBar() {
         {/* Wherever this is, of every host. One not heard from yet has a skeleton for its count. */}
         {unlisted(index, { at: "library" }, "")}
       </span>
-      {!unlisted(index, b.place, b.query) && (
-        <SkeletonReveal loading={awaited(index, b.place, b.query).length > 0} skeleton={<Skeleton width={44} />}>
+      {b.short !== "unread" && (
+        <SkeletonReveal loading={b.short === "waiting"} skeleton={<Skeleton width={44} />}>
           <span className="path-count">{b.several.length > 0 ? `${countOf(b.several)} selected` : [b.entries.length < b.total && `${b.entries.length} of`, b.query ? `${b.total} found` : items(b.total)].filter(Boolean).join(" ")}</span>
         </SkeletonReveal>
       )}
@@ -575,13 +576,15 @@ function App() {
 
   /** Listings started: only the newest one's answer shows (an older one may answer after a change). */
   const reads = useRef(0);
-  const made = useRef<Made>({ ids: new Set(), names: new Set(), since: Infinity });
+  const made = useRef<Made>({ ids: [], copies: [], since: Infinity });
   const list = useCallback(async () => {
     const n = ++reads.current;
     try {
       const listed = await alto.files.all();
       if (n !== reads.current) return;
-      setListed((was) => joining(keepingWhile(listed, was), was, made.current));
+      const own = made.current;
+      setListed((was) => joining(keepingWhile(listed, was), was, own));
+      made.current = unlistedOf(own, listed);
       setFailed(undefined);
     } catch (e) {
       if (n !== reads.current) return;
@@ -624,11 +627,14 @@ function App() {
     await load();
   }
 
-  const restore = (t: TrashedFile) => (made.current.ids.add(`file:${t.key}`), alto.files.restore(t.key));
+  const restore = (t: TrashedFile) => (made.current.ids.push(`file:${t.key}`), alto.files.restore(t.key));
+
+  /** A tab's file as it is listed now, or as it was when the tab was opened. */
+  const nowOf = (tab: FileEntry) => (index && (entryOf(index, tab.id) as FileEntry | undefined)) ?? tab;
 
   /** Files that went from here: out of the list and the panel now, though their host may be a while listing the rest again. */
   function went(keys: string[]) {
-    setBeside((was) => without(was, (t) => keys.includes(t.file.key)));
+    setBeside((was) => without(was, (t) => keys.includes(nowOf(t).file.key)));
     setListed((was) => was && { ...was, files: was.files.filter((f) => !keys.includes(f.key)) });
   }
 
@@ -636,8 +642,9 @@ function App() {
   const place = index ? nearest(index, trail.places[trail.at]!) : trail.places[trail.at]!;
   // Recents and Trash have an order of their own, and every other page shares one: by name where it has no such order.
   const chosen = orderFrom(isTimed(place) ? timed : sort);
-  const order = sortsOf(place).some((s) => s.value === chosen.by) ? chosen : { by: isTimed(place) ? ("date" as const) : ("name" as const), back: false };
-  const all = !index ? [] : query.trim() ? findEntries(index, query) : inOrder(index, entriesIn(index, trash, place), order);
+  const held = index ? entriesIn(index, trash, place) : [];
+  const order = sortsOf(place, "", held).some((s) => s.value === chosen.by) ? chosen : { by: isTimed(place) ? ("date" as const) : ("name" as const), back: false };
+  const all = !index ? [] : query.trim() ? findEntries(index, query) : inOrder(index, held, order);
   const facets = index ? facetsOf(index, place, query.trim()) : [];
   const entries = filters(filter) ? all.filter((e) => passes(facets, filter, e)) : all;
   // What is selected is one of the things here: one that moved away or was deleted is selected no more.
@@ -646,6 +653,8 @@ function App() {
   const several = there.length > 1 && view !== "gallery" ? there : [];
   const selected = several.length ? "" : marked.length === 1 ? marked[0]! : (there[0]?.id ?? "");
   const picked = entries.find((e) => e.id === selected);
+  const inTrash = place.at === "trash" && !query.trim();
+  const short = !index || (inTrash && !binned) || awaited(index, place, query.trim()).length ? "waiting" : (inTrash && (binned === "failed" || trashUnread(trash))) || unlisted(index, place, query.trim()) ? "unread" : undefined;
   // Where New puts things: in this folder, else at the top of the host that keeps folders. This device takes neither.
   const own = place.at === "folder" ? index?.hosts.find((h) => h.id === place.host) : undefined;
   const keeps = own?.folders ? own : index?.hosts.find((h) => h.folders);
@@ -684,6 +693,10 @@ function App() {
     go({ ...place, folder: index.folders.find((d) => d.host === place.host && d.id === place.folder)?.parent ?? "" }, folderId(place.host, place.folder));
   }
 
+  /** What is on the page once something awaited is done. */
+  const now = useRef({ place, selected, query });
+  now.current = { place, selected, query };
+
   const wantsFocus = useRef(false);
   useEffect(() => {
     if (!wantsFocus.current) return;
@@ -721,6 +734,7 @@ function App() {
     query: query.trim(),
     entries,
     total: all.length,
+    short,
     selected,
     picked,
     several,
@@ -779,7 +793,7 @@ function App() {
       asks({
         kind: "move",
         title: `Move ${entry.name}`,
-        value: entry.kind === "file" ? (placeOf(index, entry.file) as Extract<Place, { at: "folder" }>).folder : entry.folder.parent,
+        value: holderOf(index, entry)!.folder,
         // Where it is now is a choice for a draft: moving it there saves it.
         draft: entry.kind === "file" && isDraft(entry.file),
         targets: targetsWith(at, moveTargets(index, at, entry.kind === "folder" ? entry.folder.id : undefined)),
@@ -791,8 +805,9 @@ function App() {
       const host = entry.kind === "file" ? entry.file.host : entry.folder.host;
       const move = async () => {
         await (entry.kind === "file" ? alto.files.move(entry.file.key, to, { from: entry.name }) : alto.files.folders.move(host, entry.folder.id, to));
-        // From a folder's page the person goes with it, so what they had selected is still there.
-        if (place.at === "folder" && selected === entry.id) go({ at: "folder", host, folder: to }, entry.id);
+        // From a folder's page the person goes with it, so what they had selected is still there: unless they have gone on meanwhile.
+        const is = now.current;
+        if (place.at === "folder" && samePlace(is.place, place) && is.selected === entry.id && !is.query.trim()) go({ at: "folder", host, folder: to }, entry.id);
       };
       void run(move, `Couldn't move ${entry.name}.`);
     },
@@ -831,7 +846,7 @@ function App() {
     moveAll(entries) {
       const to = index && sharedTargets(index, entries);
       if (!to) return;
-      const at = new Set(entries.map((e) => (e.kind === "file" ? (placeOf(index, e.file) as Extract<Place, { at: "folder" }>).folder : e.kind === "folder" ? e.folder.parent : "")));
+      const at = new Set(entries.map((e) => holderOf(index, e)!.folder));
       asks({
         kind: "move",
         title: `Move ${items(entries.length)}`,
@@ -839,7 +854,7 @@ function App() {
         // In folders of their own, where the first one is is a choice too, as for a draft.
         draft: at.size > 1 || entries.some((e) => e.kind === "file" && isDraft(e.file)),
         targets: targetsWith(to.host, to.targets),
-        done: (folder) => void moveInto(entries.flatMap(carriedOf), to.host, folder),
+        done: (folder) => void moveInto(going(index, entries.flatMap(carriedOf), to.host, folder), to.host, folder),
       });
     },
     removeAll(entries) {
@@ -893,7 +908,7 @@ function App() {
     async fork(f, into) {
       try {
         const title = await alto.files.fork(f.key, { from: f.title, ...(into ? { into } : {}) });
-        made.current.names.add(title);
+        made.current.copies.push({ did: into ?? f.app.did, title });
         say(into ? `${title} is in your fork of ${f.forks?.find((x) => x.did === into)?.name ?? f.app.name}.` : `Made ${title}.`);
       } catch (e) {
         if (!cancelled(e)) say(`Couldn't ${into ? "fork" : "duplicate"} ${f.title}. ${why(e)}`, true);
@@ -924,11 +939,16 @@ function App() {
         say(`Couldn't ${on ? "add" : "remove"} ${entry.name}. ${why(e)}`, true);
       });
     },
-    // A file keeps its tab when its key changes, as one on this device does when Alto moves it to the cloud.
+    // A file keeps its tab, and runs on in it, when its key changes, as one on this device does when Alto moves it to the cloud.
     tabs: beside.tabs,
     shown: beside.shown,
     showTab: (id) => setBeside((was) => ({ ...was, shown: [id, ...was.shown.filter((x) => x !== id)] })),
-    openHere: (entry) => setBeside(({ tabs, shown }) => ({ tabs: tabs.some((t) => t.id === entry.id) ? tabs : [...tabs, entry], shown: [entry.id, ...shown.filter((x) => x !== entry.id)] })),
+    openHere: (entry) =>
+      setBeside(({ tabs, shown }) => {
+        const tab = tabs.find((t) => nowOf(t).id === entry.id);
+        const { id } = tab ?? entry;
+        return { tabs: tab ? tabs : [...tabs, entry], shown: [id, ...shown.filter((x) => x !== id)] };
+      }),
     closeTab: (id) => setBeside((was) => without(was, (t) => t.id === id)),
     emptyTrash() {
       // Only what the person was shown goes.
@@ -941,7 +961,8 @@ function App() {
         done: () => run(() => alto.files.emptyTrash(shown), "Couldn't empty Trash."),
       });
     },
-    openSettings: () => void alto.openSettings().catch((e: unknown) => say(`Couldn't open Settings. ${why(e)}`, true)),
+    // Alto's Settings are over this page, which has the focus again once they are closed: an account or a location may be gone by then.
+    openSettings: () => (addEventListener("focus", () => void load(), { once: true }), void alto.openSettings().catch((e: unknown) => say(`Couldn't open Settings. ${why(e)}`, true))),
     // Alto goes to its page, in this one's place.
     openStore: index && hasStore(index) && place.at === "apps" && !query.trim() ? () => void alto.files.openInApp("app:store").catch((e: unknown) => say(`Couldn't open ${STORE_NAME}. ${why(e)}`, true)) : undefined,
     newFolder: keeps && (() => {
@@ -957,7 +978,7 @@ function App() {
         done: async (name, look) => {
           try {
             const { id } = await alto.files.folders.create(keeps.id, name, there.folder, look);
-            made.current.ids.add(folderId(keeps.id, id));
+            made.current.ids.push(folderId(keeps.id, id));
             await load();
             go(here ? place : there, folderId(keeps.id, id));
           } catch (e) {
@@ -1017,7 +1038,7 @@ function App() {
         e.stopPropagation();
         if (what.some((d) => d.host !== at)) return say("A file moves between folders on its own host only.", true);
         // Let go where it was dragged from, a draft stays one.
-        void moveInto(what.filter((d) => index && dropMoves(index, d, at, into)), at, into);
+        if (index) void moveInto(going(index, what, at, into).filter((d) => dropMoves(index, d, at, into)), at, into);
       },
     }),
   };

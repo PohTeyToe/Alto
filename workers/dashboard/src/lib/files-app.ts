@@ -7,7 +7,7 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { addHomePin, changeFavorites, getApp, getFavorites, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, type AppSummary } from "./apps";
+import { addHomePin, changeFavorites, getApp, getFavorites, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, type AppSummary, type HomePin } from "./apps";
 import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
@@ -79,7 +79,7 @@ const BROWSE_WAIT_MS = 400;
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; downloads: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; you?: { name: string; image?: string }; account?: { name: string; image?: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; downloads: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; account?: { name: string; image?: string; host: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -89,7 +89,6 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   people();
   const [t, apps, { hidden }, pins, saved, favorites] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), getFavorites()]);
   const account = accountNow();
-  const you = account.status === "signed-in" ? account.user : undefined;
   // Not another host's while the cloud's sign-in is unread.
   const first = account.status === "loading" ? undefined : accountsOf(account, saved)[0];
   const named = people();
@@ -97,7 +96,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   // Of the cloud, only these apps' files aren't in it.
   const late = parts ? t.late : undefined;
   const states = late ? new Map([...t.states].filter(([host]) => host !== CLOUD)) : t.states;
-  const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId)), liveWorkerHosts().map((h) => h.id), t.folders, apps, states, named?.files);
+  const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId) && !(f.host === DEVICE && removalOf(f.app.id))), liveWorkerHosts().map((h) => h.id), t.folders, apps, states, named?.files);
   const off = new Set(hidden);
   const pinned = new Set(pins.map((p) => p.key).filter((key) => !off.has(key)));
   // A pin names a file by its key, or by its live file here.
@@ -106,6 +105,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   const drops = new Map(t.files.map((f) => [f.key, canLeave(f) ? ("leave" as const) : deleteKind(f) === "remove" ? ("remove" as const) : undefined]));
   // A favorite that was on this device when it was made one is named by its live file here, as a pin may be.
   const keys = new Map<string, string>(t.files.flatMap((f) => (f.liveFile ? [[`file:${f.liveFile.id}`, `file:${f.key}`]] : [])));
+  // And so may a file open in Browse: its key was that until it moved to a host.
+  const was = new Map(t.files.flatMap((f) => (f.liveFile && f.liveFile.id !== f.key ? [[f.key, f.liveFile.id] as const] : [])));
   const slots = slotKeys(apps);
   const appOn = (a: AppSummary) => ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
   const onHome = { onHome: true as const };
@@ -124,11 +125,9 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     // At once, whatever is still being asked: an app is coming, silent, or in, never neither.
     ...(late ? { silentDids: [...t.silent!] } : {}),
     ...((await storeOpen()) ? { store: true } : {}),
-    // Who is signed in, named there when `account` is left out.
-    ...(you && (you.name ?? you.email) ? { you: { name: (you.name ?? you.email)!, ...(you.image ? { image: you.image } : {}) } } : {}),
-    // Who the foot of Browse's sidebar names, as the header's menu does: null for a guest, signed in nowhere. Left out while the cloud can't say.
-    ...(first ? { account: { name: first.label, ...(first.image ? { image: first.image } : {}) } } : account.status === "signed-out" ? { account: null } : {}),
-    files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}), ...(drops.get(f.key) ? { drop: drops.get(f.key) } : {}) })),
+    // Who the foot of Browse's sidebar names, as the header's menu does: null for a guest, signed in nowhere. `host`: where they are that. Left out while the cloud can't say.
+    ...(first ? { account: { name: first.label, host: first.host, ...(first.image ? { image: first.image } : {}) } } : account.status === "signed-out" ? { account: null } : {}),
+    files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}), ...(drops.get(f.key) ? { drop: drops.get(f.key) } : {}), ...(was.has(f.key) ? { was: was.get(f.key) } : {}) })),
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
     apps: apps
       .filter((a) => !mayListFiles(a.bundleId) && !removalOf(a.id))
@@ -155,8 +154,22 @@ async function namesOf(id: string): Promise<string[]> {
   const live = id.startsWith("file:") ? (await findFile(id.slice("file:".length)).catch(() => undefined))?.liveFile?.id : undefined;
   return [id, ...(live ? [`file:${live}`] : [])];
 }
+/** The size of each widget Browse took off Home, by the thing's id there: its Undo is Add to Home, which puts it back as it was. */
+const sizes = new Map<string, HomePin["view"]>();
 /** Takes a file or a folder off Home. */
-export const offHome = async (id: string): Promise<void> => removeHomePins((await namesOf(id)).map((name) => PIN + name));
+export async function offHome(id: string): Promise<void> {
+  const keys = (await namesOf(id)).map((name) => PIN + name);
+  const pins = (await getHomePins()).filter((p) => keys.includes(p.key));
+  if (!pins.length) throw new CloudError("not-found", "Its icon wasn't found there. Try again.");
+  sizes.set(id, pins[0]!.view);
+  await removeHomePins(keys);
+}
+/** What Home shows a thing as again, once. */
+function sizeAgain(id: string): Pick<HomePin, "view"> {
+  const view = sizes.get(id);
+  sizes.delete(id);
+  return view ? { view } : {};
+}
 
 /** What Browse's Favorite opens, on and off, before the thing's id there. `favorites` in alto.files.all() says this shell has it. */
 export const FAVORITE = "favorite:";
@@ -185,7 +198,13 @@ export async function removeListed(key: string, ask: Ask): Promise<void> {
   if (!app) throw new CloudError("no-app", "That app is gone.");
   const { local, ...question } = await removeAppConfirm(app);
   if (!(await ask(question))) throw new CloudError("cancelled", "Nothing was removed.");
-  void removeApps([{ id: app.id, local, install: app.install }]);
+  void removeSaid([{ id: app.id, local, install: app.install }], [app]);
+}
+/** Removes them, and says which are still here after all: Browse hears nothing more once it has its answer. Home says why (removeApps). */
+async function removeSaid(removals: Parameters<typeof removeApps>[0], apps: AppSummary[]): Promise<void> {
+  await removeApps(removals);
+  const still = (await Promise.all(apps.map((a) => getApp(a.id)))).flatMap((a) => (a ? [a.name] : []));
+  if (still.length) say(`Couldn't remove ${new Intl.ListFormat("en").format(still)}. Home says why.`, true);
 }
 
 /** What Browse's Delete and Remove open for several things at once, before their keys as JSON: files alone, or apps alone. `several` in alto.files.all() says this shell has it. */
@@ -199,7 +218,7 @@ export async function dropListed(list: string, ask: Ask, erase: Eraser): Promise
     if (apps.length !== keys.length) throw new CloudError("changed", "One of them is gone. Nothing was removed.");
     const { local, ...question } = await removeAppsConfirm(apps);
     if (!(await ask(question))) throw new CloudError("cancelled", "Nothing was removed.");
-    void removeApps(apps.map((a, i) => ({ id: a.id, local: local[i]!, install: a.install })));
+    void removeSaid(apps.map((a, i) => ({ id: a.id, local: local[i]!, install: a.install })), apps);
     return;
   }
   dropCloudTreeCache();
@@ -440,11 +459,11 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       if (unread) throw filesUnread([host]);
       const folder = hostFolders.find((d) => d.host === host && d.id === msg.id);
       if (!folder) throw new CloudError("no-folder", "That folder is gone.");
-      return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name, look: { color: folder.color, icon: folder.icon } }) };
+      return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name, look: { color: folder.color, icon: folder.icon }, ...sizeAgain(`folder:${host}:${folder.id}`) }) };
     }
     const f = await findFile(msg.key);
     if (!f || f.app.bundleId === self) throw gone();
-    return { added: await addHomePin({ kind: "file", id: f.key, name: savedName(f), app: f.app.bundleId }) };
+    return { added: await addHomePin({ kind: "file", id: f.key, name: savedName(f), app: f.app.bundleId, ...sizeAgain(`file:${f.key}`) }) };
   }
   if (op === "new") {
     // The shell's New dialog, at the Files app's host and folder; the user picks the app. Opens it in that app.

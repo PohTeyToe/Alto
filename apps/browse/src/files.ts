@@ -6,6 +6,7 @@ import { byName, canMove, folderOf, moveTargets as targetsOn, pathTo, sharedHow 
 
 /** Where the pane is: one of the sidebar's lists, or a folder on a host ("" is the host's top). Library is everything, Home what is on Alto's Home, and Files every host's top as one. */
 export type Place = { at: "library" } | { at: "recents" } | { at: "apps" } | { at: "home" } | { at: "files" } | { at: "shared" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
+export type FolderPlace = Extract<Place, { at: "folder" }>;
 export type SortBy = "name" | "kind" | "size" | "date";
 /** What things are in order of. Sizes and dates run from the largest and the newest; `back`: the other way. */
 export interface Order {
@@ -37,10 +38,16 @@ export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).ap
 export const hasStore = (index: FileIndex) => (index as { store?: true }).store === true;
 /** Whether Alto's New app dialog opens from here (the shell's `newApp`, in no SDK type yet): an older shell has no way to it. */
 export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newApp === true;
-/** Who the person is, as Alto has them signed in (`you`, in no SDK type yet). */
-export const youIn = (index: FileIndex) => (index as { you?: { name: string; image?: string } }).you;
-/** The account the person is in Alto with, null for a guest (the shell's `account`, in no SDK type yet). Undefined when it can't say: an older shell says only `you`. */
-export const accountIn = (index: FileIndex) => (index as { account?: { name: string; image?: string } | null }).account ?? ("account" in index ? null : youIn(index));
+/**
+ * The account the person is in Alto with, and the host it is on: the Alto cloud's, else the first other host's, whose
+ * name may be just that host's address. Null for a guest, undefined while the shell can't say (its `account`, in no SDK type yet).
+ */
+export const accountIn = (index: FileIndex) => (index as { account?: { name: string; image?: string; host?: string } | null }).account;
+/** The same, where it is `host`'s. */
+export const accountOn = (index: FileIndex, host: string) => {
+  const account = accountIn(index);
+  return account?.host === host ? account : undefined;
+};
 /** Whether the shell takes a file or a folder off Home for Browse (its `offHome`, in no SDK type yet). */
 export const takesOffHome = (index: FileIndex) => (index as { offHome?: true }).offHome === true;
 /** Whether the shell saves a copy of a file to this device (its `downloads`, in no SDK type yet). */
@@ -193,12 +200,20 @@ function lacked(index: FileIndex, host: string, did?: string): boolean {
   return host === "cloud" && did !== undefined && (silentDids(index).includes(did) || (!kept && filesComing(index).includes(did)));
 }
 
-/** What the person made here themselves, which is never late: by id, a copy by the name it got, and a new file by when it was opened. */
+/** What the person made here themselves, which is never late, until it is listed (unlistedOf): by id, a copy by its app and the name it got, and a new file by when it was opened. */
 export interface Made {
-  ids: Set<string>;
-  names: Set<string>;
+  ids: string[];
+  copies: { did: string; title: string }[];
   since: number;
 }
+/** A copy goes on the Alto cloud. */
+const isCopy = (f: IndexedFile, { did, title }: Made["copies"][number]) => f.host === "cloud" && f.app.did === did && f.title === title;
+/** What of `made` isn't in `index` yet. What is has its place, and is like any other once its host drops out and comes back. */
+export const unlistedOf = (made: Made, index: FileIndex): Made => ({
+  ...made,
+  ids: made.ids.filter((id) => !entryOf(index, id)),
+  copies: made.copies.filter((c) => !index.files.some((f) => isCopy(f, c))),
+});
 
 /**
  * `next`, which knows what of it came late: a file or folder whose own host, or app's store, wasn't in what the person looks at
@@ -210,8 +225,8 @@ export function joining(next: FileIndex, was: FileIndex | undefined, made: Made)
   const seen = new Set([...was.folders.map((d) => folderId(d.host, d.id)), ...was.files.map((f) => `file:${f.key}`)]);
   const late = [
     ...next.folders.filter((d) => lacked(was, d.host)).map((d) => folderId(d.host, d.id)),
-    ...next.files.filter((f) => lacked(was, f.host, f.app.did) && !made.names.has(f.title) && !((f.at ?? 0) >= made.since)).map((f) => `file:${f.key}`),
-  ].filter((id) => !seen.has(id) && !made.ids.has(id));
+    ...next.files.filter((f) => lacked(was, f.host, f.app.did) && !made.copies.some((c) => isCopy(f, c)) && !((f.at ?? 0) >= made.since)).map((f) => `file:${f.key}`),
+  ].filter((id) => !seen.has(id) && !made.ids.includes(id));
   const had = cameOf(was);
   if (!had && !late.length) return next;
   const answer = Math.max(0, ...(had?.values() ?? [])) + 1;
@@ -256,14 +271,17 @@ export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place):
 
 // --- Their order
 
-/** The orders to choose from in a place, by the words its list has over its columns, and which way each runs. */
-export function sortsOf(place: Place): { value: SortBy; label: string; ways: [string, string] }[] {
+/** Whether there is more among these than files. */
+const mixes = (entries: Entry[]) => entries.some((e) => !("file" in e));
+
+/** The orders to choose from in a place, or for what a search found, by the words its list has over its columns, and which way each runs. `entries`: what is shown. */
+export function sortsOf(place: Place, query: string, entries: Entry[]): { value: SortBy; label: string; ways: [string, string] }[] {
   const name = { value: "name" as const, label: "Name", ways: AZ };
   const ways: [string, string] = [place.at === "library" ? "Locations first" : "Folders first", "Files first"];
   // Where there are only files, a file's kind is the app it is of.
-  const kind = { value: "kind" as const, label: "Kind", ways: isTimed(place) || place.at === "shared" ? AZ : ways };
-  if (place.at === "apps") return [name, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
-  if (place.at === "trash") return [name, kind, { value: "date", label: "Deleted", ways: DATES }];
+  const kind = { value: "kind" as const, label: "Kind", ways: mixes(entries) ? ways : AZ };
+  if (place.at === "apps" && !query) return [name, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
+  if (place.at === "trash" && !query) return [name, kind, { value: "date", label: "Deleted", ways: DATES }];
   return [name, kind, { value: "size", label: "Size", ways: ["Largest first", "Smallest first"] }, { value: "date", label: "Opened", ways: DATES }];
 }
 const AZ: [string, string] = ["A to Z", "Z to A"];
@@ -411,7 +429,7 @@ function daysOf(at: number | undefined): string {
 export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { label?: string; entries: Entry[] }[] {
   if (by !== "kind" && by !== "date") return [{ entries }];
   const groups = new Map<string, Entry[]>();
-  const mixed = entries.some((e) => !("file" in e));
+  const mixed = mixes(entries);
   for (const entry of entries) {
     const at = amountOf(index, entry, "date");
     const label = by === "date" ? (at === undefined ? "No date" : daysOf(at)) : mixed || !("file" in entry) ? KINDS[entry.kind] : entry.file.app.name;
@@ -430,10 +448,12 @@ export const findEntries = (index: FileIndex, query: string): Entry[] => findByN
 
 export const hostLabel = (index: FileIndex, host: string) => index.hosts.find((h) => h.id === host)?.label ?? host;
 
-/** The folder, app or file with this id, wherever it is. */
+/** The key a file had while it was on this device alone, before Alto moved it to a host (the shell's `was`, in no SDK type yet). */
+const wasKey = (f: IndexedFile) => (f as { was?: string }).was;
+/** The folder, app or file with this id, wherever it is: a file by the one it had before it moved, too. */
 export const entryOf = (index: FileIndex, id: string): Entry | undefined => {
   const folder = index.folders.find((d) => folderId(d.host, d.id) === id);
-  const file = index.files.find((f) => fileEntry(f).id === id);
+  const file = index.files.find((f) => fileEntry(f).id === id || (wasKey(f) && `file:${wasKey(f)}` === id));
   return folder ? folderEntry(folder) : file ? fileEntry(file) : [...locationEntries(index), ...appEntries(index)].find((e) => e.id === id);
 };
 
@@ -463,11 +483,13 @@ export function dropWord(entry: Entry): "Delete" | "Delete forever" | "Leave" | 
 }
 
 /** The folder a file is shown in. */
-export const placeOf = (index: FileIndex, f: IndexedFile): Place => ({ at: "folder", host: f.host, folder: folderOf(index, f) });
+export const placeOf = (index: FileIndex, f: IndexedFile): FolderPlace => ({ at: "folder", host: f.host, folder: folderOf(index, f) });
+/** The same for any thing that is in one: a file or a folder. */
+export const holderOf = (index: FileIndex, entry: Entry): FolderPlace | undefined =>
+  entry.kind === "file" ? placeOf(index, entry.file) : entry.kind === "folder" ? { at: "folder", host: entry.folder.host, folder: entry.folder.parent } : undefined;
 
-/** Where a file is, as a path of names: "Alto cloud › Work › Plans". */
-export const whereIs = (index: FileIndex, host: string, folder: string) => [hostLabel(index, host), ...pathTo(index, host, folder).map((d) => d.name)].join(" › ");
-export const whereFile = (index: FileIndex, f: IndexedFile) => whereIs(index, f.host, folderOf(index, f));
+/** A folder, as a path of names: "Alto cloud › Work › Plans". */
+export const whereIs = (index: FileIndex, { host, folder }: FolderPlace) => [hostLabel(index, host), ...pathTo(index, host, folder).map((d) => d.name)].join(" › ");
 
 /** A place that went away (its host signed out, its folder deleted), or that an older shell doesn't list: the nearest one still there. A host still being asked may have it yet. */
 export function nearest(index: FileIndex, place: Place): Place {
@@ -500,6 +522,17 @@ export function sharedTargets(index: FileIndex, entries: Entry[]): { host: strin
   // Never into one of the folders that move, or under it.
   const under = entries.flatMap((e) => (e.kind === "folder" ? [new Set(moveTargets(index, host, e.folder.id).map((t) => t.value))] : []));
   return { host, targets: moveTargets(index, host).filter((t) => under.every((ok) => ok.has(t.value))) };
+}
+
+/** What goes when `entries` move to a folder of their host: a folder takes what is in it along, and nothing goes into a folder that moves, or under it. */
+export function going<T extends { kind: "file" | "folder"; key: string }>(index: FileIndex, things: T[], host: string, into: string): T[] {
+  const folders = new Set(things.flatMap((t) => (t.kind === "folder" ? [t.key] : [])));
+  const within = (folder: string) => pathTo(index, host, folder).some((d) => folders.has(d.id));
+  if (within(into)) return [];
+  return things.filter((t) => {
+    const file = t.kind === "file" ? index.files.find((f) => f.key === t.key) : undefined;
+    return !within((file ? folderOf(index, file) : index.folders.find((d) => d.host === host && d.id === t.key)?.parent) ?? "");
+  });
 }
 
 /** "2 files, 1 folder". */
@@ -550,9 +583,9 @@ export function authorOf(index: FileIndex, entry: Entry): string | undefined {
   // The folders listed, and what is in Trash, are the person's own.
   const role = file ? roleOf(file) : "owner";
   if (role !== "owner") return role && "shared with you";
-  // On any other host they may go by another name.
+  // On this device they go by the Alto cloud's name.
   const host = entry.kind === "folder" ? entry.folder.host : entry.file.host;
-  return `by ${((host === "cloud" || host === "device") && accountIn(index)?.name) || "you"}`;
+  return `by ${accountOn(index, host === "device" ? "cloud" : host)?.name ?? "you"}`;
 }
 
 /** The address of an app's DID document, where its publisher lists the keys that may sign it (the shell's swbn/identity.ts reads the same one). A did:key has none: it is its key. */
