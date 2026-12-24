@@ -23,7 +23,7 @@
 //   POST   /cli/agents/<id>/grant { device? }  the CLI only: a grant for appos-cli and its refresh token
 // and for sessions on the person's Agentbase hosts (agentbase.ts):
 //   GET    /agents/hosts                    { hosts: [view] }  their hosts, each online or not, with its sessions
-//   POST   /agents/hosts { name, platform } { id, token, name }  this Mac as a host, for Alto's app on it: its main process
+//   POST   /agents/hosts { name, platform, account } { id, token, name }  this Mac as a host of `account`, for Alto's app on it: its main process
 //                                           asks, on the sign-in in its window, and keeps the token. Never a page: the
 //                                           call carries DESKTOP_APP, a header no script in a browser can set
 //   DELETE /agents/hosts/<id>               removes one (its daemon stops dialing)
@@ -75,7 +75,10 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     if (cli) return browserOnly();
     // What comes back is the host's token, which outlives the person's sign-in: a page, even Alto's own, never gets one.
     if (request.headers.get(DESKTOP_APP) !== "1") return fail("app-only", "Alto's app on the Mac adds it.", 403);
-    return registerHost(user, exports, (await jsonBody(request)) as { name?: unknown; platform?: unknown } | null);
+    const body = (await jsonBody(request)) as { name?: unknown; platform?: unknown; account?: unknown } | null;
+    // The person said yes to an account by its email, in the app's own dialog; the window may be signed in to another by now.
+    if (body?.account !== user) return fail("other-account", "Another account is signed in to Alto now. Try again.", 409);
+    return registerHost(user, exports, body);
   }
   const watch = /^\/agents\/hosts\/([^/]+)\/watch$/.exec(path);
   if (watch && request.method === "GET") {
