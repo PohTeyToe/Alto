@@ -55,7 +55,7 @@ import { cleanText } from "../dashboard/src/lib/shown-name";
 import { log, platformKeys, type Env } from "./worker";
 import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
 import { OAUTH } from "./oauth";
-import { SESSION_APP, isChoice, startAsSent, type HostStart } from "./agent-sessions";
+import { PROVIDER_NAMES, SESSION_APP, cantStart, isChoice, isProvider, startAsSent, type HostStart } from "./agent-sessions";
 import { DISCORD_REQUIRED } from "./discord";
 import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
@@ -82,8 +82,6 @@ const TRACE_MAX_BYTES = 64 * 1024 * 1024;
 const CHUNK_MAX_BYTES = 8 * 1024 * 1024;
 /** What one read of a trace returns, at most (it says `more`). */
 const READ_MAX_BYTES = 2 * 1024 * 1024;
-const PROVIDERS = { claude: "Claude Code", codex: "Codex" } as const;
-const isProvider = (name: unknown): name is keyof typeof PROVIDERS => typeof name === "string" && Object.hasOwn(PROVIDERS, name);
 /** A prompt, at most (characters). */
 const PROMPT_MAX = 32_000;
 /** A start's signature, at most (characters of JSON): one is about 600. */
@@ -143,14 +141,6 @@ const parseToken = (request: Request) => {
   const m = /^Bearer (ah_[A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "");
   return m ? { host: m[1]!, secret: m[2]! } : undefined;
 };
-
-/** Why a host, by its last hello, wouldn't start `s` as asked; undefined: it does. An older one would start another agent, or on another model, and say nothing. */
-const cantStart = (host: string, hello: Hello | undefined, s: HostStart) =>
-  s.provider !== "claude" && !hello?.runs?.includes(s.provider)
-    ? `${host} can't run ${isProvider(s.provider) ? PROVIDERS[s.provider] : s.provider} yet: update Agentbase or Alto on it.`
-    : (s.model || s.effort) && hello?.choices !== true
-      ? `${host} can't start an agent on a model or effort you pick yet: update Agentbase or Alto on it, or leave both empty.`
-      : undefined;
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
 
@@ -255,8 +245,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     const h = this.#host();
     if (!h || h.owner !== owner) return { error: "no-host", message: "No such host.", status: 404 };
     if (!this.#connected()) return { error: "host-offline", message: `${h.name} isn't connected right now. Try again in a moment, or open Agentbase on it.`, status: 409 };
-    const why = cantStart(h.name, this.#kv.get<Hello>("hello"), s);
-    if (why) return { error: "host-too-old", message: why, status: 409 };
+    const why = cantStart({ name: h.name, hello: this.#kv.get<Hello>("hello") }, s);
+    if (why) return { error: "cant-start", message: why, status: 409 };
     const sessions = this.#sessions();
     sessions[s.id] = { id: s.id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state: "starting", at: Date.now() };
     this.#keepSessions(sessions);
@@ -363,8 +353,9 @@ export class AgentbaseHost extends DurableObject<Env> {
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
       // What the host may have missed: each in order, on this socket.
       for (const p of this.#pending()) {
-        // It may have gone back to an older version since.
-        const why = p.t === "session.start" ? cantStart(this.#host()?.name ?? "This computer", hello, p) : undefined;
+        // It may have gone back to an older version since. Not installed doesn't end a start that waits: an agent is gone for a
+        // moment while it is updated, and the host says so itself if it still is.
+        const why = p.t === "session.start" ? cantStart({ name: this.#host()?.name ?? "This computer", hello: { ...hello, providers: undefined } }, p) : undefined;
         if (why) this.#state({ id: p.id, state: "error", error: why });
         else this.#send(ws, p);
       }
@@ -858,7 +849,7 @@ const forgetHostOf = (exports: any, user: string, id: string) => exports.Workspa
 export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?: string; signature?: unknown } & HostStart) | string {
   if (typeof body.host !== "string" || !HOST_ID.test(body.host)) return "Name the host by its id.";
   const provider = body.provider ?? "claude";
-  if (!isProvider(provider)) return `provider is one of ${Object.keys(PROVIDERS).join(", ")}.`;
+  if (!isProvider(provider)) return `provider is one of ${Object.keys(PROVIDER_NAMES).join(", ")}.`;
   if (body.folder !== undefined && (typeof body.folder !== "string" || body.folder.length > 1024)) return "folder is a path on the host.";
   if (body.prompt !== undefined && (typeof body.prompt !== "string" || body.prompt.length > PROMPT_MAX)) return `prompt is text, at most ${PROMPT_MAX} characters.`;
   const choice = (what: "model" | "effort") => (typeof body[what] === "string" ? body[what].trim() : body[what] === undefined ? "" : undefined);

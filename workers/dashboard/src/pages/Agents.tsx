@@ -22,7 +22,7 @@ import { loadFileTree } from "../lib/files";
 import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { filesOnHost, hostLogins } from "../lib/live-workers/saved-hosts";
-import { sessionIdIn } from "../../../cloud/agent-sessions";
+import { cantStart, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection, renewSignIn } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -39,8 +39,6 @@ import {
   newFolderIn,
   removeHost,
   startOnHost,
-  PROVIDER_NAMES,
-  cantRun,
   sendMessage,
   setChannel,
   channelOf,
@@ -491,7 +489,7 @@ function HostPage({ id }: { id: string }) {
   const h = hosts?.find((x) => x.id === id);
   if (!hosts) return <AgentsHead>{error ? <p className={agentsError} role="alert">{error}</p> : null}</AgentsHead>;
   if (!h) return <AgentsHead><p className={agentsPageEmpty}>No such host. It may have been removed.</p></AgentsHead>;
-  const agents = h.hello?.providers?.filter((p) => p.kind === "claude" || (p.installed && !cantRun(h, p.kind))) ?? [];
+  const agents = h.hello?.providers?.filter((p) => p.kind === "claude" || (p.installed && !cantStart(h, { provider: p.kind }))) ?? [];
   // Its sessions that run, as the cloud lists them, and those it couldn't read.
   const here = h.sessions.flatMap((hs) => {
     const v = sessions?.find((x) => x.id === hs.id);
@@ -556,7 +554,7 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const navigate = useNavigate();
-  const runs = Object.keys(PROVIDER_NAMES).filter((kind) => !cantRun(host, kind));
+  const runs = Object.keys(PROVIDER_NAMES).filter((kind) => !cantStart(host, { provider: kind }));
   const provider = runs.includes(picked) ? picked : (runs[0] ?? "claude");
   const start = async (e: FormEvent) => {
     e.preventDefault();

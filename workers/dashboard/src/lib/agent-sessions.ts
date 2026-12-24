@@ -244,17 +244,6 @@ export const newFolderIn = (host: AgentbaseHostView | undefined): string => {
   return `A new folder in ${dir.length <= 32 ? dir : `…/${dir.split("/").at(-1)!.slice(-30)}`}`;
 };
 
-/** The agents a host runs, by the names people call them: the cloud starts these alone (workers/cloud/agentbase.ts PROVIDERS). */
-export const PROVIDER_NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex" };
-/** Why `host` can't start this agent now, as its last hello says; undefined: it can. */
-export const cantRun = (host: AgentbaseHostView, provider: string): string | undefined => {
-  const name = PROVIDER_NAMES[provider] ?? provider;
-  const app = host.hello?.confirms ? "Alto" : "Agentbase";
-  if (provider !== "claude" && !host.hello?.runs?.includes(provider)) return `${host.name} can’t run ${name} yet. Update ${app} on it.`;
-  if (host.hello?.providers?.some((p) => p.kind === provider && !p.installed)) return `${name} isn’t installed on ${host.name}. Install it in ${app} there.`;
-  return undefined;
-};
-
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.
  * `open`: an app's start (src/lib/agent-start.ts): that file opens in it first, and its agent hears that file.

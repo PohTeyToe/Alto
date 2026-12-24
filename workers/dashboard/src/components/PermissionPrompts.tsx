@@ -33,7 +33,8 @@ import type { DevicePush } from "../lib/push";
 import { errorLine, noticeLine } from "./looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
 import { altoDesktop } from "../lib/alto-desktop";
-import { cantRun, listHosts, newFolderIn, PROVIDER_NAMES, type AgentbaseHostView } from "../lib/agent-sessions";
+import { cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
+import { listHosts, newFolderIn, type AgentbaseHostView } from "../lib/agent-sessions";
 
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto";
 
@@ -744,7 +745,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
   const picked = online.find((h) => h.id === host);
   /** An older one would start the agent on another model than this sheet says: it gets none, and the sheet says so. */
   const chooses = picked?.hello?.choices === true;
-  const cant = picked && cantRun(picked, provider);
+  const cant = picked && cantStart(picked, { provider });
   const start = () => {
     if (!picked || cant) return;
     setBusy(true);

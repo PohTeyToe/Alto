@@ -29,12 +29,12 @@
 import { movedFromOf, type InstalledApp } from "./apps";
 import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
-import { attachInSession, closeInSession, endSession, listHosts, listSessions, onSessionsChanged, PROVIDER_NAMES, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
+import { attachInSession, closeInSession, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
 import { promptQueue } from "./prompt-queue";
 import { firstPartyDids } from "../../app-moves";
 import { shownName } from "./shown-name";
 import type { Asker } from "./delete-question";
-import { isChoice, sessionIdIn } from "../../../cloud/agent-sessions";
+import { isChoice, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
 
 /** A session as an app sees it (@alto-os/sdk's AgentSession). */
 export interface AppAgentSession {
