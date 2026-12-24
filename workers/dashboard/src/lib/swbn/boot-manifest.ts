@@ -17,9 +17,8 @@ export interface BootManifestInfo {
   buildError?: string;
 }
 
-/** One opening tag: where it starts and ends in the page, and its text. */
+/** One opening tag: where it ends in the page, and its text. */
 interface Tag {
-  at: number;
   end: number;
   text: string;
 }
@@ -35,24 +34,24 @@ export function* openingTags(html: string, ...names: string[]): Generator<Tag> {
   for (let m = start.exec(html); m; m = start.exec(html)) {
     const end = html.indexOf(">", m.index) + 1;
     if (!end) return;
-    yield { at: m.index, end, text: html.slice(m.index, end) };
+    yield { end, text: html.slice(m.index, end) };
     start.lastIndex = end;
   }
 }
 
 /**
- * `html` without what a browser never reads as the page's own elements: comments, <script> and <style> text (a
+ * The parts of `html` but what a browser never reads as the page's own elements: comments, <script> and <style> text (a
  * markup example in a text/plain script), and <template> contents, templates nested in templates included. What the
- * page's <link rel="manifest"> and <title> are looked up in. Read once, as openingTags reads.
+ * page's <link rel="manifest">, <title> and <head> are looked up in. Read once, as openingTags reads.
  */
-function liveHtml(html: string): string {
+function liveParts(html: string): { at: number; text: string }[] {
   const start = /<!--|<(script|style)(?=[\s/>])|<(\/?)template(?=[\s/>])/gi;
-  let live = "";
+  const parts: { at: number; text: string }[] = [];
   let depth = 0;
   let at = 0;
   for (let m = start.exec(html); m; m = start.exec(html)) {
     const [opener, raw, slash] = m;
-    if (!depth) live += html.slice(at, m.index);
+    if (!depth) parts.push({ at, text: html.slice(at, m.index) });
     /** Where what it opens ends: a comment or a script that isn't closed takes the rest of the page. */
     let end: number;
     if (raw) {
@@ -67,7 +66,20 @@ function liveHtml(html: string): string {
     }
     at = start.lastIndex = end;
   }
-  return depth ? live : live + html.slice(at);
+  if (!depth) parts.push({ at, text: html.slice(at) });
+  return parts;
+}
+const liveHtml = (html: string) => liveParts(html).map((p) => p.text).join("");
+
+/** `html` with `added` right after its `<head>`, the one a browser reads (not one in a comment), or before all of it when it has none. */
+export function inHead(html: string, added: string): string {
+  const parts = liveParts(html);
+  const head = openingTags(parts.map((p) => p.text).join(""), "head").next().value;
+  if (!head) return added + html;
+  // Where the tag ends in the live text, then in the page.
+  let left: number = head.end;
+  const part = parts.find((p) => left <= p.text.length || void (left -= p.text.length))!;
+  return html.slice(0, part.at + left) + added + html.slice(part.at + left);
 }
 
 /** The words of the page's own `<title>`: the first with nothing but words in it. */
@@ -93,6 +105,13 @@ export function manifestPath(html: string, primary: string): string | undefined 
     if (href && rel.toLowerCase().split(/\s+/).includes("manifest")) return pathOfUrl(href.replace(/&amp;/g, "&"), primary);
   }
   return undefined;
+}
+
+/** `html` with a link to the manifest at `path` where manifestPath finds it: in its head, or before all of it when the page has another link ahead of that. */
+export function linkManifest(html: string, path: string): string {
+  const link = `<link rel="manifest" href="${path}">`;
+  const linked = inHead(html, link);
+  return manifestPath(linked, "/") === path ? linked : link + html;
 }
 
 /**
