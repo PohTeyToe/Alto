@@ -337,13 +337,17 @@ export function jsonAnswer(answer: StreamedAnswer | ConnectionAnswer, refusals: 
   });
 }
 
-/** What jsonAnswer wrote for a `method` call: the answer, or the refusal it ended in. */
-export function readAnswer(text: string, method: string | undefined): ConnectionResult {
-  const end = text.indexOf("\n");
+/**
+ * What came back for a `method` call (as the app wrote it) that jsonAnswer answers: the answer, or the refusal it ended
+ * in. It reads the response itself, which can break off after its 200; that, or no response at all, is noAnswer.
+ */
+export async function readAnswer(res: Response | undefined, method: unknown): Promise<ConnectionResult> {
   try {
+    const text = await res!.text();
+    const end = text.indexOf("\n");
     return end < 0 ? { ok: JSON.parse(text) as ConnectionAnswer } : (JSON.parse(text.slice(end)) as { refused: RefusalCode; message: string });
   } catch {
-    return asRefused(noAnswer(method));
+    return asRefused(noAnswer(typeof method === "string" ? method.toUpperCase() : undefined));
   }
 }
 

@@ -847,9 +847,9 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   try {
     res = await env.CLOUD.fetch(forward);
   } catch (e) {
-    // The cloud worker threw: say so as JSON the shell can read and retry, never a bare 500.
+    // The cloud worker threw: say so as JSON the shell can read, never a bare 500, and to a write that it may be done.
     console.error("cloud", url.pathname, e instanceof Error ? e.message : String(e));
-    res = Response.json({ error: "cloud-error", message: "The Alto cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
+    res = cutAnswer(request.method);
   }
   if (res.ok && storeOnlyLatest(url.pathname) && !(session && isStoreMember(session, env.STORE_EXTRA_MEMBERS))) {
     const { version, build, did } = (await res.json()) as { version: string; build?: number; did: string };
