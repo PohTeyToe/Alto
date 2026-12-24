@@ -106,6 +106,12 @@ function commitsOf(path: string): string {
   return `${counter} ${wal ? `${wal.size} ${wal.mtimeMs}` : ""}`;
 }
 
+/** Which file is at `path` now, for one put in its place to be told from it; undefined when it is gone or empty. */
+function dataAt(path: string): string | undefined {
+  const s = statSync(path, { throwIfNoEntry: false });
+  return s?.size ? `${s.dev}:${s.ino}` : undefined;
+}
+
 /** A file's schedules, by the shared rules, in its host SQLite. */
 const schedulesIn = (db: DatabaseSync, id: string, o: Pick<FilesOptions, "now" | "setWake">, log?: ScheduleRuntime["log"]) =>
   new Schedules({ exec: (q, ...a) => db.prepare(q).all(...a), setAlarm: (at) => o.setWake(id, at), now: o.now, ...(log ? { log } : {}) });
@@ -116,7 +122,7 @@ export async function armSchedules(o: Pick<FilesOptions, "dataDir" | "now" | "se
   // Until its wake is set, however that fails.
   o.unarmed.add(id);
   // The file was never opened, or this is gone or empty (checkData): nothing may be made in its place.
-  if (!statSync(path, { throwIfNoEntry: false })?.size) return;
+  if (!dataAt(path)) return;
   const db = new DatabaseSync(path);
   try {
     await schedulesIn(db, id, o).arm();
@@ -200,13 +206,15 @@ function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): 
  * Refuses a file that has run and has lost a piece of its data (a backup without one of its folders, a disk that isn't
  * mounted): opened, it would get a new, empty one in its place, as if nothing were wrong. SQLite also takes an empty
  * file, as a cut-off copy can leave, for a new database. Every altod has made all three before it recorded `ran`, so
- * neither a crash nor a file from an older one brings this.
+ * neither a crash nor a file from an older one brings this. Answers which databases are there (dataAt).
  */
-function checkData(o: FilesOptions, { id, ran }: FileRow) {
+function checkData(o: FilesOptions, { id, ran }: FileRow): { box: string; host: string } | undefined {
   if (!ran) return;
   const own = hostDir(o.dataDir, id);
-  const missing = [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE), join(own, SEAL_KEY)].filter((path) => !statSync(path, { throwIfNoEntry: false })?.size);
-  if (!missing.length) return;
+  const paths = [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE), join(own, SEAL_KEY)];
+  const [box, host, seal] = paths.map(dataAt);
+  if (box && host && seal) return { box, host };
+  const missing = paths.filter((_, i) => ![box, host, seal][i]);
   o.unarmed.add(id);
   o.onLog?.(id, `Did not open this file, because its data is missing. Gone or empty: ${missing.join(", ")}. Restore the file from a backup.`);
   throw new FileError("data-missing", "This file's data is missing on this host, so it can't open. Restore it from a backup; altod's log says where it goes.", 409);
@@ -289,6 +297,9 @@ function openFile(o: FilesOptions) {
       CREATE TABLE IF NOT EXISTS pending_upgrade (id INTEGER PRIMARY KEY CHECK (id = 1), previous TEXT NOT NULL, build TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL);
     `);
+    /** The databases open here, by dataAt: the box's once it has started one. */
+    const openHost = dataAt(join(own, HOST_DATABASE));
+    let openBox: string | undefined;
     let pendingAt: number | undefined;
     const persistChange = () => {
       if (pendingAt === undefined) return;
@@ -315,11 +326,12 @@ function openFile(o: FilesOptions) {
     const people = [{ id: owner.id, role: "owner" as const, name: owner.name }];
     // The box's own SQLite, in its folder, which the host owns and reads: a commit there is a change to the file.
     const boxDb = join(boxDir(o.dataDir, id), BOX_DATABASE);
+    openBox = dataAt(boxDb);
     let seenCommits = commitsOf(boxDb);
     const sawCommits = () => {
       const commits = commitsOf(boxDb);
-      // Its loss isn't a change (checkData).
-      if (commits !== seenCommits && existsSync(boxDb)) {
+      // Its loss isn't a change, nor another in its place (checkData).
+      if (commits !== seenCommits && dataAt(boxDb) === openBox) {
         seenCommits = commits;
         pendingAt = o.now();
       }
@@ -490,10 +502,13 @@ function openFile(o: FilesOptions) {
           row = file();
         }
         try {
-          checkData(o, row);
+          const now = checkData(o, row);
+          if (now && (now.host !== openHost || (openBox && now.box !== openBox))) {
+            throw new FileError("box-stopped", "This file's data was replaced on this host. Call it again to open what is there now.", 503);
+          }
         } catch (e) {
-          // This instance and its box still have what is gone open, and would write there once it is back: the next call
-          // opens the file anew.
+          // This instance and its box still have what was there open, and would write to that: the next call opens the file
+          // anew.
           ctx.abort();
           throw e;
         }
@@ -506,6 +521,7 @@ function openFile(o: FilesOptions) {
             current = undefined;
             current = await start(row);
           }
+          openBox = dataAt(boxDb);
           o.onStarted?.(id);
         }
         calls++;
