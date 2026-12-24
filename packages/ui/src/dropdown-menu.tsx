@@ -1,4 +1,5 @@
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { MENU_MOTION } from "./classes"
 import { cn } from "./cn"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
@@ -58,6 +59,21 @@ function DropdownMenuTrigger({
       data-slot="dropdown-menu-trigger"
       {...props}
     />
+  )
+}
+
+/**
+ * In the trigger's place, for a menu that something else opens: it hangs `at` an element, such as a button that only
+ * says to open it, or at a point, such as a right-click's. The menu's code can load once the first one opens, as
+ * nothing of it is on the page before. Name the menu with an aria-label, and give the focus back in onCloseAutoFocus.
+ */
+function DropdownMenuAnchor({ at }: { at: Element | { x: number; y: number } }) {
+  const [box] = React.useState(() => (at instanceof Element ? at.getBoundingClientRect() : { left: at.x, top: at.y, width: 0, height: 0 }))
+  return createPortal(
+    <DropdownMenuPrimitive.Trigger asChild>
+      <span aria-hidden tabIndex={-1} style={{ position: "fixed", left: box.left, top: box.top, width: box.width, height: box.height, visibility: "hidden", pointerEvents: "none" }} />
+    </DropdownMenuPrimitive.Trigger>,
+    document.body
   )
 }
 
@@ -340,6 +356,7 @@ function DropdownMenuSubContent({
 export {
   DropdownMenu,
   DropdownMenuTrigger,
+  DropdownMenuAnchor,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuItem,

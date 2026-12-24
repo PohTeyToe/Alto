@@ -11,6 +11,7 @@
     "./clipboard": "./src/clipboard.ts",
     "./diff": "./src/diff.tsx",
     "./diff-counts": "./src/diff-counts.ts",
+    "./cn": "./src/cn.ts",
     "./dropdown-menu": "./src/dropdown-menu.tsx",
     "./files": "./src/files.ts",
     "./folder": "./src/folder.ts",

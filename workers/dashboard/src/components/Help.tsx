@@ -34,7 +34,7 @@ export function useHelp({ tips = true, install: installs = true }: { tips?: bool
   const actions: GooeyAction[] = [
     ...(view.tips || !tips ? [] : [{ icon: "bulb", label: "Tips", onClick: () => setHomeView({ tips: true }) } satisfies GooeyAction]),
     { icon: "book-open-01", label: "Docs", onClick: () => void window.open(DOCS, "_blank", "noopener,noreferrer") },
-    { icon: "play-circle", label: "Video", takesFocus: true, onClick: () => setVideo(true) },
+    { icon: "play-circle", label: "Video", onClick: () => setVideo(true) },
     ...(SOURCE_OPEN ? [{ icon: "source-code", label: "Source on GitHub", onClick: () => void window.open(SOURCE, "_blank", "noopener,noreferrer") } satisfies GooeyAction] : []),
   ];
   if (install && installs) actions.push({ icon: "download-01", label: `Install ${PRODUCT_NAME}`, onClick: install });

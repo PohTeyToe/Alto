@@ -45,7 +45,7 @@ const chatStop = "chat-stop [button&.icon-button]:w-7 [button&.icon-button]:h-7 
 
 const chatAttachments = "chat-attachments flex flex-wrap gap-1.5 empty:hidden [.chat-composer>&]:pt-0 [.chat-composer>&]:px-0 [.chat-composer>&]:pb-1.5 [.chat:not([data-empty])_.chat-composer>&]:flex-none [.chat:not([data-empty])_.chat-composer>&]:w-full max-desk:[.chat:not([data-empty])_.chat-composer>&]:-order-1 [.chat-msg-user>&]:justify-end";
 
-const chatPick = "chat-pick [&.menu]:w-70 [&.menu]:max-h-[min(380px,calc(100dvh_-_16px))]";
+const chatPick = "w-70 max-h-[min(380px,var(--radix-dropdown-menu-content-available-height))]";
 
 /**
  * /chat: a conversation with Developer's assistant (DevAsk.tsx's useDevAssistant) as a page, drawn with
@@ -340,7 +340,7 @@ const ROWS = 40;
 
 /**
  * The person's files as the Files app has them (lib/files.ts), the last opened first: each under its app's icon, with
- * where it is kept. Over them, the device's own picker. The menu is placed again once the files are in, at its new size.
+ * where it is kept. Over them, the device's own picker.
  */
 function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement; onClose: () => void; onUpload: () => void; onFile: (file: HomeFile) => void }) {
   const tree = useFiles();
@@ -348,7 +348,7 @@ function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement;
   const loading = !tree || (!(tree instanceof Error) && hostsThat(tree, "loading").length > 0);
   const files = tree && !(tree instanceof Error) ? [...tree.files].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, ROWS) : [];
   return (
-    <Menu key={tree ? "in" : "wait"} label="Files" anchor={anchor} className={chatPick} onClose={onClose}>
+    <Menu label="Files" anchor={anchor} className={chatPick} onClose={onClose}>
       <MenuItem icon="upload-01" onClick={onUpload}>Upload from this device</MenuItem>
       {tree instanceof Error && <MenuItem disabled>Couldn&apos;t list your files</MenuItem>}
       {missing && <MenuItem disabled>{missing}</MenuItem>}
@@ -383,7 +383,7 @@ const MenuWait = ({ label }: { label: string }) => (
 function StoreMenu({ anchor, onClose, store, opening }: { anchor: HTMLElement; onClose: () => void; store: { items: StoreItem[] | Error | undefined; retry: () => void }; opening: string[] }) {
   const { items, retry } = store;
   return (
-    <Menu key={items ? "in" : "wait"} label="Store" anchor={anchor} className={chatPick} onClose={onClose}>
+    <Menu label="Store" anchor={anchor} className={chatPick} onClose={onClose}>
       {!items && <MenuWait label="Loading the store" />}
       {items instanceof Error && <MenuItem disabled description={items.message}>Couldn&apos;t load the store</MenuItem>}
       {items instanceof Error && <MenuItem icon="refresh" keepOpen onClick={retry}>Try again</MenuItem>}

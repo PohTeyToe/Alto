@@ -4,7 +4,6 @@ import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { RenameDialog } from "./RenameDialog";
 import { setPinned, usePinned } from "../lib/pinned";
 import { Link, useLocation, useNavigate } from "react-router";
-import { DropdownMenu, DropdownMenuTrigger } from "alto-ui/dropdown-menu";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
@@ -20,7 +19,8 @@ import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "
 import { newOf, openHomeFile, type HomeFile } from "../lib/files";
 import { useAgentbaseBuild } from "../lib/agentbase-build";
 import { applyUpdate, SHOW_IOS_HINT, useInstall, usePwa } from "../lib/pwa";
-import { setHomeView, useHomeView } from "../lib/home-view";
+import { useGoHome } from "../lib/use-go-home";
+import { useHomeView } from "../lib/home-view";
 import { say } from "../lib/say";
 import { signIn } from "../lib/sign-in";
 import { useFiles } from "../lib/use-files";
@@ -45,7 +45,7 @@ import { FileGlyph } from "./Glyph";
 import { useAddMenu } from "./NewApp";
 import { PanelSheet, Split } from "./Panels";
 import { SearchButton } from "./SearchButton";
-import { barGoo, flatBar, headerMenu } from "./looks";
+import { barGoo, flatBar } from "./looks";
 
 /** Its width when it opens, its smallest and its largest: Agentbase's, in px, as the shell's rem is 14. */
 const SIZE = ["288px", "192px", "448px"] as const;
@@ -189,24 +189,22 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
   const add = useAddMenu();
   const signedOut = useAccounts().cloud.status === "signed-out";
   const start = sheet && signedOut;
+  const goHome = useGoHome();
   // A link, so it opens in a new browser tab as one does.
-  const to = (href: string, replace = false) => ({
+  const to = (href: string) => ({
     href,
     onClick: (e: MouseEvent) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      navigate(href, { replace });
+      navigate(href);
     },
   });
-  // Home already: no second step of history for it.
-  const home = to("/", pathname === "/");
   return (
     <Sidebar
       label={PRODUCT_NAME}
       nav={
         <>
-          {/* Home itself, not a set from its View menu in its place. */}
-          <SidebarItem media={<Icon name="home-01" />} selected={onHome} href={home.href} onClick={(e) => (setHomeView({ sets: [] }), home.onClick(e))}>
+          <SidebarItem media={<Icon name="home-01" />} selected={onHome} href="/" onClick={goHome}>
             Home
           </SidebarItem>
           {/* The New app dialog, as the header's Create opens it. Not over the foot's own Create. */}
@@ -267,16 +265,14 @@ const wide = "w-full h-11! text-body! font-medium!";
 
 /** Alto's name, which is a way Home, as Home's row is: at the top of a phone's sheet, which `onPick` puts away, and `small` in the sidebar's top bar. */
 function HomeLink({ small, onPick }: { small?: boolean; onPick?: () => void }) {
-  const home = useLocation().pathname === "/";
+  const goHome = useGoHome();
   return (
     <Link
       to="/"
-      // Home already: no second step of history for it.
-      replace={home}
       aria-label={`${PRODUCT_NAME}: Home`}
       className={`home-link inline-flex items-center rounded-[14px] text-inherit font-book no-underline ${small ? "h-7 px-2 text-ui leading-ui" : "py-1 px-2.5 text-[length:16px] leading-6"} [transition:background-color_80ms_ease-out] hover:bg-[color-mix(in_srgb,var(--kit-hover)_70%,transparent)] focus-visible:[outline:2px_solid_var(--ring)]`}
-      onClick={() => {
-        setHomeView({ sets: [] });
+      onClick={(e) => {
+        goHome(e);
         onPick?.();
       }}
     >
@@ -299,18 +295,17 @@ function Person({ onHome }: { onHome: boolean }) {
   const who = first?.label ?? (unread ? "Account" : "Guest");
   return (
     <>
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>
-          <SidebarAccount
-            ref={button}
-            name={who}
-            detail={first ? undefined : unread ? "Can't check sign-in" : "Not signed in"}
-            media={<Avatar label={who} image={first?.image} text={who.slice(0, 2)} />}
-            aria-label={first ? `${PRODUCT_NAME} menu: ${who}` : `${PRODUCT_NAME} menu: ${unread ? "can't check your sign-in" : "not signed in"}`}
-          />
-        </DropdownMenuTrigger>
-        <AltoMenu side="top" align="start" container={button.current?.closest("dialog")} onHome={onHome} onClose={() => setOpen(false)} help={help.actions} />
-      </DropdownMenu>
+      <SidebarAccount
+        ref={button}
+        name={who}
+        detail={first ? undefined : unread ? "Can't check sign-in" : "Not signed in"}
+        media={<Avatar label={who} image={first?.image} text={who.slice(0, 2)} />}
+        aria-label={first ? `${PRODUCT_NAME} menu: ${who}` : `${PRODUCT_NAME} menu: ${unread ? "can't check your sign-in" : "not signed in"}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      />
+      {open && <AltoMenu anchor={button.current} side="top" align="start" onHome={onHome} onClose={() => setOpen(false)} help={help.actions} />}
       {help.video}
     </>
   );
@@ -364,7 +359,7 @@ function More({ name, children }: { name: string; children: ReactNode }) {
     <>
       <IconButton ref={button} size="sm" icon="more-horizontal" label={`More for ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
       {open && (
-        <Menu label={name} anchor={button.current} align="start" width={180} className={headerMenu} onClose={() => setOpen(false)}>
+        <Menu label={name} anchor={button.current} align="start" onClose={() => setOpen(false)}>
           {children}
         </Menu>
       )}
@@ -756,7 +751,7 @@ function Recents() {
           : shown.map(row)}
       </SidebarSection>
       {filter && (
-        <Menu label="Filter and sort" anchor={filter} align="start" width={224} className={headerMenu} onClose={() => setFilter(null)}>
+        <Menu label="Filter and sort" anchor={filter} align="start" width={224} onClose={() => setFilter(null)}>
           <MenuLabel>Filter</MenuLabel>
           {/* Any number of kinds: none picked is every kind, which is how it starts. */}
           <MenuSub label="Kind" value={view.kinds.length === 0 ? "Any" : view.kinds.length === 1 ? label(KINDS, view.kinds[0]!) : `${view.kinds.length} kinds`}>

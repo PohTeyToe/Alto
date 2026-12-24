@@ -90,7 +90,7 @@ export function AskAI({ title, name, greeting, suggestions = [], thread, busy, o
           />
           {history && (
             // History's menu: every chat, scrolling past what fits.
-            <Menu label="History" anchor={historyButton.current} align="end" width={280} className="ask-ai-history [&.ask-ai-history]:max-h-[min(360px,60vh)] [&.ask-ai-history]:overflow-y-auto" onClose={() => setHistory(undefined)}>
+            <Menu label="History" anchor={historyButton.current} align="end" width={280} className="max-h-[min(360px,60vh)]" onClose={() => setHistory(undefined)}>
               <MenuLabel>Chats</MenuLabel>
               {history.length === 0 && <MenuItem disabled>No chats yet</MenuItem>}
               {history.map((c) => (

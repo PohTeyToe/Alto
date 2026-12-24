@@ -12,8 +12,9 @@ import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { useAccount } from "./lib/cloud";
 import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
+import { useGoHome } from "./lib/use-go-home";
 import { HomeTab } from "./components/HomeTab";
-import { Menu, MenuItem, MenuSeparator } from "./components/Menu";
+import { Menu, MenuItem, MenuSeparator, loadMenus } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
 import { TabTools } from "./components/TabTools";
 import { AgentItems, TabMenu, showAgent } from "./components/TabMenu";
@@ -40,7 +41,7 @@ import { isBuiltinId } from "./lib/tab-ids";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandon, abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
-import { floatBar, headerMenu, homeTab, appMessage, pageWait } from "./components/looks";
+import { floatBar, homeTab, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
@@ -74,8 +75,8 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
-  // An open app, a draft's workspace (pages/DevWorkspace.tsx) or one alto dev runs fills what is under the header, to the
-  // edges: a line parts them, and the page itself never scrolls, so it keeps no room for a scrollbar.
+  // An open app, a draft's workspace (pages/DevWorkspace.tsx) or one alto dev runs fills what is under the header, and a
+  // line parts them.
   const filled = inApp || /^\/dev\/[^/]/.test(location.pathname);
   // Home is the page, or behind Settings at one of its addresses: its wallpaper is behind the header and the page.
   const onHome = location.pathname.replace(/\/+$/, "") === "" || paneAt(location.pathname) !== undefined;
@@ -247,6 +248,12 @@ export function Layout() {
   const prompting = useSyncExternalStore(onAnyPrompt, anyPrompt, anyPrompt);
   const [voiceShown, setVoiceShown] = useState(false);
   const [bridgeReady, setBridgeReady] = useState(false);
+  // The menus' code, once the shell is up and idle, so the first menu opens at once (components/Menu.tsx).
+  useEffect(() => {
+    const load = () => void loadMenus().catch(() => {});
+    if (typeof requestIdleCallback === "function") requestIdleCallback(load, { timeout: 4000 });
+    else setTimeout(load, 1500);
+  }, []);
   useEffect(() => {
     setBridgeReady(true);
     const show = () => setVoiceShown(true);
@@ -294,12 +301,13 @@ export function Layout() {
             <HeaderMenus onHome={onHome} nav={nav.open} phone={sidebar.phone} />
           </div>
         </header>}
+        {/* A page that fills it to the edges (its root has `fills`), as an open app does, scrolls inside itself, so .main keeps no room for a scrollbar. */}
         {/* On a phone, Home pulls down to load again, drawn by Home itself (components/usePullToRefresh.ts), so it
            works where the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces
            anywhere. .main doesn't bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard,
            pages/Dashboard.tsx), not every .home: an agent's session (pages/Agents.tsx) is a .home too, and a pull
            there is its own. */}
-        <main className={`main [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] ${filled ? " filled [&.filled]:overflow-hidden [&.filled]:[scrollbar-gutter:auto]" : ""}`}>
+        <main className={`main [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
           <ErrorBoundary
             resetOn={location.pathname}
@@ -408,6 +416,7 @@ type Reorder = ReturnType<typeof useReorder<string>>;
  * file's agents (TabMenu's AgentItems) and Close.
  */
 function PhoneTabs() {
+  const goHome = useGoHome();
   const tabs = useTabs();
   const active = activeAppId(useLocation().pathname);
   const info = useTabInfo(active ?? "");
@@ -439,12 +448,8 @@ function PhoneTabs() {
       </button>
       {active && <SaveDraft id={active} file={file} name={name} className="mr-1.5 h-6" />}
       {anchor && (
-        // The person's menu, as aiellie.apps' Apps has it (packages/ui/src/kit/kit.css .menu, apps/apps/src/me.tsx):
-        // the kit's glass over the page (--kit-*, packages/ui/src/kit/shared.css), its rows a line each with an icon
-        // or a face before the words. Over the shell's dark menu shadow (.menu, further down): the kit's, which is
-        // dark there too.
-        <Menu label="Open apps" anchor={anchor} width={220} className={headerMenu} onClose={() => setAnchor(null)}>
-          <MenuItem media={<AltoFace size={20} />} checked={!active} onClick={() => navigate("/")}>
+        <Menu label="Open apps" anchor={anchor} width={220} sideOffset={10} onClose={() => setAnchor(null)}>
+          <MenuItem media={<AltoFace size={20} />} checked={!active} onClick={goHome}>
             Home
           </MenuItem>
           <MenuSeparator />

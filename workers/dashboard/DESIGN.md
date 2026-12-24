@@ -90,7 +90,7 @@ layouts change: `max-desk:` is a phone or a narrow window (760px and under), `de
 token covers is written with its name, never a palette value or a number.
 
 - A look used in more than one place is one constant: beside its component when only that file uses it
-  (`menuItem` in Menu.tsx), in `src/components/looks.ts` when several do (`errorLine`, `settingsHint`, `floatBar`).
+  (`row` in MenuParts.tsx), in `src/components/looks.ts` when several do (`errorLine`, `settingsHint`, `floatBar`).
   `looks.ts` imports nothing, so sharing a look never ties one module to another's imports. A component's variants are
   its props (`<Button ghost>`, IconButton's `size`), not classes a caller adds.
 - A state names itself in a variant: `[&.active]:bg-selected`, `aria-expanded:`, `data-[phase=fade]:`, so it wins

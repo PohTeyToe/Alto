@@ -10,7 +10,7 @@ import { useLocation } from "react-router";
 import { AgentDots } from "./AgentDots";
 import { Menu, MenuItem, MenuSeparator } from "./Menu";
 import { showAgent } from "./TabMenu";
-import { barButton, barWords, floatBar, headerMenu } from "./looks";
+import { barButton, barWords, floatBar } from "./looks";
 import { useAccount } from "../lib/cloud";
 import { activeAppId } from "../pages/AppView";
 import { useTabInfo } from "../lib/tabs";
@@ -96,7 +96,7 @@ function Pin({ pin: { session, here }, file, app }: { pin: PinnedAgent; file: Ta
         <span className={barWords}>{session.name}</span>
       </button>
       {menu && (
-        <Menu label={session.name} x={menu.x} y={menu.y} width={220} className={headerMenu} onClose={() => setMenu(null)}>
+        <Menu label={session.name} x={menu.x} y={menu.y} width={220} onClose={() => setMenu(null)}>
           <MenuItem media={<AgentDots />} description={where || undefined} onClick={() => showAgent(session.id)}>
             Show {session.name}
           </MenuItem>
