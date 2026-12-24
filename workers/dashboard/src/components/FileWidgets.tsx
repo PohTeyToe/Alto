@@ -27,10 +27,12 @@ export interface FileWidget {
 function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolean; onState: (key: string, state: WidgetState | undefined) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
+  /** Counts up as a file that couldn't be read can be: its frame starts anew. */
+  const [tries, setTries] = useState(0);
   const latest = useRef({ widget, onState });
   latest.current = { widget, onState };
 
-  // The frame: started once for the widget, and taken away with it.
+  // The frame: started for the widget, again once a file that couldn't be read can be, and taken away with it.
   useEffect(() => {
     let gone = false;
     let failed = false;
@@ -45,7 +47,7 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
     };
     void latest.current.widget
       .show()
-      .then(({ appId, liveFile }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: () => say("failed") }))
+      .then(({ appId, liveFile }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: () => say("failed"), again: () => gone || setTries((n) => n + 1) }))
       .then(
         (off) => (gone ? off() : (stop = off)),
         () => say("failed"),
@@ -55,7 +57,7 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
       stop?.();
       latest.current.onState(latest.current.widget.key, undefined);
     };
-  }, [widget.key]);
+  }, [widget.key, tries]);
 
   // Over its card, wherever that is now: after every render of Home, and when the window or the card changes size.
   useLayoutEffect(() => {

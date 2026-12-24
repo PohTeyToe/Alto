@@ -738,7 +738,7 @@ interface LaunchHandlers {
    * What the app's backend calls found about the person's access to the file this frame runs: signed out, the
    * sign-in not readable just now, not a member of its LiveWorker, or (null) an answer that clears what the last one
    * found. A refusal from another LiveWorker than the file's says nothing about the file. `unread`: the file never
-   * opened here, and won't as things are, so whatever the app draws isn't it.
+   * opened here, and won't as things are, so whatever the app draws isn't it. With no `onRestart`, null after that says to launch it anew.
    */
   onAccess?: (problem: AccessProblem | null, unread: boolean) => void;
   /**
@@ -972,9 +972,10 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
  * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
  * to a host, and without the clipboard. Home is Alto's own page, so it asks the file's app nothing: alto.embeddableFiles
  * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame
- * alone, kept nowhere, so showing a file doesn't open it. Answers what takes the frame away.
+ * alone, kept nowhere, so showing a file doesn't open it. `again`: a file that couldn't be read can be now (signed in from another
+ * tab, say), so it is to be shown anew. Answers what takes the frame away.
  */
-export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void }): Promise<() => void> {
+export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile, on: { loaded(on: boolean): void; fail(why: string): void; again(): void }): Promise<() => void> {
   const app = await appForLaunch(appId);
   if (!app) {
     on.fail("Its app is gone.");
@@ -994,7 +995,13 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
       box.append(frame);
       // The app may have moved to another DID while the frame was away: its file is that DID's now.
       // A file that can't be read here (signed out, say): Home's card says so, not what its app draws without it.
-      const onAccess = (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.");
+      let failed = false;
+      const onAccess = (problem: AccessProblem | null, unread: boolean) => {
+        if (unread) {
+          failed = true;
+          on.fail("Alto can't open this file here.");
+        } else if (failed && !problem) on.again();
+      };
       return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), onAccess }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false }) };
     },
     { shows: true, onPause: () => on.loaded(false) },
@@ -1154,7 +1161,7 @@ export function launch(
     signedIn = accountNow().status === "signed-in";
     if (!signedIn || was) return;
     // The app gave up on a file it couldn't read: it starts over.
-    if (problem === "signed-out" && unread()) onRestart?.();
+    if (problem === "signed-out" && unread() && onRestart) onRestart();
     else if (problem === "signed-out" || problem === "sign-in-required") found(null);
   });
   // The person's role in each LiveWorker this frame's calls reached, as the last answer said (null: not on it). The
