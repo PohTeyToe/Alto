@@ -13,8 +13,7 @@
 // "chat"; one that only this browser has (a build made here, a file kept here or on a host of the person's own) is "here:" and its id, and its records stay.
 // Pure: home-sync.ts reads and writes.
 import { generateNKeysBetween } from "fractional-indexing";
-import { firstPartyDids, newApp, newDid, oldApp } from "../../app-moves";
-import keyMoves from "../../didkey-moves.json" with { type: "json" };
+import { firstPartyDids, newApp, newDid } from "../../app-moves";
 import type { HomePin, InstalledApp, SavedHome } from "./apps";
 import { goneMark, onOwnHost } from "./home-icons";
 import { SLOTS, STARTERS, standInKeys, starterKey } from "./public-apps";
@@ -86,16 +85,12 @@ export function homeApp(a: AppRecord): HomeApp | undefined {
   const [feed, bundle] = [publicUrl(a.updateUrl), publicUrl(a.bundleUrl)];
   return feed || bundle ? { ...look, ...(feed && { feed }), ...(bundle && { bundle }) } : undefined;
 }
-/** Alto's own apps that were a did:key first, by their folder. */
-const KEYED: Readonly<Record<string, { did: string }>> = keyMoves;
 /**
  * An app's icon on every device: by the oldest DID it ran as, so one device's copy that moved and another's that never
  * had the old name are one app. `moved`: what this copy ran as before; Alto's own apps' DIDs are all known here.
  */
 export function appIcon(did: string, moved: string[] = []): string {
-  const oldest = moved[0] ?? did;
-  const name = newApp(oldest) ?? oldApp(oldest);
-  return APP + (name && Object.hasOwn(KEYED, name) ? KEYED[name]!.did : firstPartyDids(oldest).at(-1));
+  return APP + firstPartyDids(moved[0] ?? did).at(-1);
 }
 const iconFor = (a: AppRecord) => (homeApp(a) ? appIcon(a.bundleId, a.moved) : HERE + a.id);
 

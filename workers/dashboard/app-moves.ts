@@ -13,6 +13,7 @@
 // The new feed is feed.json, not updates.json: alto-os.com/apps/<app>/updates.json is the old DID's feed for the shell
 // there (the catalog names feeds relative to itself) until the catalog names the new DIDs.
 import proofs from "./app-moves.json" with { type: "json" };
+import keyed from "./didkey-moves.json" with { type: "json" };
 import newKeys from "./app-new-keys.json" with { type: "json" };
 import { isUpdatesEntry } from "./src/lib/swbn/platform-key.ts";
 
@@ -30,10 +31,15 @@ export const newDid = (app: string) => `did:web:${NEW_HOST}:apps:${app}`;
 /** The new DID's update feed. */
 export const newFeedPath = (app: string) => `/apps/${app}/feed.json`;
 
+/** The ops the did:keys of Riff, Indexical and PR Summaries signed for their move here (Dec 24, 2026), by app folder. */
+const KEYED: Readonly<Record<string, { did: string }>> = keyed;
+/** The did:key an app was before it moved here, for the three that were one. */
+export const keyedDid = (app: string): string | undefined => (Object.hasOwn(KEYED, app) ? KEYED[app]!.did : undefined);
+
 /** Every DID a first-party app has had, its newest first; any other app's DID alone. */
 export function firstPartyDids(did: string): string[] {
-  const app = newApp(did) ?? oldApp(did);
-  return app ? [newDid(app), oldDid(app)] : [did];
+  const app = newApp(did) ?? oldApp(did) ?? Object.keys(KEYED).find((a) => KEYED[a]!.did === did);
+  return app ? [newDid(app), keyedDid(app) ?? oldDid(app)] : [did];
 }
 
 /**

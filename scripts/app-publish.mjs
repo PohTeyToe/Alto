@@ -10,7 +10,7 @@
 // that throws, shows an SDK sheet, renders nothing or never asks for its backend releases nothing.
 // The DID document in workers/dashboard/public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app>
 // (and, moved, did:web:alto-os.com:apps:<app>: workers/dashboard/app-moves.ts) and lists that feed, so /a/<DID>/… links
-// find the app on devices that don't have it. Riff keeps the did:key in its manifest.json.
+// find the app on devices that don't have it.
 //
 //   pnpm app publish <app>          the next build, version 0.0.<build>, one above the newest the cloud holds
 //                                   (scripts/app.mjs runs this)

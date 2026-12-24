@@ -18,12 +18,14 @@ export const STORE_PAGE = /^\/apps\/store\/?$/;
 const STORE_EMAIL_DOMAIN = "assistant-ui.com";
 
 /**
- * App folders under /apps/ that only the App Store lists: every app the catalog
- * lists with its feed here but whose DID document this dashboard doesn't host.
- * Draw is not here: its install links and update feed predate the store, and
- * everyone's installed copies update from them. Kept by hand, since this file
- * ships in the page and the catalog is for members; the dashboard's build
- * fails when it and the catalog disagree (scripts/app-icons.ts checkCatalog).
+ * App folders under /apps/ that only the App Store lists: the apps whose feed
+ * and bundle are for members, though their DID document is public. Kept by hand,
+ * since this file ships in the page and the catalog is for members; the
+ * dashboard's build fails when one of them isn't in the catalog, or when the
+ * catalog lists an app here whose DID document is on another host and that isn't
+ * one of them (scripts/app-icons.ts checkCatalog). Draw is not here: its install
+ * links and update feed predate the store, and everyone's installed copies
+ * update from them.
  */
 export const STORE_ONLY_DIRS = new Set(["riff", "indexical", "board", "prsummary"]);
 
