@@ -63,7 +63,7 @@ export interface Deployed {
   /** If alto.apis is absent, the build may use every API except "notifications", "agents" and "drafts". */
   apis?: ("ai" | "microphone" | "notifications" | "agents" | "drafts" | "files" | "install" | "sign-in" | "file-fetch")[];
   /** alto.roles: the OS roles the build can fill. */
-  roles?: ("ai-gateway" | "assistant")[];
+  roles?: ("ai-gateway" | "assistant" | "store")[];
   /** SHA-256 of the actor module, hex ("" without LiveWorkers). */
   codeHash: string;
   deployedAt: number;

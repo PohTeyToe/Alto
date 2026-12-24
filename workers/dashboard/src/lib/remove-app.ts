@@ -14,7 +14,8 @@ import { firstPartyDids } from "../../app-moves";
 import { fileRemoveFailed, fileShellTiming } from "./error-filing";
 import { liveFilesOf, removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "./sandbox";
-import { removedAssistant } from "./assistant";
+import { assistantRole } from "./assistant";
+import { storeRole } from "./store-role";
 
 /** How many apps a Remove erases at once: each waits mostly on its own sandbox page, so ten take about as long as three. */
 const REMOVE_AT_ONCE = 4;
@@ -222,7 +223,7 @@ async function removeAppTimed(request: Removal & Kept): Promise<void> {
       mark("records");
     }, { install }, local, begun);
     // The account out of reach: it keeps the role, which reads as none where the app isn't.
-    if (was) void removedAssistant(was).catch(() => {});
+    if (was) for (const role of [assistantRole, storeRole]) void role.removed(was).catch(() => {});
   } catch (e) {
     if ((e as { code?: unknown } | null)?.code === "replaced") throw e;
     failed = true;

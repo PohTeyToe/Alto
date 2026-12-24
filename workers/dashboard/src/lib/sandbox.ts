@@ -32,7 +32,7 @@ import { isBrowseApp, mayListFiles } from "./public-apps";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
-import { takeBundle } from "./app-install";
+import { addByDid, takeBundle, watchInstalled } from "./app-install";
 import { openApp } from "./files";
 import { startWork } from "./work";
 import { assistantNow, toggleChat, type Front } from "./assistant";
@@ -186,6 +186,9 @@ const API_OF: Record<string, Api> = {
 function mustDeclare<E extends Error>(app: Pick<InstalledApp, "apis">, api: Api | undefined, refuse: (message: string) => E): void {
   if (api && !declares(app.apis, api)) throw refuse(notDeclared(api));
 }
+
+/** The most listeners alto.onInstalled keeps for one frame. */
+const WATCHES_MAX = 8;
 
 /** How long an app's hello waits for its file to move to a host; the SDK gives the whole hello 20 s. */
 const MOVE_WAIT_MS = 10_000;
@@ -377,7 +380,8 @@ async function cloudRequest(
     }
     case "alto:install": {
       // alto.install(bundle): the app opens in a tab, or Alto asks first (src/lib/app-install.ts).
-      return { app: await takeBundle(current, msg.bundle, msg.pressed === true, open) };
+      // By its DID (`did`): the person's store asks Alto to add it.
+      return { app: msg.did !== undefined ? await addByDid(current, msg.did, msg.pressed === true, open) : await takeBundle(current, msg.bundle, msg.pressed === true, open) };
     }
     case "alto:agents-start":
     case "alto:agents-list":
@@ -1333,6 +1337,8 @@ export function launch(
   // The assistant's page asked for what is in front (alto.onAssistantContext, alto.onSelection): it hears each change of
   // either from then on.
   let offFront: (() => void) | undefined;
+  /** alto.onInstalled's listeners in this frame, by the ids the page gave them. */
+  const watches = new Map<string, () => void>();
   let sent: string[] = [];
   const tellFront = () => {
     const { context, selection } = front!.get();
@@ -1557,9 +1563,10 @@ export function launch(
       // Whether the person pressed in it, which the browser says only now: the shell's word, over any of the page's.
       // One press opens one app: until the next, another is asked about first.
       if (msg.type === "alto:install") {
-        const pressed = clickedIn(iframe) && !handed;
+        const bundle = (msg as { did?: unknown }).did === undefined;
+        const pressed = clickedIn(iframe) && !(bundle && handed);
         (msg as { pressed?: boolean }).pressed = pressed;
-        if (pressed) {
+        if (bundle && pressed) {
           handed = true;
           void nextPress(iframe, abort.signal).then(() => (handed = false), () => {});
         }
@@ -1622,6 +1629,22 @@ export function launch(
         offFront ??= front.subscribe(tellFront);
         sent = [];
         tellFront();
+        break;
+      case "alto:installed":
+        // alto.onInstalled: only the person's store is told anything (app-install.ts). `dids` missing: it stops listening.
+        if (embed || typeof data.id !== "string") break;
+        watches.get(data.id)?.();
+        watches.delete(data.id);
+        if (data.dids !== undefined && watches.size < WATCHES_MAX) {
+          const id = data.id;
+          let over = false;
+          let off = () => {};
+          watches.set(id, () => ((over = true), off()));
+          void watchInstalled(app, data.dids, (here) => !over && !disposed && frame.post({ type: "alto:installed", id, here })).then(
+            (stop) => (over || disposed ? stop() : (off = stop)),
+            (e: unknown) => pushLog(app.id, { level: "warn", text: `alto.onInstalled hears nothing: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() }),
+          );
+        }
         break;
       case "alto:assistant-key":
         // From the app's page (inject.ts): ⌘. or Ctrl+. that the app did nothing with. An app may say it falsely: with
@@ -2182,6 +2205,7 @@ export function launch(
     agentsWatch.unwatch();
     offSelection?.();
     offFront?.();
+    for (const off of watches.values()) off();
     embeds?.dispose();
     clearInterval(tapWatch);
     clearTimeout(badgeTimer);

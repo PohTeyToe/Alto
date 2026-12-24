@@ -37,6 +37,9 @@ export async function pickHolder(exports: any, user: string, role: unknown, app:
   if (app === null) return workspace.setRole(role, null);
   if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID, or null for Alto's own.", 400);
   if (!mayHoldRole(role, app)) return fail("not-allowed", "Only apps Alto lists for this role can hold it.", 403);
+  // The store is the shell's alone: the cloud never calls it, and has no build of an app without a server to read this in.
+  // Each device reads the app's own manifest before it lets it hold the role (roles.ts canHoldRole).
+  if (role === "store") return workspace.setRole(role, app);
   const latest: Deployed | null = await appStore(exports, await storageDid(exports, app)).latest();
   if (!latest) return fail("not-uploaded", "Open this app in Alto once, signed in, so the cloud has it.", 409);
   if (!latest.roles?.includes(role)) return fail("not-declared", "This app doesn't say it can fill that role (alto.roles).", 403);

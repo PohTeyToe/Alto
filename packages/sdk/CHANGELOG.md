@@ -11,6 +11,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - For every app, whatever version it is built with: a server's and a LiveWorker's requests no longer carry headers that
   say who or where the caller is (`cf-*`, `x-forwarded-*`, `x-real-ip` and the like). A page's, an agent's or a webhook
   sender's own headers, signatures among them, still arrive.
+- An app with `"roles": ["store"]` can be the person's store, once they pick it in Alto's Settings: Alto opens it from Explore's
+  places. It alone may call `alto.install(did)`, which asks the person to add that app, and `alto.onInstalled(dids, fn)`,
+  which says which of the apps it names they have on this device. Any other app's `install(did)` rejects with CloudError
+  `"not-store"`, and its `onInstalled` is never called.
 
 ## 0.0.8
 

@@ -15,6 +15,9 @@
 // "assistant": the app Alto opens where it opens its own chat, in the panel beside what is open (assistant.ts). The role
 // gives it that place, while the panel is open a glance at what is in front, and alto.drafts (app-drafts.ts), which makes
 // apps for the person. The cloud never calls it.
+//
+// "store": the app Alto opens from Explore's places (store-role.ts). It alone may ask Alto to add an app by its DID, and hear
+// which of the apps it names are on this device (app-install.ts). The cloud never calls it.
 
 export const ROLES = {
   "ai-gateway": {
@@ -28,6 +31,11 @@ export const ROLES = {
     title: "Assistant",
     builtIn: "Alto",
     hint: "Opens from the dock, the top bar and a key (⌘. or Ctrl+.). While it is open, it sees which app and file you have in front, and what you select where the app says it. It can make apps for you, as drafts.",
+  },
+  store: {
+    title: "Store",
+    builtIn: "Explore",
+    hint: "Opens from the sidebar, the dock and Search. It sees which of the apps it lists you have here, and may ask you to add one. Alto asks you each time.",
   },
 } as const;
 
@@ -47,6 +55,7 @@ export const ROLE_APPS: Record<RoleName, readonly string[] | "any"> = {
     "did:web:alto-os.com:apps:aigateway",
   ],
   assistant: "any",
+  store: "any",
 };
 
 /** Whether `did` may hold `role` (ROLE_APPS). */

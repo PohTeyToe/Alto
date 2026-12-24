@@ -16,10 +16,10 @@ export const pageAt = (pathname: string): Page | undefined => (docAt(pathname) ?
 
 /**
  * Where the build has a path's page with its words in it (words.ts), under /explore/: "privacy", "docs", "docs/spec".
- * Undefined for a page that has none (Explore) and for a path that is no page.
+ * Explore's is its list, "apps". Undefined for a path that is no page.
  */
 export function wordsAt(pathname: string): string | undefined {
   const page = pageAt(pathname);
   const doc = docAt(pathname);
-  return page === undefined || page === "explore" ? undefined : doc ? `docs/${doc}` : page;
+  return page === "explore" ? "apps" : doc ? `docs/${doc}` : page;
 }

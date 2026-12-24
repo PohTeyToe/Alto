@@ -349,6 +349,22 @@ if (session) await commands.asked(session.id);
 - The answer is the agent's word. It may have read what others wrote in the
   file, so show it as text, and check what it names before acting on it.
 
+### Being the person's store
+
+An app with `"roles": ["store"]` can be the person's store: they pick it in Alto's Settings, under Roles, and no app can ask for
+it. Alto then opens it from Explore's places. It alone may ask Alto to add an app, from the person's press, and hear
+which of the apps it lists they have:
+
+```ts
+await alto.install("did:web:example.com:apps:notes"); // Alto asks them; one they have opens
+const off = alto.onInstalled(dids, (here) => {
+  // the ones of `dids` on this device, now and as that changes
+});
+```
+
+Alto reads the newest build from the app's own feed, says who made it, and asks. It never says which other apps
+the person has.
+
 ### Being the person's assistant
 
 An app with `"roles": ["assistant"]` and a home file (`"home": true`) can be

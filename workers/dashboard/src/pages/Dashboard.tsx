@@ -28,7 +28,7 @@ import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "..
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, movedFromOf, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
+import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, EXPLORE_ENTRY, SLOTS, STARTERS, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { appIcon } from "../lib/home-records";
 import { mine } from "../lib/brought";
 import { earlierHome, tellFull, toldEarlier, restoreEarlier } from "../lib/home-sync";
@@ -63,7 +63,8 @@ import {
 import { findOrCreateLiveFile, hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { useHomeView } from "../lib/home-view";
-import { STORE, STORE_ID, STORE_PATH } from "../lib/tab-ids";
+import { useStorePlace } from "../lib/store-role";
+import { STORE_ID, STORE_PATH } from "../lib/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { fileShellTiming } from "../lib/error-filing";
 import { releaseLabel } from "../lib/swbn/release";
@@ -258,6 +259,7 @@ export function Dashboard() {
   }, []);
   // Who has the store's icon here: whoever the catalog loads for (workers/dashboard/store.ts).
   const store = useStoreAccess();
+  const storePlace = useStorePlace();
   // The store was Home's Store tab (/?tab=store) from Dec 14 to Dec 16, 2026: a link to it opens the store. This can go Jan 16, 2027.
   const [params] = useSearchParams();
   const wantsStore = store && params.get("tab") === "store";
@@ -503,7 +505,7 @@ export function Dashboard() {
     const one = others.length === 1 ? icons.get(others[0]!) : undefined;
     const detail = others.includes(STORE_ID)
       ? `${touched() ? "Touch and hold" : "Right-click"} Home to show it again`
-      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${account === "signed-in" ? "Gone on all your devices. " : ""}${notHere.get(one?.key ?? "")?.away ? "A device that has it keeps it in its Library" : `${STORE.name} has it`}`;
+      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${account === "signed-in" ? "Gone on all your devices. " : ""}${notHere.get(one?.key ?? "")?.away ? "A device that has it keeps it in its Library" : `${storePlace.name} has it`}`;
     setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => setOff(others, false) } });
   }
   const assistant = useAssistant();
@@ -532,8 +534,8 @@ export function Dashboard() {
 
   // The apps Home shows: every one the person has here (not one only opened, lib/brought.ts) but those being removed (useRemovals), which go at once. Every icon built from
   // the apps starts from these.
-  // Chat is in the dock's end, whether it is here yet or not (Ask Alto).
-  const homeApps = mine([...(apps?.values() ?? [])]).filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY?.id);
+  // Chat is in the dock's end, whether it is here yet or not (Ask Alto), and Explore has the store's icon.
+  const homeApps = mine([...(apps?.values() ?? [])]).filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY?.id && a.bundleId !== EXPLORE_ENTRY?.id);
   // The app here each of SLOTS is, by its id: its icon keeps the slot's key, whatever a saved layout calls it.
   const inSlot = slotKeys(homeApps);
   const names = new Map([...inSlot, ...homeApps.map((a) => [appIcon(a.bundleId, movedFromOf(a)), inSlot.get(a.id) ?? a.id] as const)]);
@@ -668,7 +670,7 @@ export function Dashboard() {
     notHere.set(key, entry);
     icons.set(key, { key, name: app.name, icon: entry.icon, appKey: app.did, description: app.description, open: () => openFromStore(entry) });
   }
-  if (store) icons.set(STORE_ID, { key: STORE_ID, ...STORE, open: () => navigate(STORE_PATH) });
+  if (store) icons.set(STORE_ID, { key: STORE_ID, name: storePlace.name, icon: storePlace.icon, appKey: storePlace.appKey, open: () => navigate(STORE_PATH) });
   const storeHidden = store && !!saved.hidden?.includes(STORE_ID);
   // Removed, and in the store to add again: in no view here.
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);
@@ -962,8 +964,8 @@ export function Dashboard() {
           <MenuItem icon="link-01" onClick={add.fromUrl}>Open by URL…</MenuItem>
           {/* What may be off Home: the store, always here, with the way back for its icon once that is removed; and Ask Alto while it is hidden. */}
           {(store || chatHidden) && <MenuSeparator />}
-          {store && <MenuItem icon="store-01" onClick={() => navigate(STORE_PATH)}>{STORE.name}</MenuItem>}
-          {storeHidden && <MenuItem icon="home-01" onClick={() => setOff([STORE_ID], false)}>Show {STORE.name} on Home</MenuItem>}
+          {store && <MenuItem icon="store-01" onClick={() => navigate(STORE_PATH)}>{storePlace.name}</MenuItem>}
+          {storeHidden && <MenuItem icon="home-01" onClick={() => setOff([STORE_ID], false)}>Show {storePlace.name} on Home</MenuItem>}
           {chatHidden && <MenuItem icon="message-01" onClick={() => setOff(["chat"], false)}>Show {ask}</MenuItem>}
           {/* Then what a click on the ground can't say: every app picked, or none, and how they are shown. */}
           <MenuSeparator />

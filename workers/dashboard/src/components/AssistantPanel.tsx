@@ -248,7 +248,7 @@ export default function AssistantPanel({ assistant, tab, slot, open, byPress, do
       }}
     >
       <div className={`assistant-head flex-none flex items-center gap-2 pl-3 [--icon:20px] ${docked ? "h-[var(--header-h)] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))]" : "h-12 pr-2"}`}>
-        {assistant.chat ? <AltoFace size={20} /> : app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
+        {assistant.own ? <AltoFace size={20} /> : app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
         <span className={`${panelTitle} px-0! flex-1`}>{name}</span>
         {onDock && <IconButton icon="sidebar-right" label="Open in side panel" tip="Open in side panel" size="sm" onClick={onDock} />}
         <IconButton icon={docked ? "sidebar-right" : "cancel-01"} label={`Close ${name}`} tip="Close" size="sm" onClick={onClose} />
@@ -263,8 +263,8 @@ export default function AssistantPanel({ assistant, tab, slot, open, byPress, do
         <div ref={box} className={`absolute inset-0 [&>iframe]:block [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:[border:none] [&>iframe]:[color-scheme:light_dark] ${loaded && !error ? "" : "invisible"}`} />
         {signedOut ? (
           <div className={appMessage}>
-            <p>Sign in to talk to {assistant.chat ? "Alto" : name}. Your conversations are kept in your account.</p>
-            {assistant.chat && open && <EarlierChats />}
+            <p>Sign in to talk to {assistant.own ? "Alto" : name}. Your conversations are kept in your account.</p>
+            {assistant.own && open && <EarlierChats />}
             <button type="button" className={ghostButton} onClick={() => signIn()}>
               Sign in
             </button>

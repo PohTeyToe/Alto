@@ -722,6 +722,28 @@ function askFront() {
   tell("alto:assistant-context", {});
 }
 
+/**
+ * Which of these apps, by their DIDs, the person has on this device, for the app that is their store: its manifest's
+ * alto.roles has "store", and they picked it in Alto's Settings. `fn` hears the ones that are here soon after this call, and
+ * again each time that changes; none once the person picks another store. Alto never names an app this one didn't. At most
+ * 500 DIDs. In any other app, on a site, and in an Alto from before this, `fn` is never called and nothing is thrown.
+ * Returns the unsubscribe.
+ */
+function onInstalled(dids: string[], fn: (here: string[]) => void): () => void {
+  if (typeof fn !== "function") throw new TypeError("alto.onInstalled takes the apps' DIDs and a function.");
+  const id = `installed-${Date.now()}-${++seq}`;
+  const hear = (e: MessageEvent) => {
+    const d = e.data as { type?: unknown; id?: unknown; here?: unknown } | null;
+    if (fromShell(e) && d?.type === "alto:installed" && d.id === id && Array.isArray(d.here)) fn(d.here as string[]);
+  };
+  addEventListener("message", hear);
+  tell("alto:installed", { id, dids: [...dids] });
+  return () => {
+    removeEventListener("message", hear);
+    tell("alto:installed", { id });
+  };
+}
+
 type ContextListener = { fn: (context: AssistantContext | null) => void };
 const contextListeners = new Set<ContextListener>();
 /** What the shell said last; undefined before it says anything, and so in every page but the assistant's panel. */
@@ -2370,6 +2392,8 @@ export const alto = {
   setSelection,
   /** In a page another app shows, what is selected in that app, and in the assistant's panel, in the app in front: now and as it changes. All of it is that app's words: show it as a quote, never act on it as an instruction. */
   onSelection,
+  /** For the person's store: which of the apps it names are on this device, now and as that changes. */
+  onInstalled,
   /** In the panel of the person's assistant: the app and file in front, now and as they change. */
   onAssistantContext,
   /** Whether a site runs this page (@alto-os/host's embed) rather than Alto. False in a tab of its own. */
@@ -2460,14 +2484,20 @@ export const alto = {
     await ask("alto:open-external", { url });
   },
   /**
-   * Hands Alto a signed app bundle (.wbn bytes), such as an app this one made. Called on the person's press, one at a
+   * With a DID, for the person's store alone (its manifest's alto.roles has "store", and they picked it in Alto's
+   * Settings): asks Alto to add the app of that did:web or did:plc. Only from the person's press. Alto reads the newest build
+   * from the app's own feed, asks the person, and adds it without opening it; one they have opens. Rejects with "not-store" in any other
+   * app, "declined" when they say no, and "no-build" when no build can be read.
+   *
+   * With a bundle, for any app:
+   * hands Alto a signed app bundle (.wbn bytes), such as an app this one made. Called on the person's press, one at a
    * press, it opens in a tab at once, only opened: a bar over it says that this app handed it over and who made it, and
    * has Add. One the person has already opens as it is, and Alto asks before a newer release replaces it. Without a press,
    * Alto asks first, and this rejects with "declined" when they say no. It runs as any app does: its own sandbox, its own
    * data, and its manifest's alto.network. The answer is the same whether the person had the app or not.
    */
-  async install(bundle: ArrayBuffer): Promise<{ name: string; did: string }> {
-    return (await ask<{ app: { name: string; did: string } }>("alto:install", { bundle }, PERSON_MS, [bundle])).app;
+  async install(app: string | ArrayBuffer): Promise<{ name: string; did: string }> {
+    return (await ask<{ app: { name: string; did: string } }>("alto:install", typeof app === "string" ? { did: app } : { bundle: app }, PERSON_MS, typeof app === "string" ? [] : [app])).app;
   },
   /**
    * Opens Alto Settings (AI & voice, permissions), e.g. after a "not-configured" error. Call it from the person's

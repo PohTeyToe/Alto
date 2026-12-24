@@ -12,6 +12,7 @@ import { Icon, type IconName } from "./Icon";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
 import { mine } from "../lib/brought";
+import { useStorePlace } from "../lib/store-role";
 import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
 import { openAt, type OpenAt } from "../lib/opening";
@@ -59,6 +60,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const signedIn = useAccount().status === "signed-in";
+  const storePlace = useStorePlace();
   const [apps, setApps] = useState<AppSummary[] | Error>([]);
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
   // Files wait on their hosts, and join the list as they come in.
@@ -101,7 +103,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     [
       ...(apps instanceof Error ? [] : apps).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, finds: searchName(a.name, a.bundleId), meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, open: async () => tabOf(await openApp(a.id)) })),
       // The store, by the names it had too.
-      { ...app, key: "app:store", name: STORE.name, finds: `${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: STORE, open: async () => ({ path: STORE_PATH }) },
+      { ...app, key: "app:store", name: storePlace.name, finds: `${storePlace.name} ${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: storePlace, open: async () => ({ path: STORE_PATH }) },
     ],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "Drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),

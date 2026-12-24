@@ -29,7 +29,7 @@ export function ChatOpen() {
     void (async () => {
       const app = assistant!.app ?? (await addChat());
       const id = await openApp(app.id);
-      if (!gone && id) openAt({ id, path: thread && assistant!.chat ? `/c/${thread}` : "/" }, (to) => navigate(to, { replace: true }));
+      if (!gone && id) openAt({ id, path: thread && assistant!.own ? `/c/${thread}` : "/" }, (to) => navigate(to, { replace: true }));
     })().catch((e: unknown) => !gone && setProblem(e instanceof Error ? e.message : String(e)));
     return () => void (gone = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -57,6 +57,7 @@ function ChatMoved() {
 }
 const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("./pages/Explore").then((m) => ({ default: m.Explore })));
+const StoreOpen = lazy(() => import("./pages/StoreOpen").then((m) => ({ default: m.StoreOpen })));
 const Library = lazy(() => import("./pages/Library").then((m) => ({ default: m.Library })));
 const Trash = lazy(() => import("./pages/Trash").then((m) => ({ default: m.Trash })));
 
@@ -135,7 +136,7 @@ function start() {
                 {/* The files the person deleted (src/pages/Trash.tsx). Reserved too. */}
                 <Route path="trash" element={<Trash />} />
                 {/* What there is for Alto, for everyone, the docs, and the privacy policy and the terms (src/pages/Explore.tsx). Reserved handles, as "agents" is. */}
-                <Route path="explore" element={<Explore />} />
+                <Route path="explore" element={<StoreOpen />} />
                 <Route path="privacy" element={<Explore />} />
                 <Route path="terms" element={<Explore />} />
                 <Route path="docs/:slug?" element={<Explore />} />

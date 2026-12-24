@@ -29,7 +29,8 @@ import { signIn } from "../lib/sign-in";
 import { useFiles } from "../lib/use-files";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
-import { PRODUCT_NAME, STORE_NAME } from "../name";
+import { useStorePlace } from "../lib/store-role";
+import { PRODUCT_NAME } from "../name";
 import { activeAppId } from "../pages/AppView";
 import { AgentDots } from "./AgentDots";
 import { AltoFace } from "./AltoFace";
@@ -191,6 +192,7 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
   const add = useAddMenu();
   const signedOut = useAccounts().cloud.status === "signed-out";
   const assistant = useAssistant();
+  const store = useStorePlace();
   const start = sheet && signedOut;
   const goHome = useGoHome();
   // A link, so it opens in a new browser tab as one does.
@@ -228,7 +230,7 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
             Library
           </SidebarItem>
           <SidebarItem media={<Icon name="discover-circle" />} selected={pathname === STORE_PATH} {...to(STORE_PATH)}>
-            {STORE_NAME}
+            {store.name}
           </SidebarItem>
         </>
       }

@@ -1,4 +1,5 @@
-// alto.install(bundle): an app hands Alto a signed bundle it made or holds (Bakeoff's Play: an app an agent built). On the
+// What apps ask Alto about apps. alto.install(did) and alto.onInstalled(dids) are the person's store's alone (addByDid,
+// watchInstalled). alto.install(bundle) is any app's: an app hands Alto a signed bundle it made or holds (Bakeoff's Play: an app an agent built). On the
 // person's press in the asking app it opens at once in a tab, only opened, not added (brought.ts): its bar says who handed
 // it over and who made it, and has Add. Without a press, Alto asks in its own prompt first. The bytes come from the
 // frame, so no URL is needed: nothing in a file can be fetched by a browser, so an install link (?install=<url>) can't name
@@ -13,15 +14,24 @@
 // bundle installed (Play pressed again), or one that isn't newer, only opens the app. The asking app hears the same
 // whether the app was here or not, and on which release.
 import { addAsked, askToAdd, foundIn, haveOf, type Found } from "./add-question";
-import { installBundle, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { fromDidFeeds } from "./app-source";
+import { installBundle, listApps, onAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { mine } from "./brought";
+import { appNamed } from "./did-moves";
 import { openApp } from "./files";
+import { addedByPerson } from "./first-open";
+import { installFrom, readHosted, servedFrom } from "./hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "./live-files";
 import { say } from "./say";
 import { CloudError } from "./cloud";
+import { shownName } from "./shown-name";
+import { storeRole } from "./store-role";
+import { parseDid } from "./swbn/identity";
 import { isSigned } from "./swbn/integrity";
 import { BUNDLE_MAX_BYTES } from "./swbn/updates";
 import { compareReleases } from "./swbn/release";
+import { storeChecked } from "./updates";
 
 /** The bytes an app hands over, as what their signed bundle says. Throws CloudError for anything that isn't a bundle signed by a key its DID lists. */
 async function handed(bytes: unknown): Promise<Found> {
@@ -69,4 +79,66 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
     await show(await addAsked(what, () => installBundle(bytes as ArrayBuffer, source)));
   }
   return { name: what.name, did: what.did };
+}
+
+/**
+ * alto.install(did), for the person's store alone (store-role.ts), on their press there: Alto reads the DID's document and its
+ * feed, takes the newest build, asks (add-question.ts), and adds it without opening it. One they have, which their store may
+ * know (watchInstalled), opens at once. A team app the cloud refuses them is a no, and Alto says why.
+ */
+export async function addByDid(asker: InstalledApp, did: unknown, pressed: boolean, open: Open): Promise<{ name: string; did: string }> {
+  await mustBeStore(asker);
+  if (!pressed) throw new CloudError("needs-user-gesture", "Call alto.install(did) from the person's press.");
+  const id = typeof did === "string" ? parseDid(did) : undefined;
+  if (!id || id.method === "key") throw new CloudError("bad-request", "Name the app by its did:web or did:plc.");
+  const got = await fromDidFeeds(id.id, async (entry) => (servedFrom(entry.src) ? { entry, read: await readHosted(entry.src, id.id) } : undefined)).catch(() => undefined);
+  if (!got || got.read.did !== id.id) throw new CloudError("no-build", "Alto couldn't read an app at this DID.");
+  const { entry, read } = got;
+  const found: Found = { did: read.did, name: read.name ?? "An app", icon: read.icon, manifest: read.manifest };
+  const declined = () => new CloudError("declined", `${found.name} wasn't added.`);
+  await offered(found.did).catch((e: unknown) => {
+    say(e instanceof Error ? e.message : String(e), true);
+    throw declined();
+  });
+  const { here, have } = await haveOf(found);
+  if (here && have?.kind === "same") {
+    const tab = await openApp(here.id);
+    if (tab) open(tab);
+  } else {
+    if (!(await askToAdd(found, have, asker))) throw declined();
+    await addAsked(found, async () => {
+      const app = await installFrom(entry.src, { allowed: offered, did: read.did, hash: read.hash });
+      await addedByPerson(app.id);
+      await storeChecked(app.id, entry, Date.now());
+      return app;
+    });
+    say(`${shownName(found.name, found.did)} added`);
+  }
+  return { name: found.name, did: found.did };
+}
+
+/** The most apps a store names at once. */
+const NAMED_MAX = 500;
+
+/**
+ * alto.onInstalled(dids, fn), for the person's store alone: tells `tell` which of the apps it names are the person's on this
+ * device, now and as that changes, by the DIDs it named them with; none once it isn't their store. It hears of no other app.
+ */
+export async function watchInstalled(asker: InstalledApp, dids: unknown, tell: (here: string[]) => void): Promise<() => void> {
+  await mustBeStore(asker);
+  if (!Array.isArray(dids) || dids.length > NAMED_MAX || !dids.every((d) => typeof d === "string" && parseDid(d))) throw new CloudError("bad-request", `Name at most ${NAMED_MAX} apps by their DIDs.`);
+  let last: string | undefined;
+  const read = async () => {
+    const apps = mine(await listApps());
+    const here = storeRole.now()?.did === asker.bundleId ? (dids as string[]).filter((did) => appNamed(apps, did)) : [];
+    if (JSON.stringify(here) !== last) tell(((last = JSON.stringify(here)), here));
+  };
+  const again = () => void read().catch(() => {});
+  const offs = [onAppsChanged(again), storeRole.subscribe(again)];
+  again();
+  return () => offs.forEach((off) => off());
+}
+
+async function mustBeStore(app: InstalledApp): Promise<void> {
+  if (!(await storeRole.is(app.bundleId, true))) throw new CloudError("not-store", `${app.name} isn't the person's store. They pick it in Alto's Settings, under Roles.`);
 }

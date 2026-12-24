@@ -117,3 +117,10 @@ export const isBrowseApp = (did: string | undefined): boolean => isSlot("browse"
  * none of them, so removing it touches none, which its removal says.
  */
 export const mayListFiles = (did: string | undefined): boolean => isBrowseApp(did) || isSlot("files", did);
+
+/**
+ * Explore, the app (apps/explore) that is everyone's store until they pick another (store-role.ts), for someone signed in. The
+ * one switch between it and the shell's own page (pages/Explore.tsx): undefined, and that page is there for everyone. Set,
+ * it is in the catalog too.
+ */
+export const EXPLORE_ENTRY: (typeof BROWSE_ENTRY) | undefined = undefined;

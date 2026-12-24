@@ -39,7 +39,7 @@ import {
 } from "../lib/connections-account";
 import { stopVoice } from "../lib/capabilities/voice";
 import { appNamed, committedMoves } from "../lib/did-moves";
-import { CHAT_ENTRY } from "../lib/public-apps";
+import { CHAT_ENTRY, EXPLORE_ENTRY } from "../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import { shownName } from "../lib/shown-name";
@@ -469,8 +469,8 @@ const AI_GATEWAY_INSTALL = "/?install=/apps/aigateway/aigateway.wbn";
 /**
  * Roles (src/lib/roles.ts): for each OS role, the app that holds it for this person, changed here and nowhere else.
  * The list offers installed apps that declare the role and may hold it (canHoldRole). Signed in only: the account keeps
- * the choice, and the cloud sends each AI call to the gateway's holder. An assistant is asked about once more, with what
- * it will see.
+ * the choice, and the cloud sends each AI call to the gateway's holder. An assistant and a store are asked about once more,
+ * with what each will see.
  */
 function RolesSection() {
   const account = useAccount();
@@ -478,8 +478,8 @@ function RolesSection() {
   const [state, setState] = useState<RolesState | null>(null);
   const [apps, setApps] = useState<AppSummary[]>([]);
   const [error, setError] = useState<string>();
-  /** The app picked to be the assistant, until the person says yes. */
-  const [asking, setAsking] = useState<AppSummary>();
+  /** The app picked to be the assistant or the store, until the person says yes. */
+  const [asking, setAsking] = useState<{ role: Asked; app: AppSummary }>();
   // A change waits as a prompt's yes does: an app can open Settings, and a click meant for the app must not land here.
   const armed = useArmed();
   useEffect(() => {
@@ -512,8 +512,9 @@ function RolesSection() {
         state &&
         (Object.keys(ROLES) as RoleName[]).map((role) => {
           const holder = state.holders[role];
-          // Chat is the one that comes with Alto: not twice.
-          const offered = apps.filter((a) => canHoldRole(role, a) && !(role === "assistant" && a.bundleId === CHAT_ENTRY?.id));
+          // The one that comes with Alto, Chat or Explore: not twice.
+          const own = role === "assistant" ? CHAT_ENTRY : role === "store" ? EXPLORE_ENTRY : undefined;
+          const offered = apps.filter((a) => canHoldRole(role, a) && a.bundleId !== own?.id);
           // The account has the DID it was picked under, here or on another device.
           const held = holder && appNamed(apps, holder, moves);
           const value = held ? held.bundleId : (holder ?? "");
@@ -526,10 +527,10 @@ function RolesSection() {
                   label={ROLES[role].title}
                   value={value}
                   disabled={!armed}
-                  choices={[{ value: "", label: role === "assistant" && CHAT_ENTRY ? `${CHAT_ENTRY.name} (comes with Alto)` : `${ROLES[role].builtIn} (built in)` }, ...offered.map((a) => ({ value: a.bundleId, label: a.name })), ...(shown ? [{ value, label: shown }] : [])]}
+                  choices={[{ value: "", label: own ? `${own.name} (comes with Alto)` : `${ROLES[role].builtIn} (built in)` }, ...offered.map((a) => ({ value: a.bundleId, label: a.name })), ...(shown ? [{ value, label: shown }] : [])]}
                   onPick={(to) => {
-                    const app = role === "assistant" && offered.find((a) => a.bundleId === to);
-                    if (app) setAsking(app);
+                    const app = offered.find((a) => a.bundleId === to);
+                    if (app && role in QUESTIONS) setAsking({ role: role as Asked, app });
                     else done(setRoleHolder(role, to || null));
                   }}
                 />
@@ -555,11 +556,11 @@ function RolesSection() {
       )}
       {asking && (
         <ConfirmDialog
-          {...assistantQuestion(asking)}
+          {...roleQuestion(asking)}
           harmless
           onClose={() => setAsking(undefined)}
           onConfirm={() => {
-            done(setRoleHolder("assistant", asking.bundleId));
+            done(setRoleHolder(asking.role, asking.app.bundleId));
             setAsking(undefined);
           }}
         />
@@ -568,19 +569,15 @@ function RolesSection() {
   );
 }
 
-/** What picking `app` as the assistant asks: what it gets by it, and what it doesn't. */
-function assistantQuestion(app: AppSummary): { title: string; text: string[]; action: string } {
-  const name = shownName(app.name, app.bundleId);
-  const role = ROLES.assistant.title.toLowerCase();
-  return {
-    title: `Make ${name} your ${role}?`,
-    text: [
-      "While open, it sees which app and file you are in and what you select. It can send that to its servers.",
-      "It can make apps for you, as drafts.",
-      "It can't open your files until you let it in.",
-    ],
-    action: `Make ${role}`,
-  };
+/** What picking an app for each of these roles asks: what it gets by it, and what it doesn't. */
+const QUESTIONS = {
+  assistant: ["While open, it sees which app and file you are in and what you select. It can send that to its servers.", "It can make apps for you, as drafts.", "It can't open your files until you let it in."],
+  store: ["It sees which of the apps it lists you have here. It can send that to its servers.", "It can ask you to add apps. Alto asks you each time."],
+};
+type Asked = keyof typeof QUESTIONS;
+function roleQuestion({ role, app }: { role: Asked; app: AppSummary }): { title: string; text: string[]; action: string } {
+  const word = ROLES[role].title.toLowerCase();
+  return { title: `Make ${shownName(app.name, app.bundleId)} your ${word}?`, text: QUESTIONS[role], action: `Make ${word}` };
 }
 
 /**

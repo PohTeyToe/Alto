@@ -1413,6 +1413,11 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname === "/llms.txt") {
     // For agents: what Alto is, how to start, and the docs as Markdown (explore/guides.ts makes it with the docs).
     res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}llms.txt`, request.url)));
+  } else if (pathname === `${EXPLORE}list.json`) {
+    // The store's list for everyone (explore/store-apps.ts), which the Explore app reads from its own origin.
+    res = await env.ASSETS.fetch(request);
+    res = new Response(res.body, res);
+    res.headers.set("Access-Control-Allow-Origin", "*");
   } else if (pathname === "/robots.txt") {
     // Home itself and the icons, for the preview a site makes of a link to Alto (index.html og:image).
     res = new Response("User-agent: *\nAllow: /$\nAllow: /icons/\nAllow: /explore\nAllow: /docs\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });

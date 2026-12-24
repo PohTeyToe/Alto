@@ -44,7 +44,7 @@ const BUILD = (process.env.ALTO_DEPLOY_SHA ?? "").slice(0, 12);
  */
 const PAGES = {
   "/": { build: "shell", draws: ["home"] },
-  "/explore": { build: "shell", draws: ["explore"] },
+  "/explore": { build: "landing", draws: ["explore"] },
   // A text too, but the browser loads what people get: the shell's page with the words put in (worker.ts withWords).
   "/docs/what-is-alto": { build: "landing", draws: ["docs"] },
   // The landing page's build: the text, then its Explore.
