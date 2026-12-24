@@ -26,7 +26,7 @@ import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecr
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
 import { aiKeysSecret, isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
-import { CUSTOM_ID, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode } from "./connections";
+import { CUSTOM_ID, textAnswer, type ConnectionPolicy, type ConnectionsSummary, type CustomSummary, type RefusalCode } from "./connections";
 import { providerOf } from "./providers";
 import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
@@ -413,8 +413,9 @@ async function connectionsRoute(request: Request, path: string, user: string, en
     if (path === "/connections/call" && request.method === "POST") {
       const { app, declared, id, request: call } = await body();
       if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
-      const r: ConnectionResult = await account.call({ app: await storageDid(exports, app), declared: parseConnections(declared) }, id, call);
-      log("connection", { app, provider: typeof id === "string" && providerOf(id) ? id : "custom", via: "shell", ...("ok" in r ? { status: r.ok.status } : { refused: r.refused }) });
+      const provider = typeof id === "string" ? providerOf(id) : undefined;
+      const r = await textAnswer(await account.call({ app: await storageDid(exports, app), declared: parseConnections(declared) }, id, call, true), provider?.refusals);
+      log("connection", { app, provider: provider?.id ?? "custom", via: "shell", ...("ok" in r ? { status: r.ok.status } : { refused: r.refused }) });
       return "ok" in r ? json(r.ok) : refused(r);
     }
     if (path === "/connections/list" && request.method === "POST") {

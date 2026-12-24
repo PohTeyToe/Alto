@@ -224,10 +224,22 @@ export function checkCustomRequest(req: unknown, address: string): { method: str
 }
 
 /**
- * A service's answer for the app: its status, the headers `keep` lets through (never Set-Cookie), and the body as
- * text, refused past MAX_ANSWER ("too-large").
+ * A service's answer on its way from the person's account to whoever asked it: its body still arriving. The account
+ * serves all of the person's apps from one memory, so it passes bodies on and collects none; textAnswer reads one.
  */
-export async function answerOf(res: Response, keep: (name: string) => boolean, tooLarge: () => Refusal = () => customRefusal("too-large")): Promise<ConnectionAnswer> {
+export interface StreamedAnswer {
+  status: number;
+  headers: Record<string, string>;
+  body: ReadableStream<Uint8Array> | null;
+}
+
+export type StreamedResult = { ok: StreamedAnswer } | { refused: RefusalCode; message: string };
+
+/**
+ * A service's answer to pass on: its status, the headers `keep` lets through (never Set-Cookie), and its body as it
+ * arrives. One that says it is over MAX_ANSWER is refused here ("too-large"); textAnswer counts the rest.
+ */
+export async function answerOf(res: Response, keep: (name: string) => boolean, tooLarge: () => Refusal = () => customRefusal("too-large")): Promise<StreamedAnswer> {
   const headers: Record<string, string> = {};
   for (const [name, v] of res.headers) {
     if (name !== "set-cookie" && name !== "set-cookie2" && !HOP_HEADERS.has(name) && keep(name)) headers[name] = v;
@@ -236,28 +248,40 @@ export async function answerOf(res: Response, keep: (name: string) => boolean, t
     await res.body?.cancel().catch(() => {});
     throw tooLarge();
   }
-  const reader = res.body?.getReader();
-  const parts: Uint8Array[] = [];
+  return { status: res.status, headers, body: res.body };
+}
+
+/**
+ * The answer as the app gets it: its body read as text, refused past MAX_ANSWER ("too-large"). `refusals`: the
+ * provider's words. Without them it is a custom connection's, whose server stopping midway is "unavailable", as when
+ * it doesn't answer; a provider's throws.
+ */
+export async function textAnswer(r: StreamedResult | ConnectionResult, refusals?: Record<RefusalCode, string>): Promise<ConnectionResult> {
+  if ("refused" in r) return r;
+  const { status, headers, body } = r.ok;
+  // A string: an account still on the version before bodies were passed on, for the minutes after a deploy.
+  if (typeof body === "string") return { ok: { status, headers, body } };
+  const refused = (code: RefusalCode) => ({ refused: code, message: (refusals ?? CUSTOM_REFUSALS)[code] });
+  const reader = body?.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
   let size = 0;
-  if (reader) {
-    for (;;) {
+  try {
+    while (reader) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
       if (size > MAX_ANSWER) {
         await reader.cancel().catch(() => {});
-        throw tooLarge();
+        return refused("too-large");
       }
-      parts.push(value);
+      text += decoder.decode(value, { stream: true });
     }
+  } catch (e) {
+    if (refusals) throw e;
+    return refused("unavailable");
   }
-  const all = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) {
-    all.set(p, at);
-    at += p.byteLength;
-  }
-  return { status: res.status, headers, body: new TextDecoder().decode(all) };
+  return { ok: { status, headers, body: text + decoder.decode() } };
 }
 
 /** OAuth tokens as Alto keeps them (sealed in the person's account). */

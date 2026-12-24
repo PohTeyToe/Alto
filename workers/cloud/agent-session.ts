@@ -14,6 +14,7 @@ import { appRunner, keptDid } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { AgentView } from "./agents";
 import type { ClientKind, Via } from "./oauth";
+import { textAnswer } from "./connections";
 import { toRunner } from "./runner-reset";
 import { ROOT } from "./drive";
 import { addressPath } from "../dashboard/src/lib/address";
@@ -53,7 +54,7 @@ export class AgentSession extends DurableObject<Env> {
       log,
       connections: {
         list: (owner) => exports.GithubAccount.getByName(owner).list(SESSION_CALLER, "custom"),
-        call: (owner, connection, request) => exports.GithubAccount.getByName(owner).call(SESSION_CALLER, connection, request),
+        call: async (owner, connection, request) => textAnswer(await exports.GithubAccount.getByName(owner).call(SESSION_CALLER, connection, request, true)),
       },
       files: {
         upstream: (f, message, session, signal) => upstream(exports, f, message, session, signal),
