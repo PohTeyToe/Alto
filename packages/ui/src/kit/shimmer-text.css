@@ -8,4 +8,9 @@
   @apply shimmer;
   display: inline-block;
   color: var(--kit-ink-2);
+  /* The band is ink, not white, which would wipe the letters off a light page as it passes. */
+  --shimmer-color: var(--kit-ink);
+  /* As narrow as one short word ("Writing"): tw-shimmer 0.4.15 cuts off a band wider than its text. */
+  --shimmer-spread: 48px;
+  --shimmer-angle: 0deg;
 }
