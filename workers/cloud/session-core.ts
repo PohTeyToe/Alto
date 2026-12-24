@@ -303,10 +303,8 @@ function sseStream(onGone: () => void) {
   };
 }
 
-/** The statuses of an app that has no such method, where it answers no JSON-RPC. */
-const NO_METHOD = new Set([400, 404, 405, 501]);
-/** The codes a file's runner answers with itself on a way to /mcp that ends before the app (app-runner.ts). */
-const RUNNER_REFUSALS = new Set(["no-actor", "no-class", "bad-call"]);
+/** JSON-RPC's "method not found". */
+const NO_METHOD = -32601;
 
 /** What setSwitches takes, unchecked: off never without was. */
 export type SwitchesInput = { readOnly?: unknown; refresh?: unknown } & ({ off: unknown; was: unknown } | { off?: undefined; was?: undefined });
@@ -511,15 +509,16 @@ export class SessionCore {
    * The events a file or connection offers. A file is asked each time it comes to the session, opened in it or back from
    * Trash with it, before anything it is asked for an agent: its app may start anew with the session then (the Board
    * takes back the name its person gave the session). So a file that wasn't reached isn't open: it throws, and the open
-   * or the call is tried again. An app that answers that it has no such method has no events.
+   * or the call is tried again. An app without events answers that it has no such method (JSON-RPC -32601), and opens;
+   * any other answer is none. Alto's own refusal (the file was deleted, the person lost access) is passed on as it is.
    */
   async #askEvents(f: OpenFile): Promise<UpEvent[]> {
     let answer: { events?: UpEvent[] };
     try {
       answer = (await this.#rpc(f, "events/list", {})) as { events?: UpEvent[] };
     } catch (e) {
-      if (!f.kind && !(e instanceof UpstreamError && (e.code !== undefined || NO_METHOD.has(e.status ?? 0)))) throw new UpstreamError(`${f.name} didn't answer, so it isn't open in this session. Try again.`);
-      return [];
+      if (f.kind || (e instanceof UpstreamError && e.code === NO_METHOD)) return [];
+      throw e instanceof UpstreamError && e.refused ? e : new UpstreamError(`${f.name} didn't answer, so it isn't open in this session. Try again.`);
     }
     return (answer?.events ?? []).filter((e) => typeof e?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(e.name)).slice(0, MAX_EVENTS);
   }
@@ -980,11 +979,11 @@ export class SessionCore {
       // The runner's own refusals, in words for the session page.
       // no-mcp: the runner's, for a build that doesn't declare alto.mcp. no-onmcp: the runtime's (runtime.ts), for one
       // that declares it with no onMcp in its backend.
-      if (refusal.error === "no-onmcp") throw new UpstreamError(`${f.name}'s app declares agent tools (alto.mcp), but its backend doesn't serve them, so it can't be opened in a session.`);
-      if (refusal.error === "no-mcp") throw new UpstreamError(`${f.name}'s app serves no agent tools (it doesn't declare alto.mcp), so it can't be opened in a session.`);
-      if (refusal.error === "not-member") throw new UpstreamError(`You no longer have access to ${f.name}.`);
-      if (refusal.error === "not-started") throw new UpstreamError(`Open ${f.name} in Alto once first, so its app starts in the cloud.`);
-      throw new UpstreamError(refusal.message ?? `${f.name} answered ${res.status}.`, undefined, RUNNER_REFUSALS.has(refusal.error ?? "") ? undefined : res.status);
+      if (refusal.error === "no-onmcp") throw refused(`${f.name}'s app declares agent tools (alto.mcp), but its backend doesn't serve them, so it can't be opened in a session.`);
+      if (refusal.error === "no-mcp") throw refused(`${f.name}'s app serves no agent tools (it doesn't declare alto.mcp), so it can't be opened in a session.`);
+      if (refusal.error === "not-member") throw refused(`You no longer have access to ${f.name}.`);
+      if (refusal.error === "not-started") throw refused(`Open ${f.name} in Alto once first, so its app starts in the cloud.`);
+      throw refusal.error && refusal.message ? refused(refusal.message) : new UpstreamError(`${f.name} answered ${res.status}.`);
     }
     if (answer.error) throw new UpstreamError(answer.error.message ?? "The file refused the call.", answer.error.code);
     return answer.result;
@@ -1596,10 +1595,12 @@ export class UpstreamError extends Error {
     message: string,
     /** The JSON-RPC error's, when the server answered with one. */
     readonly code?: number,
-    /** The HTTP status of an answer that was no JSON-RPC: the app's own, never a refusal of Alto's on the way to it. */
-    readonly status?: number,
+    /** Set for a refusal in words of its own ({ error, message }), Alto's on the way to the file or the app's: final as it stands. */
+    readonly refused?: true,
   ) {
     super(message);
   }
 }
+
+const refused = (message: string) => new UpstreamError(message, undefined, true);
 

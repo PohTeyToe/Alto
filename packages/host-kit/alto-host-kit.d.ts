@@ -987,9 +987,9 @@ export interface CallRow {
 }
 type SessionRefusal = { error: string; message: string; status: number };
 type TokenAnswer = { user: string; role: Role; via: "mcp" | "cli" | "git"; resource: string; refresh: string } | { error: string; description: string };
-/** One agent session, as Alto Cloud runs it: its methods are the Durable Object's, its MCP server is serve(). */
 /** What SessionCore.setSwitches takes, unchecked: off never without was. */
 export type SwitchesInput = { readOnly?: unknown; refresh?: unknown } & ({ off: unknown; was: unknown } | { off?: undefined; was?: undefined });
+/** One agent session, as Alto Cloud runs it: its methods are the Durable Object's, its MCP server is serve(). */
 export declare class SessionCore {
   constructor(place: SessionPlace);
   create(input: { id: string; owner: string; name: string; origin: string; url: string }): boolean;
@@ -1056,8 +1056,8 @@ export declare class SessionCore {
 /** What a place's files.upstream throws when a file can't be reached: its message goes to the agent or the person. */
 export declare class SessionUpstreamError extends Error {
   readonly code?: number;
-  readonly status?: number;
-  constructor(message: string, code?: number, status?: number);
+  readonly refused?: true;
+  constructor(message: string, code?: number, refused?: true);
 }
 
 // Custom connections
