@@ -1,5 +1,18 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { useLocation, useNavigate } from "react-router";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "alto-ui/dropdown-menu";
 import { isUnread, notifications, signOut, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAccounts } from "../lib/accounts";
@@ -7,6 +20,7 @@ import { appWithBundleId, type InstalledApp } from "../lib/apps";
 import { setDefaultHost } from "../lib/live-workers/saved-hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import { grantsOf, requestPermission } from "../lib/permissions";
+import { tabAt } from "../lib/file-addresses";
 import { shownName } from "../lib/shown-name";
 import { useStoreAccess } from "../lib/catalog";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
@@ -19,10 +33,10 @@ import { Tooltip } from "./Tooltip";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
-import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
+import { Menu, MenuItem, MenuSeparator, MenuSub } from "./Menu";
 import type { GooeyAction } from "./GooeyPlus";
 import { HelpGoo, TipsBar } from "./Help";
-import { LegalLinks } from "./LegalLinks";
+import { LEGAL } from "./LegalLinks";
 import { Icon } from "./Icon";
 import { waited } from "../lib/stale-chunks";
 import { barButton, floatBar, headerMenu } from "./looks";
@@ -108,30 +122,41 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
               }}
             />
           )}
-          <Tooltip
-            side="bottom"
-            trigger={
-              // The person's button: their face or letters in the ink. Their name is its tip, and in the menu.
-              <button
-                ref={button}
-                className="header-avatar flex items-center justify-center w-7 h-7 p-0 border-none rounded-full bg-transparent [transition:background-color_80ms_ease-out] [&_.avatar]:w-6 [&_.avatar]:h-6 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-[length:10px] [&&.header-avatar]:[&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)]"
-                aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: ${isUnread(cloud) ? "can't check your sign-in" : "not signed in"}`}
-                aria-haspopup="menu"
-                aria-expanded={open}
-                onClick={() => setOpen((o) => !o)}
-              >
-                <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
-              </button>
-            }
-          >
-            {first?.label ?? "Account"}
-          </Tooltip>
+          <DropdownMenu open={open} onOpenChange={setOpen}>
+            <Tooltip
+              side="bottom"
+              trigger={
+                // The person's button: their face or letters in the ink. Their name is its tip, and in the menu.
+                <DropdownMenuTrigger asChild>
+                  <button
+                    ref={button}
+                    className="header-avatar flex items-center justify-center w-7 h-7 p-0 border-none rounded-full bg-transparent [transition:background-color_80ms_ease-out] [&_.avatar]:w-6 [&_.avatar]:h-6 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-[length:10px] [&&.header-avatar]:[&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)]"
+                    aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: ${isUnread(cloud) ? "can't check your sign-in" : "not signed in"}`}
+                  >
+                    <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
+                  </button>
+                </DropdownMenuTrigger>
+              }
+            >
+              {first?.label ?? "Account"}
+            </Tooltip>
+            <AltoMenu align="end" sideOffset={10} onHome={onHome} onClose={() => setOpen(false)} onHelp={() => setHelp(true)} />
+          </DropdownMenu>
         </div>
       )}
-      {person && open && <AltoMenu anchor={button.current} onHome={onHome} onClose={() => setOpen(false)} onHelp={() => setHelp(true)} />}
     </>
   );
 }
+
+/** The kit's menu (alto-ui/dropdown-menu) in the shell's look, as the header's other menus have it (headerMenu): its glass, its corners, its type. */
+const panel = "z-30 min-w-[min(220px,100vw_-_16px)] max-w-[calc(100vw_-_16px)] max-h-[min(var(--radix-dropdown-menu-content-available-height),calc(100dvh_-_72px_-_var(--safe-top)))] p-1.5 rounded-[var(--kit-menu-radius)] bg-(color:--kit-glass) [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] text-ink text-[length:var(--text-ui)] leading-(--leading-ui) shadow-kit-menu ring-0 outline-none [scrollbar-width:none] motion-reduce:[--tw-animation-duration:0s]";
+/** Help's rows beside it; on a phone they are in the menu itself, under their row. */
+const subPanel = "z-31 min-w-35 rounded-lg text-ink ring-0 outline-none not-data-inline:shadow-menu motion-reduce:[--tw-animation-duration:0s] data-inline:border-line";
+const row = "[&_svg]:block gap-1.5 min-h-[28.57px] py-0 px-2 rounded-[12px] text-[length:var(--text-ui)] leading-(--leading-ui) focus:bg-hover data-open:bg-hover";
+const label = "pt-1.5 px-2 pb-1 text-[length:var(--text-caption)] leading-(--leading-caption) font-normal text-ink-subtle";
+const line = "mx-2 my-1 bg-line";
+/** A row that is words alone, underlined under the pointer or the keys: a notice, the terms. */
+const words = "min-h-0 p-0 rounded-none text-inherit text-[length:inherit] leading-[inherit] focus:bg-transparent focus:text-inherit";
 
 /**
  * Alto's menu, laid out after aiellie.apps' (apps/apps/src/me.tsx): in one section the accounts the shell is signed in
@@ -142,117 +167,157 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
  * from under the account's bar. Without it this is the sidebar's (NavSidebar.tsx), which has Agents as a row and Install
  * beside the person: neither is here, and Help, on every page, is a menu beside this one with `help`'s rows and then the
  * privacy policy and the terms, which are not at the menu's foot.
+ *
+ * What a DropdownMenu's trigger opens: under it, or on `side`, and on the other where there is no room. `container`: the
+ * open <dialog> it is in. Another page (Back by a key or a swipe) closes it.
  */
-export function AltoMenu({ anchor, align = "end", onHome, onClose, onHelp, help = [] }: { anchor: HTMLElement | null; align?: "start" | "end"; onHome: boolean; onClose: () => void; onHelp?: () => void; help?: GooeyAction[] }) {
+export function AltoMenu({ side, sideOffset, align, container, onHome, onClose, onHelp, help = [] }: Pick<ComponentProps<typeof DropdownMenuContent>, "side" | "sideOffset" | "align" | "container"> & { onHome: boolean; onClose: () => void; onHelp?: () => void; help?: GooeyAction[] }) {
   const { accounts, cloud, saved } = useAccounts();
   const navigate = useNavigate();
   const { updateReady } = usePwa();
   const install = useInstall();
   const shown = useSyncExternalStore(onThemeChanged, theme);
+  const { pathname } = useLocation();
+  const close = useRef(onClose);
+  close.current = onClose;
+  // An open file is one page, whatever its address: its own, once the cloud names it, or its app's next step.
+  const page = tabAt(pathname)?.id ?? pathname;
+  useEffect(() => close.current(), [page]);
+  // What a pick does waits for the menu to be gone: until then the page under it takes no focus, and then its button has
+  // it back, so what opens (Settings, Help's actions, the video) takes it from there.
+  const next = useRef<() => void>(undefined);
+  const then = (fn: () => void) => () => void (next.current = fn);
   return (
-    <Menu label={PRODUCT_NAME} anchor={anchor} align={align} width={220} className={headerMenu} onClose={onClose}>
+    <DropdownMenuContent
+      side={side}
+      sideOffset={sideOffset}
+      align={align}
+      container={container}
+      className={panel}
+      onCloseAutoFocus={() => {
+        // After Radix has given the button its focus.
+        if (next.current) queueMicrotask(next.current);
+        next.current = undefined;
+      }}
+    >
       {accounts.length > 0 && (
         <>
-          <MenuLabel>Accounts</MenuLabel>
+          <DropdownMenuLabel className={label}>Accounts</DropdownMenuLabel>
           {/* Every account and what is done with them, in one section. All are signed in at once: the checked one is the default, where new files go. */}
-          {accounts.map((a) => (
-            <MenuItem key={a.host} media={<Avatar label={a.label} image={a.image} />} checked={saved?.default === a.host} onClick={() => void setDefaultHost(a.host)}>
-              {a.label}
-            </MenuItem>
-          ))}
+          <DropdownMenuRadioGroup value={saved?.default ?? ""} onValueChange={(host) => void setDefaultHost(host)}>
+            {accounts.map((a) => (
+              <DropdownMenuRadioItem key={a.host} value={a.host} className={`${row} pr-8 [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&_.avatar]:text-[length:10px]`}>
+                <Avatar label={a.label} image={a.image} />
+                <span className="truncate">{a.label}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
         </>
       )}
-      <MenuItem icon="user-multiple" onClick={() => openSettings("accounts")}>
+      <DropdownMenuItem className={row} onSelect={then(() => openSettings("accounts"))}>
+        <Icon name="user-multiple" />
         Manage accounts
-      </MenuItem>
+      </DropdownMenuItem>
       {cloud.status === "signed-out" && (
-        <MenuItem icon="login-01" onClick={() => void signIn()}>
+        <DropdownMenuItem className={row} onSelect={then(() => void signIn())}>
+          <Icon name="login-01" />
           Sign in
-        </MenuItem>
+        </DropdownMenuItem>
       )}
       {cloud.status === "signed-in" && (
-        <MenuItem icon="logout-01" onClick={() => void signOut()}>
+        <DropdownMenuItem className={row} onSelect={then(() => void signOut())}>
+          <Icon name="logout-01" />
           {/* Of several, it signs out of the Alto Cloud's alone. */}
-          {accounts.length > 1 ? `Sign out of ${accounts.find((a) => a.host === CLOUD)?.label}` : "Sign out"}
-        </MenuItem>
+          <span className="truncate">{accounts.length > 1 ? `Sign out of ${accounts.find((a) => a.host === CLOUD)?.label}` : "Sign out"}</span>
+        </DropdownMenuItem>
       )}
-      <MenuSeparator />
+      <DropdownMenuSeparator className={line} />
       {updateReady && (
-        <MenuItem icon="refresh" onClick={applyUpdate}>
+        <DropdownMenuItem className={row} onSelect={then(applyUpdate)}>
+          <Icon name="refresh" />
           Reload to update
-        </MenuItem>
+        </DropdownMenuItem>
       )}
-      <MenuItem icon="settings-01" onClick={() => openSettings()}>
+      <DropdownMenuItem className={row} onSelect={then(() => openSettings())}>
+        <Icon name="settings-01" />
         Settings
-      </MenuItem>
+      </DropdownMenuItem>
       {cloud.status === "signed-in" && onHelp && (
-        <MenuItem icon="robot-01" onClick={() => navigate("/agents")}>
+        <DropdownMenuItem className={row} onSelect={then(() => navigate("/agents"))}>
+          <Icon name="robot-01" />
           Agents
-        </MenuItem>
+        </DropdownMenuItem>
       )}
       {onHome && onHelp && (
-        <MenuItem icon="help-circle" onClick={onHelp}>
+        <DropdownMenuItem className={row} onSelect={then(onHelp)}>
+          <Icon name="help-circle" />
           Help
-        </MenuItem>
+        </DropdownMenuItem>
       )}
       {!onHelp && (
-        <MenuSub label="Help" icon="help-circle">
-          {help.map((a) => (
-            <MenuItem key={a.label} icon={a.icon} onClick={() => a.onClick(null)}>
-              {a.label}
-            </MenuItem>
-          ))}
-          {help.length > 0 && <MenuSeparator />}
-          <MenuItem icon="square-lock-02" onClick={() => navigate("/privacy")}>
-            Privacy policy
-          </MenuItem>
-          <MenuItem icon="file-01" onClick={() => navigate("/terms")}>
-            Terms
-          </MenuItem>
-        </MenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className={row}>
+            <Icon name="help-circle" />
+            Help
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className={subPanel}>
+            {help.map((a) => (
+              <DropdownMenuItem key={a.label} className={row} onSelect={then(() => a.onClick(null))}>
+                <Icon name={a.icon} />
+                {a.label}
+              </DropdownMenuItem>
+            ))}
+            {help.length > 0 && <DropdownMenuSeparator className={line} />}
+            <DropdownMenuItem className={row} onSelect={then(() => navigate("/privacy"))}>
+              <Icon name="square-lock-02" />
+              Privacy policy
+            </DropdownMenuItem>
+            <DropdownMenuItem className={row} onSelect={then(() => navigate("/terms"))}>
+              <Icon name="file-01" />
+              Terms
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
       )}
       {install && onHelp && (
-        <MenuItem icon="download-01" onClick={install}>
+        <DropdownMenuItem className={row} onSelect={then(install)}>
+          <Icon name="download-01" />
           Install {PRODUCT_NAME}
-        </MenuItem>
+        </DropdownMenuItem>
       )}
-      <MenuSeparator />
-      {cloud.status === "signed-in" && (
-        <Notifications
-          open={(path) => {
-            onClose();
-            navigate(path);
-          }}
-          close={onClose}
-        />
-      )}
+      <DropdownMenuSeparator className={line} />
+      {cloud.status === "signed-in" && <Notifications then={then} open={navigate} />}
       {/* The version, and the theme beside it. */}
       <div className="menu-foot flex items-center justify-between gap-2 pr-1">
-        <MenuLabel>{PRODUCT_NAME} {PRODUCT_VERSION}</MenuLabel>
+        <DropdownMenuLabel className={label}>{PRODUCT_NAME} {PRODUCT_VERSION}</DropdownMenuLabel>
         {/* Menu items to the arrow keys, but a choice here keeps the menu open, so the change shows under it. */}
-        <div className="theme-toggle flex gap-0.5 p-0.5 rounded-full bg-muted [&>button]:grid [&>button]:place-items-center [&>button]:w-7 [&>button]:h-6 [&>button]:p-0 [&>button]:border-none [&>button]:rounded-full [&>button]:bg-transparent [&>button]:text-ink-subtle [&>button:hover]:text-ink [&>button[aria-checked='true']]:bg-popover [&&.theme-toggle]:[&>button[aria-checked='true']]:text-ink [&>button[aria-checked='true']]:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] [&>button:focus-visible]:[outline:2px_solid_var(--ring)] [&>button:focus-visible]:outline-offset-1" role="group" aria-label="Theme">
+        <DropdownMenuRadioGroup className="theme-toggle flex gap-0.5 p-0.5 rounded-full bg-muted" aria-label="Theme" value={shown} onValueChange={(to) => setTheme(to as typeof shown)}>
           {THEMES.map((t) => (
-            <button
+            <DropdownMenuRadioItem
               key={t.value}
-              type="button"
-              role="menuitemradio"
-              aria-checked={shown === t.value}
+              value={t.value}
               aria-label={t.label}
               title={t.label}
-              tabIndex={-1}
-              onClick={() => setTheme(t.value)}
+              onSelect={(e) => e.preventDefault()}
+              className="grid place-items-center w-7 h-6 min-h-0 p-0 rounded-full text-ink-subtle focus:bg-transparent focus:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-1 aria-checked:bg-popover aria-checked:text-ink aria-checked:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] [&_svg:not([class*='size-'])]:size-3.5 [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden"
             >
               <Icon name={t.icon} size={14} />
-            </button>
+            </DropdownMenuRadioItem>
           ))}
-        </div>
+        </DropdownMenuRadioGroup>
       </div>
       {onHelp && (
-        <div className="menu-legal flex gap-3 px-2 pb-1.5 text-caption leading-caption text-(color:--menu-subtle) [&_a]:text-inherit [&_a]:no-underline [&_a:is(:hover,_:focus-visible)]:underline [&_a]:outline-none">
-          <LegalLinks menu />
+        <div className="menu-legal flex gap-3 px-2 pb-1.5 text-caption leading-caption text-ink-subtle">
+          {LEGAL.map((l) => (
+            <DropdownMenuItem key={l.href} asChild className={`${words} no-underline focus:underline`}>
+              <a href={l.href} target="_blank" rel="noopener">
+                {l.label}
+              </a>
+            </DropdownMenuItem>
+          ))}
         </div>
       )}
-    </Menu>
+    </DropdownMenuContent>
   );
 }
 
@@ -339,7 +404,7 @@ export function ViewMenu({ anchor, align = "end", onClose }: { anchor: HTMLEleme
  * "notifications" in alto.apis and was never asked is asked from its newest notice here (src/lib/push.ts). None (or
  * still loading): no section at all.
  */
-function Notifications({ open, close }: { open: (path: string) => void; close: () => void }) {
+function Notifications({ open, then }: { open: (path: string) => void; then: (fn: () => void) => () => void }) {
   const [notes, setNotes] = useState<(CloudNotice & { appName?: string; ask?: InstalledApp })[] | null>(null);
   useEffect(() => {
     void notifications()
@@ -360,7 +425,7 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
   if (!notes?.length) return null;
   return (
     <>
-      <MenuLabel>Notifications</MenuLabel>
+      <DropdownMenuLabel className={label}>Notifications</DropdownMenuLabel>
       <div className="header-menu-notes py-0 px-2">
         <ul className="account-notes mt-0 mx-0 mb-1.5 p-0 list-none grid gap-1.5 [&_li]:grid [&_span]:text-muted-foreground [&_span]:text-caption">
           {notes.map((n) => {
@@ -380,31 +445,27 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
               <li key={`${n.at}-${n.title}`}>
                 {n.path ? (
                   // A notice that opens its file: the whole notice is the button.
-                  <button type="button" className="account-note-open grid h-auto p-0 border-0 [background:none] text-inherit [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-start whitespace-normal cursor-pointer" onClick={() => open(n.path!)}>
+                  <DropdownMenuItem className={`account-note-open ${words} grid gap-0 cursor-pointer focus:[&_strong]:underline`} onSelect={then(() => open(n.path!))}>
                     {text}
-                  </button>
+                  </DropdownMenuItem>
                 ) : (
                   text
                 )}
                 {n.ask && (
                   // An app's ask to push its notices, under its newest notice.
-                  <button
-                    type="button"
-                    className="account-note-allow justify-self-start h-auto mt-0.5 p-0 border-0 [background:none] text-[var(--accent,inherit)] text-caption underline cursor-pointer"
-                    onClick={() => {
-                      close();
-                      void waited(requestPermission(n.ask!, "notifications"));
-                    }}
+                  <DropdownMenuItem
+                    className={`account-note-allow ${words} block justify-self-start mt-0.5 text-[color:var(--accent,inherit)] text-[length:var(--text-caption)] underline cursor-pointer`}
+                    onSelect={then(() => void waited(requestPermission(n.ask!, "notifications")))}
                   >
                     Allow notifications from {shownName(n.ask.name, n.ask.bundleId)}…
-                  </button>
+                  </DropdownMenuItem>
                 )}
               </li>
             );
           })}
         </ul>
       </div>
-      <MenuSeparator />
+      <DropdownMenuSeparator className={line} />
     </>
   );
 }

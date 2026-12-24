@@ -18,6 +18,10 @@
 @import "alto-ui/kit/like-button.css";
 @import "alto-ui/kit/scroll-fade.css";
 @import "alto-ui/kit/sidebar.css";
+/* The kit's dropdown menu, on Radix (alto-ui/dropdown-menu), which the account's menu is: its utilities are made here, on the shell's tokens. */
+@import "alto-ui/radix.css";
+@source "../../../packages/ui/src/dropdown-menu.tsx";
+@source "../../../packages/ui/src/classes.ts";
 @source "./";
 @source "../../../node_modules/@assistant-ui/trajectory/dist";
 

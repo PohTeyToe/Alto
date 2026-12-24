@@ -183,7 +183,7 @@ export function AskAI({ title, name, greeting, suggestions = [], thread, busy, o
       <div className="ask-ai-panel flex flex-col w-[min(380px,calc(100vw_-_32px))] h-130 min-h-0 overflow-hidden rounded-xl bg-popover text-ink [box-shadow:0_8px_28px_rgb(0_0_0_/_0.12)] opacity-0 [transform:translateY(8px)] [&.ask-ai-panel]:pointer-events-none [transition:opacity_150ms_ease-out,transform_150ms_ease-out] [.ask-ai[data-open]_&]:opacity-100 [.ask-ai[data-open]_&]:[transform:none] [.ask-ai[data-open]_&]:pointer-events-auto [.ask-ai:not([data-open])_&]:absolute [.ask-ai:not([data-open])_&]:bottom-15 motion-reduce:[transition:none]!" id={id} role="dialog" aria-label={title} inert={!open}>
         {panel}
       </div>
-      <button type="button" className="ask-ai-trigger flex-none w-12 h-12 p-0 border-0 rounded-md [background:none] [transition:transform_150ms_ease-in-out] hover:[transform:scale(1.06)] [&.ask-ai-trigger]:active:[transform:scale(0.96)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!" aria-label={title} aria-expanded={open} aria-controls={id} onClick={() => (open ? shut() : setOpen(true))}>
+      <button type="button" className="ask-ai-trigger flex-none w-12 h-12 p-0 border-0 rounded-md [background:none] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2" aria-label={title} aria-expanded={open} aria-controls={id} onClick={() => (open ? shut() : setOpen(true))}>
         <AltoFace size={48} />
       </button>
     </div>

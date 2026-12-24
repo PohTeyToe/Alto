@@ -4,6 +4,7 @@ import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { RenameDialog } from "./RenameDialog";
 import { setPinned, usePinned } from "../lib/pinned";
 import { Link, useLocation, useNavigate } from "react-router";
+import { DropdownMenu, DropdownMenuTrigger } from "alto-ui/dropdown-menu";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
@@ -290,7 +291,7 @@ const SearchButton = ({ onPick }: { onPick?: () => void }) => (
 
 const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
-/** The person: the first signed-in account's face and name, or a guest's. A press opens Alto's menu over it, as the header's face does, with Help as rows beside it. */
+/** The person: the first signed-in account's face and name, or a guest's. A press opens Alto's menu over it, as wide as it, with Help as rows beside it. */
 function Person({ onHome }: { onHome: boolean }) {
   const { accounts, cloud } = useAccounts();
   const first = accounts[0];
@@ -302,17 +303,18 @@ function Person({ onHome }: { onHome: boolean }) {
   const who = first?.label ?? (unread ? "Account" : "Guest");
   return (
     <>
-      <SidebarAccount
-        ref={button}
-        name={who}
-        detail={first ? undefined : unread ? "Can't check sign-in" : "Not signed in"}
-        media={<Avatar label={who} image={first?.image} text={who.slice(0, 2)} />}
-        aria-label={first ? `${PRODUCT_NAME} menu: ${who}` : `${PRODUCT_NAME} menu: ${unread ? "can't check your sign-in" : "not signed in"}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      />
-      {open && <AltoMenu anchor={button.current} align="start" onHome={onHome} onClose={() => setOpen(false)} help={help.actions} />}
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild>
+          <SidebarAccount
+            ref={button}
+            name={who}
+            detail={first ? undefined : unread ? "Can't check sign-in" : "Not signed in"}
+            media={<Avatar label={who} image={first?.image} text={who.slice(0, 2)} />}
+            aria-label={first ? `${PRODUCT_NAME} menu: ${who}` : `${PRODUCT_NAME} menu: ${unread ? "can't check your sign-in" : "not signed in"}`}
+          />
+        </DropdownMenuTrigger>
+        <AltoMenu side="top" align="start" container={button.current?.closest("dialog")} onHome={onHome} onClose={() => setOpen(false)} help={help.actions} />
+      </DropdownMenu>
       {help.video}
     </>
   );
