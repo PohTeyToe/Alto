@@ -10,7 +10,8 @@
 // sign-in, and memberNow checks the email again against today's extra members. It is never shown, sent, or reached
 // from a handle. Pure over a Durable Object's SQL (one Directory for the host, worker.ts).
 import type { Sql } from "./drive";
-import { ALTO_NAME, HANDLE_RE, HandleError, OURS, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
+import { HANDLE_RE, HandleError, OURS, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
+import { readsAsOurs } from "../dashboard/src/lib/our-names";
 import { isConfirmed, isMember } from "../dashboard/store";
 import type { Membership } from "./auth";
 
@@ -24,6 +25,8 @@ export const RELEASED_MS = 30 * 24 * 3600_000;
 /** Handle changes one account may make in RELEASED_MS: so it holds at most this many names it gave up. */
 export const RENAMES = 3;
 
+export type Standing = "member" | "not-member" | "closed" | "unconfirmed";
+
 export class Directory {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS handles (handle TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`);
@@ -32,13 +35,15 @@ export class Directory {
     sql.exec(`CREATE TABLE IF NOT EXISTS membership (user TEXT PRIMARY KEY, staff INTEGER NOT NULL, email TEXT, verified INTEGER NOT NULL, at INTEGER NOT NULL)`);
     // Added after the table (a JSON list of org ids, null before a sign-in kept it).
     if (!sql.exec(`SELECT name FROM pragma_table_info('membership') WHERE name = 'orgs'`).toArray().length) sql.exec(`ALTER TABLE membership ADD COLUMN orgs TEXT`);
+    // Whether accounts said the account is deleted or disabled (added after the table).
+    if (!sql.exec(`SELECT name FROM pragma_table_info('membership') WHERE name = 'closed'`).toArray().length) sql.exec(`ALTER TABLE membership ADD COLUMN closed INTEGER NOT NULL DEFAULT 0`);
   }
 
   /** Keeps what the person's latest sign-in said of their membership (auth.ts Membership); orgs left out keep the ones kept. */
   noteMembership(user: string, m: Membership, now: number): void {
     this.sql.exec(
-      `INSERT INTO membership (user, staff, email, verified, at, orgs) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user) DO UPDATE SET staff = excluded.staff, email = excluded.email, verified = excluded.verified, at = excluded.at, orgs = COALESCE(excluded.orgs, membership.orgs)`,
-      user, m.staff ? 1 : 0, m.email, m.emailVerified ? 1 : 0, now, m.orgs ? JSON.stringify(m.orgs) : null,
+      `INSERT INTO membership (user, staff, email, verified, at, orgs, closed) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user) DO UPDATE SET staff = excluded.staff, email = excluded.email, verified = excluded.verified, at = excluded.at, orgs = COALESCE(excluded.orgs, membership.orgs), closed = excluded.closed`,
+      user, m.staff ? 1 : 0, m.email, m.emailVerified ? 1 : 0, now, m.orgs ? JSON.stringify(m.orgs) : null, m.closed ? 1 : 0,
     );
   }
 
@@ -77,10 +82,16 @@ export class Directory {
     return isMember({ staff: r.staff === 1, email: (r.email as string | null) ?? null, emailVerified: r.verified === 1 }, extraMembers);
   }
 
-  /** Whether accounts vouches for who they are (store.ts isConfirmed), by the same: false for an account that is gone or disabled. */
-  confirmedNow(user: string): boolean | undefined {
-    const r = this.sql.exec(`SELECT staff, verified FROM membership WHERE user = ?`, user).toArray()[0];
-    return r && isConfirmed({ staff: r.staff === 1, emailVerified: r.verified === 1 });
+  /**
+   * The person's standing, by the same: "closed" (accounts says the account is deleted or disabled), "unconfirmed" (their
+   * address, store.ts isConfirmed), and with `extraMembers`, while Alto is for members only, "not-member"; else "member".
+   */
+  standing(user: string, extraMembers: string | null): Standing | undefined {
+    const r = this.sql.exec(`SELECT staff, verified, closed FROM membership WHERE user = ?`, user).toArray()[0];
+    if (!r) return undefined;
+    if (r.closed === 1) return "closed";
+    if (!isConfirmed({ staff: r.staff === 1, emailVerified: r.verified === 1 })) return "unconfirmed";
+    return extraMembers === null || this.memberNow(user, extraMembers) ? "member" : "not-member";
   }
 
   /** Everyone with a handle, by id, past `after`. */
@@ -104,15 +115,15 @@ export class Directory {
 
   /** Whether `handle` reads as Alto or its makers (handles.ts OURS) and `user` isn't one of them, by their latest sign-in. */
   #notTheirs(handle: string, user: string): boolean {
-    return (OURS.has(handle) || ALTO_NAME.test(handle)) && this.memberNow(user, "") !== true;
+    return (OURS.has(handle) || readsAsOurs(handle)) && this.memberNow(user, "") !== true;
   }
 
   /** The person's handle, claimed the first time from `suggested` (handleFrom of their email), then "-2", "-3", …. */
   claim(user: string, suggested: string | undefined, now: number): string {
     const had = this.handleOf(user);
     if (had) return had;
-    // Alto's has no next free one: alto-2 is Alto's too.
-    const usable = suggested && HANDLE_RE.test(suggested) && !RESERVED.has(suggested) && !(ALTO_NAME.test(suggested) && this.#notTheirs(suggested, user));
+    // One that reads as Alto's has no next free one: alto-2 does too.
+    const usable = suggested && HANDLE_RE.test(suggested) && !RESERVED.has(suggested) && !(readsAsOurs(suggested) && this.#notTheirs(suggested, user));
     const base = usable ? suggested : "user";
     for (let n = 1; ; n++) {
       const h = n === 1 ? base : `${base.slice(0, 32 - String(n).length - 1)}-${n}`;

@@ -23,6 +23,8 @@ export interface Membership {
   staff: boolean;
   email: string | null;
   emailVerified: boolean;
+  /** accounts said the account is deleted or disabled (accounts-membership.ts): never of a sign-in. */
+  closed?: true;
   /** The ids of the accounts orgs the sign-in names: who is in the owner's org (handles.ts sameOrg). */
   orgs?: string[];
 }

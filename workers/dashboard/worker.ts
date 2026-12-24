@@ -264,7 +264,8 @@ async function sessionUnread(request: Request, env: Env, res: Response, setCooki
 
 /**
  * aui-auth's answer to /api/auth/session, with whether accounts has confirmed the person's address (`user.emailConfirmed`):
- * whoever shows the address as theirs reads it. From the access token the answer was made of, the renewed one if there is one.
+ * for Alto Desktop, whose dialog before a Mac is added names an address only when it is (harness-sdk; nothing here reads it).
+ * The address alone counts, not that accounts vouches for its staff. From the access token the answer was made of, the renewed one if there is one.
  */
 async function withConfirmed(request: Request, env: Env, res: Response, setCookies: string[]): Promise<Response> {
   if (new URL(request.url).pathname !== "/api/auth/session" || !res.ok) return res;

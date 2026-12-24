@@ -61,7 +61,7 @@ import { ConnectionsAccount } from "./connections-account";
 import { NO_KEY_MESSAGE, overLimitMessage } from "../dashboard/src/lib/ai-spend";
 import { DriveError, ROOT, Tree, type DriveFile, type Folder } from "./drive";
 import { HomeRecords, type HomeAnswer, type HomeWrite } from "./home-layout";
-import { Directory as HandleDirectory } from "./handles";
+import { Directory as HandleDirectory, type Standing } from "./handles";
 import { DiscordLinks } from "./discord";
 import { HandleError } from "../dashboard/src/lib/handles";
 import { importUrlKey } from "./signed-url";
@@ -754,8 +754,8 @@ export class Directory extends DurableObject<Env> {
   noteMembership(user: string, m: Membership): void {
     this.#dir.noteMembership(user, m, Date.now());
   }
-  confirmedNow(user: string): boolean | undefined {
-    return this.#dir.confirmedNow(user);
+  standing(user: string, extraMembers: string | null): Standing | undefined {
+    return this.#dir.standing(user, extraMembers);
   }
 
   memberNow(user: string, extraMembers: string): boolean | undefined {

@@ -64,6 +64,7 @@ import {
 } from "./token";
 import { json } from "./answers";
 import { MEMBERS_ONLY, UNCONFIRMED_OWNER } from "./auth";
+import type { Standing } from "./handles";
 import { DISCORD_GATE, DISCORD_REQUIRED, type DiscordAccess } from "./discord";
 import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "./agent-sessions";
 import { membershipFrom, type AccountsAnswer } from "./accounts-membership";
@@ -587,7 +588,7 @@ const MEMBERSHIP_FRESH_MS = 60 * 60 * 1000;
  * What membershipNow answers. "closed": accounts says the account is deleted or disabled, which ends the grant, as
  * "not-member" does (no longer a member while Alto is for members only). The others refuse for now and keep it.
  */
-export type MembershipNow = "member" | "not-member" | "closed" | "unconfirmed" | "unknown" | "not-in-discord";
+export type MembershipNow = Standing | "unknown" | "not-in-discord";
 
 /**
  * Whether `user` may still use Alto. A refresh has no sign-in of its own, so this is what stops the agent of someone who
@@ -615,16 +616,15 @@ async function keptMembership(user: string, members: string | null, deps: Pick<O
       if (answer) {
         await dir.noteMembership(user, membershipFrom(answer));
         deps.log("oauth-refresh-membership-asked", { status: answer.status });
-        if (answer.status !== "active") return "closed";
       }
     }
   }
-  // A Directory a deploy behind has no confirmedNow for some minutes: the members' rule asks for the same.
-  const confirmed: boolean | undefined = await dir.confirmedNow(user).catch(() => (members === null ? undefined : true));
-  if (!confirmed) return confirmed === undefined ? "unknown" : "unconfirmed";
-  if (members === null) return "member";
-  const now: boolean | undefined = await dir.memberNow(user, members);
-  return now === undefined ? "unknown" : now ? "member" : "not-member";
+  // A Directory a deploy behind has no standing() for some minutes: the members' rule as it was, else unknown.
+  const standing: Standing | undefined = await dir.standing(user, members).catch(async () => {
+    const now: boolean | undefined = members === null ? undefined : await dir.memberNow(user, members);
+    return now === undefined ? undefined : now ? "member" : "not-member";
+  });
+  return standing ?? "unknown";
 }
 
 const MEMBERSHIP_UNKNOWN = "Alto couldn't check your membership just now: try again in a minute.";
