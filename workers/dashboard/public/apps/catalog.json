@@ -335,6 +335,16 @@
       "publisher": "alto-os.com",
       "feed": "artifacts/feed.json",
       "bundle": "artifacts/artifacts.wbn"
+    },
+    {
+      "id": "did:web:alto-os.com:apps:chat",
+      "name": "Chat",
+      "category": "create",
+      "description": "Say what you want to make, and it makes the app. Ask for a change, and it changes it.",
+      "icon": "chat/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "chat/feed.json",
+      "bundle": "chat/chat.wbn"
     }
   ]
 }
