@@ -101,8 +101,6 @@ type Open = (id: string) => void;
  */
 export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: boolean, open: Open): Promise<{ name: string; did: string }> {
   const { here, ...what } = await describeBundle(bytes);
-  // As every other way an app is got: one offered to the team alone comes to nobody else.
-  await offered(what.did);
   const source: AppSource = { kind: "file", value: `${what.name}.wbn` };
   const show = (app: AppSummary) => openApp(app.id).then((id) => id && open(id), (e: unknown) => say(e instanceof Error ? e.message : String(e), true));
   const ask = async () => {
@@ -110,15 +108,18 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
     return yes && what.installed?.kind !== "current" && what.installed?.kind !== "moving";
   };
   const newer = what.installed?.kind === "update";
-  if (pressed && (!here || here.brought)) {
-    const app = !here || newer ? await installBundle(bytes as ArrayBuffer, source, { fromLink: true, by: { name: asker.name, did: asker.bundleId } }) : here;
-    // Its file as a link's is (ShareOpen.tsx): the press was in the app that asked, so it waits for one of its own.
-    open((await findOrCreateLiveFile(app, (files) => files[0], { from: "link" })).id);
-  } else if (pressed) {
+  if (pressed) {
+    // Answered at once, whether the app is here or not: how long any of this takes, and what fails in it, is Alto's to say.
     void (async () => {
-      await show(newer && (await ask()) ? await installBundle(bytes as ArrayBuffer, source) : here!);
+      await offered(what.did);
+      if (here && !here.brought) return show(newer && (await ask()) ? await installBundle(bytes as ArrayBuffer, source) : here);
+      const app = !here || newer ? await installBundle(bytes as ArrayBuffer, source, { fromLink: true, by: { name: asker.name, did: asker.bundleId } }) : here;
+      // Its file as a link's is (ShareOpen.tsx): the press was in the app that asked, so it waits for one of its own.
+      open((await findOrCreateLiveFile(app, (files) => files[0], { from: "link" })).id);
     })().catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true));
   } else {
+    // As every other way an app is got: one offered to the team alone comes to nobody else.
+    await offered(what.did);
     if (!(await ask())) throw new CloudError("declined", `${what.name} wasn't installed.`);
     const same = what.installed?.kind === "open" ? here : undefined;
     if (same) await addedByPerson(same.id);
