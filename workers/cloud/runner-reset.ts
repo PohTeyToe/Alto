@@ -19,6 +19,9 @@ function isCodeReset(e: unknown): boolean {
   return e instanceof Error && (e as { overloaded?: unknown }).overloaded !== true && e.message.includes("reset because its code was updated");
 }
 
+/** An error's message. One that came from another Worker may have its name in front (seen between two in wrangler dev). */
+const messageOf = (e: Error): string => e.message.replace(/^(Error: )+/, "");
+
 /** What Workers throws when the connection under a call (to a Durable Object, a facet, a service) dropped mid-call. */
 export const CONNECTION_LOST = "Network connection lost.";
 
@@ -37,7 +40,7 @@ export const OBJECT_GONE = "this Durable Object instance is no longer active";
 function isDropped(e: unknown): boolean {
   if (!(e instanceof Error)) return false;
   const flags = e as { retryable?: unknown; overloaded?: unknown };
-  return flags.overloaded !== true && (flags.retryable === true || e.message === CONNECTION_LOST || e.message.includes(OBJECT_GONE));
+  return flags.overloaded !== true && (flags.retryable === true || messageOf(e) === CONNECTION_LOST || e.message.includes(OBJECT_GONE));
 }
 
 /**
@@ -47,13 +50,16 @@ function isDropped(e: unknown): boolean {
 export const FACET_UPGRADED = "upgraded";
 export const FACET_RESTARTED = "The LiveWorker restarted; try again.";
 
+/** The runner's own ends of a facet. */
+const OWN_ENDS = new Set([FACET_UPGRADED, FACET_RESTARTED]);
+
 /**
  * A reset, a dropped connection, or the runner's own replacement of its facet, cut this request off. The one question
  * callers ask: which of them it was changes nothing. An app's own fetch that lost its connection matches too, so whoever
  * tries again on it needs a bound of its own.
  */
 export const isRestart = (e: unknown): boolean =>
-  isCodeReset(e) || isDropped(e) || (e instanceof Error && (e.message === FACET_UPGRADED || e.message === FACET_RESTARTED));
+  isCodeReset(e) || isDropped(e) || (e instanceof Error && OWN_ENDS.has(messageOf(e)));
 
 const READS = new Set(["GET", "HEAD"]);
 
